@@ -11,11 +11,10 @@ import { DONE_MS, pause, why } from '../answer'
 import type { ContextMenuItem, ContextMenuPlace, ContextMenuProps } from '../ContextMenu'
 import { Icon } from '../Icon'
 import { useKept } from '../useKept'
+import { reachOf } from './pressed'
 import './sdk.css'
 
 const EDGE = 8
-const POINTER = 2
-const FINGER = 16
 const GAP = 4
 
 const heir = (place: ContextMenuPlace | null): HTMLElement | null => {
@@ -23,11 +22,7 @@ const heir = (place: ContextMenuPlace | null): HTMLElement | null => {
   return to instanceof HTMLElement ? to : null
 }
 
-const around = ({ at, from }: ContextMenuPlace) => {
-  if (!at) return from
-  const reach = at.touch ? FINGER : POINTER
-  return { getBoundingClientRect: () => new DOMRect(at.x - reach, at.y - reach, 2 * reach, 2 * reach) }
-}
+const around = ({ at, from }: ContextMenuPlace) => (at ? reachOf(at) : from)
 
 type FaceProps = { item: ContextMenuItem; done: boolean; error: unknown }
 

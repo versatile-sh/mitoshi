@@ -85,13 +85,16 @@ const ComparedRun = ({ repo, run }: { repo: string; run: E2EComparedRun }) => {
       {c.runs.length === 0 ? (
         <p className="muted genui-caption">
           {c.workflow || 'This run'}:{' '}
-          {c.running ? 'still going, no browser test report yet.' : 'no browser test report.'}
+          {c.running ? 'still going, no test report yet.' : 'no test report.'}
         </p>
       ) : null}
       {c.runs.map((tool, i) => (
         <div key={tool.framework} className="genui-stack">
           <p className="genui-compare-head">
-            <RouteLink to={runHref(ref, { tab: 'tests', tests: { tool: tool.framework, view: 'compare' } })}>
+            <RouteLink
+              className="goes"
+              to={runHref(ref, { tab: 'tests', tests: { tool: tool.framework, view: 'compare' } })}
+            >
               {stackName(tool.framework)} tests of {c.workflow || 'this run'}
             </RouteLink>
             <span className="mono muted">{c.run_number > 0 ? `#${c.run_number}` : runIdLabel(c.run_id)}</span>
@@ -103,7 +106,7 @@ const ComparedRun = ({ repo, run }: { repo: string; run: E2EComparedRun }) => {
   )
 }
 
-/** What a run or a pull request did to the browser tests: each tool against its base, with the tests that the call listed. */
+/** What a run or a pull request did to the tests: each tool against its base, with the tests that the call listed. */
 export const E2EComparisonView = ({ data }: { data: E2EComparisonResult }) => {
   const waiting = (data.reading ?? 0) + (data.looking ?? 0)
   return (
@@ -111,7 +114,7 @@ export const E2EComparisonView = ({ data }: { data: E2EComparisonResult }) => {
       {data.runs.map((run) => (
         <ComparedRun key={run.run_id} repo={data.repo} run={run} />
       ))}
-      {data.runs.length === 0 && waiting === 0 ? <Empty title="No browser tests to compare" /> : null}
+      {data.runs.length === 0 && waiting === 0 ? <Empty title="No tests to compare" /> : null}
       {waiting > 0 ? (
         <Note icon="clock">The reports of {plural(waiting, 'more run')} were still being read.</Note>
       ) : null}

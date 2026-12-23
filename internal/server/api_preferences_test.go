@@ -81,15 +81,15 @@ func TestPreferencesAreIsolatedPerUser(t *testing.T) {
 	}
 }
 
-func TestPreferencesIgnoreAnyUserNamedInTheRequest(t *testing.T) {
+func TestPreferencesRefuseAnyUserNamedInTheRequest(t *testing.T) {
 	t.Parallel()
 	f := newSSOFixture(t)
 	alice := f.signIn(t, "alice", []string{"platform"}, "alice")
 	carol := f.signIn(t, "carol", []string{"contractors"}, "carol")
 	preferencesOf(t, f.putPreferences(alice, sampleDoc))
 	for _, target := range []string{preferencesURL + "?user=alice", preferencesURL + "?sub=alice&login=alice"} {
-		if p := preferencesOf(t, f.get(target, carol)); len(p.Favourites) != 0 {
-			t.Fatalf("%s leaked %+v", target, p)
+		if rec := f.get(target, carol); rec.Code != http.StatusBadRequest || strings.Contains(rec.Body.String(), "o/web") {
+			t.Fatalf("%s answers %d %s", target, rec.Code, rec.Body)
 		}
 	}
 }

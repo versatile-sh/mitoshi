@@ -1,5 +1,5 @@
 import type { Pane } from '../../lib/board'
-import type { Room } from '../../lib/boardLayout'
+import type { Kinds, Room } from '../../lib/boardLayout'
 import { createExternalStore, useExternalStore } from '../../lib/externalStore'
 import { own } from '../../lib/own'
 import type { TabItem } from '../../ui'
@@ -54,13 +54,21 @@ export const onlyOf = (id: string): string | undefined => {
 export const isFigure = (p: Pane): boolean => panelOf(p.panel)?.shape === 'figure'
 
 const least: Record<Shape, Room> = {
-  figure: { w: 9, h: 4.75 },
+  figure: { w: 9, h: 6.25 },
   chart: { w: 16, h: 8 },
   list: { w: 15, h: 7 },
 }
 
-/** The least room of a pane in rem. */
-export const leastOf = (p: Pane): Room => least[panelOf(p.panel)?.shape ?? 'list']
+const leastOf = (p: Pane): Room => least[panelOf(p.panel)?.shape ?? 'list']
+
+const TWO_LINES = 16
+
+/** What the layout has to know of a pane, in rem: the words below a figure take one more line where it is narrow. */
+export const kinds: Kinds = {
+  narrowest: (p) => leastOf(p).w,
+  lowest: (p, width) => leastOf(p).h + (isFigure(p) && width < TWO_LINES ? 1 : 0),
+  isFigure,
+}
 
 const all = (): readonly Listed[] => (added.get().length > 0 ? [...listed, ...added.get()] : listed)
 

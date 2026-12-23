@@ -85,8 +85,12 @@ const open: Gate = { mode: 'open' }
 const locked: Gate = { mode: 'locked', reason: 'Needs the maintainer role' }
 const noop = (): void => undefined
 
-const buttonsHtml = (r: Run, gate: Gate, onOpen: (d: RunDialog) => void = noop): string =>
-  renderToStaticMarkup(<RunButtons run={r} gate={gate} onOpen={onOpen} />)
+const buttonsHtml = (
+  r: Run,
+  gate: Gate,
+  onOpen: (d: RunDialog) => void = noop,
+  more?: () => ReactNode,
+): string => renderToStaticMarkup(<RunButtons run={r} gate={gate} onOpen={onOpen} more={more} />)
 
 const menuHtml = (r: Run, gate: Gate): string =>
   renderToStaticMarkup(<RunMenuItems run={r} gate={gate} onOpen={noop} close={noop} />)
@@ -194,6 +198,7 @@ describe('RunButtons', () => {
     expect(buttonsHtml({ ...bare, url: 'https://github.com/o/r/actions/runs/42' }, open)).toContain(
       'More run actions',
     )
+    expect(buttonsHtml(bare, open, noop, () => <a>Service logs</a>)).toContain('More run actions')
   })
 })
 

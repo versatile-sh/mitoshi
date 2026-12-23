@@ -1,3 +1,4 @@
+import { bring } from '../bring'
 import { createExternalStore, useExternalStore } from '../externalStore'
 import type { Language, Token } from './tokenize'
 
@@ -18,7 +19,7 @@ let pending: Promise<void> | null = null
 /** Fetches the highlighter chunk once; a failed fetch leaves the code plain and is tried again on the next call. */
 export const loadHighlighter = (): Promise<void> => {
   if (store.get().status === 'ready') return Promise.resolve()
-  pending ??= import('./tokenize').then(
+  pending ??= bring(() => import('./tokenize'), false).then(
     ({ languageOf, tokenize }) => store.set({ status: 'ready', highlighter: { languageOf, tokenize } }),
     () => {
       pending = null

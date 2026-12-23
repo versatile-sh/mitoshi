@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { plural } from '../../lib/format'
 import { useNow } from '../../lib/now'
-import { toProblem } from '../../lib/problem'
+import { toProblem, wordsOf } from '../../lib/problem'
 import { Button, ErrorState, Skeleton } from '../../ui'
 import { problemIn } from '../settings/AskFirst'
 import { Fact, Setting } from '../settings/Setting'
@@ -58,7 +58,7 @@ const Own = ({ tokens, limits }: TokenList) => {
         <NewToken
           limits={limits}
           busy={creating.isLoading}
-          problem={creating.error ? toProblem(creating.error).detail || 'The token was not created.' : ''}
+          problem={creating.error ? wordsOf(toProblem(creating.error)) : ''}
           onCreate={(form) => void onCreate(form)}
           onCancel={() => setAdding(false)}
         />

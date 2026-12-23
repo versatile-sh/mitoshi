@@ -1,137 +1,162 @@
 # Design of the Mitoshi site
 
-The site helps developers investigate GitHub Actions runs. The landing page adds a violet accent and illustrated telemetry to the shared ink and paper palette.
+The site, the documentation and the product look like one thing. The landing page tells one run of an online shop that everybody understands, drawn on the clock of that run, and shows the application itself. The documentation uses the flush panes of the product. Everything stands in one centred frame.
 
 ## Identity
 
-- Mark and wordmark come from `docs/assets/brand/` (three equal vertical bars, then the wordmark). They are inlined with `currentColor`, so the dark theme needs no second file.
-- Space Grotesk for headings, Noto Sans for text, JetBrains Mono for commands, numbers and logs. The same three faces as the product.
-- Base colours are the product's: warm paper (`#f5f5f2`) with a raised surface (`#fbfbf9`) and a sunken one (`#ebebe6`) in the light theme; the dark theme starts from `#0e1116`. Ink is `#0e1116` (light) and `#f5f5f2` (dark).
-- Meaning is never carried by colour alone: shape, fill pattern and a text label always say it too.
+- The mark and the wordmark come from `docs/assets/brand/`. They are inlined with `currentColor`: the mark takes the violet of the brand, the word takes the colour of the text.
+- Space Grotesk 500 for headings and for the one large figure of a view. Noto Sans for text. JetBrains Mono only for code, commands and figures. The same three faces as the product.
+- The dark theme is near black (`#010101`), the light theme is white. Both are the same idea: hairlines divide, boxes are rare.
+- Violet is the only accent. Red says "failed" and green says "passed", nothing else.
+- Meaning is never carried by colour alone. A word or a place says it too.
 
-## Palette
+## What a look means
 
-Colour is a role, not a decoration. Every colour below is a token in `app/app.css`, with a light and a dark value, and each text and fill pair passes WCAG AA (4.5:1 for text, 3:1 for graphics) in both themes. The accent tint (`--accent-soft`) sits on the page or on a raised surface, never on a sunken band, because muted text on it would fall under 4.5:1 there.
+The rule is the one of the product, so that a reader learns it once.
+
+| Look | Meaning |
+| --- | --- |
+| A box: filled violet, or `--control` with a `--control-edge` hairline | It acts: begin, copy, play, search |
+| An underline in `--line-strong` | It leads somewhere |
+| Plain text in `--muted` | It is a fact |
+| A whole row with a chevron at its end | The row opens or selects |
+
+Navigation is the exception: the entries of the header, the menus and the footer are plain words, because their place says what they are.
+
+## Colours
+
+Every colour is a token in `app/app.css` with a value for each theme. The colours of code are the same greys and the same violet, in `app/lib/code-themes.ts`. Text reaches 4.5:1 on every ground it stands on, in both themes.
 
 | Role | Tokens | Used for |
 | --- | --- | --- |
-| Page | `--paper` | The page and the header |
-| Raised | `--raised` | Panels, screens, command boxes, cards, the table: anything that sits on the page |
-| Sunken | `--sunken` | Banded sections, the bar of a screen, the track of a segmented control, table headers |
-| Ink | `--ink`, `--ink-soft`, `--muted`, `--faint` | Text from headline to caption; `--faint` only for line numbers |
-| Lines | `--line`, `--line-strong`, `--wash`, `--wash-strong`, `--dot` | Hairlines, hover washes, the dot grid behind the hero and the closing call |
-| Brand accent | `--accent`, `--accent-fill`, `--accent-on-fill`, `--accent-soft`, `--accent-glow` | The one brand colour: primary button, links, focus ring, selection, the selected control, key figures, the live state (hatched, moving), the active step of the data path |
-| Success | `--ok`, `--ok-soft` | A passed check, a finished lane (solid), an added line, an allowed person |
-| Warning | `--warn`, `--warn-soft` | A modelled opportunity: the slowest shard in the findings |
-| Failure | `--danger`, `--danger-soft` | A failed check or shard (solid), the log line that broke, a denied person |
-| Info | `--info`, `--info-soft` | Reserved; follows the product |
-| Charts | `--chart-cpu`, `--chart-mem`, `--chart-io` | CPU in ink, memory in the accent blue, disk in amber, as in the product |
+| Ground | `--canvas`, `--raised`, `--sunken` | The page is `--canvas`. `--raised` is for a window over it, such as the search |
+| Text | `--fg`, `--fg-soft`, `--muted` | Headings, running text, facts |
+| Lines | `--line`, `--line-strong` | Hairlines between panes and rows. The strong one is for underlines, axes, the edge of a picture and the edge of a window over the page |
+| Behind a window | `--scrim` | The page under the drawer and the search window. It darkens and never blurs |
+| State of a row | `--wash`, `--wash-strong` | Hover and selected, always a neutral grey. `--wash` is also the ground of code inside a sentence |
+| Controls | `--control`, `--control-edge`, `--control-line` | The fill and the edge of a box that acts. `--control-line` is its stronger edge under the pointer |
+| Violet | `--brand`, `--accent-fill`, `--accent-hover`, `--accent-on-fill`, `--path`, `--focus`, `--selection` | `--brand` is for text and the mark, `--accent-fill` for the primary button, `--path` for the line under the chosen tab and the bracket over the time that a job ran alone |
+| Failed | `--danger`, `--danger-fill` | A word, and the ground behind a word |
+| Bars of the run | `--bar-wait`, `--bar-ready`, `--bar-work`, `--bar-bad`, `--bar-was` | Waiting for a machine (amber, dotted), getting ready (grey), your work (violet), failed (red), and what a bar measured before a change |
+| Time that a change gives back | `--freed` | The field at the right of the shorter run |
+| Raised band | `--band`, `--band-line` | The ground of the section for a company, and its hairlines |
 
-Landing overrides live under `.landing` in `app/landing.css`. The docs and blog keep the shared defaults.
+Besides the mark, the button and the chosen tab, violet is the work in a drawing, or what is run or called in code. The canvas of the product shows work in blue, because violet means "selected" there. The two never stand in one picture.
 
-- Use `--brand` for emphasis and links, and `--accent-fill` with white text for primary actions.
-- Pair success green, failure red, running blue and queued amber with icons, text or distinct patterns. The live timeline uses a dark surface in both themes.
-- Keep the focus outline visible on light and dark panels.
+The colours that have the same name in `web/src/ui/tokens.css` have the same value there. When one changes in the product, change it here. `--path`, `--wash-strong`, the band and the bars of the run exist only on the site. Text sizes, spaces and `--radius-panel` belong to the site: a page to read is larger than a page to work in.
 
-### Mapping from the product
+## Sizes
 
-The product tokens live in `web/src/ui/tokens.css`. The site reuses their values, under its own names.
+- **One frame.** Header, landing page, docs, blog and footer share it: `--frame` is 84 rem wide and centred, and `--side` keeps `clamp(1rem, 4.4vw, 4rem)` free at both sides of a smaller window. That is 17, 34, 56, 63 and 280 pixels at 390, 768, 1280, 1440 and 1904. Nothing reaches the edge of the window except a ground and its hairlines.
+- `--gutter` is the larger of the two and works only on a child of a block that is as wide as the window. Inside the frame use `--side`.
+- **The frame of a page never takes a size from a part that stands later in the document.** No `:has()` on something after the text and no animated column, because both move the page while it loads. `scripts/check-shift.ts` measures it.
+- Text: `--text-meta`, `--text-label`, `--text-small`, `--text-body`, `--text-lead`, `--text-h3`, `--text-h2`, `--text-hero`. The last four grow with the window.
+- Space: `--space-1` to `--space-9`. Every section of the landing page has `--space-9` above and below.
+- Controls: `--control-md`, and `--control-sm` for a small one. On a touch screen the buttons of the header and the entries of the menu are `--control-md` high.
+- Corners: `--radius-key` for a control, `--radius-panel` for the search window, `--radius-window` for a picture of the application, 0.25 rem for what stands inside one of them and for code inside a sentence. Panes, rows and bands have none.
 
-| Product token | Site token | Note |
-| --- | --- | --- |
-| `--canvas` | `--paper` | Warm paper, was white |
-| `--raised` | `--raised` | Same name, same value |
-| `--sunken` | `--sunken` | Same name, same value |
-| `--fg`, `--fg-soft` | `--ink`, `--ink-soft` | Dark theme uses `#f5f5f2` and `#dcdcd6` |
-| `--muted` | `--muted` | `#5a6270` light, `#8a919c` dark |
-| `--line`, `--line-strong` | `--line`, `--line-strong` | `--line-strong` stays at 30% on the site (22% in the product) for a firmer edge |
-| `--dot` | `--dot` | The same 1.5 rem dot grid, on the hero and the closing call only |
-| `--ok`, `--warn`, `--danger`, `--info` and their `-soft` | the same names | Same values in both themes |
-| `--chart-cpu`, `--chart-mem`, `--chart-io` | the same names | Same values in both themes |
-| `--shadow-key` | `--shadow-key` | The thumb of a selected control |
-| `--accent` (ink in the product) | `--accent` (blue) | The one deliberate difference: the site adds a chromatic accent, taken from the product's memory chart blue (`#0b62b8` light, `#7cc8ff` dark) |
-| `--radius-key` | `--radius-chip` | 0.375 rem: every button and control |
-| `--radius-bubble` | `--radius-panel` | 0.75 rem: panels, screens, command boxes |
-
-## Tokens
-
-Every color, size, radius, space, text size and duration is a token declared in `app/app.css`. A value that is not a token is not used.
-
-| Group | Tokens |
-| --- | --- |
-| Surfaces and ink | `--paper`, `--raised`, `--sunken`, `--ink`, `--ink-soft`, `--muted`, `--faint`, `--wash`, `--wash-strong`, `--line`, `--line-strong`, `--dot` |
-| Accent and status | `--accent`, `--accent-fill`, `--accent-on-fill`, `--accent-soft`, `--ok`, `--warn`, `--danger`, `--info` and each `-soft`, `--neutral-soft`, `--chart-cpu`, `--chart-mem`, `--chart-io` |
-| Patterns | `--hatch`, `--hatch-dense`, `--hatch-run`, `--stripe`, `--dots`, `--dot-pitch`: the way to tell two series apart without color, and the one running fill |
-| Radius | `--radius-panel`, `--radius-chip`, `--radius-pill`, `--radius-bar`, `--radius-inner`, `--radius-nest` |
-| Depth | `--shadow-raise` (the hero screen), `--shadow-key`, `--ring`, `--ring-accent`, `--ring-ok`, `--ring-danger` |
-| Text | `--text-micro`, `--text-meta`, `--text-label`, `--text-body`, `--text-lead`, `--text-h3`, `--text-h2`, `--text-h1`, `--text-hero` |
-| Space | `--space-1` to `--space-9`, `--frame`, `--gutter` |
-| Controls | `--control` (button, field), `--control-sm` (small button, segmented option) |
-| Boxes | `--layout`, `--col-chips`, `--bar-h`, `--lane-h`, `--lane-label`, `--lane-state`, `--icon`, `--icon-card`, `--chart-h`, `--chart-label`, `--chart-value`, `--pane-h`, `--diagram-min`, `--prompt-h`, `--tour-side` |
-| Motion | `--duration-fast`, `--duration-settle`, `--duration-slow`, `--duration-stripes`, `--duration-pulse`, `--duration-spin`, `--duration-travel`, `--ease-settle`, `--ease-glide` |
-
-### Radius relations
-
-One radius family, three steps, and a rule for nesting.
-
-- `--radius-chip` (0.375 rem): every button, icon button, segmented control and chip. There is no pill button.
-- `--radius-panel` (0.75 rem): every box that holds content, including the command box and the setup prompt card.
-- A control inside a box takes `--radius-nest` (the panel radius minus the box padding) so the corners stay concentric: the copy button in a command box and in the prompt bar.
-- A segmented option inside its track takes `--radius-inner` (the chip radius minus the track inset).
-
-## Primitives
-
-One primitive per pattern.
-
-| Pattern | Primitive |
-| --- | --- |
-| Button and button-looking link | `button({ variant, size })` in `app/lib/skin.ts`: primary, secondary, quiet; medium and small |
-| A command | `CopyCommand` and `useCopy` provide a keyboard-accessible button and a live status |
-| An icon | Inline decorative SVGs in `icons.tsx` and `marks.tsx`, plus Lucide icons for the run |
-| A start link | `StartLinks` presents the local quick start and team deployment together |
+`src/frame.test.ts` reads the rules of the frame from the styles. `scripts/check-frame.ts` measures them in a browser at 992, 1280, 1440, 1904 and 2560 pixels: every page begins under the logo and ends under the last button of the header, and no two texts lie on each other. Run it after a build, with Chrome or `BUN_CHROME_PATH`.
 
 ## Landing page
 
-1. Show the pull request problem alongside a live workflow timeline. Keep `#tour` available to the docs home.
-2. List integrations as monochrome marks and names.
-3. Group flaky tests, estimated cost and queue wait in the insights grid.
-4. Alternate the in-job sampler and AI diagnosis panels with their explanations. The MCP command at `#agent` can be copied.
-5. Explain self-hosting and link to identity, access and audit controls. Use the role count and retention defaults from `docs/guide/19-enterprise.md`.
-6. Finish with native FAQ disclosures and the three starting paths.
+**One example.** The page tells one run of an online shop: ten jobs with everyday names, 15m 44s, one slow step, one test that broke. It is invented, and the page says so beside its first drawing. `src/run.ts` holds its times, every figure of the page is counted from them, and `src/run.test.ts` holds the figures that a sentence names.
 
-## Docs and blog layout
+**A title says what the section is good for.** Somebody who reads only the titles knows what Mitoshi does.
 
-Every page outside the landing page sits in the same centered frame as the landing page, so the header, the sidebar and the content share one left edge at every width.
+| Section | Shows |
+| --- | --- |
+| `hero` | What it is, the two ways to begin, the install command, and the run, which plays once |
+| `works-with` | What each group of connected tools is for, with their marks |
+| `system` | The application itself, in five tabs |
+| `premise` | Five principles, each with the page of the docs that proves it |
+| `slow-step` | "Find the slow step." The slow job, opened into its steps |
+| `first-change` | "Fix the biggest thing first." The same run after each of four changes |
+| `broke` | "Find what really broke." One test that failed, and what only stopped because of it |
+| `tests` | "See what the browser saw." The page the test expected beside the page it got |
+| `enterprise` | What a company asks first, on the one raised band |
+| `faq`, `close` | What people ask, and the two ways to begin again |
 
-- **One frame.** `--layout` (the frame plus its two gutters) is the width of the header, of `.frame` and of the docs grid (`--fd-layout-width` on `#nd-notebook-layout`). On a wide screen the sidebar, the content and the table of contents sit together in the middle with an empty gutter on each side; below that width the gutter shrinks to the page gutter.
-- **The header is full-bleed.** Its bar spans every column of the docs grid (`grid-column: 1 / -1`), so the bottom hairline runs from edge to edge on the landing page, the docs and the blog, and only its inner row is held to `--layout`. The sidebar trigger and the menu button are hidden by the breakpoint that makes them useless (`md` and `52rem`) with a selector more specific than `.icon-button`, which would otherwise win by order.
-- **The header height is declared.** The docs layout computes its rows (`--fd-docs-row-1`, `-2`, `-3`) from `--fd-header-height`, which the stock header sets and our header slot does not, so `#nd-notebook-layout` sets it to `--header-h`. The sidebar, the table of contents and the mobile drawer all start below the header and end at the bottom of the viewport; nothing scrolls under the header.
-- **Nothing moves while a page arrives.** A slow browser draws a page before the whole document is there, so the frame never takes a size from a part that comes later. The stock docs layout does: it reads the width of the contents column from the pane that stands after the text, with `:has()`, and animates its columns. `#nd-notebook-layout` therefore sets `--fd-toc-width` itself and has no transition, `html` keeps the gutter of the scrollbar free, and the run in the hero hangs from the top of its row. `scripts/check-shift.ts` is the guard.
-- **Sidebar.** 268 px, items start at the page gutter (the same edge as the logo), the active item is an accent tint with an accent bar for nested pages. Every folder and every page carries a Phosphor mark (`doc-marks.tsx` and `marks.tsx`), named once in `src/nav.ts` (`icon`), written to the generated front matter and `meta.json`, resolved by the loader in `app/lib/source.ts`. `scripts/check-sidebar.ts` fails the build when a sidebar link has no icon.
-- **Phone.** Below `md` the sidebar is a drawer opened from the trigger left of the logo (a Phosphor sidebar glyph, hidden from `md` up), starting under the header.
-- **Folder addresses.** `/docs/<group>` has no page of its own: the server and `_redirects` send it to the first page of the group, so the address never ends in a 404.
-- **Tables.** Inline code in a table cell never breaks inside an identifier: `white-space: nowrap`, and the table scrolls inside its own focusable wrapper. A first column that holds only a name is sized to its content; a cell with several code chips keeps `--col-chips` of width so the list wraps between chips. In running text `overflow-wrap: break-word` handles a long path or URL.
-- **Blog.** The index is a grid of post cards that fills the frame (`--card-min` columns, the whole card is the link); a post is a 44 rem reading column centered in the frame.
+**Every bar says what it is.** A row carries the icon and the name of its job or step at the left and its time at the right end. The parts of a bar have one legend in words. A drawing that is not a run, such as the four of `enterprise`, has a sentence above it that says what it shows.
 
-## Product screens
+**One axis.** The right column of every section begins at `--col`, the minute of the run at which the slow job was left alone.
 
-- Build the screens from HTML, CSS and inline SVG. Keep the illustrative values within the panels and omit data disclaimers.
-- Reserve chart dimensions, keep narrow tables within their frames and wrap long commands.
-- Use semantic tables, real text and accessible chart descriptions. Hide decorative SVGs from assistive technology.
-- Animate transform and opacity only. Respect reduced motion and leave the final state readable without animation.
+**Plain words.** Pipeline, run, job, step, test, log, pull request, cache, build and deploy need no explanation. The words in `src/plain-words.ts` do, so they never stand on the page: the exact term is behind the link. `src/messages.test.ts` and `scripts/check-claims.ts` hold this in both languages.
+
+The marks of `works-with` are one file, `public/marks.svg`. A name whose owner allows no logo without a licence has a plain icon. Icons of steps are in `public/steps.svg`. Both are read once and pointed at, so they do not weigh on the first answer.
+
+On a phone the name of a row stands above its bar.
+
+## Documentation and blog
+
+**Three panes in the frame.** The menu, the text and "On this page" meet at hairlines. The icons of the menu stand exactly under the logo, and the last pane ends under the last button of the header. The header spans all three. No pane floats, and none has a shadow.
+
+**One text edge.** The article is a grid with two areas, `full` and `text`. The text is at most 46 rem wide. Code, tables, pictures and rules are bands that span the whole pane between two hairlines, and what they hold starts at the left edge of the text. On a phone a picture keeps the margin of the text and gets a frame, so it never touches the edge of the screen.
+
+- **Code** is grey. Violet marks only what is run or called. The copy button stands in the margin at the right of the text. In a narrow pane it has a column of its own, so it never covers the code. A line that is too long goes on in the next one, a little further in, so nobody has to drag a command sideways to read its end.
+- **Tables** have the widths of their columns before they are drawn. `src/table-widths.ts` chooses them from the text while the page is built, the ones that give the lowest rows, so a table never moves when its font arrives. A column is at least as wide as its longest word, measured with the letters of the text font, so no word is cut. Every table fits its pane from a window of 1440 px on, and almost every one from 1280 px. A table of five wide columns scrolls in its own band before that, and the band takes the keyboard focus.
+- **Tables on a phone.** A table of three columns or more becomes a list: the first cell is the name of the row, and each value under it stands beside the name of its column. A table of two columns keeps its columns.
+- **Long names in code.** A name of up to 15 letters never breaks. A longer one goes on in the next line only after a space, after a mark such as `/`, `.` or `_`, after an opening bracket or before a capital letter, and never between the dashes of an option and its name (`src/code-breaks.ts`). Only a part of more than 20 letters without such a place is cut.
+- **Links.** A link is called by the title of its page or says what it leads to. A reader never sees the number or the name of a file.
+- **Rows instead of cards.** The docs home and the blog index are lists of rows. The whole row is the link.
+- **Menu.** A group is a heading in the colour of the text, a page is softer, the current page has a neutral fill. Every entry has a small mark, named once in `src/nav.ts` (`icon`). `scripts/check-sidebar.ts` fails the build when an entry has none.
+- **Search.** A field in the header of the docs, an icon on a phone and on the other pages. The window is one flush list, and a hit is violet.
+- **Phone.** The menu is a drawer of full height. Its close button stands exactly where the button that opened it was.
+- **Height of the header.** The docs layout computes its rows from `--fd-header-height`. Our header does not set it, so `#nd-notebook-layout` takes it from `--header-h`.
+- **Folder addresses.** `/docs/<group>` has no page of its own. The server sends it to the first page of the group.
+
+## Languages
+
+English stands at the root and Brazilian Portuguese under `/pt-br`. Nobody is sent to another language: the header names the other one, by its two letters on a phone, and the name is violet when the browser asks for it.
+
+- Every sentence that is not in a document is in `app/messages/`, one file for each language. A component never writes a sentence.
+- The docs and the blog have an address in every language. A page that nobody translated stands there in English: the menu, the header and the footer keep the language of the reader, one quiet line under the title says that the page is in English, and a search engine is sent to the English address. A translation that is older than the last change of its English page says so in the same place, with the day and a link to that page.
+- Translate the meaning, not the words. Names that stand on the screen of Mitoshi stay as they are, because the application is in English.
+- Portuguese is about a fifth longer. Look at every heading, button and row at 390, 1280 and 1440 pixels after a change.
+- Numbers, dates and durations go through `Intl`.
+
+`README.md` says how to add a language.
+
+## Pictures of the application
+
+One command takes every picture again, in both themes, for a wide window and for a phone: `bun run shots`. `README.md` has its options, and `app/lib/shot-files.ts` the address, the window and the part of each picture.
+
+- The pictures show the run that the page draws, so a figure in a picture is the one in the text. The sentence under the tabs says what the picture proves.
+- A whole screen is taken at the size at which the page shows it, 1344 by 756 pixels at double density, so its text can be read. A picture in a guide is taken in a window as narrow as the pane of the text, for the same reason: one picture that can be read is worth more than two that cannot. A phone gets a picture of a phone, never a small desktop.
+- The frame is a hairline and `--radius-window`. The hairline lies over the picture, so the picture keeps its own pixels. No drawn title bar, no tilt, no glow, no shadow.
+- The page shows the picture of its theme. The first one of a view loads as it comes near, the others when a pointer or the focus reaches the tabs.
+- Until it is there, its place is a quiet field of the same size, never an empty gap.
+- A picture never shows a figure that the page contradicts, an empty panel, or the account of a person.
+
+## Motion
+
+- The run plays once, in nine seconds, and can be paused, moved with the pointer and moved with the keyboard.
+- The lines that draw themselves as they enter the view do so where the browser can do that without a script.
+- Drawings move with `transform`, `clip-path` and `opacity`, so nothing on the page shifts.
+- With reduced motion nothing plays by itself, and every drawing shows its end.
+
+## The card of a shared link
+
+`scripts/social-card.ts` draws the same run under the words of the page: one card for the landing page, one for the docs and one for the blog, in each language. It takes its colours from the dark theme in `app/app.css` and its words from `app/messages/`. The build writes the cards again each time, and stops when a text of a card needs more room than it has or a headline reaches the logo. Only `public/og.png` and `public/favicon-32.png` are kept in the repository.
+
+## What every change keeps
+
+- The page reads without JavaScript. A control that needs a script is hidden without one.
+- It works at 390, 768, 1366 and 1904 pixels, with the keyboard alone, and in both themes.
+- The first answer of the server for a measured page fits in 14,600 bytes. `scripts/check-weight.ts` fails the build when it does not.
+- No gradient on text, no glow, no small label above a heading, no coloured edge at one side of a box, no card inside a card, no emoji.
 
 ## Claims policy
 
-The landing page states what is verifiable and labels estimates. It does not state a footprint figure, a speed-up, a guaranteed saving, an exact bill, a root-cause promise, or that no data leaves the network. `scripts/check-claims.ts` fails the build when the landing page repeats one. Specifics:
+The landing page states what this repository can prove. `scripts/check-claims.ts` fails the build when the page repeats a claim that is held back, such as a footprint figure, a speed-up or a guaranteed saving, in English and in Portuguese.
 
-- Run cost is an estimate at list price unless `cost.prices` is set.
-- The even-split saving is a modeled opportunity with its assumptions one click away.
-- No release is published yet, so supply-chain wording is in the future tense and the install note says the installer builds from source.
-- Enterprise wording stays factual: no certification, no SLSA level and no compliance badge is claimed (the homologation checklist says approval is pending), and the audit chain is described as tamper-evident only.
-- Self-hosting means no upload to a vendor-hosted Mitoshi service; GitHub, identity providers and AI clients have their own data flows.
-
-Integration marks indicate compatibility. Avoid customer endorsements, invented adoption metrics and testimonials.
+- The run of the online shop is an example. The page says so beside the first drawing.
+- What four changes would save is counted from the times of that run, and the page says so beside it.
+- `src/enterprise.test.ts` holds the days that the page names to the code that deletes the data, and `src/integrations.test.ts` holds each connected tool to the guide that sets it up.
+- No release is published yet. The landing page does not speak of one, and `src/released.test.ts` holds the guides to the `released` switch in `src/site.ts`.
+- "Nothing is sent to us" is about Mitoshi. GitHub, a sign-in provider and an AI client have data flows of their own.
+- The page names no certification, no compliance badge, no customer, no number of users and no size of installation that was not measured.
 
 ## Credits
 
-Icons are Phosphor Icons, copyright Phosphor Icons, MIT licence (https://github.com/phosphor-icons/core). Only the regular-weight paths the site uses are copied into `app/components/icons.tsx` and `app/components/marks.tsx`.
+- Icons are Phosphor Icons, copyright Phosphor Icons, MIT licence (https://github.com/phosphor-icons/core). Only the regular paths that the site uses are copied into `app/components/icons.tsx`, `app/components/marks.tsx`, `app/components/run-icons.tsx` and `public/steps.svg`.
+- The marks of connected tools are in `public/marks.svg`. Their sources and licences are in `docs/guide/32-integrations.md`.

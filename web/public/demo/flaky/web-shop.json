@@ -1,0 +1,8 @@
+{
+ "tests": [
+  {"repo":"versatile-sh/web-shop","workflow":"ci","suite":"tests/search.spec.ts","name":"Search › finds a product by its name","runs":38,"shas":34,"flips":8,"flip_rate":0.23529411764705882,"last_seen":"2026-12-18T15:38:20Z","last_flip":"2026-12-18T15:38:20Z","quarantined":false},
+  {"repo":"versatile-sh/web-shop","workflow":"ci","suite":"tests/basket.spec.ts","name":"Basket › keeps the products after a reload","runs":38,"shas":34,"flips":4,"flip_rate":0.11764705882352941,"last_seen":"2026-12-18T15:38:20Z","last_flip":"2026-12-17T15:15:40Z","quarantined":false}
+ ],
+ "quarantined": [],
+ "coverage": {"runs_considered":40,"runs_scanned":40,"runs_with_reports":38,"runs_without_reports":2,"runs_failed":0,"cases":32038,"truncated":true,"globs":["*junit*","*test-results*","*playwright*","*blob-report*","*cypress*"]}
+}

@@ -3,6 +3,7 @@ import { useChartSource } from '../../lib/chart/source'
 import { useElementSize } from '../../lib/chart/useElementSize'
 import { bytes, clock, pct } from '../../lib/format'
 import type { Sample, StepView } from '../../model/types'
+import { Tip } from '../../ui'
 import { GuidedEmpty, NoSamples } from '../onboarding/empty'
 import { SAMPLER_DOCS } from './RunStats'
 import './parts.css'
@@ -13,6 +14,21 @@ const H = 200
 const PAD = { t: 10, r: 8, b: 20, l: 30 }
 
 type Pt = { x: number; cpu: number; mem: number; io: number; s: Sample }
+
+const LEGEND = [
+  { key: 'cpu', name: 'CPU', tip: 'How busy the processors were' },
+  { key: 'mem', name: 'memory', tip: 'How much of the memory of the machine was in use' },
+  {
+    key: 'io',
+    name: 'waiting for the disk',
+    tip: 'How much of the time the processors did nothing but wait for the disk (I/O wait)',
+  },
+  {
+    key: 'limit',
+    name: '90%, nearly full',
+    tip: 'From here on work starts to wait for the machine (the saturation line)',
+  },
+]
 
 export const Footprint = ({
   samples,
@@ -27,12 +43,12 @@ export const Footprint = ({
   const [hover, setHover] = useState<number | null>(null)
   const [box, measure] = useElementSize('footprint')
   const describe = useChartSource(() => ({
-    label: 'CPU, memory and I/O wait',
+    label: 'CPU, memory and waiting for the disk',
     columns: [
       { label: 'Time', kind: 'time' },
       { label: 'CPU', kind: 'percent' },
       { label: 'Memory', kind: 'percent' },
-      { label: 'I/O wait', kind: 'percent' },
+      { label: 'Waiting for the disk', kind: 'percent' },
     ],
     rows: samples.map((s) => [
       Date.parse(s.t),
@@ -104,7 +120,7 @@ export const Footprint = ({
         viewBox={`0 0 ${W} ${H}`}
         height={H}
         role="img"
-        aria-label="CPU, memory and I/O wait over the job, with step boundaries"
+        aria-label="CPU, memory and waiting for the disk over the job, with step boundaries"
         onPointerMove={onMove}
         onPointerLeave={() => setHover(null)}
       >
@@ -172,29 +188,20 @@ export const Footprint = ({
                 <i className="swatch swatch-cpu" /> CPU {pct(h.cpu)}
               </span>
               <span>
-                <i className="swatch swatch-mem" /> mem {bytes(h.s.mem_used)} ({pct(h.mem)})
+                <i className="swatch swatch-mem" /> memory {bytes(h.s.mem_used)} ({pct(h.mem)})
               </span>
               <span>
-                <i className="swatch swatch-io" /> I/O wait {pct(h.io, 1)}
+                <i className="swatch swatch-io" /> waiting for the disk {pct(h.io, 1)}
               </span>
-              {h.s.top?.[0] ? <span className="fp-readout-top">top {h.s.top[0].name}</span> : null}
+              {h.s.top?.[0] ? <span className="fp-readout-top">busiest program {h.s.top[0].name}</span> : null}
             </span>
           </span>
         ) : (
-          <>
-            <span>
-              <i className="swatch swatch-cpu" /> CPU
-            </span>
-            <span>
-              <i className="swatch swatch-mem" /> memory
-            </span>
-            <span>
-              <i className="swatch swatch-io" /> I/O wait
-            </span>
-            <span>
-              <i className="swatch swatch-limit" /> 90% saturation line
-            </span>
-          </>
+          LEGEND.map(({ key, name, tip }) => (
+            <Tip key={key} tip={tip}>
+              <i className={`swatch swatch-${key}`} /> {name}
+            </Tip>
+          ))
         )}
       </figcaption>
     </figure>

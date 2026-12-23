@@ -50,7 +50,7 @@ Its findings carry the name of the extension: `slow-install:INSTALL001`. The key
 
 ## Five to copy
 
-[`examples/extensions`](../../examples/extensions) holds a rule, a detector program, a reader for Robot Framework, a sink for Google Chat and links to a log system. A test drops each one into a running server, changes it, breaks it and removes it.
+[`examples/extensions`](../../examples/extensions) holds a rule, a detector program, a reader for Robot Framework, a destination for Google Chat and links to a log system. A test drops each one into a running server, changes it, breaks it and removes it.
 
 ## When something is wrong
 
@@ -82,11 +82,11 @@ A path walks down by names joined with dots. `@name` is an attribute of XML, `*`
 
 A run that was read before the extension came, or before it changed, is read again when you open it. Until then the lists show what was read the first time. A run whose artifacts have expired keeps the results it has.
 
-## A sink
+## A destination
 
-The body is a template over the event: `{{.run.repo}}`, `{{.run.workflow}}`, `{{.run.conclusion}}`, `{{range first 5 .findings}}`. Each value is escaped for the place it stands in, and `plain` takes the signs of a chat markup out of text that came from a run. The address comes from a variable whose name starts with `MITOSHI_EXT_`, or from a file in the directory of secrets; it is never written in the manifest and never shown in full.
+A destination of alerts is an entry of `sinks`. Its body is a template over the event: `{{.run.repo}}`, `{{.run.workflow}}`, `{{.run.conclusion}}`, `{{range first 5 .findings}}`. Each value is escaped for the place it stands in, and `plain` takes the signs of a chat markup out of text that came from a run. The address comes from a variable whose name starts with `MITOSHI_EXT_`, or from a file in the directory of secrets; it is never written in the manifest and never shown in full.
 
-A local server that reads GitHub only on demand does not notice a run that ends, so its sinks stay silent, except for a run you [follow](03-the-portal.md#follow-a-run). Start it with `mitoshi serve --sync background` to hear about every run. A test message, on the [Alerting](21-alerting.md) page, works in both modes.
+A local server that reads GitHub only on demand does not notice a run that ends, so its destinations stay silent, except for a run you [follow](03-the-portal.md#follow-a-run). Start it with `mitoshi serve --sync background` to hear about every run. A test message, on the [Alerting](21-alerting.md) page, works in both modes.
 
 ## On a team server
 

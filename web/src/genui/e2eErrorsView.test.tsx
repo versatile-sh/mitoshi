@@ -73,7 +73,7 @@ describe('the errors tool', () => {
 describe('E2EErrorsView', () => {
   it('links each error to its page and to its newest run, and says how many were left out', () => {
     const out = html(errors)
-    expect(out).toContain('/tests/results/o/r?tab=errors&amp;error=0123456789abcdef')
+    expect(out).toContain('/tests?tab=errors&amp;open=o/r/0123456789abcdef&amp;var-repo=o/r')
     expect(out).toContain('/run/o/r/55/1?tab=tests&amp;tool=playwright')
     expect(out).toContain('Showing 1 of 9 errors.')
     expect(out).not.toContain('Tests with this error')
@@ -99,7 +99,7 @@ describe('E2EErrorsView', () => {
   })
 
   it('says so when nothing failed, and when no run had the error that was asked for', () => {
-    expect(html({ ...errors, errors: [], total: 0 })).toContain('No browser test failed')
+    expect(html({ ...errors, errors: [], total: 0 })).toContain('No test failed')
     expect(html({ ...oneError, errors: [], tests: [], tests_total: 0 })).toContain('had this error')
   })
 })

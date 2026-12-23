@@ -60,8 +60,8 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- fail "autoscaling above 1 replica needs ha.enabled=true: with local state each pod would poll GitHub on its own" -}}
 {{- end -}}
 {{- end -}}
-{{- if lt (int .Values.terminationGracePeriodSeconds) (add (int .Values.preStop.sleepSeconds) 10) -}}
-{{- fail "terminationGracePeriodSeconds must be at least preStop.sleepSeconds plus 10 (5 seconds of server drain and margin)" -}}
+{{- if lt (int .Values.terminationGracePeriodSeconds) (add (int .Values.preStop.sleepSeconds) 15) -}}
+{{- fail "terminationGracePeriodSeconds must be at least preStop.sleepSeconds plus 15 (the server takes up to 13 seconds to stop)" -}}
 {{- end -}}
 {{- if .Values.networkPolicy.enabled -}}
 {{- range $k := list "s3" "ai" "audit" -}}
@@ -88,4 +88,21 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- if not (has .Values.migrations.mode (list "auto" "verify" "off")) -}}
 {{- fail "migrations.mode must be auto, verify or off" -}}
 {{- end -}}
+{{- end -}}
+
+{{- define "mitoshi.trustedCAEnv" -}}
+- name: SSL_CERT_FILE
+  value: {{ printf "/etc/mitoshi-ca/%s" .Values.trustedCA.key | quote }}
+{{- end -}}
+
+{{- define "mitoshi.trustedCAMount" -}}
+- name: trusted-ca
+  mountPath: /etc/mitoshi-ca
+  readOnly: true
+{{- end -}}
+
+{{- define "mitoshi.trustedCAVolume" -}}
+- name: trusted-ca
+  configMap:
+    name: {{ .Values.trustedCA.configMap | quote }}
 {{- end -}}

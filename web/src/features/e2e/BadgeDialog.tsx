@@ -2,8 +2,7 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { isLoopback } from '../../lib/loopback'
 import { sameRepo } from '../../lib/workspace'
-import { Button, CodeBlock, Dialog, ErrorState, Note, SelectField, Skeleton } from '../../ui'
-import { isLocalRepo } from '../fleet/derive'
+import { CodeBlock, Dialog, ErrorState, Note, SelectField, Skeleton } from '../../ui'
 import { badgePicture, useOpenBadgesQuery } from './badgeApi'
 import { badgeMarkdown, badgeYaml, type BadgePick, type OpenBadge } from './badgeText'
 
@@ -78,23 +77,11 @@ const BadgeBody = ({ repo }: { repo: string }) => {
   return badge ? <BadgeSnippet badge={badge} /> : <BadgeClosed repo={repo} />
 }
 
-/** The action that gives the Markdown of the badge of a repository; one of this machine has no address for a README. */
-export const BadgeAction = ({ repo }: { repo: string }) => {
-  const [open, setOpen] = useState<boolean>()
-  if (isLocalRepo(repo)) return null
-  return (
-    <>
-      <Button icon="image" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        Badge
-      </Button>
-      {open === undefined
-        ? null
-        : createPortal(
-            <Dialog open={open} onClose={() => setOpen(false)} title="Badge for a README">
-              <BadgeBody repo={repo} />
-            </Dialog>,
-            document.body,
-          )}
-    </>
+/** The dialog that gives the Markdown of the badge of a repository. */
+export const BadgeDialog = ({ repo, open, onClose }: { repo: string; open: boolean; onClose: () => void }) =>
+  createPortal(
+    <Dialog open={open} onClose={onClose} title="Badge for a README">
+      <BadgeBody repo={repo} />
+    </Dialog>,
+    document.body,
   )
-}

@@ -24,6 +24,12 @@ export type UserRow = {
   withoutGitHub: boolean
 }
 
+/** A person of a sign-in provider and the GitHub account they linked; `provider` is empty when no provider of the configuration has the issuer. */
+export type LinkRow = { login: string; provider: string; issuer: string; sub: string; since: string }
+
+/** The newest links, and whether there are more of them. */
+export type Links = { rows: LinkRow[]; more: boolean }
+
 export type Access = {
   providers: ProviderRow[]
   bindings: BindingRow[]

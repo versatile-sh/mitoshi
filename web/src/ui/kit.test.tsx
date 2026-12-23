@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vite-plus/test'
 import { Avatar } from './Avatar'
+import { GitHubPictures } from './GitHubPictures'
 import { LinkButton } from './Button'
 import { Card } from './Card'
 import { Chip } from './Chip'
@@ -137,6 +138,14 @@ describe('Avatar', () => {
     expect(html(<Avatar icon="repo" />)).not.toContain('avatar-initials')
     expect(html(<Avatar name="acme" />)).toContain('avatar-initials')
   })
+
+  it('asks github.com for a picture only while its people are there', () => {
+    const acme = <Avatar name="acme" github />
+    expect(html(acme)).toContain('src="https://github.com/acme.png')
+    const elsewhere = html(<GitHubPictures value={false}>{acme}</GitHubPictures>)
+    expect(elsewhere).toContain('avatar-initials')
+    expect(elsewhere).not.toContain('github.com')
+  })
 })
 
 describe('Card and StatGrid', () => {
@@ -164,6 +173,10 @@ describe('Card and StatGrid', () => {
 describe('Td', () => {
   it('names its column for the stacked card when given a label', () => {
     expect(html(<Td label="Started">1h</Td>)).toContain('data-label="Started"')
+  })
+  it('says what its figure counts when the row folds into lines', () => {
+    expect(html(<Td unit="runs">3</Td>)).toBe('<td data-unit="runs">3</td>')
+    expect(html(<Td unit={undefined}>3</Td>)).toBe('<td>3</td>')
   })
   it('adds no label attribute without one', () => {
     expect(html(<Td>1h</Td>)).not.toContain('data-label')

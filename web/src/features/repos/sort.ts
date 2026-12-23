@@ -1,5 +1,5 @@
 import type { RepoCardData } from '../overview/types'
-import { changeOf } from './history'
+import { changeOf, ratesIn } from './history'
 
 export const repoSortKeys = ['health', 'repo', 'runs', 'success', 'duration', 'trend', 'last'] as const
 export type RepoSortKey = (typeof repoSortKeys)[number]
@@ -24,9 +24,9 @@ const valueOf = (key: RepoSortKey, r: RepoCardData): number | null => {
     case 'trend':
       return changeOf(r.history)?.pct ?? null
     case 'runs':
-      return r.runs ?? r.sparkline.length
+      return r.unread ? null : ratesIn(r.history).of
     case 'success':
-      return r.success_rate_7d
+      return ratesIn(r.history).passedPct
     case 'last':
       return lastAt(r)
     default:

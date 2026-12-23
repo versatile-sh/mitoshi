@@ -17,20 +17,25 @@
   stroke: var(--failure);
 }
 .nav-item .follow-count {
-  position: absolute;
-  inset-inline-end: var(--space-2);
+  flex: none;
+  min-inline-size: calc(var(--pin-slot) - var(--space-2));
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: var(--text-micro);
   font-variant-numeric: tabular-nums;
+  text-align: end;
   transition: opacity var(--duration-fast) var(--ease-settle);
 }
 .sidebar:not([data-nav='rail']) .nav-pin .nav-item:has(> .follow-count) {
-  padding-inline-end: 3.75rem;
+  padding-inline-end: var(--space-2);
 }
 .nav-pin:has(> .pin-btn:focus-visible) .follow-count,
 .sidebar[data-nav='rail'] .follow-count {
   opacity: 0;
+}
+.sidebar[data-nav='rail'] .follow-count {
+  position: absolute;
+  inset-inline-end: var(--space-2);
 }
 @media (hover: hover) {
   .nav-pin:hover .follow-count {
@@ -38,11 +43,8 @@
   }
 }
 @media (hover: none) {
-  .nav-item .follow-count {
-    inset-inline-end: calc(var(--pin-slot) + var(--space-1));
-  }
   .sidebar:not([data-nav='rail']) .nav-pin .nav-item:has(> .follow-count) {
-    padding-inline-end: calc(var(--pin-slot) + 3.25rem);
+    padding-inline-end: var(--pin-slot);
   }
   .nav-pin:has(> .pin-btn:focus-visible) .follow-count {
     opacity: 1;

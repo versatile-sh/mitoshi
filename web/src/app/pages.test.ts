@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vite-plus/test'
 import {
+  boardParts,
   codeAhead,
   codeOf,
+  controls,
   Dashboard,
   PrPipeline,
   repoParts,
@@ -39,17 +41,19 @@ describe('the code of a route', () => {
 })
 
 describe('the code brought ahead', () => {
-  it('starts with the page on screen and its other tabs', () => {
+  it('starts with the page on screen, the controls on it and its other tabs', () => {
     const run = codeAhead(parseRoute('/run/acme/web/7/1'))
-    expect(run.slice(0, 3)).toEqual([...code('/run/acme/web/7/1'), RunTests, RunSurface])
-    const repo = codeAhead(parseRoute('/r/acme/web/logs'))
-    expect(repo[1]).toBe(repoParts.logs)
+    const page = [...code('/run/acme/web/7/1'), ...controls]
+    expect(run.slice(0, page.length + 2)).toEqual([...page, RunTests, RunSurface])
+    const repo = codeAhead(parseRoute('/r/acme/web/logs')).slice(controls.length)
     expect(repo.slice(2, 9)).toEqual(Object.values(repoParts))
+    expect(codeAhead(parseRoute('/r/acme/web/logs'))[1]).toBe(repoParts.logs)
   })
 
   it('has every tab of every page, whatever page is on screen', () => {
     const all = codeAhead(parseRoute('/'))
     for (const p of [
+      ...Object.values(boardParts),
       ...Object.values(repoParts),
       ...Object.values(settingsParts),
       RunTests,

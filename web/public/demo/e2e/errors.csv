@@ -1,26 +1,26 @@
 repo,error,frameworks,count,tests,runs,duration_ms,first_at,last_at,last_run_id,last_run_attempt,last_branch,last_sha,message
 versatile-sh/vtc,ef9adea13749f740,playwright,26,5,6,3640,2026-12-13T02:08:00Z,2026-12-17T18:08:00Z,50322551217,1,fix/checkout,77de68daecd823babbb58edb1c8e14d7106e83bb,Error: page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3000/cart
-versatile-sh/shinsoku,6ca223b12faca12d,cypress,21,1,7,,2026-12-16T07:08:00Z,2026-12-18T15:08:00Z,50322554217,1,main,b6589fc6ab0dc82cf12099d1c2d40ab994e8410c,AssertionError: Timed out retrying after 4000ms: expected '<img.avatar>' to have attribute 'src'
-versatile-sh/vtc,bb8253d5d158fe64,playwright,21,1,7,156450,2026-12-16T07:08:00Z,2026-12-18T15:08:00Z,50322554217,1,main,b6589fc6ab0dc82cf12099d1c2d40ab994e8410c,"Error: expect(locator).toHaveText(expected) failed
+versatile-sh/vtc,bb8253d5d158fe64,playwright,21,1,7,156450,2026-12-16T07:08:00Z,2026-12-18T15:06:04Z,50322554217,1,fix/674-playwright-jest-batch,86271be4e0bd239209735b83766360d287082791,"Error: expect(locator).toHaveText(expected) failed
 Locator: getByRole('status')
 Expected: ""Payment accepted"""
-versatile-sh/shinsoku,db6d087f54cf55bc,cypress,17,2,7,,2026-12-13T02:08:00Z,2026-12-18T15:08:00Z,50322554217,1,main,b6589fc6ab0dc82cf12099d1c2d40ab994e8410c,"AssertionError: Timed out retrying after 4000ms: Expected to find element: `[data-test=result]`, but never found it."
-versatile-sh/vtc,7eec9004b6671f83,playwright,17,2,7,95710,2026-12-13T02:08:00Z,2026-12-18T15:08:00Z,50322554217,1,main,b6589fc6ab0dc82cf12099d1c2d40ab994e8410c,"TimeoutError: locator.click: Timeout 5000ms exceeded.
+versatile-sh/shinsoku,6ca223b12faca12d,cypress,21,1,7,,2026-12-16T07:08:00Z,2026-12-17T20:08:00Z,50322554218,1,feat/profile,84a516841ba77a5b4648de2cd0dfcb30ea46dbb4,AssertionError: Timed out retrying after 4000ms: expected '<img.avatar>' to have attribute 'src'
+versatile-sh/vtc,7eec9004b6671f83,playwright,17,2,7,95710,2026-12-13T02:08:00Z,2026-12-18T15:06:04Z,50322554217,1,fix/674-playwright-jest-batch,86271be4e0bd239209735b83766360d287082791,"TimeoutError: locator.click: Timeout 5000ms exceeded.
 waiting for getByRole('button', { name: 'Apply' })"
-acme/api-gateway,862f25adcd4d9f7b,java,12,2,6,9826,2026-12-10T02:55:00Z,2026-12-18T13:40:00Z,50322550099,1,main,b365ac13e72ca26628f10a06398a88c4570416e7,java.lang.IllegalStateException: no healthy upstream for eu-west
+versatile-sh/shinsoku,db6d087f54cf55bc,cypress,17,2,7,,2026-12-13T02:08:00Z,2026-12-17T20:08:00Z,50322554218,1,feat/profile,84a516841ba77a5b4648de2cd0dfcb30ea46dbb4,"AssertionError: Timed out retrying after 4000ms: Expected to find element: `[data-test=result]`, but never found it."
+acme/api-gateway,862f25adcd4d9f7b,java,12,2,6,9826,2026-12-10T02:55:00Z,2026-12-18T13:55:16Z,50322550099,1,main,b365ac13e72ca26628f10a06398a88c4570416e7,java.lang.IllegalStateException: no healthy upstream for eu-west
 versatile-sh/vtc,8527e62a25b96359,playwright,10,1,6,54000,2026-12-13T02:08:00Z,2026-12-17T18:08:00Z,50322551217,1,fix/checkout,77de68daecd823babbb58edb1c8e14d7106e83bb,"Error: expect(locator).toBeVisible() failed
 Locator: getByRole('row').first()
 Expected: visible"
 versatile-sh/vtc,f640b8becaaf511a,playwright,10,1,6,300000,2026-12-13T02:08:00Z,2026-12-17T18:08:00Z,50322551217,1,fix/checkout,77de68daecd823babbb58edb1c8e14d7106e83bb,"Error: page.goto: Test timeout of 30000ms exceeded.
 navigating to ""http://localhost:3000/account"", waiting until ""load"""
-versatile-sh/vtc,72ba9c231497804c,pytest,8,1,8,736,2026-12-12T11:10:00Z,2026-12-18T13:40:00Z,50322550471,1,feat/vtc-shards,1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5,AssertionError: assert 11 == 12
-versatile-sh/vtc,a01b22884831e283,playwright,8,2,6,18720,2026-12-13T02:08:00Z,2026-12-18T15:08:00Z,50322554217,1,main,b6589fc6ab0dc82cf12099d1c2d40ab994e8410c,"Error: expect(page).toHaveScreenshot(expected) failed
+versatile-sh/vtc,72ba9c231497804c,pytest,8,1,8,736,2026-12-12T11:10:00Z,2026-12-18T13:55:16Z,50322550471,1,feat/vtc-shards,1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5,AssertionError: assert 11 == 12
+versatile-sh/vtc,a01b22884831e283,playwright,8,2,6,18720,2026-12-13T02:08:00Z,2026-12-18T15:06:04Z,50322554217,1,fix/674-playwright-jest-batch,86271be4e0bd239209735b83766360d287082791,"Error: expect(page).toHaveScreenshot(expected) failed
 Snapshot: home.png"
-versatile-sh/vtc,29fee014d236af13,go,7,1,7,4506,2026-12-08T12:10:00Z,2026-12-18T13:40:00Z,50322550471,1,feat/vtc-shards,1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5,"waited 1.02s before the second try, want at most 1s"
-versatile-sh/vtc,f632e5c5557d65c1,go,4,1,4,7084,2026-12-06T03:10:00Z,2026-12-18T13:40:00Z,50322550471,1,feat/vtc-shards,1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5,3 of 4 workers got a shard within 2s
+versatile-sh/vtc,29fee014d236af13,go,7,1,7,4506,2026-12-08T12:10:00Z,2026-12-18T13:55:16Z,50322550471,1,feat/vtc-shards,1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5,"waited 1.02s before the second try, want at most 1s"
+versatile-sh/vtc,f632e5c5557d65c1,go,4,1,4,7084,2026-12-06T03:10:00Z,2026-12-18T13:55:16Z,50322550471,1,feat/vtc-shards,1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5,3 of 4 workers got a shard within 2s
 versatile-sh/vtc,75e3dd1b5f13e8a5,go,2,1,2,4964,2026-12-06T03:10:00Z,2026-12-17T05:10:00Z,50322548471,1,feat/vtc-shards,60ba272f3d959f9e7544d9763dc616f528edfa44,"the cache holds 67108904 bytes, the limit is 67108864"
 versatile-sh/vtc,b9ce8449c82e8390,vitest,2,1,2,1059,2026-12-10T02:10:00Z,2026-12-15T15:10:00Z,50322544471,1,main,3501839642017bbc4063d35a00d975a1fb0b325b,Error: Test timed out in 500ms.
 versatile-sh/vtc,0e6e8a000e6a5b51,pytest,2,1,2,6556,2026-12-09T07:10:00Z,2026-12-11T16:10:00Z,50322534471,1,main,5e3c1bc9259f841aa178ac226effdf8436f79203,"requests.exceptions.ReadTimeout: HTTPConnectionPool(host='127.0.0.1', port=8123): Read timed out. (read timeout=3)"
 acme/api-gateway,4f9be157cbfe8d3b,java,2,1,2,22,2026-12-06T22:55:00Z,2026-12-10T02:55:00Z,50322530099,1,main,30aea375ecf1277b6957a4295fd2bcded10436a0,org.opentest4j.AssertionFailedError: expected: <2026-12-10T09:00:00Z> but was: <2026-12-10T09:00:01Z>
-versatile-sh/vtc,65da532c34dc877d,go,2,2,1,414,2026-12-18T13:40:00Z,2026-12-18T13:40:00Z,50322550471,1,feat/vtc-shards,1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5,open index: unexpected EOF
-versatile-sh/vtc,7243b9e1dd437a2a,vitest,1,1,1,9,2026-12-18T13:40:00Z,2026-12-18T13:40:00Z,50322550471,1,feat/vtc-shards,1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5,AssertionError: expected 3 to be 2 // Object.is equality
+versatile-sh/vtc,65da532c34dc877d,go,2,2,1,414,2026-12-18T13:55:16Z,2026-12-18T13:55:16Z,50322550471,1,feat/vtc-shards,1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5,open index: unexpected EOF
+versatile-sh/vtc,7243b9e1dd437a2a,vitest,1,1,1,9,2026-12-18T13:55:16Z,2026-12-18T13:55:16Z,50322550471,1,feat/vtc-shards,1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5,AssertionError: expected 3 to be 2 // Object.is equality

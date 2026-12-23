@@ -24,6 +24,11 @@ func tried(t *testing.T, m Model, edits ...string) (Plan, []string) {
 	if err != nil {
 		t.Fatalf("%v: %v", edits, err)
 	}
+	for _, text := range assumed {
+		if word := insideWords.FindString(text); word != "" {
+			t.Errorf("%v says %q in: %s", edits, word, text)
+		}
+	}
 	return after.Plan(cost.DefaultPrices()), assumed
 }
 
@@ -43,17 +48,20 @@ func TestMoreShardsShortenTheTestsAndKeepTheirSetup(t *testing.T) {
 	six, said := tried(t, m, "shards:test:6")
 	const work, skew = 480.0, 200 * 3 / 480.0
 	near(t, "wall", today.WallS-six.WallS, 200-work/6*skew, 0.01)
-	if len(said) != 1 || !strings.Contains(said[0], "1.25 times the mean") {
+	if len(said) != 1 || !strings.Contains(said[0], "25% more than with an even split") {
 		t.Errorf("assumptions = %q", said)
 	}
 	if six.MachinesMax != 6 {
 		t.Errorf("machines = %d", six.MachinesMax)
 	}
-	near(t, "runner time", six.RunnerS-today.RunnerS, 3*50, 0.01)
+	near(t, "machine time", six.RunnerS-today.RunnerS, 3*50, 0.01)
 	same, _ := tried(t, m, "shards:test:3")
 	near(t, "same number", same.WallS, today.WallS, 0)
-	one, _ := tried(t, m, "shards:test:1")
+	one, said := tried(t, m, "shards:test:1")
 	near(t, "one machine", one.WallS-today.WallS, work-200, 0.01)
+	if !slices.Contains(said, "One machine does what 3 machines share today.") {
+		t.Errorf("assumptions = %q", said)
+	}
 }
 
 func TestAJobWithoutShardsIsSplitWithAStatedGuess(t *testing.T) {
@@ -66,7 +74,7 @@ func TestAJobWithoutShardsIsSplitWithAStatedGuess(t *testing.T) {
 	}
 	p, said := tried(t, m, "shards:unit:4")
 	near(t, "wall", p.WallS, 10+100*evenSkew, 0.01)
-	if len(said) != 1 || !strings.Contains(said[0], "no shards today") {
+	if len(said) != 1 || !strings.Contains(said[0], "one machine does all of it today") {
 		t.Errorf("assumptions = %q", said)
 	}
 }
@@ -148,7 +156,7 @@ func TestARunnerChangeFollowsTheSamples(t *testing.T) {
 	today := m.Plan(cost.DefaultPrices())
 	p, said := tried(t, m, "runner:build:linux-8-cores")
 	near(t, "no samples keep the time", p.WallS, today.WallS, 0)
-	if p.CostMicros-today.CostMicros != 3*(22000-6000) || !strings.Contains(said[0], "no samples") {
+	if p.CostMicros-today.CostMicros != 3*(22000-6000) || !strings.Contains(said[0], "not measured") {
 		t.Errorf("cost %d then %d, %q", today.CostMicros, p.CostMicros, said)
 	}
 	m.job("build").Usage = usageOf(busy(2, 100, 20))

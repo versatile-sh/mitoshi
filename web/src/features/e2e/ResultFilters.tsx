@@ -2,19 +2,24 @@ import { useState } from 'react'
 import { currentTransport } from '../../api/api'
 import { replacePlace } from '../../app/address'
 import { go } from '../../app/navigate'
-import { href, resultFilters, useCaughtUp, type ResultFilter, type Route } from '../../app/route'
-import { Button, SearchField } from '../../ui'
-import { ChipPicker } from './ChipPicker'
+import {
+  flakyBands,
+  href,
+  resultFilters,
+  useCaughtUp,
+  type FlakyBand,
+  type ResultFilter,
+} from '../../app/route'
+import { SearchField, type FilterField } from '../../ui'
+import { Narrow } from './ListBar'
+import type { ResultsRoute } from './openIn'
 import { stackName } from './stacks'
 import { toFirstRow } from './StatList'
 import type { Facets } from './types'
 
-export type ResultsRoute = Extract<Route, { name: 'e2e' }>
-
 type Kind = {
   key: keyof ResultFilter
   label: string
-  all: string
   facet: keyof Facets
   text?: (value: string) => string
 }
@@ -22,13 +27,19 @@ type Kind = {
 const systems: Readonly<Record<string, string>> = { linux: 'Linux', macos: 'macOS', windows: 'Windows' }
 
 const kinds: readonly Kind[] = [
-  { key: 'framework', label: 'Stack', all: 'All stacks', facet: 'frameworks', text: stackName },
-  { key: 'branch', label: 'Branch', all: 'All branches', facet: 'branches' },
-  { key: 'project', label: 'Project', all: 'All projects', facet: 'projects' },
-  { key: 'tag', label: 'Tag', all: 'All tags', facet: 'tags' },
-  { key: 'os', label: 'System', all: 'All systems', facet: 'os', text: (v) => systems[v] ?? v },
-  { key: 'actor', label: 'Author', all: 'All authors', facet: 'actors' },
+  { key: 'framework', label: 'Stack', facet: 'frameworks', text: stackName },
+  { key: 'branch', label: 'Branch', facet: 'branches' },
+  { key: 'project', label: 'Project', facet: 'projects' },
+  { key: 'tag', label: 'Tag', facet: 'tags' },
+  { key: 'os', label: 'System', facet: 'os', text: (v) => systems[v] ?? v },
+  { key: 'actor', label: 'Author', facet: 'actors' },
 ]
+
+const bandText: Record<FlakyBand, string> = {
+  often: 'Often, 20% or more',
+  sometimes: 'Sometimes, 5% or more',
+  rarely: 'Rarely, under 5%',
+}
 
 /** The names of the filters that a ranking of the sample data cannot follow, because its rows do not say in which runs they were; empty on a server. */
 export const unfollowed = (r: ResultFilter, followed: readonly (keyof ResultFilter)[]): string =>
@@ -50,9 +61,9 @@ export const narrow = (to: ResultsRoute): void => {
 }
 
 /** The same section without any filter. */
-export const withoutFilters = ({ repo, tab }: ResultsRoute): ResultsRoute => ({
+export const withoutFilters = ({ only, tab }: ResultsRoute): ResultsRoute => ({
   name: 'e2e',
-  ...(repo ? { repo } : {}),
+  ...(only ? { only } : {}),
   ...(tab ? { tab } : {}),
 })
 
@@ -70,37 +81,45 @@ export const TestSearch = ({ route }: { route: ResultsRoute }) => {
       onChange={(q) => {
         setText(q)
         toFirstRow()
-        replacePlace(href({ ...route, q }))
+        replacePlace(href({ ...route, open: '', q }))
       }}
     />
   )
 }
 
-/** What the results are narrowed to, in one row that keeps its height: the stack always, and each other fact once the runs of the time range have two values of it. */
+const one = (key: string, label: string, options: string[], value: string | undefined): FilterField => ({
+  key,
+  label,
+  options: value && !options.includes(value) ? [value, ...options] : options,
+  value: value ? [value] : [],
+  single: true,
+})
+
+/** What the results can be narrowed to: a fact once the runs of the time range have two values of it, how often a flaky test is flaky, and the file that was opened. */
+export const fieldsOf = (route: ResultsRoute, facets: Facets | undefined): FilterField[] => [
+  ...kinds.flatMap(({ key, label, facet, text }) => {
+    const values = facets?.[facet] ?? []
+    if (values.length < 2 && !route[key]) return []
+    const field = one(key, label, values, route[key])
+    if (text) field.labels = Object.fromEntries(field.options.map((v) => [v, text(v)]))
+    return field
+  }),
+  ...(route.tab === 'flaky'
+    ? [{ ...one('severity', 'How often', [...flakyBands], route.severity), labels: bandText }]
+    : []),
+  ...(route.spec ? [one('spec', 'File', [], route.spec)] : []),
+]
+
+/** The filters of the results behind one button, and what is on beside it where there is room. */
 export const ResultFilters = ({ route, facets }: { route: ResultsRoute; facets: Facets | undefined }) => {
+  const fields = fieldsOf(route, facets)
+  if (fields.length === 0) return null
   return (
-    <div className="e2e-filters e2e-results-by" role="group" aria-label="Filters">
-      {kinds.map(({ key, label, all, facet, text = String }) => {
-        const value = route[key] ?? ''
-        const values = facets?.[facet] ?? []
-        if (key !== 'framework' && values.length < 2 && !value) return null
-        const listed = value && !values.includes(value) ? [value, ...values] : values
-        return (
-          <ChipPicker
-            key={key}
-            label={label}
-            all={all}
-            value={value}
-            options={listed.map((v) => ({ value: v, text: text(v) }))}
-            onSelect={(v) => narrow({ ...route, [key]: v })}
-          />
-        )
-      })}
-      {isNarrowed(route) ? (
-        <Button variant="ghost" icon="x" onClick={() => narrow(withoutFilters(route))}>
-          Clear
-        </Button>
-      ) : null}
-    </div>
+    <Narrow
+      strip
+      filters={fields}
+      onFilter={(key, [value = '']) => narrow({ ...route, open: '', [key]: value })}
+      onClear={() => narrow(withoutFilters(route))}
+    />
   )
 }

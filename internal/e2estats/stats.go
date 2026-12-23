@@ -13,14 +13,15 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
-// The orders of a ranking.
+// The orders of a ranking; SortAll holds every test, the ones that fail most first.
 const (
+	SortAll     = "all"
 	SortSlowest = "slowest"
 	SortFailing = "failing"
 	SortFlaky   = "flaky"
 )
 
-// ValidSort reports whether s names an order.
+// ValidSort reports whether s names an order that files and suites have too, which is every one but SortAll.
 func ValidSort(s string) bool { return s == SortSlowest || s == SortFailing || s == SortFlaky }
 
 func rate(part, whole int) float64 {
@@ -307,6 +308,34 @@ func SortTests(list []model.E2ETestStat, sort string) {
 
 // IsFlaky reports whether a test has one of the two flaky signs in the window.
 func IsFlaky(t model.E2ETestStat) bool { return orZero(t.Flaky) > 0 || t.MixedCommits > 0 }
+
+// Ranks reports whether a ranking holds a test, which needs the figure that orders it: a failure, a flaky sign or a duration.
+func Ranks(t model.E2ETestStat, sort string) bool {
+	switch sort {
+	case SortFailing:
+		return t.Failed > 0
+	case SortFlaky:
+		return IsFlaky(t)
+	case SortSlowest:
+		return t.P95MS != nil
+	default:
+		return true
+	}
+}
+
+// Failing counts the tests of a failing ranking that failed in their newest result too, and the ones set aside, which count for nothing else.
+func Failing(list []model.E2ETestStat) *model.E2EFailing {
+	out := &model.E2EFailing{}
+	for _, t := range list {
+		switch {
+		case t.Quarantined:
+			out.Quarantined++
+		case t.LastOutcome == model.E2EFailed:
+			out.Still++
+		}
+	}
+	return out
+}
 
 // SortSpecs orders a ranking of spec files.
 func SortSpecs(list []model.E2ESpecStat, sort string) {

@@ -178,7 +178,7 @@ func (d *decoder) each(p pair, ctx string, read func(*node)) {
 	}
 	for _, it := range items {
 		if it.kind != kindMap {
-			d.fail(it.line, "%s must hold mappings", ctx)
+			d.fail(it.line, "%s must hold entries with settings of their own, got %s", ctx, it.given())
 			continue
 		}
 		read(it)
@@ -380,7 +380,7 @@ func (d *decoder) manifestSink(it *node, m *Manifest) {
 func (d *decoder) headers(p pair) []notify.Header {
 	var out []notify.Header
 	if p.val.kind != kindMap {
-		d.fail(p.line, "headers must be a mapping")
+		d.fail(p.line, "headers must hold one line for each header, got %s", p.val.given())
 		return nil
 	}
 	for _, hp := range p.val.pairs {
@@ -438,7 +438,7 @@ func (d *decoder) panelQuery(qp pair, p *ManifestPanel) {
 		if v, ok := d.text(sp, "query.since"); ok {
 			parts := sinceValue.FindStringSubmatch(v)
 			if parts == nil {
-				d.fail(sp.line, "query.since must be a number of hours or days, such as 24h or 7d")
+				d.mustBe(sp, "query.since", "a number of hours or days, such as 24h or 7d")
 			} else {
 				n, _ := parseNumber(parts[1])
 				p.Since = time.Duration(n) * time.Hour

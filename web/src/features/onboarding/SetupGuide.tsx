@@ -34,7 +34,7 @@ export const FirstSetup = () => {
       size="fill"
       title="Set up Mitoshi"
       meta={`${done} of ${total} done`}
-      info="Five short steps from a first start to your own runs, with your AI attached. Each step checks itself against the API. Reopen this guide any time from Help."
+      info="Only the first step is needed to see your runs, the others show you more. You find this guide again in Help."
       actions={<Dismiss />}
     >
       <SetupSteps setup={setup} onFinish={dismissSetup} />

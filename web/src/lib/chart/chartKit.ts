@@ -59,9 +59,9 @@ const LONG_COUNT = 10_000
 
 const SHORT = { notation: 'compact', maximumFractionDigits: 1 } as const
 
-/** A gridline value as its axis writes it; a count from ten thousand up is short (12.5K), so the labels keep their gutter. */
-export const axisLabel = (kind: AxisKind, v: number): string => {
-  if (kind === 'seconds') return v === 0 ? '0' : tickLabel(Math.round(v))
+/** A gridline value as its axis writes it, `step` apart from the next one; a count from ten thousand up is short (12.5K), so the labels keep their gutter. */
+export const axisLabel = (kind: AxisKind, v: number, step = 0): string => {
+  if (kind === 'seconds') return v === 0 ? '0' : tickLabel(Math.round(v), step)
   if (kind === 'percent') return `${v}%`
   if (kind === 'usd') return v === 0 ? '$0' : usd(v)
   return v.toLocaleString(localeOf(getPrefs()), v < LONG_COUNT ? {} : SHORT)
@@ -143,6 +143,10 @@ export const zoneOffset = (ms: number, zone: string): number => {
   return asUtc - Math.floor(ms / 1000) * 1000
 }
 
+/** The instant at which a clock in `zone` shows what `wall` shows in UTC. */
+export const instantAt = (wall: number, zone: string): number =>
+  wall - zoneOffset(wall - zoneOffset(wall, zone), zone)
+
 /** The start of the bucket of `size` ms that holds `ms`, on the wall clock of `zone`. */
 export const floorTo = (ms: number, size: number, zone: string): number => {
   const off = zoneOffset(ms, zone)
@@ -188,9 +192,14 @@ export const isInstant = (ms: number): boolean => Math.abs(ms) <= LATEST
 
 export const momentLabel = (ms: number, zone: string): string => formatter('full', zone).format(ms)
 
-/** The title of a bucket in a tooltip: a day for day buckets, otherwise the day and the clock span. */
-export const bucketTitle = (start: number, end: number, size: number, zone: string): string =>
-  size >= DAY ? dayLabel(start, zone) : `${momentLabel(start, zone)} to ${clockLabel(end, zone)}`
+/** The day most of the 24 hours from `start` lie in, so that a day cut in another zone keeps its own name. */
+const dayFrom = (start: number, zone: string): string => dayLabel(start + DAY / 2, zone)
+
+/** The title of a bucket in a tooltip: a day or the first and the last of several, otherwise the day and the clock span. */
+export const bucketTitle = (start: number, end: number, size: number, zone: string): string => {
+  if (size >= 2 * DAY) return `${dayFrom(start, zone)} to ${dayFrom(end - DAY, zone)}`
+  return size >= DAY ? dayFrom(start, zone) : `${momentLabel(start, zone)} to ${clockLabel(end, zone)}`
+}
 
 const boundaries = (from: number, to: number, unit: number, zone: string): number[] => {
   const out: number[] = []
@@ -226,6 +235,16 @@ export const timeTicks = (
     })
 }
 
+/** A tick in the middle of each slot of a day or more, named by its first day. Without room for all of them some are left out evenly, never the newest. */
+export const slotTicks = ({ from, to }: Axis, size: number, widthPx: number, zone: string): TimeTick[] => {
+  const count = Math.round((to - from) / size)
+  if (count <= 0 || widthPx <= 0) return []
+  const stride = Math.max(1, Math.ceil(((6 * CHAR_PX + TICK_GAP) * count) / widthPx))
+  return Array.from({ length: count }, (_, i) => from + i * size)
+    .filter((_, i) => (count - 1 - i) % stride === 0)
+    .map((start) => ({ t: start + size / 2, label: dayFrom(start, zone), major: true }))
+}
+
 export type Placed = { t: number; x: number; left: number; label: string; major: boolean }
 
 /** Pixel positions for ticks: labels are clamped inside the plot and any label that would touch the previous one is dropped. */
@@ -259,8 +278,11 @@ export const yScale =
   (v: number): number =>
     PAD_TOP + (1 - Math.min(Math.max(v, 0), top) / top) * innerHeight(p)
 
-/** The pixel width of a bar in a slot: never touching its neighbours and never fatter than `BAR_MAX`. */
-export const barWidth = (slotPx: number): number => Math.max(BAR_MIN, Math.min(BAR_MAX, slotPx - BAR_GAP))
+/** The pixel width of a bar in a slot, never touching its neighbours: no fatter than `BAR_MAX`, or with `whole` as wide as the slot allows. */
+export const barWidth = (slotPx: number, whole = false): number => {
+  const gap = whole ? Math.max(BAR_GAP, Math.min(BAR_MAX, slotPx / 8)) : BAR_GAP
+  return Math.max(BAR_MIN, Math.min(whole ? slotPx : BAR_MAX, slotPx - gap))
+}
 
 /** The index of the bucket under pixel `x`, clamped to the plot. */
 export const bucketAt = (x: number, axis: Axis, size: number, p: Plot, count: number): number => {

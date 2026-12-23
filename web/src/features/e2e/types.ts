@@ -339,10 +339,14 @@ export type E2ECauses = { causes: unknown[]; total: number }
 
 export type E2ESuites = { suites: SuiteStat[]; total: number; coverage: Coverage; next: string }
 export type E2ESpecs = { specs: SpecStat[]; total: number; coverage: Coverage; next: string }
+/** Of the tests that failed, how many failed in their newest result too, and how many are set aside, which count only there. */
+export type StillFailing = { still: number; quarantined: number }
+
 export type E2ETests = {
   tests: TestStat[]
   total: number
   severity: Severity | null
+  failing: StillFailing | null
   coverage: Coverage
   next: string
 }

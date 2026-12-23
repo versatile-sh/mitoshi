@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -203,6 +204,21 @@ func TestStaleReadServesPersistedBodyAndRevalidates(t *testing.T) {
 	<-done
 	if calls.Load() != 2 {
 		t.Fatalf("calls = %d, want 2 (one fetch, one background revalidation)", calls.Load())
+	}
+}
+
+func TestAnAnswerThatGrewTooBigForTheMemoryLeavesNoOlderOneThere(t *testing.T) {
+	c := NewClient("tok", "https://github.test")
+	small, other := cacheEntry{body: []byte("old")}, cacheEntry{body: []byte("other")}
+	c.remember("a", small)
+	c.remember("b", other)
+	c.remember("a", cacheEntry{body: make([]byte, maxEntryBytes+1)})
+	if _, held := c.cache["a"]; held || c.bytes != len(other.body) || !slices.Equal(c.order, []string{"b"}) {
+		t.Fatalf("held %v, %d bytes in the order %v; want only the other answer", held, c.bytes, c.order)
+	}
+	c.remember("a", small)
+	if got, held := c.cache["a"]; !held || string(got.body) != "old" || c.bytes != len(small.body)+len(other.body) {
+		t.Fatalf("held %v, %d bytes; want the answer that fits again", held, c.bytes)
 	}
 }
 

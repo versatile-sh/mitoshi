@@ -88,6 +88,18 @@ func TestAChangeReachesEveryAnswerMadeFromThePieceAndNoOther(t *testing.T) {
 	}
 }
 
+func TestAPieceIsTheSameHoweverItsRepositoryIsWritten(t *testing.T) {
+	t.Parallel()
+	b := New(newClock().now)
+	sub := b.Subscribe("")
+	defer sub.Close()
+	answerWith(b, "", "/pull", "https://api.github.com/repos/Acme/App/pulls/7")
+	b.Checked(context.Background(), "acme/app", "https://api.github.com/repos/acme/app/pulls/7", Changed)
+	if got := sub.Take(); len(got) != 1 || !got[0].Changed {
+		t.Fatalf("told %+v, want the page of the repository that is written otherwise", got)
+	}
+}
+
 func TestAnAnswerThatSaysWhenItsPieceWasReadIsReadAgainAfterEveryCheck(t *testing.T) {
 	t.Parallel()
 	c := newClock()

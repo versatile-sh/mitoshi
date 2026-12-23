@@ -24,7 +24,7 @@
   overflow-wrap: anywhere;
 }
 .st-list .st-row.ig-repo {
-  grid-template-columns: minmax(0, 3fr) minmax(0, 4fr) 9rem 7.5rem;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 4fr) 12rem 7.5rem;
 }
 .ig-repo > .btn {
   justify-self: stretch;

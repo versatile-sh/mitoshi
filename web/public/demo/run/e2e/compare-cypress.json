@@ -2,8 +2,8 @@
  "repo": "versatile-sh/vtc",
  "run_id": 50322554218,
  "run_attempt": 1,
- "run_number": 1117,
- "workflow": "ci",
+ "run_number": 412,
+ "workflow": "browser tests",
  "running": false,
  "base_branch": "main",
  "pull_request": 712,
@@ -11,11 +11,11 @@
   {
    "framework": "cypress",
    "base": {
-    "run_id": 50322550217,
+    "run_id": 50322550218,
     "run_attempt": 1,
-    "run_number": 1114,
+    "run_number": 409,
     "sha": "1b6453892473a467d07372d45eb05abc2031647a",
-    "at": "2026-12-17T11:08:00.000Z",
+    "at": "2026-12-17T11:08:00Z",
     "duration_ms": 30600,
     "totals": {
      "tests": 7,
@@ -73,7 +73,7 @@
        "base_outcome": "failed",
        "duration_ms": 6410,
        "base_duration_ms": 6150,
-       "error": "Image was 3.71% different from saved snapshot with 37990 different pixels.",
+       "error": "Image was 3.71% different from saved snapshot with 37990 different pixels.\nSnapshot: shows the new prices",
        "failure": "known"
       },
       {

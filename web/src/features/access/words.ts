@@ -41,7 +41,7 @@ const roles: Record<string, { name: string; may: string }> = {
   viewer: { name: 'Viewer', may: 'Reads runs, timings, tests and the diagnosis.' },
   maintainer: {
     name: 'Maintainer',
-    may: 'A viewer who also exports, asks the assistant and acts on GitHub.',
+    may: 'A viewer who also exports, asks the assistant, acts on GitHub and shares dashboards.',
   },
   admin: { name: 'Admin', may: 'Everything, these settings too.' },
   auditor: { name: 'Auditor', may: 'Reads the audit log, the policy and compliance, and no run.' },
@@ -58,11 +58,12 @@ export const roleTone = (role: string): Tone => (role === 'admin' ? 'accent' : '
 
 const actions: Record<string, string> = {
   read_runs: 'Read runs',
-  read_samples: 'Read CPU and memory samples',
+  read_samples: 'Read CPU and memory use',
   read_analysis: 'Read the diagnosis',
   export: 'Export',
   use_ai: 'Ask the assistant',
   act_github: 'Act on GitHub',
+  share_dashboards: 'Share dashboards',
   admin_audit: 'Read the audit log',
   admin_access: 'Manage access',
   admin_settings: 'Change the settings',

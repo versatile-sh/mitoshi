@@ -1,13 +1,19 @@
 import type { ReactNode } from 'react'
 import { setTimeRange, useTimeRange, type Range } from '../../app/range'
-import { editPlace } from '../../app/address'
 import { useConfig } from '../../app/config'
-import { href, runHref, type Route } from '../../app/route'
-import { plural } from '../../lib/format'
+import { showsOne } from '../../app/narrow'
+import { filtersOf, followed } from '../../app/pageFilters'
+import { href, useRouteFact, type Route } from '../../app/route'
+import { replaceSearch } from '../../app/urlState'
+import { useUrlVariables, variableKeys, writeVariable } from '../../app/variables'
+import { projectFile } from '../../lib/docs'
+import { repoWeb } from '../../lib/githubWeb'
 import { listOrgs, orgsOf } from '../../lib/workspace'
-import type { AppConfig, RunSummary } from '../../model/types'
+import type { AppConfig } from '../../model/types'
 import { Button, CodeBlock, Empty, LinkButton, Skeleton } from '../../ui'
-import { firstReadText, useFirstReadScope } from '../fleet/firstRead'
+import { isLocalRepo } from '../fleet/derive'
+import { firstReadText, useFirstReadScope, useIdleRepos } from '../fleet/firstRead'
+import { openHelp } from '../help/helpStore'
 import { useSignOut } from '../login/useSignOut'
 import { FollowHere } from '../settings/FollowForm'
 import { StackCommands } from './StackCommands'
@@ -15,24 +21,32 @@ import { emptyReasonOf, type EmptyReason } from './emptyReason'
 import { SAMPLER_STEPS } from './snippets'
 import { useGithubLink } from './useGithubLink'
 import { missingFix, missingLead } from './read'
+import { SeeExample, WaysIn } from './WaysIn'
 import './empty.css'
+
+type ButtonAction = { kind: 'button'; label: string; onClick: () => void; primary?: boolean }
 
 export type EmptyAction =
   | { kind: 'command'; code: string; label: string }
-  | { kind: 'stacks'; mode: 'sampler' | 'local' }
+  | { kind: 'stacks' }
   | { kind: 'link'; href: string; label: string; external?: boolean; primary?: boolean }
-  | { kind: 'button'; label: string; onClick: () => void; primary?: boolean }
+  | ButtonAction
   | { kind: 'form'; form: ReactNode }
 
-const DOCS_BASE = 'https://github.com/versatile-sh/mitoshi/blob/main/docs'
+const GUIDE = /^guide\/(.+)\.md$/
 
-/** An external link to one page of the project documentation. */
-export const docsAction = (file: string, label: string, anchor = ''): EmptyAction => ({
-  kind: 'link',
-  href: `${DOCS_BASE}/${file}${anchor}`,
-  label,
-  external: true,
-})
+/** One page of the project documentation: a guide opens in Help at the chapter, every other file on GitHub. */
+export const docsAction = (file: string, label: string, anchor = ''): EmptyAction => {
+  const guide = GUIDE.exec(file)?.[1]
+  return guide
+    ? {
+        kind: 'button',
+        label,
+        onClick: () =>
+          openHelp({ view: 'guide', guide, ...(anchor ? { anchor: anchor.replace('#', '') } : {}) }),
+      }
+    : { kind: 'link', href: projectFile(`docs/${file}${anchor}`), label, external: true }
+}
 
 /** A link to one route of the portal. */
 export const routeAction = (route: Route, label: string): EmptyAction => ({
@@ -46,7 +60,7 @@ const Action = ({ action }: { action: EmptyAction }) => {
     case 'command':
       return <CodeBlock code={action.code} label={action.label} />
     case 'stacks':
-      return <StackCommands mode={action.mode} />
+      return <StackCommands />
     case 'form':
       return action.form
     case 'link':
@@ -72,24 +86,22 @@ type GuidedEmptyProps = {
   title: string
   why: ReactNode
   action?: EmptyAction | null | undefined
+  also?: EmptyAction | null | undefined
   example?: string
 }
 
-/** An empty panel that says why it is empty and offers the one action that fills it, with `example` as the route that shows it filled with sample data; while repositories are still being read for the first time it says that instead. */
+/** An empty panel that says why it is empty and offers the action that fills it, `also` a second one that may, with `example` as the route that shows it filled with sample data; while repositories are still being read for the first time it says that instead. */
 export const GuidedEmpty = (props: GuidedEmptyProps) => {
   const read = useFirstReadScope()
-  const { title, why, action, example }: GuidedEmptyProps = read ? firstReadText(read) : props
+  const { title, why, action, also, example }: GuidedEmptyProps = read ? firstReadText(read) : props
   return (
     <div className="ge">
       <Empty title={title}>{why}</Empty>
       {action ? (
         <div className="ge-action">
           <Action action={action} />
-          {example ? (
-            <LinkButton href={editPlace(example, (q) => q.set('demo', ''))} apart>
-              See an example
-            </LinkButton>
-          ) : null}
+          {also ? <Action action={also} /> : null}
+          {example ? <SeeExample at={example} /> : null}
         </div>
       ) : null}
     </div>
@@ -114,10 +126,11 @@ const widerLabel: Record<Range, string> = {
   '30d': '',
 }
 
-/** The action that widens the time range one step, or null when it is already the widest or custom. */
+/** The action that widens the time range one step, or null when it is already the widest or custom, and where no workflow ever ran, because no range shows more there. */
 export const useWidenAction = (): EmptyAction | null => {
   const time = useTimeRange()
-  if (time.kind !== 'preset') return null
+  const idle = useIdleRepos()
+  if (idle || time.kind !== 'preset') return null
   const next = WIDER[time.preset]
   return next
     ? {
@@ -128,10 +141,73 @@ export const useWidenAction = (): EmptyAction | null => {
     : null
 }
 
-/** Nothing in the time range: says what the range is and offers a wider one. */
-export const NothingInRange = ({ title, why }: { title: string; why: ReactNode }) => {
+const filterText = (route: Route): string => filtersOf(route).join(' ')
+
+/** The action that takes away the filters which narrow the page, or null when none does. */
+export const useUnfilterAction = (): ButtonAction | null => {
+  const obeyed = useRouteFact(filterText).split(' ')
+  const single = useRouteFact(showsOne)
+  const vars = useUrlVariables()
+  const held = variableKeys.filter((k) => obeyed.includes(k) && followed(vars[k], single).length > 0)
+  return held.length > 0
+    ? {
+        kind: 'button',
+        label: held.length > 1 ? 'Clear the filters' : 'Clear the filter',
+        onClick: () =>
+          replaceSearch((q) => {
+            for (const k of held) writeVariable(q, k, [])
+          }),
+      }
+    : null
+}
+
+type NeverRanProps = { repos: readonly string[]; clear?: EmptyAction | null }
+
+/** Repositories in which no workflow ever ran: what makes the first run, and an example of what the page shows then. */
+export const NeverRan = ({ repos, clear = null }: NeverRanProps) => {
+  const [repo = ''] = repos
+  const fill: EmptyAction =
+    repos.length === 1
+      ? {
+          kind: 'link',
+          href: `${repoWeb({ repo })}/actions`,
+          label: 'Open Actions on GitHub',
+          external: true,
+        }
+      : docsAction(
+          'guide/33-which-repositories-appear.md',
+          'Choose other repositories',
+          '#choose-the-repositories',
+        )
+  return (
+    <GuidedEmpty
+      title="No workflow has run here yet"
+      why={
+        repos.length === 1
+          ? `GitHub has no run of ${repo}. Add a workflow, a file that says what to do after each push, and its runs appear here by themselves.`
+          : `GitHub has no run of these ${repos.length} repositories. Add a workflow, a file that says what to do after each push, to one of them, or follow a repository that has one.`
+      }
+      action={clear ?? fill}
+      also={clear ? fill : null}
+      example={href({ name: 'overview' })}
+    />
+  )
+}
+
+type NothingInRangeProps = {
+  title: string
+  why: ReactNode
+  /** Another panel of the page says it when no workflow ever ran. */
+  beside?: boolean
+}
+
+/** Nothing in the time range: offers a wider one, and to clear the filters first when they narrow the page. Where no workflow ever ran it says that instead. */
+export const NothingInRange = ({ title, why, beside = false }: NothingInRangeProps) => {
+  const idle = useIdleRepos()
   const widen = useWidenAction()
-  return <GuidedEmpty title={title} why={why} action={widen} />
+  const clear = useUnfilterAction()
+  if (idle) return beside ? <GuidedEmpty title={title} why={why} /> : <NeverRan repos={idle} clear={clear} />
+  return <GuidedEmpty title={title} why={why} action={clear ?? widen} also={clear ? widen : null} />
 }
 
 const signedInAs = (config: AppConfig): string => (config.user && config.user !== 'sso' ? config.user : '')
@@ -208,23 +284,22 @@ const ReasonEmpty = ({ config, reason }: { config: AppConfig; reason: EmptyReaso
 }
 
 const NothingFollowedHere = () => {
-  const { data: github, isLoading } = useGithubLink()
+  const { data: github, isLoading, refetch } = useGithubLink()
   if (isLoading) return <Skeleton lines={4} />
-  if (github && !github.connected) {
-    const fix = missingFix(github)
+  if (github && !github.connected)
     return (
       <GuidedEmpty
         title="GitHub is not connected"
-        why={`${missingLead(github)} ${fix.text}`}
-        action={fix.command ? { kind: 'command', ...fix.command } : null}
+        why={`${missingLead(github)} ${missingFix(github).text}`}
+        action={{ kind: 'form', form: <WaysIn status={github} recheck={() => void refetch()} /> }}
       />
     )
-  }
   return (
     <GuidedEmpty
       title="No repository followed yet"
       why="Name one that your token can read, and its runs, pull requests and health appear here."
       action={{ kind: 'form', form: <FollowHere /> }}
+      example={href({ name: 'overview' })}
     />
   )
 }
@@ -247,34 +322,21 @@ export const NoFollowedRepos = () => {
 
 /** A repository with no listed run: how to get the first one. */
 export const NoRuns = ({ repo }: { repo: string }) =>
-  repo.startsWith('local/') ? (
+  isLocalRepo(repo) ? (
     <GuidedEmpty
       title="No runs yet"
       why="Nothing was recorded for this directory. Run a command through mitoshi and it shows up here."
-      action={{ kind: 'stacks', mode: 'local' }}
+      action={{ kind: 'stacks' }}
     />
   ) : (
-    <GuidedEmpty
-      title="No runs yet"
-      why={`Mitoshi lists the runs GitHub reports for ${repo || 'this repository'}, and it reported none. Push a commit or re-run a workflow and the run appears here live.`}
-      action={
-        repo
-          ? {
-              kind: 'link',
-              href: `https://github.com/${repo}/actions`,
-              label: 'Open Actions on GitHub',
-              external: true,
-            }
-          : null
-      }
-    />
+    <NeverRan repos={[repo]} />
   )
 
-/** A job without runner samples: the sampler steps to add. */
+/** A job whose machine was not measured: the sampler steps to add. */
 export const NoSamples = () => (
   <GuidedEmpty
-    title="No runner samples for this run"
-    why="This job ran without the sampler, so Mitoshi has no CPU, memory or disk readings for its steps. Add these steps to the job and run it again."
+    title="CPU, memory and disk were not measured"
+    why="GitHub does not say what a step used of its machine. The sampler, a small program in the job, measures it. Add these steps to the job and run it again."
     action={{ kind: 'command', code: SAMPLER_STEPS, label: 'sampler workflow steps' }}
   />
 )
@@ -284,67 +346,6 @@ export const NoLocalRuns = () => (
   <GuidedEmpty
     title="No runs recorded"
     why="Nothing was recorded for this repository yet. Run a command through mitoshi and it appears here."
-    action={{ kind: 'stacks', mode: 'local' }}
+    action={{ kind: 'stacks' }}
   />
 )
-
-type HistoryProps = {
-  repo: string
-  listed: number
-  completed: number
-  inRange: number
-  newest?: Pick<RunSummary, 'id' | 'attempt'> | undefined
-}
-
-/** The trend has no point: how many runs exist, what is missing and the one step that fills it. */
-export const NoHistory = ({ repo, listed, completed, inRange, newest }: HistoryProps) => {
-  const widen = useWidenAction()
-  if (listed === 0)
-    return (
-      <GuidedEmpty
-        title="No history yet"
-        why="Mitoshi found no run of this repository in the selected time range, so there is nothing to trend. A trend needs finished runs."
-        action={
-          widen ??
-          (repo
-            ? {
-                kind: 'link',
-                href: `https://github.com/${repo}/actions`,
-                label: 'Open Actions on GitHub',
-                external: true,
-              }
-            : null)
-        }
-      />
-    )
-  if (completed === 0)
-    return (
-      <GuidedEmpty
-        title="No history yet"
-        why={`${plural(listed, 'run')} listed, none completed. A trend needs finished runs; it appears when the first one completes.`}
-        action={
-          newest
-            ? {
-                kind: 'link',
-                href: runHref({ repo, id: newest.id, attempt: newest.attempt }),
-                label: 'Watch the newest run',
-              }
-            : null
-        }
-      />
-    )
-  if (inRange === 0)
-    return (
-      <GuidedEmpty
-        title="No history yet"
-        why={`${plural(completed, 'run')} completed, none in the selected time range. The trend only draws runs inside it.`}
-        action={widen}
-      />
-    )
-  return (
-    <GuidedEmpty
-      title="No history yet"
-      why={`${plural(inRange, 'run')} completed in this range, but the server has no stored history point for them yet. It fills as finished runs are stored.`}
-    />
-  )
-}

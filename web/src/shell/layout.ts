@@ -26,4 +26,4 @@ const UNTIMED: ReadonlySet<Route['name']> = new Set([
 export const readsTimeRange = (route: Route): boolean =>
   !UNTIMED.has(route.name) &&
   !(route.name === 'repo' && route.tab === 'prs') &&
-  !(route.name === 'e2e' && route.test !== undefined)
+  !(route.name === 'e2e' && 'test' in route)

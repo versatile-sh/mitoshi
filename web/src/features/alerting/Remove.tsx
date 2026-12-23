@@ -1,6 +1,4 @@
-import { useState } from 'react'
-import { Button } from '../../ui'
-import { Setting } from '../settings/Setting'
+import { AskRow } from '../settings/AskFirst'
 
 export type RemoveProps = {
   /** What is removed, in one or two words. */
@@ -8,22 +6,22 @@ export type RemoveProps = {
   /** What happens once it is gone. */
   effect: string
   busy: boolean
-  onRemove: () => void
+  onRemove: () => Promise<void>
 }
 
 /** Removes a thing at the second click: the first one asks, in the same place. */
-export const Remove = ({ what, effect, busy, onRemove }: RemoveProps) => {
-  const [asking, setAsking] = useState(false)
-  return (
-    <Setting id="alerting-remove" label={`Remove this ${what}`} help={effect}>
-      <Button variant="secondary" disabled={busy} onClick={() => setAsking((v) => !v)}>
-        {asking ? 'Keep it' : 'Remove'}
-      </Button>
-      {asking ? (
-        <Button variant="secondary" disabled={busy} onClick={onRemove}>
-          Remove for good
-        </Button>
-      ) : null}
-    </Setting>
-  )
-}
+export const Remove = ({ what, effect, busy, onRemove }: RemoveProps) => (
+  <AskRow
+    id="alerting-remove"
+    label={`Remove this ${what}`}
+    help={effect}
+    act="Remove"
+    sure="Remove for good"
+    doing="Removing"
+    off={busy}
+    onDo={async () => {
+      await onRemove()
+      return ''
+    }}
+  />
+)

@@ -1,133 +1,131 @@
-import { useId } from 'react'
 import { href } from '../../app/route'
-import { duration } from '../../lib/format'
-import {
-  Badge,
-  CodeBlock,
-  Collapse,
-  Icon,
-  KeyValueList,
-  LinkButton,
-  type KeyValueItem,
-  type Tone,
-} from '../../ui'
-import { money } from '../cost/derive'
-import { effectsOf, placeOf, titleOf, type Confidence, type Suggestion } from './report'
+import { CodeBlock, RepoName, RouteLink, Tip, Tooltip } from '../../ui'
+import { OpenRow } from '../fleet/OpenRow'
+import { Said } from '../fleet/Said'
+import { effectsOf, figureColumns, figuresOf, placeOf, titleOf, type Scope, type Suggestion } from './report'
 
-const level: Record<Confidence, { text: string; tone: Tone }> = {
-  high: { text: 'High confidence', tone: 'ok' },
-  medium: { text: 'Medium confidence', tone: 'info' },
-  low: { text: 'Low confidence', tone: 'neutral' },
+const asCode = (name: string): string => `\`${name}\``
+
+const Effects = ({ s }: { s: Suggestion }) => (
+  <span className="tn-effects">
+    {effectsOf(s.saving).map((e) => (
+      <span key={e.key} className={e.worse ? 'tn-effect is-worse' : 'tn-effect'}>
+        {e.text}
+      </span>
+    ))}
+  </span>
+)
+
+const Figures = ({ s }: { s: Suggestion }) => {
+  const figures = figuresOf(s.saving)
+  return (
+    <span className="tn-figures mono">
+      {figureColumns.map(({ key, name }) => {
+        const figure = figures[key]
+        return figure ? (
+          <span key={key} className={figure.worse ? 'tn-figure is-worse' : 'tn-figure'}>
+            {figure.text}
+            <span className="tn-unit">{name.toLowerCase()}</span>
+          </span>
+        ) : (
+          <span key={key} className="tn-figure is-none">
+            –
+          </span>
+        )
+      })}
+    </span>
+  )
 }
 
-const moved = (n: number, text: string, words: [string, string]): string =>
-  `${text} ${n >= 0 ? words[0] : words[1]}`
+/** The names of the figures of a change, over the list that shows them as columns. */
+export const FigureHead = () => (
+  <div className="tn-cols">
+    <span>Change</span>
+    <span className="tn-figures">
+      {figureColumns.map(({ key, name, tip }) => (
+        <Tip key={key} tip={tip}>
+          {name}
+        </Tip>
+      ))}
+    </span>
+  </div>
+)
 
-const factsOf = (s: Suggestion): KeyValueItem[] => {
-  const v = s.saving
-  const best = v.bestCase ? { hint: 'The best case' } : {}
-  const items: KeyValueItem[] = []
-  if (v.wallS !== 0)
-    items.push({
-      key: 'Each run',
-      value: moved(v.wallS, duration(Math.abs(v.wallS)), ['faster', 'slower']),
-      ...best,
-    })
-  if (v.runnerS !== 0)
-    items.push({
-      key: 'Runner time of a run',
-      value: moved(v.runnerS, duration(Math.abs(v.runnerS)), ['less', 'more']),
-    })
-  if (v.costMicros !== 0)
-    items.push({
-      key: 'Cost of a run',
-      value: moved(v.costMicros, money(Math.abs(v.costMicros)), ['less', 'more']),
-    })
-  if (v.monthWallS !== null && v.monthWallS !== 0)
-    items.push({
-      key: 'Waiting in 30 days',
-      value: moved(v.monthWallS, duration(Math.abs(v.monthWallS)), ['less', 'more']),
-      hint: 'At the pace of the range',
-    })
-  if (v.monthCostMicros !== null && v.monthCostMicros !== 0)
-    items.push({
-      key: 'Cost in 30 days',
-      value: moved(v.monthCostMicros, money(Math.abs(v.monthCostMicros)), ['less', 'more']),
-      hint: 'At the pace of the range',
-    })
-  return items
-}
+const Body = ({ s, title }: { s: Suggestion; title: string }) => (
+  <div className="open-row is-single">
+    <dl className="open-said">
+      {s.yaml ? (
+        <>
+          <dt>Change</dt>
+          <dd>
+            <CodeBlock code={s.yaml.trimEnd()} label={`YAML: ${title}`} />
+          </dd>
+        </>
+      ) : null}
+      {s.caution ? (
+        <>
+          <dt>Check first</dt>
+          <dd>{s.caution}</dd>
+        </>
+      ) : null}
+      <dt>Estimate</dt>
+      <dd>{s.method}</dd>
+      {s.edits.length > 0 ? (
+        <dd>
+          <RouteLink
+            className="open-leave"
+            to={href({ name: 'tuning', tab: 'what-if', only: s.repo, workflow: s.workflow, edits: s.edits })}
+          >
+            Try it in What if
+          </RouteLink>
+        </dd>
+      ) : null}
+    </dl>
+  </div>
+)
 
-/** One change worth making: what it is and what it gives, and, once opened, how that was estimated, what to look out for and the YAML to paste. */
+type SuggestionItemProps = { s: Suggestion; columns?: boolean; defaultOpen?: boolean; within?: Scope }
+
+const EVERYWHERE: Scope = {}
+
+/** One change worth making: what it is and what it gives, in `columns` under a `FigureHead` or in words, and, once opened, the YAML to paste, what to look out for and how the saving was estimated.
+ * A list of one repository or workflow says so in `within`, and its rows leave that out. */
 export const SuggestionItem = ({
   s,
-  open,
-  onToggle,
-}: {
-  s: Suggestion
-  open: boolean
-  onToggle: () => void
-}) => {
-  const id = useId()
-  const effects = effectsOf(s.saving)
-  const { text, tone } = level[s.confidence]
-  const facts = factsOf(s)
+  columns = false,
+  defaultOpen = false,
+  within = EVERYWHERE,
+}: SuggestionItemProps) => {
   const title = titleOf(s)
   return (
-    <li className={open ? 'tn-item is-open' : 'tn-item'}>
-      <button
-        type="button"
-        className="tn-head"
-        aria-expanded={open}
-        aria-controls={id}
-        data-context={href({ name: 'repo', repo: s.repo, tab: 'workflows', workflow: s.workflow })}
-        onClick={onToggle}
-      >
+    <OpenRow
+      className="tn-item"
+      context={href({ name: 'repo', repo: s.repo, tab: 'workflows', workflow: s.workflow })}
+      defaultOpen={defaultOpen}
+      head={
         <span className="tn-what">
-          <span className="tn-title">{title}</span>
-          <span className="tn-place">{placeOf(s)}</span>
+          <span className="tn-title">
+            <Said text={titleOf(s, asCode)} />
+          </span>
+          <Tooltip title={placeOf(s)} whenCut>
+            {(bind) => (
+              <span {...bind} className="tn-place clip">
+                {within.repo ? null : (
+                  <>
+                    <RepoName repo={s.repo} /> ·{' '}
+                  </>
+                )}
+                {[within.workflow ? '' : s.workflow, `${s.confidence} confidence`]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            )}
+          </Tooltip>
         </span>
-        <span className="tn-effects">
-          {effects.map((e) => (
-            <span key={e.key} className={`tn-effect tone-${e.tone}`}>
-              {e.text}
-            </span>
-          ))}
-        </span>
-        <Badge tone={tone}>{text}</Badge>
-        <span className="tn-caret">
-          <Icon name="chevron" size={14} />
-        </span>
-      </button>
-      <Collapse open={open} id={id}>
-        <div className="tn-body">
-          <div className="tn-why">
-            {facts.length > 0 ? <KeyValueList items={facts} /> : null}
-            <p>{s.method}</p>
-            {s.caution ? (
-              <p>
-                <strong>Before you change it. </strong>
-                {s.caution}
-              </p>
-            ) : null}
-            {s.edits.length > 0 ? (
-              <LinkButton
-                variant="secondary"
-                href={href({
-                  name: 'tuning',
-                  tab: 'what-if',
-                  only: s.repo,
-                  workflow: s.workflow,
-                  edits: s.edits,
-                })}
-              >
-                Try it in What if
-              </LinkButton>
-            ) : null}
-          </div>
-          {s.yaml ? <CodeBlock code={s.yaml.trimEnd()} label={`YAML: ${title}`} /> : null}
-        </div>
-      </Collapse>
-    </li>
+      }
+      figures={columns ? <Figures s={s} /> : <Effects s={s} />}
+    >
+      <Body s={s} title={title} />
+    </OpenRow>
   )
 }

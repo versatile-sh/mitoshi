@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vite-plus/test'
 import { ErrorRows, ErrorTestRows } from './ErrorRows'
 import type { ErrorRun, ErrorStat, ErrorTest } from './errorStats'
+import { rankOf } from './heads.fixture'
 
 const run: ErrorRun = {
   run_id: 90,
@@ -44,14 +45,33 @@ const timeLost = (value: number | null): string =>
   )?.[0] ?? ''
 
 describe('a row of the most common errors', () => {
+  it('ends with the figure that orders the errors, and the tests of one with their runs', () => {
+    expect(rankOf(renderToStaticMarkup(<ErrorRows errors={[error()]} fleet />))).toBe('Failures')
+    expect(rankOf(renderToStaticMarkup(<ErrorTestRows repo="o/r" tests={[test()]} />))).toBe('Runs')
+  })
+
   it('opens the tests that had it, and the newest run from its last date', () => {
     const out = renderToStaticMarkup(<ErrorRows errors={[error()]} fleet={false} />)
     expect(hrefs(out)).toEqual([
-      '/tests/results/o/r?tab=errors&amp;error=0123456789abcdef',
+      '/tests?tab=errors&amp;open=o/r/0123456789abcdef&amp;var-repo=o/r',
       '/run/o/r/90/2?tab=tests&amp;tool=playwright',
     ])
     expect(out).toContain('expect(locator).toBeVisible() failed')
     expect(out).toContain('Locator: getByRole(&#x27;row&#x27;)')
+  })
+
+  it('opens beside its list where the list says so, and is marked while it is open', () => {
+    const errors = [error(), error({ id: 'b' })]
+    const out = renderToStaticMarkup(
+      <ErrorRows errors={errors} fleet to={(e) => `/tests?open=${e.id}`} open="o/r/b" />,
+    )
+    expect(hrefs(out).filter((h) => h.startsWith('/tests?open='))).toEqual([
+      '/tests?open=0123456789abcdef',
+      '/tests?open=b',
+    ])
+    expect(out.match(/<tr class="is-open"/g)).toHaveLength(1)
+    expect(out.match(/e2e-row-go/g)).toHaveLength(2)
+    expect(renderToStaticMarkup(<ErrorRows errors={errors} fleet />)).not.toContain('e2e-row-go')
   })
 
   it('has a name and its counts for a reader who may not see the text', () => {

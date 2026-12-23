@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { bytes } from '../../lib/format'
+import { bytes, count } from '../../lib/format'
 import { ms } from '../e2e/derive'
 import { Empty, Icon, KeyValueList, Note, Segmented, type KeyValueItem } from '../../ui'
 import type { ListProps } from './ConsoleList'
@@ -72,8 +72,8 @@ export const NetworkList = ({ replay, now, total, onSeek }: ListProps & { total:
             label="Requests"
             value={shown}
             options={[
-              { value: 'all', label: `All ${all.length}` },
-              { value: 'failed', label: `Failed ${failed.length}` },
+              { value: 'all', label: `All ${count(all.length)}` },
+              { value: 'failed', label: `Failed ${count(failed.length)}` },
             ]}
             onChange={setShown}
           />

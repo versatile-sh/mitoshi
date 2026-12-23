@@ -11,58 +11,54 @@ import {
   leadOf,
   placeOf,
   plainTitle,
-  readable,
   savingOf,
   savingShort,
 } from './insight'
+import { duration } from '../../lib/format'
 import { finding } from './testViews'
 
-describe('plainTitle', () => {
-  it('names the platform of an unbalanced shard set', () => {
-    expect(plainTitle(finding({}))).toBe('macOS shards are unbalanced')
-    expect(plainTitle(finding({ target: 'portability (windows-latest)' }))).toBe(
-      'Windows shards are unbalanced',
-    )
-    expect(plainTitle(finding({ target: 'race' }))).toBe('race shards are unbalanced')
+const slower = (now: number, usual: number, untrusted: Record<string, string>) =>
+  finding({
+    detector: 'REG001',
+    title: `Took ${duration(now)}, usually ${duration(usual)}`,
+    untrusted,
+    evidence: {
+      current_s: { v: now, u: 's' },
+      median_s: { v: usual, u: 's' },
+      delta_s: { v: now - usual, u: 's' },
+      delta_pct: { v: (100 * (now - usual)) / usual, u: 'pct' },
+      history_runs: { v: 20, u: 'count' },
+    },
   })
-  it('names the job and the step that got slower', () => {
-    const slow = finding({ detector: 'REG001', title: '22% slower than the history median' })
-    expect(plainTitle({ ...slow, untrusted: { job: 'browser (3/4)' } })).toBe(
-      '22% slower than the history median: browser (3/4)',
+
+const change = (now: number, usual: number) =>
+  detailsOf(slower(now, usual, { job: 'build' })).find((d) => d.key === 'delta_pct')?.value
+
+describe('plainTitle', () => {
+  it('names what took longer than usual, and the job of a step', () => {
+    expect(plainTitle(slower(190, 145, { job: 'Browser tests' }))).toBe(
+      'Browser tests took 3m 10s, usually 2m 25s',
     )
-    expect(plainTitle({ ...slow, untrusted: { job: 'check', step: 'go vet' } })).toBe(
-      '22% slower than the history median: check, step go vet',
+    expect(plainTitle(slower(47, 2, { job: 'build', step: 'Run ./.github/actions/tools' }))).toBe(
+      'Run ./.github/actions/tools took 47s, usually 2s (job build)',
     )
-    expect(plainTitle(slow)).toBe('22% slower than the history median')
   })
   it('keeps the title of other detectors', () => {
-    expect(plainTitle(finding({ detector: 'PAR006', title: 'Jobs waited 57.5 min in queue' }))).toBe(
-      'Jobs waited 57.5 min in queue',
-    )
+    expect(plainTitle(finding({}))).toBe('One of 3 jobs runs 2.2 times as long as the others')
   })
 })
 
 describe('findingTitle', () => {
-  it('leaves the place out, and does not say shard twice', () => {
-    const slow = finding({ detector: 'REG001', title: '22% slower', untrusted: { job: 'check' } })
-    expect(findingTitle(slow)).toBe('22% slower')
-    expect(findingTitle(finding({ target: 'test-shard' }))).toBe('test-shard is unbalanced')
-  })
-})
-
-describe('readable', () => {
-  it('writes long waits as minutes and leaves short ones alone', () => {
-    expect(readable('14 jobs waited for a runner: 4345 s in total')).toBe(
-      '14 jobs waited for a runner: 1h 12m in total',
+  it('leaves the place out', () => {
+    expect(findingTitle(slower(47, 2, { job: 'build', step: 'Install the tools' }))).toBe(
+      'Install the tools took 47s, usually 2s',
     )
-    expect(readable('a job waited 60 s or more')).toBe('a job waited 60 s or more')
+    const going = { ...slower(47, 2, { job: 'build' }), title: 'Takes 47s so far, usually 2s' }
+    expect(findingTitle(going)).toBe('build takes 47s so far, usually 2s')
   })
-  it('counts one job as a job', () => {
-    expect(readable('Longest path: 1 jobs set the run end')).toBe('Longest path: 1 job set the run end')
-    expect(readable('11 jobs waited')).toBe('11 jobs waited')
-  })
-  it('says counters and signs in words', () => {
-    expect(readable('cpu >= 90% or psi_cpu >= 20')).toBe('cpu at least 90% or cpu pressure at least 20')
+  it('keeps the title of an analysis that was stored before it had these words', () => {
+    const old = { ...slower(47, 2, { job: 'build' }), title: '2233% slower than the history median' }
+    expect(findingTitle(old)).toBe('2233% slower than the history median')
   })
 })
 
@@ -72,7 +68,7 @@ describe('placeOf', () => {
       target: 'check/4',
       untrusted: { job: 'check', step: 'Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5' },
     })
-    expect(placeOf(f)).toBe('check · actions/setup-go@d8cbb80')
+    expect(placeOf(f)).toBe('check · actions/setup-go')
   })
   it('names every job of a repeated step, and the file and line of a failure', () => {
     expect(placeOf(finding({ untrusted: { job: 'a (1)', jobs: 'a (1), a (2)', step: 'Test' } }))).toBe(
@@ -96,6 +92,10 @@ describe('placeOf', () => {
     expect(placeOf(finding({ target: 'run', untrusted: { worst_job: 'e2e (2)' } }))).toBe(
       'Longest wait: e2e (2)',
     )
+  })
+  it('names the job of a step that took longer, as the title names the step', () => {
+    expect(placeOf(slower(47, 2, { job: 'build', step: 'Install the tools' }))).toBe('build')
+    expect(placeOf(slower(190, 145, { job: 'Browser tests' }))).toBe('Whole job')
   })
   it('falls back to the runners, the whole run or the target', () => {
     expect(placeOf(finding({ target: 'runner:linux' }))).toBe('linux runners')
@@ -121,38 +121,41 @@ describe('isNews', () => {
 })
 
 describe('leadOf', () => {
-  it('is the message of a failure', () => {
-    expect(leadOf(finding({ detector: 'FAIL001', untrusted: { message: 'got 3, want 2' } }))).toBe(
-      'got 3, want 2',
-    )
+  const failed = finding({
+    detector: 'FAIL001',
+    title: 'TestSum failed',
+    happened: 'A test failed, and with it its job.',
+    untrusted: { message: 'got 3, want 2' },
   })
-  it('does not say that one job ran one after another', () => {
-    const one = finding({
-      detector: 'PAR002',
-      evidence: { jobs: { v: 1, u: 'count' }, path_s: { v: 70, u: 's' }, wall_s: { v: 77, u: 's' } },
-    })
-    expect(leadOf(one)).toBe(
-      'One job ran up to the end of the 1m 17s run. Only this job decides when the run ends.',
-    )
+  it('is the message of a failure, and the sentence of the check once the title holds that', () => {
+    expect(leadOf(failed, failed.title)).toBe('got 3, want 2')
+    expect(leadOf(failed, 'TestSum failed: got 3, want 2')).toBe('A test failed, and with it its job.')
+  })
+  it('is the sentence of the check for everything else', () => {
+    const happened = 'It ran 13m 42s, the others 5m 05s on average.'
+    expect(leadOf(finding({ happened }), 'One of 3 jobs runs 2.7 times as long')).toBe(happened)
+  })
+  it('is empty for an analysis that was stored without it, so that nothing is said twice', () => {
+    expect(leadOf(finding({}), 'One of 3 jobs')).toBe('')
   })
 })
 
 describe('gapsOf', () => {
   it('gathers the checks that were skipped for the same reason', () => {
     const skipped = [
-      { id: 'RES001', reason: 'no runner samples' },
-      { id: 'REG001', reason: 'no run history' },
-      { id: 'X1', reason: 'no runner samples' },
+      { id: 'RES001', reason: 'nothing was measured on the machines' },
+      { id: 'history', reason: 'they could not be read' },
+      { id: 'X1', reason: 'nothing was measured on the machines' },
     ]
-    expect(gapsOf(skipped, { RES001: 'Underused runner', REG001: 'Regression' })).toEqual([
-      { reason: 'no runner samples', checks: ['Underused runner', 'X1'] },
-      { reason: 'no run history', checks: ['Regression'] },
+    expect(gapsOf(skipped, { RES001: 'Idle machine' })).toEqual([
+      { reason: 'nothing was measured on the machines', checks: ['Idle machine', 'X1'] },
+      { reason: 'they could not be read', checks: ['Earlier runs'] },
     ])
   })
 })
 
 describe('compareOf', () => {
-  it('reads the demo keys of a shard imbalance and derives the ideal from the saving', () => {
+  it('reads the demo keys of an uneven split and derives the even one from the saving', () => {
     const c = compareOf(
       finding({
         evidence: { max: { v: 1829, u: 's' }, ratio: { v: 2.16, u: 'ratio' } },
@@ -161,9 +164,9 @@ describe('compareOf', () => {
     )
     expect(c?.now.v).toBe(1829)
     expect(c?.ideal.v).toBe(845)
-    expect(c?.verdict).toContain('2.16×')
+    expect(c?.verdict).toBe('2.2 times as long as the average part; up to 25% longer counts as even')
   })
-  it('reads the backend keys of a shard imbalance', () => {
+  it('reads the backend keys of an uneven split', () => {
     const c = compareOf(
       finding({
         evidence: { max_s: { v: 822, u: 's' }, ideal_s: { v: 305, u: 's' }, mean_s: { v: 305, u: 's' } },
@@ -173,7 +176,7 @@ describe('compareOf', () => {
     expect(c?.ideal.v).toBe(305)
     expect(c?.scale).toBe(822)
   })
-  it('draws a resource against its saturation line', () => {
+  it('draws a resource against the level it stays healthy up to', () => {
     const c = compareOf(finding({ detector: 'RES002', evidence: { cpu_p95: { v: 96, u: 'pct' } } }))
     expect(c?.ideal.v).toBe(90)
     expect(c?.scale).toBe(100)
@@ -209,11 +212,30 @@ describe('details', () => {
         evidence: { ideal_s: { v: 721, u: 's' }, cv: { v: 0.83, u: 'ratio' }, jobs: { v: 3, u: 'count' } },
       }),
     )
-    expect(rows.map((r) => r.label)).toEqual(['Even split', 'Spread between shards', 'Jobs affected'])
+    expect(rows.map((r) => r.label)).toEqual(['Even split', 'Spread between the parts', 'Jobs affected'])
     expect(rows.map((r) => r.value)).toEqual(['12m 01s', '83%', '3'])
   })
+  it('names what the machine did in words a person knows', () => {
+    const pct = { v: 96, u: 'pct' }
+    const labels = ['cpu_p95', 'mem_peak_pct', 'iowait_avg', 'psi_cpu_max', 'psi_io_max'].map(labelOf)
+    expect(labels).toEqual([
+      'CPU at its busiest',
+      'Memory at its fullest',
+      'Disk wait, average',
+      'Work that waited for the CPU, at most',
+      'Work that waited for the disk, at most',
+    ])
+    const c = compareOf(finding({ detector: 'RES002', evidence: { cpu_p95: pct } }))
+    expect([c?.now.label, c?.ideal.label]).toEqual(['CPU at its busiest', 'Healthy up to'])
+  })
+  it('says how many times as long from about double on, and a share below that', () => {
+    expect(change(190, 145)).toBe('31%')
+    expect(change(120, 60)).toBe('twice as long')
+    expect(change(144, 60)).toBe('2.4 times as long')
+    expect(change(47, 2)).toBe('24 times as long')
+  })
   it('humanizes an unknown key', () => {
-    expect(labelOf('queue_wait_s')).toBe('Queue wait')
+    expect(labelOf('warm_up_s')).toBe('Warm up')
     expect(labelOf('billed_min_linux')).toBe('Billed minutes, linux')
   })
 })

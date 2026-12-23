@@ -43,20 +43,20 @@ func (c *vtcCache) put(ref model.RunRef, v []model.VTCRun) {
 	c.order = evict(c.order, vtcCacheCap, func(k model.RunRef) { delete(c.byRun, k) })
 }
 
-func (e *Engine) vtcRecords(ctx context.Context, run model.Run) []model.VTCRun {
+func (e *Engine) vtcRecords(ctx context.Context, run model.Run) (records []model.VTCRun, tooLate bool) {
 	src, ok := e.Source.(vtcSource)
 	if !ok || run.Status != model.StatusCompleted {
-		return nil
+		return nil, false
 	}
 	if v, ok := e.vtcs.get(run.RunRef); ok {
-		return v
+		return v, false
 	}
-	ctx, cancel := context.WithTimeout(ctx, vtcTimeout)
-	defer cancel()
-	got, err := src.RunTests(model.WithEnded(ctx, run.CompletedAt), run.Repo, run.ID, nil)
+	own, late, done := within(ctx, vtcTimeout)
+	defer done()
+	got, err := src.RunTests(model.WithEnded(own, run.CompletedAt), run.Repo, run.ID, nil)
 	if err != nil {
-		return nil
+		return nil, late()
 	}
 	e.vtcs.put(run.RunRef, got.VTC)
-	return got.VTC
+	return got.VTC, false
 }

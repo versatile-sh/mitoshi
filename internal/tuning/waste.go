@@ -13,7 +13,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
-// Kinds of runner time a change would have saved.
+// Kinds of machine time a change would have saved.
 const (
 	LossSuperseded  = "superseded"
 	LossRepeated    = "repeated"
@@ -29,7 +29,7 @@ const (
 	repeatedID     = "PAR005"
 )
 
-// Loss is runner time of one workflow that a change would have saved in the window, at the rate of the runs that were analysed.
+// Loss is machine time of one workflow that a change would have saved in the window, at the rate of the runs that were analysed.
 // Runs of the Of analysed ones were affected; Step names the step of a repeated one and Detector the insight that found it.
 type Loss struct {
 	Kind       string         `json:"kind"`
@@ -90,13 +90,18 @@ func Flows(runs []model.Run, defaults func(repo string) string) []Flow {
 	return out
 }
 
+// Changeable leaves out the updates of Dependabot: no workflow file of the repository says how they run.
+func Changeable(flows []Flow) []Flow {
+	return slices.DeleteFunc(slices.Clone(flows), func(f Flow) bool { return f.Workflow == model.Dependabot })
+}
+
 func (f Flow) loss(kind string) Loss {
 	return Loss{Kind: kind, Repo: f.Repo, Workflow: f.Workflow, Of: len(f.Runs), Examples: []model.RunRef{}}
 }
 
 func (f Flow) total() (s float64) {
 	for _, r := range f.Runs {
-		for _, j := range r.Jobs {
+		for _, j := range r.Executions() {
 			if finished(j) {
 				s += detect.JobDurationS(j, time.Time{})
 			}
@@ -115,7 +120,7 @@ func (l Loss) of(total, scale float64) Loss {
 // Docs says which pull request branches changed nothing but documentation: true for documentation only, absent when it is not known.
 type Docs map[string]map[string]bool
 
-// Losses finds the runner time of each workflow that a change would have saved, the largest first within its kind.
+// Losses finds the machine time of each workflow that a change would have saved, the largest first within its kind.
 func Losses(flows []Flow, docs Docs, p cost.Prices, cfg model.Config) []Loss {
 	out := []Loss{}
 	keep := func(l Loss) {
@@ -167,7 +172,7 @@ func (f Flow) superseded(p cost.Prices) Loss {
 }
 
 func after(r model.Run, cut time.Time, p cost.Prices) (jobs int, seconds float64, micros int64) {
-	for _, j := range r.Jobs {
+	for _, j := range r.Executions() {
 		if !finished(j) || !j.CompletedAt.After(cut) {
 			continue
 		}
@@ -189,9 +194,9 @@ func after(r model.Run, cut time.Time, p cost.Prices) (jobs int, seconds float64
 func (f Flow) retried(p cost.Prices) Loss {
 	l := f.loss(LossRetries)
 	for _, r := range f.Runs {
-		again := 0
-		for _, j := range r.Jobs {
-			if finished(j) && cost.Redone(r, j) {
+		again, redone := 0, cost.Again(r)
+		for _, j := range r.Executions() {
+			if finished(j) && redone[j.ID] {
 				again++
 				l.RunnerS += detect.JobDurationS(j, time.Time{})
 				l.CostMicros += p.Charge(j, time.Time{}).CostMicros
@@ -212,7 +217,7 @@ func (f Flow) documentation(docs map[string]bool, p cost.Prices) Loss {
 			continue
 		}
 		l.hit(r)
-		for _, j := range r.Jobs {
+		for _, j := range r.Executions() {
 			if finished(j) {
 				l.Jobs++
 				l.RunnerS += detect.JobDurationS(j, time.Time{})
@@ -235,7 +240,7 @@ func (f Flow) preparation(p cost.Prices) Loss {
 	l := f.loss(LossPreparation)
 	for _, r := range f.Runs {
 		had := false
-		for _, j := range r.Jobs {
+		for _, j := range r.Executions() {
 			if !finished(j) {
 				continue
 			}
@@ -278,20 +283,26 @@ func (f Flow) repeated(p cost.Prices, cfg model.Config) []Loss {
 		if r.CompletedAt == nil {
 			continue
 		}
-		for _, found := range d.Detect(model.Input{Run: r, Config: cfg, Now: *r.CompletedAt}) {
-			l := byTarget[found.Target]
-			if l == nil {
-				seed := f.loss(LossRepeated)
-				seed.Step, seed.Detector = found.Untrusted["step"], repeatedID
-				l = &seed
-				byTarget[found.Target] = l
-				order = append(order, found.Target)
-			}
-			l.hit(r)
-			l.Jobs += int(found.Evidence["jobs"].V)
-			if found.Savings.Seconds != nil {
-				l.RunnerS += *found.Savings.Seconds
-				l.CostMicros += priceOfStep(r, *found.Savings.Seconds, p)
+		hit := map[string]bool{}
+		for _, a := range r.Attempts() {
+			for _, found := range d.Detect(model.Input{Run: a, Config: cfg, Now: *r.CompletedAt}) {
+				l := byTarget[found.Target]
+				if l == nil {
+					seed := f.loss(LossRepeated)
+					seed.Step, seed.Detector = found.Untrusted["step"], repeatedID
+					l = &seed
+					byTarget[found.Target] = l
+					order = append(order, found.Target)
+				}
+				if !hit[found.Target] {
+					hit[found.Target] = true
+					l.hit(r)
+				}
+				l.Jobs += int(found.Evidence["jobs"].V)
+				if found.Savings.Seconds != nil {
+					l.RunnerS += *found.Savings.Seconds
+					l.CostMicros += priceOfStep(a, *found.Savings.Seconds, p)
+				}
 			}
 		}
 	}
@@ -305,7 +316,7 @@ func (f Flow) repeated(p cost.Prices, cfg model.Config) []Loss {
 func priceOfStep(r model.Run, s float64, p cost.Prices) int64 {
 	var micros int64
 	span := 0.0
-	for _, j := range r.Jobs {
+	for _, j := range r.Ran() {
 		if finished(j) {
 			micros += p.Charge(j, time.Time{}).CostMicros
 			span += detect.JobDurationS(j, time.Time{})

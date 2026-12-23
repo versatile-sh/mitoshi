@@ -1,19 +1,19 @@
 import { href } from '../../app/route'
 import { duration, pct, plural, relativeShort } from '../../lib/format'
 import { Badge, ClipLink, Icon, StatusIcon } from '../../ui'
-import type { WorkflowRow } from './derive'
+import { hasFile, type WorkflowRow } from './derive'
 
 const PASSING = 80
 
 const Figures = ({ row: { passRate, medianS, total } }: { row: WorkflowRow }) => {
   if (total === 0) return 'No run in this range'
-  if (passRate === null && medianS === null) return 'No run has finished yet'
+  if (passRate === null && medianS === null) return 'No run passed or failed'
   return (
     <>
       {passRate === null ? null : (
         <span className={passRate < PASSING ? 'wf-low' : undefined}>{pct(passRate)} passed</span>
       )}
-      {medianS === null ? null : <span>median {duration(medianS)}</span>}
+      {medianS === null ? null : <span>usually {duration(medianS)}</span>}
     </>
   )
 }
@@ -33,7 +33,7 @@ export const WorkflowItem = ({ repo, row, selected, now }: WorkflowItemProps) =>
       <span className="wf-what">
         <ClipLink
           className="wf-name row-link"
-          tip={row.path ?? row.name}
+          tip={row.path && hasFile(row) ? row.path : row.name}
           to={href({ name: 'repo', repo, tab: 'workflows', workflow: row.key })}
           current={selected}
         >
@@ -48,14 +48,10 @@ export const WorkflowItem = ({ repo, row, selected, now }: WorkflowItemProps) =>
           <Badge tone="warn" title={`GitHub reports this workflow as ${row.state.replaceAll('_', ' ')}`}>
             Disabled
           </Badge>
-        ) : (
+        ) : row.total > 0 ? (
           <span>{plural(row.total, 'run')}</span>
-        )}
-        {last ? (
-          <time dateTime={last.created_at}>{relativeShort(last.created_at, now)}</time>
-        ) : (
-          <span>never ran</span>
-        )}
+        ) : null}
+        {last ? <time dateTime={last.created_at}>{relativeShort(last.created_at, now)}</time> : null}
       </span>
     </li>
   )

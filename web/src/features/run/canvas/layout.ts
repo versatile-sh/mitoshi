@@ -5,7 +5,7 @@ export type Size = { id: string; width: number; height: number }
 
 export type Placed = Size & { x: number; y: number }
 
-/** One drawn piece of link: from a box, or from a pass between boxes, to the next one on the way. */
+/** One drawn piece of link: from a box, or from a pass between boxes, to the next one on the way; or the straight way through a stage, once for all the links that pass there. */
 export type Wire = { id: string; path: string; from: ReadonlySet<string>; to: string }
 
 export type Layout = { boxes: ReadonlyMap<string, Placed>; wires: Wire[]; width: number; height: number }
@@ -13,8 +13,8 @@ export type Layout = { boxes: ReadonlyMap<string, Placed>; wires: Wire[]; width:
 /** The room between two stages, between two boxes of a stage, and between the parts of a stage that wrapped. */
 export type Gaps = { across: number; down: number; beside: number }
 
-/** Which way a run is read: from left to right, or from top to bottom where the screen is narrow. */
-export type Flow = 'across' | 'down'
+/** Which way a run is read: from left to right, from top to bottom, or from top to bottom with few boxes side by side, for a narrow screen. */
+export type Flow = 'across' | 'down' | 'narrow'
 
 type Item = Size & { real: boolean; target: string }
 
@@ -26,13 +26,16 @@ const PASS = 6
 
 const SWEEPS = 6
 
+const LOOSE = 1e-4
+
 const SPLIT_BELOW = 0.85
 
 const WORTH = 1.12
 
 const SHEETS: Record<Flow, { width: number; height: number }> = {
   across: { width: 1600, height: 720 },
-  down: { width: 640, height: 640 },
+  down: { width: 640, height: 1200 },
+  narrow: { width: 640, height: 640 },
 }
 
 const EMPTY: readonly string[] = []
@@ -131,15 +134,21 @@ const settle = (column: Item[], near: Near, middle: Map<string, number>, { down,
   const want = new Map(column.map((b) => [b.id, wantedBy(b.id, near, middle)] as const))
   column.sort((a, b) => (want.get(a.id) ?? 0) - (want.get(b.id) ?? 0))
   const offsets: number[] = []
-  const blocks: { sum: number; n: number }[] = []
+  const blocks: { sum: number; n: number; weight: number }[] = []
   let offset = 0
   column.forEach((b, i) => {
     const above = column[i - 1]
     if (above) offset += above.height / 2 + down + b.height / 2
     offsets.push(offset)
-    const block = { sum: (want.get(b.id) ?? 0) - offset, n: 1 }
-    for (let last = blocks.at(-1); last && last.sum / last.n > block.sum / block.n; last = blocks.at(-1)) {
-      block.sum = last.sum + block.sum
+    const weight = near.has(b.id) ? 1 : LOOSE
+    const block = { sum: ((want.get(b.id) ?? 0) - offset) * weight, n: 1, weight }
+    for (
+      let last = blocks.at(-1);
+      last && last.sum / last.weight > block.sum / block.weight;
+      last = blocks.at(-1)
+    ) {
+      block.sum += last.sum
+      block.weight += last.weight
       block.n += last.n
       blocks.pop()
     }
@@ -148,8 +157,8 @@ const settle = (column: Item[], near: Near, middle: Map<string, number>, { down,
   const least = (column[0]?.height ?? 0) / 2
   const most = whole - (column.at(-1)?.height ?? 0) / 2 - offset
   let i = 0
-  for (const { sum, n } of blocks) {
-    const top = clamp(sum / n, least, most)
+  for (const { sum, n, weight } of blocks) {
+    const top = clamp(sum / weight, least, most)
     for (const end = i + n; i < end; i++) middle.set(column[i]?.id ?? '', top + (offsets[i] ?? 0))
   }
 }
@@ -187,11 +196,12 @@ const routed = (
 
 const turned = <T extends Size>(b: T): T => ({ ...b, width: b.height, height: b.width })
 
-const pens: Record<Flow, { at: (along: number, side: number) => string; straight: (to: number) => string }> =
-  {
-    across: { at: (along, side) => `${along} ${side}`, straight: (to) => `H${to}` },
-    down: { at: (along, side) => `${side} ${along}`, straight: (to) => `V${to}` },
-  }
+type Pen = { at: (along: number, side: number) => string; straight: (to: number) => string }
+
+const PENS: Record<'across' | 'down', Pen> = {
+  across: { at: (along, side) => `${along} ${side}`, straight: (to) => `H${to}` },
+  down: { at: (along, side) => `${side} ${along}`, straight: (to) => `V${to}` },
+}
 
 /** Places boxes in stages by how long the way to them is, wraps a stage too big for a screen, and draws one curve per link. */
 export const layoutOf = (
@@ -201,9 +211,9 @@ export const layoutOf = (
   flow: Flow = 'across',
 ): Layout => {
   if (boxesIn.length === 0) return { boxes: new Map(), wires: [], width: 0, height: 0 }
-  const down = flow === 'down'
+  const down = flow !== 'across'
   const sizes = down ? boxesIn.map(turned) : boxesIn
-  const pen = pens[flow]
+  const pen = PENS[down ? 'down' : 'across']
   const ids = new Set(sizes.map((s) => s.id))
   const known = links.filter((l) => l.from !== l.to && ids.has(l.from) && ids.has(l.to))
   const depth = depths([...ids], known)
@@ -273,15 +283,40 @@ export const layoutOf = (
     const bend = round((edge + end) / 2)
     const [y1, y2] = [yOf(h.from), yOf(h.to)]
     const lead = edge > start ? pen.straight(edge) : ''
-    const rest = b?.item.real ? '' : pen.straight(rights[b?.column ?? 0] ?? 0)
     return {
       id: `${h.from}>${h.to}`,
-      path: `M${pen.at(start, y1)}${lead}C${pen.at(bend, y1)} ${pen.at(bend, y2)} ${pen.at(end, y2)}${rest}`,
+      path: `M${pen.at(start, y1)}${lead}C${pen.at(bend, y1)} ${pen.at(bend, y2)} ${pen.at(end, y2)}`,
       from: h.sources,
       to: h.target,
     }
   })
+  const passes = new Map<string, Wire>()
+  for (const { to: id, sources, target } of hops) {
+    const pass = placeOf.get(id)
+    if (!pass || pass.item.real) continue
+    const path = `M${pen.at(lefts[pass.column] ?? 0, yOf(id))}${pen.straight(rights[pass.column] ?? 0)}`
+    passes.set(id, { id, path, from: new Set([...(passes.get(id)?.from ?? []), ...sources]), to: target })
+  }
   const along = rights.at(-1) ?? 0
   const side = round(bottom - top)
-  return { boxes, wires, width: down ? side : along, height: down ? along : side }
+  return {
+    boxes,
+    wires: [...wires, ...passes.values()],
+    width: down ? side : along,
+    height: down ? along : side,
+  }
+}
+
+/** The same boxes in every way a run can be read, each laid out when it is asked for. */
+export const waysOf = (
+  sizesIn: (flow: Flow) => readonly Size[],
+  links: readonly GraphEdge[],
+  gaps: Readonly<Record<Flow, Gaps>>,
+): ((flow: Flow) => Layout) => {
+  const known = new Map<Flow, Layout>()
+  return (flow) => {
+    const layout = known.get(flow) ?? layoutOf(sizesIn(flow), links, gaps[flow], flow)
+    known.set(flow, layout)
+    return layout
+  }
 }

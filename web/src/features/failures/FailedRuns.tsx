@@ -1,45 +1,45 @@
-import { memo, useId, useState, type ReactNode } from 'react'
+import { memo, useId, useMemo, useState, type ReactNode } from 'react'
 import { roomFor, useFirstRows } from '../../lib/firstRows'
 import { duration, plural, shortSha } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { runName, runWorkflowLine } from '../../lib/runName'
-import { Badge, Button, Collapse, Icon, RelativeTime, RepoName, Tooltip } from '../../ui'
+import { Badge, Button, Collapse, Icon, RelativeTime, RepoName, RetryButton, Tooltip } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { Fact } from '../fleet/Fact'
 import { Said } from '../fleet/Said'
 import { FailureLog, OpenRun, ReadingLog, useRunLog } from './FailureLog'
 import {
-  causeName,
   failKindLabel,
   failKindTone,
   failuresOf,
+  foundIn,
   reasonOf,
   runKey,
   type FailedRow,
+  type RowHit,
 } from './fleetCauses'
-import { causeOf } from './logLines'
-import type { Cause } from './report'
+import { causeOf, nextOf } from './logLines'
+import { Places } from './Places'
 
 const LOGS = 3
 
-type Why = { cause: Cause; jobs: string[] }
-
-const Causes = ({ row, found }: { row: FailedRow; found: Why[] }) => {
+const Causes = ({ row, hits }: { row: FailedRow; hits: readonly RowHit[] }) => {
   const [all, setAll] = useState(false)
-  const drawn = all ? found : found.slice(0, LOGS)
-  const hidden = found.length - drawn.length
+  const causes = useMemo(() => foundIn(hits), [hits])
+  const drawn = all ? causes : causes.slice(0, LOGS)
+  const hidden = causes.length - drawn.length
   return (
     <>
-      {drawn.map(({ cause, jobs }) => (
-        <section key={`${cause.kind}/${cause.test}/${cause.title}`} className="fail-log">
+      {drawn.map(({ id, name, cause, places, jobs }) => (
+        <section key={id} className="fail-log">
           <header className="fail-log-head">
-            <b>{causeName(cause)}</b>
+            <b>{name}</b>
             {jobs.length > 0 ? <ClipText className="muted">{jobs.join(', ')}</ClipText> : null}
           </header>
-          <FailureLog run={row.run} cause={cause} />
+          {places.length > 0 ? <Places places={places} /> : <FailureLog run={row.run} cause={cause} />}
           {cause.hint ? (
             <p className="open-note">
-              <Said text={cause.hint} />
+              <Said text={nextOf(cause)} />
             </p>
           ) : null}
         </section>
@@ -52,18 +52,23 @@ const Causes = ({ row, found }: { row: FailedRow; found: Why[] }) => {
 }
 
 const Whys = ({ row }: { row: FailedRow }) => {
-  const { data, isLoading, isError, refetch } = useRunLog(row.run)
-  if (row.hits.length > 0) return <Causes row={row} found={row.hits} />
+  const { data, isLoading, isError, error, refetch } = useRunLog(row.run)
+  if (row.hits.length > 0) return <Causes row={row} hits={row.hits} />
   if (isLoading) return <ReadingLog />
   if (isError)
     return (
       <p className="open-note">
-        Its logs could not be read. <Button onClick={() => void refetch()}>Try again</Button>
+        Its logs could not be read. <RetryButton error={error} onRetry={() => void refetch()} />
       </p>
     )
-  const found = (data?.failures ?? []).map((f): Why => ({ cause: causeOf(f, row.run.repo), jobs: [] }))
-  return found.length > 0 ? (
-    <Causes row={row} found={found} />
+  const hits = (data?.failures ?? []).map((f): RowHit => ({
+    cause: causeOf(f, row.run.repo),
+    jobs: [],
+    lines: f.line ? [f.line] : [],
+    flaky: f.flaky === true,
+  }))
+  return hits.length > 0 ? (
+    <Causes row={row} hits={hits} />
   ) : (
     <p className="open-note">The logs of this run named no cause.</p>
   )
@@ -104,7 +109,7 @@ const Facts = ({ row, children }: { row: FailedRow; children?: ReactNode }) => {
 
 /** The way to a failed run, at the line of its main cause. */
 export const OpenFailedRun = ({ row }: { row: FailedRow }) => (
-  <OpenRun run={row.run} cause={reasonOf(row) ?? undefined} />
+  <OpenRun run={row.run} cause={reasonOf(row)?.cause} />
 )
 
 /** Why one run failed: the log lines of each cause and the facts of the run; `children` stand under those. */
@@ -120,7 +125,7 @@ export const RunBody = ({ row, children }: { row: FailedRow; children?: ReactNod
 /** What to say of why a run failed in one line: its main cause, or that nobody read its logs. */
 export const saidOf = (row: FailedRow): string => {
   const why = reasonOf(row)
-  return why ? causeName(why) : row.read ? 'The logs named no cause' : 'Its logs were not read yet'
+  return why ? why.name : row.read ? 'The logs named no cause' : 'Its logs were not read yet'
 }
 
 /** `one` is for a list of one repository, whose rows do not name it. */
@@ -141,7 +146,7 @@ export const FailedRunItem = memo(({ row, one = false, defaultOpen = false }: Fa
   return (
     <li className="ins cause is-run">
       <h3 className="ins-title" data-context={failuresOf(run)}>
-        <Tooltip title={runName(run)} description={said} disabled={open}>
+        <Tooltip title={runName(run)} description={said} disabled={open} whenCut>
           {(bind) => (
             <button
               type="button"
@@ -187,7 +192,7 @@ export const FailedRuns = ({ rows, one = false }: { rows: readonly FailedRow[]; 
   const { rows: drawn, waiting } = useFirstRows(rows, runKey)
   return (
     <ol
-      className={one ? 'ins-list is-fleet is-one' : 'ins-list is-fleet'}
+      className={one ? 'ins-list is-fleet is-one is-runs' : 'ins-list is-fleet is-runs'}
       style={roomFor(waiting)}
       aria-label="Failed runs"
     >

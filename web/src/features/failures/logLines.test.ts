@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { Failure } from '../diagnosis/types'
-import { causeOf, failureOf, logLinesOf } from './logLines'
+import { causeOf, failureOf, logLinesOf, nextOf } from './logLines'
 import type { Cause } from './report'
 
 const failure = (over: Partial<Failure> = {}): Failure => ({
@@ -39,9 +39,38 @@ describe('logLinesOf', () => {
     expect(lines[focus]).toBe('refund_test.go:131: still open')
   })
 
+  it('leaves out the marks of the runner and the empty lines', () => {
+    const excerpt = [
+      '##[group]Run go test ./...',
+      '[command]/usr/bin/go test ./...',
+      '##[endgroup]',
+      '',
+      'refund_test.go:131: still open',
+      '##[error]Process completed with exit code 1.',
+    ]
+    expect(logLinesOf(cause, failure({ excerpt }))).toEqual({
+      lines: [
+        'Run go test ./...',
+        '/usr/bin/go test ./...',
+        'refund_test.go:131: still open',
+        'Process completed with exit code 1.',
+      ],
+      focus: 2,
+    })
+  })
+
   it('falls back to the line the cause was read from, then to its title', () => {
     expect(logLinesOf(cause, undefined).lines).toEqual(['refund_test.go:131: still open'])
     expect(logLinesOf(cause, failure({ excerpt: null })).lines).toEqual(['refund_test.go:131: still open'])
     expect(logLinesOf({ ...cause, message: '' }, undefined).lines).toEqual(['TestRefund failed'])
+  })
+})
+
+describe('nextOf', () => {
+  it('points at the lines of the page, not at an excerpt', () => {
+    const hint = 'Read the excerpt, then run the command of this step locally.'
+    expect(nextOf({ ...cause, hint })).toBe(
+      'Read the lines above, then run the command of this step locally.',
+    )
   })
 })

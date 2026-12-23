@@ -22,6 +22,8 @@ export const createScrollBook = () => {
   const entries = new Map<string, Entry>()
   let current = ''
   return {
+    /** Whether a visit to an entry is a way back or forward: to another one than the entry on screen, and one that was on screen before. */
+    knows: (key: string): boolean => key !== current && entries.has(key),
     record(y: number): void {
       const entry = entries.get(current)
       if (entry) entry.y = y
@@ -46,7 +48,8 @@ const record = (value: unknown): value is Record<string, unknown> =>
 
 const uniqueKey = (): string => `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`
 
-const entryKey = (): string => {
+/** Names the entry of the history that is open now: it is the same again when back or forward return to it. */
+export const entryKey = (): string => {
   const state: unknown = history.state
   if (record(state) && typeof state.scrollKey === 'string') return state.scrollKey
   const scrollKey = uniqueKey()
@@ -66,6 +69,10 @@ const setFloor = (box: HTMLElement | null): void => {
 
 let shown = idle
 let panelsShown = idle
+let returned = false
+
+/** Whether the reader came to the place on screen by back or forward, where every panel stands as it was left. */
+export const cameBack = (): boolean => returned
 
 /** Tells the scroll that the page on screen now draws the address in the bar. */
 export const pageShown = (): void => {
@@ -181,6 +188,7 @@ export const restoreScroll = (): (() => void) => {
     if (box && !restoring) book.record(top)
     stop()
     const [key, id] = [entryKey(), scrollIdentity(place())]
+    returned = book.knows(key)
     panels.move(key, id)
     const y = book.visit(key, id, top)
     if (!box || (top === 0 && (y ?? 0) === 0)) return

@@ -21,6 +21,7 @@ type Recorder = {
 type Chain = Record<string, (...args: unknown[]) => Chain>
 
 declare const MitoshiReplay: Recorder
+declare const tellTimes: () => void
 declare const Cypress: { sent: [string, Part][]; currentRetry: number }
 declare const cy: Chain
 
@@ -66,6 +67,8 @@ const keep = async (name: string, text: string) => {
   await writeFile(`${KEEP}/${name}`, text.replace(/127\.0\.0\.1:\d+/g, '127.0.0.1:4173'))
 }
 
+const restOf = (page: Page) => page.evaluate(async () => (await MitoshiReplay.rest()) as Line[])
+
 const attemptsOf = async (page: Page): Promise<Part[]> => {
   const files: Part[] = []
   let text = ''
@@ -84,6 +87,43 @@ const tellTimesLate = (ms: number) => {
   globalThis.PerformanceObserver = class extends PerformanceObserver {
     constructor(tell: PerformanceObserverCallback) {
       super((list, observer) => void setTimeout(() => tell(list, observer), ms))
+    }
+  }
+}
+
+/** Holds what the browser tells of its requests until the page calls `tellTimes`. */
+const holdTimes = () => {
+  const held: (() => void)[] = []
+  globalThis.PerformanceObserver = class extends PerformanceObserver {
+    constructor(tell: PerformanceObserverCallback) {
+      super((list, observer) => void held.push(() => tell(list, observer)))
+    }
+  }
+  const tellTimes = () => {
+    for (const tell of held.splice(0)) tell()
+  }
+  Object.assign(globalThis, { tellTimes })
+}
+
+/** Makes the browser tell of the icon it loads for its tab, as a Chrome with windows does: the address of the page's own icon and the usual one. */
+const tellOfTheIcon = () => {
+  const icon = (entry: PerformanceEntry, name: string) => ({
+    ...(entry.toJSON() as object),
+    name,
+    initiatorType: 'other',
+    transferSize: 0,
+  })
+  globalThis.PerformanceObserver = class extends PerformanceObserver {
+    constructor(tell: PerformanceObserverCallback) {
+      super((list, observer) => {
+        const told = list.getEntries().flatMap((entry) => {
+          const usual = new URL('/favicon.ico', entry.name).href
+          return entry.name.endsWith('/leaf.svg')
+            ? [entry, icon(entry, entry.name), icon(entry, usual)]
+            : [entry]
+        })
+        tell({ getEntries: () => told } as unknown as PerformanceObserverEntryList, observer)
+      })
     }
   }
 }
@@ -175,17 +215,27 @@ test.describe('the recorder of a browser test', () => {
 
   test('takes the late times of a request it has told of for no other request', async ({ page }) => {
     const site = await serveSite()
-    await page.addInitScript(tellTimesLate, 600)
+    await page.addInitScript(holdTimes)
     await page.addInitScript({ content: `${await readFile(RECORDER, 'utf8')};MitoshiReplay.start()` })
     await page.goto(`${site.url}/cart`)
     await expect(page.locator('#items li')).toHaveCount(2)
-    const rest = () => page.evaluate(async () => (await MitoshiReplay.rest()) as Line[])
-    const first = askedIn(await rest())
-    await page.waitForTimeout(1_000)
-    const then = askedIn(await rest())
+    const first = askedIn(await restOf(page))
+    await page.evaluate(() => tellTimes())
+    const then = askedIn(await restOf(page))
     expect(first).toContain('GET /api/cart')
     expect(then).toContain('GET /shop.css')
     expect(repeated([...first, ...then])).toEqual([])
+    site.close()
+  })
+
+  test('leaves out the icon that the browser loads for its tab', async ({ page }) => {
+    const site = await serveSite()
+    await page.addInitScript(tellOfTheIcon)
+    await page.addInitScript({ content: `${await readFile(RECORDER, 'utf8')};MitoshiReplay.start()` })
+    await page.goto(`${site.url}/cart`)
+    await expect(page.locator('#items li')).toHaveCount(2)
+    const asked = askedIn(await restOf(page))
+    expect(asked.filter((one) => /leaf|favicon/.test(one))).toEqual(['GET /leaf.svg'])
     site.close()
   })
 

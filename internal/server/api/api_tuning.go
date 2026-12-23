@@ -154,7 +154,7 @@ func (s *Handlers) readings(ctx context.Context, flows []tuning.Flow) (tuning.Re
 	return out, pending + len(more) - len(got)
 }
 
-// Tuning serves where the runner time of the window went, what was lost and the changes worth making with their expected saving; format=csv exports the suggestions, and with table=losses the losses.
+// Tuning serves where the machine time of the window went, what was lost and the changes worth making with their expected saving; format=csv exports the suggestions, and with table=losses the losses.
 func (s *Handlers) Tuning(w http.ResponseWriter, r *http.Request) {
 	ask, ok := s.tuningAsk(w, r, true)
 	if !ok {
@@ -167,16 +167,17 @@ func (s *Handlers) Tuning(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()
 	for _, repo := range ask.repos[:min(len(ask.repos), historyRepos)] {
-		s.tuning.facts.start(ctx, repo, dayFloor(ask.since))
+		s.tuning.facts.early(ctx, repo, dayFloor(ask.since))
 	}
 	t := s.tuned(ctx, ask)
 	facts := s.tuning.facts.gather(ctx, t.past.repos, dayFloor(ask.since))
-	subjects, pending := s.subjects(ctx, t.flows)
-	losses := tuning.Losses(t.flows, docsOf(facts), prices, s.modelConfig())
+	flows := tuning.Changeable(t.flows)
+	subjects, pending := s.subjects(ctx, flows)
+	losses := tuning.Losses(flows, docsOf(facts), prices, s.modelConfig())
 	out := tuning.Report{
 		Since: ask.since, Until: ask.until, Map: tuning.MapTime(t.flows, prices), Suggestions: tuning.Suggest(subjects, losses, prices), Losses: losses,
 		Workflows: make([]tuning.Tuned, 0, len(subjects)), MicrosPerUnit: cost.MicrosPerUnit, PartialBefore: t.partial(ask.since),
-		Coverage: t.coverage, Reads: t.past.state, PullReads: stateOf(t.past.repos, facts, factsWhat, factsNeeds),
+		Coverage: t.coverage, Reads: t.past.state, PullReads: stateOf(s.now(), t.past.repos, facts, factsWhat, factsNeeds),
 	}
 	out.Coverage.Pending += pending
 	for _, sub := range subjects {
@@ -274,8 +275,9 @@ func (s *Handlers) Runners(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()
 	t := s.tuned(ctx, ask)
-	seen, pending := s.readings(ctx, t.flows)
-	out := tuning.RunnerReport{Jobs: tuning.Machines(t.flows, seen, prices), SizesAsOf: tuning.SizesAsOf, SizesSource: tuning.SizesSource, MicrosPerUnit: cost.MicrosPerUnit, Coverage: t.coverage, Reads: t.past.state}
+	flows := tuning.Changeable(t.flows)
+	seen, pending := s.readings(ctx, flows)
+	out := tuning.RunnerReport{Jobs: tuning.Machines(flows, seen, prices), SizesAsOf: tuning.SizesAsOf, SizesSource: tuning.SizesSource, MicrosPerUnit: cost.MicrosPerUnit, Coverage: t.coverage, Reads: t.past.state}
 	out.Coverage.Pending += pending
 	for _, jobs := range seen {
 		if len(jobs) > 0 {
@@ -304,7 +306,7 @@ func (s *Handlers) Storage(w http.ResponseWriter, r *http.Request) {
 	} else {
 		repos := ask.repos[:min(len(ask.repos), storageRepos)]
 		got := s.tuning.usage.gather(ctx, repos, time.Time{})
-		out.UsageReads = stateOf(repos, got, cachesWhat, cachesNeeds)
+		out.UsageReads = stateOf(s.now(), repos, got, cachesWhat, cachesNeeds)
 		out.Pending = out.UsageReads.Pending
 		for repo, u := range got {
 			if u.err == nil {
@@ -339,29 +341,24 @@ func (s *Handlers) storageOf(ctx context.Context, repo string, ask tuningAsk, ou
 	wg.Go(func() { artifacts = s.tuning.artifacts.gather(ctx, []string{repo}, time.Time{}) })
 	wg.Go(func() { t = s.tuned(ctx, ask) })
 	wg.Wait()
-	switch c, ok := caches[repo]; {
-	case !ok:
-		out.Pending++
-	case c.err != nil:
-		out.CachesReason = unreadReason(c.err, cachesWhat, cachesNeeds)
-	default:
+	if c, ok := caches[repo]; ok && c.err == nil {
 		rep := tuning.ReadCaches(c.val, now)
 		out.Caches = &rep
 	}
-	switch a, ok := artifacts[repo]; {
-	case !ok:
-		out.Pending++
-	case a.err != nil:
-		out.ArtifactsReason = unreadReason(a.err, artifactsWhat, artifactsNeeds)
-	default:
+	if a, ok := artifacts[repo]; ok && a.err == nil {
 		rep := tuning.ReadArtifacts(a.val, now)
 		out.Artifacts = &rep
 	}
+	kept := stateOf(now, []string{repo}, artifacts, artifactsWhat, artifactsNeeds)
+	out.UsageReads = stateOf(now, []string{repo}, caches, cachesWhat, cachesNeeds)
+	out.CachesReason, out.ArtifactsReason = out.UsageReads.Reason, kept.Reason
+	out.UsageReads.RetryAfterS = sooner(out.UsageReads.RetryAfterS, kept.RetryAfterS)
 	var runs []model.Run
 	for _, f := range t.flows {
 		runs = append(runs, f.Runs...)
 	}
 	out.Pays = tuning.CachePays(runs)
+	out.Coverage = t.coverage
 	out.Suggestions = tuning.SuggestStorage(repo, out.Caches, out.Artifacts)
-	out.Pending += t.coverage.Pending + t.past.state.Pending
+	out.Pending += out.UsageReads.Pending + kept.Pending + t.coverage.Pending + t.past.state.Pending
 }

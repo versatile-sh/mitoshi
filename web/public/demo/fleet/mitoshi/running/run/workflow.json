@@ -1,0 +1,7 @@
+{
+ "path": ".github/workflows/ci.yml",
+ "sha": "ef3aa9257fdcf3c50efe99d14f6fecbd3508092f",
+ "text": "name: ci\n\non:\n  push:\n    branches: [main]\n  pull_request:\n\njobs:\n  go:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-go@v6\n      - run: go test -race ./...\n  web:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-node@v6\n      - run: npm ci\n      - run: npx tsc --noEmit\n      - run: npx vp lint\n      - run: npx vp test run\n  security:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-go@v6\n      - run: govulncheck ./...\n  layout:\n    runs-on: ubuntu-latest\n    needs: [web]\n    timeout-minutes: 20\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-node@v6\n      - run: npm ci\n      - run: npx playwright install --with-deps\n      - run: npx playwright test\n  lighthouse:\n    runs-on: ubuntu-latest\n    needs: [web]\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-node@v6\n      - run: npm ci\n      - run: node scripts/lighthouse.mjs\n",
+ "truncated": false,
+ "url": "https://github.com/versatile-sh/mitoshi/blob/ef3aa9257fdcf3c50efe99d14f6fecbd3508092f/.github/workflows/ci.yml"
+}

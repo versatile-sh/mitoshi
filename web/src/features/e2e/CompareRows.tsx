@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { count } from '../../lib/format'
 import { Badge, Button, Icon, Table, Td, Th, Tooltip, type Tone } from '../../ui'
 import { Caret } from '../run/Caret'
 import { amount, baseOf, groupInfo, groupTitle, type GroupId, type TestGroup } from './compareDerive'
@@ -166,16 +167,16 @@ const Rest = ({
         <div className="e2e-vs-rest">
           {left <= 0 ? null : next <= room ? (
             <Button variant="ghost" onClick={() => onSize(size + STEP)}>
-              Show {next} more of {left}
+              Show {next} more of {count(left)}
             </Button>
           ) : (
-            <span>Fold another list to see {left} more.</span>
+            <span>Fold another list to see {count(left)} more.</span>
           )}
           {isCut(list) ? (
             <span>
               {kept
-                ? `The filters look at the first ${list.tests.length} of ${list.count}.`
-                : `Only the first ${list.tests.length} of ${list.count} can be listed.`}
+                ? `The filters look at the first ${count(list.tests.length)} of ${count(list.count)}.`
+                : `Only the first ${count(list.tests.length)} of ${count(list.count)} can be listed.`}
             </span>
           ) : null}
         </div>
@@ -206,14 +207,14 @@ const Group = ({ branch, places, to, shown, pictures, ...paged }: GroupProps) =>
               <span className="e2e-vs-head">
                 <span>{groupTitle[list.id]}</span>
                 <Badge tone={groupTone[list.id]}>
-                  {kept ? `${rows.length} of ` : ''}
+                  {kept ? `${count(rows.length)} of ` : ''}
                   {list.partial ? (
                     <>
-                      <span aria-hidden>{list.count}+</span>
+                      <span aria-hidden>{count(list.count)}+</span>
                       <span className="visually-hidden">{amount(list)}</span>
                     </>
                   ) : (
-                    list.count
+                    count(list.count)
                   )}
                 </Badge>
                 <span className="e2e-vs-info">{groupInfo(list.id, branch)}</span>

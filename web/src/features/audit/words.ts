@@ -13,6 +13,7 @@ const others: Record<string, string> = {
   local: 'This machine',
   github: 'GitHub',
   scim: 'The directory',
+  operator: 'An operator',
 }
 
 /** Who did it, as a sentence begins with it: the name of a person, or what stands in for one. */
@@ -27,6 +28,9 @@ const reasons: Record<string, string> = {
   without_github: 'The line opens a repository that this person cannot read',
   repository_not_allowed: 'This server does not follow the repository',
   repository_mismatch: 'The token belongs to another repository',
+  invalid_token: 'The token is not valid',
+  invalid_oidc_token: 'The token of the job is not valid',
+  issuer_unreachable: 'The server cannot read the keys that GitHub signs the tokens of jobs with',
   bad_signature: 'It is signed with another secret',
   provider_unreachable: 'The provider did not answer',
   issuer_mismatch: 'The provider has another address than the one set up',
@@ -43,6 +47,12 @@ const reasons: Record<string, string> = {
   github_refused: 'GitHub did not finish the sign-in',
   account_blocked: 'The account is turned off',
   session_not_stored: 'The session could not be saved',
+  github_account_taken: 'The account belongs to another person',
+  another_github_account: 'The person is linked to another account',
+  github_account_pinned: 'The policy names another account for this person',
+  no_access: 'Nobody gave this person access',
+  no_server_for_long: 'No server had written to it for more than ten minutes',
+  older_than_this_server: 'It is older than what this server had written to it',
 }
 
 const ways: Record<string, string> = {

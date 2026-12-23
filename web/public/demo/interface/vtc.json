@@ -1,0 +1,57 @@
+{
+ "repos": [
+  {"repo":"versatile-sh/vtc","workflow":"ci","runs":8,"latest":{"repo":"versatile-sh/vtc","run_id":50322349809,"run_attempt":1,"run_number":1115,"workflow":"ci","branch":"main","sha":"ab4430cb1d82a782b7389b0976e318f0b5de3d5b","ref_class":"default","at":"2026-12-18T11:45:40Z","total":{"controls":546,"used":42},"views":[],"unopened":12,"checked":28,"problems":{"moderate":1,"serious":24},"review":309,"rules":[]},"first":{"controls":441,"used":27}}
+ ],
+ "trend": [
+  {"day":"2026-12-07","repo":"versatile-sh/vtc","workflow":"ci","run_id":50306199129,"run_attempt":1,"share":0.061224489795918366,"problems":34},
+  {"day":"2026-12-09","repo":"versatile-sh/vtc","workflow":"ci","run_id":50309399889,"run_attempt":1,"share":0.061946902654867256,"problems":35},
+  {"day":"2026-12-11","repo":"versatile-sh/vtc","workflow":"ci","run_id":50312025369,"run_attempt":1,"share":0.06479481641468683,"problems":35},
+  {"day":"2026-12-12","repo":"versatile-sh/vtc","workflow":"ci","run_id":50313647169,"run_attempt":1,"share":0.06694560669456066,"problems":33},
+  {"day":"2026-12-15","repo":"versatile-sh/vtc","workflow":"ci","run_id":50318292249,"run_attempt":1,"share":0.07157057654075547,"problems":31},
+  {"day":"2026-12-16","repo":"versatile-sh/vtc","workflow":"ci","run_id":50319620289,"run_attempt":1,"share":0.0653950953678474,"problems":21,"partial":true},
+  {"day":"2026-12-18","repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"share":0.07692307692307693,"problems":25}
+ ],
+ "views": [
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/pr/:owner/:repo/:number?tab=files","controls":23,"used":0},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/run/:owner/:repo/:run/:attempt","controls":20,"used":0},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/settings/detectors","controls":19,"used":0},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/r/:owner/:repo","controls":16,"used":0},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/run/:owner/:repo/:run/:attempt?tab=failures","controls":15,"used":0},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/settings/general","controls":14,"used":0},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/r/:owner/:repo/overview","controls":12,"used":0},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/profile","controls":10,"used":0},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/run/:owner/:repo/:run/:attempt?tab=tests\u0026view=specs","controls":9,"used":0},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/flaky/:owner/:repo","controls":7,"used":0},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/queue","controls":7,"used":0},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/run/:owner/:repo/:run/:attempt?tab=insights","controls":6,"used":0},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/runs","controls":6,"used":0},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/e2e/:owner/:repo","controls":5,"used":0},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/flaky","controls":5,"used":0},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/failures","controls":4,"used":0},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/r/:owner/:repo/runs","controls":4,"used":0},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/e2e/:owner/:repo?tab=flaky","controls":3,"used":0},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/insights","controls":3,"used":0},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/logs","controls":3,"used":0},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/prs","controls":3,"used":0},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/trends","controls":3,"used":0},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/login","controls":2,"used":0},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/run/:owner/:repo/:run/:attempt?tab=tests\u0026view=compare\u0026tool=playwright","controls":24,"used":1},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/run/:owner/:repo/:run/:attempt?tab=jobs","controls":22,"used":1},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/","controls":48,"used":3},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/run/:owner/:repo/:run/:attempt?tab=graph","controls":15,"used":1},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/run/:owner/:repo/:run/:attempt?tab=tests\u0026view=compare","controls":11,"used":1},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/e2e","controls":8,"used":1},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/pr/:owner/:repo/:number","controls":22,"used":3},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/run/:owner/:repo/:run/:attempt?tab=tests\u0026view=tests","controls":20,"used":3},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/run/:owner/:repo/:run/:attempt?tab=tests","controls":55,"used":9},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/alerting/rules","controls":12,"used":2},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/repos","controls":16,"used":3},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/run/:owner/:repo/:run/:attempt?tab=workflow","controls":4,"used":1},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","view":"#/run/:owner/:repo/:run/:attempt?tab=shards","controls":1,"used":1}
+ ],
+ "rules": [
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","runs":8,"checked":8,"id":"label-content-name-mismatch","tool":"axe","title":"Elements must have their visible text as part of their accessible name","severity":"serious","wcag":[{"number":"2.5.3","name":"Label in Name","level":"A"}],"help_url":"https://dequeuniversity.com/rules/axe/4.14/label-content-name-mismatch","views":27,"problems":24},
+  {"repo":"versatile-sh/vtc","workflow":"ci","run_id":50322349809,"run_attempt":1,"run_number":1115,"at":"2026-12-18T11:45:40Z","runs":4,"checked":8,"id":"landmark-unique","tool":"axe","title":"Landmarks should have a unique role or role/label/title (i.e. accessible name) combination","severity":"moderate","help_url":"https://dequeuniversity.com/rules/axe/4.14/landmark-unique","views":1,"problems":1}
+ ],
+ "coverage": {"repos":1,"runs":7,"runs_partial":1,"truncated":false,"runs_per_repo":500,"stored_history":true,"views":36,"views_untouched":23,"rules":2}
+}

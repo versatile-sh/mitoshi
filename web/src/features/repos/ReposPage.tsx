@@ -1,13 +1,15 @@
 import { useMemo, useState } from 'react'
 import { useVariables, matchesRepo } from '../../app/variables'
 import { useCaughtUp } from '../../app/route'
-import { pct, plural, relative, signedPct } from '../../lib/format'
+import { count, pct, relative, signedPct } from '../../lib/format'
 import { useRoomForLists } from '../../lib/media'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
+import { failedOf, RATE_COUNTS, ratesOf } from '../../lib/rates'
 import { nameOf } from '../../lib/repo'
 import { sum } from '../../lib/stats'
 import { Button, Cell, ErrorState, Page, Stat, StatGrid, useFirstLoad } from '../../ui'
 import { saveCsv } from '../fleet/csv'
+import { ROOM_ROWS } from '../fleet/room'
 import { usePlaceQuery } from '../fleet/usePlaceQuery'
 import { useOverview } from '../overview/api'
 import type { RepoCardData } from '../overview/types'
@@ -16,14 +18,15 @@ import {
   listedRepos,
   readRepoFilter,
   reposCsv,
-  someNames,
   WORST_FIRST,
   writeRepoFilter,
   type RepoFilter,
 } from './fleetRepos'
 import { changeOf, isSlower } from './history'
+import { shortName } from './longName'
 import { knownRepos } from './RepoCharts'
 import { RepoList } from './RepoList'
+import { SomeNames } from './SomeNames'
 import { sortRepos } from './sort'
 import '../fleet/fleetPage.css'
 import '../insights/insights.css'
@@ -33,7 +36,8 @@ const ALL_GREEN = 'Every default branch is green'
 
 type FiguresProps = { cards: RepoCardData[]; loading: boolean }
 
-const Figures = ({ cards, loading }: FiguresProps) => {
+/** How many repositories are broken, need a look and get slower, and how often runs fail. */
+export const Figures = ({ cards, loading }: FiguresProps) => {
   const now = useNow(RELATIVE_TICK_MS)
   const worst = useMemo(() => sortRepos(cards, WORST_FIRST), [cards])
   const failing = worst.filter((c) => c.health === 'failing')
@@ -43,12 +47,13 @@ const Figures = ({ cards, loading }: FiguresProps) => {
     [cards],
   )
   const known = useMemo(() => knownRepos(cards), [cards])
-  const finished = sum(known.map((k) => k.finished))
   const failed = sum(known.map((k) => k.failed))
+  const rates = ratesOf(sum(known.map((k) => k.finished)) - failed, failed)
   const unread = cards.filter((c) => c.unread).length
-  const quiet =
-    unread > 0
-      ? `${unread} of ${cards.length} not read yet`
+  const quiet = loading
+    ? ''
+    : unread > 0
+      ? `${count(unread)} of ${count(cards.length)} not read yet`
       : cards.some((c) => c.reason)
         ? ALL_GREEN
         : 'No finished run to judge'
@@ -61,52 +66,70 @@ const Figures = ({ cards, loading }: FiguresProps) => {
         id="repos-failing"
         title="Failing"
         info="Repositories with a workflow whose newest finished run on the default branch failed. Scheduled runs count; pull requests do not."
-        {...(loading ? {} : { value: String(failing.length) })}
+        {...(loading ? {} : { value: count(failing.length) })}
         tone={failing.length > 0 ? 'danger' : quiet === ALL_GREEN ? 'ok' : 'neutral'}
         {...(first ? { drill: { to: '/repos?health=failing', label: 'List the failing repositories' } } : {})}
         sub={
-          first
-            ? failing.length === 1 && since
-              ? `${nameOf(first.repo)} broke ${relative(since, now)}`
-              : someNames(failing)
-            : quiet
+          first ? (
+            failing.length === 1 && since ? (
+              `${shortName(nameOf(first.repo))} broke ${relative(since, now)}`
+            ) : (
+              <SomeNames cards={failing} />
+            )
+          ) : (
+            quiet
+          )
         }
       />
       <Stat
         id="repos-attention"
         title="Need attention"
         info="Green now, but something failed on the default branch in the last 24 hours, or fewer than 80% of its runs passed in 7 days."
-        {...(loading ? {} : { value: String(warn.length) })}
+        {...(loading ? {} : { value: count(warn.length) })}
         tone={warn.length > 0 ? 'warn' : 'neutral'}
         {...(warn.length > 0
           ? { drill: { to: '/repos?health=warn', label: 'List the repositories that need attention' } }
           : {})}
         sub={
-          warn.length > 0 ? someNames(warn) : failing.length > 0 ? 'No other one' : 'Nothing failed lately'
+          loading ? (
+            ''
+          ) : warn.length > 0 ? (
+            <SomeNames cards={warn} />
+          ) : failing.length > 0 ? (
+            'No other one'
+          ) : (
+            'Nothing failed lately'
+          )
         }
       />
       <Stat
         id="repos-slower"
         title="Getting slower"
-        info="Repositories whose main workflow, the one that takes most of the run time, got at least 10% and 10 seconds slower: the median of the newer half of its runs in the range against the older half."
-        {...(loading ? {} : { value: String(slower.length) })}
+        info="Repositories whose main workflow, the one that takes most of the run time, got at least 10% and 10 seconds slower: the usual time of the newer half of its runs in the range against that of the older half."
+        {...(loading ? {} : { value: count(slower.length) })}
         tone={slower.length > 0 ? 'warn' : 'neutral'}
         {...(most ? { drill: { to: '/repos?slower=1', label: 'List the slower repositories' } } : {})}
         sub={
-          most
-            ? slower.length > 1
-              ? someNames(slower)
-              : `${nameOf(most.repo)} ${most.history?.main.workflow ?? ''} ${signedPct(changeOf(most.history)?.pct ?? 0)}`
-            : 'No main workflow got slower'
+          loading ? (
+            ''
+          ) : most ? (
+            slower.length > 1 ? (
+              <SomeNames cards={slower} />
+            ) : (
+              `${shortName(nameOf(most.repo))} ${most.history?.main.workflow ?? ''} ${signedPct(changeOf(most.history)?.pct ?? 0)}`
+            )
+          ) : (
+            'No main workflow got slower'
+          )
         }
       />
       <Stat
         id="repos-failure-rate"
         title="Failure rate"
-        info="Finished runs that failed or timed out, over every branch, out of every finished run in the range."
-        {...(loading ? {} : { value: finished > 0 ? pct((100 * failed) / finished) : '–' })}
+        info={`${RATE_COUNTS} Runs of every branch count.`}
+        {...(loading ? {} : { value: pct(rates.failedPct, 1) })}
         {...(failed > 0 ? { drill: { to: '/failures', label: 'See why they fail' } } : {})}
-        sub={finished > 0 ? `${failed} of ${plural(finished, 'finished run')}` : 'No finished run'}
+        sub={loading ? '' : failedOf(rates)}
       />
     </StatGrid>
   )
@@ -132,7 +155,7 @@ const useRepoFilter = (): [RepoFilter, (next: Partial<RepoFilter>) => void] => {
 export const ReposPage = () => {
   const { data, isLoading, isError, error, refetch } = useOverview()
   const vars = useVariables()
-  const room = useRoomForLists()
+  const room = useRoomForLists(ROOM_ROWS)
   const loading = useFirstLoad(isLoading, data !== undefined)
   const now = useNow(null)
   const [filter, onFilter] = useRepoFilter()

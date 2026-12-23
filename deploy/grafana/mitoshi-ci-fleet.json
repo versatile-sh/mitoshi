@@ -1,7 +1,7 @@
 {
   "uid": "mitoshi-ci-fleet",
   "title": "Mitoshi CI fleet",
-  "description": "Failure rate, duration, queue time, cost, findings, jobs, flaky reruns, waste and runners across every repository Mitoshi follows, split by default branch and pull request.",
+  "description": "Failure rate, duration, waiting time, cost, findings, jobs, flaky reruns, waste and runners across every repository Mitoshi follows, split by default branch and pull request.",
   "tags": [
     "mitoshi",
     "ci"
@@ -286,7 +286,7 @@
       "id": 1,
       "type": "stat",
       "title": "Failure rate",
-      "description": "Failed and timed out runs over all completed runs in the selected range, with the same window shifted back by the Compare to variable. Change is the difference in percentage points.",
+      "description": "Runs that failed or timed out, out of those that passed or failed in the selected range, with the same window shifted back by the Compare to variable. Change is the difference in percentage points.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -303,7 +303,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "(sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",conclusion=~\"failure|timed_out\"}[$__range])) or vector(0)) / sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__range]))",
+          "expr": "(sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",conclusion=~\"failure|timed_out\"}[$__range])) or vector(0)) / sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",conclusion=~\"success|failure|timed_out\"}[$__range]))",
           "legendFormat": "now",
           "refId": "A",
           "range": false,
@@ -314,7 +314,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "(sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",conclusion=~\"failure|timed_out\"}[$__range] offset ${compare})) or vector(0)) / sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__range] offset ${compare}))",
+          "expr": "(sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",conclusion=~\"failure|timed_out\"}[$__range] offset ${compare})) or vector(0)) / sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",conclusion=~\"success|failure|timed_out\"}[$__range] offset ${compare}))",
           "legendFormat": "previous period",
           "refId": "B",
           "range": false,
@@ -325,7 +325,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "((sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",conclusion=~\"failure|timed_out\"}[$__range])) or vector(0)) / sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__range]))) - ((sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",conclusion=~\"failure|timed_out\"}[$__range] offset ${compare})) or vector(0)) / sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__range] offset ${compare})))",
+          "expr": "((sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",conclusion=~\"failure|timed_out\"}[$__range])) or vector(0)) / sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",conclusion=~\"success|failure|timed_out\"}[$__range]))) - ((sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",conclusion=~\"failure|timed_out\"}[$__range] offset ${compare})) or vector(0)) / sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",conclusion=~\"success|failure|timed_out\"}[$__range] offset ${compare})))",
           "legendFormat": "change",
           "refId": "C",
           "range": false,
@@ -574,8 +574,8 @@
     {
       "id": 5,
       "type": "stat",
-      "title": "p95 run duration",
-      "description": "p95 of the run duration from creation to completion over the selected range, with the same window shifted back by the Compare to variable.",
+      "title": "Run duration, slowest 5%",
+      "description": "The time that the slowest 5% of the runs reach or pass (the 95th percentile, p95), from creation to completion over the selected range, with the same window shifted back by the Compare to variable.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -826,7 +826,7 @@
       "id": 9,
       "type": "stat",
       "title": "Default branch failure rate",
-      "description": "Failed and timed out runs of the default branch over all completed default branch runs in the selected range. Pull request runs are left out.",
+      "description": "Runs of the default branch that failed or timed out, out of those that passed or failed in the selected range. Cancelled runs, skipped runs and pull request runs do not count.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -843,7 +843,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "(sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=\"default\",conclusion=~\"failure|timed_out\"}[$__range])) or vector(0)) / sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=\"default\"}[$__range]))",
+          "expr": "(sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=\"default\",conclusion=~\"failure|timed_out\"}[$__range])) or vector(0)) / sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=\"default\",conclusion=~\"success|failure|timed_out\"}[$__range]))",
           "legendFormat": "",
           "refId": "A",
           "range": false,
@@ -967,8 +967,8 @@
     {
       "id": 11,
       "type": "stat",
-      "title": "Time to green p50",
-      "description": "Median time from the first failed default branch run of a workflow to the next green one, over the recoveries completed in the selected range.",
+      "title": "Usual time to green",
+      "description": "The time from the first failed default branch run of a workflow to the next green one: the middle one (the median) of the recoveries completed in the selected range.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1017,8 +1017,8 @@
     {
       "id": 12,
       "type": "stat",
-      "title": "Time to green p90",
-      "description": "90th percentile of the time from a failed default branch run to the next green one, over the recoveries completed in the selected range.",
+      "title": "Time to green, slowest 10%",
+      "description": "The time from a failed default branch run to the next green one that the slowest 10% of the recoveries completed in the selected range reach or pass (the 90th percentile, p90).",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1161,7 +1161,7 @@
       "id": 14,
       "type": "table",
       "title": "Time to green by workflow",
-      "description": "Median recovery time of each workflow of the default branch over the selected range, slowest first.",
+      "description": "The usual recovery time of each workflow of the default branch over the selected range, slowest first.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1206,7 +1206,7 @@
         "showHeader": true,
         "sortBy": [
           {
-            "displayName": "Median time to green",
+            "displayName": "Usual time to green",
             "desc": true
           }
         ],
@@ -1222,7 +1222,7 @@
               "Time": true
             },
             "renameByName": {
-              "Value": "Median time to green",
+              "Value": "Usual time to green",
               "org": "Org",
               "repo": "Repository",
               "workflow": "Workflow"
@@ -1248,7 +1248,7 @@
       "id": 16,
       "type": "timeseries",
       "title": "Failure rate by repository",
-      "description": "Share of completed runs that failed or timed out.",
+      "description": "Runs that failed or timed out, out of those that passed or failed. Cancelled and skipped runs do not count.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1265,7 +1265,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "(sum by (org, repo) (rate(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",conclusion=~\"failure|timed_out\"}[$__rate_interval])) or sum by (org, repo) (rate(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__rate_interval])) * 0) / sum by (org, repo) (rate(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__rate_interval]))",
+          "expr": "(sum by (org, repo) (rate(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",conclusion=~\"failure|timed_out\"}[$__rate_interval])) or sum by (org, repo) (rate(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",conclusion=~\"success|failure|timed_out\"}[$__rate_interval])) * 0) / sum by (org, repo) (rate(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",conclusion=~\"success|failure|timed_out\"}[$__rate_interval]))",
           "legendFormat": "{{org}}/{{repo}}",
           "refId": "A",
           "range": true,
@@ -1384,7 +1384,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "(sum by (ref_class) (rate(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",conclusion=~\"failure|timed_out\"}[$__rate_interval])) or sum by (ref_class) (rate(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__rate_interval])) * 0) / sum by (ref_class) (rate(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__rate_interval]))",
+          "expr": "(sum by (ref_class) (rate(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",conclusion=~\"failure|timed_out\"}[$__rate_interval])) or sum by (ref_class) (rate(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",conclusion=~\"success|failure|timed_out\"}[$__rate_interval])) * 0) / sum by (ref_class) (rate(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",conclusion=~\"success|failure|timed_out\"}[$__rate_interval]))",
           "legendFormat": "{{ref_class}}",
           "refId": "A",
           "range": true,
@@ -1562,7 +1562,7 @@
       "id": 22,
       "type": "heatmap",
       "title": "Run duration distribution",
-      "description": "How long runs take, bucket by bucket, over time. Two bands mean two kinds of run, such as a warm and a cold cache; percentiles hide that.",
+      "description": "How long runs take, bucket by bucket, over time. Two bands mean two kinds of run, such as a warm and a cold cache; a single figure hides that.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1637,7 +1637,7 @@
     {
       "id": 23,
       "type": "timeseries",
-      "title": "Run duration p50 and p95",
+      "title": "Run duration, usual and slowest 5%",
       "description": "From run creation to completion, across the selected fleet, from buckets as fine as 15 seconds up to 4 hours.",
       "datasource": {
         "type": "prometheus",
@@ -1656,7 +1656,7 @@
             "uid": "${datasource}"
           },
           "expr": "histogram_quantile(0.5, sum by (le) (rate(mitoshi_ci_run_duration_seconds_bucket{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__rate_interval])))",
-          "legendFormat": "p50",
+          "legendFormat": "Usual",
           "refId": "A",
           "range": true,
           "instant": false
@@ -1667,7 +1667,7 @@
             "uid": "${datasource}"
           },
           "expr": "histogram_quantile(0.95, sum by (le) (rate(mitoshi_ci_run_duration_seconds_bucket{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__rate_interval])))",
-          "legendFormat": "p95",
+          "legendFormat": "Slowest 5%",
           "refId": "B",
           "range": true,
           "instant": false
@@ -1711,8 +1711,8 @@
     {
       "id": 24,
       "type": "table",
-      "title": "Top slow workflows (p95)",
-      "description": "Slowest workflows by p95 run duration in the selected range.",
+      "title": "Slowest workflows",
+      "description": "The workflows whose slowest 5% of runs take longest (the 95th percentile, p95) in the selected range.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1757,7 +1757,7 @@
         "showHeader": true,
         "sortBy": [
           {
-            "displayName": "p95 duration",
+            "displayName": "Slowest 5%",
             "desc": true
           }
         ],
@@ -1773,7 +1773,7 @@
               "Time": true
             },
             "renameByName": {
-              "Value": "p95 duration",
+              "Value": "Slowest 5%",
               "org": "Org",
               "repo": "Repository",
               "workflow": "Workflow"
@@ -1798,8 +1798,8 @@
     {
       "id": 26,
       "type": "bargauge",
-      "title": "Slowest jobs (p95)",
-      "description": "Job runner time at the 95th percentile. The first 12 job names of each workflow keep their own label; later ones are grouped as other.",
+      "title": "Slowest jobs",
+      "description": "The time that the slowest 5% of the runs of a job reach or pass (the 95th percentile, p95). The first 12 job names of each workflow keep their own label; later ones are grouped as other.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1859,7 +1859,7 @@
       "id": 27,
       "type": "table",
       "title": "Job failure rate",
-      "description": "Failed and timed out jobs over all jobs that ended, per job, worst first.",
+      "description": "Times a job failed or timed out, out of the times it passed or failed, worst first.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1876,7 +1876,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "topk(15, (sum by (org, repo, workflow, job) (increase(mitoshi_ci_job_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",job=~\"$job\",conclusion=~\"failure|timed_out\"}[$__range])) or sum by (org, repo, workflow, job) (increase(mitoshi_ci_job_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",job=~\"$job\"}[$__range])) * 0) / sum by (org, repo, workflow, job) (increase(mitoshi_ci_job_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",job=~\"$job\"}[$__range])))",
+          "expr": "topk(15, (sum by (org, repo, workflow, job) (increase(mitoshi_ci_job_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",job=~\"$job\",conclusion=~\"failure|timed_out\"}[$__range])) or sum by (org, repo, workflow, job) (increase(mitoshi_ci_job_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",job=~\"$job\",conclusion=~\"success|failure|timed_out\"}[$__range])) * 0) / sum by (org, repo, workflow, job) (increase(mitoshi_ci_job_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",job=~\"$job\",conclusion=~\"success|failure|timed_out\"}[$__range])))",
           "legendFormat": "",
           "refId": "A",
           "range": false,
@@ -1933,8 +1933,8 @@
     {
       "id": 28,
       "type": "timeseries",
-      "title": "Job duration p95",
-      "description": "p95 job runner time over time for the jobs picked in the Job variable.",
+      "title": "Job duration, slowest 5%",
+      "description": "The time that the slowest 5% of the jobs picked in the Job variable reach or pass (the 95th percentile, p95), over time.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2257,7 +2257,7 @@
     {
       "id": 35,
       "type": "timeseries",
-      "title": "Wasted runner time by reason",
+      "title": "Wasted machine time by reason",
       "description": "Runner seconds spent on reruns (every run attempt above 1) and on jobs that ended cancelled.",
       "datasource": {
         "type": "prometheus",
@@ -2384,7 +2384,7 @@
     {
       "id": 37,
       "type": "table",
-      "title": "Wasted runner time by workflow",
+      "title": "Wasted machine time by workflow",
       "description": "Runner seconds spent on reruns and cancelled jobs in the selected range, most first.",
       "datasource": {
         "type": "prometheus",
@@ -2775,7 +2775,7 @@
     {
       "id": 45,
       "type": "timeseries",
-      "title": "Queue time p50 and p95",
+      "title": "Waiting time, usual and slowest 5%",
       "description": "Seconds a run waited before its first job started, from buckets as fine as 1 second.",
       "datasource": {
         "type": "prometheus",
@@ -2794,7 +2794,7 @@
             "uid": "${datasource}"
           },
           "expr": "histogram_quantile(0.5, sum by (le) (rate(mitoshi_ci_run_queue_seconds_bucket{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__rate_interval])))",
-          "legendFormat": "p50",
+          "legendFormat": "Usual",
           "refId": "A",
           "range": true,
           "instant": false
@@ -2805,7 +2805,7 @@
             "uid": "${datasource}"
           },
           "expr": "histogram_quantile(0.95, sum by (le) (rate(mitoshi_ci_run_queue_seconds_bucket{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__rate_interval])))",
-          "legendFormat": "p95",
+          "legendFormat": "Slowest 5%",
           "refId": "B",
           "range": true,
           "instant": false

@@ -1,14 +1,16 @@
 import { useState } from 'react'
-import { toProblem, type Problem } from '../../lib/problem'
+import { toProblem } from '../../lib/problem'
 import { usePatchSettingsMutation } from './api'
 import { fieldErrors, type SettingsPatch } from './model'
+import { refusal } from './stale'
 
 export type Saver = {
   save: (patch: SettingsPatch) => Promise<boolean>
   saving: boolean
   /** What the server refused in the last save, by the path of the value, without the values that were changed since. */
   errors: Record<string, string>
-  problem: Problem | null
+  /** Why the last save was refused as a whole; empty when it was not. */
+  problem: string
   notice: string
   /** Forgets what the last save said, and what the server refused of these values, because they hold something else now. */
   touch: (...paths: string[]) => void
@@ -33,7 +35,9 @@ export const useSave = (): Saver => {
     saving: state.isLoading,
     errors: Object.fromEntries(Object.entries(said).filter(([path]) => !touched?.includes(path))),
     problem:
-      state.error && touched === null && Object.keys(said).length === 0 ? toProblem(state.error) : null,
+      state.error && touched === null && Object.keys(said).length === 0
+        ? refusal(toProblem(state.error))
+        : '',
     notice,
     touch: (...paths) => {
       setNotice('')

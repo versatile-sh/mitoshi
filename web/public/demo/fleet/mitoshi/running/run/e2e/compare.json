@@ -1,0 +1,12 @@
+{
+ "repo": "versatile-sh/mitoshi",
+ "run_id": 50322598281,
+ "run_attempt": 1,
+ "run_number": 861,
+ "workflow": "ci",
+ "running": true,
+ "base_branch": "",
+ "runs": [],
+ "coverage": [],
+ "can_read_detail": true
+}

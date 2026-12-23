@@ -35,4 +35,4 @@ export const useReplay = (key: ReplayKey, skip: boolean) => {
 
 /** Where one page or picture of a recording is served. */
 export const partUrl = (key: ReplayKey, part: Part, n: number): string =>
-  currentTransport().url({ path: `run/e2e/replay/${part}`, params: { ...query(key), n } })
+  currentTransport().url({ path: `run/e2e/replay/${part}` as const, params: { ...query(key), n } })

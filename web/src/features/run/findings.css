@@ -233,7 +233,7 @@
   background: var(--control-line);
 }
 .versus-fill.is-now {
-  background: var(--warn);
+  background: var(--warn-fill);
 }
 .versus-value {
   text-align: end;

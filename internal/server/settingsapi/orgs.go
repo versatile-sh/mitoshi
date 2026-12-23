@@ -1,7 +1,6 @@
 package settingsapi
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"strconv"
@@ -102,7 +101,8 @@ func (s *Handlers) handleOrgsPut(w http.ResponseWriter, r *http.Request) {
 	if !httpx.DecodeJSON(w, r, maxOrgsBody, true, &body, "the body is not a valid organization choice") {
 		return
 	}
-	ctx := guard.WithActor(context.WithoutCancel(r.Context()), actor)
+	ctx, done := httpx.Finish(guard.WithActor(r.Context(), actor))
+	defer done()
 	var auditFailed bool
 	_, err := sc.Set(ctx, actor, body.Owners, body.Version, func(before, after settings.Record) error {
 		detail := "org_scope version=" + strconv.Itoa(after.Version) + " before_digest=" + before.Digest + " after_digest=" + after.Digest

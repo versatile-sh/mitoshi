@@ -36,15 +36,20 @@ type Room = { scrollWidth: number; clientWidth: number; scrollHeight: number; cl
 
 type Clipped = Room & {
   matches: (selector: string) => boolean
-  querySelector: (selector: string) => Room | null
+  querySelectorAll: (selector: string) => Iterable<Room>
 }
 
 const LESS_THAN_A_LINE = 6
 
-/** Whether an element, or the `.clip` inside of it, had to cut its text: at the end of its line, or after the lines it may have. */
+const TEXTS = '.clip, .btn-label, .chip-key, .chip-value'
+
+const overflows = (text: Room): boolean =>
+  text.scrollWidth > text.clientWidth || text.scrollHeight > text.clientHeight + LESS_THAN_A_LINE
+
+/** Whether an element, or one of the texts inside of it, had to cut its words: at the end of its line, after the lines it may have, or all of them where only an icon has room. */
 export const isCut = (el: Clipped): boolean => {
-  const text = el.matches('.clip') ? el : (el.querySelector('.clip') ?? el)
-  return text.scrollWidth > text.clientWidth || text.scrollHeight > text.clientHeight + LESS_THAN_A_LINE
+  const inside = el.matches('.clip') ? [] : [...el.querySelectorAll(TEXTS)]
+  return (inside.length > 0 ? inside : [el]).some(overflows)
 }
 
 const spoken = (title: ReactNode, description: ReactNode): string =>

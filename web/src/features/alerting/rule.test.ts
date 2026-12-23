@@ -85,7 +85,7 @@ describe('a rule in words', () => {
     expect(ruleConditions(rule).map((c) => `${c.label}: ${c.value}`)).toEqual([
       'Name of the step: lint',
       'How it ended: Failed or Timed out',
-      'Time it takes: at least 60 seconds',
+      'Duration: at least 60 seconds',
       'Share of its job: above 40%',
     ])
   })

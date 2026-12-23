@@ -59,7 +59,7 @@ func (inv Inventory) byLabel() map[string]headcount {
 	return out
 }
 
-// Build aggregates the jobs into queue wait per label and repository and the saturation over [since, until]; a zero bound is taken from the jobs, and now closes jobs still open.
+// Build aggregates the jobs into waiting time per label and repository and the saturation over [since, until]; a zero bound is taken from the jobs, and now closes jobs still open.
 func Build(entries []Entry, since, until, now time.Time, inv Inventory) model.QueueReport {
 	labels := map[string]*labelAcc{}
 	repos := map[string]*repoAcc{}

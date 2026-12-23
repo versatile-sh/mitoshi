@@ -1,28 +1,28 @@
 import { describe, expect, it } from 'vite-plus/test'
-import type { RunSummary, Severity } from '../../model/types'
+import type { RunSummary } from '../../model/types'
 import {
-  capPassing,
-  failingChecks,
   figuresOf,
   goesOn,
   groupChecks,
   jobRank,
   joinOpenPrs,
+  openAtFirst,
+  rollupParts,
   rollupSummary,
   rollupText,
   searchPrs,
   headMeta,
   joinPages,
+  prsIn,
   prKey,
   searchHint,
   segmentLabel,
-  selectPrs,
-  topFindings,
+  splitPassing,
   treeSummary,
   workflowTree,
 } from './derive'
 import { OPEN_PRS_LIMIT } from './types'
-import type { Check, CheckRollup, PrDetail, PrFinding, PrJob, PrState, PrSummary, PrWorkflow } from './types'
+import type { Check, CheckRollup, PrDetail, PrState, PrSummary } from './types'
 
 const rollup = (extra: Partial<CheckRollup> = {}): CheckRollup => ({
   total: 30,
@@ -50,28 +50,6 @@ const pr = (number: number, state: PrState, updated: string, repo = 'o/r'): PrSu
   updated_at: updated,
   head_sha: 'abcdef1234',
   checks: rollup(),
-})
-
-const prs = [
-  pr(1, 'open', '2026-12-18T10:00:00Z'),
-  pr(2, 'merged', '2026-12-18T12:00:00Z'),
-  pr(3, 'closed', '2026-12-18T11:00:00Z'),
-  pr(4, 'open', '2026-12-18T13:00:00Z', 'other/repo'),
-  pr(5, 'open', '2026-12-18T14:00:00Z'),
-]
-
-describe('selectPrs', () => {
-  it('keeps one repository and sorts by recent update', () => {
-    expect(selectPrs(prs, 'o/r', 'all').map((p) => p.number)).toEqual([5, 2, 3, 1])
-  })
-  it('splits open from closed and merged', () => {
-    expect(selectPrs(prs, 'o/r', 'open').map((p) => p.number)).toEqual([5, 1])
-    expect(selectPrs(prs, 'o/r', 'closed').map((p) => p.number)).toEqual([2, 3])
-  })
-  it('sorts a pull request with an unreadable date last without breaking the order', () => {
-    const list = [pr(8, 'open', 'not a date'), pr(9, 'open', '2026-12-18T09:00:00Z')]
-    expect(selectPrs(list, 'o/r', 'all').map((p) => p.number)).toEqual([9, 8])
-  })
 })
 
 describe('joinOpenPrs', () => {
@@ -126,12 +104,17 @@ describe('searchPrs', () => {
 })
 
 describe('rollup', () => {
-  it('prints passed over total', () => {
-    expect(rollupText(rollup())).toBe('21/30')
+  it('prints passed over those that were not skipped', () => {
+    expect(rollupText(rollup())).toBe('21/29')
+    expect(rollupText(rollup({ total: 47, success: 25, skipped: 20 }))).toBe('25/27')
+  })
+  it('leaves a skipped check out of the bar and keeps a cancelled one', () => {
+    const parts = rollupParts(rollup({ skipped: 20, cancelled: 3 }))
+    expect(parts.find((p) => p.tone === 'neutral')).toMatchObject({ count: 3, label: 'cancelled' })
   })
   it('summarises the non-empty parts', () => {
     expect(rollupSummary(rollup())).toBe(
-      '30 checks: 21 passed, 2 failed, 4 running, 1 queued, 2 skipped or cancelled',
+      '30 checks: 21 passed, 2 failed, 4 running, 1 queued, 1 cancelled, 1 skipped',
     )
     expect(rollupSummary(rollup({ total: 0 }))).toBe('No checks reported yet')
   })
@@ -208,47 +191,53 @@ const detail = (extra: Partial<PrDetail> = {}): PrDetail => ({
   ...extra,
 })
 
-const figures = (extra: Partial<PrDetail>) => figuresOf(detail(extra)).map((f) => [f.key, f.value, f.sub])
-
 describe('figuresOf', () => {
-  it('reads the longest run, the longest wait, the time of all jobs and the cost from the runs and the checks', () => {
+  it('reads the longest run, the longest wait of a job, the time of all jobs and the cost from the runs and the checks', () => {
     const runs = [
-      { ...run(1, 'ci'), duration_s: 1180, queue_s: 33, cost_usd: 3.39 },
-      { ...run(2, 'lint'), duration_s: 115, queue_s: 5, cost_usd: 0.03 },
+      { ...run(1, 'ci'), duration_s: 1180, queue_s: 6, max_queue_s: 41, cost_usd: 3.39 },
+      { ...run(2, 'lint'), duration_s: 115, queue_s: 9, max_queue_s: 9, cost_usd: 0.03 },
     ]
     const checks = [
       check(1, 'build', { run_id: 1, duration_s: 1100 }),
       check(2, 'lint', { run_id: 2, duration_s: 100 }),
       check(3, 'a check of another app', { duration_s: 9000 }),
     ]
-    expect(figures({ runs, checks })).toEqual([
-      ['wall', '19m 40s', 'ci, the longest of 2 runs'],
-      ['queue', '33s', 'Longest wait for a runner'],
-      ['runner', '20m 00s', '2 jobs added up'],
-      ['cost', '$3.42', '2 runs at list price'],
-    ])
+    const figures = figuresOf(detail({ runs, checks }))
+    expect(figures).toMatchObject({
+      wall: { seconds: 1180, run: 1, workflow: 'ci', runs: 2 },
+      queue_s: 41,
+      runner: { seconds: 1200, jobs: 2 },
+    })
+    expect(figures?.cost_usd).toBeCloseTo(3.42)
   })
 
-  it('leaves out what the server does not know', () => {
-    expect(figures({ runs: [{ ...run(1, 'ci'), cost_usd: null }] })).toEqual([['wall', '10s', 'ci']])
+  it('says null for what the server does not know, never zero', () => {
+    expect(figuresOf(detail({ runs: [{ ...run(1, 'ci'), queue_s: 6, cost_usd: null }] }))).toEqual({
+      wall: { seconds: 10, run: 1, workflow: 'ci', runs: 1 },
+      queue_s: null,
+      runner: null,
+      cost_usd: null,
+    })
+  })
+
+  it('counts what goes on up to now, and nothing for a job that waits', () => {
+    const { conclusion: _none, ...ci } = { ...run(1, 'ci'), status: 'in_progress' as const }
+    const checks = [
+      check(1, 'build', { run_id: 1, status: 'in_progress', started_at: '2026-12-18T10:00:30Z' }),
+      check(2, 'test', { run_id: 1, status: 'queued', duration_s: 0, started_at: '2026-12-18T10:00:00Z' }),
+      check(3, 'lint', { run_id: 1, duration_s: 20 }),
+    ]
+    const data = detail({ runs: [ci, { ...run(2, 'lint'), duration_s: 45 }], checks })
+    expect(figuresOf(data, Date.parse('2026-12-18T10:01:00Z'))).toMatchObject({
+      wall: { seconds: 60, run: 1 },
+      runner: { seconds: 50, jobs: 3 },
+    })
+    expect(figuresOf(data)).toMatchObject({ wall: { seconds: 45, run: 2 }, runner: { seconds: 25 } })
   })
 
   it('has nothing to say of a commit without a run', () => {
-    expect(figures({ checks: [check(1, 'a check of another app')] })).toEqual([])
+    expect(figuresOf(detail({ checks: [check(1, 'a check of another app')] }))).toBeNull()
   })
-})
-
-const pj = (
-  job_id: number,
-  name: string,
-  status: PrJob['status'],
-  conclusion?: PrJob['conclusion'],
-): PrJob => ({
-  job_id,
-  name,
-  status,
-  ...(conclusion === undefined ? {} : { conclusion }),
-  duration_s: 10,
 })
 
 describe('jobRank', () => {
@@ -265,7 +254,8 @@ describe('jobRank', () => {
   })
 })
 
-const running = { status: 'in_progress' as const }
+const going = { status: 'in_progress' as const }
+const waiting = { status: 'queued' as const }
 
 const goesOnAs = (state: PrState, extra: Partial<PrDetail>): boolean => {
   const read = detail(extra)
@@ -274,13 +264,13 @@ const goesOnAs = (state: PrState, extra: Partial<PrDetail>): boolean => {
 
 describe('goesOn', () => {
   it('is true while a run of the latest commit is not over, also after the merge', () => {
-    const runs = [{ ...run(1, 'ci'), ...running }]
+    const runs = [{ ...run(1, 'ci'), ...going }]
     expect(goesOnAs('open', { runs })).toBe(true)
     expect(goesOnAs('merged', { runs })).toBe(true)
   })
 
   it('is true for a check that is not over only while the pull request is open', () => {
-    const checks = [check(1, 'deploy'), check(2, 'review', running)]
+    const checks = [check(1, 'deploy'), check(2, 'review', going)]
     expect(goesOnAs('open', { checks })).toBe(true)
     expect(goesOnAs('closed', { checks })).toBe(false)
   })
@@ -290,43 +280,27 @@ describe('goesOn', () => {
   })
 })
 
-describe('workflowTree', () => {
-  const workflows: PrWorkflow[] = [
-    {
-      run_id: 2,
-      attempt: 1,
-      workflow: 'lint',
-      status: 'completed',
-      conclusion: 'success',
-      duration_s: 40,
-      jobs_done: 1,
-      jobs_total: 1,
-      jobs: [pj(20, 'vet', 'completed', 'success')],
-    },
-    {
-      run_id: 1,
-      attempt: 2,
-      workflow: 'ci',
-      status: 'in_progress',
-      duration_s: 900,
-      jobs_done: 3,
-      jobs_total: 6,
-      jobs: [
-        pj(10, 'race (10)', 'completed', 'success'),
-        pj(11, 'race (2)', 'completed', 'success'),
-        pj(12, 'test', 'in_progress'),
-        pj(13, 'e2e', 'queued'),
-        pj(14, 'portability', 'completed', 'failure'),
-        pj(15, 'canary', 'completed', 'cancelled'),
-      ],
-    },
-  ]
+const job = (id: number, name: string, over: Partial<Check>) => check(id, name, { run_id: 1, ...over })
 
-  it('puts the failing workflow first and orders its jobs by rank', () => {
-    const tree = workflowTree(detail({ workflows }))
-    expect(tree.map((w) => w.name)).toEqual(['ci', 'lint'])
-    expect(tree[0]?.failing).toBe(1)
-    expect(tree[0]?.jobs.map((j) => j.name)).toEqual([
+const failed = (id: number, name: string, ended?: string): Check =>
+  job(id, name, { conclusion: 'failure', required: true, ...(ended ? { completed_at: ended } : {}) })
+
+describe('workflowTree', () => {
+  it('orders the jobs of a run by how much they need a look, and numbered ones by their number', () => {
+    const [ci] = workflowTree(
+      detail({
+        runs: [run(1, 'ci')],
+        checks: [
+          job(10, 'race (10)', {}),
+          job(11, 'race (2)', {}),
+          job(12, 'test', going),
+          job(13, 'e2e', waiting),
+          job(14, 'portability', { conclusion: 'failure', required: true }),
+          job(15, 'canary', { conclusion: 'cancelled' }),
+        ],
+      }),
+    )
+    expect(ci?.jobs.map((j) => j.name)).toEqual([
       'portability',
       'test',
       'e2e',
@@ -334,20 +308,30 @@ describe('workflowTree', () => {
       'race (2)',
       'race (10)',
     ])
+    expect([ci?.failing, ci?.jobsDone, ci?.jobs[0]?.required]).toEqual([1, 4, true])
   })
-  it('derives the progress of a running workflow from its jobs', () => {
-    const tree = workflowTree(detail({ workflows }))
-    expect(tree[0]?.progressPct).toBe(50)
-    expect(tree[1]?.progressPct).toBeNull()
-  })
-  it('prefers the progress the server reports', () => {
-    const [, ci] = workflows
-    const tree = workflowTree(
-      detail({ workflows: ci ? [{ ...ci, progress_pct: 71, jobs: [pj(1, 'a', 'in_progress')] }] : [] }),
+  it('puts what broke first on top of the failed jobs, and one without an end after them', () => {
+    const [ci] = workflowTree(
+      detail({
+        runs: [run(1, 'ci')],
+        checks: [
+          failed(10, 'Never ended'),
+          failed(11, 'All checks', '2026-12-18T15:54:04Z'),
+          failed(12, 'Also open'),
+          failed(13, 'Browser tests', '2026-12-18T15:53:55Z'),
+          { ...failed(14, 'Advice', '2026-12-18T15:50:00Z'), required: false },
+        ],
+      }),
     )
-    expect(tree[0]?.progressPct).toBe(71)
+    expect(ci?.jobs.map((j) => j.name)).toEqual([
+      'Browser tests',
+      'All checks',
+      'Also open',
+      'Never ended',
+      'Advice',
+    ])
   })
-  it('falls back to the grouped checks without a workflow tree', () => {
+  it('puts the failing workflow first and the checks of an app under its name', () => {
     const tree = workflowTree(
       detail({
         runs: [run(10, 'release'), run(20, 'ci')],
@@ -415,124 +399,43 @@ describe('treeSummary', () => {
   })
 })
 
-const nodes = (names: [string, PrJob['conclusion']][]) =>
-  workflowTree(
-    detail({
-      workflows: [
-        {
-          run_id: 1,
-          attempt: 1,
-          workflow: 'ci',
-          status: 'completed',
-          duration_s: 1,
-          jobs_done: names.length,
-          jobs_total: names.length,
-          jobs: names.map(([n, c], i) => pj(i + 1, n, 'completed', c)),
-        },
-      ],
-    }),
-  )[0]?.jobs ?? []
-
-describe('capPassing', () => {
-  it.each([
-    [
-      [
-        ['a', 'success'],
-        ['b', 'success'],
-        ['c', 'success'],
-      ],
-      2,
-      2,
-      1,
-    ],
-    [
-      [
-        ['a', 'success'],
-        ['b', 'success'],
-      ],
-      2,
-      2,
-      0,
-    ],
-    [
-      [
-        ['a', 'failure'],
-        ['b', 'success'],
-        ['c', 'success'],
-      ],
-      1,
-      2,
-      1,
-    ],
-    [
-      [
-        ['a', 'failure'],
-        ['b', 'cancelled'],
-      ],
-      3,
-      2,
-      0,
-    ],
-  ] as const)('case %# keeps the non-passing rows and caps the passing ones', (names, cap, head, rest) => {
-    const out = capPassing(nodes(names.map(([n, c]) => [n, c])), cap)
-    expect([out.head.length, out.rest.length]).toEqual([head, rest])
-  })
-})
-
-const finding = (id: string, severity: Severity, seconds: number | null): PrFinding => ({
-  id,
-  detector: id.slice(0, 6),
-  target: 'job',
-  title: id,
-  severity,
-  confidence: 'high',
-  provisional: false,
-  vs: '',
-  evidence: {},
-  savings: { seconds, usd: null },
-  action: { kind: 'text', text: '' },
-  run_id: 1,
-  attempt: 1,
-})
-
-describe('topFindings', () => {
-  const findings = [
-    finding('low-big', 'low', 900),
-    finding('high-small', 'high', 10),
-    finding('high-big', 'high', 500),
-    finding('crit', 'critical', null),
-    finding('info', 'info', 5),
-  ]
-  it('orders by severity, then savings, then id', () => {
-    expect(topFindings(detail({ findings }), 10).map((f) => f.id)).toEqual([
-      'crit',
-      'high-big',
-      'high-small',
-      'low-big',
-      'info',
-    ])
-  })
-  it('caps the list', () => {
-    expect(topFindings(detail({ findings }), 2)).toHaveLength(2)
-  })
-  it('is empty when the server sends none', () => {
-    expect(topFindings(detail(), 5)).toEqual([])
-  })
-})
-
-describe('failingChecks', () => {
-  it('lists failed and timed out checks, required first', () => {
-    const out = failingChecks(
+describe('splitPassing', () => {
+  it('keeps what needs a look apart from what passed, the longest of those first', () => {
+    const [ci] = workflowTree(
       detail({
+        runs: [run(1, 'ci')],
         checks: [
-          check(1, 'b', { conclusion: 'failure' }),
-          check(2, 'a', { conclusion: 'timed_out', required: true }),
-          check(3, 'c'),
-          check(4, 'd', { status: 'in_progress' }),
+          check(1, 'short', { run_id: 1, duration_s: 5 }),
+          check(2, 'long', { run_id: 1, duration_s: 50 }),
+          check(3, 'broken', { run_id: 1, conclusion: 'failure' }),
+          check(4, 'stopped', { run_id: 1, conclusion: 'cancelled' }),
         ],
       }),
     )
-    expect(out.map((c) => c.name)).toEqual(['a', 'b'])
+    const { open, passing } = splitPassing(ci?.jobs ?? [])
+    expect(open.map((j) => j.name)).toEqual(['broken', 'stopped'])
+    expect(passing.map((j) => j.name)).toEqual(['long', 'short'])
+  })
+})
+
+const tree = (over: Partial<Check>) =>
+  workflowTree(
+    detail({
+      runs: [
+        { ...run(1, 'ci'), duration_s: 900 },
+        { ...run(2, 'lint'), duration_s: 40 },
+      ],
+      checks: [check(1, 'test', { run_id: 1 }), check(2, 'vet', { run_id: 2, ...over })],
+    }),
+  )
+
+describe('openAtFirst', () => {
+  it('opens every workflow with a failed job', () => {
+    expect(openAtFirst(tree({ conclusion: 'failure' }))).toEqual(['run:2'])
+  })
+  it('opens the longest one when all is well, so that the list is never closed whole', () => {
+    expect(openAtFirst(tree({}))).toEqual(['run:1'])
+    expect(openAtFirst([])).toEqual([])
   })
 })
 
@@ -542,10 +445,25 @@ describe('paging', () => {
     const older = [pr(8, 'closed', '2026-12-18T11:00:00Z'), pr(7, 'closed', '2026-12-18T10:00:00Z')]
     expect(joinPages(newest, older).map((p) => p.number)).toEqual([9, 8, 7])
   })
+  it('puts the open and the closed ones in one list, each as the later answer has it', () => {
+    const open = [pr(9, 'open', '2026-12-18T09:00:00Z'), pr(8, 'open', '2026-12-18T11:00:00Z')]
+    const closed = [pr(9, 'merged', '2026-12-18T12:00:00Z'), pr(8, 'closed', '2026-12-18T10:00:00Z')]
+    const all = prsIn('all', open, closed)
+    expect(all).toHaveLength(2)
+    expect(all).toContain(open[1])
+    expect(all).toContain(closed[0])
+    expect(prsIn('open', open, closed)).toBe(open)
+    expect(prsIn('closed', open, closed)).toBe(closed)
+  })
   it('says how many of the total are loaded while older ones remain', () => {
-    expect(headMeta(100, 188, true)).toBe('100 most recent of 188')
-    expect(headMeta(100, undefined, true)).toBe('100 most recent')
-    expect(headMeta(188, 188, false)).toBe('188 shown')
+    expect(headMeta('closed', 50, 188, true)).toBe('50 most recent of 188')
+    expect(headMeta('closed', 50, undefined, true)).toBe('50 most recent')
+    expect(headMeta('closed', 188, 188, false)).toBe('')
+    expect(headMeta('closed', 188, undefined, false)).toBe('188 shown')
+  })
+  it('calls the open ones and the latest closed ones together not the most recent', () => {
+    expect(headMeta('all', 53, 188, true)).toBe('53 of 188')
+    expect(headMeta('all', 53, undefined, true)).toBe('53 shown')
   })
   it('names the loaded rows a search covers', () => {
     expect(searchHint(200, true)).toBe('Search 200 loaded')

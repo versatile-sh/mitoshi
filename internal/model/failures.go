@@ -8,11 +8,12 @@ type FailedJob struct {
 }
 
 // FailureCause is one reason that runs fail, named the same in every run it hits; Repo is empty when repositories share it, as a network error.
-// Title, Test, File and Message come from CI output and are untrusted text.
+// Rule is the check of a linter that found it, when its line names one; Title, Rule, Test, File and Message come from CI output and are untrusted text.
 type FailureCause struct {
 	Kind    string `json:"kind"`
 	Repo    string `json:"repo,omitempty"`
 	Tool    string `json:"tool,omitempty"`
+	Rule    string `json:"rule,omitempty"`
 	Title   string `json:"title"`
 	Test    string `json:"test,omitempty"`
 	File    string `json:"file,omitempty"`
@@ -20,11 +21,12 @@ type FailureCause struct {
 	Hint    string `json:"hint,omitempty"`
 }
 
-// CauseHit says that a cause failed a run: Cause is its place in FailuresReport.Causes and Jobs are the jobs it failed.
+// CauseHit says that a cause failed a run: Cause is its place in FailuresReport.Causes, Jobs are the jobs it failed and Lines those of its file where this run found it.
 // Flaky means that the same commit also passed.
 type CauseHit struct {
 	Cause int      `json:"cause"`
 	Jobs  []string `json:"jobs"`
+	Lines []int    `json:"lines,omitempty"`
 	Flaky bool     `json:"flaky,omitempty"`
 }
 

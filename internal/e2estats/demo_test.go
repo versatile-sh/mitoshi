@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"testing"
@@ -39,6 +40,14 @@ func sampleRuns(t *testing.T, demo string) []string {
 	return files
 }
 
+func historyOf(demo, report, test string) string {
+	own := filepath.Join(filepath.Dir(filepath.Dir(report)), "e2e", "history")
+	if _, err := os.Stat(own); err != nil {
+		own = filepath.Join(demo, "e2e", "history")
+	}
+	return filepath.Join(own, test+".json")
+}
+
 func TestAFailureOfTheSampleIsAsOldAsItsHistorySays(t *testing.T) {
 	t.Parallel()
 	demo := filepath.Join("..", "..", "web", "public", "demo")
@@ -51,7 +60,7 @@ func TestAFailureOfTheSampleIsAsOldAsItsHistorySays(t *testing.T) {
 					continue
 				}
 				var past model.E2EHistory
-				if !readSample(t, filepath.Join(demo, "e2e", "history", says.ID+".json"), &past) {
+				if !readSample(t, historyOf(demo, file, says.ID), &past) {
 					t.Errorf("%s: %v failed and has no history", file, says.TitlePath)
 					continue
 				}
@@ -89,7 +98,7 @@ func TestEveryTestOfASmallSampleHasAHistory(t *testing.T) {
 				continue
 			}
 			for _, test := range run.Tests {
-				if _, err := os.Stat(filepath.Join(demo, "e2e", "history", test.ID+".json")); err != nil {
+				if _, err := os.Stat(historyOf(demo, file, test.ID)); err != nil {
 					t.Errorf("%s: %v has no history: %v", file, test.TitlePath, err)
 				}
 			}
@@ -131,5 +140,62 @@ func TestATestOfTheSampleIsSetAsideByAnEntry(t *testing.T) {
 	}
 	if aside == 0 {
 		t.Error("no test of the sample is set aside, so nothing shows how that looks")
+	}
+}
+
+func comparedTests(c model.E2EComparison) []model.E2EComparedTest {
+	var out []model.E2EComparedTest
+	for _, tool := range c.Runs {
+		for _, list := range []*model.E2EDelta{
+			tool.Failed.New, tool.Failed.Known, tool.Failed.Unknown, tool.Failed.Quarantined,
+			tool.Flaky.New, tool.Flaky.Known, tool.Flaky.Unknown, tool.Flaky.Quarantined, tool.Added, tool.Changed,
+		} {
+			if list != nil {
+				out = append(out, list.Tests...)
+			}
+		}
+	}
+	return out
+}
+
+func TestAComparedFailureOfTheSampleHasTheTextOfItsRun(t *testing.T) {
+	t.Parallel()
+	demo := filepath.Join("..", "..", "web", "public", "demo")
+	seen := 0
+	check := func(file, report string, compared ...model.E2EComparison) {
+		var rep model.E2ERunReport
+		if !readSample(t, filepath.Join(demo, report), &rep) {
+			t.Fatalf("%s: no sample", report)
+		}
+		texts := map[string]string{}
+		for _, run := range rep.Runs {
+			maps.Copy(texts, errorsOf(run))
+		}
+		for _, c := range compared {
+			for _, row := range comparedTests(c) {
+				if row.Outcome != model.E2EFailed && row.Outcome != model.E2EFlaky {
+					continue
+				}
+				if seen++; row.Error != texts[row.ID] {
+					t.Errorf("%s: %v failed with %q, its run says %q", file, row.TitlePath, row.Error, texts[row.ID])
+				}
+			}
+		}
+	}
+	for _, sample := range []string{"", "-cypress", "-junit", "-live", "-java", "-stacks"} {
+		var c model.E2EComparison
+		file := "run/e2e/compare" + sample + ".json"
+		readSample(t, filepath.Join(demo, file), &c)
+		check(file, "run/e2e"+sample+".json", c)
+	}
+	for file, report := range map[string]string{
+		"pr/e2e-712.json": "run/e2e.json", "pr/e2e-709.json": "run/e2e-stacks.json", "pr/e2e-2301.json": "fleet/web-shop/run/e2e.json",
+	} {
+		var pull model.E2EPullReport
+		readSample(t, filepath.Join(demo, file), &pull)
+		check(file, report, pull.Runs...)
+	}
+	if seen == 0 {
+		t.Error("no failure of the sample is compared")
 	}
 }

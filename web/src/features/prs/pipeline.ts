@@ -97,9 +97,7 @@ export const latestAttempt = (repo: string, id: number): RunKey => ({ repo, id, 
 
 /** True when a workflow of GitHub Actions ran, or runs, on the latest commit. */
 export const ranOnHead = (detail: PrDetail): boolean =>
-  detail.runs.length > 0 ||
-  (detail.workflows?.length ?? 0) > 0 ||
-  detail.checks.some((c) => c.run_id !== undefined)
+  detail.runs.length > 0 || detail.checks.some((c) => c.run_id !== undefined)
 
 /** The detail with the runs of its latest commit, taken from the branch when the detail came without them. */
 export const withHeadRuns = (detail: PrDetail, branch: PrRuns | undefined): PrDetail => {

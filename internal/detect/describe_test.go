@@ -30,6 +30,38 @@ func TestDescribeCoversEveryCatalogDetector(t *testing.T) {
 	}
 }
 
+func TestTheSampleSettingsSayWhatTheServerSays(t *testing.T) {
+	t.Parallel()
+	said := map[string]DetectorInfo{}
+	for _, d := range Describe() {
+		said[d.ID] = d
+	}
+	for _, name := range []string{"settings.json", "alerting.json"} {
+		data, err := os.ReadFile("../../web/public/demo/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var sample struct{ Detectors []DetectorInfo }
+		if err := json.Unmarshal(data, &sample); err != nil {
+			t.Fatal(err)
+		}
+		seen := 0
+		for _, d := range sample.Detectors {
+			want, ok := said[d.ID]
+			if !ok {
+				continue
+			}
+			seen++
+			if d.Summary != want.Summary || d.Category != want.Category || !slices.Equal(d.Thresholds, want.Thresholds) {
+				t.Errorf("%s says of %s: %+v, the server says %+v", name, d.ID, d, want)
+			}
+		}
+		if seen != len(said) {
+			t.Errorf("%s has %d of the %d detectors", name, seen, len(said))
+		}
+	}
+}
+
 func TestEveryDetectorAndNumberIsSaidInWords(t *testing.T) {
 	t.Parallel()
 	categories := []string{CategoryDuration, CategorySharding, CategoryCache, CategoryResources, CategoryFailures, CategoryOps}
@@ -72,11 +104,11 @@ func TestTheLimitsNobodySetsAreTheOnesInForce(t *testing.T) {
 		id, says string
 		at, near bool
 	}{
-		"cpu":          {"RES002", "CPU at 90% or more", cpuHot(model.Sample{CPUPct: 90}), cpuHot(model.Sample{CPUPct: 89.9})},
-		"wait for cpu": {"RES002", "waits for the CPU 20% of the time", cpuHot(model.Sample{PSICPU: 20}), cpuHot(model.Sample{PSICPU: 19.9})},
-		"memory":       {"RES003", "memory 10% of the time", memHot(model.Sample{PSIMemory: 10}), memHot(model.Sample{PSIMemory: 9.9})},
-		"disk":         {"RES004", "disk or network 20% of the time", ioHot(model.Sample{CPUIOWait: 20}), ioHot(model.Sample{CPUIOWait: 19.9})},
-		"in a row":     {"RES004", "two samples in a row", minHotRun <= 2, minHotRun < 2},
+		"cpu":          {"RES002", "the processor at least 90% busy", cpuHot(model.Sample{CPUPct: 90}), cpuHot(model.Sample{CPUPct: 89.9})},
+		"wait for cpu": {"RES002", "work that waits for it 20% of the time", cpuHot(model.Sample{PSICPU: 20}), cpuHot(model.Sample{PSICPU: 19.9})},
+		"memory":       {"RES003", "work that waits for it 10% of the time", memHot(model.Sample{PSIMemory: 10}), memHot(model.Sample{PSIMemory: 9.9})},
+		"disk":         {"RES004", "a wait for the disk 20% of the time", ioHot(model.Sample{CPUIOWait: 20}), ioHot(model.Sample{CPUIOWait: 19.9})},
+		"in a row":     {"RES004", "two measurements in a row", minHotRun <= 2, minHotRun < 2},
 		"queue":        {"OPS002", "10 minutes", diag.QueuedTooLong <= 10*time.Minute, diag.QueuedTooLong < 10*time.Minute},
 	} {
 		if says := DescribeOne(c.id).Fixed; !strings.Contains(says, c.says) || !c.at || c.near {

@@ -24,6 +24,7 @@ var errNotHeld = errors.New("nobody read this run yet")
 type foundCause struct {
 	model.FailureCause
 	jobs  []string
+	lines []int
 	flaky bool
 }
 
@@ -84,7 +85,7 @@ func factsOf(v model.RunView, digest string) runFacts {
 	f := runFacts{run: v.Run, analysed: true, config: v.Analysis.Config, asked: digest, findings: v.Analysis.Findings}
 	f.run.Jobs = nil
 	if isFailure(v.Run.Conclusion) {
-		f.jobs = failedJobsOf(v.Run)
+		f.jobs = brokenJobsOf(v)
 		f.causes = causesOf(v)
 	}
 	return f
@@ -108,6 +109,34 @@ func failedJobsOf(run model.Run) []model.FailedJob {
 	return out
 }
 
+func brokenJobsOf(v model.RunView) []model.FailedJob {
+	failed := failedJobsOf(v.Run)
+	if v.Diagnosis == nil {
+		return failed
+	}
+	names, reporting := jobNames(v.Run), map[string]bool{}
+	for _, f := range v.Diagnosis.Failures {
+		if f.Kind != model.FailGate {
+			continue
+		}
+		for _, id := range jobsHit(f) {
+			reporting[names[id]] = true
+		}
+	}
+	broken := slices.DeleteFunc(slices.Clone(failed), func(j model.FailedJob) bool { return reporting[j.Name] })
+	if len(broken) == 0 {
+		return failed
+	}
+	return broken
+}
+
+func jobsHit(f model.Failure) []int64 {
+	if len(f.JobIDs) > 0 {
+		return f.JobIDs
+	}
+	return []int64{f.JobID}
+}
+
 func jobNames(run model.Run) map[int64]string {
 	names := make(map[int64]string, len(run.Jobs))
 	for _, j := range run.Jobs {
@@ -124,8 +153,22 @@ func causesOf(v model.RunView) []foundCause {
 		out = findingCauses(v.Run, v.Analysis.Findings)
 	}
 	out = append(out, unexplainedJobs(v.Run, out)...)
-	merged := mergeCauses(out)
-	return merged[:min(len(merged), maxRunCauses)]
+	return firstCauses(mergeCauses(out))
+}
+
+func firstCauses(merged []foundCause) []foundCause {
+	kept := map[string]bool{}
+	return slices.DeleteFunc(merged, func(c foundCause) bool {
+		key := causeKey(c.FailureCause)
+		if c.Rule != "" {
+			key = strings.Join([]string{c.Kind, c.Tool, c.Rule}, "\x00")
+		}
+		if !kept[key] && len(kept) == maxRunCauses {
+			return true
+		}
+		kept[key] = true
+		return false
+	})
 }
 
 func diagnosedCauses(run model.Run, failures []model.Failure) []foundCause {
@@ -133,14 +176,13 @@ func diagnosedCauses(run model.Run, failures []model.Failure) []foundCause {
 	var real, echoes []foundCause
 	for _, f := range failures {
 		c := foundCause{
-			FailureCause: model.FailureCause{Kind: f.Kind, Tool: f.Tool, Title: f.Title, Test: f.Test, File: f.File, Message: f.Message, Hint: f.Hint},
+			FailureCause: model.FailureCause{Kind: f.Kind, Tool: f.Tool, Rule: f.Rule, Title: f.Title, Test: f.Test, File: f.File, Message: f.Message, Hint: f.Hint},
 			flaky:        f.Flaky || f.Quarantined,
 		}
-		ids := f.JobIDs
-		if len(ids) == 0 {
-			ids = []int64{f.JobID}
+		if f.Line > 0 {
+			c.lines = []int{f.Line}
 		}
-		for _, id := range ids {
+		for _, id := range jobsHit(f) {
 			if name := names[id]; name != "" {
 				c.jobs = append(c.jobs, name)
 			}
@@ -214,14 +256,20 @@ func mergeCauses(found []foundCause) []foundCause {
 			out = append(out, c)
 			continue
 		}
-		for _, j := range c.jobs {
-			if !slices.Contains(out[i].jobs, j) {
-				out[i].jobs = append(out[i].jobs, j)
-			}
-		}
+		out[i].jobs = withNew(out[i].jobs, c.jobs)
+		out[i].lines = withNew(out[i].lines, c.lines)
 		out[i].flaky = out[i].flaky && c.flaky
 	}
 	return out
+}
+
+func withNew[T comparable](have, more []T) []T {
+	for _, v := range more {
+		if !slices.Contains(have, v) {
+			have = append(have, v)
+		}
+	}
+	return have
 }
 
 func causeKey(c model.FailureCause) string {

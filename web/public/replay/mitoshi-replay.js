@@ -208,9 +208,14 @@
     const finish = (call, status, text, failure) => {
       Object.assign(call, { done: true, duration: now() - call.at, status, status_text: text, failure })
     }
+    const iconOfTab = ({ initiatorType, name }) => {
+      if (initiatorType !== 'other') return false
+      const links = Array.from(view.document.querySelectorAll('link[rel~="icon" i]'), (link) => absolute(link.href))
+      return [absolute('/favicon.ico', view.location.href), ...links].includes(name)
+    }
     const timed = (entry) => {
       const navigation = entry.entryType === 'navigation'
-      if (entry.responseEnd <= 0 || (navigation && arrived)) return
+      if (entry.responseEnd <= 0 || (navigation && arrived) || iconOfTab(entry)) return
       arrived ||= navigation
       loaded.add(entry.name)
       if (/^(fetch|xmlhttprequest)$/.test(entry.initiatorType)) {

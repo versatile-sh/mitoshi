@@ -3,7 +3,7 @@ import type { JobView, StepView } from '../../../model/types'
 import { buildChart } from '../chart'
 import { entriesOf, stopsOf, topsOf } from '../timeline'
 import { job, view } from '../testViews'
-import { barHeight, boxOfPiece, boxPath, hitIn, inkOf, waitShows, type Plot, type Scene } from './ink'
+import { barsIn, boxOfPiece, boxPath, hitIn, inkOf, pathIn, waitShows, type Plot, type Scene } from './ink'
 import { planOf } from './plan'
 import { stripOf, timedPieces } from './strip'
 
@@ -45,7 +45,9 @@ const sceneOf = (jobs: JobView[], over: Partial<Scene> = {}): Scene => {
     span: chart.span,
     now: null,
     waits: true,
+    why: new Map(),
     picked: null,
+    fonts: 0,
     ...over,
   }
 }
@@ -70,9 +72,26 @@ const piecesIn =
 const hit = (scene: Scene, row: number, x: number, y = 20, plot: Plot = usual) =>
   hitIn(scene, topsOf(scene.entries, 40), row, { x, y }, plot, piecesIn(scene, plot))
 
-describe('the height of a bar', () => {
-  it('follows the row, leaves a gap and never goes away', () => {
-    expect([3, 6, 12, 40, 72].map(barHeight)).toEqual([2, 5, 6.4, 12, 28])
+describe('the bars of a job in its row', () => {
+  it('have room for the name of a step also in the lowest row that says all, and under a name on a phone', () => {
+    expect(barsIn(30).bar).toBeGreaterThanOrEqual(15)
+    expect(barsIn(48, 26).bar).toBeGreaterThanOrEqual(15)
+  })
+
+  it('follow the row, leave a gap and never go away', () => {
+    expect([3, 6, 12, 30, 48, 72].map((row) => barsIn(row).bar)).toEqual([2, 5, 6.4, 16, 22, 30])
+  })
+
+  it('never reach the line of the longest path at its foot, nor the name of the job above', () => {
+    const heights = Array.from({ length: 57 }, (_, i) => i + 16)
+    const wide = heights.map((height) => [height, 0] as const)
+    const phone = heights.filter((h) => h >= 22).map((h) => [h, h < 40 ? 14 : 26] as const)
+    for (const [row, above] of [...wide, ...phone]) {
+      const { middle, bar, loud } = barsIn(row, above)
+      expect(middle + loud / 2).toBeLessThan(pathIn(row))
+      expect(middle - loud / 2).toBeGreaterThanOrEqual(above)
+      expect(loud).toBeGreaterThanOrEqual(bar)
+    }
   })
 })
 
@@ -116,8 +135,8 @@ describe('the drawing of a timeline', () => {
 
   it('says the name of a step on its piece once the row is tall and the piece is wide', () => {
     const scene = sceneOf([ran(1, 0, 60, { step_views: [step(1, 0, 40), step(2, 41, 2)] })])
-    expect(draw(scene).words).toEqual([])
-    const { words } = draw(scene, { ...usual, row: 60 })
+    expect(draw(scene, { ...usual, row: 24 }).words).toEqual([])
+    const { words } = draw(scene)
     expect(words.map((w) => w.text)).toEqual(['step-1'])
   })
 
@@ -128,6 +147,34 @@ describe('the drawing of a timeline', () => {
       ran(3, 10, 20, { critical: true }),
     ])
     expect(boxes(draw(scene).paths.get('crit'))).toBe(3)
+  })
+})
+
+describe('the words beside the bars', () => {
+  const broken = ran(1, 40, 20, {
+    created_at: moment(0),
+    queue_s: 40,
+    conclusion: 'failure',
+    step_views: [step(1, 40, 19), step(2, 59, 1, { conclusion: 'failure' })],
+  })
+  const scene = sceneOf([broken])
+  const { words } = draw(scene)
+  const pointed = (x: number, y: number) =>
+    hitIn(scene, topsOf(scene.entries, 40), 0, { x, y }, usual, piecesIn(scene, usual), words)
+
+  it('lead to what they tell of: the step that broke, or the wait', () => {
+    const word = words.find((w) => w.tone === 'broken')
+    if (!word) throw new Error('nothing names the broken step')
+    expect(word.text).toBe('step-2 failed')
+    const { x, width } = word
+    expect(pointed(x + width - 4, word.y)).toMatchObject({ on: 'piece', x, width, piece: { key: 2 } })
+    expect(pointed(x + width - 4, word.y + 14)).toBeNull()
+  })
+
+  it('leave the line of a wait open where they stand in it', () => {
+    expect(words.map((w) => w.tone)).toEqual(['work', 'wait', 'broken'])
+    expect(boxes(draw(scene).paths.get('wait'))).toBe(2)
+    expect(boxes(draw(scene, { ...usual, row: 24 }).paths.get('wait'))).toBe(1)
   })
 })
 
@@ -145,9 +192,9 @@ describe('what is under the pointer', () => {
   })
 
   it('is nothing on the name above the bars', () => {
-    const phone = { ...usual, above: 26 }
+    const phone = { ...usual, row: 48, above: 26 }
     expect(hit(sceneOf([failing]), 0, 150, 12, phone)).toBeNull()
-    expect(hit(sceneOf([failing]), 0, 150, 32, phone)).toMatchObject({ on: 'piece' })
+    expect(hit(sceneOf([failing]), 0, 150, 34, phone)).toMatchObject({ on: 'piece' })
   })
 
   it('prefers a thin failure to its neighbours', () => {

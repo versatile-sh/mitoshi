@@ -1,7 +1,7 @@
 import { duration } from '../../lib/format'
 import { Button, Icon, Menu, MenuItem, Popover, SelectField, Switch } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
-import { kindColor, kindName } from './report'
+import { kindColor, kindName, stepName } from './report'
 import { machineCounts, withEdit, withoutEdit, type Edit, type Idea, type ModelJob } from './whatif'
 
 export type Changes = {
@@ -35,8 +35,8 @@ const Machines = ({ job, ideas, c }: { job: ModelJob; ideas: Idea[]; c: Changes 
       onChange={(v) => c.change(next(Number(v)))}
       hint={
         job.shardable
-          ? 'Its tests are spread over this many, balanced as they are today.'
-          : 'It has no tests to spread, or its matrix is not a list of shards.'
+          ? 'Its tests are spread over this many, as evenly as they are today.'
+          : 'It has no tests to spread, or its machines do not share one list of tests.'
       }
     />
   )
@@ -114,14 +114,14 @@ const StepMenu = ({ job, step, c }: { job: ModelJob; step: string; c: Changes })
   if (actions.length === 0) return <span />
   return (
     <Popover
-      label={`Change the step ${step}`}
+      label={`Change the step ${stepName(step)}`}
       trigger={<Icon name="more" />}
       triggerClassName="btn btn-ghost btn-icon"
       placement="end"
       caret={false}
     >
       {(close) => (
-        <Menu label={`Change the step ${step}`}>
+        <Menu label={`Change the step ${stepName(step)}`}>
           {actions.map((a) => (
             <MenuItem
               key={a.text}
@@ -153,7 +153,9 @@ const Steps = ({ job, c }: { job: ModelJob; c: Changes }) => {
           return (
             <li key={s.name} className={done ? 'is-changed' : undefined}>
               <span className="wi-step">
-                <ClipText tip={`${s.name}, ${kindName[s.kind].toLowerCase()}`}>{s.name}</ClipText>
+                <ClipText tip={s.kind === 'other' ? s.name : `${s.name}, ${kindName[s.kind].toLowerCase()}`}>
+                  {stepName(s.name)}
+                </ClipText>
                 <span className="wi-size" aria-hidden>
                   <span style={{ ['--w' as string]: s.s / longest, ['--c' as string]: kindColor(s.kind) }} />
                 </span>
@@ -165,7 +167,7 @@ const Steps = ({ job, c }: { job: ModelJob; c: Changes }) => {
                 <Button
                   variant="ghost"
                   icon="x"
-                  aria-label={`Put the step ${s.name} back`}
+                  aria-label={`Put the step ${stepName(s.name)} back`}
                   disabled={!c.offers(back)}
                   onClick={() => c.change(back)}
                 />

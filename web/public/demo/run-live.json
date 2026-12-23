@@ -42,7 +42,7 @@
    "queue_s": 4,
    "duration_s": 126,
    "offset_s": 6,
-   "critical": false,
+   "critical": true,
    "billed_min": 3,
    "progress": {
     "level": "done",

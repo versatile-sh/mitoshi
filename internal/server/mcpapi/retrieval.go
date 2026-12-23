@@ -79,7 +79,7 @@ func (b *mcpBackend) retrieveLogs(ctx context.Context, repo, query string, limit
 	}
 	res, err := b.s.opt.AI.Retrieval.Search(ctx, retrieval.Query{Tenant: b.tenant, Repos: repos, Text: query, K: limit, Since: from, Until: to})
 	if err != nil {
-		return model.LogSearch{}, mcp.Public("unavailable")
+		return model.LogSearch{}, unavailable(ctx, "unavailable")
 	}
 	lines := make([]model.LogLine, 0, len(res.Hits))
 	hitRepos := make([]string, 0, len(res.Hits))

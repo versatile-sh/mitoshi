@@ -104,6 +104,45 @@ func TestSummaryBeforeViewHasNoFindings(t *testing.T) {
 	}
 }
 
+func TestSummaryTellsTheLongestWaitOfAJob(t *testing.T) {
+	t.Parallel()
+	start := time.Date(2026, 12, 18, 15, 38, 20, 0, time.UTC)
+	at := func(s int) *time.Time {
+		v := start.Add(time.Duration(s) * time.Second)
+		return &v
+	}
+	run := model.Run{CreatedAt: start, Status: model.StatusCompleted, Jobs: []model.Job{
+		{Name: "Install", Status: model.StatusCompleted, CreatedAt: start, StartedAt: at(6), CompletedAt: at(78)},
+		{Name: "API tests", Status: model.StatusCompleted, CreatedAt: *at(222), StartedAt: at(263), CompletedAt: at(448)},
+		{Name: "Deploy preview", Status: model.StatusCompleted, Conclusion: model.ConclusionSkipped, CreatedAt: *at(222), CompletedAt: at(935)},
+	}}
+	e := engine.New(nil, nil)
+	e.Now = func() time.Time { return *at(944) }
+	sum := e.Summary(run)
+	if sum.QueueS != 6 || sum.MaxQueueS == nil || *sum.MaxQueueS != 41 {
+		t.Errorf("first job after %v s, longest wait %v, want 6 and 41", sum.QueueS, sum.MaxQueueS)
+	}
+	if got := e.Summary(model.Run{CreatedAt: start}).MaxQueueS; got != nil {
+		t.Errorf("a run whose jobs nobody read tells a wait of %v s", *got)
+	}
+}
+
+func TestSummaryTellsWhenALaterAttemptBegan(t *testing.T) {
+	t.Parallel()
+	first := time.Date(2026, 12, 18, 15, 0, 0, 0, time.UTC)
+	again := first.Add(2 * time.Hour)
+	e := engine.New(nil, nil)
+	e.Now = func() time.Time { return again.Add(time.Minute) }
+	run := model.Run{RunRef: model.RunRef{Attempt: 2}, CreatedAt: first, StartedAt: &again, Status: model.StatusInProgress}
+	if got := e.Summary(run); !got.StartedAt.Equal(again) || !got.CreatedAt.Equal(first) || got.DurationS != 60 {
+		t.Errorf("the second attempt: %+v", got)
+	}
+	run.Attempt, run.StartedAt = 1, &first
+	if got := e.Summary(run); !got.StartedAt.IsZero() || got.DurationS != 7260 {
+		t.Errorf("the first attempt begins with the run: %+v", got)
+	}
+}
+
 func TestSummaryCarriesTheRunNumber(t *testing.T) {
 	t.Parallel()
 	run := loadRun(t)
@@ -128,7 +167,7 @@ func TestSourceErrorsAreRecordedNotFatal(t *testing.T) {
 	for _, s := range v.Analysis.Coverage.Skipped {
 		got[s.ID] = s.Reason
 	}
-	if got["history"] != "history unavailable" || got["samples"] != "samples unavailable" {
+	if got["history"] != "they could not be read" || got["samples"] != "they could not be read" {
 		t.Errorf("skipped = %v", got)
 	}
 	if len(v.Analysis.Findings) == 0 {
@@ -196,7 +235,7 @@ func TestViewReportsSourceFailuresAndContextEnd(t *testing.T) {
 	for _, s := range v.Analysis.Coverage.Skipped {
 		reasons[s.ID] = s.Reason
 	}
-	if reasons["history"] != "history unavailable" || reasons["samples"] != "samples unavailable" {
+	if reasons["history"] != "they could not be read" || reasons["samples"] != "they could not be read" {
 		t.Fatalf("skipped = %v", v.Analysis.Coverage.Skipped)
 	}
 	ctx, cancel := context.WithCancel(context.Background())

@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { matchesRepo, useVariables } from '../../app/variables'
 import { duration, plural } from '../../lib/format'
+import { failedOf } from '../../lib/rates'
 import { Cell, useFirstLoad } from '../../ui'
 import { NothingInRange } from '../onboarding/empty'
 import { SlowAndFragile } from '../repos/RepoCharts'
@@ -28,8 +29,8 @@ const RepoDurations = () => {
 
 const noneFinished = (
   <NothingInRange
-    title="No finished runs"
-    why="Choose a wider time range or wait for a workflow to finish."
+    title="No run passed or failed"
+    why="Choose a wider time range, or wait until a run is done."
   />
 )
 
@@ -53,7 +54,7 @@ export const FleetRuns = ({ fleet }: { fleet: FleetView }) => (
   </Cell>
 )
 
-/** The median duration per interval with its band up to the p95. */
+/** The usual duration per interval, with a band up to what the slowest 5% reach. */
 export const FleetTiming = ({ fleet: { summary, frame, ...fleet } }: { fleet: FleetView }) => (
   <Cell
     id="home-duration"
@@ -64,9 +65,9 @@ export const FleetTiming = ({ fleet: { summary, frame, ...fleet } }: { fleet: Fl
     meta={
       fleet.first || !summary.finished
         ? undefined
-        : `p50 ${duration(summary.p50)} · p95 ${duration(summary.p95)}`
+        : `usually ${duration(summary.p50)} · slowest 5%: ${duration(summary.p95)}`
     }
-    info="Elapsed time by start interval: the line is the median and the band reaches up to the 95th percentile. With fewer than 20 finished runs the 95th percentile is the slowest run."
+    info="How long the finished runs of each interval took. The line is the usual time: half of the runs took this long or less. The band reaches up to the slowest 5%; with fewer than 20 finished runs that is the slowest one."
     data={frame.buckets}
   >
     <Held fleet={fleet}>
@@ -81,7 +82,7 @@ export const FleetTiming = ({ fleet: { summary, frame, ...fleet } }: { fleet: Fl
   </Cell>
 )
 
-/** The share of finished runs that failed, per interval. */
+/** The failure rate, per interval. */
 export const FleetFailureRate = ({ fleet: { summary, frame, ...fleet } }: { fleet: FleetView }) => (
   <Cell
     id="home-failure-rate"
@@ -92,9 +93,9 @@ export const FleetFailureRate = ({ fleet: { summary, frame, ...fleet } }: { flee
     meta={
       fleet.first || !summary.finished
         ? undefined
-        : `${summary.failed} of ${plural(summary.finished, 'finished run')} failed`
+        : failedOf({ failed: summary.failed, of: summary.finished })
     }
-    info="Failed and timed-out runs as a share of finished runs per interval. Cancelled and skipped runs are excluded."
+    info="Runs that failed or timed out, out of those that passed or failed, in each interval. Cancelled and skipped runs do not count."
     data={frame.buckets}
   >
     <Held fleet={fleet}>
@@ -109,7 +110,7 @@ export const FleetFailureRate = ({ fleet: { summary, frame, ...fleet } }: { flee
   </Cell>
 )
 
-/** The median time runs waited for a runner, per interval. */
+/** How long runs usually waited for a runner, per interval. */
 export const FleetWait = ({ fleet }: { fleet: FleetView }) => {
   const { summary, frame } = fleet
   return (
@@ -118,9 +119,9 @@ export const FleetWait = ({ fleet }: { fleet: FleetView }) => {
       body="chart"
       size="fill"
       stale={fleet.stale}
-      title="Queue wait"
-      meta={fleet.first || summary.queueP50 === null ? undefined : `median ${duration(summary.queueP50)}`}
-      info="Median time the runs of each interval waited for a runner. Runs without a reported wait are left out."
+      title="Waiting time"
+      meta={fleet.first || summary.queueP50 === null ? undefined : `usually ${duration(summary.queueP50)}`}
+      info="How long the runs of each interval usually waited for a runner: half of them waited this long or less. Runs without a reported wait are left out."
       data={frame.buckets}
     >
       <Held fleet={fleet}>

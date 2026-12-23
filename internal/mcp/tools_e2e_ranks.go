@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 
@@ -9,7 +10,7 @@ import (
 
 const maxCauseTests = 5
 
-// E2ETestFilter ranks the tests of the runs it picks; Sort is failing, slowest or flaky, Severity a band of flaky tests and Text a part of a name.
+// E2ETestFilter ranks the tests of the runs it picks; Sort is failing, slowest, flaky or all, Severity a band of flaky tests and Text a part of a name.
 type E2ETestFilter struct {
 	E2EFilter
 	Sort     string `json:"sort"`
@@ -35,6 +36,7 @@ func listE2ETests(ctx context.Context, b E2ERankReader, args json.RawMessage) (a
 	if err := a.check(false); err != nil {
 		return nil, err
 	}
+	a.Sort = cmp.Or(a.Sort, "failing")
 	rep, err := b.E2ETests(ctx, a)
 	if err != nil {
 		return nil, err
@@ -46,6 +48,9 @@ func listE2ETests(ctx context.Context, b E2ERankReader, args json.RawMessage) (a
 	out := map[string]any{"tests": rows, "total": rep.Total, "truncated": rep.Total > len(rows), "sort": rep.Sort, "coverage": rep.Coverage, "notice": UntrustedNotice}
 	if rep.Severity != nil {
 		out["severity"] = rep.Severity
+	}
+	if rep.Failing != nil {
+		out["failing"] = rep.Failing
 	}
 	return out, nil
 }
@@ -98,9 +103,9 @@ func getE2ECauses(ctx context.Context, b E2ECauseReader, args json.RawMessage) (
 func init() {
 	Register(Spec{
 		Name:        "list_e2e_tests",
-		Description: "Rank the tests of a time range, of any stack: those that fail most, the slowest or the flaky ones. severity says in what share of its runs a flaky test was flaky: often (1 in 5 or more), sometimes (1 in 20 or more) or rarely. A null number means that no report could tell. Reads stored results only.",
+		Description: "Rank the tests of a time range, of any stack: those that fail most, the slowest, the flaky ones, or all of them. failing holds only tests that failed, and says how many still do. severity says in what share of its runs a flaky test was flaky: often (1 in 5 or more), sometimes (1 in 20 or more) or rarely. A null number means that no report could tell. Reads stored results only.",
 		Schema: objectSchema(nil, e2eFilterProps(map[string]any{
-			"sort":     map[string]any{"type": "string", "description": "Order. Default: failing.", "enum": []string{"failing", "slowest", "flaky"}},
+			"sort":     map[string]any{"type": "string", "description": "Order. Default: failing.", "enum": []string{"failing", "slowest", "flaky", "all"}},
 			"severity": map[string]any{"type": "string", "description": "Only flaky tests of this band; use it with sort flaky.", "enum": []string{model.E2EFlakyOften, model.E2EFlakySometimes, model.E2EFlakyRarely}},
 			"text":     prop("string", "Only tests with this text in their file or title."),
 		})),

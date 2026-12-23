@@ -30,7 +30,13 @@ const keysOf = (rows: readonly BindingRow[]): string[] => {
   })
 }
 
-/** The new lines and then the saved ones, each with what was changed in it. A change to a line that somebody else changed meanwhile no longer finds it and falls away. */
+/** What the bar says when somebody else saved the lines first, with how many of the person's changes that cost. */
+export const clashText = (lost: number): string =>
+  lost === 0
+    ? 'Somebody else saved the lines meanwhile. Yours are kept: look once more, then save.'
+    : `Somebody else changed ${lost === 1 ? 'a line' : `${lost} lines`} that you changed too, and you see theirs. Anything else of yours is kept.`
+
+/** The new lines and then the saved ones, each with what was changed in it. */
 export const linesOf = (saved: readonly BindingRow[], draft: LinesDraft): Line[] => {
   const keys = keysOf(saved)
   return [
@@ -45,6 +51,30 @@ export const linesOf = (saved: readonly BindingRow[], draft: LinesDraft): Line[]
       }
     }),
   ]
+}
+
+/** True for a line that saving would change. */
+export const isEdited = (line: Line): boolean => line.now !== line.saved
+
+const isAboutTheSame = (a: BindingRow, b: BindingRow): boolean =>
+  a.provider === b.provider && a.kind === b.kind && a.value === b.value
+
+/** The draft on top of what somebody else saved meanwhile. A change to a line that is no longer there is gone: `lost` counts those, and `at` is the number of the first line that says something else about the same people now, or 0. */
+export const onTopOf = (
+  was: readonly BindingRow[],
+  saved: readonly BindingRow[],
+  draft: LinesDraft,
+): { draft: LinesDraft; lost: number; at: number } => {
+  const there = new Set(keysOf(saved))
+  const gone = linesOf(was, { ...draft, added: [] }).filter((line) => isEdited(line) && !there.has(line.key))
+  return {
+    draft: {
+      ...draft,
+      edits: Object.fromEntries(Object.entries(draft.edits).filter(([key]) => there.has(key))),
+    },
+    lost: gone.length,
+    at: saved.findIndex((row) => gone.some((line) => line.saved && isAboutTheSame(line.saved, row))) + 1,
+  }
 }
 
 const newAt = (key: string): number => (key.startsWith('new-') ? Number(key.slice(4)) : -1)
@@ -74,9 +104,6 @@ export const savedText = (total: number, added: number): string => {
     added === 0 ? '' : added === 1 ? ` as line ${total}` : ` as lines ${total - added + 1} to ${total}`
   return `Saved${place}. People who are signed in get their new role within minutes.`
 }
-
-/** True for a line that saving would change. */
-export const isEdited = (line: Line): boolean => line.now !== line.saved
 
 /** The whole list as it is after saving, the new lines at its end so that the others keep their numbers. */
 export const savedAs = (lines: readonly Line[]): BindingRow[] =>

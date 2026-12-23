@@ -48,10 +48,10 @@ type Unread struct {
 	At       time.Time
 }
 
-// OfRun prices the finished jobs of a run at p.
+// OfRun prices the finished jobs of all attempts of a run at p.
 func (p Prices) OfRun(r model.Run) RunCost {
 	out := RunCost{Repo: r.Repo, Workflow: r.Workflow, At: r.CreatedAt, Measured: true, Classes: map[string]int64{}, Minutes: map[string]int64{}}
-	for _, j := range r.Jobs {
+	for _, j := range r.Executions() {
 		if j.Status != model.StatusCompleted {
 			continue
 		}

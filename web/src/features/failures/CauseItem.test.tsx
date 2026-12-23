@@ -95,9 +95,66 @@ describe('the facts of a cause', () => {
 
   it('name a file as its repository does, not where the runner kept it', () => {
     const file = '/home/runner/work/shop/shop/src/checkout/total.ts'
-    const row = html(<CauseItem c={{ ...cause, cause: { ...cause.cause, file } }} defaultOpen />)
+    const row = html(<CauseItem c={{ ...cause, files: [file] }} defaultOpen />)
     expect(row).toContain('>src/checkout/total.ts<')
     expect(row).not.toContain('/home/runner')
+  })
+
+  it('name every file it was found in, and count the ones that are too many', () => {
+    const files = Array.from({ length: 8 }, (_, i) => `src/${i}.ts`)
+    const row = html(<CauseItem c={{ ...cause, files }} defaultOpen />)
+    expect(row).toContain('Files')
+    expect(row).toContain('src/4.ts, src/5.ts and 2 more')
+  })
+})
+
+describe('a rule that several places break', () => {
+  const failed = rowsOf(
+    runs.slice(0, 1),
+    readFailures({
+      causes: [30, 41, 12].map((line) => ({
+        kind: 'lint',
+        repo: 'o/shop',
+        tool: 'go vet',
+        rule: 'doc-comment',
+        title: `doc-comment: on line ${line}`,
+        file: line === 12 ? 'api.go' : 'jobs.go',
+        hint: 'Run `go vet ./...` locally',
+      })),
+      runs: [
+        {
+          repo: 'o/shop',
+          id: 1,
+          attempt: 1,
+          read: true,
+          hits: [30, 41, 12].map((line, i) => ({ cause: i, jobs: ['lint'], lines: [line] })),
+        },
+      ],
+    }),
+  )
+  const [rule] = causesOf(failed)
+  const [row] = failed
+  if (!rule || !row) throw new Error('no rule')
+  const places =
+    /<b>api\.go<\/b><ul><li><span>12<\/span>.*<b>jobs\.go<\/b><ul><li><span>30<\/span>.*<span>41<\/span>/
+
+  it('is one line that opens to its places and the run it failed', () => {
+    const open = html(<CauseItem c={rule} defaultOpen />)
+    expect(open).toContain('doc-comment, 3 places in 2 files')
+    expect(open).toMatch(places)
+    expect(open).toContain('Run it failed')
+    expect(open).not.toContain('<dt>Files</dt>')
+    expect(open).not.toContain('Reading the lines around it')
+  })
+
+  it('is one reason of the run it failed', () => {
+    expect(runItem(row, Date.parse('2026-12-20T10:00:00Z')).note).toBe('doc-comment, 3 places in 2 files')
+    expect(html(<FailedRunItem row={row} defaultOpen />)).toMatch(places)
+  })
+
+  it('names its places for the clipboard', () => {
+    openBrowser('/failures')
+    expect(causeMarkdown(rule)).toContain('- api.go:12: on line 12\n- jobs.go:30: on line 30')
   })
 })
 

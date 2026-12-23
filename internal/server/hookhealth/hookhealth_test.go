@@ -47,6 +47,30 @@ func TestBuildDerivesStatusPerRepository(t *testing.T) {
 	}
 }
 
+func TestALookIsAskedForOnceAndOnlyWhereAWebhookSends(t *testing.T) {
+	t.Parallel()
+	now, _ := clock()
+	tr := New(now)
+	src := []live.SourceInfo{{Repo: "o/a", Source: live.SourceWebhook}, {Repo: "o/b", Source: live.SourceWebhook}, {Repo: "o/polled", Source: live.SourcePolling}}
+	if got := tr.NotLooked(src, 1); len(got) != 1 || got[0] != "o/a" {
+		t.Fatalf("first look = %v", got)
+	}
+	tr.Looked("o/a", []string{"push"})
+	tr.Looked("o/b", nil)
+	if got := tr.NotLooked(src, 10); len(got) != 0 {
+		t.Fatalf("asked again for %v", got)
+	}
+	rows := tr.Build(src, nil)
+	if len(rows[0].MissingEvents) != 1 || rows[0].MissingEvents[0] != "push" || rows[1].MissingEvents != nil {
+		t.Fatalf("rows = %+v", rows)
+	}
+	if total := tr.Totals(); total.Accepted != 0 || total.Rejected != 0 {
+		t.Fatalf("a look counted as a delivery: %+v", total)
+	}
+	var none *Tracker
+	none.Looked("o/a", nil)
+}
+
 func TestStaleWhenDeliveriesAgedOutWithoutMismatch(t *testing.T) {
 	t.Parallel()
 	now, _ := clock()

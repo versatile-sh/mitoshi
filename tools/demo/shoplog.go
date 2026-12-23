@@ -84,6 +84,9 @@ func shopLog(run model.Run, j model.Job, spec jobSpec, cause *causeSpec) string 
 }
 
 func lasted(step model.Step) float64 {
+	if step.StartedAt == nil {
+		return 0
+	}
 	end := now
 	if step.CompletedAt != nil {
 		end = *step.CompletedAt

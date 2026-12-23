@@ -10,6 +10,7 @@ export type GithubStatus = {
   scopes: string[] | null
   rate: RateLimit | null
   problem: string
+  tokenPage: string
 }
 
 const readRate = (v: unknown): RateLimit | null =>
@@ -28,18 +29,24 @@ export const readGithubStatus = (body: unknown): GithubStatus | null => {
     scopes: Array.isArray(scopes) ? scopes.filter((s): s is string => typeof s === 'string') : null,
     rate: readRate(gh['rate']),
     problem: str(gh['problem']),
+    tokenPage: /^https?:\/\//.test(str(gh['token_page'])) ? str(gh['token_page']) : '',
   }
 }
 
+/** The page of GitHub that lists the tokens of a person and what each may read, out of the page that makes one. */
+export const tokenList = (tokenPage: string): string =>
+  tokenPage.replace(/\/settings\/.*$/, '/settings/personal-access-tokens')
+
 export const sourceLabel = (source: string): string => {
-  if (source === 'gh') return 'the GitHub CLI (gh auth token)'
+  if (source === 'gh') return 'the GitHub CLI, gh'
   if (source === 'none' || source === '') return 'nowhere'
   return `the ${source} environment variable`
 }
 
 const leads: Record<string, string> = {
-  bad_credentials: 'GitHub rejected the token. It may be expired or revoked.',
-  rate_limited: 'GitHub is not answering until the rate limit resets.',
+  bad_credentials: 'GitHub refused the token. It may have expired or been revoked.',
+  rate_limited:
+    'The requests that GitHub allows in an hour are used up. It answers again when the hour is over.',
   unreachable:
     'Mitoshi could not reach GitHub. Check the network, or the --api-url of a GitHub Enterprise Server.',
 }
@@ -47,7 +54,7 @@ const leads: Record<string, string> = {
 /** Why GitHub is not connected, in one or two sentences. */
 export const missingLead = (status: Pick<GithubStatus, 'source' | 'problem'>): string =>
   status.source === 'none'
-    ? 'Mitoshi found no token in MITOSHI_TOKEN, GH_TOKEN, GITHUB_TOKEN or gh auth token.'
+    ? 'Mitoshi shows the runs that you can see on GitHub, and you are not signed in there yet.'
     : (leads[status.problem] ?? 'The token does not work.')
 
 export type Fix = { text: string; command: { code: string; label: string } | null }
@@ -58,7 +65,7 @@ export const missingFix = ({ source, problem }: Pick<GithubStatus, 'source' | 'p
     return { text: 'This page tries again by itself.', command: null }
   if (source === 'gh' || source === 'none' || source === '')
     return {
-      text: 'Sign in with this command, and the page goes on by itself.',
+      text: 'Type this in a terminal, and the page goes on by itself.',
       command: { code: LOGIN_COMMAND, label: 'GitHub CLI sign-in command' },
     }
   return {

@@ -84,6 +84,7 @@ job_check() {
   test -z "$(gofmt -l .)" || { gofmt -l .; return 1; }
   still_web
   python3 tools/release/verify-actions.py --form
+  go test -count=1 ./internal/repohygiene
   go vet ./...
   PATH="$(tools/gate/tools.sh govulncheck vlint vxc):$PATH"
   vlint golangci -check -out .config/lint
@@ -151,6 +152,7 @@ job_build() {
 job_layout_integrity() {
   web_build
   go build -buildvcs=false -ldflags '-s -w' -o "$root/mitoshi" ./cmd/mitoshi
+  go build -buildvcs=false -ldflags '-s -w' -o "$root/built/bigfleet" ./tools/bigfleet
   local port
   port=$(free_port)
   cd "$root/web"
@@ -201,7 +203,9 @@ job_lighthouse_site() {
   cd "$root/docs/site"
   bun install --frozen-lockfile
   bun run build
+  bun run typecheck
   BUN_CHROME_PATH=$chromium bun scripts/check-shift.ts
+  BUN_CHROME_PATH=$chromium bun scripts/check-frame.ts
   sed "s/4173/$port/g" lighthouserc.json >"$logdir/lighthouserc-site.json"
   lighthouse "$root/docs/site" "$logdir/lighthouserc-site.json"
 }

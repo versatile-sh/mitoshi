@@ -33,13 +33,14 @@ const notch = (stage: Stage, id: string, side: Side): void =>
         side === 'right' || side === 'bottom',
         stage.laid(),
       ),
-    (after) => saidOfSize(after, id),
+    (after) => saidOfSize(stage, after, id),
   )
 
 type EditLayerProps = {
   id: string
   title: string
   repo: string | undefined
+  isHidden: boolean
   isEverywhere: boolean
   stage: Stage
   isFolded: boolean
@@ -51,6 +52,7 @@ export const EditLayer = memo(function EditLayer({
   id,
   title,
   repo,
+  isHidden,
   isEverywhere,
   stage,
   isFolded,
@@ -114,7 +116,9 @@ export const EditLayer = memo(function EditLayer({
           id={id}
           title={title}
           repo={repo}
+          isHidden={isHidden}
           isEverywhere={isEverywhere}
+          stage={stage}
           isFolded={isFolded}
           oneColumn={oneColumn}
         />

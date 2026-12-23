@@ -1,3 +1,20 @@
+.pf-halves {
+  --frame-cols: repeat(2, minmax(0, 1fr));
+}
+.pf-rows {
+  --chart-plot: 11rem;
+}
+@container page (min-width: 52rem) {
+  .page .panel-frame.pf-rows:not(.is-whole) {
+    --chart-plot: 5rem;
+    min-block-size: calc(var(--pf-chart) + var(--panel-floor) + var(--gutter-card));
+    grid-template-rows: minmax(var(--pf-chart), 2fr) minmax(var(--panel-floor), 3fr);
+    --pf-chart: 15rem;
+  }
+  .page .panel-frame.trends-frame:not(.is-whole) {
+    grid-template-rows: minmax(var(--pf-chart), 1fr) minmax(var(--panel-floor), 1fr);
+  }
+}
 .pf-slot {
   container: pf / inline-size;
   display: grid;
@@ -6,13 +23,13 @@
   gap: var(--space-3);
   min-inline-size: 0;
 }
-.pf-name {
+.pf-pair {
   display: flex;
   align-items: baseline;
   gap: var(--space-2);
   min-inline-size: 0;
 }
-.pf-name > .dt-name {
+.pf-pair > .dt-name {
   flex: 0 1 auto;
 }
 .pf-sub {
@@ -22,7 +39,7 @@
   font-size: var(--text-meta);
 }
 @container hm-body (max-width: 26rem) {
-  .pf-name {
+  .pf-pair {
     display: grid;
     gap: 0;
   }
@@ -35,29 +52,13 @@
   line-height: var(--leading-body);
   text-wrap: pretty;
 }
-.pf-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--gutter-card);
-  align-content: start;
-}
-@container page (min-width: 56rem) {
-  .pf-grid:not(.is-tables) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@container page (min-width: 86rem) {
-  .pf-grid.is-tables {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-.cell-body:has(> .pf-slot > .dt-wrap.is-sticky:first-child) {
-  padding-block-start: 0;
-}
 .pf-slot > .dt-wrap {
   margin-block: 0;
 }
-@container dt (min-width: 36rem) and (max-width: 52rem) {
+@container dt (min-width: 32rem) and (max-width: 52rem) {
+  .dt.is-stack.pf-snug {
+    --row: 1.6875rem;
+  }
   .dt.is-stack.pf-snug thead {
     position: sticky;
     inset-block-start: calc(var(--dt-sticky-top, 0px) + var(--bar-h, 0px));
@@ -65,26 +66,37 @@
     inline-size: auto;
     block-size: auto;
     overflow: visible;
-    background: var(--raised);
+    background: var(--canvas);
     clip-path: none;
     opacity: 1;
   }
-  .dt.is-stack.pf-snug tr {
+  .dt.is-stack.pf-snug tr,
+  .dt.is-stack.is-lines.pf-snug tbody tr {
+    display: grid;
     grid-template-columns: var(--dt-cols);
     align-items: center;
     gap: 0 var(--col-gap);
     padding-block: 0;
+    contain-intrinsic-block-size: auto calc(var(--row) - 1px);
   }
   .dt.is-stack.pf-snug .col-main {
     grid-column: auto;
   }
-  .dt.is-stack.pf-snug td[data-label] {
+  .dt.is-stack.is-lines.pf-snug td {
+    padding-block: var(--space-1);
+  }
+  .dt.is-stack.is-lines.pf-snug td:is(.col-main, .col-lead) {
+    order: 0;
+  }
+  .dt.is-stack.is-lines.pf-snug td[data-label],
+  .dt.is-stack.is-lines.pf-snug td.is-none {
     display: block;
   }
-  .dt.is-stack.pf-snug td[data-label].col-num {
-    text-align: end;
-  }
-  .dt.is-stack.pf-snug td[data-label]::before {
+  .dt.is-stack.is-lines.pf-snug td[data-label]::before,
+  .dt.is-stack.is-lines.pf-snug td[data-unit]::after {
     content: none;
+  }
+  .dt.is-stack.pf-snug td.col-num {
+    text-align: end;
   }
 }

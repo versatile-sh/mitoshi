@@ -9,7 +9,7 @@ import { inRun } from '../context/target'
 import { useDiagnosisQuery } from '../diagnosis/api'
 import { jobsOf } from '../diagnosis/derive'
 import type { Annotation, Failure } from '../diagnosis/types'
-import { isWaiting, stepDuration } from './derive'
+import { didRun, isWaiting, stepDuration } from './derive'
 import { FailureMark } from './FailureMark'
 import { Footprint } from './Footprint'
 import { hasSamples, jobFacts, runnerOf, satHint, satLabel } from './jobFacts'
@@ -42,20 +42,23 @@ const Fact = ({
   </div>
 )
 
-const Facts = ({ job, drift }: { job: JobView; drift: number }) => {
+const Facts = ({ job, waited, drift }: { job: JobView; waited: boolean; drift: number }) => {
   const facts = jobFacts(job, drift)
   const fp = job.footprint
+  const timed = didRun(job)
   const { label, machine } = runnerOf(job)
   const moved =
     facts.diskRead + facts.diskWrite > 0
-      ? `${bytes(facts.diskRead)} read, ${bytes(facts.diskWrite)} written`
+      ? `, ${bytes(facts.diskRead)} read, ${bytes(facts.diskWrite)} written`
       : ''
   return (
     <dl className="job-facts">
-      <Fact name="Duration">{isWaiting(job) ? 'not started' : duration(facts.duration_s)}</Fact>
-      <Fact name="In queue" tip="Time the job waited for a runner before it started">
-        {duration(facts.queue_s)}
-      </Fact>
+      <Fact name="Duration">{isWaiting(job) ? 'not started' : timed ? duration(facts.duration_s) : '–'}</Fact>
+      {waited ? (
+        <Fact name="Waited" tip="How long the job waited for a free machine before it started">
+          {timed || isWaiting(job) ? duration(facts.queue_s) : '–'}
+        </Fact>
+      ) : null}
       {label ? (
         <Fact name="Runner" tip={machine ? `The machine: ${machine}` : undefined}>
           {label}
@@ -65,15 +68,19 @@ const Facts = ({ job, drift }: { job: JobView; drift: number }) => {
         <>
           <Fact
             name="CPU"
-            tip="Average over the job, then the level it was above for 5% of the time"
-            note={`p95 ${pct(fp.cpu_p95)}`}
+            tip="How busy the processors were. At its busiest is the level they stayed under for 95% of the time (p95), so one short peak does not count."
+            note={`on average, ${pct(fp.cpu_p95)} at its busiest`}
           >
             {pct(fp.cpu_avg)}
           </Fact>
-          <Fact name="Memory peak" note={pct(fp.mem_peak_pct)}>
+          <Fact name="Memory peak" note={`(${pct(fp.mem_peak_pct)} of the machine)`}>
             {bytes(fp.mem_peak)}
           </Fact>
-          <Fact name="Disk wait" tip="Share of the time the processor waited for the disk" note={moved}>
+          <Fact
+            name="Disk wait"
+            tip="How much of the time the processors did nothing but wait for the disk (I/O wait)"
+            note={`of the time${moved}`}
+          >
             {pct(fp.iowait_avg, 1)}
           </Fact>
         </>
@@ -157,7 +164,7 @@ const Change = ({ s }: { s: StepView }) => {
   if (!t || t.verdict === 'unknown') return <span className="muted">–</span>
   return (
     <Tip
-      tip={`Median of ${plural(t.n, 'earlier run')}: ${duration(t.p50_s)}; 9 of 10 took ${duration(t.p90_s)} or less`}
+      tip={`Usually ${duration(t.p50_s)} in ${plural(t.n, 'earlier run')}; 9 of 10 took ${duration(t.p90_s)} or less`}
     >
       <span className={t.verdict === 'worse' ? 'is-slow' : t.verdict === 'better' ? '' : 'muted'}>
         {signedDuration(t.delta_s)}
@@ -248,6 +255,11 @@ const noSteps = (job: JobView): { title: string; children: string } => {
     return { title: 'Waiting for a runner', children: 'The steps appear when the job starts.' }
   if (job.conclusion === 'cancelled')
     return { title: 'Cancelled before its first step', children: 'No runner did any work for this job.' }
+  if (!job.conclusion)
+    return {
+      title: 'This job ended',
+      children: 'Its result and its steps appear here once GitHub has told them.',
+    }
   return { title: 'No steps reported', children: 'GitHub listed no step for this job.' }
 }
 
@@ -257,6 +269,8 @@ const said = (a: Annotation, failures: readonly Failure[]): boolean =>
 export type JobStepsProps = {
   view: RunView
   job: JobView
+  /** Over a job that this attempt did not run again: where its result is from. How long it waited then is not known. */
+  before?: ReactNode
   drift: number
   mode: Mode
   toFailure: (id: string) => string
@@ -264,7 +278,7 @@ export type JobStepsProps = {
 }
 
 /** Why a job failed, how long it took and each of its steps in order; a failure and a step open the log at their place. */
-export const JobSteps = ({ view, job, drift, mode, toFailure, onOpen }: JobStepsProps) => {
+export const JobSteps = ({ view, job, before, drift, mode, toFailure, onOpen }: JobStepsProps) => {
   const run = { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt }
   const steps = job.step_views ?? []
   const charted = view.has_samples && Boolean(job.footprint)
@@ -282,8 +296,9 @@ export const JobSteps = ({ view, job, drift, mode, toFailure, onOpen }: JobSteps
   if (job.conclusion === 'skipped') return <Empty {...noSteps(job)} />
   return (
     <div className="job-steps">
+      {before}
       {first ? <Why failures={failures} job={job} more={toFailure(first.id)} onOpen={onOpen} /> : null}
-      <Facts job={job} drift={drift} />
+      <Facts job={job} waited={before === undefined} drift={drift} />
       {steps.length === 0 ? (
         <Empty {...noSteps(job)} />
       ) : (

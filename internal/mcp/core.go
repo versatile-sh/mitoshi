@@ -3,6 +3,10 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"strings"
+
+	"github.com/versatile-sh/mitoshi/internal/cli"
 )
 
 // Observer learns who connected and which tools they called.
@@ -72,6 +76,7 @@ func (c *Core) Handle(ctx context.Context, line []byte, obs Observer) []byte {
 			"protocolVersion": Negotiate(p.ProtocolVersion),
 			"capabilities":    map[string]any{"tools": map[string]any{}},
 			"serverInfo":      map[string]any{"name": serverName, "version": c.version},
+			"instructions":    c.tools.instructions(),
 		})
 	case "ping":
 		return reply(req.ID, map[string]any{})
@@ -87,7 +92,7 @@ func (c *Core) Handle(ctx context.Context, line []byte, obs Observer) []byte {
 		}
 		res, ok := c.tools.call(ctx, p.Name, p.Arguments)
 		if !ok {
-			return fail(req.ID, codeInvalidParams, "unknown tool")
+			return fail(req.ID, codeInvalidParams, c.unknown(p.Name))
 		}
 		if obs != nil {
 			obs.Called(p.Name)
@@ -95,6 +100,19 @@ func (c *Core) Handle(ctx context.Context, line []byte, obs Observer) []byte {
 		return reply(req.ID, res)
 	}
 	return fail(req.ID, codeMethodNotFound, "method not found")
+}
+
+func (c *Core) unknown(tool string) string {
+	infos := c.tools.infos()
+	names := make([]string, len(infos))
+	for i, d := range infos {
+		names[i] = d.Name
+	}
+	said := fmt.Sprintf("unknown tool %q", clipText(tool, clipLine))
+	if near := cli.Closest(strings.ToLower(tool), names); near != "" {
+		said += "; did you mean " + near + "?"
+	}
+	return said
 }
 
 func idOrNull(id json.RawMessage) json.RawMessage {

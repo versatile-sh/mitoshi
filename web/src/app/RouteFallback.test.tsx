@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vite-plus/test'
+import { PageTools } from '../ui/Page'
 import { openingTitle, RouteFallback } from './RouteFallback'
 import { parseRoute } from './route'
 
@@ -11,7 +12,8 @@ describe('openingTitle', () => {
   it('is the name the menu gives the page', () => {
     expect(titleOf('/')).toBe('Home')
     expect(titleOf('/alerting')).toBe('Alerting')
-    expect(titleOf('/cost')).toBe('CI cost')
+    expect(titleOf('/failures')).toBe('Failures')
+    expect(titleOf('/cost')).toBe('Performance')
     expect(titleOf('/settings/github')).toBe('Settings')
   })
 
@@ -32,5 +34,14 @@ describe('RouteFallback', () => {
     expect(out).toContain('>Alerting</h1>')
     expect(out).toContain('aria-busy="true"')
     expect(out).not.toContain('Fetching')
+  })
+
+  it('has the filters of the page in their place, where they wait for it', () => {
+    const out = renderToStaticMarkup(
+      <PageTools value={<button type="button">Repository</button>}>
+        <RouteFallback route={parseRoute('/queue')} />
+      </PageTools>,
+    )
+    expect(out).toContain('<div class="page-tools" inert=""><button type="button">Repository</button></div>')
   })
 })

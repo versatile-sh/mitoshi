@@ -7,9 +7,9 @@ Every figure opens the list it was counted from, and the page says what it count
 | Figure | How it is counted |
 |---|---|
 | **Deploys** | The deploys that ended well, as a pace: a day, a week or a month. One that was rolled back or reverted later was still a deploy |
-| **Lead time for changes** | From the first commit of a pull request to the end of the first good deploy that carried it. The median |
+| **Lead time for changes** | From the first commit of a pull request to the end of the first good deploy that carried it. The usual one |
 | **Change failure rate** | The deploys that failed, out of all that ended |
-| **Time to restore** | From the end of a failed deploy to the end of the next good one. The median; "not yet" while no good one followed |
+| **Time to restore** | From the end of a failed deploy to the end of the next good one. The usual one; "not yet" while no good one followed |
 
 ## What counts as a deploy
 
@@ -51,11 +51,10 @@ A change is a pull request that was merged into the default branch. The clock st
 
 ## The panels
 
-- **What counts as a deploy** states the definition in words, with the YAML when the choice is yours.
 - **Deploys by day** shows good and failed deploys. A range above 45 days is shown by week.
-- **Lead time** is the median of the changes deployed each day. A day without one has no bar.
-- **By repository** puts the repositories side by side and says what each was counted from.
-- **Counted from** is the list behind the figures: **Deploys**, **Changes** or **Failures**. Each row opens the run or the pull request. The page lists the newest 200.
+- **Lead time by day** is the usual one of the changes deployed each day, the one in the middle. A day without one has no bar.
+- **Counted from** is the list behind the figures. **Repositories** puts them side by side and says what a deploy is for each of them; choose another definition there. **Deploys**, **Changes** and **Failures** are the newest 200 of each, and a row opens the run or the pull request.
+- **What counts as a deploy** stands in their place while nothing is measured: choose the workflow, the environment or the branch that ships each repository. Your browser keeps the choice; **Only you see this** has the lines of the configuration that make it the choice of everybody.
 
 The small text under a figure compares with the period of the same length before, when that period was read whole.
 

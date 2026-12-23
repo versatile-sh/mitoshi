@@ -21,10 +21,10 @@ describe('readFailures', () => {
           id: 1,
           attempt: 1,
           read: true,
-          hits: [{ cause: 0, jobs: ['a'] }, { cause: 1 }, { cause: -1 }, { cause: 'x' }, {}],
+          hits: [{ cause: 0, jobs: ['a'], lines: [12, 40] }, { cause: 1 }, { cause: -1 }, { cause: 'x' }, {}],
         },
       ],
     })
-    expect(runs[0]?.hits).toEqual([{ cause: 0, jobs: ['a'], flaky: false }])
+    expect(runs[0]?.hits).toEqual([{ cause: 0, jobs: ['a'], lines: [12, 40], flaky: false }])
   })
 })

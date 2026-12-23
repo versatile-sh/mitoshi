@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -17,7 +18,7 @@ func TestTheQuarantineOfAStoreIsPrintedForARunner(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", dir)
 	run := func(args ...string) (int, string, string) {
 		var out, errs strings.Builder
-		code := MainTests(context.Background(), args, &out, &errs)
+		code := MainTests(os.Getenv, time.Now)(context.Background(), args, &out, &errs)
 		return code, out.String(), errs.String()
 	}
 	if code, out, errs := run("quarantine", "list"); code != 1 || out != "" || !strings.Contains(errs, "there is no store at") {
@@ -49,7 +50,7 @@ func TestTheQuarantineOfAStoreIsPrintedForARunner(t *testing.T) {
 	}
 	for want, args := range map[string][]string{
 		"it is mitoshi tests quarantine list":  {"quarantine"},
-		"--repo needs a repository":            {"quarantine", "list", "--repo", "shop"},
+		`is written owner/name, not "shop"`:    {"quarantine", "list", "--repo", "shop"},
 		"--format is one of table, json, csv,": {"quarantine", "list", "--format", "yaml"},
 		"two places":                           {"quarantine", "list", "--store", place, "--server", "https://ci.acme.com"},
 	} {

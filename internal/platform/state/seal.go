@@ -104,6 +104,17 @@ func (s *Sealer) current() []sealKey {
 	return s.keys
 }
 
+func (s *Sealer) older() [][]byte {
+	keys := s.current()
+	var out [][]byte
+	for _, k := range keys[1:] {
+		if !bytes.Equal(k.id, keys[0].id) {
+			out = append(out, k.id)
+		}
+	}
+	return out
+}
+
 // Seal encrypts plain and binds it to aad, so a value copied to another row fails to open.
 func (s *Sealer) Seal(plain string, aad string) []byte {
 	key := s.current()[0]

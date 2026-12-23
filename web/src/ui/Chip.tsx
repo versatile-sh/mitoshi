@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Badge } from './Badge'
 import { Icon, type IconName } from './Icon'
+import { Tooltip } from './Tooltip'
 
 type ChipBase = { icon?: IconName; children: ReactNode }
 
@@ -12,7 +13,13 @@ export const Chip = ({ icon, children, onRemove, removeLabel }: ChipProps) =>
   onRemove ? (
     <span className="chip is-removable">
       {icon ? <Icon name={icon} size={12} /> : null}
-      <span className="chip-text truncate">{children}</span>
+      <Tooltip title={children} whenCut>
+        {(bind) => (
+          <span {...bind} className="chip-text truncate">
+            {children}
+          </span>
+        )}
+      </Tooltip>
       <button type="button" className="chip-x" aria-label={removeLabel} onClick={onRemove}>
         <Icon name="x" size={12} />
       </button>

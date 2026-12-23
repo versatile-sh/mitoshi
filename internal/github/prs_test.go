@@ -28,7 +28,7 @@ func prHandler(t *testing.T, protection int) http.Handler {
 		case r.URL.Path == "/repos/o/r/pulls" && r.URL.Query().Get("state") == "closed":
 			_, _ = w.Write([]byte(`[{"number":8,"title":"old","state":"closed","merged_at":"2026-01-01T00:00:00Z","user":{"login":"bob"},"head":{"ref":"x","sha":"deadbeef1"},"base":{"ref":"main"},"updated_at":"2026-01-02T00:00:00Z","html_url":"u8"}]`))
 		case r.URL.Path == "/repos/o/r/pulls":
-			_, _ = w.Write([]byte(`[{"number":7,"title":"feat","state":"open","draft":true,"user":{"login":"amy"},"head":{"ref":"feat","sha":"abc1234"},"base":{"ref":"main"},"updated_at":"2026-01-03T00:00:00Z","html_url":"u7"}]`))
+			_, _ = w.Write([]byte(`[{"number":7,"title":"feat","state":"open","draft":true,"user":{"login":"amy"},"head":{"ref":"feat","sha":"abc1234"},"base":{"ref":"main"},"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-03T00:00:00Z","html_url":"u7"}]`))
 		case r.URL.Path == "/repos/o/r/commits/abc1234/check-runs", r.URL.Path == "/repos/o/r/commits/deadbeef1/check-runs":
 			_, _ = w.Write([]byte(checkRunsBody))
 		case r.URL.Path == "/repos/o/r/branches/main/protection/required_status_checks":
@@ -65,6 +65,9 @@ func TestPullRequestsRollupAndRequired(t *testing.T) {
 	pr := list[0]
 	if pr.Number != 7 || pr.Author != "amy" || pr.Branch != "feat" || pr.Base != "main" || !pr.Draft || pr.State != model.PRStateOpen || pr.HeadSHA != "abc1234" {
 		t.Fatalf("pr = %+v", pr)
+	}
+	if pr.CreatedAt == nil || pr.ReviewDecision != "" || pr.Mergeable != "" {
+		t.Fatalf("created at %v, decision = %q, mergeable = %q: the REST list knows only the first", pr.CreatedAt, pr.ReviewDecision, pr.Mergeable)
 	}
 	c := pr.Checks
 	if c.Total != 4 || c.Failure != 1 || c.Success != 1 || c.Running != 1 || c.Queued != 1 || c.State != model.RollupFailure {

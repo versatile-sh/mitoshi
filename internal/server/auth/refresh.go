@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
@@ -82,7 +83,7 @@ func (a *Auth) refresh(ctx context.Context, sid string, rotate bool) (*Session, 
 		}
 	}
 	if rotate && !SameGrants(old.grants, next.grants) {
-		next.sid = httpx.RandomToken(24)
+		next.sid = httpx.CookieToken(24, a.Secure)
 		rec, err := next.record()
 		if err != nil {
 			return nil, false, "session unreadable"
@@ -119,6 +120,9 @@ func (h *Handlers) LiveSession(r *http.Request) (*Session, bool) {
 		}
 		return sess, ok
 	}
+	if ahead.Miss(r.Context()) {
+		return nil, false
+	}
 	a.refreshMu.Lock()
 	defer a.refreshMu.Unlock()
 	sess, ok = a.session(r)
@@ -128,7 +132,7 @@ func (h *Handlers) LiveSession(r *http.Request) (*Session, bool) {
 		}
 		return sess, ok
 	}
-	cur, alive, reason := a.refresh(r.Context(), sess.sid, hasSessionCookie(r))
+	cur, alive, reason := a.refresh(r.Context(), sess.sid, a.HasSessionCookie(r))
 	if !alive {
 		h.Audit.Audit(r.Context(), ActorOf(sess.User()), "session.revoked", "", reason)
 		return nil, false
@@ -137,11 +141,6 @@ func (h *Handlers) LiveSession(r *http.Request) (*Session, bool) {
 		h.Audit.Audit(r.Context(), ActorOf(cur.User()), "session.rotated", "", "reason=role-change")
 	}
 	return h.reissueCookie(r, cur), true
-}
-
-func hasSessionCookie(r *http.Request) bool {
-	_, err := r.Cookie(SessionCookie)
-	return err == nil
 }
 
 func grantsKey(g []rbac.Grant) string {
@@ -162,7 +161,7 @@ func SameGrants(a, b []rbac.Grant) bool {
 
 func (h *Handlers) reissueCookie(r *http.Request, sess *Session) *Session {
 	a := h.Auth
-	if !hasSessionCookie(r) || a.requestSID(r) == sess.sid {
+	if t, _ := a.ticketOf(r); !a.HasSessionCookie(r) || t.sid == sess.sid && !t.plain {
 		return sess
 	}
 	if slot, ok := r.Context().Value(httpx.CookieSlotKey{}).(*httpx.CookieSlot); ok {

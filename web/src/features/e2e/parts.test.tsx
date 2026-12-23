@@ -1,7 +1,17 @@
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vite-plus/test'
-import { marksOf, Missing, OutcomeIcon, ResultBar, RowFlag, TermText, TestName, Took } from './parts'
+import {
+  LongName,
+  Missing,
+  OutcomeIcon,
+  ResultBar,
+  RowFlag,
+  TermText,
+  TestName,
+  Took,
+  marksOf,
+} from './parts'
 import { e2eTest, totals } from './testData'
 import { outcomes } from './types'
 
@@ -84,8 +94,8 @@ describe('a fact the report does not carry', () => {
 
 describe('TestName', () => {
   const t = e2eTest({ title_path: ['Checkout', 'pays <b>now</b>'] })
-  const line = (repo?: string): string =>
-    html(<TestName test={t} to="/x" meta="m" repo={repo} />)
+  const line = (repo?: string, test = t): string =>
+    html(<TestName test={test} to="/x" meta="m" repo={repo} />)
       .replace(/^.*e2e-name-sub[^>]*>/s, '')
       .replace(/<[^>]+>/g, '')
 
@@ -94,12 +104,35 @@ describe('TestName', () => {
     expect(out.match(/<a /g)).toHaveLength(1)
     expect(out).toContain('row-link')
     expect(out).toContain('pays &lt;b&gt;now&lt;/b&gt;')
-    expect(out).toContain('New · Checkout · chromium')
+    expect(out).toContain('New\u00a0· Checkout\u00a0· chromium')
   })
 
   it('names its repository under it in a fleet list only', () => {
-    expect(line('acme/shop')).toBe('acme/shop · Checkout · chromium')
-    expect(line()).toBe('Checkout · chromium')
+    expect(line('acme/shop')).toBe('acme/shop\u00a0· Checkout\u00a0· chromium')
+    expect(line()).toBe('Checkout\u00a0· chromium')
+  })
+
+  it('keeps each dot on the line of the fact before it', () => {
+    expect(line('acme/shop')).not.toContain(' ·')
+  })
+
+  it('names its file when no suite holds it, and not when the file is its title', () => {
+    const alone = { ...t, title_path: ['pays'], spec: 'cypress/e2e/checkout.cy.js' }
+    expect(line(undefined, alone)).toBe('checkout.cy.js\u00a0· chromium')
+    expect(line(undefined, { ...alone, title_path: [alone.spec] })).toBe('chromium')
+  })
+})
+
+const broken = (name: string): string => html(<LongName>{name}</LongName>).replaceAll('<wbr/>', '|')
+
+describe('LongName', () => {
+  it('breaks a long word after a sign or before a capital letter', () => {
+    expect(broken('net::ERR_CONNECTION_REFUSED at /cart')).toBe('net::|ERR_|CONNECTION_|REFUSED at /cart')
+    expect(broken('sendsTheRequestToTheNearestRegion()')).toBe('sends|The|Request|To|The|Nearest|Region()')
+  })
+
+  it('leaves the words of a sentence whole', () => {
+    expect(broken('pays with a saved card in Checkout.v2')).toBe('pays with a saved card in Checkout.v2')
   })
 })
 

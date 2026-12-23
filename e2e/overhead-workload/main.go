@@ -1,4 +1,4 @@
-// Command overhead-workload runs one fixed CPU-bound workload several times and writes the wall time of every run as JSON.
+// Command overhead-workload runs one fixed CPU-bound workload several times and writes the duration of every run as JSON.
 package main
 
 import (

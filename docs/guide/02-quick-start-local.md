@@ -1,42 +1,40 @@
 # Quick start (local)
 
-Goal: see your repository's runs on `127.0.0.1:7788` in a few minutes.
+Three steps: install it, sign in to GitHub, start it. A few minutes later you read why your last run failed.
 
-Three steps: build it, sign in to GitHub, start it.
-
-## 1. Build
-
-There is no published release yet, and only a release holds the dashboard ready to use. Build from source with Go 1.27 and pnpm:
+## 1. Install it
 
 ```sh
-git clone https://github.com/versatile-sh/mitoshi
-cd mitoshi
-(cd web && pnpm install --frozen-lockfile && pnpm build)
-go build ./cmd/mitoshi
+curl -fsSL https://mitoshi.versatile.sh/install | sh
 ```
 
-The `pnpm build` step generates the dashboard that `mitoshi serve` embeds. Without it the binary still runs `analyze`, `run`, `tui` and `mcp`, and `serve` answers its API, with one page that repeats these steps in place of the dashboard.
+There is no published release yet, so the installer gets the newest code and builds it on your machine. That takes a few minutes and needs [Go](https://go.dev/dl) 1.21 or later and [Node](https://nodejs.org) 22.18 or later. When something is missing, it names it before it begins. It is for Linux and macOS and needs no sudo. For Windows, or without Go and Node, take one of the [other ways to install it](#other-ways-to-install-it).
 
-## 2. Give it a token
+You get one file, `~/.local/bin/mitoshi`. When your shell does not look into that folder, the installer prints the line that changes it. To update later, run the same command again.
 
-The token is read from `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`, then `gh auth token`, in that order. It stays inside the process and never reaches the browser.
+## 2. Sign in to GitHub
+
+With the GitHub CLI, one command is enough. Who works with `gh` already is signed in:
 
 ```sh
-gh auth login          # once, if you use the GitHub CLI
-export GH_TOKEN=...    # or any of the variables above
+gh auth login
 ```
 
-A fine-grained or classic token that can read Actions and pull requests of the repository is enough.
-
-To stop sharing the quota of your personal token, run `mitoshi app create` once: it opens GitHub, you approve a read-only App, and the key is stored on this machine with mode 0600 and never printed. Install the App on your organizations; `serve` then uses its own installation token for them and your `gh` token for the rest. The details are in [Deploying mitoshi](../DEPLOY.md#own-github-app-for-a-local-serve).
-
-## 3. Serve
+Without it, make a token. [This page of GitHub](https://github.com/settings/personal-access-tokens/new?name=Mitoshi&actions=read&contents=read&pull_requests=read) fills in what Mitoshi reads: Actions, Contents and pull requests. Choose **All repositories** on it, then:
 
 ```sh
-./mitoshi serve --open
+export MITOSHI_TOKEN=...
 ```
 
-It opens the browser and says what it does:
+Contents is for one file, the workflow file: without it a pipeline has no lines between its jobs. Such a token reads the repositories of one owner, you or one organization. To see more than one, sign in with `gh`. The token stays inside the program and never reaches the browser.
+
+## 3. Start it
+
+```sh
+mitoshi serve --open
+```
+
+Your browser opens, and the terminal says what you will see there:
 
 ```text
 mitoshi listening on http://127.0.0.1:7788
@@ -45,67 +43,66 @@ mitoshi listening on http://127.0.0.1:7788
   to stop       Ctrl+C
 ```
 
-The server listens on this machine only. For a few repositories, name them: `./mitoshi serve --open --discover=false --repo owner/name --repo owner/other`.
+Only this machine can open the page. What it read is kept, so the next start shows it at once.
 
-### Which repositories show up
+For one repository and no other, start with `mitoshi serve --open --discover=false --repo owner/name`. How to choose repositories and organizations, and how much of your GitHub limit Mitoshi uses, is a page of its own: [which repositories appear, and how GitHub is read](33-which-repositories-appear.md).
 
-With a GitHub token, `serve` follows every repository the token can see (owned, collaborator or organization member), besides the ones you pin with `--repo`. Archived and disabled repositories are skipped. A repository you lose access to leaves the list within about five minutes.
+## 4. See why a run failed
 
-| Flag | Effect |
+**Home** starts with what failed and still fails. Click one of them: **Why it failed** shows the lines of the log that say it, and what to do about it.
+
+Nothing there? The name at the top left says whose repositories you look at: switch to your organization. Then choose a longer time at the top right.
+
+An open run has more to say:
+
+- **Pipeline** shows its jobs on one clock: what ran, what waited, and what took the longest.
+- **Insights** says what costs the most time, with the numbers behind it.
+
+**Runs**, in the menu at the left, lists the runs of all your repositories. Press `?` for the keyboard shortcuts. [The portal](03-the-portal.md) explains every page.
+
+## What next
+
+| You want to | Do this |
 |---|---|
-| `--discover=false` | Follow only `--repo` (and local runs) |
-| `--org acme` | Discover only repositories owned by `acme`; repeatable. Fixes the organization scope: Settings, Organizations then shows it read-only |
-| `--max-repos 100` | Cap on discovered repositories, most recently pushed first. `--repo` pins are never counted or dropped. A warning in the log says when the cap cuts the list |
-| `--api-budget 3000` | REST requests per hour the discovered repositories may use |
+| See the CPU and memory of every step | Add the [sampler](04-sampler-action.md), a small program that measures them inside the job |
+| Open one run from its address | `mitoshi watch <run-url>` |
+| Stay in the terminal | `mitoshi tui --repo owner/name` |
+| Get a run as text | `mitoshi analyze <run-url> --format md` |
+| Use GitHub Enterprise Server | `mitoshi serve --api-url https://ghes.example.org/api/v3` |
+| Keep the history in another place, or not at all | [What is kept](33-which-repositories-appear.md#what-is-kept) |
+| Set it up for a team | [Quick start (team)](20-quick-start-team.md) |
 
-Discovery lists `GET /user/repos?affiliation=owner,collaborator,organization_member&sort=pushed&per_page=100` (paged; the answer is cached for 5 minutes and re-checked every minute). GitHub does not say in that list whether Actions is enabled, so a repository without Actions simply shows no runs.
+Something does not work? See [troubleshooting](13-troubleshooting.md).
 
-To pick the organizations from the app instead, open Settings, Organizations: it lists every owner your token sees with its repository count, and you tick the ones to show (or choose "Show all"). The choice is saved in the state directory (`org-scope.json`), applies at once to the sidebar, the fleet pages and the poller, and the unselected organizations stop being polled. Precedence: `--org` (or `discover.orgs` in a team config) wins and the section is read-only with that reason; otherwise the saved choice; otherwise every owner. With more than one owner and no choice yet, Home shows a one-time prompt that links to the section. Repositories you follow by hand with `--repo` or the Followed repositories list are never hidden by the scope.
+## Other ways to install it
 
-**A local `serve` keeps what it read and never polls in the background.** A page that was read once shows at once from the store, also after a restart. While you look at it, the server asks GitHub whether something changed; an unchanged answer costs a free `304`, and a change is read alone and put in its place on the open page. What cannot change any more, such as the jobs, steps and logs of a finished attempt, is never asked for again. A page waits for GitHub only the first time, and when you press the refresh button in the top bar, which asks GitHub about what is on screen and nothing else; pressing it again within a few seconds answers from the store. You can also pick an auto-refresh interval (it starts off). The top bar says when the runs were last checked ("Synced 12m ago"). The page of a run that is still running reads that run again every 15 seconds while it is on screen. To close the page and still be told how the run ended, [follow it](03-the-portal.md#follow-a-run). Repository discovery (`--discover`) runs once at start and again when you refresh the repository list. To get the old timer-driven behaviour, start with `--sync=background` (or set `polling.sync: background` in the config file); the team server is unaffected and keeps webhooks plus a reconcile poll.
-
-With `--sync=background`, polling cost stays bounded: Each discovered repository has its own poller with the usual fast (runs in progress) and slow (idle) intervals, ETag requests and webhook promotion to active. The budget stretches the intervals so that `n` discovered repositories poll at most `--api-budget` requests an hour: idle repositories wait `n x 3600 / budget` seconds (about 2 minutes for 100 repositories at 3000 an hour), running ones a tenth of that (about 12 seconds), never faster than `--fast` and `--slow`. Pinned repositories keep your own intervals and are not part of the budget. The team server has the same discovery, per signed-in person; see [the team server guide](06-team-server.md#repository-discovery).
-
-Your GitHub quota stays yours: Mitoshi's own reads (and, with `--sync=background`, its polling) spend at most 20% of the token's hourly limit (`--github-budget`, or `github.budget_percent` in the config file), counting only the requests Mitoshi sent, not what your other tools used. It slows background polling as that share runs out and pauses it until the window resets, serving the stored runs meanwhile; pages you open always load live, and only GitHub's own limit stops them.
-
-To open one run directly:
+**By hand**, also on Windows, with Go, Node and pnpm:
 
 ```sh
-./mitoshi watch https://github.com/owner/name/actions/runs/123
+git clone https://github.com/versatile-sh/mitoshi
+cd mitoshi
+(cd web && pnpm install --frozen-lockfile && pnpm build)
+go install ./cmd/mitoshi
 ```
 
-**The first opening fills in by itself.** The page says which repositories it is reading ("Reading 3 of 12" in the top bar), lists their runs first and reads the jobs behind waits and costs after that. A repository GitHub refuses, for example a mistyped name, is named at the top of the page with the reason.
+The third line makes the pages that you see in the browser. The last one puts the program into `~/go/bin`; your shell has to look there.
 
-**Follow another repository without a restart** in Settings, General: type `owner/name` and press Follow. A server that follows nothing shows the same form in place of its pages.
-
-## 4. Look around
-
-Open `http://127.0.0.1:7788`. Home lists the followed repositories; open **Runs** for a repository, then a run. Press `?` for the keyboard shortcuts. See [the portal](03-the-portal.md).
-
-## Keep history
-
-History is kept by default in the file store `file:$XDG_STATE_HOME/mitoshi/store` (`~/.local/state/mitoshi/store` when `XDG_STATE_HOME` is unset). To use another place, or to keep nothing, pass `--store`:
+**In a container**, with nothing but Docker:
 
 ```sh
-./mitoshi serve --store file:$HOME/.local/share/mitoshi
-./mitoshi serve --store memory
+git clone https://github.com/versatile-sh/mitoshi
+cd mitoshi
+docker build -f deploy/Dockerfile --target source -t mitoshi:local .
+docker run --rm -p 127.0.0.1:7788:7788 -e MITOSHI_TOKEN mitoshi:local serve --addr 0.0.0.0:7788 --allow-remote
 ```
 
-`memory` is gone on exit. One process at a time may use a store directory.
+It needs the token of step 2 in `MITOSHI_TOKEN`; with `gh` that is `export MITOSHI_TOKEN=$(gh auth token)`. Open the address after `sign in` that it prints. What it read is gone when the container stops.
 
-Next to the history, the store keeps up to 256 MB of what GitHub answered. What nobody used for the longest time goes first, and is asked for again when you open its page.
-
-## GitHub Enterprise Server
+## Remove it
 
 ```sh
-./mitoshi serve --api-url https://ghes.example.org/api/v3
+rm ~/.local/bin/mitoshi
+rm -rf ~/.local/state/mitoshi ~/.config/mitoshi
 ```
 
-## Other ways to look
-
-```sh
-./mitoshi tui --repo owner/name       # terminal dashboard
-./mitoshi analyze <run-url> --format md
-```
-
-Problems: [troubleshooting](13-troubleshooting.md).
+The first line removes the program, the second what it read and what you set in it. It leaves no service behind and nothing in your repositories. What you made for it elsewhere you remove there: a token or an App at GitHub, under Settings, Developer settings, and its entry in your coding agent, for example with `claude mcp remove mitoshi`.

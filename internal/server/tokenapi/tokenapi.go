@@ -11,6 +11,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
@@ -199,10 +200,14 @@ func (b createBody) ttl() (time.Duration, bool) {
 func (s *Handlers) audited(w http.ResponseWriter, r *http.Request, actor string, t model.APIToken) bool {
 	detail := "name=" + t.Name + " owner=" + t.OwnerKind + ":" + t.Owner + " scopes=" + strings.Join(t.Scopes, ",") +
 		" repos=" + strings.Join(t.Repos, ",") + " expires=" + t.ExpiresAt.Format(time.RFC3339)
-	if s.G.Required(w, r, context.WithoutCancel(r.Context()), actor, "token.create", t.ID, detail) {
+	ctx, done := httpx.Finish(r.Context())
+	defer done()
+	if s.G.Required(w, r, ctx, actor, "token.create", t.ID, detail) {
 		return true
 	}
-	_, _ = s.svc.Revoke(context.WithoutCancel(r.Context()), t.ID, model.TokenOwner{})
+	back, cancel := context.WithTimeout(context.WithoutCancel(ctx), core.StateTimeout)
+	defer cancel()
+	_, _ = s.svc.Revoke(back, t.ID, model.TokenOwner{})
 	return false
 }
 
@@ -256,7 +261,9 @@ func (s *Handlers) revoke(w http.ResponseWriter, r *http.Request, actor, id stri
 		return
 	}
 	detail := "name=" + t.Name + " owner=" + t.OwnerKind + ":" + t.Owner
-	if !s.G.Required(w, r, context.WithoutCancel(r.Context()), actor, "token.revoke", t.ID, detail) {
+	ctx, done := httpx.Finish(r.Context())
+	defer done()
+	if !s.G.Required(w, r, ctx, actor, tokens.ActionRevoke, t.ID, detail) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, s.view(t))

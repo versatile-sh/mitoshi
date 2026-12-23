@@ -26,7 +26,7 @@ export const badgePath = (repo: string, { branch, workflow }: BadgePick): string
 
 /** The Markdown that shows a badge and opens the test results of its repository on the server at `origin`. */
 export const badgeMarkdown = (repo: string, pick: BadgePick, origin: string): string =>
-  `[![Test results](${new URL(badgePath(repo, pick), origin).href})](${origin}${href({ name: 'e2e', repo })})`
+  `[![Test results](${new URL(badgePath(repo, pick), origin).href})](${origin}${href({ name: 'e2e', only: repo })})`
 
 /** The lines that open the badge of a repository in the configuration file. */
 export const badgeYaml = (repo: string): string => `badges:\n  - { repo: ${repo} }`

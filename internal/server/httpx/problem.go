@@ -45,8 +45,20 @@ func WithRequestID(next http.Handler) http.Handler {
 }
 
 // WriteProblemCode writes a problem response with a machine code, taking Retry-After from the response header when set.
+// A failure of the server after the time of the request is over says so, with status 504, and for a read also when to ask again.
 func WriteProblemCode(w http.ResponseWriter, r *http.Request, status int, code, detail string) {
+	limit, late := lateFailure(r, status)
+	if late {
+		status, code, detail = http.StatusGatewayTimeout, "", overdueDetail(r, limit)
+		w.Header().Del("Retry-After")
+		if reads(r) {
+			w.Header().Set("Retry-After", strconv.Itoa(againInS))
+		}
+	}
 	p := model.NewProblem(status, code, detail, r.URL.Path, w.Header().Get(RequestIDHeader))
+	if late {
+		p.Title = "This took too long"
+	}
 	if v := w.Header().Get("Retry-After"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
 			p.RetryAfterS = n

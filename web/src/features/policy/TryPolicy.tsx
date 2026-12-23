@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { toProblem } from '../../lib/problem'
+import { toProblem, wordsOf } from '../../lib/problem'
 import { Badge, Input } from '../../ui'
 import { actionText, roleName, ruleText } from '../access/words'
 import { Choice } from '../settings/Choice'
@@ -104,7 +104,7 @@ export const TryPolicy = () => {
         busyLabel="Asking"
         busy={isLoading}
         missing={locked || checkMissing(input)}
-        problem={problem ? problem.detail || problem.title : ''}
+        problem={problem ? wordsOf(problem) : ''}
         onSubmit={() => void check(checkBody(input))}
         onCancel={() => setOpen(false)}
       >

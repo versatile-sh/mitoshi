@@ -64,7 +64,7 @@ func serverChecks() []check {
 					if c.LastRun == nil {
 						return fail, "card has no last run"
 					}
-					return pass, fmt.Sprintf("health %s, last run %d, queue p50 %.0fs", c.Health, c.LastRun.ID, o.Summary.QueueP50S)
+					return pass, fmt.Sprintf("health %s, last run %d, waiting time p50 %.0fs", c.Health, c.LastRun.ID, o.Summary.QueueP50S)
 				}
 			}
 			return fail, "no card for " + s.cfg.repo

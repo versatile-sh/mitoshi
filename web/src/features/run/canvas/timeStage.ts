@@ -4,7 +4,8 @@ import { isModalOpen } from '../../../ui'
 import { rowAt, rowOf, stretchOfJob, topsOf, usualRow, type Entry } from '../timeline'
 import { listenHands, listenZoomKeys, type Spot } from './gestures'
 import { createGlide } from './glide'
-import { boxOfPiece, boxPath, hitIn, inkOf, type Hit, type Plot, type Scene } from './ink'
+import { boxOfPiece, boxPath, hitIn, inkOf, type Hit, type PiecesOf, type Plot, type Scene } from './ink'
+import { createLeftViews, pictureOf } from './leftViews'
 import { createRooms } from './rooms'
 import {
   fitSight,
@@ -28,10 +29,12 @@ import {
   type Reach,
   type Sight,
   type Stretch,
+  type Words,
   type Zoom,
 } from './sight'
 import { timedPieces, type Piece } from './strip'
 import { createTimeInk, type TimeInk } from './timeInk'
+import { linePast, type Word } from './words'
 import {
   FIRST_ROWS,
   isWhole,
@@ -97,7 +100,7 @@ const alike = (a: Room, b: Room): boolean =>
   a.least === b.least &&
   a.stacked === b.stacked
 
-const NAME_ROOM = 26
+const NAME_ROOM: Record<Words, number> = { all: 26, line: 14, name: 12, mark: 0 }
 
 const SAME_SPOT = 2
 
@@ -136,6 +139,10 @@ const barsOver = (host: HTMLElement): number => {
 
 type Mode = 'start' | 'fit' | 'free'
 
+type Left = { sight: Sight; mode: Mode; picked: number | null }
+
+const leftViews = createLeftViews<Left>()
+
 const modeOf = ({ zoom, squeeze }: Zoom): Mode => (zoom !== 1 ? 'free' : squeeze === 1 ? 'start' : 'fit')
 
 const between = (from: number, to: number, e: number): number => from * (to / from) ** e
@@ -170,6 +177,7 @@ export const createTimeStage = (): TimeStage => {
   let room = NO_ROOM
   let checked = false
   let late = false
+  let brought: number | null = null
   let kept: { point: Point; spot: Spot; sight: Sight } | null = null
   let goal: Sight | null = null
   let waiting = 0
@@ -178,6 +186,7 @@ export const createTimeStage = (): TimeStage => {
   let drawn = { top: 0, bottom: 0 }
   let known = 0
   let pointed: { row: string; job: number; key: number } | null = null
+  let words: readonly Word[] = []
 
   const ready = (): boolean => scene !== null && reach.span > 0 && reach.width > 0 && reach.height > 0
 
@@ -214,7 +223,7 @@ export const createTimeStage = (): TimeStage => {
       from: sight.from,
       width: reach.width,
       row,
-      above: room.stacked && wordsAt(row, true) === 'all' ? NAME_ROOM : 0,
+      above: room.stacked ? NAME_ROOM[wordsAt(row, true)] : 0,
       dot: 1 / (devicePixelRatio || 1),
     }
   }
@@ -224,6 +233,7 @@ export const createTimeStage = (): TimeStage => {
     const start = zoom === 1 && squeeze === 1
     return {
       percent: Math.round(sight.zoom * 100),
+      start: 100,
       out: zoom > ends.least * 1.001,
       in: zoom < ends.most * 0.999,
       next: zoom === 1 && squeeze < 1 ? 'start' : start && fitSight(reach).squeeze === 1 ? null : 'all',
@@ -272,10 +282,15 @@ export const createTimeStage = (): TimeStage => {
     const seen = ticksIn(plot.from, Math.min(scene.span, plot.from + plot.width / plot.px), plot.px)
     const height = Math.max(reach.rows * plot.row, viewOf(reach))
     const from = Math.max(0, drawn.top)
-    const tall = Math.max(0, Math.min(height, drawn.bottom) - from)
+    const to = Math.max(from, Math.min(height, drawn.bottom))
     parts.ink.ticks(seen, at, at(scene.span))
-    parts.ink.path('rule', seen.map((t) => boxPath(at(t), from, 1, tall)).join(''))
-    parts.ink.path('now', scene.now === null ? '' : `M${at(scene.now) + 0.5} ${from}v${tall}`)
+    const rules = seen.flatMap((t) =>
+      linePast(at(t), { from, to }, words).map((p) => boxPath(at(t), p.from, 1, p.to - p.from)),
+    )
+    parts.ink.path('rule', rules.join(''))
+    const now = scene.now === null ? null : at(scene.now) + 0.5
+    const line = now === null ? [] : linePast(now, { from, to }, words)
+    parts.ink.path('now', line.map((p) => `M${now} ${p.from}V${p.to}`).join(''))
   }
   const around = (plot: Plot): void => {
     if (!parts || !scene) return
@@ -289,8 +304,9 @@ export const createTimeStage = (): TimeStage => {
     const plot = plotNow()
     const view = viewOf(reach)
     drawn = { top: sight.top - view, bottom: sight.top + view * 2 }
-    const { paths, words } = inkOf(scene, tops, drawnRows(plot.row), plot, (job) => piecesAt(job, plot.px))
-    parts.ink.paths(paths)
+    const ink = inkOf(scene, tops, drawnRows(plot.row), plot, (job) => piecesAt(job, plot.px))
+    words = ink.words
+    parts.ink.paths(ink.paths)
     parts.ink.words(words)
     marks(plot)
     if (pointed) around(plot)
@@ -454,6 +470,8 @@ export const createTimeStage = (): TimeStage => {
     near = e.clientY - parts.names.getBoundingClientRect().top - topNow(parts)
     fill()
   }
+  const asLeft = (): Left | undefined =>
+    mode === 'start' && brought === null ? undefined : { sight: goal ?? sight, mode, picked: brought }
   const spotIn = (at: Spot): Spot | null => {
     if (!parts) return null
     const host = parts.host.getBoundingClientRect()
@@ -476,6 +494,13 @@ export const createTimeStage = (): TimeStage => {
         take(before)
         known = before.first
       }
+      const run = pictureOf(el)
+      const last = leftViews.recall(run)
+      if (last) {
+        ;({ sight, mode } = last)
+        brought = last.picked
+      }
+      const stopViews = leftViews.watch(run, asLeft)
       const observer = new ResizeObserver(measured)
       for (const part of [el, parts?.plot, document.documentElement]) if (part) observer.observe(part)
       const stopHands = listenHands(el, {
@@ -507,6 +532,7 @@ export const createTimeStage = (): TimeStage => {
         cancelAnimationFrame(filling)
         waiting = 0
         observer.disconnect()
+        stopViews()
         stopHands()
         stopKeys()
         document.removeEventListener('scroll', scrolled, { capture: true })
@@ -516,7 +542,8 @@ export const createTimeStage = (): TimeStage => {
     },
     draw: (next) => {
       const grew = scene !== null && scene.atFirst.join() !== next.atFirst.join()
-      const picked = next.picked !== null && next.picked !== scene?.picked
+      const picked = next.picked !== null && next.picked !== brought
+      brought = next.picked
       scene = next
       piecesAt = piecesFrom(next)
       worth()
@@ -543,7 +570,8 @@ export const createTimeStage = (): TimeStage => {
       if (!entry || y < 0 || y > reach.rows) return null
       const low = ['name', 'mark', 'block'].includes(said[index]?.words ?? '')
       const at = { x: clientX - left, y: clientY - rows.top }
-      const hit = at.x < 0 ? null : hitIn(scene, tops, index, at, plot, (job) => piecesAt(job, plot.px))
+      const piecesOf: PiecesOf = (job) => piecesAt(job, plot.px)
+      const hit = at.x < 0 ? null : hitIn(scene, tops, index, at, plot, piecesOf, words)
       const box = {
         left: low || !hit ? clientX - 1 : left + Math.max(0, hit.x),
         right: low || !hit ? clientX + 1 : left + Math.min(plot.width, hit.x + hit.width),

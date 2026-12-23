@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/detect"
 	"github.com/versatile-sh/mitoshi/internal/notify"
@@ -37,7 +38,7 @@ const (
 )
 
 // Hooks connects the settings API to the running process; a nil hook disables the matching change. File is what the file said when that differs from Config,
-// Accept says why the file may not hold a configuration, Pinned lists the repositories that a flag follows, Applied puts polling and the GitHub budget to work, and StartOnly lists what waits for a start.
+// Accept says why the file may not hold a configuration, Pinned lists the repositories that a flag follows, Found those that nobody named and the token brought, Applied puts polling and the GitHub budget to work, and StartOnly lists what waits for a start.
 type Hooks struct {
 	Path            string
 	ManagedReason   string
@@ -46,6 +47,7 @@ type Hooks struct {
 	Follow          func(repo string) bool
 	Unfollow        func(repo string) bool
 	Followed        func() []string
+	Found           func() []string
 	CheckRepo       func(ctx context.Context, repo string) error
 	Intervals       func() (fast, slow time.Duration)
 	SetIntervals    func(fast, slow time.Duration)
@@ -227,10 +229,18 @@ func (c *Ctl) probe(ctx context.Context) (TokenProbe, error) {
 	if c.h.Probe == nil {
 		return TokenProbe{}, errors.New("no token")
 	}
-	c.probeMu.Lock()
+	if !c.probeMu.TryLock() {
+		if ahead.Miss(ctx) {
+			return TokenProbe{}, ahead.ErrNotHeld
+		}
+		c.probeMu.Lock()
+	}
 	defer c.probeMu.Unlock()
 	if !c.probeAt.IsZero() && c.now().Sub(c.probeAt) < probeTTL {
 		return c.probeVal, c.probeErr
+	}
+	if ahead.Is(ctx) {
+		return c.h.Probe(ctx)
 	}
 	pctx, cancel := context.WithTimeout(ctx, checkRepoLimit)
 	defer cancel()
@@ -296,14 +306,15 @@ func cloneThresholds(in map[string]map[string]float64) map[string]map[string]flo
 	return out
 }
 
-func validateRepoName(repo string) string {
+func repoToFollow(word string) (repo, wrong string) {
+	repo, ok := httpx.RepoNamed(word)
 	switch {
-	case !httpx.ValidRepo(repo):
-		return "must look like owner/name"
+	case !ok:
+		return "", "write owner/name, or the address of the repository"
 	case sources.IsLocalRepo(repo):
-		return "local runs are discovered, not followed"
+		return "", "local runs are discovered, not followed"
 	}
-	return ""
+	return repo, ""
 }
 
 type applyResult struct {
@@ -550,11 +561,12 @@ func (c *Ctl) planRepos(ctx context.Context, rp *reposPatch, followed []string, 
 	has := func(r string) bool {
 		return slices.ContainsFunc(followed, func(x string) bool { return strings.EqualFold(x, r) })
 	}
-	for i, r := range rp.Add {
+	for i, word := range rp.Add {
 		field := fmt.Sprintf("general.repos.add[%d]", i)
+		r, wrong := repoToFollow(word)
 		switch {
-		case validateRepoName(r) != "":
-			res.bad(field, validateRepoName(r))
+		case wrong != "":
+			res.bad(field, wrong)
 		case has(r) || slices.ContainsFunc(add, func(x string) bool { return strings.EqualFold(x, r) }):
 			res.bad(field, "already followed")
 		case c.h.CheckRepo == nil:
@@ -662,6 +674,9 @@ func (c *Ctl) view(ctx context.Context, mode string, caches []cacheView) setting
 	}
 	if len(v.General.Repos) == 0 && !c.CanFollow() {
 		v.General.Repos = append([]string{}, cfg.Repos...)
+	}
+	if c.h.Found != nil {
+		v.General.Found = c.h.Found()
 	}
 	v.Data = dataView{Store: storeOf(c.h.StoreDSN), Caches: caches}
 	if c.h.Retention != nil {

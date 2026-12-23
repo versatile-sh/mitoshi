@@ -1,0 +1,14 @@
+##[group]Run tools/gate/lint.sh
+tools/gate/lint.sh
+shell: /usr/bin/bash -e {0}
+env:
+  GOTOOLCHAIN: local
+##[endgroup]
+base 6ca2e5bb: 249 findings; this tree: 313
+not on the base:
+##[error]e2e/interface/proof_test.go:39:3: noskipenv: silent test skip: fail instead, or guard the skip with testing.Short, a *_SKIP_* opt-out variable or runtime.GOOS
+##[error]e2e/replay/proof_test.go:24:3: noskipenv: silent test skip: fail instead, or guard the skip with testing.Short, a *_SKIP_* opt-out variable or runtime.GOOS
+##[error]internal/engine/diagnose.go:255:87: clock-seam: time.Now: read time through the injected clock port
+##[error]internal/follow/service.go:60:18: clock-seam: time.Now: read time through the injected clock port
+##[error]internal/github/jobpages.go:82:1: doc-comment: doc comment on unexported eitherJobPages: delete it, the name and the test carry the intent
+##[error]Process completed with exit code 1.

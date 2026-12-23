@@ -1,0 +1,31 @@
+{
+ "repo": "versatile-sh/web-shop",
+ "test": {"repo":"versatile-sh/web-shop","framework":"playwright","id":"77e222b2d5315b07605cd58d3a326765","spec":"tests/catalogue.spec.ts","project":"","title_path":["Catalogue","clears the filters"],"runs":48,"failed":0,"flaky":0,"skipped":0,"failure_rate":0,"flaky_rate":0,"p50_ms":2100,"p95_ms":2482,"last_outcome":"passed","last_at":"2026-12-18T15:38:20Z","last_run_id":50322593997,"last_run_attempt":1,"mixed_commits":0},
+ "results": [
+  {"run_id":50322593997,"run_attempt":1,"run_number":3406,"workflow":"ci","branch":"feat/saved-card","sha":"6fd242312c0e6d593fee38ebdf61c130026719da","at":"2026-12-18T15:38:20Z","outcome":"passed","duration_ms":1970,"retries":0},
+  {"run_id":50322459969,"run_attempt":1,"run_number":3405,"workflow":"ci","branch":"main","sha":"39954bc9f951b6dfb196e386d12a4693230c51b5","at":"2026-12-18T13:33:40Z","outcome":"passed","duration_ms":2391,"retries":0},
+  {"run_id":50322362596,"run_attempt":1,"run_number":3404,"workflow":"ci","branch":"fix/tax-of-order","sha":"d957c4d0f3fd1b0837e823a012988548d63bca0c","at":"2026-12-18T11:58:12Z","outcome":"passed","duration_ms":2530,"retries":0},
+  {"run_id":50322202929,"run_attempt":1,"run_number":3403,"workflow":"ci","branch":"main","sha":"97e175ba0cabed27e1fb7e1e15850872add2153f","at":"2026-12-18T09:21:40Z","outcome":"passed","duration_ms":2039,"retries":0},
+  {"run_id":50322151929,"run_attempt":1,"run_number":3402,"workflow":"ci","branch":"fix/discount","sha":"2697723586016107ab85a6eb568e6d740ed8d309","at":"2026-12-18T08:31:40Z","outcome":"passed","duration_ms":1970,"retries":0},
+  {"run_id":50321764669,"run_attempt":1,"run_number":3401,"workflow":"ci","branch":"feat/saved-card","sha":"93a21e3fdc4d300476cfc8dfe25b3b0c392b6813","at":"2026-12-18T02:12:00Z","outcome":"passed","duration_ms":2105,"retries":0},
+  {"run_id":50321737809,"run_attempt":1,"run_number":3400,"workflow":"ci","branch":"main","sha":"f90b03f26219e18b500201178ffba6908a3ec4e9","at":"2026-12-18T01:45:40Z","outcome":"passed","duration_ms":2190,"retries":0},
+  {"run_id":50321235969,"run_attempt":1,"run_number":3399,"workflow":"ci","branch":"feat/delivery-day","sha":"7fdd33f757d3578279ef24bac2dc4de042042a90","at":"2026-12-17T17:33:40Z","outcome":"passed","duration_ms":2482,"retries":0},
+  {"run_id":50321121219,"run_attempt":1,"run_number":3398,"workflow":"ci","branch":"feat/saved-card","sha":"d07154e310ccf1405fe620394a203910ba9cf3f3","at":"2026-12-17T15:41:10Z","outcome":"passed","duration_ms":2019,"retries":0},
+  {"run_id":50321095209,"run_attempt":1,"run_number":3397,"workflow":"ci","branch":"main","sha":"e5f09f38c1c75b16541b4fa69762a4923db40b09","at":"2026-12-17T15:15:40Z","outcome":"passed","duration_ms":1656,"retries":0},
+  {"run_id":50321067669,"run_attempt":1,"run_number":3396,"workflow":"ci","branch":"main","sha":"e5f09f38c1c75b16541b4fa69762a4923db40b09","at":"2026-12-17T14:48:40Z","outcome":"passed","duration_ms":2122,"retries":0},
+  {"run_id":50321062010,"run_attempt":1,"run_number":3395,"workflow":"ci","branch":"feat/saved-card","sha":"8c98f864055b57c8b07e73bd806ed4c3b4fc2955","at":"2026-12-17T14:43:07Z","outcome":"passed","duration_ms":2091,"retries":0},
+  {"run_id":50320948701,"run_attempt":1,"run_number":3394,"workflow":"ci","branch":"perf/home-images","sha":"8c9e1f6ad190ba805f028db0591cec77a241a29f","at":"2026-12-17T12:52:01Z","outcome":"passed","duration_ms":2245,"retries":0},
+  {"run_id":50320917729,"run_attempt":1,"run_number":3393,"workflow":"ci","branch":"feat/product-page","sha":"b685e646ef58221634f3e11f03dc884557659738","at":"2026-12-17T12:21:40Z","outcome":"passed","duration_ms":2188,"retries":0},
+  {"run_id":50320293489,"run_attempt":1,"run_number":3392,"workflow":"ci","branch":"feat/delivery-day","sha":"8a0871ca82e3b4db5a24971c94372b1bd30c9269","at":"2026-12-17T02:09:40Z","outcome":"passed","duration_ms":1671,"retries":0},
+  {"run_id":50320269009,"run_attempt":1,"run_number":3391,"workflow":"ci","branch":"main","sha":"89916bf5a8ab5e3c6cdfac811e87107bb65f9978","at":"2026-12-17T01:45:40Z","outcome":"passed","duration_ms":2526,"retries":0},
+  {"run_id":50320238409,"run_attempt":1,"run_number":3390,"workflow":"ci","branch":"feat/delivery-day","sha":"8a0871ca82e3b4db5a24971c94372b1bd30c9269","at":"2026-12-17T01:15:40Z","outcome":"passed","duration_ms":2028,"retries":0},
+  {"run_id":50319834489,"run_attempt":1,"run_number":3389,"workflow":"ci","branch":"feat/street","sha":"b3672adebf9b485d7cf6a3837c2be3fa1a5ce2f2","at":"2026-12-16T18:39:40Z","outcome":"passed","duration_ms":1552,"retries":0},
+  {"run_id":50319769952,"run_attempt":1,"run_number":3388,"workflow":"ci","branch":"feat/delivery-day","sha":"c11102dadba076fcbfd9e882f16ffd242c456672","at":"2026-12-16T17:36:23Z","outcome":"passed","duration_ms":779,"retries":0},
+  {"run_id":50319571329,"run_attempt":1,"run_number":3387,"workflow":"ci","branch":"main","sha":"74a267bfb5e5ce93fdef197f8edb2233a0a01b7e","at":"2026-12-16T14:21:40Z","outcome":"passed","duration_ms":2045,"retries":0}
+ ],
+ "first_failing": null,
+ "projects": [
+  {"repo":"versatile-sh/web-shop","framework":"playwright","id":"77e222b2d5315b07605cd58d3a326765","spec":"tests/catalogue.spec.ts","project":"","title_path":["Catalogue","clears the filters"],"runs":48,"failed":0,"flaky":0,"skipped":0,"failure_rate":0,"flaky_rate":0,"p50_ms":2100,"p95_ms":2482,"last_outcome":"passed","last_at":"2026-12-18T15:38:20Z","last_run_id":50322593997,"last_run_attempt":1,"mixed_commits":0}
+ ],
+ "truncated": true
+}

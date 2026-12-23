@@ -50,7 +50,7 @@
     },
     {
       "id": "PAR001",
-      "name": "Shard imbalance",
+      "name": "Uneven split",
       "description": "One job of a matrix group runs far longer than the group mean, so the group waits for it.",
       "severity": "high",
       "threshold_key": "shard_ratio",
@@ -66,7 +66,7 @@
     },
     {
       "id": "PAR006",
-      "name": "Queue wait",
+      "name": "Waiting for a machine",
       "description": "Jobs spent a long time waiting for a runner before they started.",
       "severity": "medium",
       "threshold_key": "queue_min_s",
@@ -84,7 +84,7 @@
     },
     {
       "id": "RES002",
-      "name": "CPU saturation",
+      "name": "Processor at its limit",
       "description": "The runner CPU stayed saturated during a step, so more parallelism will not help.",
       "severity": "medium",
       "enabled": true
@@ -167,6 +167,24 @@
           "job"
         ],
         "url": "https://logs.example.com/search?q=host:{runner}&from={started_ms}&to={completed_ms}"
+      },
+      {
+        "id": "log-search:pull-request",
+        "extension": "log-search",
+        "title": "Preview logs",
+        "on": [
+          "pull_request"
+        ],
+        "url": "https://logs.example.com/search?q=service:{name}%20env:preview-{number}"
+      },
+      {
+        "id": "log-search:repository",
+        "extension": "log-search",
+        "title": "Production logs",
+        "on": [
+          "repository"
+        ],
+        "url": "https://logs.example.com/search?q=service:{name}%20env:production"
       }
     ]
   }

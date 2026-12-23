@@ -1,12 +1,12 @@
-import { readBoard, type Node } from '../../lib/board'
+import { isAlike, readBoard, sizedShort, type Node } from '../../lib/board'
 import { isRecord } from '../../lib/record'
+import { isFigure } from './known'
+import { cleanName, MAX_NAME, STANDARD } from './open'
 
 export const MAX_BOARDS = 12
-export const MAX_NAME = 60
 
-/** The id of the dashboard that everybody has. A person who changed it keeps their own version under this id. */
-export const STANDARD = 'default'
-export const STANDARD_NAME = 'Dashboard'
+/** What a dashboard is called at first when nothing says a better name. */
+export const FIRST_NAME = 'My dashboard'
 
 /** One dashboard of a person. */
 export type NamedBoard = { id: string; name: string; root: Node }
@@ -46,6 +46,32 @@ export const withoutBoard = (boards: Boards, id: string): Boards => ({
   list: boards.list.filter((b) => b.id !== id),
 })
 
+/** The dashboards after this one was saved. The standard one is not kept when it is again what everybody gets. */
+export const afterSave = (boards: Boards, board: NamedBoard, standard: Node): Boards =>
+  board.id === STANDARD && isAlike(board.root, standard, isFigure)
+    ? withoutBoard(boards, STANDARD)
+    : withBoard(boards, { ...board, root: sizedShort(board.root) })
+
+type Names = readonly { name: string }[]
+
+const isTaken = (names: Names, name: string): boolean =>
+  names.some((b) => b.name.toLowerCase() === name.toLowerCase())
+
+/** A name that no dashboard has yet: the name itself, or with the first free number behind it. */
+export const freeName = (names: Names, name: string): string => {
+  const wanted = cleanName(name)
+  let free = wanted
+  for (let i = 2; isTaken(names, free); i += 1) free = `${wanted.slice(0, MAX_NAME - 3).trimEnd()} ${i}`
+  return free
+}
+
+/** Why a dashboard cannot have what was typed as its name, where `names` are those of the others. */
+export const nameProblem = (names: Names, typed: string): string | undefined => {
+  const name = cleanName(typed)
+  if (name === '') return 'Give it a name'
+  return isTaken(names, name) ? 'Another dashboard has this name' : undefined
+}
+
 const wordsOf = (name: string): string =>
   name
     .normalize('NFKD')
@@ -55,11 +81,10 @@ const wordsOf = (name: string): string =>
     .slice(0, 40)
     .replaceAll(/^-|-$/g, '')
 
-/** A free id for a dashboard of this name. */
-export const boardIdFor = (boards: Boards, name: string): string => {
+/** An id for a dashboard, made of the words of its name, for its address. It stays when the name changes, so that a link still finds it. */
+export const boardIdFor = (taken: readonly string[], name: string): string => {
   const words = wordsOf(name) || 'board'
-  const taken = (id: string): boolean => id === STANDARD || boardNamed(boards, id) !== undefined
   let id = words
-  for (let i = 2; taken(id); i += 1) id = `${words}-${i}`
+  for (let i = 2; id === STANDARD || taken.includes(id); i += 1) id = `${words}-${i}`
   return id
 }

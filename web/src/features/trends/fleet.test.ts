@@ -93,7 +93,7 @@ describe('moved', () => {
   })
   it('calls less than two percent steady, and slower bad', () => {
     expect(moved({ ...g, deltaPct: 1.9, deltaS: 3 })).toMatchObject({ text: 'steady', tone: 'neutral' })
-    expect(moved({ ...g, deltaPct: 20, deltaS: 60 })).toMatchObject({ tone: 'danger', dir: 'up' })
+    expect(moved({ ...g, deltaPct: 20, deltaS: 60 })).toMatchObject({ tone: 'warn', dir: 'up' })
     expect(moved({ ...g, deltaPct: -20, deltaS: -60 })).toMatchObject({ tone: 'ok', dir: 'down' })
   })
 })

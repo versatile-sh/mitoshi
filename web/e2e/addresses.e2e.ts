@@ -3,6 +3,7 @@ import { at, open, placeOf, settle } from './open'
 import { REPO, RUN } from './pages'
 
 const JOBS = `/run/${RUN}?tab=jobs`
+const SHOP = 'versatile-sh/web-shop'
 
 test.beforeEach(({}, info) => {
   test.skip(info.project.name !== '1280x720', 'one desktop size is enough for a behaviour check')
@@ -16,11 +17,19 @@ test.describe('an address from before the paths', () => {
   for (const [before, now, name] of [
     ['/?demo#/repos', '/repos?demo', 'Repositories'],
     ['/?demo&range=7d#/runs?status=failed', '/runs?status=failed&demo&range=7d', 'Runs'],
+    [`/?demo#/queue?repo=${SHOP}&label=linux`, `/queue?label=linux&demo&var-repo=${SHOP}`, 'Performance'],
+    [`/trends?demo&repo=${SHOP}&workflow=ci`, `/trends?demo&var-repo=${SHOP}&var-workflow=ci`, 'Performance'],
+    [`/tests/flaky/${SHOP}?demo`, `/tests/flaky?demo&var-repo=${SHOP}`, 'Tests'],
+    [
+      `/?demo#/e2e/${REPO}?tab=errors&error=bb8253d5d158fe64`,
+      `/tests?tab=errors&open=${REPO}/bb8253d5d158fe64&demo&var-repo=${REPO}`,
+      'Tests',
+    ],
     [`/?demo#${JOBS}`, `${JOBS}&demo`, 'Playwright and Jest'],
     [`/?demo#/r/${REPO}/workflows`, `/r/${REPO}/workflows?demo`, 'vtc'],
     ['/?demo&q=timeout#/logs', '/logs?q=timeout&demo', 'Logs'],
     ['/?demo#/admin/audit', '/settings/audit?demo', 'Settings'],
-    ['/?demo&viewPanel=cost-days#/cost', '/cost?viewPanel=cost-days&demo', 'Performance'],
+    ['/?demo&viewPanel=cost-time#/cost', '/cost?viewPanel=cost-time&demo', 'Performance'],
   ] as const)
     test(`opens its page and is written the way it is now: ${before}`, async ({ page }) => {
       await page.goto(before)

@@ -1,6 +1,5 @@
 repo,workflow,rule,tool,title,severity,wcag,runs,checked_runs,problems_now,views_now,last_run_id,last_run_attempt,help_url
-versatile-sh/vtc,ci,label-content-name-mismatch,axe,Elements must have their visible text as part of their accessible name,serious,2.5.3,7,7,24,31,50322554217,1,https://dequeuniversity.com/rules/axe/4.14/label-content-name-mismatch
+versatile-sh/vtc,ci,label-content-name-mismatch,axe,Elements must have their visible text as part of their accessible name,serious,2.5.3,8,8,24,27,50322349809,1,https://dequeuniversity.com/rules/axe/4.14/label-content-name-mismatch
 acme/web-console,e2e,label-content-name-mismatch,axe,Elements must have their visible text as part of their accessible name,serious,2.5.3,7,7,8,5,50311210001,1,https://dequeuniversity.com/rules/axe/4.14/label-content-name-mismatch
 acme/web-console,e2e,landmark-unique,axe,Landmarks should have a unique role or role/label/title (i.e. accessible name) combination,moderate,,4,7,2,2,50311210001,1,https://dequeuniversity.com/rules/axe/4.14/landmark-unique
-versatile-sh/vtc,ci,landmark-unique,axe,Landmarks should have a unique role or role/label/title (i.e. accessible name) combination,moderate,,4,7,1,1,50322554217,1,https://dequeuniversity.com/rules/axe/4.14/landmark-unique
-versatile-sh/vtc,ci,region,axe,All page content should be contained by landmarks,moderate,,3,7,1,1,50322554217,1,https://dequeuniversity.com/rules/axe/4.14/region
+versatile-sh/vtc,ci,landmark-unique,axe,Landmarks should have a unique role or role/label/title (i.e. accessible name) combination,moderate,,4,8,1,1,50322349809,1,https://dequeuniversity.com/rules/axe/4.14/landmark-unique

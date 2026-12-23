@@ -54,6 +54,15 @@ func TestTheReplayGivesTheWaitThatWasMeasured(t *testing.T) {
 	}
 }
 
+func TestOneLateJobIsNoSignOfALimit(t *testing.T) {
+	t.Parallel()
+	late := Entry{Repo: "o/r", Job: job(99, []string{"ubuntu-latest"}, "", 100, at(290), at(500))}
+	c := Capacity(append(burst(4, 10, 3600, 300, 4), late), Inventory{}, false)
+	if len(c) != 1 || c[0].Jobs != 41 || c[0].MeasuredS != 5 || c[0].Now != nil || c[0].ReplayP95S != nil {
+		t.Errorf("capacity = %+v", c)
+	}
+}
+
 func TestSelfHostedRunnersAreCountedNotGuessed(t *testing.T) {
 	t.Parallel()
 	entries := burst(12, 2, 3600, 300, 4)

@@ -24,11 +24,13 @@ const doc = (over: Record<string, unknown> = {}): OrgsDoc => {
   return read
 }
 
+const saver = { saving: false, saved: false, error: undefined, save: () => {}, reload: () => {} }
+
 const html = (d: OrgsDoc): string =>
   renderToStaticMarkup(
     <Provider store={createStore()}>
       <ConfigProvider value={{ mode: 'local', repos: [] }}>
-        <OrgsBody doc={d} saver={{ saving: false, saved: false, error: undefined, save: () => {} }} />
+        <OrgsBody doc={d} saver={saver} />
       </ConfigProvider>
     </Provider>,
   )

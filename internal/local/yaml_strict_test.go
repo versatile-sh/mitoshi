@@ -1,6 +1,7 @@
 package local
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -8,13 +9,13 @@ import (
 func TestParseYAMLRejectsWhatItCannotRead(t *testing.T) {
 	t.Parallel()
 	cases := []struct{ name, src, want string }{
-		{"tab indent", "jobs:\n\tb:\n", "tab indentation"},
-		{"leftover lines", "jobs:\n  b:\n    steps: []\n bad: 1\n", "unexpected content"},
-		{"duplicate key", "a: 1\na: 2\n", "duplicate key"},
-		{"flow mapping", "env: {A: b}\n", "flow mappings"},
-		{"multi-line flow sequence", "xs: [a,\n  b]\n", "multi-line flow sequences"},
-		{"alias", "a: *base\n", "anchors and aliases"},
-		{"flow mapping in sequence", "xs:\n  - {A: b}\n", "flow mappings"},
+		{"tab indent", "jobs:\n\tb:\n", ":2: a tab cannot indent"},
+		{"leftover lines", "jobs:\n  b:\n    steps: []\n bad: 1\n", ":4: unexpected content"},
+		{"duplicate key", "a: 1\na: 2\n", ":2: duplicate key"},
+		{"no key", "a: 1\nb\n", ":2: expected key: value"},
+		{"alias", "a: 1\nb: *base\n", ":2: anchors and aliases"},
+		{"bracket without its end", "a: 1\nenv: { A: b,\n  C: d\n", ":2: this bracket is not closed"},
+		{"wrong word in a bracket", "a: 1\nenv: {\n  # why\n\n  A: b,\n  C\n}\n", `:6: key "C" has no value`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -23,6 +24,38 @@ func TestParseYAMLRejectsWhatItCannotRead(t *testing.T) {
 				t.Fatalf("err = %v, want %q", err, c.want)
 			}
 		})
+	}
+}
+
+func TestParseYAMLReadsBrackets(t *testing.T) {
+	t.Parallel()
+	doc, err := parseYAML(`on: { push: { branches: [main, "release/**"] }, pull_request: {} }
+env: { A: b, PORT: 8080 } # both
+include:
+  - { os: linux, go: "1.27" }
+  - {
+      os: mac, # the slow one
+
+      go: "1.26",
+    }
+  - [x, y]
+plain: echo { not: read }
+steps: [
+  one,
+  two]
+last: z
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]any{
+		"on":      map[string]any{"push": map[string]any{"branches": []any{"main", "release/**"}}, "pull_request": map[string]any{}},
+		"env":     map[string]any{"A": "b", "PORT": "8080"},
+		"include": []any{map[string]any{"os": "linux", "go": "1.27"}, map[string]any{"os": "mac", "go": "1.26"}, []any{"x", "y"}},
+		"plain":   "echo { not: read }", "steps": []any{"one", "two"}, "last": "z",
+	}
+	if !reflect.DeepEqual(doc, want) {
+		t.Errorf("got  %#v\nwant %#v", doc, want)
 	}
 }
 

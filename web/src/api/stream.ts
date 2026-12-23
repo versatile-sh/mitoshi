@@ -9,6 +9,11 @@ export type StreamHandlers = {
   onReconnect: () => void
 }
 
+const opened = new Set<EventSource>()
+
+/** Whether the server can tell this page what changed: one of its streams is open. */
+export const isTold = (): boolean => opened.size > 0
+
 /** Opens a live stream of the server and returns what closes it; without an address there is none, as in the demo. */
 export const openStream = (
   url: string | null,
@@ -22,11 +27,13 @@ export const openStream = (
   onState?.('connecting')
   let dropped = false
   const open = () => {
+    opened.add(es)
     onState?.('live')
     if (dropped) onReconnect()
     dropped = false
   }
   const fail = () => {
+    opened.delete(es)
     dropped = true
     onState?.(es.readyState === EventSource.CLOSED ? 'static' : 'retrying')
   }
@@ -45,6 +52,7 @@ export const openStream = (
     es.removeEventListener('open', open)
     es.removeEventListener('error', fail)
     es.removeEventListener('message', message)
+    opened.delete(es)
     es.close()
   }
 }

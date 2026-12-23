@@ -58,13 +58,8 @@ func (s *Handlers) preferenceOwner(w http.ResponseWriter, r *http.Request) (pref
 	if s.opt.Auth == nil {
 		return preferenceOwner{store: st, key: LocalUserKey, actor: LocalUserKey}, true
 	}
-	sess, ok := s.sessions.LiveSession(r)
-	switch {
-	case !ok:
-		httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
-		return preferenceOwner{}, false
-	case !sess.Admitted():
-		httpx.WriteProblemCode(w, r, http.StatusForbidden, model.CodeNotLinked, guard.MsgLinkRequired)
+	sess, ok := s.admitted(w, r)
+	if !ok {
 		return preferenceOwner{}, false
 	}
 	return preferenceOwner{
@@ -72,6 +67,19 @@ func (s *Handlers) preferenceOwner(w http.ResponseWriter, r *http.Request) (pref
 		key:   sess.Person(),
 		actor: auth.ActorOf(s.G.UserOf(sess)),
 	}, true
+}
+
+func (s *Handlers) admitted(w http.ResponseWriter, r *http.Request) (*auth.Session, bool) {
+	sess, ok := s.sessions.LiveSession(r)
+	switch {
+	case !ok:
+		httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
+		return nil, false
+	case !sess.Admitted():
+		httpx.WriteProblemCode(w, r, http.StatusForbidden, model.CodeNotLinked, guard.MsgLinkRequired)
+		return nil, false
+	}
+	return sess, true
 }
 
 func decodePreferences(raw []byte) model.Preferences {
@@ -137,7 +145,8 @@ func (s *Handlers) handlePreferencesPut(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteValidation(w, r, "the preferences are not valid", errs)
 		return
 	}
-	ctx := context.WithoutCancel(r.Context())
+	ctx, done := httpx.Finish(r.Context())
+	defer done()
 	prev, found, err := s.loadPreferences(ctx, o)
 	if err != nil {
 		s.log.Warn("preferences read failed", "err", err.Error())

@@ -157,14 +157,14 @@ const crowd = (many: number) => (page: Page) =>
     })),
   }))
 
-/** Answers with one more run, and the running one finished, from the second time on. */
+/** Answers with a run that goes on, and from the second time on with that run finished and one more. */
 const newRun = async (page: Page) => {
   let asked = 0
-  await demoAnswer<Record<string, unknown>[]>(page, 'runs.json', (runs) => {
+  await demoAnswer<Record<string, unknown>[]>(page, 'runs.json', ([newest, ...older]) => {
     asked += 1
-    const [first, ...older] = runs
-    const done = { ...first, status: 'completed', conclusion: 'success' }
-    return asked === 1 ? runs : [{ ...done, id: 1, number: 1200, conclusion: 'failure' }, done, ...older]
+    if (asked === 1) return [{ ...newest, status: 'in_progress', conclusion: undefined }, ...older]
+    const done = { ...newest, status: 'completed', conclusion: 'success' }
+    return [{ ...done, id: 1, number: 1200, conclusion: 'failure' }, done, ...older]
   })
 }
 

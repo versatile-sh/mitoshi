@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -65,6 +66,7 @@ type state struct {
 	view      model.RunView
 	loaded    bool
 	polled    map[string]bool
+	unread    map[string]string
 	pane      pane
 	job       int
 	finding   int
@@ -79,7 +81,7 @@ type state struct {
 }
 
 func newState(th theme, repos []string) state {
-	return state{th: th, repos: repos, runs: map[string][]model.RunSummary{}, prs: map[string][]model.PRSummary{}, polled: map[string]bool{}}
+	return state{th: th, repos: repos, runs: map[string][]model.RunSummary{}, prs: map[string][]model.PRSummary{}, polled: map[string]bool{}, unread: map[string]string{}}
 }
 
 func (s *state) matches(r model.RunSummary) bool {
@@ -101,7 +103,7 @@ func (s *state) matches(r model.RunSummary) bool {
 		return true
 	}
 	q := strings.ToLower(s.query)
-	hay := strings.ToLower(strings.Join([]string{r.Workflow, r.Title, r.Branch, r.Actor, r.Repo, r.Event}, "\x00"))
+	hay := strings.ToLower(strings.Join([]string{model.WorkflowOf(r.Workflow), model.TitleOf(r.Title), r.Branch, r.Actor, r.Repo, r.Event}, "\x00"))
 	return strings.Contains(hay, q)
 }
 
@@ -168,7 +170,17 @@ const maxQuery = 80
 func (s *state) setRuns(repo string, rows []model.RunSummary) {
 	s.runs[repo] = rows
 	s.polled[repo] = true
+	delete(s.unread, repo)
 	s.clamp()
+}
+
+func (s *state) problem() string {
+	for _, repo := range s.repos {
+		if why := s.unread[repo]; why != "" {
+			return repo + ": " + why
+		}
+	}
+	return ""
 }
 
 func (s *state) openRun(ref model.RunRef) {
@@ -185,9 +197,40 @@ func (s *state) setView(v model.RunView) {
 	if s.screen != screenRun || v.Run.ID != s.ref.ID || v.Run.Repo != s.ref.Repo {
 		return
 	}
+	first := !s.loaded
 	s.view = v
 	s.loaded = true
+	if first && len(s.failures()) > 0 {
+		s.pane = paneDiagnosis
+		s.followFailure()
+	}
 	s.clamp()
+}
+
+func (s *state) followFailure() {
+	fs := s.failures()
+	if s.failure < 0 || s.failure >= len(fs) {
+		return
+	}
+	for i, j := range s.view.Jobs {
+		if j.ID == fs[s.failure].JobID {
+			s.job = i
+		}
+	}
+}
+
+func (s *state) why() {
+	if s.job >= len(s.view.Jobs) {
+		return
+	}
+	id := s.view.Jobs[s.job].ID
+	for i, f := range s.failures() {
+		if f.JobID == id || slices.Contains(f.JobIDs, id) {
+			s.failure, s.pane = i, paneDiagnosis
+			return
+		}
+	}
+	s.note = "this job has no failure to explain"
 }
 
 func (s *state) handleKey(k string) action {
@@ -283,6 +326,10 @@ func (s *state) keyRun(k string) action {
 		s.move(1)
 	case "k", "up":
 		s.move(-1)
+	case "enter":
+		if s.pane == paneJobs {
+			s.why()
+		}
 	case "c":
 		return action{kind: actCopy}
 	}
@@ -318,6 +365,8 @@ func (s *state) move(d int) {
 		s.finding += d
 	case paneDiagnosis:
 		s.failure += d
+		s.clamp()
+		s.followFailure()
 	}
 	s.clamp()
 }

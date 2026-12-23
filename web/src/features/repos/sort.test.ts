@@ -20,6 +20,13 @@ const card = (repo: string, over: Partial<RepoCardData> = {}): RepoCardData => (
   ...over,
 })
 
+const ran = (finished: number, failed: number): RepoHistory => ({
+  finished: [finished],
+  failed: [failed],
+  p50_s: [60],
+  main: { workflow: 'ci', runs: finished, p50_s: 60 },
+})
+
 const history = (main: { p50_s: number; before_s?: number; after_s?: number }): RepoHistory => ({
   finished: [2],
   failed: [0],
@@ -30,8 +37,8 @@ const history = (main: { p50_s: number; before_s?: number; after_s?: number }): 
 const names = (rs: RepoCardData[]) => rs.map((r) => r.repo)
 
 const repos = [
-  card('o/Beta', { last_run: runAt('2026-01-02T00:00:00Z'), open_prs: 3, success_rate_7d: 0.5, runs: 9 }),
-  card('o/alpha', { last_run: runAt('2026-01-03T00:00:00Z'), open_prs: 1, success_rate_7d: 0.9, runs: 2 }),
+  card('o/Beta', { last_run: runAt('2026-01-02T00:00:00Z'), open_prs: 3, history: ran(9, 4), runs: 9 }),
+  card('o/alpha', { last_run: runAt('2026-01-03T00:00:00Z'), open_prs: 1, history: ran(2, 0), runs: 20 }),
   card('o/zed'),
   card('o/Gamma', { last_run: runAt('2026-01-01T00:00:00Z'), open_prs: 7, p50_duration_s: 30, runs: 5 }),
 ]

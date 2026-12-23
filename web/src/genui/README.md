@@ -22,17 +22,17 @@ A registry that turns the typed result of a tool (a tool of the MCP registry) in
 
 | Kind           | Payload                                                                     | Renders                                                        | Tool                  |
 | -------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------- | --------------------- |
-| `insight`      | `{ groups: FindingGroup[]; analysed?: number }`                             | `FindingsTable` and `SavingsPanel`                             | MCP `get_insights`    |
+| `insight`      | `{ groups: FindingGroup[]; analysed?: number }`                             | the 8 that cost most, each a link to its page                  | MCP `get_insights`    |
 | `finding`      | `{ findings: Finding[] }`                                                   | a list of findings with severity, action and savings           | MCP `get_findings`    |
 | `diagnosis`    | `{ run: { repo; id; attempt }; failures: Failure[] }`                       | `FailureCard` per failure                                      | MCP `get_diagnosis`   |
 | `run_summary`  | `{ runs: RunSummary[] }`                                                    | `RunsTable`                                                    | MCP `list_runs`       |
-| `trend_series` | `{ label; values: number[]; mark?; tone? }`                                 | `Trendline` with a caption                                     | MCP `get_trend`       |
+| `trend_series` | `{ label; values: number[]; mark?; tone? }`                                 | `Trendline` with its first, last and highest figure            | MCP `get_trend`       |
 | `analysis`     | `{ run; wall_s; findings; critical_path?; ... }`                            | key facts of a run and its findings                            | MCP `analyze_run`     |
-| `compare`      | `{ a: { run; wall_s }; b: { run; wall_s }; jobs; steps }`                   | the two runs and the biggest movers per job and step           | MCP `compare_runs`    |
+| `compare`      | `{ a: { run; wall_s }; b: { run; wall_s }; jobs; steps }`                   | one sentence, then the biggest movers per job and step         | MCP `compare_runs`    |
 | `fix_prompt`   | `{ run; prompt; notice? }`                                                  | the prompt in a copyable code block                            | MCP `get_fix_prompt`  |
 | `log_hits`     | `{ lines; total; returned? }`                                               | up to 20 matching log lines with their job and step            | MCP `search_logs`     |
 | `pr_checks`    | `{ pr; checks; checks_total; truncated? }`                                  | the pull request head and its check rollup                     | MCP `get_pr`          |
-| `e2e_runs`     | `{ runs; total; pass_rate; flaky_rate; p50_ms }`                            | the rates and the runs with browser tests                      | MCP `list_e2e_runs`   |
+| `e2e_runs`     | `{ runs; total; pass_rate; flaky_rate; p50_ms }`                            | the rates and the runs with test results                       | MCP `list_e2e_runs`   |
 | `e2e_run`      | `{ repo; run_id; run_attempt; runs: [{ totals; shards; tests; matched }] }` | the counts, a missing shard and the tests to look at, per tool | MCP `get_e2e_run`     |
 | `e2e_test`     | `{ test; attempts; attempts_total }`                                        | each attempt with its error, steps and kept media              | MCP `get_e2e_test`    |
 | `e2e_history`  | `{ repo; test; results; first_failing; projects }`                          | the first failing commit, the past results and the projects    | MCP `get_e2e_history` |
@@ -49,7 +49,7 @@ MCP tool payloads put text that comes from CI under an `untrusted` key, next to 
 ## Add a kind
 
 1. Write the guard and the payload type in `guards.ts`.
-2. Write the view in `views.tsx`, from existing components. The views of the browser test tools live in `e2eViews.tsx`, a chunk of its own, because they bring the components and the styles of that page. `E2ELiveView.tsx` draws the `live` part of `e2e_run`: what each machine of a suite sent while its run went.
+2. Write the view in `views.tsx`, from existing components. The views of the test tools live in `e2eViews.tsx`, a chunk of its own, because they bring the components and the styles of that page. `E2ELiveView.tsx` draws the `live` part of `e2e_run`: what each machine of a suite sent while its run went.
 3. Register it in `registry.ts` with `kind(guard, View)`. Add its tool name to `toolKinds` if a tool returns it.
 4. Add guard and `resolveResult` cases to `registry.test.ts`.
 

@@ -17,7 +17,11 @@ const run = (actions: ChatAction[], from: Chat = emptyChat()): Chat => actions.r
 
 const ev = (event: ChatEvent): ChatAction => ({ type: 'event', event })
 
-const ask: ChatAction = { type: 'send', text: 'why slow?', context: { repo: 'o/r', run_id: 5, attempt: 1 } }
+const ask = {
+  type: 'send',
+  text: 'why slow?',
+  context: { repo: 'o/r', run_id: 5, attempt: 1 },
+} satisfies ChatAction
 
 const answer = (chat: Chat): AssistantMessage => {
   const last = chat.messages.at(-1)
@@ -110,10 +114,11 @@ describe('reduceChat', () => {
     expect(run([{ type: 'send', text: 'again', context: null }], busy)).toEqual(busy)
   })
 
-  it('keeps the context of the first message once a conversation exists', () => {
-    const first = run(streamed)
-    const second = run([{ type: 'send', text: 'and?', context: { repo: 'x/y' } }], first)
+  it('keeps the context of the first message, and its words, once a conversation exists', () => {
+    const first = run([{ ...ask, about: 'the run “Fix the cache key” of o/r' }, ...streamed.slice(1)])
+    const second = run([{ type: 'send', text: 'and?', context: { repo: 'x/y' }, about: 'x/y' }], first)
     expect(second.context).toEqual({ repo: 'o/r', run_id: 5, attempt: 1 })
+    expect(second.about).toBe('the run “Fix the cache key” of o/r')
   })
 
   it('retries a failed answer by replacing it, not by adding a message', () => {

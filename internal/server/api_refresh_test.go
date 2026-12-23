@@ -4,12 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
+	"slices"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/answers"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 )
 
@@ -49,10 +52,16 @@ func TestRefreshEndpointSyncsOnlyTheAskedRepositories(t *testing.T) {
 
 func TestRefreshWithoutARepositoryRunsDiscoveryOnce(t *testing.T) {
 	t.Parallel()
-	kicks := 0
-	s := New(Deps{Hub: &refreshHub{fakeHub: newFakeHub()}, UI: testUI, Rediscover: func() { kicks++ }}, Options{Repos: []string{"o/a"}})
-	if rec := do(s.Handler(), http.MethodPost, "/api/refresh", nil); rec.Code != http.StatusOK || kicks != 1 {
-		t.Fatalf("status = %d kicks = %d", rec.Code, kicks)
+	var kicks []bool
+	s := New(Deps{Hub: &refreshHub{fakeHub: newFakeHub()}, UI: testUI, Rediscover: func(_ context.Context, pressed bool) { kicks = append(kicks, pressed) }}, Options{Repos: []string{"o/a"}})
+	if rec := do(s.Handler(), http.MethodPost, "/api/refresh", nil); rec.Code != http.StatusOK || !slices.Equal(kicks, []bool{false}) {
+		t.Fatalf("status = %d kicks = %v", rec.Code, kicks)
+	}
+	pressed := httptest.NewRequest(http.MethodPost, "/api/refresh", nil)
+	pressed.Header.Set(answers.Header, answers.Fresh)
+	s.Handler().ServeHTTP(httptest.NewRecorder(), pressed)
+	if !slices.Equal(kicks, []bool{false, true}) {
+		t.Fatalf("a person pressed refresh, and the list was asked for with %v", kicks)
 	}
 }
 

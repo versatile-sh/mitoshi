@@ -1,6 +1,6 @@
 # Replays
 
-A replay is one attempt of a browser test, step by step: the page before and after each step, pictures of the screen, the console, the network and the source, on one time line. This page describes the model `mitoshi.replay/1`, the files it is read from, and the script that writes such a file for any browser suite. How to use a replay is in the [guide](guide/27-end-to-end-tests.md#replay-a-test).
+A replay is one attempt of a browser test, step by step: the page before and after each step, pictures of the screen, the console, the network and the source, on one time line. This page describes the model `mitoshi.replay/1`, the files it is read from, and the script that writes such a file for any browser suite. How to use a replay is in [Test results](guide/27-end-to-end-tests.md#replay-a-test).
 
 ## What is read
 
@@ -132,7 +132,7 @@ One JSON object per line. The first line has the format; the others can come in 
 | `resource` | A style sheet or picture of the pages: `url` with `text`, or with `data` in base64 |
 | `picture` | A picture of the screen, `data` in base64, `width`, `height` |
 | `source` | A source file: `file`, `text` |
-| `console`, `request`, `error` | As in the model; `error` has the `text` of an error of the test |
+| `console`, `request`, `error` | As in the model; `error` has the `text` of an error of the test. The icon that a browser loads for its tab is not a request of the page and is left out |
 | `cut` | A `part` that the recorder left out for its size |
 | `done` | The end of the recording. Without it the last steps count as lost |
 

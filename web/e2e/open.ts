@@ -50,12 +50,15 @@ export const at = (place: string, query = ''): string => {
 export const placeOf = async (page: Page) =>
   placeIn(await page.evaluate(() => `${location.pathname}${location.search}`))
 
-/** Goes to another page of the demo the way a link does, without loading the app again. */
-export const goTo = (page: Page, place: string) =>
-  page.evaluate((to) => {
-    history.pushState(null, '', to)
-    dispatchEvent(new PopStateEvent('popstate'))
-  }, at(place))
+/** Goes to another page of the demo the way a link does, without loading the app again; `query` is as in `at`. */
+export const goTo = (page: Page, place: string, query?: string) =>
+  page.evaluate(
+    (to) => {
+      history.pushState(null, '', to)
+      dispatchEvent(new PopStateEvent('popstate'))
+    },
+    at(place, query),
+  )
 
 /** Opens an address of the demo and waits for it to settle. */
 export const open = async (page: Page, place: string, query?: string) => {

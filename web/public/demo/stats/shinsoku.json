@@ -1,0 +1,12 @@
+{
+ "jobs": [
+  {"repo":"versatile-sh/shinsoku","workflow":"ci","job":"bench","runs":25,"failed":1,"cancelled":0,"p50_s":244,"p95_s":281,"queue_p50_s":3,"billed_min":0},
+  {"repo":"versatile-sh/shinsoku","workflow":"ci","job":"test","runs":25,"failed":0,"cancelled":0,"p50_s":108,"p95_s":119,"queue_p50_s":5,"billed_min":51},
+  {"repo":"versatile-sh/shinsoku","workflow":"ci","job":"check","runs":25,"failed":0,"cancelled":0,"p50_s":44,"p95_s":46,"queue_p50_s":5,"billed_min":25}
+ ],
+ "runners": [
+  {"runner":"self-hosted","os":"linux","jobs":25,"runner_s":6087,"billed_min":0,"cost_usd":0,"queue_p50_s":3},
+  {"runner":"linux","os":"linux","jobs":50,"runner_s":3846,"billed_min":76,"cost_usd":0.456,"queue_p50_s":5}
+ ],
+ "coverage": {"runs_considered":25,"runs_analysed":25,"runs_failed":0,"truncated":false}
+}

@@ -1,7 +1,8 @@
 import { api } from '../../api/api'
 import { readSettings, type SettingsDoc, type SettingsPatch } from './model'
 
-const settingsApi = api.injectEndpoints({
+/** What `/api/settings` and `/api/config` say about this server, and what changes them. */
+export const settingsApi = api.injectEndpoints({
   endpoints: (b) => ({
     rawConfig: b.query<unknown, void>({
       query: () => ({ path: 'config' }),

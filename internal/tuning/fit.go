@@ -41,7 +41,7 @@ func observe(run model.Run) (seenRun, bool) {
 	var jobs []model.Job
 	var zero time.Time
 	for _, j := range run.Jobs {
-		if j.Conclusion == model.ConclusionSkipped {
+		if j.Conclusion == model.ConclusionSkipped || j.Conclusion == model.ConclusionCancelled && j.StartedAt == nil {
 			continue
 		}
 		if j.StartedAt == nil || j.CompletedAt == nil || j.CompletedAt.Before(*j.StartedAt) {

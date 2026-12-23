@@ -1,22 +1,22 @@
-2026-12-18T10:23:05.3333333Z Current runner version: '2.335.1'
-2026-12-18T10:23:05.6666666Z Runner Image Provisioner
-2026-12-18T10:23:06.0000000Z Prepare all required actions
-2026-12-18T10:23:06.3333333Z Getting action download info
-2026-12-18T10:23:06.6666666Z Complete job name: ci
-2026-12-18T10:23:07.0000000Z ##[group]Run actions/checkout@v5
-2026-12-18T10:23:07.0000000Z ##[endgroup]
-2026-12-18T10:23:08.0000000Z Syncing repository: versatile-sh/vxc
-2026-12-18T10:23:09.0000000Z Fetching the repository
-2026-12-18T10:23:10.0000000Z HEAD is now at 44ced6a New rule for unused parameters
-2026-12-18T10:23:11.0000000Z ##[group]Run actions/setup-go@v6
-2026-12-18T10:23:11.0000000Z ##[endgroup]
-2026-12-18T10:23:14.0000000Z Setup go version spec 1.27.5
-2026-12-18T10:23:17.0000000Z Found in cache @ /opt/hostedtoolcache/go/1.27.5/x64
-2026-12-18T10:23:20.0000000Z Cache restored successfully
-2026-12-18T10:23:23.0000000Z ##[group]Run go test ./...
-2026-12-18T10:23:23.0000000Z ##[endgroup]
-2026-12-18T10:23:51.8000000Z ok  	github.com/versatile-sh/vxc/internal/config	0.244s
-2026-12-18T10:24:20.6000000Z ok  	github.com/versatile-sh/vxc/internal/store	2.800s
-2026-12-18T10:24:49.4000000Z ok  	github.com/versatile-sh/vxc/internal/server	7.000s
-2026-12-18T10:25:18.2000000Z ok  	github.com/versatile-sh/vxc/cmd/vxc	0.412s
-2026-12-18T10:25:47.0000000Z Post job cleanup.
+2026-12-18T10:23:33.3333333Z Current runner version: '2.335.1'
+2026-12-18T10:23:33.6666666Z Runner Image Provisioner
+2026-12-18T10:23:34.0000000Z Prepare all required actions
+2026-12-18T10:23:34.3333333Z Getting action download info
+2026-12-18T10:23:34.6666666Z Complete job name: ci
+2026-12-18T10:23:35.0000000Z ##[group]Run actions/checkout@v5
+2026-12-18T10:23:35.0000000Z ##[endgroup]
+2026-12-18T10:23:36.0000000Z Syncing repository: versatile-sh/vxc
+2026-12-18T10:23:37.0000000Z Fetching the repository
+2026-12-18T10:23:38.0000000Z HEAD is now at 44ced6a New rule for unused parameters
+2026-12-18T10:23:39.0000000Z ##[group]Run actions/setup-go@v6
+2026-12-18T10:23:39.0000000Z ##[endgroup]
+2026-12-18T10:23:42.0000000Z Setup go version spec 1.27.5
+2026-12-18T10:23:45.0000000Z Found in cache @ /opt/hostedtoolcache/go/1.27.5/x64
+2026-12-18T10:23:48.0000000Z Cache restored successfully
+2026-12-18T10:23:51.0000000Z ##[group]Run go test ./...
+2026-12-18T10:23:51.0000000Z ##[endgroup]
+2026-12-18T10:24:19.8000000Z ok  	github.com/versatile-sh/vxc/internal/config	0.244s
+2026-12-18T10:24:48.6000000Z ok  	github.com/versatile-sh/vxc/internal/store	2.800s
+2026-12-18T10:25:17.4000000Z ok  	github.com/versatile-sh/vxc/internal/server	7.000s
+2026-12-18T10:25:46.2000000Z ok  	github.com/versatile-sh/vxc/cmd/vxc	0.412s
+2026-12-18T10:26:15.0000000Z Post job cleanup.

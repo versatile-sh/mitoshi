@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from 'react'
-import { duration, pct, plural, usd } from '../../lib/format'
+import { count, duration, pct, plural, usd } from '../../lib/format'
+import { failedOf, ratesOf } from '../../lib/rates'
 import type { JobStat, RunnerStat, StatsCoverage } from '../../model/types'
 import { Badge, Cell, ErrorState, Meter, Note, Skeleton, Table, Th, Tip, useFirstLoad } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
@@ -18,9 +19,19 @@ export const coverageText = ({
   truncated,
   pending = 0,
 }: StatsCoverage): string => {
-  if (pending > 0) return `from ${read} of ${all} runs, still reading`
-  if (read < all) return `from ${read} of ${all} runs`
+  const some = `from ${count(read)} of ${plural(all, 'run')}`
+  if (pending > 0) return `${some}, still reading`
+  if (read < all) return some
   return truncated ? `from the newest ${plural(all, 'run')}` : ''
+}
+
+const Failed = ({ job }: { job: JobStat }) => {
+  const rates = ratesOf(job.runs - job.cancelled - job.failed, job.failed)
+  return rates.failed === 0 ? (
+    <span className="muted">0</span>
+  ) : (
+    <Tip tip={failedOf(rates)}>{pct(rates.failedPct)}</Tip>
+  )
 }
 
 const JobRows = ({ jobs }: { jobs: JobStat[] }) => {
@@ -34,17 +45,25 @@ const JobRows = ({ jobs }: { jobs: JobStat[] }) => {
           <Th num className="tr-w-count">
             Runs
           </Th>
-          <Th num className="tr-w-count" tip="Failed and timed-out runs of the job.">
+          <Th
+            num
+            className="tr-w-count"
+            tip="Of the times the job passed or failed. A cancelled job does not count."
+          >
             Failed
           </Th>
           <Th
             className="tr-w-time"
-            tip="The bar reaches the 95th percentile, on one scale for every row. The figures are the median and the 95th percentile."
+            tip="The first figure is the usual time: half of the runs took this long or less. The second is what the slowest 5% reach, and the bar shows it on one scale for every row."
           >
-            Duration, median and p95
+            Usual and slowest 5%
           </Th>
-          <Th num className="tr-w-count tr-opt" tip="Median time the job waited for a runner.">
-            Wait
+          <Th
+            num
+            className="tr-w-count tr-opt"
+            tip="How long the job usually waited for a runner: half of its runs waited this long or less."
+          >
+            Waited
           </Th>
           <Th
             num
@@ -66,18 +85,12 @@ const JobRows = ({ jobs }: { jobs: JobStat[] }) => {
             </td>
             <td className="col-num mono">{j.runs}</td>
             <td className="col-num mono">
-              {j.failed === 0 ? (
-                <span className="muted">0</span>
-              ) : (
-                <Tip tip={`${j.failed} of ${plural(j.runs, 'run')} failed`}>
-                  {pct((100 * j.failed) / Math.max(1, j.runs), 0)}
-                </Tip>
-              )}
+              <Failed job={j} />
             </td>
             <td>
               <span className="trends-bar is-pair">
                 <Meter
-                  label={`${j.job}, 95th percentile ${duration(j.p95_s)}`}
+                  label={`The slowest 5% of ${j.job} took ${duration(j.p95_s)} or more`}
                   value={(100 * j.p95_s) / top}
                   tone="neutral"
                 />
@@ -106,7 +119,7 @@ const RunnerRows = ({ runners }: { runners: RunnerStat[] }) => {
             Jobs
           </Th>
           <Th className="tr-w-time" tip="How long the jobs of this runner ran, added up.">
-            Run time
+            Machine time
           </Th>
           <Th
             num
@@ -122,8 +135,12 @@ const RunnerRows = ({ runners }: { runners: RunnerStat[] }) => {
           >
             Cost
           </Th>
-          <Th num className="tr-w-count tr-opt" tip="Median time a job waited for this runner.">
-            Wait
+          <Th
+            num
+            className="tr-w-count tr-opt"
+            tip="How long a job usually waited for this runner: half of the jobs waited this long or less."
+          >
+            Waited
           </Th>
         </tr>
       </thead>
@@ -162,7 +179,7 @@ type StatsPanelProps = {
   title: string
   info: string
   stats: ReturnType<typeof useStats>
-  count: string
+  listed: string
   rows: readonly unknown[]
   unfiltered: readonly string[]
   empty: ReactNode
@@ -174,7 +191,7 @@ const StatsPanel = ({
   title,
   info,
   stats,
-  count,
+  listed,
   rows,
   unfiltered,
   empty,
@@ -201,7 +218,7 @@ const StatsPanel = ({
       size="fill"
       title={title}
       info={info}
-      meta={report ? [count, coverageText(report.coverage)].filter(Boolean).join(' ') : undefined}
+      meta={report ? [listed, coverageText(report.coverage)].filter(Boolean).join(' ') : undefined}
       data={rows}
       stale={isError && report !== undefined}
     >
@@ -210,7 +227,7 @@ const StatsPanel = ({
   )
 }
 
-/** The jobs of a repository in the range, the slowest first by the 95th percentile of their duration. */
+/** The jobs of a repository in the range; the one whose slowest 5% took longest stands first. */
 export const Jobs = ({ repo }: { repo: string }) => {
   const stats = useStats(repo)
   const all = stats.report?.jobs
@@ -220,9 +237,9 @@ export const Jobs = ({ repo }: { repo: string }) => {
     <StatsPanel
       id="trends-jobs"
       title="Jobs"
-      info="The jobs of the completed runs of the range, the slowest first by the 95th percentile of their duration."
+      info="The jobs of the finished runs of the range. The job whose slowest 5% took longest stands first."
       stats={stats}
-      count={total > JOB_ROWS ? `the ${JOB_ROWS} slowest of ${total} jobs` : plural(total, 'job')}
+      listed={total > JOB_ROWS ? `the ${JOB_ROWS} slowest of ${plural(total, 'job')}` : plural(total, 'job')}
       rows={jobs}
       unfiltered={stats.unnarrowed}
       empty={
@@ -248,7 +265,7 @@ export const Runners = ({ repo }: { repo: string }) => {
       title="Runners"
       info="The runners the jobs of the range ran on, the busiest first."
       stats={stats}
-      count={plural(runners.length, 'runner')}
+      listed={plural(runners.length, 'runner')}
       rows={runners}
       unfiltered={stats.runnersByWorkflow ? ['workflow', ...stats.unnarrowed] : stats.unnarrowed}
       empty={

@@ -42,8 +42,30 @@ describe('sourcesOf', () => {
     ])
     expect(pick({ over: true, hasLive: false, more }).source).toBe('playwright')
     expect(pick({ more, focus: { tool: 'interface' } }).source).toBe('interface')
-    expect(pick({ over: true, hasLive: false, report: empty, more }).source).toBe('interface')
     expect(pick({ over: true, hasLive: false, focus: { tool: 'interface' } }).source).toBe('playwright')
+  })
+
+  describe('without a report, in a run that has other views', () => {
+    const more = [{ value: 'interface', label: 'Interface' }]
+    const over = { over: true, hasLive: false, more }
+
+    it('opens on what it has, and offers the report to say how one is uploaded', () => {
+      expect(pick({ ...over, report: empty })).toMatchObject({
+        source: 'interface',
+        sources: [{ value: 'report', label: 'Report' }, ...more],
+      })
+      expect(pick({ ...over, report: empty, focus: { tool: 'report' } }).source).toBe('report')
+    })
+
+    it('opens on the report when the server knows why it is missing', () => {
+      const note = { reason: 'other_names', artifact: '', framework: null, shard: 0, patterns: [] }
+      const coverage = [{ ...note, count: 1, names: ['results'] }]
+      expect(pick({ ...over, report: report({ runs: [], coverage }) }).source).toBe('report')
+    })
+
+    it('says nothing of a report that could not be read', () => {
+      expect(values({ ...over, report: undefined })).toEqual(['interface'])
+    })
   })
 
   describe('while the run goes', () => {

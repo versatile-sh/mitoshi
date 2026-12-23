@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
+import { count } from '../../lib/format'
 import { homeOf, shortUrl } from './urls'
 import { closedText, cutText, lackText, opensElsewhere } from './words'
 
@@ -12,7 +13,9 @@ describe('a part that a recording lacks', () => {
   })
 
   it('says how much is there when the rest was cut', () => {
-    expect(cutText('requests', 3000)).toBe('Only the first 3000 requests are here: the recording holds more.')
+    expect(cutText('requests', 3000)).toBe(
+      `Only the first ${count(3000)} requests are here: the recording holds more.`,
+    )
   })
 })
 

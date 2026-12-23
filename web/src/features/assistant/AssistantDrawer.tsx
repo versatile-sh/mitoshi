@@ -1,111 +1,128 @@
-import { useState } from 'react'
+import { useState, type MouseEvent } from 'react'
 import { useAppSelector } from '../../app/hooks'
+import { useOnlyRepo } from '../../app/pageFilters'
 import { useRoute } from '../../app/route'
-import { Button, Drawer, Icon } from '../../ui'
+import { Button, Drawer, DrawerHead, usesFinger } from '../../ui'
 import { useAllRepos } from '../workspace/org'
 import { newConversation, sendQuestion, useChat } from './chatStore'
 import { Composer } from './Composer'
 import { ContextBar } from './ContextBar'
-import { candidateKey, candidateOf, chipsOf, effectiveContext, startersOf, type ChipId } from './context'
+import {
+  candidateKey,
+  candidateOf,
+  chipsOf,
+  effectiveContext,
+  startersOf,
+  subjectOf,
+  type ChipId,
+} from './context'
 import { History } from './History'
+import { usePageNames } from './names'
 import { closeAssistant, showAssistantView, useAssistantPanel } from './panel'
 import { Thread } from './Thread'
 import './assistant.css'
 
 type Removal = { key: string; ids: ChipId[]; picked: string }
 
-const Panel = () => {
-  const { view } = useAssistantPanel()
+const Head = ({ history, started }: { history: boolean; started: boolean }) => (
+  <DrawerHead
+    title={history ? 'Past conversations' : 'Ask Mitoshi'}
+    closeLabel="Close the assistant"
+    onClose={closeAssistant}
+    actions={
+      <>
+        {started && !history ? (
+          <Button variant="ghost" icon="plus" aria-label="New conversation" onClick={newConversation}>
+            New
+          </Button>
+        ) : null}
+        <Button
+          variant="ghost"
+          icon={history ? 'arrow-left' : 'list'}
+          aria-label={history ? 'Back to the question' : 'Past conversations'}
+          onClick={() => showAssistantView(history ? 'chat' : 'history')}
+        >
+          {history ? 'Back' : 'Past conversations'}
+        </Button>
+      </>
+    }
+  />
+)
+
+const Conversation = ({ draft, onDraft }: { draft: string; onDraft: (text: string) => void }) => {
   const chat = useChat()
   const remembered = useAppSelector((s) => s.ui.repo)
   const repos = useAllRepos()
-  const route = useRoute()
-  const candidate = candidateOf(route, remembered)
+  const names = usePageNames()
+  const candidate = candidateOf(useRoute(), useOnlyRepo() ?? remembered)
   const key = candidateKey(candidate)
   const [stored, setStored] = useState<Removal>({ key, ids: [], picked: '' })
-  const [draft, setDraft] = useState('')
   const removal: Removal = stored.key === key ? stored : { key, ids: [], picked: '' }
   const started = chat.messages.length > 0
   const context = started ? chat.context : effectiveContext(candidate, removal.ids, removal.picked)
-  const repoRemoved = !started && removal.ids.includes('repo')
-  const ask = (text: string) => sendQuestion(text, context)
+  const about = started ? chat.about : subjectOf(context, names)
+  const ask = (text: string) => sendQuestion(text, context, about)
+  const without = (id: ChipId): ChipId[] => [...new Set([...removal.ids, id])]
+  return (
+    <>
+      <Thread chat={chat} starters={startersOf(context)} onAsk={ask} />
+      <div className="as-dock">
+        {started && about === '' ? null : (
+          <ContextBar
+            about={started ? about : ''}
+            chips={chipsOf(context, names)}
+            repos={repos}
+            canRestore={candidate.repo !== '' && removal.ids.length > 0}
+            onPick={(picked) => setStored({ key, ids: without('repo'), picked })}
+            onRemove={(id) =>
+              setStored({ key, ids: without(id), picked: id === 'repo' ? '' : removal.picked })
+            }
+            onRestore={() => setStored({ key, ids: [], picked: '' })}
+          />
+        )}
+        <Composer
+          chat={chat}
+          blocked={!started && context === null}
+          draft={draft}
+          onDraft={onDraft}
+          onAsk={ask}
+        />
+      </div>
+    </>
+  )
+}
+
+const leaveWithLink = (e: MouseEvent) => {
+  if (e.defaultPrevented && e.target instanceof Element && e.target.closest('a')) closeAssistant()
+}
+
+const Panel = () => {
+  const { view } = useAssistantPanel()
+  const started = useChat().messages.length > 0
+  const [draft, setDraft] = useState('')
   const history = view === 'history'
   return (
-    <div className="as">
-      <header className="as-head">
-        <h2 className="as-title">
-          <Icon name="spark" size={16} /> Ask Mitoshi
-        </h2>
-        <div className="as-head-actions">
-          <Button
-            variant="ghost"
-            icon="plus"
-            aria-label="New conversation"
-            disabled={!started}
-            onClick={() => {
-              newConversation()
-              showAssistantView('chat')
-            }}
-          />
-          <Button
-            variant="ghost"
-            icon="list"
-            aria-label="Past conversations"
-            aria-pressed={history}
-            className={history ? 'is-on' : ''}
-            onClick={() => showAssistantView(history ? 'chat' : 'history')}
-          />
-          <Button variant="ghost" icon="x" aria-label="Close the assistant" onClick={closeAssistant} />
-        </div>
-      </header>
-      <p className="as-disclosure">
-        <Icon name="info" size={14} />
-        <span>
-          Your questions and the CI data the assistant reads may be sent to the model provider your
-          organization chose. It only reads; it never changes anything.
-        </span>
-      </p>
-      {history ? (
-        <History />
-      ) : (
-        <>
-          <Thread chat={chat} starters={startersOf(context)} onAsk={ask} />
-          <div className="as-dock">
-            <ContextBar
-              chips={chipsOf(context)}
-              fixed={started}
-              canRestore={!started && removal.ids.length > 0}
-              onRestore={() => setStored({ key, ids: [], picked: '' })}
-              picker={
-                repoRemoved
-                  ? {
-                      repos,
-                      value: removal.picked,
-                      onPick: (picked) => setStored({ ...removal, picked }),
-                    }
-                  : null
-              }
-              onRemove={(id) =>
-                setStored({
-                  key,
-                  ids: [...removal.ids, id],
-                  picked: id === 'repo' ? '' : removal.picked,
-                })
-              }
-            />
-            <Composer chat={chat} context={context} draft={draft} onDraft={setDraft} />
-          </div>
-        </>
-      )}
+    <div className="drawer-frame as" onClick={leaveWithLink}>
+      <Head history={history} started={started} />
+      {history ? <History /> : <Conversation draft={draft} onDraft={setDraft} />}
     </div>
   )
 }
 
-/** The right-hand drawer of the assistant: conversation, context chips and question box, or the list of past conversations. */
+const questionBox = (): HTMLElement | null => (usesFinger() ? null : document.getElementById('as-question'))
+
+/** The right-hand drawer of the assistant: a conversation with what it is about and the question box, or the list of past ones. */
 export const AssistantDrawer = () => {
   const { open } = useAssistantPanel()
   return (
-    <Drawer open={open} onClose={closeAssistant} label="Ask Mitoshi" side="end" className="assistant-drawer">
+    <Drawer
+      open={open}
+      onClose={closeAssistant}
+      label="Ask Mitoshi"
+      side="end"
+      className="assistant-drawer"
+      initialFocus={questionBox}
+    >
       <Panel />
     </Drawer>
   )

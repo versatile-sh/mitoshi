@@ -13,4 +13,5 @@ type WebhookHealth struct {
 	SignatureMismatches uint64     `json:"signature_mismatches"`
 	LastMismatchAt      *time.Time `json:"last_mismatch_at"`
 	PollIntervalS       *float64   `json:"poll_interval_s"`
+	MissingEvents       []string   `json:"missing_events,omitempty"`
 }

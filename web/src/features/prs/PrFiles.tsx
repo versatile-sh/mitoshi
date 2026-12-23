@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type Ref } from 'react'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type Ref } from 'react'
+import { replacePlace } from '../../app/address'
+import { href } from '../../app/route'
+import { count, plural } from '../../lib/format'
 import { useHighlighter } from '../../lib/highlight'
 import { safeHref } from '../../lib/safeHref'
 import { Button, Cell, Drawer, ErrorState, LinkButton, Note, SearchField, Skeleton } from '../../ui'
@@ -6,16 +9,21 @@ import { GuidedEmpty } from '../onboarding/empty'
 import { filesOf, usePrFilesQuery } from './api'
 import { FileSection } from './FileSection'
 import { FileTree } from './FileTree'
-import { buildTree, fileAnchor, filterFiles, treeOrder } from './tree'
+import { buildTree, fileAnchor, filterFiles, treeOrder, treeRoom } from './tree'
 import { filesTotals, filesUrl, startsCollapsed, tooLong } from './files'
 import type { PrFile, PrSummary } from './types'
 import './files.css'
 
-const plural = (n: number): string => `${n} ${n === 1 ? 'file' : 'files'}`
+const metaOf = (files: PrFile[]): string => {
+  const { additions, deletions } = filesTotals(files)
+  return `${plural(files.length, 'file')} · +${count(additions)} −${count(deletions)}`
+}
 
 const SCROLL_LOCK_MS = 1200
 
 const FAR_SCREENS = 3
+
+const scrollsItself = (el: HTMLElement): boolean => getComputedStyle(el).overflowY !== 'visible'
 
 const reduced = (): boolean =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -27,13 +35,30 @@ export type FilesListProps = {
   overrides: ReadonlyMap<string, boolean>
   onToggle: (file: PrFile, open: boolean) => void
   highlighter: ReturnType<typeof useHighlighter>
+  addressFor?: (filename: string) => string
 }
 
 export const isOpen = (f: PrFile, overrides: ReadonlyMap<string, boolean>): boolean =>
   overrides.get(f.filename) ?? !startsCollapsed(f)
 
+const withOpen = (
+  overrides: ReadonlyMap<string, boolean>,
+  filename: string | undefined,
+): ReadonlyMap<string, boolean> =>
+  filename === undefined || overrides.get(filename) === true
+    ? overrides
+    : new Map(overrides).set(filename, true)
+
 /** The files of a pull request, each collapsible; a long file starts collapsed. */
-export const FilesList = ({ files, truncated, prUrl, overrides, onToggle, highlighter }: FilesListProps) => {
+export const FilesList = ({
+  files,
+  truncated,
+  prUrl,
+  overrides,
+  onToggle,
+  highlighter,
+  addressFor,
+}: FilesListProps) => {
   const onProvider = safeHref(filesUrl(prUrl))
   const lazy = tooLong(files.filter((f) => isOpen(f, overrides)))
   if (files.length === 0) return <Note icon="info">This pull request changes no files.</Note>
@@ -60,6 +85,7 @@ export const FilesList = ({ files, truncated, prUrl, overrides, onToggle, highli
           highlighter={highlighter}
           prUrl={prUrl}
           lazy={lazy}
+          address={addressFor?.(f.filename)}
         />
       ))}
     </div>
@@ -84,10 +110,21 @@ type TreePaneProps = {
   active: string | null
   onToggle: (dir: string) => void
   onPick: (filename: string) => void
+  addressFor: (filename: string) => string
   scrollRef?: Ref<HTMLDivElement>
 }
 
-const TreePane = ({ files, filter, onFilter, shut, active, onToggle, onPick, scrollRef }: TreePaneProps) => {
+const TreePane = ({
+  files,
+  filter,
+  onFilter,
+  shut,
+  active,
+  onToggle,
+  onPick,
+  addressFor,
+  scrollRef,
+}: TreePaneProps) => {
   const nodes = buildTree(filterFiles(files, filter))
   return (
     <>
@@ -107,35 +144,39 @@ const TreePane = ({ files, filter, onFilter, shut, active, onToggle, onPick, scr
           label="Changed files"
           onToggle={onToggle}
           onPick={onPick}
+          addressFor={addressFor}
         />
       </div>
     </>
   )
 }
 
-/** The Files changed panel: a file tree beside the diffs (a drawer on narrow screens), a filter, and the tree follows the diff in view; it reads the files and loads the highlighter only once it is on screen. */
-export const PrFiles = ({ pr }: { pr: PrSummary }) => {
+/** The Files changed panel: a file tree beside the diffs (a drawer on narrow screens), a filter, and the tree follows the diff in view; it reads the files and loads the highlighter only once it is on screen. `asked` is the file the address names, which opens in view and leaves the address when the reader goes on to another. */
+export const PrFiles = ({ pr, asked }: { pr: PrSummary; asked?: string | undefined }) => {
   const { data, isLoading, isError, error, refetch } = usePrFilesQuery(filesOf(pr))
   const highlighter = useHighlighter()
-  const [overrides, setOverrides] = useState<ReadonlyMap<string, boolean>>(new Map())
+  const [overrides, setOverrides] = useState(() => withOpen(new Map(), asked))
   const [filter, setFilter] = useState('')
   const [shut, setShut] = useState<ReadonlySet<string>>(new Set())
-  const [active, setActive] = useState<string | null>(null)
+  const [active, setActive] = useState(asked ?? null)
   const [drawer, setDrawer] = useState(false)
+  const [named, setNamed] = useState(asked)
   const diffs = useRef<HTMLDivElement>(null)
   const tree = useRef<HTMLDivElement>(null)
   const lockUntil = useRef(0)
   const files = treeOrder(data?.files ?? [])
+  const room = useMemo(() => treeRoom(buildTree(data?.files ?? [])), [data])
   const shown = filterFiles(files, filter)
   const shownKey = shown.map((f) => f.filename).join('\n')
-  const totals = filesTotals(files)
   const setAll = (open: boolean) => setOverrides(new Map(files.map((f) => [f.filename, open])))
   const toggle = useCallback(
     (f: PrFile, open: boolean) => setOverrides((prev) => new Map(prev).set(f.filename, open)),
     [],
   )
+  const tab = { name: 'pr', repo: pr.repo, number: pr.number, tab: 'files' } as const
+  const addressFor = (file: string): string => href({ ...tab, file })
   const anyOpen = files.some((f) => isOpen(f, overrides))
-  const current = active ?? shown[0]?.filename ?? null
+  const current = (files.some((f) => f.filename === active) ? active : shown[0]?.filename) ?? null
 
   const flipDir = (dir: string) =>
     setShut((prev) => {
@@ -144,17 +185,47 @@ export const PrFiles = ({ pr }: { pr: PrSummary }) => {
       return next
     })
 
-  const pick = (filename: string) => {
-    setOverrides((prev) => (prev.get(filename) === true ? prev : new Map(prev).set(filename, true)))
+  const open = (filename: string) => {
+    setOverrides((prev) => withOpen(prev, filename))
     setActive(filename)
     setDrawer(false)
-    const scroller = diffs.current
-    const section = scroller?.querySelector<HTMLElement>(`#${CSS.escape(fileAnchor(filename))}`)
-    if (!scroller || !section) return
-    lockUntil.current = performance.now() + SCROLL_LOCK_MS
-    const far = Math.abs(section.offsetTop - scroller.scrollTop) > FAR_SCREENS * scroller.clientHeight
-    scroller.scrollTo({ top: section.offsetTop, behavior: far || reduced() ? 'auto' : 'smooth' })
   }
+
+  if (asked !== named) {
+    setNamed(asked)
+    if (asked) open(asked)
+  }
+
+  const goTo = useCallback((filename: string) => {
+    const section = diffs.current?.querySelector<HTMLElement>(`#${CSS.escape(fileAnchor(filename))}`)
+    if (!section) return
+    lockUntil.current = performance.now() + SCROLL_LOCK_MS
+    const far = Math.abs(section.getBoundingClientRect().top) > FAR_SCREENS * innerHeight
+    section.scrollIntoView({ block: 'start', behavior: far || reduced() ? 'auto' : 'smooth' })
+  }, [])
+
+  const moveOn = (filename: string) => {
+    if (asked && asked !== filename) replacePlace(href(tab))
+  }
+
+  const pick = (filename: string) => {
+    open(filename)
+    moveOn(filename)
+    goTo(filename)
+  }
+
+  const isRead = data !== undefined
+  useEffect(
+    function goToTheFileOfTheAddress() {
+      if (asked && isRead) goTo(asked)
+    },
+    [asked, isRead, goTo],
+  )
+
+  const onView = useEffectEvent((filename: string) => {
+    setActive(filename)
+    moveOn(filename)
+  })
 
   useEffect(
     function followTheDiffInView() {
@@ -172,9 +243,9 @@ export const PrFiles = ({ pr }: { pr: PrSummary }) => {
             (a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top,
           )[0]
           const name = top?.getAttribute('data-file')
-          if (name) setActive(name)
+          if (name) onView(name)
         },
-        { root, rootMargin: '0px 0px -88% 0px', threshold: 0 },
+        { root: scrollsItself(root) ? root : null, rootMargin: '0px 0px -88% 0px', threshold: 0 },
       )
       for (const el of root.querySelectorAll('[data-file]')) io.observe(el)
       return () => io.disconnect()
@@ -197,6 +268,7 @@ export const PrFiles = ({ pr }: { pr: PrSummary }) => {
     active: current,
     onToggle: flipDir,
     onPick: pick,
+    addressFor,
   }
 
   return (
@@ -204,8 +276,8 @@ export const PrFiles = ({ pr }: { pr: PrSummary }) => {
       id="pr-files"
       size="fill"
       title="Files changed"
-      meta={data ? `${plural(files.length)} · +${totals.additions} −${totals.deletions}` : undefined}
-      metaReserve="000 files · +00000 −00000"
+      meta={data ? metaOf(files) : undefined}
+      metaReserve="000 files · +00,000 −00,000"
       info="Every file this pull request changes at its latest commit, with the diff and syntax colors. The tree beside it lists the files by folder; a long file starts collapsed."
       actions={
         files.length > 0 ? (
@@ -240,7 +312,7 @@ export const PrFiles = ({ pr }: { pr: PrSummary }) => {
           </div>
         </div>
       ) : (
-        <div className="files-split">
+        <div className="files-split" style={{ ['--tree-room' as string]: `${room}rem` }}>
           {files.length > 0 ? (
             <nav className="files-tree-pane" aria-label="Changed files">
               <TreePane {...paneProps} scrollRef={tree} />
@@ -261,6 +333,7 @@ export const PrFiles = ({ pr }: { pr: PrSummary }) => {
                 overrides={overrides}
                 onToggle={toggle}
                 highlighter={highlighter}
+                addressFor={addressFor}
               />
             )}
           </div>

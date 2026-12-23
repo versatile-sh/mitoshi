@@ -92,7 +92,7 @@ func (a *actions) configure(e *engine.Engine) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.engines = append(a.engines, e)
-	e.DefaultBranch = a.branches.Get
+	e.DefaultBranch, e.AllAttempts = a.branches.Get, true
 	return a.cfg.Configure(e)
 }
 

@@ -3,6 +3,7 @@ package state_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"testing"
 	"time"
@@ -76,11 +77,47 @@ func TestTwoReplicasShareOneDatabase(t *testing.T) {
 		t.Fatalf("a duplicate delivery was applied on both replicas: %v %v", first, second)
 	}
 	sub, login := uid("sub"), uid("login")
-	if err := a.Links.Bind(ctx, sub, login); err != nil {
+	if err := a.Links.Bind(ctx, link("company", sub, login)); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.Links.Bind(ctx, uid("sub"), login); err == nil {
+	if err := b.Links.Bind(ctx, link("company", uid("sub"), login)); err == nil {
 		t.Fatal("replica B accepted a login already linked on A")
+	}
+}
+
+func TestPostgresALinkFromBeforeItsIssuerKeepsItsPromise(t *testing.T) {
+	s := postgresStores(t)
+	ctx := context.Background()
+	st, err := store.Open(os.Getenv("MITOSHI_TEST_POSTGRES_DSN"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	pool, _ := store.PostgresPool(st)
+	sub, login := uid("sub"), uid("login")
+	if err := pool.InTx(ctx, "_system", func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO identity_links (sub, login, created_at) VALUES ($1, $2, $3)`, sub, login, epoch)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, issuer := range []string{"company", "partner"} {
+		if err := s.Links.Bind(ctx, link(issuer, sub, uid("other"))); !errors.Is(err, state.ErrSubjectLinked) {
+			t.Fatalf("a second GitHub account through %s: %v", issuer, err)
+		}
+	}
+	if err := s.Links.Bind(ctx, link("company", uid("sub"), login)); !errors.Is(err, state.ErrLoginTaken) {
+		t.Fatalf("the account of an old link went to somebody else: %v", err)
+	}
+	if err := s.Links.Bind(ctx, link("company", sub, login)); err != nil {
+		t.Fatalf("the person of an old link signs in again: %v", err)
+	}
+	list, err := s.Links.Find(ctx, state.LinkQuery{Login: login})
+	if err != nil || len(list) != 1 || list[0].Issuer != "company" || !list[0].Since.Equal(epoch) {
+		t.Fatalf("links = %+v %v, want the old one with its issuer", list, err)
+	}
+	if err := s.Links.Bind(ctx, link("partner", sub, uid("other"))); err != nil {
+		t.Fatalf("the same subject at another provider: %v", err)
 	}
 }
 

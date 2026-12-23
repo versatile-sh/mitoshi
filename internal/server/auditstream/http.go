@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/outbound"
 )
 
 const (
@@ -48,7 +50,7 @@ type httpSink struct {
 func newHTTPSink(s Spec, token func() string, transport http.RoundTripper) *httpSink {
 	out := &httpSink{
 		url: s.Address, scheme: s.Scheme, token: token, kind: "application/json", encode: collectorBody,
-		client: &http.Client{Timeout: sendTimeout, Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+		client: &http.Client{Timeout: sendTimeout, Transport: transport, CheckRedirect: outbound.NoRedirect},
 	}
 	if out.scheme == "" {
 		out.scheme = "Bearer"

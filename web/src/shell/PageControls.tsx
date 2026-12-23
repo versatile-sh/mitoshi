@@ -1,26 +1,29 @@
 import { useMemo, type ReactNode } from 'react'
 import { go } from '../app/navigate'
+import { variablesFor } from '../app/pageFilters'
 import { href, scopeRepoOf, useRoute, type Route } from '../app/route'
-import { PageTools, PageViews, Segmented } from '../ui'
-import { navSwitchOf } from './nav'
-import { VariablesBar, variablesFor } from './VariablesBar'
+import { PageTools, PageViews, Segmented, Tabs } from '../ui'
+import { navSwitchOf, type NavViewId } from './nav'
+import { VariablesBar } from './VariablesBar'
+
+const SWITCH_ROOM = 4
 
 const switchBeside = (route: Route) => {
   const s = navSwitchOf(route)
   if (!s) return null
+  const label = `${s.title}: view`
+  const open = (v: NavViewId): void => {
+    const next = s.views.find((o) => o.value === v)
+    if (next) go(href(next.route))
+  }
   return {
     title: s.title,
-    switcher: (
-      <Segmented
-        label={`${s.title}: view`}
-        value={s.value}
-        options={s.views}
-        onChange={(v) => {
-          const next = s.views.find((o) => o.value === v)
-          if (next) go(href(next.route))
-        }}
-      />
-    ),
+    switcher:
+      s.views.length > SWITCH_ROOM ? (
+        <Tabs label={label} base={s.id} value={s.value} tabs={s.views} onChange={open} />
+      ) : (
+        <Segmented label={label} value={s.value} options={s.views} onChange={open} />
+      ),
   }
 }
 

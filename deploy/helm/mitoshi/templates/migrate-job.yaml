@@ -20,6 +20,10 @@ spec:
     spec:
       restartPolicy: Never
       automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532
@@ -37,6 +41,13 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.migrations.job.secretName }}
                   key: {{ .Values.migrations.job.secretKey }}
+            {{- if .Values.trustedCA.configMap }}
+            {{- include "mitoshi.trustedCAEnv" . | nindent 12 }}
+            {{- end }}
+          {{- if .Values.trustedCA.configMap }}
+          volumeMounts:
+            {{- include "mitoshi.trustedCAMount" . | nindent 12 }}
+          {{- end }}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -47,6 +58,10 @@ spec:
               type: RuntimeDefault
           resources:
             {{- toYaml .Values.migrations.job.resources | nindent 12 }}
+      {{- if .Values.trustedCA.configMap }}
+      volumes:
+        {{- include "mitoshi.trustedCAVolume" . | nindent 8 }}
+      {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

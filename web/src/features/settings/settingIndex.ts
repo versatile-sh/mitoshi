@@ -12,7 +12,7 @@ type Known = readonly [id: string, label: string, words: string]
 export const knownSettings: Partial<Record<SettingsTab, readonly Known[]>> = {
   general: [
     ['follow', 'Follow a repository', 'add subscribe owner repo new'],
-    ['repos', 'Followed repositories', 'unfollow stop remove list'],
+    ['repos', 'Followed repositories', 'unfollow stop remove list found discovered token'],
   ],
   display: [
     ['theme', 'Theme', 'dark light mode colour color appearance black white system'],
@@ -40,7 +40,11 @@ export const knownSettings: Partial<Record<SettingsTab, readonly Known[]>> = {
     ['sign-in', 'Sign-in', 'login log in password account link browser 30 days local user'],
   ],
   cost: [
-    ['prices', 'Price of a runner minute', 'rate dollars usd multiplier linux windows macos cost billing'],
+    [
+      'prices',
+      'Price of a minute',
+      'runner machine rate dollars usd multiplier linux windows macos cost billing',
+    ],
     ['self-hosted', 'Price of a self-hosted minute', 'own runner rate dollars usd'],
     ['price-source', 'GitHub list prices', 'source date versions history reset default'],
   ],
@@ -58,8 +62,12 @@ export const knownSettings: Partial<Record<SettingsTab, readonly Known[]>> = {
     ['tools', 'What an AI client may ask', 'mcp tools functions agent read only'],
     ['github', 'GitHub App', 'installation id team server'],
     ['events', 'Events from GitHub', 'webhook delivery secret push live'],
-    ['sinks', 'Where alerts are sent', 'slack discord email webhook notification channel'],
-    ['sources', 'How each repository is read', 'webhook polling source delivery requests an hour'],
+    [
+      'sinks',
+      'Destinations of alerts',
+      'sink slack teams discord pagerduty opsgenie email webhook notification channel',
+    ],
+    ['sources', 'How each repository is read', 'webhook polling source delivery requests last hour'],
   ],
   extensions: [
     ['extensions', 'Installed extensions', 'plugin program panel channel link switch on off'],
@@ -70,6 +78,7 @@ export const knownSettings: Partial<Record<SettingsTab, readonly Known[]>> = {
   ],
   access: [
     ['people', 'People who are signed in', 'users sessions sign out revoke member'],
+    ['links', 'Linked GitHub accounts', 'link release free company identity sso account taken'],
     ['bindings', 'Who may read what', 'role binding team group permission grant'],
     ['new-line', 'Give a role to more people', 'add binding team group email domain'],
     ['check', 'Check a person', 'resolve permission test why role'],

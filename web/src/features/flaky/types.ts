@@ -56,6 +56,7 @@ export type TestOutcome = 'passed' | 'failed' | 'error' | 'skipped'
 export type Observation = {
   run_id: number
   attempt: number
+  run_number: number
   project?: string
   sha: string
   workflow: string
@@ -63,6 +64,7 @@ export type Observation = {
   at: string
   status: TestOutcome
   flip: boolean
+  retried?: boolean
 }
 
 /** Contract of `GET /api/flaky/history`. */
@@ -155,6 +157,7 @@ const readObservation = (v: unknown): Observation | null => {
   return {
     run_id: num(v['run_id']),
     attempt: num(v['attempt']),
+    run_number: num(v['run_number']),
     ...(project ? { project } : {}),
     sha: str(v['sha']),
     workflow: str(v['workflow']),
@@ -162,6 +165,7 @@ const readObservation = (v: unknown): Observation | null => {
     at: str(v['at']),
     status,
     flip: v['flip'] === true,
+    ...(v['retried'] === true ? { retried: true } : {}),
   }
 }
 

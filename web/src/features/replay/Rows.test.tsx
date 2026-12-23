@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vite-plus/test'
-import { Rows, scrollFor, windowOf } from './Rows'
+import { heightOf, Rows, scrollFor, windowOf } from './Rows'
 
 const box = { rows: 10, row: 30 }
 
@@ -23,6 +23,13 @@ describe('a long list', () => {
     expect(scrollFor(1000, 0, box, 2000)).toBe(29_850)
     expect(scrollFor(98, 3000, box, 2000)).toBe(2880)
     expect(scrollFor(-1, 3000, box, 2000)).toBeNull()
+  })
+
+  it('ends so that its first row in sight is whole, and has no such end when all of it is in sight', () => {
+    expect(heightOf(100, 30, 310)).toBe(3010)
+    expect((heightOf(100, 30, 310) - 310) % 30).toBe(0)
+    expect(heightOf(100, 30, 300)).toBe(3000)
+    expect(heightOf(10, 30, 310)).toBe(300)
   })
 
   it('tells a screen reader how long it is and which row is chosen', () => {

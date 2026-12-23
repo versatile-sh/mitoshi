@@ -7,16 +7,16 @@ description: Installs Mitoshi (live GitHub Actions x-ray) and wires it into a re
 
 Mitoshi shows GitHub Actions runs live and turns them into findings. Wire it in this order, and stop to ask where a step says ask. Never edit a workflow trigger, never push to the default branch, never print a token.
 
-There is no published release yet. The installer detects that and builds from source with Go; once a release exists the same command downloads the archive and checks its SHA-256.
+There is no published release yet. The installer detects that and builds the newest code on this machine, which takes a few minutes and needs Go 1.21 or later and Node 22.18 or later; once a release exists the same command downloads the archive and checks its SHA-256.
 
 ## 1. Install
 
 ```sh
-command -v mitoshi || curl -fsSL mitoshi.versatile.sh/install | sh
+command -v mitoshi || curl -fsSL https://mitoshi.versatile.sh/install | sh
 mitoshi version
 ```
 
-If `mitoshi` is not found afterwards, the installer printed the line that adds `~/.local/bin` to the `PATH`: run it. If neither a release nor Go exists, tell the user and stop.
+If `mitoshi` is not found afterwards, the installer printed the line that adds `~/.local/bin` to the `PATH`: run it. If the installer names a tool that is missing, tell the user and stop.
 
 ## 2. Check the token
 
@@ -74,7 +74,7 @@ Never change the `on:` trigger of a workflow.
 claude mcp add mitoshi -- mitoshi mcp
 ```
 
-Other agents: a stdio server with command `mitoshi` and argument `mcp`. Tools: `list_runs`, `get_run`, `analyze_run`, `get_fix_prompt`, `get_findings`, `compare_runs`. It is read-only.
+Other agents: a stdio server with command `mitoshi` and argument `mcp`. Tools: `list_runs`, `get_run`, `analyze_run`, `get_diagnosis`, `get_fix_prompt`, `get_findings`, `compare_runs`. It is read-only.
 
 ## 7. Verify
 

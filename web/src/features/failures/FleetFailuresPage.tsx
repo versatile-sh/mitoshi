@@ -3,12 +3,12 @@ import { duration, pct, plural, relative } from '../../lib/format'
 import { useRoomForLists } from '../../lib/media'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { usePrefs } from '../../lib/prefs'
+import { ratesOver } from '../../lib/rates'
 import { nameOf } from '../../lib/repo'
 import type { RunSummary } from '../../model/types'
 import { Button, Cell, ErrorState, Page, Stat, StatGrid, useFirstLoad } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { saveCsv } from '../fleet/csv'
-import { totalsOf } from '../fleet/derive'
 import { ROOM_ROWS } from '../fleet/room'
 import { usePlaceQuery } from '../fleet/usePlaceQuery'
 import { NoFollowedRepos } from '../onboarding/empty'
@@ -38,41 +38,46 @@ type FiguresProps = { runs: RunSummary[]; rows: FailedRow[]; loading: boolean }
 /** How many runs failed, what is red now, how long it stays red, and what was flaky. */
 export const Figures = ({ runs, rows, loading }: FiguresProps) => {
   const now = useNow(RELATIVE_TICK_MS)
-  const totals = useMemo(() => totalsOf(runs), [runs])
+  const rates = useMemo(() => ratesOver(runs), [runs])
   const red = useMemo(() => redNow(runs), [runs])
   const green = useMemo(() => timeToGreen(runs), [runs])
   const read = rows.filter((r) => r.read)
   const flaky = read.filter((r) => r.kind === 'flaky').length
-  const done = runs.filter((r) => r.status === 'completed').length
   const first = red[0]
   return (
     <StatGrid>
       <Stat
         id="failures-count"
         title="Failed runs"
-        info="Finished runs that failed or timed out, out of every finished run in the range."
+        info="Runs that failed or timed out. The share is of the runs that passed or failed: cancelled and skipped runs do not count."
         {...(loading ? {} : { value: String(rows.length) })}
         {...(rows.length > 0 ? { drill: { to: '/failures?view=runs', label: 'List the failed runs' } } : {})}
         sub={
-          totals.failureRate === null
-            ? 'No finished run'
-            : `${pct(totals.failureRate)} of ${plural(done, 'finished run')}`
+          loading
+            ? ''
+            : rates.failedPct === null
+              ? 'No run passed or failed'
+              : `${pct(rates.failedPct, 1)} of ${plural(rates.of, 'run')}`
         }
       />
       <Stat
         id="failures-red"
         title="Red now"
         info="Workflows whose newest finished run on the default branch failed. Scheduled runs count; pull requests do not."
-        {...(loading ? {} : { value: String(red.length) })}
-        tone={red.length > 0 ? 'danger' : 'ok'}
+        {...(loading || green.runs === 0 ? {} : { value: String(red.length) })}
+        tone={red.length > 0 ? 'danger' : green.runs > 0 ? 'ok' : 'neutral'}
         sub={
-          first ? (
+          loading ? (
+            ''
+          ) : first ? (
             <span className="fail-red">
               <ClipText>{`${nameOf(first.repo)} ${first.workflow}`}</ClipText>
               <span>{`broke ${relative(new Date(first.startedAt).toISOString(), now)}`}</span>
             </span>
-          ) : (
+          ) : green.runs > 0 ? (
             'Every default branch is green'
+          ) : (
+            greenReading(green)
           )
         }
         {...(first ? { drill: { to: '/failures?red=1', label: 'Show what is red now' } } : {})}
@@ -80,9 +85,9 @@ export const Figures = ({ runs, rows, loading }: FiguresProps) => {
       <Stat
         id="failures-green"
         title="Time to green"
-        info="How long the default branches stay red: from the first failed run of a workflow to its next successful one. The median of the red spells that closed in the range."
+        info="How long the default branches stay red: from the first failed run of a workflow to its next successful one. The middle one of the red times that ended in the range."
         {...(loading ? {} : { value: green.enough ? duration(green.medianS) : '–' })}
-        sub={greenReading(green)}
+        sub={loading ? '' : greenReading(green)}
       />
       <Stat
         id="failures-flaky"
@@ -91,9 +96,11 @@ export const Figures = ({ runs, rows, loading }: FiguresProps) => {
         {...(loading ? {} : { value: read.length > 0 ? String(flaky) : '–' })}
         {...(flaky > 0 ? { drill: { to: '/failures?kind=flaky', label: 'Show only these' } } : {})}
         sub={
-          read.length > 0
-            ? `${pct((100 * flaky) / read.length)} of ${plural(read.length, 'failed run')} read`
-            : 'No failed run read yet'
+          loading
+            ? ''
+            : read.length > 0
+              ? `${pct((100 * flaky) / read.length)} of ${plural(read.length, 'failed run')} read`
+              : 'No failed run read yet'
         }
       />
     </StatGrid>
@@ -141,6 +148,7 @@ export const FleetFailuresPage = () => {
       </Shell>
     )
   const asRuns = filter.view === 'runs'
+  const alone = !loading && rows.length === 0
   const chart = { runs, rows, filter, loading, room, onFilter }
   return (
     <Shell
@@ -163,7 +171,7 @@ export const FleetFailuresPage = () => {
     >
       <div className="page-body fill-host">
         <Figures runs={runs} rows={rows} loading={loading} />
-        <div className={`panel-frame fleet-frame fail-frame${room ? '' : ' is-whole'}`}>
+        <div className={`panel-frame${alone ? '' : ' fleet-frame fail-frame'}${room ? '' : ' is-whole'}`}>
           <WhyPanel
             rows={rows}
             shown={shown}
@@ -176,10 +184,12 @@ export const FleetFailuresPage = () => {
             why={why}
             onFilter={onFilter}
           />
-          <div className="fleet-side">
-            <OverTime {...chart} />
-            <Most {...chart} />
-          </div>
+          {alone ? null : (
+            <div className="fleet-side">
+              <OverTime {...chart} />
+              <Most {...chart} />
+            </div>
+          )}
         </div>
       </div>
     </Shell>

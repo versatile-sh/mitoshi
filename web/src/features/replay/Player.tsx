@@ -108,13 +108,15 @@ export const Player = ({
       }
     >
       <div className="replay-player">
-        <div className={other ? 'replay-stages is-pair' : 'replay-stages'}>
-          {[act, ...(other ? [other] : [])].map((a) => (
-            <figure key={a.key.media} className="replay-figure">
-              {other ? <figcaption className="replay-tag">{a.name}</figcaption> : null}
-              <Stage sheet={sheetOf(a)} label={labelOf(a)} actual={actual} why={whyNoPage(a)} />
-            </figure>
-          ))}
+        <div className="replay-stages">
+          <div className={other ? 'replay-figures is-pair' : 'replay-figures'}>
+            {[act, ...(other ? [other] : [])].map((a) => (
+              <figure key={a.key.media} className="replay-figure">
+                {other ? <figcaption className="replay-tag">{a.name}</figcaption> : null}
+                <Stage sheet={sheetOf(a)} label={labelOf(a)} actual={actual} why={whyNoPage(a)} />
+              </figure>
+            ))}
+          </div>
         </div>
         <div className="replay-bar">
           <span className="replay-keys" role="group" aria-label="Playback">

@@ -7,6 +7,7 @@ export type RuleId =
   | 'row-squeeze'
   | 'unbounded-panel'
   | 'ragged-grid'
+  | 'has-over-all'
 
 export type Finding = {
   file: string
@@ -38,6 +39,8 @@ export const rules: Record<RuleId, string> = {
     'a panel (.cell, .cell-body) with no max-block-size, a body that cannot scroll, or a size over 32rem: the panel can grow without limit',
   'ragged-grid':
     'repeat(auto-fill|auto-fit, minmax(12rem or more, ...)): the last row keeps empty tracks beside a short row; give the container the fill-grid class instead',
+  'has-over-all':
+    ':has() on a box and a rule for everything below it: each change inside the box styles all of it again; mark the box with an attribute instead',
 }
 
 const CARD_TRACK_REM = 12
@@ -76,6 +79,29 @@ const lastCompound = (selector: string): string => {
     else if (depth === 0 && (ch === ' ' || ch === '>' || ch === '+' || ch === '~')) cut = i
   }
   return selector.slice(cut + 1)
+}
+
+const LOOKS = /:(?:has|not|nth-[\w-]+)\(/
+
+/** A compound without what it only looks at: `:not(.a):has(.b)` names nothing. */
+const namesIn = (compound: string): string => {
+  let rest = compound
+  for (let m = LOOKS.exec(rest); m; m = LOOKS.exec(rest)) {
+    let depth = 1
+    let end = m.index + m[0].length
+    for (; end < rest.length && depth > 0; end += 1) {
+      const ch = rest.charAt(end)
+      if (ch === '(') depth += 1
+      else if (ch === ')') depth -= 1
+    }
+    rest = rest.slice(0, m.index) + rest.slice(end)
+  }
+  return rest.replace(/:(?:is|where)\(/g, ' ').replace(/::?[\w-]+/g, '')
+}
+
+const hasOverAll = (selector: string): boolean => {
+  const last = lastCompound(selector)
+  return selector.slice(0, -last.length).includes(':has(') && !/[.#[\w]/.test(namesIn(last))
 }
 
 const splitList = (prelude: string): string[] => {
@@ -240,6 +266,8 @@ export const scan = (file: string, source: string): Finding[] => {
       (d) => (d.prop === 'height' || d.prop === 'block-size') && isFixedSize(d.value),
     )
     if (clip && fixed) report(block, fixed, file, 'clip-fixed-size', out)
+    const [first] = block.decls
+    if (first && splitList(block.prelude).some(hasOverAll)) report(block, first, file, 'has-over-all', out)
     for (const d of block.decls) {
       const v = d.value
       if (panelFinding(block.prelude, d)) report(block, d, file, 'unbounded-panel', out)

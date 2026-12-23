@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 const (
 	maxBody        = 32 << 20
 	maxWaitSeconds = 30
+	maxRows        = 200
 )
 
 // ErrUnauthorized marks a session the server no longer accepts.
@@ -135,19 +137,60 @@ func (c *Client) Repos(ctx context.Context) ([]string, error) {
 // Runs lists the recent runs of one repository.
 func (c *Client) Runs(ctx context.Context, repo string) ([]model.RunSummary, error) {
 	var out []model.RunSummary
-	err := c.do(ctx, http.MethodGet, "/api/runs", url.Values{"repo": {repo}, "limit": {"200"}}, &out)
+	err := c.do(ctx, http.MethodGet, "/api/runs", url.Values{"repo": {repo}, "limit": {strconv.Itoa(maxRows)}}, &out)
 	return out, err
 }
 
-// RunView reads one run with its analysis.
+// ListRuns lists the recent runs of repo that opt takes, newest first, as model.Source does.
+func (c *Client) ListRuns(ctx context.Context, repo string, opt model.ListOptions) ([]model.Run, error) {
+	q := url.Values{"repo": {repo}, "limit": {strconv.Itoa(min(max(opt.Limit, 1), maxRows))}}
+	for name, value := range map[string]string{"workflow": opt.Workflow, "branch": opt.Branch} {
+		if value != "" {
+			q.Set(name, value)
+		}
+	}
+	var rows []model.RunSummary
+	if err := c.do(ctx, http.MethodGet, "/api/runs", q, &rows); err != nil {
+		return nil, err
+	}
+	runs := make([]model.Run, len(rows))
+	for i, s := range rows {
+		runs[i] = model.Run{RunRef: s.RunRef, Number: s.Number, Workflow: s.Workflow, Event: s.Event, Branch: s.Branch, SHA: s.SHA, Title: s.Title, URL: s.URL, Status: s.Status, Conclusion: s.Conclusion, CreatedAt: s.CreatedAt}
+	}
+	return runs, nil
+}
+
+// RunsOf lists the recent runs of one commit.
+func (c *Client) RunsOf(ctx context.Context, repo, sha string) ([]model.Run, error) {
+	runs, err := c.ListRuns(ctx, repo, model.ListOptions{Limit: maxRows})
+	return slices.DeleteFunc(runs, func(r model.Run) bool { return r.SHA != sha }), err
+}
+
+// HeadOf returns the newest commit of a pull request, the one its runs are of.
+func (c *Client) HeadOf(ctx context.Context, repo string, pull int) (string, error) {
+	d, err := c.PullRequest(ctx, repo, pull)
+	return d.PR.HeadSHA, err
+}
+
+// RunView reads one run with its analysis and, when one of its jobs failed, with the reasons the server found.
+// A server that cannot say why leaves the diagnosis empty.
 func (c *Client) RunView(ctx context.Context, repo string, id int64, attempt int) (model.RunView, error) {
 	q := url.Values{"repo": {repo}, "id": {strconv.FormatInt(id, 10)}}
 	if attempt > 0 {
 		q.Set("attempt", strconv.Itoa(attempt))
 	}
 	var v model.RunView
-	err := c.do(ctx, http.MethodGet, "/api/run", q, &v)
-	return v, err
+	if err := c.do(ctx, http.MethodGet, "/api/run", q, &v); err != nil {
+		return v, err
+	}
+	if !slices.ContainsFunc(v.Jobs, func(j model.JobView) bool { return j.Conclusion.Failed() }) {
+		return v, nil
+	}
+	var d model.Diagnosis
+	if err := c.do(ctx, http.MethodGet, "/api/run/diagnosis", q, &d); err == nil {
+		v.Diagnosis = &d
+	}
+	return v, nil
 }
 
 // PullRequests lists pull requests in one state.
@@ -195,6 +238,13 @@ func (c *Client) whenReady(ctx context.Context, path string, ref model.RunRef, o
 		case <-time.After(se.Wait):
 		}
 	}
+}
+
+// Tests reads the tests of repo that fail most, are slowest or are flaky; since is a time, or a span back from now such as 7d.
+func (c *Client) Tests(ctx context.Context, repo, since string) (model.TestsReport, error) {
+	var out model.TestsReport
+	err := c.do(ctx, http.MethodGet, "/api/tests", url.Values{"repo": {repo}, "since": {since}}, &out)
+	return out, err
 }
 
 // Quarantine lists the quarantined tests of one repository, the ones whose time is over included.

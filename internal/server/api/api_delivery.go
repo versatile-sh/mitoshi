@@ -57,7 +57,7 @@ func (s *Handlers) Delivery(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	previous := ask.since.Add(-ask.until.Sub(ask.since))
 	for _, repo := range ask.repos[:min(len(ask.repos), historyRepos)] {
-		s.tuning.facts.start(ctx, repo, dayFloor(previous))
+		s.tuning.facts.early(ctx, repo, dayFloor(previous))
 	}
 	p := s.past(ctx, ask.repos, previous)
 	facts := s.tuning.facts.gather(ctx, p.repos, dayFloor(previous))
@@ -74,7 +74,7 @@ func (s *Handlers) Delivery(w http.ResponseWriter, r *http.Request) {
 		reports = append(reports, delivery.Build(delivery.Input{Repo: repo, Facts: f.val, Runs: p.of[repo].RunHistory, Definition: def, Since: ask.since, Until: ask.until}))
 	}
 	out := delivery.FleetOf(reports, ask.since, ask.until)
-	out.Reads, out.PullReads = p.state, stateOf(p.repos, facts, factsWhat, factsNeeds)
+	out.Reads, out.PullReads = p.state, stateOf(s.now(), p.repos, facts, factsWhat, factsNeeds)
 	if ask.csv {
 		s.deliveryCSV(w, r, one, out)
 		return

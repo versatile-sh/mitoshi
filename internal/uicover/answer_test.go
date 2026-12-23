@@ -241,7 +241,7 @@ func TestRecordKeepsTheRowOfTheLists(t *testing.T) {
 
 func summaryOf(repo string, id int64, day int, used, controls int, partial bool, problems int) model.UIRunSummary {
 	s := model.UIRunSummary{
-		Repo: repo, RunID: id, RunAttempt: 1, Workflow: "E2E", At: time.Date(2026, 12, day, 10, 0, int(id), 0, time.UTC), Partial: partial,
+		Repo: repo, RunID: id, RunAttempt: 1, RunNumber: int(100 + id), Workflow: "E2E", At: time.Date(2026, 12, day, 10, 0, int(id), 0, time.UTC), Partial: partial,
 		Total: &model.UICount{Controls: controls, Used: used}, Views: []model.UIViewCount{{View: "/a", UICount: model.UICount{Controls: controls, Used: used}}, {View: "/empty"}},
 		Rules: []model.A11yRuleCount{},
 	}
@@ -267,7 +267,7 @@ func TestFleetTellsTheNewestStateAndWhatComesBack(t *testing.T) {
 	if all := Fleet(append(shops, blog)); !reflect.DeepEqual(got.Repos, all.Repos) || !reflect.DeepEqual(got.Trend, all.Trend) || !reflect.DeepEqual(got.Views, all.Views) || !reflect.DeepEqual(got.Rules, all.Rules) {
 		t.Errorf("repositories read one by one = %+v, together %+v", got, all)
 	}
-	if got.Coverage != (model.UIFleetNote{Repos: 2, Runs: 5, Partial: 1}) {
+	if got.Coverage != (model.UIFleetNote{Repos: 2, Runs: 5, Partial: 1, Views: 2, Untouched: 1, Rules: 1}) {
 		t.Errorf("coverage = %+v", got.Coverage)
 	}
 	shop := got.Repos[1]
@@ -281,10 +281,10 @@ func TestFleetTellsTheNewestStateAndWhatComesBack(t *testing.T) {
 	if want := []string{"2026-12-18 acme/blog", "2026-12-19 acme/shop", "2026-12-20 acme/shop"}; !slices.Equal(days, want) || *got.Trend[2].Share != 0.6 || *got.Trend[1].Problems != 2 || got.Trend[0].Problems != nil {
 		t.Errorf("trend = %v %+v", days, got.Trend)
 	}
-	if len(got.Views) != 2 || got.Views[0].Repo != "acme/blog" || got.Views[1].RunID != 4 {
+	if len(got.Views) != 2 || got.Views[0].Repo != "acme/blog" || got.Views[1].RunID != 4 || got.Views[1].RunNumber != 104 || !got.Views[1].At.Equal(shops[1].At) {
 		t.Errorf("views = %+v: the least used comes first and an empty one does not count", got.Views)
 	}
-	if len(got.Rules) != 1 || got.Rules[0].Runs != 2 || got.Rules[0].Checked != 3 || got.Rules[0].Problems != 0 || got.Rules[0].RunID != 3 {
+	if len(got.Rules) != 1 || got.Rules[0].Runs != 2 || got.Rules[0].Checked != 3 || got.Rules[0].Problems != 0 || got.Rules[0].RunID != 3 || got.Rules[0].RunNumber != 103 || !got.Rules[0].At.Equal(shops[2].At) {
 		t.Errorf("rules = %+v: found in 2 of 3 checked runs and gone in the newest", got.Rules)
 	}
 	if none := Together(nil, model.UIFleetNote{}); none.Repos == nil || none.Trend == nil || none.Views == nil || none.Rules == nil {

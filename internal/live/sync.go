@@ -62,6 +62,17 @@ func (p *Poller) roomForJobs(r *repoState) bool {
 	return !pc.Paused && (!p.onDemand(r) || pc.Stretch <= 1)
 }
 
+type refused struct{ problem, allow, words string }
+
+func refusedBy(err error) refused {
+	out := refused{problem: github.ProblemOf(err)}
+	var api *github.APIError
+	if errors.As(err, &api) {
+		out.allow, out.words = api.AllowPage, api.Words()
+	}
+	return out
+}
+
 // Sync reports how fresh the stored runs of repo are: when this process last listed it, whether the first listing is still pending, how many rows are stored and why the last listing failed.
 func (p *Poller) Sync(repo string) (model.RepoSync, bool) {
 	return p.SyncFor(context.Background(), repo)
@@ -85,7 +96,7 @@ func (p *Poller) SyncFor(ctx context.Context, repo string) (model.RepoSync, bool
 		out.PausedUntil = &until
 		out.Syncing = false
 	}
-	out.Problem = r.problem
+	out.Problem, out.AllowURL, out.Words = r.refused.problem, r.refused.allow, r.refused.words
 	if r.looking {
 		out.Reading = 1
 	}
@@ -108,7 +119,7 @@ func (p *Poller) RunJobs(ctx context.Context, repo string, id int64, attempt int
 	}
 	r.mu.Lock()
 	w := r.watchOfLocked(id, attempt)
-	if w != nil && w.has {
+	if w != nil && w.has && !r.overtakenLocked(watchKey{id, attempt}, w.view.Run) {
 		run := w.view.Run
 		r.mu.Unlock()
 		return run, nil

@@ -121,6 +121,7 @@ func run(id int64, workflow, event, branch, sha string, hour float64, c model.Co
 func TestAVersionTagIsNotOfferedAsABranch(t *testing.T) {
 	t.Parallel()
 	runs := model.RunHistory{Runs: []model.Run{
+		run(5, "docker in /deploy - Update #1802087609", "dynamic", "main", "e", 31, model.ConclusionSuccess),
 		run(4, "Release", "push", "v1.24.0", "d", 30, model.ConclusionSuccess),
 		run(3, "Release", "push", "2.0.0-rc.1", "c", 20, model.ConclusionSuccess),
 		run(2, "Release", "push", "release/2.0", "b", 15, model.ConclusionSuccess),

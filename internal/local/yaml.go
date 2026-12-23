@@ -1,10 +1,11 @@
 package local
 
 import (
-	"errors"
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/versatile-sh/mitoshi/internal/config"
 )
 
 type yamlParser struct {
@@ -20,30 +21,52 @@ func parseYAML(src string) (any, error) {
 	}
 	doc, err := p.node(-1)
 	if p.tab != 0 {
-		return nil, errors.New("yaml: tab indentation is not supported at line " + strconv.Itoa(p.tab))
+		return nil, wrongAt(p.tab-1, "a tab cannot indent a line of YAML")
 	}
 	if err != nil {
 		return nil, err
 	}
 	if _, _, ok := p.peek(); ok {
-		return nil, errors.New("yaml: unexpected content at line " + strconv.Itoa(p.pos+1) + "; check the indentation")
+		return nil, wrongAt(p.pos, "unexpected content; check the indentation")
 	}
 	return doc, nil
 }
 
 var anchorOrAlias = regexp.MustCompile(`^[&*][A-Za-z0-9_-]+$`)
 
-func unsupported(v string, line int) error {
-	at := " at line " + strconv.Itoa(line+1)
+func wrongAt(pos int, text string) error { return &config.Error{Line: pos + 1, Msg: text} }
+
+func opensBracket(text string) bool {
+	return strings.HasPrefix(text, "{") || strings.HasPrefix(text, "[")
+}
+
+func (p *yamlParser) value(text string) (any, error) {
+	at := p.pos
+	p.pos++
 	switch {
-	case strings.HasPrefix(v, "{") && strings.HasSuffix(v, "}"):
-		return errors.New("yaml: flow mappings are not supported" + at)
-	case strings.HasPrefix(v, "[") && !strings.HasSuffix(v, "]"):
-		return errors.New("yaml: multi-line flow sequences are not supported" + at)
-	case anchorOrAlias.MatchString(v):
-		return errors.New("yaml: anchors and aliases are not supported" + at)
+	case opensBracket(text):
+		return p.bracket(text, at)
+	case anchorOrAlias.MatchString(text):
+		return nil, wrongAt(at, "anchors and aliases are not supported")
 	}
-	return nil
+	return unquote(text), nil
+}
+
+func (p *yamlParser) bracket(text string, at int) (any, error) {
+	last := at
+	for {
+		v, open, err := config.Inline(text, at+1)
+		if !open {
+			return v, err
+		}
+		_, more, ok := p.peek()
+		if !ok {
+			return nil, wrongAt(at, "this bracket is not closed")
+		}
+		text += strings.Repeat("\n", p.pos-last) + more
+		last = p.pos
+		p.pos++
+	}
 }
 
 func stripComment(s string) string {
@@ -127,21 +150,6 @@ func unquote(v string) string {
 	return v
 }
 
-func scalar(v string) any {
-	if strings.HasPrefix(v, "[") && strings.HasSuffix(v, "]") {
-		inner := strings.TrimSpace(v[1 : len(v)-1])
-		out := []any{}
-		if inner == "" {
-			return out
-		}
-		for _, part := range strings.Split(inner, ",") {
-			out = append(out, unquote(strings.TrimSpace(part)))
-		}
-		return out
-	}
-	return unquote(v)
-}
-
 func (p *yamlParser) node(parent int) (any, error) {
 	ind, text, ok := p.peek()
 	if !ok || ind <= parent {
@@ -150,14 +158,10 @@ func (p *yamlParser) node(parent int) (any, error) {
 	if isSeqItem(text) {
 		return p.seq(ind)
 	}
-	if _, _, found := splitKey(text); found {
+	if _, _, found := splitKey(text); found && !opensBracket(text) {
 		return p.mapping(ind)
 	}
-	if err := unsupported(text, p.pos); err != nil {
-		return nil, err
-	}
-	p.pos++
-	return scalar(text), nil
+	return p.value(text)
 }
 
 func (p *yamlParser) mapping(ind int) (map[string]any, error) {
@@ -169,17 +173,16 @@ func (p *yamlParser) mapping(ind int) (map[string]any, error) {
 		}
 		key, val, found := splitKey(text)
 		if !found {
-			return nil, errors.New("yaml: expected key: value at line " + strconv.Itoa(p.pos+1))
+			return nil, wrongAt(p.pos, "expected key: value")
 		}
-		line := p.pos
-		p.pos++
 		if _, dup := m[key]; dup {
-			return nil, errors.New("yaml: duplicate key " + strconv.Quote(key) + " at line " + strconv.Itoa(line+1))
+			return nil, wrongAt(p.pos, "duplicate key "+strconv.Quote(key))
 		}
 		var v any
 		var err error
 		switch {
 		case val == "":
+			p.pos++
 			ni, nt, nok := p.peek()
 			switch {
 			case nok && ni == ind && isSeqItem(nt):
@@ -188,11 +191,10 @@ func (p *yamlParser) mapping(ind int) (map[string]any, error) {
 				v, err = p.node(ind)
 			}
 		case isBlockHeader(val):
+			p.pos++
 			v = p.block(ind, val)
 		default:
-			if err = unsupported(val, line); err == nil {
-				v = scalar(val)
-			}
+			v, err = p.value(val)
 		}
 		if err != nil {
 			return nil, err
@@ -222,10 +224,7 @@ func (p *yamlParser) seq(ind int) ([]any, error) {
 			p.pos++
 			out = append(out, p.block(ind, rest))
 		default:
-			if err := unsupported(rest, p.pos); err != nil {
-				return nil, err
-			}
-			if _, _, found := splitKey(rest); found {
+			if _, _, found := splitKey(rest); found && !opensBracket(rest) {
 				p.lines[p.pos] = strings.Repeat(" ", offset) + rest
 				m, err := p.mapping(offset)
 				if err != nil {
@@ -234,8 +233,11 @@ func (p *yamlParser) seq(ind int) ([]any, error) {
 				out = append(out, m)
 				continue
 			}
-			p.pos++
-			out = append(out, scalar(rest))
+			v, err := p.value(rest)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, v)
 		}
 	}
 }

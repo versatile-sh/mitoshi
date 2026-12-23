@@ -29,16 +29,19 @@ type FlakyReport struct {
 }
 
 // FlakyObservation is one run's outcome of one test; Flip marks a run whose commit both failed and passed.
+// Retried is true when the report of the run itself shows the test failing and then passing.
 type FlakyObservation struct {
-	RunID    int64      `json:"run_id"`
-	Attempt  int        `json:"attempt"`
-	Project  string     `json:"project,omitempty"`
-	SHA      string     `json:"sha,omitempty"`
-	Workflow string     `json:"workflow"`
-	Branch   string     `json:"branch,omitempty"`
-	At       time.Time  `json:"at"`
-	Status   TestStatus `json:"status"`
-	Flip     bool       `json:"flip"`
+	RunID     int64      `json:"run_id"`
+	Attempt   int        `json:"attempt"`
+	RunNumber int        `json:"run_number,omitempty"`
+	Project   string     `json:"project,omitempty"`
+	SHA       string     `json:"sha,omitempty"`
+	Workflow  string     `json:"workflow"`
+	Branch    string     `json:"branch,omitempty"`
+	At        time.Time  `json:"at"`
+	Status    TestStatus `json:"status"`
+	Flip      bool       `json:"flip"`
+	Retried   bool       `json:"retried,omitempty"`
 }
 
 // FlakyHistory is the answer of GET /api/flaky/history: every observation of one test, newest first.

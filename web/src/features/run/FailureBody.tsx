@@ -2,14 +2,12 @@ import { runHref } from '../../app/route'
 import type { JobView } from '../../model/types'
 import { Badge, Picker, RouteLink, Tip } from '../../ui'
 import { plural } from '../../lib/format'
-import { jobNames, jobsOf, kindOfFailure, messageOf, stepOf } from '../diagnosis/derive'
+import { hintOf, jobNames, jobsOf, kindOfFailure, messageOf, stepOf } from '../diagnosis/derive'
 import type { Failure } from '../diagnosis/types'
 import { Said } from '../fleet/Said'
 import { FailureRow } from './FailureRow'
 import { isNews } from './insight'
 import './findings.css'
-
-const nextStep = (hint: string): string => hint.replace(/\bthe excerpt\b/g, 'the lines below')
 
 const placeOf = (f: Failure): string => (f.file ? `${f.file}${f.line ? `:${f.line}` : ''}` : '')
 
@@ -113,7 +111,7 @@ export const FailureBody = ({
           {message && isNews(message, f.title) ? <p>{message}</p> : null}
           {f.hint ? (
             <p>
-              <b>What to do:</b> <Said text={nextStep(f.hint)} />
+              <b>What to do:</b> <Said text={hintOf(f, 'the lines below')} />
             </p>
           ) : null}
         </div>

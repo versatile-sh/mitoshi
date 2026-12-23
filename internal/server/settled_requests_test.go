@@ -69,6 +69,8 @@ var requestKinds = []struct {
 	{"check runs", regexp.MustCompile(`/check-runs$`)},
 	{"annotations", regexp.MustCompile(`/annotations$`)},
 	{"job log", regexp.MustCompile(`/logs$`)},
+	{"pull request", regexp.MustCompile(`/pulls/\d+$`)},
+	{"graphql", regexp.MustCompile(`/graphql$`)},
 }
 
 func (g *countedGitHub) serve(w http.ResponseWriter, r *http.Request) {

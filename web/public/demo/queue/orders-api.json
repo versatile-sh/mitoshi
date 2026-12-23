@@ -1,0 +1,13 @@
+{
+ "labels": [
+  {"label":"linux","kind":"github-hosted","jobs":269,"wait_p50_s":5,"wait_p95_s":11,"wait_max_s":322,"exec_p50_s":159,"exec_p95_s":552}
+ ],
+ "repos": [
+  {"repo":"versatile-sh/orders-api","jobs":269,"wait_p50_s":5,"wait_p95_s":11,"wait_max_s":322}
+ ],
+ "saturation": {"since":"2026-12-04T15:57:40Z","until":"2026-12-18T15:57:40Z","bucket_s":25200,"series":[{"label":"linux","kind":"github-hosted","peak_running":5,"peak_waiting":4,"running":[0,5,0,0,0,0,0,2,5,5,5,5,0,5,5,5,5,0,5,5,2,0,5,5,0,0,0,0,0,0,0,5,5,5,0,5,5,1,0,5,0,5,5,5,5,5,5,5],"waiting":[0,4,0,0,0,0,0,2,4,4,4,4,0,4,4,4,4,0,4,4,2,0,4,4,0,0,0,0,0,0,0,4,4,4,0,4,4,1,0,4,0,4,4,4,4,4,4,4],"runners_online":null,"runners_busy":null}],"runners_online":0},
+ "skipped": {"unstarted":0,"invalid":0},
+ "runners": {"read":1,"unavailable":0},
+ "reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0},
+ "coverage": {"runs_considered":50,"runs_analysed":50,"runs_failed":0,"truncated":false}
+}

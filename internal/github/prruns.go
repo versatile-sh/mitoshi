@@ -69,6 +69,7 @@ func (p *prSource) PullRequestBranch(ctx context.Context, repo string, number in
 		out.Subjects[w.HeadSHA] = strings.TrimSpace(subject)
 		out.Runs = append(out.Runs, p.convertBranchRun(repo, w))
 	}
+	out.Runs = runsWith(out.Runs, p.c.known(ctx, repo, pr.Head.SHA), pr.Head.Ref)
 	slices.SortFunc(out.Runs, newestRunFirst)
 	return out, nil
 }
@@ -96,6 +97,7 @@ func (p *prSource) CommitRuns(ctx context.Context, repo, sha string) ([]model.Ru
 	for _, w := range raw {
 		out = append(out, p.convertBranchRun(repo, w))
 	}
+	out = runsWith(out, p.c.known(ctx, repo, sha), "")
 	slices.SortFunc(out, newestRunFirst)
 	return out, nil
 }

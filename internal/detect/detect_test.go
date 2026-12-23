@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"math"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -92,7 +93,7 @@ func TestFixtureTimeoutProximity(t *testing.T) {
 	}
 	near(t, "duration", fs[0].Evidence["duration_s"].V, 1829, 0.5)
 	near(t, "timeout", fs[0].Evidence["timeout_s"].V, 1800, 0.5)
-	if fs[0].Vs != "timeout 30 min" {
+	if fs[0].Vs != "a limit of 30 minutes" {
 		t.Errorf("Vs = %q", fs[0].Vs)
 	}
 }
@@ -100,7 +101,7 @@ func TestFixtureTimeoutProximity(t *testing.T) {
 func TestFixtureCounts(t *testing.T) {
 	t.Parallel()
 	a := analyzeFixture(t)
-	want := map[string]int{"PAR001": 2, "PAR002": 1, "PAR004": 4, "PAR005": 2, "PAR006": 1, "SET001": 0, "CAC001": 1, "REL003": 1, "CST001": 1}
+	want := map[string]int{"PAR001": 2, "PAR002": 1, "PAR004": 4, "PAR005": 1, "PAR006": 1, "SET001": 0, "CAC001": 1, "REL003": 1, "CST001": 1}
 	for id, n := range want {
 		if got := len(byDetector(a, id)); got != n {
 			t.Errorf("%s findings = %d, want %d", id, got, n)
@@ -114,8 +115,8 @@ func TestFixtureCounts(t *testing.T) {
 	for _, f := range byDetector(a, "PAR005") {
 		jobs[f.Untrusted["step"]] = f.Evidence["jobs"].V
 	}
-	if jobs["Build vtc from this commit"] != 10 {
-		t.Errorf("build duplicates = %v, want 10", jobs)
+	if len(jobs) != 1 || jobs["Build vtc from this commit"] != 10 {
+		t.Errorf("duplicates = %v, want the build in 10 jobs and no step that only prepares its own machine", jobs)
 	}
 }
 
@@ -156,14 +157,14 @@ func TestCoverageSkipsWithoutSamplesAndHistory(t *testing.T) {
 		reasons[s.ID] = s.Reason
 	}
 	for _, id := range []string{"RES001", "RES002", "RES003", "RES004"} {
-		if reasons[id] != "no runner samples" {
+		if reasons[id] != "nothing was measured on the machines" {
 			t.Errorf("%s reason = %q", id, reasons[id])
 		}
 		if len(byDetector(a, id)) != 0 {
 			t.Errorf("%s must not produce findings", id)
 		}
 	}
-	if reasons["REG001"] != "no run history" {
+	if reasons["REG001"] != "there is no earlier run to compare with" {
 		t.Errorf("REG001 reason = %q", reasons["REG001"])
 	}
 	if len(a.Coverage.Sources) != 1 || a.Coverage.Sources[0] != "jobs" {
@@ -430,6 +431,69 @@ func TestRegressionVerdicts(t *testing.T) {
 	}
 }
 
+func TestASlowdownSaysBothTimesInPlainWords(t *testing.T) {
+	t.Parallel()
+	fs := byDetector(detect.Analyze(regInput(100, []float64{58, 60, 62, 59, 61, 60}), detect.All()), "REG001")
+	if len(fs) == 0 {
+		t.Fatal("no finding for a job that took 100 s and usually takes 60 s")
+	}
+	for _, f := range fs {
+		if f.Title != "Took 1m 40s, usually 1m 00s" || f.Happened != "That is 40s more, 67% longer than usual. Usual is the middle one of 6 earlier runs (median)." || f.Vs != "usual: the middle one of 6 earlier runs" || f.Savings.Method != "back to the usual time" {
+			t.Errorf("title %q, happened %q, against %q, saving %q", f.Title, f.Happened, f.Vs, f.Savings.Method)
+		}
+	}
+}
+
+func TestASlowdownNeedsSecondsAsWellAsAShare(t *testing.T) {
+	t.Parallel()
+	short := []float64{1, 1, 2, 1, 1, 1}
+	if fs := byDetector(detect.Analyze(regInput(20, short), detect.All()), "REG001"); len(fs) != 0 {
+		t.Errorf("a step that grew from 1 s to 20 s is reported: %+v", fs)
+	}
+	if fs := byDetector(detect.Analyze(regInput(47, short), detect.All()), "REG001"); len(fs) == 0 {
+		t.Error("a step that grew from 1 s to 47 s is not reported")
+	}
+}
+
+func TestTheTimeLostSaysHowSevereASlowdownIs(t *testing.T) {
+	t.Parallel()
+	own := map[string]map[string]float64{"REG001": {"high_s": 40, "medium_pct": 20}}
+	tests := []struct {
+		usual, now float64
+		set        map[string]map[string]float64
+		want       string
+	}{
+		{usual: 2, now: 47, want: model.SeverityMedium},
+		{usual: 1500, now: 2100, want: model.SeverityHigh},
+		{usual: 1500, now: 1799, want: model.SeverityMedium},
+		{usual: 60, now: 120, want: model.SeverityHigh},
+		{usual: 60, now: 119, want: model.SeverityMedium},
+		{usual: 40, now: 60, want: model.SeverityMedium},
+		{usual: 41, now: 61, want: model.SeverityLow},
+		{usual: 700, now: 820, want: model.SeverityMedium},
+		{usual: 700, now: 819, want: model.SeverityLow},
+		{usual: 2, now: 47, set: own, want: model.SeverityHigh},
+		{usual: 100, now: 125, set: own, want: model.SeverityMedium},
+	}
+	for _, tt := range tests {
+		cfg, err := detect.ApplyThresholds(detect.DefaultConfig(), tt.set)
+		if err != nil {
+			t.Fatal(err)
+		}
+		in := regInput(tt.now, slices.Repeat([]float64{tt.usual}, 6))
+		in.Config = cfg
+		fs := byDetector(detect.Analyze(in, detect.All()), "REG001")
+		if len(fs) == 0 {
+			t.Errorf("%v s after %v s is not reported", tt.now, tt.usual)
+		}
+		for _, f := range fs {
+			if f.Severity != tt.want {
+				t.Errorf("%v s after %v s is %s with %v, want %s", tt.now, tt.usual, f.Severity, tt.set, tt.want)
+			}
+		}
+	}
+}
+
 func TestRegressionPermutationTest(t *testing.T) {
 	t.Parallel()
 	rising := make([]float64, 15)
@@ -453,28 +517,6 @@ func TestRegressionPermutationTest(t *testing.T) {
 	}
 	if n := len(byDetector(detect.Analyze(regInput(100, flat), detect.All()), "REG001")); n != 0 {
 		t.Errorf("insignificant shift fired %d findings", n)
-	}
-}
-
-func TestStepKind(t *testing.T) {
-	t.Parallel()
-	tests := map[string]string{
-		"Run actions/checkout@abc":   detect.KindCheckout,
-		"Post Run actions/cache@abc": detect.KindCache,
-		"Upload artifact":            detect.KindUpload,
-		"Run actions/setup-go@abc":   detect.KindSetup,
-		"Install dependencies":       detect.KindInstall,
-		"Run golangci-lint":          detect.KindLint,
-		"Run unit tests":             detect.KindTest,
-		"Build binary":               detect.KindBuild,
-		"Build vtc from this commit, outside the cache it saves": detect.KindBuild,
-		"Set up job":   detect.KindOther,
-		"Complete job": detect.KindOther,
-	}
-	for name, want := range tests {
-		if got := detect.StepKind(name); got != want {
-			t.Errorf("StepKind(%q) = %s, want %s", name, got, want)
-		}
 	}
 }
 
@@ -553,6 +595,30 @@ func TestDominantStepSkipsTrivialAndMerges(t *testing.T) {
 	near(t, "total", got[0].Evidence["total_step_s"].V, 900, 0)
 }
 
+func TestDominantStepOffTheLongestPathComesLastAndSavesMachineTimeOnly(t *testing.T) {
+	t.Parallel()
+	for _, longest := range []int{0, 1, 2} {
+		seconds := []float64{200, 200, 200}
+		seconds[longest] = 500
+		run := dominantRun(seconds...)
+		for i := range run.Jobs {
+			run.Jobs[i].Name, run.Jobs[i].Group = []string{"unit", "api", "browser"}[i], ""
+		}
+		got := byDetector(detect.Analyze(model.Input{Run: run, Now: run.ObservedAt}, detect.All()), "PAR004")
+		if len(got) != 3 {
+			t.Fatalf("findings = %d, want 3", len(got))
+		}
+		if got[0].JobID != run.Jobs[longest].ID || got[0].Action.Kind != "split_step" || got[0].Evidence["path_jobs"].V != 1 {
+			t.Errorf("first = job %d, %s, %v, want job %d", got[0].JobID, got[0].Action.Kind, got[0].Evidence["path_jobs"], run.Jobs[longest].ID)
+		}
+		for _, f := range got[1:] {
+			if f.Action.Kind != "speed_up_step" || !strings.HasSuffix(f.Happened, "Even with a faster step the run would end at the same time, because this job is not among those that decide its end.") {
+				t.Errorf("job %d: %s, %q", f.JobID, f.Action.Kind, f.Happened)
+			}
+		}
+	}
+}
+
 func TestCacheCostAggregatesAndSkipsMisclassifiedBuild(t *testing.T) {
 	t.Parallel()
 	a := analyzeFixture(t)
@@ -583,6 +649,60 @@ func TestTimeoutProximityWithoutReportedTimeout(t *testing.T) {
 	run.Jobs[0].Conclusion = model.ConclusionSuccess
 	if got := byDetector(detect.Analyze(model.Input{Run: run, Now: end}, detect.All()), "REL003"); len(got) != 0 {
 		t.Errorf("a job well under the 360 min default fired: %d", len(got))
+	}
+}
+
+func TestShardSetsAreJobsSplitIntoParts(t *testing.T) {
+	t.Parallel()
+	tests := map[string]struct {
+		names []string
+		want  []string
+	}{
+		"number and total":              {[]string{"e2e (1, 3)", "e2e (2, 3)", "e2e (3, 3)"}, []string{"e2e"}},
+		"total and number from 0":       {[]string{"port (mac, 2, 0)", "port (mac, 2, 1)"}, []string{"port (mac)"}},
+		"number of total":               {[]string{"layout (1/2)", "layout (2/2)"}, []string{"layout"}},
+		"one split for each browser":    {[]string{"e2e (firefox, 1)", "e2e (chromium, 1)", "e2e (firefox, 2)", "e2e (chromium, 2)"}, []string{"e2e (chromium)", "e2e (firefox)"}},
+		"versions are no parts":         {[]string{"test (18)", "test (20)"}, nil},
+		"versions in a row":             {[]string{"test (21)", "test (22)"}, nil},
+		"the same number twice":         {[]string{"e2e (5)", "e2e (5)"}, nil},
+		"names without a number":        {[]string{"build (linux)", "build (macos)"}, nil},
+		"a job that is not one of many": {[]string{"e2e (1)"}, nil},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			end := t0.Add(time.Minute)
+			run := model.Run{Status: model.StatusCompleted, ObservedAt: end}
+			for i, n := range tt.names {
+				j := model.Job{ID: int64(i + 1), Name: n, Status: model.StatusCompleted, StartedAt: &t0, CompletedAt: &end}
+				j.Group, j.Index = model.PartOf(n)
+				run.Jobs = append(run.Jobs, j)
+			}
+			var got []string
+			for _, s := range detect.ShardSets(run, end, detect.DefaultConfig()) {
+				got = append(got, s.Group)
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("split jobs = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestAPartThatDidNotStartLeavesItsJobSplit(t *testing.T) {
+	t.Parallel()
+	end := t0.Add(time.Minute)
+	run := model.Run{Status: model.StatusInProgress, ObservedAt: end}
+	for i := range 3 {
+		j := model.Job{ID: int64(i + 1), Name: "e2e (" + itoaT(i+1) + ")", Group: "e2e", Index: i + 1, Status: model.StatusInProgress, StartedAt: &t0}
+		if i == 1 {
+			j.Status, j.StartedAt = model.StatusQueued, nil
+		}
+		run.Jobs = append(run.Jobs, j)
+	}
+	sets := detect.ShardSets(run, end, detect.DefaultConfig())
+	if len(sets) != 1 || !slices.Equal(sets[0].JobIDs, []int64{1, 3}) {
+		t.Fatalf("split jobs = %+v, want one with the jobs 1 and 3", sets)
 	}
 }
 

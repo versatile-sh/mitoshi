@@ -1,3 +1,4 @@
+import { emsOf, MONO_EM } from '../../lib/textWidth'
 import type { PrFile } from './types'
 
 export type TreeFile = { kind: 'file'; key: string; name: string; file: PrFile }
@@ -16,7 +17,8 @@ export type TreeNode = TreeFile | TreeDir
 
 type Draft = { dirs: Map<string, Draft>; files: PrFile[] }
 
-const byName = (a: string, b: string): number => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
+const byName = (a: string, b: string): number =>
+  a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
 
 const grow = (files: PrFile[]): Draft => {
   const root: Draft = { dirs: new Map(), files: [] }
@@ -110,6 +112,26 @@ export const visibleRows = (nodes: TreeNode[], shut: ReadonlySet<string>): TreeR
   walk(nodes, 1, null)
   return out
 }
+
+const TEXT = 0.8125
+const COUNT = 0.75
+const DIR_MARKS = 5.5
+const FILE_MARKS = 6.5
+
+const countsOf = ({ additions, deletions }: PrFile): string =>
+  [additions > 0 ? `+${additions}` : '', deletions > 0 ? `-${deletions}` : ''].join('')
+
+const roomOf = (node: TreeNode, level: number): number =>
+  node.kind === 'file'
+    ? level + FILE_MARKS + MONO_EM * (TEXT * node.name.length + COUNT * countsOf(node.file).length)
+    : Math.max(
+        level + DIR_MARKS + TEXT * emsOf(node.name),
+        ...node.children.map((child) => roomOf(child, level + 1)),
+      )
+
+/** How many rem the tree needs to show every name whole, with every folder open. */
+export const treeRoom = (nodes: TreeNode[]): number =>
+  Math.ceil(2 * Math.max(0, ...nodes.map((node) => roomOf(node, 0)))) / 2
 
 /** The id of the section that holds a file's diff: every character outside `[A-Za-z0-9_]` is spelled out, so two paths never share an id. */
 export const fileAnchor = (filename: string): string =>

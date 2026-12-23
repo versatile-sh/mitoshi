@@ -22,6 +22,12 @@ describe('STACKS', () => {
     expect(stackOf('swift').record).toContain('--xunit-output')
   })
 
+  it('names the one file of a stack where its command writes it', () => {
+    for (const { id, file, record } of STACKS.filter((s) => s.file))
+      expect(`${record} ${noteOf(id)}`).toContain(file)
+    expect(STACKS.filter((s) => !s.file).map((s) => s.id)).toEqual(['maven', 'gradle'])
+  })
+
   it('falls back to the first stack for an unknown id', () => {
     expect(stackOf('cobol').id).toBe('go')
   })

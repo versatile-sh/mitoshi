@@ -100,6 +100,7 @@ func AggregateFindings(views []model.RunView) []model.FindingGroup {
 	var lo, hi time.Time
 	for _, v := range views {
 		run := v.Run
+		run.Workflow = model.WorkflowOf(run.Workflow)
 		if lo.IsZero() || run.CreatedAt.Before(lo) {
 			lo = run.CreatedAt
 		}

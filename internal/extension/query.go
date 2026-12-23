@@ -182,10 +182,12 @@ func (b *builder) panels(v *version) {
 }
 
 // Row is one run, job, finding or test with what a query may ask of it: Text holds the names and Number the seconds and the dollars.
+// A failure rate is of the rows that Passed or Failed; one that was cancelled or skipped did neither.
 type Row struct {
 	At     time.Time
 	Text   map[string]string
 	Number map[string]float64
+	Passed bool
 	Failed bool
 	Flaky  bool
 }
@@ -226,12 +228,15 @@ func unitOf(measure string) string {
 }
 
 type cell struct {
-	n, failed, flaky int
-	values           []float64
+	n, passed, failed, flaky int
+	values                   []float64
 }
 
 func (c *cell) add(r Row, span string) {
 	c.n++
+	if r.Passed {
+		c.passed++
+	}
 	if r.Failed {
 		c.failed++
 	}
@@ -254,10 +259,11 @@ func (c *cell) value(measure string) *float64 {
 	case measure == "flaky":
 		out = float64(c.flaky)
 	case measure == "failure_rate":
-		if c.n == 0 {
+		settled := c.passed + c.failed
+		if settled == 0 {
 			return nil
 		}
-		out = 100 * float64(c.failed) / float64(c.n)
+		out = 100 * float64(c.failed) / float64(settled)
 	case fold == "sum":
 		for _, v := range c.values {
 			out += v

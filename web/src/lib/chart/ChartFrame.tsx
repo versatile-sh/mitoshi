@@ -15,10 +15,11 @@ export type ChartFrameProps = {
   live?: string
   plotProps: HTMLAttributes<HTMLDivElement>
   overlay?: ReactNode
+  names?: ReactNode
   children?: ReactNode
 }
 
-/** The shared frame of a time-axis chart: value ticks, an interactive plot with gridlines and time ticks, and the time labels; the marks are its children. */
+/** The shared frame of a time-axis chart: value ticks, an interactive plot with gridlines and time ticks, and the time labels; the marks are its children, `names` stand at the right of the plot. */
 export const ChartFrame = ({
   size,
   plotRef,
@@ -30,6 +31,7 @@ export const ChartFrame = ({
   live,
   plotProps,
   overlay,
+  names,
   children,
 }: ChartFrameProps) => {
   const base = y(0)
@@ -89,6 +91,7 @@ export const ChartFrame = ({
           </span>
         )}
       </div>
+      {names}
       <div className="chart-x" aria-hidden>
         {ready
           ? ticks.map((t) => (

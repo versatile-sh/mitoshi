@@ -1,0 +1,7 @@
+{
+ "branch": "perf/shared-types",
+ "commits": [
+  {"sha":"642bdb7bd5a19a9d5d11995fbb66f7ef13a2eb4c","subject":"Share the type check between two rules","head":true,"runs":[{"provider":"github","repo":"versatile-sh/vxc","id":50322355949,"attempt":1,"number":2316,"workflow":"ci","branch":"perf/shared-types","sha":"642bdb7bd5a19a9d5d11995fbb66f7ef13a2eb4c","event":"pull_request","ref_class":"pr","title":"Share the type check between two rules","actor":"noor","url":"https://github.com/versatile-sh/vxc/actions/runs/50322355949","status":"completed","conclusion":"success","created_at":"2026-12-18T11:51:41Z","duration_s":304,"queue_s":8,"max_queue_s":12,"jobs_done":9,"jobs_total":9,"findings":5,"top_severity":"low","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":0.258}]}
+ ],
+ "more": false
+}

@@ -1,5 +1,6 @@
 import { timeQuery, useTimeRange } from '../../app/range'
 import { useVariables } from '../../app/variables'
+import { count } from '../../lib/format'
 import { toProblem } from '../../lib/problem'
 import { Button } from '../../ui'
 import { useActiveOrg } from '../workspace/org'
@@ -27,7 +28,9 @@ export const coverageText = ({
 }: Pick<ReadMoreProps, 'read' | 'total' | 'noun' | 'verb'>): string => {
   const runs = total === 1 ? `${noun} run` : `${noun} runs`
   if (total === 0) return `No ${noun} runs in the range.`
-  return read >= total ? `All ${total} ${runs} ${verb.done}.` : `${read} of ${total} ${runs} ${verb.done}.`
+  return read >= total
+    ? `All ${count(total)} ${runs} ${verb.done}.`
+    : `${count(read)} of ${count(total)} ${runs} ${verb.done}.`
 }
 
 /** How much of the window was read, with the button that reads a few more runs: they cost GitHub requests, so only a person asks for them. */

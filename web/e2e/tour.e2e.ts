@@ -3,7 +3,13 @@ import { TOURS } from '../src/features/help/tourSteps'
 import { open } from './open'
 import { RUN } from './pages'
 
-const places = { home: '/', run: `/run/${RUN}` } as const
+/** Where each tour is started: on the tab a page opens on, and on one that holds none of its stops. */
+const starts = [
+  ['home', '/'],
+  ['home', '/?tab=breakdown'],
+  ['run', `/run/${RUN}`],
+  ['run', `/run/${RUN}?tab=artifacts`],
+] as const
 
 /** What each stop of a tour may point at; the forms of one stop share its title. */
 const stopsOf = (id: keyof typeof TOURS): string[][] =>
@@ -11,13 +17,14 @@ const stopsOf = (id: keyof typeof TOURS): string[][] =>
     TOURS[id].filter((stop) => stop.title === title).map((stop) => stop.target),
   )
 
-/** Opens Help where this size has it: the button of the top bar, or the menu of a phone. */
+/** Opens the help of the page where this size has it: the button of the top bar, or the menu of a phone, which opens on the guide. */
 const openHelp = async (page: Page) => {
   const button = page.locator('#help-button')
   if (await button.isVisible()) return button.click()
   await page.getByRole('button', { name: 'Open menu' }).click()
   await page.getByRole('button', { name: /^Demo session/ }).click()
-  return page.getByRole('menuitem', { name: 'Documentation' }).click()
+  await page.getByRole('menuitem', { name: 'Documentation' }).click()
+  return page.getByRole('tab', { name: 'This page' }).click()
 }
 
 /** The step on screen and whether its target can be seen: `hidden` when the head of it or most of it is off the screen or under another layer. */
@@ -37,10 +44,11 @@ const readStop = (page: Page, targets: string[]): Promise<string[]> =>
     return [step, head && parts.length > 1 ? 'in sight' : 'hidden']
   }, targets)
 
-for (const id of ['home', 'run'] as const)
-  test(`every stop of the tour of ${id} points at something in sight`, async ({ page }) => {
+for (const [id, from] of starts)
+  test(`every stop of the tour of ${id} points at something in sight, from ${from}`, async ({ page }) => {
     const stops = stopsOf(id)
-    await open(page, places[id])
+    await open(page, from)
+    const start = page.url()
     await openHelp(page)
     await page.getByRole('button', { name: 'Page tour', exact: true }).click()
     for (const [at, targets] of stops.entries()) {
@@ -48,4 +56,7 @@ for (const id of ['home', 'run'] as const)
       await page.locator('[data-tour-next]').click()
     }
     await expect(page.locator('.tour-pop')).toHaveCount(0)
+    if (page.url() === start) return
+    await page.goBack()
+    await expect(page).toHaveURL(start)
   })

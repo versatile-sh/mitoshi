@@ -5,7 +5,7 @@ export type Json = Record<string, unknown>
 
 export type StepLabel = { text: string; full: string }
 
-const PIN = /@([0-9a-f]{7})[0-9a-f]{33}\b/g
+const PIN = /@[0-9a-f]{40}\b/g
 const MAX = 72
 const RUN = /^(Post )?Run\s+(?!(?:the|an?|all|our|each|every)\s)/
 
@@ -36,10 +36,10 @@ export const pad = (n: number): string => String(n).padStart(2, '0')
 /** An ISO timestamp as `YYYY-MM-DD HH:MM:SS`. */
 export const stamp = (iso: string): string => iso.slice(0, 19).replace('T', ' ')
 
-/** Short display name of a step on one line: no `Run` before a command, though "Run the tests" keeps it, and a pinned action cut to seven characters. */
+/** Short display name of a step on one line: no `Run` before a command, though "Run the tests" keeps it, and no commit after a pinned action. */
 export const stepLabel = (name: string): StepLabel => {
   const full = name.trim()
   const first = (full.split('\n')[0] ?? '').replace(/\s+/g, ' ').trim()
-  const text = first.replace(RUN, '$1').replace(PIN, '@$1')
+  const text = first.replace(RUN, '$1').replace(PIN, '')
   return { text: text.length > MAX ? `${text.slice(0, MAX - 1)}…` : text, full }
 }

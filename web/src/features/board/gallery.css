@@ -1,13 +1,9 @@
 .gallery {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  min-block-size: calc(min(70dvh, var(--sheet-room)) - var(--space-4) - var(--sheet-end));
+  block-size: calc(min(70dvh, var(--sheet-room)) - var(--space-4) - var(--sheet-end));
 }
 .gallery-head {
-  position: sticky;
-  inset-block-start: calc(-1 * var(--space-4));
-  z-index: 1;
   display: flex;
   flex: none;
   flex-wrap: wrap;
@@ -16,7 +12,6 @@
   margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0;
   padding: var(--space-2) calc(var(--space-4) - var(--space-3)) 0;
   box-shadow: 0 1px 0 var(--line);
-  background: var(--raised);
 }
 .gallery-head > .search-field {
   flex: 0 1 18rem;
@@ -40,10 +35,14 @@
   font-size: var(--text-label);
   line-height: var(--control-height);
 }
+.gallery-list {
+  flex: 1 1 0;
+  margin-inline: calc(-1 * var(--space-4));
+  padding: var(--space-4);
+  overflow-y: auto;
+}
 .gallery-grid {
   display: grid;
-  flex: 1 0 auto;
-  align-content: start;
   gap: var(--space-5) var(--space-4);
   margin: 0;
   padding: 0;
@@ -82,8 +81,17 @@
 .gallery-view :is(.cell, .stat) {
   box-shadow: none;
 }
-.gallery-view .panel-menu {
+.gallery-view .cell-body {
+  scrollbar-width: none;
+}
+.gallery-view :is(.btn, .segmented-host, .toolbar, .search-field, .popover, .ch-rank-tick) {
   display: none;
+}
+.gallery-view.board .stat {
+  padding-block: var(--pad-card);
+}
+.gallery-view.board .stat:has(> .spark) {
+  grid-template-rows: auto auto 1fr;
 }
 .gallery-card:hover {
   background: none;

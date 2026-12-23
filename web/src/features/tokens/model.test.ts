@@ -46,7 +46,7 @@ describe('formProblem', () => {
   it.each([
     ['a ready form', ok, ''],
     ['no name', { ...ok, name: '  ' }, 'Name the token'],
-    ['no scope', { ...ok, scopes: [] }, 'at least one scope'],
+    ['no scope', { ...ok, scopes: [] }, 'at least one thing'],
     ['no days', { ...ok, days: 0 }, 'Expiry is 1 to 365'],
     ['too many days', { ...ok, days: 366 }, 'Expiry is 1 to 365'],
     ['a bad repository', { ...ok, repos: 'acme' }, '"acme" is not owner/name'],

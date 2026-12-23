@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { askersOf, howOf, MOST_ADDRESSES, noteAsked, readAs } from './reads'
+import { askersOf, howOf, isEarly, MOST_ADDRESSES, noteAsked, noteEarly, readAs } from './reads'
 
 const signal = () => new AbortController().signal
 
@@ -53,5 +53,21 @@ describe('the queries that asked for an address', () => {
     expect(askersOf('old').size).toBe(0)
     expect(askersOf('kept').size).toBe(1)
     expect(askersOf(`pr?number=${MOST_ADDRESSES - 2}`).size).toBe(1)
+  })
+})
+
+describe('the answers that nobody opened yet', () => {
+  it('are known until somebody does', () => {
+    noteEarly('prsPage(1)', true)
+    expect([isEarly('prsPage(1)'), isEarly('prsPage(2)')]).toEqual([true, false])
+    noteEarly('prsPage(1)', false)
+    expect(isEarly('prsPage(1)')).toBe(false)
+  })
+
+  it('are forgotten oldest first, like the addresses', () => {
+    noteEarly('old', true)
+    for (let i = 0; i < MOST_ADDRESSES; i += 1) noteEarly(`run(${i})`, true)
+    expect(isEarly('old')).toBe(false)
+    expect(isEarly('run(0)')).toBe(true)
   })
 })

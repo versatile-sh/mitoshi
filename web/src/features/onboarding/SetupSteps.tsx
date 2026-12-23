@@ -1,21 +1,22 @@
 import { useId, useState, type ReactNode } from 'react'
+import { plural } from '../../lib/format'
 import { Button, Icon, Meter } from '../../ui'
 import { AiSetup } from './AiSetup'
 import { StepBody } from './StepBodies'
-import { firstOpen, progressOf, type StepId } from './steps'
+import { firstOpen, progressOf, type Step, type StepId } from './steps'
 import type { Setup } from './useSetup'
 import './onboarding.css'
 
 type Picked = StepId | 'done' | 'none' | null
 
-const Marker = ({ done, n }: { done: boolean; n: number }) => (
+const Marker = ({ done, n }: { done: boolean; n?: number | undefined }) => (
   <span className="su-mark" aria-hidden>
-    {done ? <Icon name="check" size={14} /> : n}
+    {done ? <Icon name="check" size={14} /> : (n ?? <Icon name="flag" size={14} />)}
   </span>
 )
 
 type RowProps = {
-  n: number
+  n?: number
   title: string
   detail: string
   done: boolean
@@ -50,7 +51,14 @@ const StepRow = ({ n, title, detail, done, open, onToggle, children }: RowProps)
   )
 }
 
-/** The steps from a first start to the reader's own runs, one open at a time, each checked against the API. */
+const leftOf = (steps: Step[]): string => {
+  const left = steps.filter((s) => !s.done)
+  if (left.length === 0) return 'Everything is set'
+  if (left[0]?.id === 'github') return 'Connect GitHub first, the rest is optional'
+  return `${plural(left.length, 'step')} left, all optional`
+}
+
+/** The steps from a first start to the reader's own runs, one open at a time; what the server knows checks itself. */
 export const SetupSteps = ({ setup, onFinish }: { setup: Setup; onFinish: () => void }) => {
   const { facts, steps, settled, recheck } = setup
   const [picked, setPicked] = useState<Picked>(null)
@@ -79,21 +87,16 @@ export const SetupSteps = ({ setup, onFinish }: { setup: Setup; onFinish: () => 
           </StepRow>
         ))}
         <StepRow
-          n={total + 1}
-          title="Done"
-          detail={
-            next
-              ? `${total - done} step${total - done === 1 ? '' : 's'} left, all optional`
-              : 'Everything is set'
-          }
+          title="Finish"
+          detail={leftOf(steps)}
           done={next === null}
           open={open === 'done'}
           onToggle={() => toggle('done')}
         >
           <p className="su-text">
             {next
-              ? 'You can start with what you have. The steps you skipped stay in Help, under Setup guide.'
-              : 'Mitoshi is connected to your repositories and your AI.'}
+              ? 'You can start with what you have. The rest waits for you in Help, under Setup guide.'
+              : 'You see your runs, and your coding agent can ask about them.'}
           </p>
           <div>
             <Button variant="primary" icon="check" onClick={onFinish}>

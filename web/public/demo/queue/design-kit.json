@@ -1,0 +1,13 @@
+{
+ "labels": [
+  {"label":"linux","kind":"github-hosted","jobs":86,"wait_p50_s":6,"wait_p95_s":230,"wait_max_s":380,"exec_p50_s":84,"exec_p95_s":284}
+ ],
+ "repos": [
+  {"repo":"versatile-sh/design-kit","jobs":86,"wait_p50_s":6,"wait_p95_s":230,"wait_max_s":380}
+ ],
+ "saturation": {"since":"2026-12-04T15:57:40Z","until":"2026-12-18T15:57:40Z","bucket_s":25200,"series":[{"label":"linux","kind":"github-hosted","peak_running":3,"peak_waiting":3,"running":[0,0,0,0,0,0,0,0,0,0,3,0,3,0,0,0,0,0,0,3,3,0,3,3,0,0,0,0,0,0,1,0,0,3,0,0,0,3,0,0,0,0,0,3,3,0,0,3],"waiting":[0,0,0,0,0,0,0,0,0,0,3,0,3,0,0,0,0,0,0,3,3,0,3,3,0,0,0,0,0,0,1,0,0,3,0,0,0,3,0,0,0,0,0,3,3,0,0,3],"runners_online":null,"runners_busy":null}],"runners_online":0},
+ "skipped": {"unstarted":0,"invalid":0},
+ "runners": {"read":1,"unavailable":0},
+ "reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0},
+ "coverage": {"runs_considered":20,"runs_analysed":20,"runs_failed":0,"truncated":false}
+}

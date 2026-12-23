@@ -1,7 +1,6 @@
-import { approx, bytes, duration, metric, pct, ratio, usd } from '../../lib/format'
+import { approx, bytes, duration, metric, pct, usd } from '../../lib/format'
 import { stepLabel } from '../../model/read'
 import type { Analysis, Finding, Metric, Severity } from '../../model/types'
-import { happenedOf } from '../insights/explain'
 
 export const SEVERITY_RANK: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 }
 
@@ -9,14 +8,14 @@ export const byImpact = (a: Finding, b: Finding): number =>
   SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || (b.savings.seconds ?? 0) - (a.savings.seconds ?? 0)
 
 const LABELS: Record<string, string> = {
-  max: 'Slowest shard',
-  max_s: 'Slowest shard',
-  mean: 'Average shard',
-  mean_s: 'Average shard',
+  max: 'Slowest part',
+  max_s: 'Slowest part',
+  mean: 'Average part',
+  mean_s: 'Average part',
   ideal_s: 'Even split',
   ratio: 'Slowest vs average',
   jobs: 'Jobs affected',
-  cv: 'Spread between shards',
+  cv: 'Spread between the parts',
   setup_s: 'Setup time',
   job_s: 'Job time',
   share: 'Share of the job',
@@ -24,15 +23,16 @@ const LABELS: Record<string, string> = {
   total_step_s: 'All copies together',
   duration_s: 'Job time',
   elapsed: 'Time so far',
-  median: 'Usual time (median)',
-  median_s: 'Usual time (median)',
+  median: 'Usual time',
+  median_s: 'Usual time',
   timeout_s: 'Timeout',
   billed_min: 'Billed minutes',
   cost: 'Cost',
   usd: 'Cost',
   budget: 'Budget',
   path_s: 'Longest path',
-  wall_s: 'Run wall time',
+  path_jobs: 'Jobs on the longest path',
+  wall_s: 'Duration of the run',
   total: 'Total',
   total_s: 'Total',
   worst: 'Longest single wait',
@@ -43,18 +43,19 @@ const LABELS: Record<string, string> = {
   history_runs: 'Earlier runs compared',
   p: 'Chance it is noise',
   p_holm: 'Chance it is noise (adjusted)',
-  samples: 'Runner samples',
+  samples: 'Measurements',
   cpu_avg: 'CPU, average',
-  cpu_p95: 'CPU, busiest 5% of the time',
+  cpu_p95: 'CPU at its busiest',
   cores: 'CPU cores',
-  hot_samples: 'Samples over the limit',
-  psi_cpu: 'CPU wait pressure',
-  psi_cpu_max: 'CPU wait pressure, peak',
-  mem_peak_pct: 'Memory, peak',
-  psi_memory_max: 'Memory wait pressure, peak',
+  hot_samples: 'Measurements over the limit',
+  hot_s: 'Longest stretch over the limit',
+  psi_cpu: 'Work that waited for the CPU',
+  psi_cpu_max: 'Work that waited for the CPU, at most',
+  mem_peak_pct: 'Memory at its fullest',
+  psi_memory_max: 'Work that waited for memory, at most',
   oom_kills: 'Out-of-memory kills',
   iowait_avg: 'Disk wait, average',
-  psi_io_max: 'Disk wait pressure, peak',
+  psi_io_max: 'Work that waited for the disk, at most',
   read: 'Data read',
   write: 'Data written',
 }
@@ -69,7 +70,23 @@ export const labelOf = (key: string): string => {
   return LABELS[key] ?? humanize(key)
 }
 
+const timesAsLong = (change: number): string | null => {
+  const times = 1 + change / 100
+  if (times < 1.95) return null
+  if (times < 2.05) return 'twice as long'
+  return `${times < 9.95 ? Number(times.toFixed(1)) : Math.round(times)} times as long`
+}
+
+/** How much longer than another thing something took, from the change in percent: a share, and from about double on how many times as long. */
+export const longerThan = (change: number, other: string): string => {
+  const times = timesAsLong(change)
+  return times ? `${times} as ${other}` : `${pct(change)} longer than ${other}`
+}
+
+export const againstUsual = (change: number): string => longerThan(change, 'usual')
+
 export const valueOf = (key: string, m: Metric): string => {
+  if (key === 'delta_pct') return timesAsLong(m.v) ?? pct(m.v)
   if (key === 'cv' || key === 'share') return pct(m.v * 100)
   if (key === 'p' || key === 'p_holm') return m.v.toFixed(3)
   if (key === 'cores' || m.u === 'cores') return `${m.v}`
@@ -87,24 +104,6 @@ const first = (f: Finding, ...keys: string[]): Metric | null => {
   return null
 }
 
-const OS_NAMES: [RegExp, string][] = [
-  [/macos|darwin/i, 'macOS'],
-  [/windows|win-?(latest|20)/i, 'Windows'],
-  [/ubuntu|linux/i, 'Linux'],
-]
-
-const LONG_SECONDS = /\b(\d{3,}(?:\.\d+)?) s\b/g
-
-const ONE_OF_MANY = /\b1 (job|shard|sample|run|minute|time)s\b/g
-
-/** A sentence of the analysis in the words of the page: 100 seconds or more as minutes, one job is a job, and no names of counters. */
-export const readable = (text: string): string =>
-  text
-    .replace(LONG_SECONDS, (_, s: string) => duration(Number(s)))
-    .replace(ONE_OF_MANY, '1 $1')
-    .replace(/\bpsi_(\w+)/g, '$1 pressure')
-    .replace(/ >= /g, ' at least ')
-
 const FIGURE = /\$?\d+(?:[.,]\d+)*(?:h \d+m|m \d+s|s\b|[%×])?/g
 
 const figuresOf = (text: string): string[] => text.match(FIGURE) ?? []
@@ -117,9 +116,13 @@ export const isNews = (text: string, said: string): boolean => {
   return figures.some((x) => !known.has(x))
 }
 
-/** Where a finding is, in the words of the workflow: its job and step, the chain of jobs, the runners, or the whole run. */
+const isSlowdown = ({ detector, title }: Finding): boolean =>
+  detector === 'REG001' && /^(?:Took|Takes) /.test(title)
+
+/** Where a finding is, in the words of the workflow: its job and step, the chain of jobs, the runners, or the whole run. The title of a slowdown says what took longer, so its place is what that is part of. */
 export const placeOf = (f: Finding): string => {
   const said = f.untrusted ?? {}
+  if (isSlowdown(f) && said['job']) return said['step'] ? said['job'] : 'Whole job'
   if (said['path']) return said['path'].split(' > ').join(', then ')
   if (said['slowest_job']) return `Slowest: ${said['slowest_job']}`
   if (said['worst_job']) return `Longest wait: ${said['worst_job']}`
@@ -133,17 +136,19 @@ export const placeOf = (f: Finding): string => {
   return label ? `${label} runners` : f.target
 }
 
-/** One sentence on what happened: the message of a failure, else the words of the check. */
-export const leadOf = (f: Finding): string => {
-  const message = f.untrusted?.['message']
-  if (message) return message
-  const wall = f.evidence?.['wall_s']
-  if (f.detector === 'PAR002' && f.evidence?.['jobs']?.v === 1 && wall)
-    return `One job ran up to the end of the ${metric(wall)} run. Only this job decides when the run ends.`
-  return readable(happenedOf(f))
-}
+/** What happened, as far as `said` does not hold it already: the message of a failure, else the sentence of the check. */
+export const leadOf = (f: Finding, said: string): string =>
+  [f.untrusted?.['message'], f.happened].find((text) => text && isNews(text, said)) ?? ''
 
 export type Gap = { reason: string; checks: string[] }
+
+const SOURCES: Readonly<Record<string, string>> = {
+  history: 'Earlier runs',
+  samples: 'Measurements',
+  diagnosis: 'Failures',
+  vtc: 'Test reports',
+  store: 'Storage',
+}
 
 /** What the analysis could not judge, one entry per reason. */
 export const gapsOf = (
@@ -151,25 +156,27 @@ export const gapsOf = (
   names: Readonly<Record<string, string>>,
 ): Gap[] => {
   const by = new Map<string, string[]>()
-  for (const { id, reason } of skipped ?? []) by.set(reason, [...(by.get(reason) ?? []), names[id] ?? id])
+  for (const { id, reason } of skipped ?? [])
+    by.set(reason, [...(by.get(reason) ?? []), names[id] ?? SOURCES[id] ?? id])
   return Array.from(by, ([reason, checks]) => ({ reason, checks }))
 }
 
-/** What was found, without the place, for a row that says the place beside it. */
-export const findingTitle = (f: Finding): string => {
-  if (f.detector !== 'PAR001') return readable(f.title)
-  const os = OS_NAMES.find(([re]) => re.test(f.target))?.[1]
-  if (os) return `${os} shards are unbalanced`
-  return /shard/i.test(f.target) ? `${f.target} is unbalanced` : `${f.target} shards are unbalanced`
+const ranAs = (step: string): string => {
+  const { text } = stepLabel(step)
+  return step.trimStart().startsWith('Run ') && !text.startsWith('Run ') ? `Run ${text}` : text
 }
 
-/** What was found and, for a slowdown, in which job and step. */
+/** What was found, for a row that says the place beside it; a slowdown has what took longer in front. */
+export const findingTitle = (f: Finding): string => {
+  const { job, step } = f.untrusted ?? {}
+  const what = step ? ranAs(step) : job
+  return isSlowdown(f) && what ? `${what} ${f.title.charAt(0).toLowerCase()}${f.title.slice(1)}` : f.title
+}
+
+/** What was found and, for a step that took longer, in which job. */
 export const plainTitle = (f: Finding): string => {
-  const title = findingTitle(f)
-  const job = f.detector === 'REG001' ? f.untrusted?.['job'] : undefined
-  if (!job) return title
-  const step = f.untrusted?.['step']
-  return `${title}: ${job}${step ? `, step ${step}` : ''}`
+  const { job, step } = f.untrusted ?? {}
+  return isSlowdown(f) && job && step ? `${findingTitle(f)} (job ${job})` : findingTitle(f)
 }
 
 export type Side = { label: string; v: number; u: string; text: string }
@@ -210,20 +217,21 @@ export const compareOf = (f: Finding): Compare | null => {
         first(f, 'ideal_s') ??
         (now && saved && now.u === 's' && saved < now.v ? { v: now.v - saved, u: 's' } : null) ??
         first(f, 'mean_s', 'mean')
-      const c = pair('Slowest shard', now, 'Even split', ideal)
+      const c = pair('Slowest part', now, 'Even split', ideal)
       const share = first(f, 'ratio')
-      return c && share
-        ? { ...c, verdict: `${ratio(share.v)} the average, target ${ratio(SHARD_TARGET)} or less` }
+      const over = share ? longerThan((share.v - 1) * 100, 'the average part') : ''
+      return c && over
+        ? { ...c, verdict: `${over}; up to ${pct((SHARD_TARGET - 1) * 100)} longer counts as even` }
         : c
     }
     case 'REL003': {
       const limitM = first(f, 'timeout_s')
       return limitM
         ? pair('Job time', first(f, 'duration_s', 'elapsed'), 'Timeout', limitM)
-        : pair('Time so far', first(f, 'elapsed'), 'Usual time (median)', first(f, 'median'))
+        : pair('Time so far', first(f, 'elapsed'), 'Usual time', first(f, 'median'))
     }
     case 'REG001':
-      return pair('This run', first(f, 'current_s'), 'Usual time (median)', first(f, 'median_s'))
+      return pair('This run', first(f, 'current_s'), 'Usual time', first(f, 'median_s'))
     case 'SET001':
       return pair('Setup steps', first(f, 'setup_s'), 'Whole job', first(f, 'job_s'))
     case 'PAR005': {
@@ -235,11 +243,11 @@ export const compareOf = (f: Finding): Compare | null => {
       return pair('All copies together', now, 'Built once', ideal)
     }
     case 'RES002':
-      return against('CPU, busiest 5%', first(f, 'cpu_p95'), limit('Saturation line', 90))
+      return against('CPU at its busiest', first(f, 'cpu_p95'), limit('Healthy up to', 90))
     case 'RES003':
-      return against('Memory, peak', first(f, 'mem_peak_pct'), limit('Saturation line', 90))
+      return against('Memory at its fullest', first(f, 'mem_peak_pct'), limit('Healthy up to', 90))
     case 'RES004':
-      return against('Disk wait, average', first(f, 'iowait_avg'), limit('Saturation line', 20))
+      return against('Disk wait, average', first(f, 'iowait_avg'), limit('Healthy up to', 20))
     case 'CST001':
       return pair('Cost so far', first(f, 'cost', 'usd'), 'Budget', first(f, 'budget'))
     default:

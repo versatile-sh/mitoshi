@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { Provider } from 'react-redux'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { createStore } from '../../app/store'
+import { IdleScope } from '../fleet/firstRead'
 import type { RepoCardData } from '../overview/types'
 import type { HistoryWindow, RepoHistory } from './history'
 import { drawnRepos, knownRepos, SlowAndFragile } from './RepoCharts'
@@ -40,10 +41,12 @@ const card = (repo: string, over: Partial<RepoHistory> = {}): RepoCardData => ({
   },
 })
 
-const chart = (cards: RepoCardData[]): string =>
+const chart = (cards: RepoCardData[], idle: string[] | null = null): string =>
   renderToStaticMarkup(
     <Provider store={createStore()}>
-      <SlowAndFragile cards={cards} window={days} loading={false} />
+      <IdleScope value={idle}>
+        <SlowAndFragile cards={cards} window={days} loading={false} />
+      </IdleScope>
     </Provider>,
   )
 
@@ -77,5 +80,10 @@ describe('the chart of the repositories', () => {
 
   it('says so when nothing finished', () => {
     expect(chart([blank('a/one')])).toContain('No finished run to draw')
+  })
+
+  it('asks for a longer time only where a workflow ever ran', () => {
+    expect(chart([blank('a/one')])).toContain('Choose a longer one above.')
+    expect(chart([blank('a/one')], ['a/one'])).toContain('Nothing has run yet.')
   })
 })

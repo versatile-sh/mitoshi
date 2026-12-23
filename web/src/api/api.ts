@@ -1,3 +1,4 @@
+import type { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit'
 import {
   buildCreateApi,
   coreModule,
@@ -8,9 +9,10 @@ import {
 import type { RepoSync, RunSummary, RunView, Sample, TrendPoint } from '../model/types'
 import { isRepoSyncs, isRunSummaries, isRunView, isSamples, isTrendPoints } from '../model/guards'
 import { redirectToLogin } from '../features/login/redirect'
+import { again } from '../lib/again'
 import { readRunTests, type RunTests } from '../features/livetests/types'
 import { readRunAttempts, type RunAttempts } from '../features/run/attempts'
-import { howOf, noteAsked, type ReadMode } from '../lib/reads'
+import { howOf, noteAsked, noteEarly, type ReadMode } from '../lib/reads'
 import { underWorkflow } from '../lib/workflow'
 import { quietHooks } from './quiet'
 import { API_ROOT, createTransport, type Params, type Transport } from './transport'
@@ -33,30 +35,51 @@ type Arg = {
 
 const raw = fetchBaseQuery({ headers: { accept: 'application/json' } })
 
+const HELD_HEADER = 'Mitoshi-Held'
+
+/** What a read ahead ends with when the server has no answer for it at hand. */
+export const NOT_HELD = 'NOT_HELD'
+
 const TOO_MANY = 429
 const SERVER_ERROR = 500
 
 const cannotAsk = (status: unknown): boolean =>
   typeof status === 'number' && (status === TOO_MANY || status >= SERVER_ERROR)
 
-const baseQuery: BaseQueryFn<Arg> = async (arg, api, extra) => {
+const baseQuery: BaseQueryFn<Arg> = async (arg, query, extra) => {
   const url = transport.url(arg)
-  const asker = transport.mode === 'demo' ? undefined : api.queryCacheKey
-  const how = asker ? howOf(api.signal) : (arg.read ?? null)
+  const asker = transport.mode === 'demo' ? undefined : query.queryCacheKey
+  const how = asker ? howOf(query.signal) : (arg.read ?? null)
   if (asker) noteAsked(url.slice(API_ROOT.length), asker)
+  const method = arg.method ?? 'GET'
   const ask = (mode: ReadMode | null) =>
-    raw(
-      {
-        url,
-        method: arg.method ?? 'GET',
-        ...(arg.body === undefined ? {} : { body: arg.body }),
-        ...(mode ? { headers: { 'Mitoshi-Read': mode }, cache: 'no-cache' as const } : {}),
-      },
-      api,
-      extra,
+    again(
+      async () =>
+        raw(
+          {
+            url,
+            method,
+            ...(arg.body === undefined ? {} : { body: arg.body }),
+            ...(mode ? { headers: { 'Mitoshi-Read': mode }, cache: 'no-cache' as const } : {}),
+          },
+          query,
+          extra,
+        ),
+      (answer) =>
+        method === 'GET' &&
+        mode !== 'ahead' &&
+        answer.error?.status === 'FETCH_ERROR' &&
+        !query.signal.aborted,
     )
-  const first = await ask(how)
-  const result = asker && how === 'fresh' && cannotAsk(first.error?.status) ? await ask('held') : first
+  let result = await ask(how)
+  if (asker && how === 'ahead' && !isShown(query.dispatch, asker)) {
+    const isHeld = !result.error && result.meta?.response?.headers.get(HELD_HEADER) !== 'no'
+    noteEarly(asker, isHeld)
+    return isHeld ? result : { error: { status: NOT_HELD } }
+  }
+  if (asker) noteEarly(asker, false)
+  if (how === 'ahead') result = await ask(null)
+  if (asker && how === 'fresh' && cannotAsk(result.error?.status)) result = await ask('held')
   if (result.error) redirectToLogin(result.error.status, transport.mode)
   return result
 }
@@ -82,6 +105,16 @@ const runsOf = narrow(isRunSummaries, 'runs', () => [])
 
 export type RunKey = { repo: string; id: number; attempt: number }
 
+/** What a refresh asks GitHub for: the runs of `repos`, or of the first one a single run or pull request; with `look`, the number of these lists on the page, only the lists whose time has come, every one of `org` where `repos` names none, and `asked` when a person pressed it. */
+export type RefreshArg = {
+  repos: readonly string[]
+  org?: string | undefined
+  run?: Omit<RunKey, 'repo'>
+  pull?: number
+  look?: number
+  asked?: boolean
+}
+
 /** For how many seconds a page that is opened again shows what it has without asking the server. */
 export const SEEN_LATELY_S = 60
 
@@ -105,11 +138,11 @@ export const api = createApi({
       providesTags: ['Live'],
       transformResponse: narrow(isRepoSyncs, 'sync', () => []),
     }),
-    refresh: b.mutation<RepoSync[], { repos: string[]; run?: Omit<RunKey, 'repo'>; asked?: boolean }>({
-      query: ({ repos, run, asked }) => ({
+    refresh: b.mutation<RepoSync[], RefreshArg>({
+      query: ({ repos, org, run, pull, look, asked }) => ({
         path: 'refresh',
         method: transport.mode === 'demo' ? 'GET' : 'POST',
-        params: { repo: repos.join(','), ...run },
+        params: { repo: repos.join(','), org, ...run, pull, look },
         read: asked ? 'fresh' : undefined,
       }),
       transformResponse: narrow(isRepoSyncs, 'refresh', () => []),
@@ -144,6 +177,10 @@ export const api = createApi({
     }),
   }),
 })
+
+/** Whether a part of the page on screen waits for the answer of the query `key`. */
+const isShown = (dispatch: ThunkDispatch<unknown, unknown, UnknownAction>, key: string): boolean =>
+  (dispatch(api.util.getMiddlewareState())?.getSubscriptionCount(key) ?? 0) > 0
 
 export const {
   useRunsQuery,

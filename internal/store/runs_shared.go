@@ -74,11 +74,8 @@ func (p *postgres) GetRunRev(ctx context.Context, ref model.RunRef) (model.Run, 
 	if err != nil {
 		return model.Run{}, 0, false, err
 	}
-	var r model.Run
-	if err := json.Unmarshal(raw, &r); err != nil {
-		return model.Run{}, 0, false, err
-	}
-	return r, rev, true, nil
+	r, err := runOf(raw)
+	return r, rev, err == nil, err
 }
 
 var _ model.CompletionClaims = (*postgres)(nil)

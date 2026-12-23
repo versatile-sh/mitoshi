@@ -9,11 +9,16 @@ type Answer = { data?: unknown; isError: boolean }
 /** Whether nothing came and nothing is there to show in the meantime. */
 export const isUnread = ({ data, isError }: Answer): boolean => isError && data === undefined
 
+const oneOf = (picked: readonly string[]): string | undefined => (picked.length === 1 ? picked[0] : undefined)
+
 /** The one repository that a panel can be asked for: the one it is held to, else the only one picked on the page. */
-export const useOneRepo = (): string | undefined => {
-  const { repo } = useVariables()
-  return repo.length === 1 ? repo[0] : undefined
-}
+export const useOneRepo = (): string | undefined => oneOf(useVariables().repo)
+
+/** The one workflow that a panel can be asked for: the only one picked on the page. */
+export const useOneWorkflow = (): string | undefined => oneOf(useVariables().workflow)
+
+/** The one branch type that a panel can be asked for: the only one picked on the page. */
+export const useOneRef = (): string | undefined => oneOf(useVariables().ref)
 
 /** What stands in the place of a panel while its code or its answer is on its way. */
 export const Waiting = ({ panel }: PanelProps) => {

@@ -13,6 +13,7 @@ const reach = (over: Partial<Reach> = {}): Reach => ({
   queries: {},
   known: known(),
   here: '/runs',
+  only: null,
   org: 'acme',
   isFavourite: () => false,
   quarantining: { allowed: true },
@@ -37,7 +38,7 @@ const labels = (over: Partial<AppDoings> = {}) => appActs(app(over)).map((e) => 
 
 describe('the actions on what is on screen', () => {
   it('are those of the right button, for a run and for its repository', () => {
-    const list = rows(screenActs(reach({ here: '/run/acme/web/7/1' })))
+    const list = rows(screenActs(reach({ here: '/run/acme/web/7/1', only: 'acme/web' })))
     expect(list).toContainEqual(['Copy for AI', 'id 7 · web'])
     expect(list).toContainEqual(['Add to favourites', 'web'])
     expect(list.map(([label]) => label)).not.toContain('Open run')

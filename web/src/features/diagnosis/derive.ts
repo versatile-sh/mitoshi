@@ -13,15 +13,15 @@ export const kindLabel: Record<FailureKind, string> = {
   dependency: 'Dependency',
   permission: 'Permission',
   unknown: 'Unknown',
-  gate: 'Gate',
+  gate: 'Other jobs',
 }
 
 export const deliveryLabel: Record<DeliveryKind, string> = {
-  webhook_failed: 'Webhook delivery failed',
-  webhook_missing: 'Webhook never arrived',
-  runner_offline: 'Runner offline',
-  queued_too_long: 'Queued too long',
-  rate_limited: 'GitHub rate limit',
+  webhook_failed: 'GitHub could not deliver an event',
+  webhook_missing: 'An event of GitHub never arrived',
+  runner_offline: 'A machine is offline',
+  queued_too_long: 'A job waited too long',
+  rate_limited: 'GitHub answered no more requests for a while',
 }
 
 /** True for a failure that stands by itself: no step and no job it needs had failed before it. */
@@ -108,6 +108,10 @@ export const stepOf = (f: Failure, jobs: readonly JobView[]): string => {
   const name = step ? stepLabel(step.name).text : ''
   return f.title.includes(name) ? '' : name
 }
+
+/** What to do about a failure. Its hint speaks of an excerpt of the log: `lines` is what stands there for the reader. */
+export const hintOf = (f: Pick<Failure, 'hint'>, lines: string): string =>
+  f.hint.replace(/\bthe excerpt\b/g, lines)
 
 const signal = /(--- FAIL|panic:|\bFAIL\b|\berror\b|\bError\b|✗|×)/
 

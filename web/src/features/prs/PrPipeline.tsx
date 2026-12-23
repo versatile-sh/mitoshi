@@ -58,8 +58,12 @@ const OpenRun = ({ route, id, listed, narrow, withQueue, onQueue }: OpenRunProps
   const name = run ? nameOf(run) : 'Pipeline'
   const shown = view ? (
     <Pipeline
-      title={name}
-      actions={narrow ? undefined : <RouteLink to={runLink({ ...view.run, repo })}>Open run</RouteLink>}
+      {...(narrow
+        ? {}
+        : {
+            title: name,
+            actions: <RouteLink to={runLink({ ...view.run, repo })}>Open run</RouteLink>,
+          })}
       view={view}
       mode={mode}
       route={runRouteOf(route, view.run)}
@@ -75,7 +79,7 @@ const OpenRun = ({ route, id, listed, narrow, withQueue, onQueue }: OpenRunProps
     />
   ) : (
     <div className="panel-frame">
-      <Cell id="run-canvas" size="fill" title={name}>
+      <Cell id="run-canvas" size="fill" title={narrow ? 'Pipeline' : name}>
         {isError ? <ErrorState error={error} onRetry={() => void refetch()} /> : <Skeleton lines={8} />}
       </Cell>
     </div>

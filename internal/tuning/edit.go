@@ -86,7 +86,7 @@ func ParseEdit(text string) (Edit, error) {
 	}
 	n, err := strconv.Atoi(e.Arg)
 	if err != nil || n < 1 || n > MaxShards {
-		return Edit{}, fmt.Errorf("the number of shards must be between 1 and %d", MaxShards)
+		return Edit{}, fmt.Errorf("the number of machines must be between 1 and %d", MaxShards)
 	}
 	return Edit{Kind: EditShards, Job: e.Job, N: n}, nil
 }
@@ -315,7 +315,7 @@ func (j Job) Shardable() bool {
 
 func (j *Job) shard(n int) (string, error) {
 	if !j.Shardable() {
-		return "", fmt.Errorf("the job %q has no tests to spread, or its matrix is not a list of shards", j.ID)
+		return "", fmt.Errorf("the job %q has no tests to spread, or its machines do not share one list of tests", j.ID)
 	}
 	if n == len(j.Legs) {
 		return "", nil
@@ -332,11 +332,14 @@ func (j *Job) shard(n int) (string, error) {
 		}
 		total += work[i]
 	}
-	said := "The new shards are as unbalanced as the ones of today: the slowest has " + ratio(slices.Max(work)*float64(len(work))/total) + " times the mean."
 	skew := slices.Max(work) * float64(len(work)) / total
-	if len(work) == 1 {
+	said := spread(skew)
+	switch {
+	case n == 1:
+		said = "One machine does what " + strconv.Itoa(len(work)) + " machines share today."
+	case len(work) == 1:
 		skew = evenSkew
-		said = "The tests split evenly, with the slowest shard a tenth above the mean: there are no shards today to measure it on."
+		said = "The work is spread evenly, with a tenth more on the slowest machine: one machine does all of it today, so there is no split to measure."
 	}
 	skew = math.Min(skew, float64(n))
 	base := j.slowest()
@@ -357,7 +360,13 @@ func (j *Job) shard(n int) (string, error) {
 	return said, nil
 }
 
-func ratio(v float64) string { return strconv.FormatFloat(v, 'f', 2, 64) }
+func spread(skew float64) string {
+	more := math.Round(100 * (skew - 1))
+	if more < 1 {
+		return "The work is spread evenly over the new machines, as it is today."
+	}
+	return "The work is spread over the new machines as it is today: the slowest one gets " + strconv.FormatFloat(more, 'f', -1, 64) + "% more than with an even split."
+}
 
 func (l Leg) scaled(kind string, to float64) Leg {
 	out := l
@@ -388,7 +397,7 @@ func (j *Job) move(class string) (string, error) {
 		j.Legs[i].Class = class
 	}
 	if j.Usage == nil || j.Usage.Samples < MinSamples {
-		return "A job with no samples keeps its time on another runner: only its price changes.", nil
+		return "The processor and the memory of the job were not measured, so it keeps its time on another runner and only its price changes.", nil
 	}
 	factor := j.Usage.Stretch(size.Cores)
 	for i := range j.Legs {
@@ -399,7 +408,7 @@ func (j *Job) move(class string) (string, error) {
 		}
 	}
 	if size.Cores > j.Usage.Cores {
-		return "On a larger runner only the time with a full CPU gets shorter, and by as much as it has more cores: the best case.", nil
+		return "On a larger runner only the time with a full processor gets shorter. This is the best case, in which the work uses every core.", nil
 	}
 	return "On a smaller runner the moments that used more cores than it has take longer in proportion.", nil
 }

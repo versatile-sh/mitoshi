@@ -4,7 +4,7 @@ import { seamsOf } from '../../lib/boardLayout'
 import { restoreOnEscape } from '../../ui/Restore'
 import { BoardLine } from './BoardLine'
 import { BoardPane, type Change } from './BoardPane'
-import { leastOf } from './known'
+import { kinds } from './known'
 import { columnOf } from './column'
 import { createStage } from './stage'
 import { useWhole } from './whole'
@@ -18,7 +18,7 @@ const rowsOf = (rows: number): string => (rows > 1 ? `repeat(${rows - 1}, auto) 
 export const Board = ({ root, label, change, isEdited = false }: BoardProps) => {
   const [oneColumn, setOneColumn] = useState(false)
   const [covering, setCovering] = useState<string | null>(null)
-  const [stage] = useState(() => createStage(leastOf, setOneColumn, setCovering))
+  const [stage] = useState(() => createStage(kinds, setOneColumn, setCovering))
   const whole = useWhole(root)
   const at = oneColumn || isEdited ? null : whole
   const isCovered = at !== null
@@ -55,6 +55,7 @@ export const Board = ({ root, label, change, isEdited = false }: BoardProps) => 
           id={p.id}
           panel={p.panel}
           repo={p.repo}
+          isHidden={p.hidden === true}
           stage={stage}
           isFolded={p.folded === true && p.id !== at}
           isWhole={p.id === at}

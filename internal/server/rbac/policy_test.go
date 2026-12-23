@@ -40,6 +40,7 @@ func repoOf(owner, name, vis string, topics ...string) Resource {
 func TestDecideTable(t *testing.T) {
 	t.Parallel()
 	p := mustPolicy(t, tablePolicy)
+	system := Resource{Owner: SystemTenant, Complete: true}
 	tests := []struct {
 		name string
 		sub  Subject
@@ -81,6 +82,10 @@ func TestDecideTable(t *testing.T) {
 		{"auditor cannot act on GitHub", Subject{Groups: []string{"auditors"}}, repoOf("acme", "web", "private"), ActionActGitHub, false, "default-deny"},
 		{"maintainer acts on GitHub", Subject{Groups: []string{"devs"}}, repoOf("acme", "web", "private"), ActionActGitHub, true, "maintainers"},
 		{"admin acts on GitHub", Subject{Groups: []string{"platform"}}, repoOf("acme", "web", "private"), ActionActGitHub, true, "admins"},
+		{"viewer cannot share a dashboard", Subject{Groups: []string{"readers"}}, system, ActionShareDashboards, false, "default-deny"},
+		{"maintainer of one owner cannot share with the whole server", Subject{Groups: []string{"devs"}}, system, ActionShareDashboards, false, "default-deny"},
+		{"admin shares a dashboard", Subject{Groups: []string{"platform"}}, system, ActionShareDashboards, true, "admins"},
+		{"auditor cannot share a dashboard", Subject{Groups: []string{"auditors"}}, system, ActionShareDashboards, false, "default-deny"},
 		{"deny rule blocks acting", Subject{Groups: []string{"devs"}}, repoOf("acme", "infra-db", "private"), ActionActGitHub, false, "deny-infra"},
 		{"unknown action", Subject{Groups: []string{"platform"}}, repoOf("acme", "web", "public"), Action("write"), false, "invalid-action"},
 		{"empty action", Subject{Groups: []string{"platform"}}, repoOf("acme", "web", "public"), Action(""), false, "invalid-action"},

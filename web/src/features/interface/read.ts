@@ -270,8 +270,6 @@ export const readPullInterface = (body: unknown): PullInterface => {
   }
 }
 
-const sum = (o: Json): number => bySeverity(o).reduce((n, s) => n + s.count, 0)
-
 const surface = (o: Json): RunSurface => ({
   run_id: num(o['run_id']),
   run_attempt: num(o['run_attempt']),
@@ -281,7 +279,7 @@ const surface = (o: Json): RunSurface => ({
   total: orNull(o['total'], count),
   unopened: num(o['unopened']),
   checked: num(o['checked']),
-  problems: orNull(o['problems'], sum),
+  problems: orNull(o['problems'], bySeverity),
 })
 
 const fleetRun = (o: Json) => ({
@@ -307,10 +305,12 @@ const point = (o: Json): FleetPoint => ({
   partial: o['partial'] === true,
 })
 
-const fleetView = (o: Json): FleetView => ({ ...fleetRun(o), ...count(o), view: str(o['view']) })
+const newestRun = (o: Json) => ({ ...fleetRun(o), run_number: num(o['run_number']), at: str(o['at']) })
+
+const fleetView = (o: Json): FleetView => ({ ...newestRun(o), ...count(o), view: str(o['view']) })
 
 const fleetRule = (o: Json): FleetRule => ({
-  ...fleetRun(o),
+  ...newestRun(o),
   ...rule(o),
   runs: num(o['runs']),
   checked: num(o['checked']),
@@ -325,6 +325,11 @@ export const readFleetInterface = (body: unknown): FleetInterface => {
     trend: list(o['trend']).map(point),
     views: list(o['views']).map(fleetView),
     rules: list(o['rules']).map(fleetRule),
+    counts: {
+      views: num(over['views']),
+      untouched: num(over['views_untouched']),
+      rules: num(over['rules']),
+    },
     runs: num(over['runs']),
     runs_partial: num(over['runs_partial']),
     truncated: over['truncated'] === true,

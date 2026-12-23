@@ -44,8 +44,7 @@ func (s *Handlers) claimedRef(w http.ResponseWriter, r *http.Request) (model.Run
 	if s.opt.OIDC != nil && !strings.HasPrefix(tok, model.TokenPrefix) {
 		c, err := s.opt.OIDC.VerifyRun(r.Context(), tok)
 		if err != nil {
-			s.G.Denied(r, "anonymous", "ingest.denied", "", "reason=invalid_oidc_token")
-			httpx.WriteProblem(w, r, http.StatusUnauthorized, "invalid token")
+			RefuseRun(s.G, w, r, "ingest.denied", err)
 			return model.RunRef{}, false
 		}
 		if !s.repos.Allows(c.Repository) {

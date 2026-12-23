@@ -1,0 +1,8 @@
+{
+ "branch": "feat/offline-basket",
+ "commits": [
+  {"sha":"2ecd899e5cfaaab4d4f10780bc199e9ef800083f","subject":"Name it as the rest of the code does","head":true,"runs":[{"provider":"github","repo":"versatile-sh/mobile-app","id":50320845420,"attempt":1,"number":943,"workflow":"ci","branch":"feat/offline-basket","sha":"2ecd899e5cfaaab4d4f10780bc199e9ef800083f","event":"pull_request","ref_class":"pr","title":"Keep the basket without a network","actor":"kim","url":"https://github.com/versatile-sh/mobile-app/actions/runs/50320845420","status":"completed","conclusion":"success","created_at":"2026-12-17T11:10:46Z","duration_s":1614,"queue_s":8,"max_queue_s":48,"jobs_done":6,"jobs_total":6,"findings":10,"top_severity":"medium","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":3.326}]},
+  {"sha":"55665729a6f6f4ed90b4423874fb4e4514145873","subject":"Keep the basket without a network","head":false,"runs":[{"provider":"github","repo":"versatile-sh/mobile-app","id":50319237432,"attempt":1,"number":941,"workflow":"ci","branch":"feat/offline-basket","sha":"55665729a6f6f4ed90b4423874fb4e4514145873","event":"pull_request","ref_class":"pr","title":"Keep the basket without a network","actor":"kim","url":"https://github.com/versatile-sh/mobile-app/actions/runs/50319237432","status":"completed","conclusion":"failure","created_at":"2026-12-16T08:54:19Z","duration_s":2025,"queue_s":11,"max_queue_s":56,"jobs_done":6,"jobs_total":6,"findings":12,"top_severity":"high","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":4.014}]}
+ ],
+ "more": false
+}

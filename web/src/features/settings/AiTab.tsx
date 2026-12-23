@@ -1,7 +1,7 @@
 import { microUsd, plural } from '../../lib/format'
 import { isNotFound, toProblem } from '../../lib/problem'
 import { LOCAL_ORG } from '../../lib/workspace'
-import { Button, Input, Segmented } from '../../ui'
+import { Input, Segmented } from '../../ui'
 import { useActiveOrg } from '../workspace/org'
 import { useAdminAiQuery, useSaveAdminAiMutation } from './aiApi'
 import {
@@ -10,7 +10,6 @@ import {
   dataClasses,
   draftErrors,
   draftOf,
-  isStale,
   localityText,
   modelChoice,
   modelChoices,
@@ -30,6 +29,7 @@ import { Notice } from './Notice'
 import { SaveBar } from './SaveBar'
 import { Fact, NumberBox, Setting, Standing } from './Setting'
 import { Group, Sheet } from './Sheet'
+import { refusedBar } from './stale'
 import { Ticks } from './Ticks'
 
 const OPERATOR_OFF =
@@ -288,7 +288,6 @@ export const AiForm = ({ doc, saver }: { doc: AiDoc; saver: Saver }) => {
   const wrong = draftErrors(doc, draft)
   const refused = saver.error ? fieldErrors(saver.error) : {}
   const problem = saver.error && Object.keys(refused).length === 0 ? toProblem(saver.error) : null
-  const stale = problem !== null && isStale(problem.status, problem.detail)
   const locked = useLock(doc.operator.enabled ? '' : OPERATOR_OFF)
   const part: PartProps = {
     doc,
@@ -317,9 +316,7 @@ export const AiForm = ({ doc, saver }: { doc: AiDoc; saver: Saver }) => {
           wrong={moved.length > 0 ? Object.keys(wrong).length : 0}
           saving={saver.saving}
           {...(saver.saved ? { saved: 'Saved. The next question uses it.' } : {})}
-          {...(problem ? { problem: problem.detail || problem.title } : {})}
-          onDiscard={() => dropDraft(doc.tenant)}
-          {...(stale ? { more: <Button onClick={saver.reload}>Load the saved setting</Button> } : {})}
+          {...refusedBar(problem, { drop: () => dropDraft(doc.tenant), reload: saver.reload })}
         />
       }
     >

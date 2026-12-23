@@ -1,0 +1,7 @@
+{
+ "branch": "dependabot/go/x-tools-0.42.0",
+ "commits": [
+  {"sha":"cde303a91fef193b79873c95441d7d552a557a47","subject":"Bump golang.org/x/tools from 0.41.0 to 0.42.0","head":true,"runs":[{"provider":"github","repo":"versatile-sh/vxc","id":50313671649,"attempt":1,"number":2297,"workflow":"ci","branch":"dependabot/go/x-tools-0.42.0","sha":"cde303a91fef193b79873c95441d7d552a557a47","event":"pull_request","ref_class":"pr","title":"Bump golang.org/x/tools from 0.41.0 to 0.42.0","actor":"dependabot[bot]","url":"https://github.com/versatile-sh/vxc/actions/runs/50313671649","status":"completed","conclusion":"success","created_at":"2026-12-12T13:57:40Z","duration_s":404,"queue_s":10,"max_queue_s":24,"jobs_done":9,"jobs_total":9,"findings":5,"top_severity":"low","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":0.31}]}
+ ],
+ "more": false
+}

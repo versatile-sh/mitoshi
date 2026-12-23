@@ -2,9 +2,10 @@ import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { setCompare, useCompare } from '../../app/compare'
 import { useConfig } from '../../app/config'
 import { useTimeRange } from '../../app/range'
-import { dateTime, duration, pct, plural, usd } from '../../lib/format'
+import { count, dateTime, duration, pct, plural, usd } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import { panelParam } from '../../lib/panelLink'
+import { failedOf } from '../../lib/rates'
 import type { RunSummary } from '../../model/types'
 import {
   Cell,
@@ -27,10 +28,12 @@ import { useExtensionParts } from '../extensions/parts'
 import { ClipText } from '../fleet/ClipText'
 import { docsAction, GuidedEmpty, NothingInRange, routeAction } from '../onboarding/empty'
 import { DurationDistribution } from '../overview/DurationDistribution'
+import { QueuePanels } from '../queue/QueuePanels'
 import { RUN_LIMIT, useRepoRuns } from './api'
 import { overlayValues } from './compare'
 import {
   bucketsFor,
+  failureOf,
   summarize,
   TREND_MIN_PCT,
   workflowStats,
@@ -38,9 +41,10 @@ import {
   type Frame,
   type Summary,
 } from './derive'
+import { DurationByWorkflow } from './DurationByWorkflow'
+import { isMixed, OWN_LINES } from './durations'
 import { Jobs, Runners } from './Jobs'
 import { CostChart, DurationChart, FailureRateChart, RunsChart, WaitChart, type Previous } from './parts'
-import { Queue } from './Queue'
 import { Reliability } from './Reliability'
 import { trendsViews, viewOfPanel } from './repoViews'
 import { useComparison, type Comparison } from './useComparison'
@@ -56,8 +60,6 @@ type Metric = {
 
 type Overlay = Record<'runs' | 'p50' | 'failure', Previous>
 
-const failureOf = (b: Bucket): number | null => (b.finished === 0 ? null : (100 * b.failed) / b.finished)
-
 const overlayOf = (frame: Frame, comparison: Comparison): Partial<Overlay> => {
   if (comparison.state !== 'ready') return {}
   const { buckets, shiftMs, summary } = comparison
@@ -68,25 +70,31 @@ const overlayOf = (frame: Frame, comparison: Comparison): Partial<Overlay> => {
   return {
     runs: over((b) => b.runs, String(summary.runs)),
     p50: over((b) => b.p50, duration(summary.p50)),
-    failure: over(failureOf, pct(summary.failureRate)),
+    failure: over(failureOf, pct(summary.failureRate, 1)),
   }
 }
 
-const Waiting = ({ summary, repo }: { summary: Summary; repo: string }) => (
-  <GuidedEmpty
-    title="No run has finished yet"
-    why={`${plural(summary.runs, 'run is', 'runs are')} in this range and still running. This chart fills in as soon as one completes.`}
-    action={routeAction({ name: 'repo', repo, tab: 'runs' }, 'Watch the running runs')}
-  />
-)
+const Waiting = ({ summary, repo }: { summary: Summary; repo: string }) =>
+  summary.running > 0 ? (
+    <GuidedEmpty
+      title="No run has passed or failed yet"
+      why={`${plural(summary.running, 'run of this range is', 'runs of this range are')} still running. This chart fills in as soon as one is done.`}
+      action={routeAction({ name: 'repo', repo, tab: 'runs' }, 'Watch the running runs')}
+    />
+  ) : (
+    <NothingInRange
+      title="No run passed or failed"
+      why="Every run of this range was cancelled or skipped, and those do not count here."
+    />
+  )
 
 const noPrice = (
   <GuidedEmpty
     title="No priced runs"
     why={
       <>
-        Cost needs a runner label with a known price. Set <code>cost.prices</code> in mitoshi.yaml for custom
-        runners.
+        Cost needs runners with a known price. Set <code>cost.prices</code> in mitoshi.yaml for runners of
+        your own.
       </>
     }
     action={docsAction('CONFIG.md', 'Read the cost settings', '#cost')}
@@ -109,8 +117,12 @@ type ChartsProps = {
   stale: boolean
 }
 
-const metricsOf = ({ frame, runs, summary, repo }: ChartsProps, over: Partial<Overlay>): Metric[] => {
+const metricsOf = (
+  { frame, runs, summary, repo, comparison }: ChartsProps,
+  over: Partial<Overlay>,
+): Metric[] => {
   const waiting = summary.finished === 0 ? <Waiting summary={summary} repo={repo} /> : null
+  const mixed = isMixed(runs)
   return [
     {
       id: 'trends-runs',
@@ -121,29 +133,41 @@ const metricsOf = ({ frame, runs, summary, repo }: ChartsProps, over: Partial<Ov
     {
       id: 'trends-failures',
       title: 'Failure rate',
-      ...(waiting ? {} : { meta: `${summary.failed} of ${summary.finished} failed` }),
-      info: 'Failed and timed-out runs as a share of the finished runs of each interval. Cancelled and skipped runs are left out, and a gap is an interval without a finished run.',
+      ...(waiting ? {} : { meta: failedOf({ failed: summary.failed, of: summary.finished }) }),
+      info: 'Runs that failed or timed out, out of those that passed or failed, in each interval. Cancelled and skipped runs do not count, and a gap is an interval in which no run passed or failed.',
       chart: waiting ?? <FailureRateChart frame={frame} summary={summary} previous={over.failure} />,
     },
     {
       id: 'trends-duration',
       title: 'Run duration',
-      ...(waiting ? {} : { meta: `p95 ${duration(summary.p95)}` }),
-      info: 'How long the finished runs of each interval took: the line is the median and the band reaches up to the 95th percentile, which one run in twenty exceeds.',
-      chart: waiting ?? <DurationChart frame={frame} summary={summary} previous={over.p50} />,
+      ...(mixed || waiting ? {} : { meta: `slowest 5%: ${duration(summary.p95)}` }),
+      info: mixed
+        ? `How long the runs of each interval that passed or failed usually took, workflow by workflow: half of them took this long or less. The ${OWN_LINES} workflows that ran most have a line each, the others share a grey one, and the figure under a name is where its line ends. Click a name to take its line off: the scale then follows the lines that are left.`
+        : 'How long the runs of each interval that passed or failed took. The line is the usual time: half of them took this long or less. The band reaches up to the slowest 5%.',
+      chart:
+        waiting ??
+        (mixed ? (
+          <DurationByWorkflow
+            frame={frame}
+            runs={runs}
+            before={comparison.state === 'ready' ? comparison : undefined}
+          />
+        ) : (
+          <DurationChart frame={frame} summary={summary} previous={over.p50} />
+        )),
     },
     {
       id: 'trends-wait',
-      title: 'Queue wait',
-      ...(summary.queueP50 === null ? {} : { meta: `median ${duration(summary.queueP50)}` }),
-      info: 'Median time the runs of each interval waited for a runner. Runs without a reported wait are left out.',
+      title: 'Waiting time',
+      ...(summary.queueP50 === null ? {} : { meta: `usually ${duration(summary.queueP50)}` }),
+      info: 'How long the runs of each interval usually waited for a runner: half of them waited this long or less. Runs without a reported wait are left out.',
       chart: waiting ?? (summary.queueP50 === null ? noWait : <WaitChart frame={frame} />),
     },
     {
       id: 'trends-cost',
       title: 'Estimated cost',
       ...(summary.costUsd === null ? {} : { meta: `${usd(summary.costUsd)} in range` }),
-      info: 'Estimated billed runner cost of the runs that started in each interval, in USD at list prices. A gap is an interval without a priced run.',
+      info: 'What the runs that started in each interval cost at list prices, in US dollars. A gap is an interval without a run that has a price.',
       chart: summary.costUsd === null ? noPrice : <CostChart frame={frame} />,
     },
   ]
@@ -193,8 +217,8 @@ const Workflows = ({ runs, stale }: { runs: RunSummary[]; stale: boolean }) => {
       id="trends-workflows"
       size="fill"
       title="Workflows"
-      info="Every workflow with a run in the range, the slowest first by the median duration of its finished runs."
-      meta={`${stats.length}`}
+      info="Every workflow with a run in the range. The one that usually takes longest stands first."
+      meta={count(stats.length)}
       data={stats}
       stale={stale}
     >
@@ -205,19 +229,23 @@ const Workflows = ({ runs, stale }: { runs: RunSummary[]; stale: boolean }) => {
             <Th num className="tr-w-count">
               Runs
             </Th>
-            <Th num className="tr-w-count" tip="Failed and timed-out runs of all the finished ones.">
+            <Th
+              num
+              className="tr-w-count"
+              tip="Runs that failed or timed out, out of those that passed or failed."
+            >
               Failed
             </Th>
             <Th
               className="tr-w-time is-wide"
-              tip="The bar reaches the 95th percentile, on one scale for every row. The figures are the median and the 95th percentile."
+              tip="The first figure is the usual time: half of the runs took this long or less. The second is what the slowest 5% reach, and the bar shows it on one scale for every row."
             >
-              Duration, median and p95
+              Usual and slowest 5%
             </Th>
             <Th
               num
               className="tr-w-count tr-opt"
-              tip="The median of the newer half of the runs against the older half. It needs four finished runs."
+              tip="The usual time of the newer half of the runs against that of the older half. It needs four finished runs."
             >
               Change
             </Th>
@@ -230,11 +258,13 @@ const Workflows = ({ runs, stale }: { runs: RunSummary[]; stale: boolean }) => {
                 <ClipText className="trends-label">{s.workflow}</ClipText>
               </td>
               <td className="col-num mono">{s.runs}</td>
-              <td className="col-num mono">{s.finished === 0 ? '–' : `${s.failed} of ${s.finished}`}</td>
+              <td className="col-num mono">
+                {s.finished === 0 ? '–' : `${count(s.failed)} of ${count(s.finished)}`}
+              </td>
               <td>
                 <span className="trends-bar is-pair">
                   <Meter
-                    label={`${s.workflow}, 95th percentile ${duration(s.p95)}`}
+                    label={`The slowest 5% of ${s.workflow} took ${duration(s.p95)} or more`}
                     value={(100 * (s.p95 ?? 0)) / top}
                     tone="neutral"
                   />
@@ -291,7 +321,7 @@ const Compare = ({ comparison }: { comparison: Comparison }) => {
 const countOf = (summary: Summary, cutOff: boolean): string =>
   [
     plural(summary.runs, 'run'),
-    `${summary.finished} finished`,
+    ...(summary.finished < summary.runs ? [`${count(summary.finished)} passed or failed`] : []),
     ...(cutOff ? [`the newest ${RUN_LIMIT} of the range`] : []),
   ].join(' · ')
 
@@ -317,7 +347,7 @@ export const TrendsTab = ({ repo }: { repo: string }) => {
     if (view === 'extensions') return <ExtensionPanels on="repository" repo={repo} />
     if (view === 'jobs') return <Jobs repo={repo} />
     if (view === 'runners') return <Runners repo={repo} />
-    if (view === 'queue') return <Queue repo={repo} runs={runs} />
+    if (view === 'queue') return <QueuePanels repo={repo} />
     if (isError && data === undefined)
       return (
         <Cell id="trends-error" size="fill" title="Trends">
@@ -345,7 +375,6 @@ export const TrendsTab = ({ repo }: { repo: string }) => {
       <Charts frame={frame} runs={runs} summary={summary} repo={repo} comparison={comparison} stale={stale} />
     )
   }
-  const scrolls = view === 'queue' || view === 'extensions'
   const root = useRef<HTMLDivElement>(null)
   useFade(view, () => root.current?.lastElementChild)
   return (
@@ -356,7 +385,7 @@ export const TrendsTab = ({ repo }: { repo: string }) => {
         <Segmented label="Trends view" value={view} options={trendsViews(extended)} onChange={setWanted} />
       </div>
       <ExportsBanner runs={runs} repo={repo} />
-      {scrolls ? (
+      {view === 'extensions' ? (
         <div key={view} className="tr-view">
           {body()}
         </div>

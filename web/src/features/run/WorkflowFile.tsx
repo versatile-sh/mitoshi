@@ -3,7 +3,7 @@ import { shortSha } from '../../lib/format'
 import { useHighlighter, type Highlighter } from '../../lib/highlight'
 import { isNotFound } from '../../lib/problem'
 import { safeHref } from '../../lib/safeHref'
-import { Cell, CopyButton, ErrorState, LinkButton, Note, Skeleton } from '../../ui'
+import { Cell, CopyButton, Empty, ErrorState, LinkButton, Note, Skeleton } from '../../ui'
 import { SyntaxText } from '../../ui/SyntaxText'
 import type { RunKey } from '../../api/api'
 import { useRunWorkflowQuery, type WorkflowFile } from './workflowApi'
@@ -107,7 +107,10 @@ export const RunWorkflow = ({ run }: { run: RunKey }) => {
       }
     >
       {missing ? (
-        <Note icon="info">This run has no workflow file to show.</Note>
+        <Empty title="No file to show">
+          GitHub has no such file at the commit of this run. That happens when the commit is gone, for example
+          after a forced push.
+        </Empty>
       ) : isError && !data ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : isLoading || !data ? (
@@ -117,7 +120,7 @@ export const RunWorkflow = ({ run }: { run: RunKey }) => {
           <WorkflowText file={data} highlighter={highlighter} />
           {data.truncated ? (
             <Note icon="alert" tone="warn">
-              The file is long and is cut here.
+              The file is longer than this page shows. The rest of it is on GitHub.
             </Note>
           ) : null}
         </>

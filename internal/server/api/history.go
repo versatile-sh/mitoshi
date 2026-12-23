@@ -156,7 +156,7 @@ func (s *Handlers) past(ctx context.Context, repos []string, since time.Time) ru
 	slices.SortStableFunc(busy, func(a, b string) int { return cmp.Or(newest[b].Compare(newest[a]), strings.Compare(a, b)) })
 	read := busy[:min(len(busy), historyRepos)]
 	got := s.tuning.runs.gather(ctx, read, dayFloor(since))
-	out := runHistory{of: map[string]history{}, state: stateOf(read, got, runsWhat, runsNeeds)}
+	out := runHistory{of: map[string]history{}, state: stateOf(s.now(), read, got, runsWhat, runsNeeds)}
 	out.state.Repositories, out.state.Skipped = len(repos), len(repos)-len(read)
 	for _, repo := range read {
 		if e, ok := got[repo]; ok && e.err == nil {
@@ -212,6 +212,10 @@ func (p runHistory) reach() map[string]time.Time {
 
 type runFilter struct{ ref, workflow string }
 
+func (f runFilter) keeps(r model.Run, class string, since, until time.Time) bool {
+	return within(r.CreatedAt, since, until) && model.OfWorkflow(r.Workflow, f.workflow) && (f.ref == "" || f.ref == class)
+}
+
 func (s *Handlers) finished(p runHistory, f runFilter, since, until time.Time) []finishedRun {
 	var out []finishedRun
 	now := s.now()
@@ -219,10 +223,24 @@ func (s *Handlers) finished(p runHistory, f runFilter, since, until time.Time) [
 		def := s.deps.Branches.Get(repo)
 		for _, r := range p.of[repo].Runs {
 			class := model.RefClassOf(r, def)
-			if r.Status != model.StatusCompleted || !within(r.CreatedAt, since, until) || (f.workflow != "" && !strings.EqualFold(r.Workflow, f.workflow)) || (f.ref != "" && f.ref != class) {
+			if r.Status != model.StatusCompleted || !f.keeps(r, class, since, until) {
 				continue
 			}
+			r.Workflow = model.WorkflowOf(r.Workflow)
 			out = append(out, finishedRun{Run: r, class: class, seconds: math.Max(0, detect.RunEnd(r, now).Sub(detect.RunStart(r)).Seconds())})
+		}
+	}
+	return out
+}
+
+func (s *Handlers) begun(p runHistory, f runFilter, since, until time.Time) []scanRef {
+	var out []scanRef
+	for _, repo := range p.repos {
+		def := s.deps.Branches.Get(repo)
+		for _, r := range p.of[repo].Runs {
+			if f.keeps(r, model.RefClassOf(r, def), since, until) {
+				out = append(out, scanRef{repo: r.Repo, rs: finishedRun{Run: r}.summary()})
+			}
 		}
 	}
 	return out
@@ -263,7 +281,8 @@ type sampled struct {
 }
 
 func (s *Handlers) sample(ctx context.Context, runs []finishedRun) sampled {
-	refs := sampleRuns(runs, samplePerFlow, sampleTotal)
+	scan := s.scan.or(Scan{PerRepo: samplePerFlow, Total: sampleTotal})
+	refs := sampleRuns(runs, scan.PerRepo, scan.Total)
 	views, failed, pending := s.lightRuns(ctx, refs)
 	return sampled{views: views, coverage: model.StatsCoverage{RunsConsidered: len(runs), RunsAnalysed: len(views), RunsFailed: failed, Truncated: len(refs) < len(runs), Pending: pending}}
 }
@@ -278,6 +297,7 @@ func (s sampled) runs() []model.Run {
 
 func withJobs(v model.RunView) model.Run {
 	r := v.Run
+	r.Workflow = model.WorkflowOf(r.Workflow)
 	r.Jobs = make([]model.Job, 0, len(v.Jobs))
 	for _, j := range v.Jobs {
 		r.Jobs = append(r.Jobs, j.Job)

@@ -1,17 +1,15 @@
-import { createContext, useContext, useEffect, useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import type { SettingsTab } from '../../app/route'
 import { useMedia } from '../../lib/media'
 import { Cell, Icon } from '../../ui'
 import { STACKED } from '../run/Detail'
 import { Finder } from './Finder'
+import { Locked } from './locked'
 import { settingControl, settingId, settingRow, useShownSetting } from './settingAnchor'
 import { settingsTabInfo } from './tabs'
 import './sheet.css'
 
-const Locked = createContext('')
-
-/** Why nothing in the open section can be changed; empty when it can. */
-export const useLocked = (): string => useContext(Locked)
+export { useLocked } from './locked'
 
 const Lead = ({ text, locked }: { text: string; locked: string }) => (
   <span className="st-lead">

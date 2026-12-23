@@ -23,6 +23,7 @@ export type RunRowProps = {
   status: RunSummary['status']
   conclusion: RunSummary['conclusion']
   at: string
+  again: string | undefined
   started: string
   seconds: number
   change: number | null
@@ -54,6 +55,7 @@ export const rowOf = (r: RunSummary, now: number): RunRowProps => {
     status: r.status,
     conclusion: r.conclusion,
     at: r.created_at,
+    again: r.started_at,
     started: relative(r.created_at, now),
     seconds: r.duration_s,
     ...changeOf(r.trend),
@@ -64,10 +66,10 @@ export const rowOf = (r: RunSummary, now: number): RunRowProps => {
   }
 }
 
-type Timed = Pick<RunRowProps, 'status' | 'at' | 'seconds'>
+type Timed = Pick<RunRowProps, 'status' | 'at' | 'again' | 'seconds'>
 
-const Ticking = ({ status, at, seconds }: Timed) =>
-  duration(useElapsed({ status, created_at: at, duration_s: seconds }))
+const Ticking = ({ status, at, again, seconds }: Timed) =>
+  duration(useElapsed({ status, created_at: at, started_at: again ?? null, duration_s: seconds }))
 
 const Jobs = ({ running, done, jobs }: { running: boolean; done: number; jobs: number }) =>
   running && jobs > 0 ? (
@@ -114,11 +116,16 @@ export const RunRow = memo(({ repo, inside = false, ...r }: RunRowProps) => {
       <Td label="Duration" className="col-num col-took mono">
         {r.verdict ? <Delta pct={r.change} verdict={r.verdict} /> : null}
         <span>
-          {running ? <Ticking status={r.status} at={r.at} seconds={r.seconds} /> : duration(r.seconds)}
+          {running ? (
+            <Ticking status={r.status} at={r.at} again={r.again} seconds={r.seconds} />
+          ) : (
+            duration(r.seconds)
+          )}
         </span>
       </Td>
       <Td
-        label={r.jobs === 1 ? 'job' : 'jobs'}
+        label="Jobs"
+        unit={r.jobs === 1 ? 'job' : 'jobs'}
         className={r.jobs > 0 ? 'col-num col-jobs mono muted' : 'col-num is-none muted'}
       >
         <Jobs running={running} done={r.done} jobs={r.jobs} />

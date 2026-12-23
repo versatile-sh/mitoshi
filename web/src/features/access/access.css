@@ -24,6 +24,13 @@
   font-variant-numeric: tabular-nums;
   text-align: end;
 }
+.ac-whose > * {
+  grid-area: 1 / 1;
+}
+.is-who:has(> .is-asking) > .ac-whose > .ac-owner,
+.is-who:not(:has(> .is-asking)) > .ac-whose > .ac-loses {
+  visibility: hidden;
+}
 @container st (max-width: 40rem) {
   .ac-answer {
     grid-template-columns: 5rem minmax(0, 1fr);

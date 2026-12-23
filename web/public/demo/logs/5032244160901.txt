@@ -15,8 +15,8 @@
 2026-12-18T13:16:09.0000000Z Cache restored successfully
 2026-12-18T13:16:14.0000000Z ##[group]Run go test ./...
 2026-12-18T13:16:14.0000000Z ##[endgroup]
-2026-12-18T13:16:43.2000000Z ok  	github.com/versatile-sh/orders-api/internal/config	0.246s
-2026-12-18T13:17:12.4000000Z ok  	github.com/versatile-sh/orders-api/internal/store	2.822s
-2026-12-18T13:17:41.6000000Z ok  	github.com/versatile-sh/orders-api/internal/server	7.050s
-2026-12-18T13:18:10.8000000Z ok  	github.com/versatile-sh/orders-api/cmd/orders-api	0.412s
-2026-12-18T13:18:40.0000000Z Post job cleanup.
+2026-12-18T13:16:46.6000000Z ok  	github.com/versatile-sh/orders-api/internal/config	0.263s
+2026-12-18T13:17:19.2000000Z ok  	github.com/versatile-sh/orders-api/internal/store	3.011s
+2026-12-18T13:17:51.8000000Z ok  	github.com/versatile-sh/orders-api/internal/server	7.475s
+2026-12-18T13:18:24.4000000Z ok  	github.com/versatile-sh/orders-api/cmd/orders-api	0.412s
+2026-12-18T13:18:57.0000000Z Post job cleanup.

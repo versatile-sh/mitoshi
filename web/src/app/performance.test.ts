@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vite-plus/test'
+import { pathOf, queryOf, sharedOf } from './address'
 import { performanceHref, performanceRoute, type PerformanceRoute } from './performance'
 
-const read = (address: string): PerformanceRoute | null => {
-  const [head = '', query = ''] = address.replace('/', '').split('?')
-  return performanceRoute(head, new URLSearchParams(query))
-}
+const read = (address: string): PerformanceRoute | null =>
+  performanceRoute(pathOf(address).slice(1), queryOf(address), sharedOf(address))
 
 describe('performanceRoute', () => {
   it('opens every page for all repositories', () => {
@@ -13,24 +12,38 @@ describe('performanceRoute', () => {
     expect(read('/runs')).toBeNull()
   })
 
-  it('drops a workflow, a deploy and changes that have no repository to belong to', () => {
-    expect(read('/trends?workflow=ci')).toEqual({ name: 'trends' })
-    expect(read('/delivery?deploy=workflow:ci')).toEqual({ name: 'delivery' })
-    expect(read('/tuning?tab=what-if&workflow=ci&edit=cache:unit')).toEqual({
-      name: 'tuning',
-      tab: 'what-if',
+  it('is narrowed by a filter that holds one value, and not by one that holds several', () => {
+    expect(read('/trends?var-repo=o/r')).toEqual({ name: 'trends', only: 'o/r' })
+    expect(read('/trends?var-repo=o/r&var-repo=o/s')).toEqual({ name: 'trends' })
+    expect(read('/trends?var-workflow=ci')).toEqual({ name: 'trends', workflow: 'ci' })
+    expect(read('/trends?var-repo=o/r&var-workflow=ci&var-workflow=release')).toEqual({
+      name: 'trends',
+      only: 'o/r',
+    })
+    expect(read('/cost?by=jobs&var-repo=o/r&var-workflow=ci&var-ref=pr')).toEqual({
+      name: 'cost',
+      by: 'jobs',
+      only: 'o/r',
+      workflow: 'ci',
+      ref: 'pr',
     })
   })
 
+  it('leaves out a filter that its page does not obey', () => {
+    expect(read('/queue?var-repo=o/r&var-workflow=ci')).toEqual({ name: 'queue', only: 'o/r' })
+    expect(read('/trends?var-workflow=ci&var-ref=pr')).toEqual({ name: 'trends', workflow: 'ci' })
+    expect(read('/tuning?var-actor=ana&var-branch=main')).toEqual({ name: 'tuning' })
+  })
+
   it('keeps changes only on the page that uses them, and at most 32', () => {
-    expect(read('/tuning?tab=waste&repo=o/r&workflow=ci&edit=cache:unit')).toEqual({
+    expect(read('/tuning?tab=waste&edit=cache:unit&var-repo=o/r&var-workflow=ci')).toEqual({
       name: 'tuning',
       tab: 'waste',
       only: 'o/r',
       workflow: 'ci',
     })
     const many = Array.from({ length: 50 }, (_, i) => `edit=cache:job-${i}`).join('&')
-    const route = read(`/tuning?tab=what-if&repo=o/r&workflow=ci&${many}`)
+    const route = read(`/tuning?tab=what-if&${many}&var-workflow=ci`)
     expect(route?.name === 'tuning' && route.edits).toHaveLength(32)
   })
 
@@ -51,7 +64,8 @@ describe('performanceHref', () => {
   const routes: PerformanceRoute[] = [
     { name: 'trends', only: 'o/r', workflow: 'build & test' },
     { name: 'queue', only: 'o/r', label: 'linux 8', target: 300 },
-    { name: 'cost', by: 'runners' },
+    { name: 'cost', by: 'budgets' },
+    { name: 'cost', only: 'o/r', workflow: 'build & test', ref: 'default' },
     { name: 'delivery', only: 'o/r', deploy: 'environment:eu/prod', list: 'failures' },
     {
       name: 'tuning',
@@ -70,7 +84,6 @@ describe('performanceHref', () => {
 
   it('leaves what is the default out of the address', () => {
     expect(performanceHref({ name: 'cost', by: 'repositories' })).toBe('/cost')
-    expect(performanceHref({ name: 'delivery', list: 'deploys' })).toBe('/delivery')
     expect(performanceHref({ name: 'tuning', tab: 'next' })).toBe('/tuning')
   })
 })

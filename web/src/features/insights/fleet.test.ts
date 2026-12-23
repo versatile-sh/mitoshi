@@ -18,7 +18,7 @@ const group = (over: Partial<FindingGroup>): FindingGroup => ({
   target: 'test-shard',
   repo: 'o/a',
   workflow: 'ci',
-  title: 'Shard imbalance',
+  title: 'One of 4 jobs runs longer than the others',
   severity: 'high',
   confidence: 'high',
   count: 2,
@@ -164,6 +164,6 @@ describe('insightsCsv', () => {
       rankInsights([group({ per_week_s: null, per_week_usd: null, title: '=2+2' })]),
     ).split('\r\n')
     expect(head).toMatch(/^repository,workflows,detector,name,finding,severity/)
-    expect(line).toMatch(/^o\/a,ci,PAR001,Shard imbalance,'=2\+2,high,high,no,steady,2,2,,,100,1,/)
+    expect(line).toMatch(/^o\/a,ci,PAR001,Uneven split,'=2\+2,high,high,no,steady,2,2,,,100,1,/)
   })
 })

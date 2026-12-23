@@ -1,7 +1,6 @@
 package aiapi
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"slices"
@@ -146,7 +145,8 @@ func (s *Handlers) handleAIPut(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteValidation(w, r, "the AI setting is not valid", fes)
 		return
 	}
-	ctx := guard.WithActor(context.WithoutCancel(r.Context()), actor)
+	ctx, done := httpx.Finish(guard.WithActor(r.Context(), actor))
+	defer done()
 	var auditFailed bool
 	saved, err := s.AIStore().Put(ctx, tenant, body.Version, next, func(v policy.Setting) string { return httpx.DigestOf(v) },
 		func(before, after policy.Versioned) error {

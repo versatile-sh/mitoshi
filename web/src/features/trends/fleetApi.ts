@@ -15,13 +15,15 @@ const fleetTrendsApi = api.injectEndpoints({
 
 const { useFleetTrendsQuery } = fleetTrendsApi
 
+const noRunYet = (d: FleetTrends): boolean => d.reads.pending > 0 && d.totals.now.runs === 0
+
 /** The trends of every followed repository, or of one repository or workflow, in the selected range. */
 export const useFleetTrends = (repo?: string, workflow?: string) => {
   const arg = useWindowArg(repo, workflow)
   const { options, report } = usePending()
   const result = useFleetTrendsQuery(arg, options)
-  report(result.data?.reads.pending ?? 0)
-  return { ...untilRead(result, (d: FleetTrends) => d.reads.pending > 0 && d.totals.now.runs === 0), arg }
+  report(result.data?.reads.pending ?? 0, result.data?.reads)
+  return { ...untilRead(result, noRunYet, (d) => (d.totals.now.runs === 0 ? d.reads : null)), arg }
 }
 
 /** URL of the CSV of the figures, or of the changes. */

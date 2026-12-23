@@ -1,4 +1,4 @@
-.st-sheet:has(.au-form) :is(.cell-body, .st-foot) > * {
+.st-sheet:has(.au-form) :is(.st-group, .st-foot-grid) {
   --st-side: 18rem;
 }
 .au-form,

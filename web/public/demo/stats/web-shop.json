@@ -1,0 +1,18 @@
+{
+ "jobs": [
+  {"repo":"versatile-sh/web-shop","workflow":"ci","job":"Browser tests","runs":48,"failed":8,"cancelled":0,"p50_s":709,"p95_s":821,"queue_p50_s":6,"billed_min":585},
+  {"repo":"versatile-sh/web-shop","workflow":"ci","job":"API tests","runs":48,"failed":0,"cancelled":0,"p50_s":183,"p95_s":213,"queue_p50_s":6,"billed_min":175},
+  {"repo":"versatile-sh/web-shop","workflow":"ci","job":"Unit tests","runs":48,"failed":1,"cancelled":0,"p50_s":163,"p95_s":184,"queue_p50_s":5,"billed_min":148},
+  {"repo":"versatile-sh/web-shop","workflow":"ci","job":"Docker image","runs":48,"failed":0,"cancelled":0,"p50_s":152,"p95_s":177,"queue_p50_s":6,"billed_min":145},
+  {"repo":"versatile-sh/web-shop","workflow":"ci","job":"Build","runs":48,"failed":0,"cancelled":0,"p50_s":138,"p95_s":160,"queue_p50_s":6,"billed_min":143},
+  {"repo":"versatile-sh/web-shop","workflow":"ci","job":"Install","runs":50,"failed":2,"cancelled":0,"p50_s":69,"p95_s":74,"queue_p50_s":6,"billed_min":96},
+  {"repo":"versatile-sh/web-shop","workflow":"ci","job":"Type check","runs":48,"failed":2,"cancelled":0,"p50_s":60,"p95_s":67,"queue_p50_s":5,"billed_min":70},
+  {"repo":"versatile-sh/web-shop","workflow":"ci","job":"Deploy preview","runs":40,"failed":0,"cancelled":0,"p50_s":54,"p95_s":60,"queue_p50_s":6,"billed_min":42},
+  {"repo":"versatile-sh/web-shop","workflow":"ci","job":"Lint","runs":48,"failed":2,"cancelled":0,"p50_s":49,"p95_s":54,"queue_p50_s":5,"billed_min":48},
+  {"repo":"versatile-sh/web-shop","workflow":"ci","job":"All checks","runs":50,"failed":15,"cancelled":0,"p50_s":5,"p95_s":6,"queue_p50_s":6,"billed_min":50}
+ ],
+ "runners": [
+  {"runner":"linux","os":"linux","jobs":476,"runner_s":75628,"billed_min":1502,"cost_usd":9.012,"queue_p50_s":6}
+ ],
+ "coverage": {"runs_considered":50,"runs_analysed":50,"runs_failed":0,"truncated":false}
+}

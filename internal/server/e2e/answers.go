@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/e2ebase"
 	"github.com/versatile-sh/mitoshi/internal/e2estats"
 	"github.com/versatile-sh/mitoshi/internal/flight"
@@ -36,6 +37,9 @@ func (a *answer[T]) get(ctx context.Context, key string, ask func(context.Contex
 	v, ok := a.kept.Held(ctx, key)
 	if ok || ctx.Err() != nil {
 		return v, ctx.Err()
+	}
+	if ahead.Is(ctx) {
+		return ask(ctx)
 	}
 	type result struct {
 		v   T

@@ -42,12 +42,13 @@ type ProviderConfig struct {
 	Logout           string      `json:"logout,omitempty"`
 }
 
-// ProviderInfo is the public description of a provider shown on the login page; it never carries a secret.
+// ProviderInfo is the public description of a provider shown on the login page; it never carries a secret, and Issuer stays on the server.
 type ProviderInfo struct {
 	ID          string `json:"id"`
 	Kind        string `json:"kind"`
 	DisplayName string `json:"display_name"`
 	LoginURL    string `json:"login_url"`
+	Issuer      string `json:"-"`
 }
 
 // IsOIDC reports whether the provider signs in through OpenID Connect rather than GitHub.
@@ -55,7 +56,7 @@ func (p ProviderConfig) IsOIDC() bool { return p.Kind != GitHubProvider }
 
 // Info is the public description of the provider.
 func (p ProviderConfig) Info() ProviderInfo {
-	return ProviderInfo{ID: p.ID, Kind: p.Kind, DisplayName: p.DisplayName, LoginURL: "/auth/login/" + p.ID}
+	return ProviderInfo{ID: p.ID, Kind: p.Kind, DisplayName: p.DisplayName, LoginURL: "/auth/login/" + p.ID, Issuer: p.Issuer}
 }
 
 // Preset is what is known about the provider of this entry; the GitHub entry has none.

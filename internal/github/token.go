@@ -47,10 +47,8 @@ func Token(ctx context.Context) (string, error) {
 
 // TokenSource is Token that also names where the token came from: an environment variable name or "gh".
 func TokenSource(ctx context.Context) (token, source string, err error) {
-	for _, name := range tokenEnvNames {
-		if v := strings.TrimSpace(os.Getenv(name)); v != "" {
-			return v, name, nil
-		}
+	if v, name := tokenVariable(); name != "" {
+		return v, name, nil
 	}
 	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
@@ -61,4 +59,13 @@ func TokenSource(ctx context.Context) (token, source string, err error) {
 		}
 	}
 	return "", "", errors.New("github: no token found in MITOSHI_TOKEN, GH_TOKEN, GITHUB_TOKEN or gh auth token; set MITOSHI_TOKEN or run gh auth login")
+}
+
+func tokenVariable() (token, name string) {
+	for _, name := range tokenEnvNames {
+		if v := strings.TrimSpace(os.Getenv(name)); v != "" {
+			return v, name
+		}
+	}
+	return "", ""
 }

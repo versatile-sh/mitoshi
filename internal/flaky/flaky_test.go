@@ -94,12 +94,29 @@ func TestHistoryIsNewestFirstAndMarksFlips(t *testing.T) {
 		obs("o/r", "TestA", 3, "bbb", model.TestPassed, 2),
 		obs("o/r", "TestOther", 3, "bbb", model.TestFailed, 2),
 	}
+	in[2].Number = 812
 	h := History(in, "o/r", "pkg", "TestA")
 	if len(h) != 3 || h[0].RunID != 3 || h[2].RunID != 1 {
 		t.Fatalf("history = %+v", h)
 	}
+	if h[0].RunNumber != 812 {
+		t.Errorf("the newest run has number %d, want 812", h[0].RunNumber)
+	}
 	if h[0].Flip || !h[1].Flip || !h[2].Flip {
 		t.Errorf("flip marks = %+v", h)
+	}
+}
+
+func TestHistoryTellsWhichRunOfACommitNeededARetry(t *testing.T) {
+	t.Parallel()
+	retried := obs("o/r", "TestA", 2, "aaa", model.TestPassed, 1)
+	retried.InReport = true
+	h := History([]Observation{obs("o/r", "TestA", 1, "aaa", model.TestPassed, 0), retried}, "o/r", "pkg", "TestA")
+	if len(h) != 2 || !h[0].Flip || !h[1].Flip {
+		t.Fatalf("history = %+v, want two runs of a commit that flipped", h)
+	}
+	if !h[0].Retried || h[1].Retried {
+		t.Errorf("retried = %v and %v, want only the run whose report shows it", h[0].Retried, h[1].Retried)
 	}
 }
 

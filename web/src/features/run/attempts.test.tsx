@@ -68,16 +68,16 @@ describe('readRunAttempts', () => {
 })
 
 describe('attempt labels', () => {
-  it('names the trigger Latest on the newest attempt and Attempt k of N otherwise', () => {
-    expect(attemptTrigger(2, 2)).toBe('Latest #2')
-    expect(attemptTrigger(1, 2)).toBe('Attempt #1 of 2')
+  it('says which attempt of how many is on the page', () => {
+    expect(attemptTrigger(2, 2)).toBe('Attempt 2 of 2')
+    expect(attemptTrigger(1, 2)).toBe('Attempt 1 of 2')
   })
 
-  it('lists options newest first with the Latest title on the first', () => {
+  it('lists the newest first and says that it is the latest', () => {
     const o = attemptOptions(two.attempts, 2)
-    expect(o.map((x) => x.text)).toEqual(['Latest attempt #2', 'Attempt #1'])
+    expect(o.map((x) => x.text)).toEqual(['Attempt 2, the latest', 'Attempt 1'])
     expect(o.map((x) => x.value)).toEqual(['2', '1'])
-    expect(attemptTitle(1, 2)).toBe('Attempt #1')
+    expect(attemptTitle(1, 2)).toBe('Attempt 1')
   })
 })
 
@@ -119,7 +119,7 @@ describe('RunHead attempts', () => {
     const html = head()
     expect(html).toContain('Compare')
     expect(html).toContain('attempt-trigger')
-    expect(html).toContain('Attempt #1 of 2')
+    expect(html).toContain('Attempt 1 of 2')
   })
 
   it('says nothing about attempts when they could not be read', () => {

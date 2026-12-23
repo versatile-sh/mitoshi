@@ -1,3 +1,4 @@
+import { tickLabel } from '../../../lib/chart/tickLabel'
 import { clamp } from '../../../lib/stats'
 import { TICK_STEPS } from '../chart'
 import type { Spot } from './gestures'
@@ -37,6 +38,10 @@ const LOWEST_ROW = 3
 const TALLEST_ROW = 72
 
 const TICK_ROOM = 72
+
+const LETTER = 6.6
+
+const BESIDE = 6
 
 const wholePx = ({ span, width }: Reach): number => Math.max(1, width - SIDE * 2) / Math.max(1, span)
 
@@ -165,10 +170,10 @@ export const pivotOf = (
 /** How much a row says at its height: all it has; one smaller line without its notes; its name; or only a mark for its state. */
 export type Words = 'all' | 'line' | 'name' | 'mark'
 
-/** What a row of a height has room to say; on a phone its name stands above its bars, so a low one has only its mark. */
+/** What a row of a height has room to say; on a phone its name stands above its bars, so that it takes a higher row to say as much. */
 export const wordsAt = (height: number, stacked: boolean): Words => {
   const px = Math.round(height)
-  if (stacked) return px >= 40 ? 'all' : 'mark'
+  if (stacked) return px >= 40 ? 'all' : px >= 22 ? 'line' : px >= 16 ? 'name' : 'mark'
   return px >= 30 ? 'all' : px >= 16 ? 'line' : px >= 10 ? 'name' : 'mark'
 }
 
@@ -186,4 +191,26 @@ export const ticksIn = (from: number, to: number, px: number): number[] => {
   const first = Math.ceil(Math.max(0, from) / step)
   const last = Math.floor(to / step)
   return Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => (first + i) * step)
+}
+
+/** The name of a moment on the axis: where it is written, and whether it begins or ends there. */
+export type TickName = { text: string; x: number; anchor: 'start' | 'end' }
+
+/** The names of the moments: each right of its line, or left of it where the run ends too soon for that. A name that would lie on the one before is left out. */
+export const namesOfTicks = (
+  ticks: readonly number[],
+  at: (second: number) => number,
+  end: number,
+): TickName[] => {
+  const names: TickName[] = []
+  let taken = -Infinity
+  for (const tick of ticks) {
+    const text = tickLabel(tick)
+    const x = at(tick)
+    const width = BESIDE + text.length * LETTER
+    if (tick === 0 || x + width <= end) names.push({ text, x: x + BESIDE, anchor: 'start' })
+    else if (x - width >= taken + BESIDE) names.push({ text, x: x - BESIDE, anchor: 'end' })
+    taken = x + width
+  }
+  return names
 }

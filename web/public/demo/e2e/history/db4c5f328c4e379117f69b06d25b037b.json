@@ -19,7 +19,7 @@
   "p50_ms": 3,
   "p95_ms": 3,
   "last_outcome": "passed",
-  "last_at": "2026-12-18T13:40:00Z",
+  "last_at": "2026-12-18T13:55:16Z",
   "last_run_id": 50322550471,
   "last_run_attempt": 1,
   "mixed_commits": 0
@@ -28,11 +28,11 @@
   {
    "run_id": 50322550471,
    "run_attempt": 1,
-   "run_number": 1113,
+   "run_number": 1116,
    "workflow": "ci",
    "branch": "feat/vtc-shards",
    "sha": "1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5",
-   "at": "2026-12-18T13:40:00Z",
+   "at": "2026-12-18T13:55:16Z",
    "outcome": "passed",
    "duration_ms": 3,
    "retries": null
@@ -251,7 +251,7 @@
    "p50_ms": 3,
    "p95_ms": 3,
    "last_outcome": "passed",
-   "last_at": "2026-12-18T13:40:00Z",
+   "last_at": "2026-12-18T13:55:16Z",
    "last_run_id": 50322550471,
    "last_run_attempt": 1,
    "mixed_commits": 0

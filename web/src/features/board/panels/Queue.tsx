@@ -1,54 +1,82 @@
 import { useState } from 'react'
 import { href } from '../../../app/route'
 import { useFirstLoad } from '../../../ui'
+import { useQueue, useQueuePlan } from '../../queue/api'
+import { HoursPanel } from '../../queue/HoursPanel'
+import { LabelPanel } from '../../queue/LabelPanel'
 import { DEFAULT_TARGET } from '../../queue/plan'
-import { Hours, Load, Others, Targets } from '../../queue/PlanPanels'
-import { useQueuePlan } from '../../queue/planApi'
-import { useQueue } from '../../trends/api'
-import { Queue } from '../../trends/Queue'
+import { useWaits } from '../../queue/useWaits'
+import { WaitsPanel } from '../../queue/WaitsPanel'
 import { isUnread, NotRead, useOneRepo, type PanelProps } from './parts'
 
-const OfPlan = ({ panel }: PanelProps) => {
-  const repo = useOneRepo()
-  const plan = useQueuePlan(repo)
-  const [picked, setPicked] = useState<string>()
+const Hours = ({ repo }: { repo: string | undefined }) => {
+  const { data, isError, error, refetch } = useQueuePlan(repo)
+  return (
+    <HoursPanel
+      plan={data}
+      error={isError ? error : undefined}
+      onRetry={() => void refetch()}
+      stale={isError && data !== undefined}
+    />
+  )
+}
+
+const Repositories = ({ panel }: PanelProps) => {
+  const queue = useQueue()
+  const { data, isLoading, isError, error, refetch } = queue
+  const loading = useFirstLoad(isLoading, data !== undefined)
+  if (isUnread(queue)) return <NotRead panel={panel} error={error} onRetry={refetch} />
+  return (
+    <WaitsPanel
+      report={data}
+      waits={[]}
+      target={DEFAULT_TARGET}
+      hrefOf={(label) => href({ name: 'queue', label })}
+      by="repository"
+      loading={loading}
+      stale={isError}
+    />
+  )
+}
+
+const Labels = ({ panel, repo }: PanelProps & { repo: string | undefined }) => {
   const [target, setTarget] = useState(DEFAULT_TARGET)
-  const { data, isLoading, error, refetch } = plan
-  const first = useFirstLoad(isLoading, data !== undefined)
-  if (isUnread(plan)) return <NotRead panel={panel} error={error} onRetry={refetch} />
-  const capacity = data?.capacity ?? []
-  const open = capacity.find((c) => c.label === picked) ?? capacity[0]
-  switch (panel) {
-    case 'queue-hours':
-      return <Hours plan={plan} />
-    case 'queue-load':
-      return <Load repo={repo ?? ''} label={picked ?? open?.label} capacity={capacity} onLabel={setPicked} />
-    case 'queue-needs':
-      return (
-        <Targets
-          capacity={capacity}
-          first={first}
-          target={target}
-          open={undefined}
-          hrefOf={(label) => href({ name: 'queue', label, ...(repo ? { only: repo } : {}) })}
-          onTarget={setTarget}
-        />
-      )
-    default:
-      return <Others open={open} first={first} target={target} />
-  }
+  const { queue, planned, loading, waits } = useWaits(repo ?? '')
+  const { data: report, isError, error, refetch } = queue
+  if (isUnread(queue)) return <NotRead panel={panel} error={error} onRetry={refetch} />
+  return panel === 'queue-load' ? (
+    <LabelPanel
+      wait={waits[0]}
+      report={report}
+      loading={loading}
+      plan={planned.data}
+      planError={planned.isError ? planned.error : undefined}
+      onRetry={() => void planned.refetch()}
+      target={target}
+      onTarget={setTarget}
+    />
+  ) : (
+    <WaitsPanel
+      report={report}
+      waits={waits}
+      target={target}
+      hrefOf={(label) => href({ name: 'queue', label, ...(repo ? { only: repo } : {}) })}
+      by="label"
+      loading={loading}
+      stale={isError}
+    />
+  )
 }
-
-const OfJobs = ({ panel }: PanelProps) => {
-  const one = useOneRepo()
-  const repo = panel === 'queue-repos' ? '' : (one ?? '')
-  const queue = useQueue(repo)
-  if (isUnread(queue)) return <NotRead panel={panel} error={queue.error} onRetry={queue.refetch} />
-  return <Queue repo={repo} />
-}
-
-const planned: ReadonlySet<string> = new Set(['queue-hours', 'queue-load', 'queue-needs', 'queue-curve'])
 
 /** The panels of the page about waiting, each alone in its place on a board. */
-export const QueuePanel = ({ panel }: PanelProps) =>
-  planned.has(panel) ? <OfPlan panel={panel} /> : <OfJobs panel={panel} />
+export const QueuePanel = ({ panel }: PanelProps) => {
+  const repo = useOneRepo()
+  switch (panel) {
+    case 'queue-hours':
+      return <Hours repo={repo} />
+    case 'queue-repos':
+      return <Repositories panel={panel} />
+    default:
+      return <Labels panel={panel} repo={repo} />
+  }
+}

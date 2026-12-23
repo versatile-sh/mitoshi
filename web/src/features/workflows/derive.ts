@@ -1,7 +1,9 @@
+import { ratesOver } from '../../lib/rates'
 import { median } from '../../lib/stats'
 import { DEPENDABOT } from '../../lib/workflow'
-import { isFailedItem } from '../../model/conclusion'
+import { hasResult } from '../../model/conclusion'
 import type { RunSummary } from '../../model/types'
+import { workflowFile } from '../actions/derive'
 import type { RepoWorkflow } from './types'
 
 /** One row of the Workflows tab: a workflow with its runs in the range and what they add up to. */
@@ -14,10 +16,13 @@ export type WorkflowRow = {
   last: RunSummary | null
   runs: RunSummary[]
   total: number
-  finished: number
   passRate: number | null
   medianS: number | null
 }
+
+/** Whether a workflow has a file in the repository; GitHub starts some without one, such as the updates of Dependabot. */
+export const hasFile = ({ name, path }: Pick<WorkflowRow, 'name' | 'path'>): boolean =>
+  path === null ? name !== DEPENDABOT : workflowFile(path) !== null
 
 const stamp = (r: RunSummary): number => {
   const t = Date.parse(r.created_at)
@@ -30,16 +35,11 @@ const UPDATES = 'dynamic/dependabot/dependabot-updates'
 
 const byName = (set: RunSummary[], name: string): RunSummary[] => set.filter((r) => r.workflow === name)
 
-const statsOf = (runs: RunSummary[]): Pick<WorkflowRow, 'total' | 'finished' | 'passRate' | 'medianS'> => {
-  const done = runs.filter((r) => r.status === 'completed')
-  const passed = done.filter((r) => r.conclusion === 'success').length
-  const failed = done.filter(isFailedItem).length
-  const decided = passed + failed
-  const spans = done.filter((r) => r.duration_s > 0).map((r) => r.duration_s)
+const statsOf = (runs: RunSummary[]): Pick<WorkflowRow, 'total' | 'passRate' | 'medianS'> => {
+  const spans = runs.filter((r) => hasResult(r) && r.duration_s > 0).map((r) => r.duration_s)
   return {
     total: runs.length,
-    finished: done.length,
-    passRate: decided === 0 ? null : (passed / decided) * 100,
+    passRate: ratesOver(runs).passedPct,
     medianS: spans.length === 0 ? null : median(spans),
   }
 }
@@ -74,7 +74,6 @@ export const workflowRows = (
       last: newestFirst(byName(runs, w.name))[0] ?? null,
       runs: mine,
       total: stats.total,
-      finished: stats.finished,
       passRate: stats.passRate,
       medianS: stats.medianS,
     })

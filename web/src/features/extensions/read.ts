@@ -63,6 +63,19 @@ export const repoValues = (repo: string): LinkValues => {
   return { repo, owner, name }
 }
 
+/** The values of a pull request. */
+export const prValues = (pr: {
+  repo: string
+  number: number
+  branch: string
+  head_sha: string
+}): LinkValues => ({
+  ...repoValues(pr.repo),
+  number: pr.number,
+  branch: pr.branch,
+  sha: pr.head_sha,
+})
+
 const instant = (name: string, at: string | null | undefined): LinkValues =>
   at ? { [`${name}_at`]: at, [`${name}_ms`]: Date.parse(at) } : {}
 

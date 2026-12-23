@@ -1,13 +1,17 @@
 package detect
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
-const maxFailureFindings = 25
+const (
+	maxFailureFindings = 25
+	maxDetails         = 3
+)
 
 type failureDetector struct {
 	id       string
@@ -49,9 +53,10 @@ func (d failureDetector) finding(in model.Input, fl model.Failure) model.Finding
 	job := jobName(in, fl.JobID)
 	f := newFinding(in, d.id, job+"/"+fl.ID, fl.Title, d.severity, "high")
 	f.JobID, f.Step = fl.JobID, fl.StepNumber
-	f.Vs = "diagnosed from the job log"
+	f.Happened = failureStory(fl)
+	f.Vs = "read from the log of the job"
 	if fl.Flaky {
-		f.Vs = "passed on a re-run of the same commit"
+		f.Vs = "it passed when the same commit ran again"
 	}
 	if fl.LogLine > 0 {
 		f.Evidence["log_line"] = metric(float64(fl.LogLine), "count")
@@ -71,25 +76,46 @@ func (d failureDetector) finding(in model.Input, fl model.Failure) model.Finding
 	return f
 }
 
-func failureAdvice(f model.Failure) string {
+func failureStory(f model.Failure) string {
 	if f.Flaky {
-		return "Reproduce the failure by repeating the test, fix the race or timing it exposes, and track a quarantine with an issue; the hint of the failure has the command."
+		return "It failed, and then passed when the same commit ran again."
 	}
 	switch f.Kind {
 	case model.FailTest:
-		return "Reproduce the failing test alone and fix the code or the test; the hint of the failure has the command."
+		return "A test failed, and with it its job."
 	case model.FailLint:
-		return "Run the linter locally and fix the reported issue; the hint of the failure has the command."
+		return "A check of the code found something to correct."
 	case model.FailBuild:
-		return "Reproduce the build error locally and fix the first error; later ones are often consequences."
+		return "The code could not be built."
 	case model.FailInfra:
-		return "Rerun the job; if it repeats, check runner memory, disk and availability in the sampler view."
+		return "The machine or its connection failed, not the code."
 	case model.FailDependency:
-		return "Rerun the job for a network error; for a resolution error fix the version or the lockfile."
+		return "Something the job needs was missing: a download failed, a program is not installed, or versions do not fit together."
 	case model.FailPermission:
-		return "Grant the missing permission or credential to the job, then rerun it."
+		return "The job was not allowed to do something it needs."
 	}
-	return "Open the failure in the diagnosis view and follow its hint."
+	return "The job ended here."
+}
+
+func failureAdvice(f model.Failure) string {
+	if f.Flaky {
+		return "Repeat the test until it fails, then correct the timing or the order it depends on. The hint of the failure has the command."
+	}
+	switch f.Kind {
+	case model.FailTest:
+		return "Run the failing test alone, then correct the code or the test. The hint of the failure has the command."
+	case model.FailLint:
+		return "Run the same check on your own machine and correct what it names. The hint of the failure has the command."
+	case model.FailBuild:
+		return "Build on your own machine and correct the first error. The later ones often follow from it."
+	case model.FailInfra:
+		return "Run the job again. If it fails the same way, look at the memory and the disk of its machine."
+	case model.FailDependency:
+		return "Run the job again if the network failed. Otherwise install the program in an earlier step, or correct the version or the lock file."
+	case model.FailPermission:
+		return "Give the job the missing permission or secret, then run it again."
+	}
+	return "Open the failure and follow its hint."
 }
 
 func kindIs(kind string) func(model.Failure) bool {
@@ -111,37 +137,66 @@ func (d deliveryDetector) Detect(in model.Input) []model.Finding {
 		return nil
 	}
 	var out []model.Finding
-	for _, di := range in.Diagnosis.Delivery {
-		matched := false
-		for _, k := range d.kinds {
-			matched = matched || k == di.Kind
+	for _, kind := range d.kinds {
+		issues := slices.DeleteFunc(slices.Clone(in.Diagnosis.Delivery), func(di model.DeliveryIssue) bool { return di.Kind != kind })
+		if len(issues) > 0 {
+			out = append(out, d.finding(in, issues))
 		}
-		if !matched || len(out) >= maxFailureFindings {
-			continue
-		}
-		conf := "high"
-		if di.Inferred {
-			conf = "medium"
-		}
-		f := newFinding(in, d.id, di.Kind+"/"+di.At.UTC().Format("20060102T150405"), strings.ReplaceAll(di.Kind, "_", " "), d.severity, conf)
-		f.Vs = "delivery between GitHub and this tool"
-		f.Action = model.Action{Kind: "fix_delivery", Text: deliveryAdvice(di.Kind)}
-		f.Untrusted = map[string]string{"detail": di.Detail}
-		out = append(out, f)
 	}
 	return out
 }
 
-func deliveryAdvice(kind string) string {
+func (d deliveryDetector) finding(in model.Input, issues []model.DeliveryIssue) model.Finding {
+	conf, details := "high", make([]string, 0, maxDetails)
+	var since float64
+	for _, di := range issues {
+		if di.Inferred {
+			conf = "medium"
+		}
+		if len(details) < maxDetails {
+			details = append(details, di.Detail)
+		}
+		since = max(since, Clock(in).Sub(di.At).Seconds())
+	}
+	kind := issues[0].Kind
+	title, said, advice := deliveryWords(kind, len(issues), len(in.Run.Jobs), since)
+	f := newFinding(in, d.id, kind, title, d.severity, conf)
+	f.Happened = said
+	f.Vs = "what GitHub sends to Mitoshi and starts for a commit"
+	f.Evidence["times"] = metric(float64(len(issues)), "count")
+	f.Action = model.Action{Kind: "fix_delivery", Text: advice}
+	f.Untrusted = map[string]string{"detail": strings.Join(details, "; ")}
+	return f
+}
+
+func deliveryWords(kind string, n, jobs int, since float64) (title, said, advice string) {
 	switch kind {
 	case model.DeliveryWebhookFailed:
-		return "Open the webhook deliveries of the GitHub App, check the response of this delivery and redeliver it once the receiver is healthy."
+		title = "GitHub could not deliver an event"
+		if n > 1 {
+			title = "GitHub could not deliver " + itoa(n) + " events"
+		}
+		return title, "Runs or changes may be missing on these pages until they are read again.",
+			"Look at the deliveries of the GitHub App, see what this server answered, and send the event again once it works."
 	case model.DeliveryWebhookMissing:
-		return "Check that the workflow file is valid and its trigger matches the event; then check the webhook configuration of the repository or App."
-	case model.DeliveryRunnerOffline:
-		return "Bring a runner with the job labels online, or fix the runs-on labels of the job."
+		title = "An event started no run"
+		if n > 1 {
+			title = itoa(n) + " events started no run"
+		}
+		return title, "GitHub announced the checks of a commit, and no run came.",
+			"Look whether the workflow file is valid and starts on this event, then at the webhook of the repository or the App."
 	}
-	return "Check runner capacity and concurrency limits: the job waited for a runner far longer than usual."
+	stands, advice := "The job stands still until a machine takes it.", "Add machines, or start fewer jobs at once."
+	if kind == model.DeliveryRunnerOffline {
+		stands, advice = "It may only run on machines of your own, and each of them is offline or busy.", "Start one of these machines again, or name another one in the workflow (runs-on)."
+	}
+	switch {
+	case jobs == 0:
+		return "This run waited " + dur(since) + " to start", "GitHub has not made its jobs yet.", advice
+	case n > 1:
+		return itoa(n) + " jobs waited up to " + dur(since) + " for a machine", stands, advice
+	}
+	return "No machine took a job for " + dur(since), stands, advice
 }
 
 func failureDetectors() []model.Detector {
@@ -152,7 +207,7 @@ func failureDetectors() []model.Detector {
 		failureDetector{"FAIL004", model.SeverityMedium, kindIs(model.FailInfra)},
 		failureDetector{"FAIL005", model.SeverityMedium, kindIs(model.FailDependency)},
 		failureDetector{"FAIL006", model.SeverityHigh, kindIs(model.FailPermission)},
-		failureDetector{"FAIL007", model.SeverityMedium, func(f model.Failure) bool { return f.Flaky && !f.Quarantined }},
+		failureDetector{"FAIL007", model.SeverityMedium, func(f model.Failure) bool { return f.Flaky && !f.Quarantined && f.Kind != model.FailGate }},
 		deliveryDetector{"OPS001", model.SeverityHigh, []string{model.DeliveryWebhookFailed, model.DeliveryWebhookMissing}},
 		deliveryDetector{"OPS002", model.SeverityMedium, []string{model.DeliveryQueuedTooLong, model.DeliveryRunnerOffline}},
 	}

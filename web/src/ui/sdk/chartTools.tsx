@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { MenuItem, MenuSeparator } from '@ui-sdk/react/menu'
+import { bring } from '../../lib/bring'
 import { csvOf } from '../../lib/chart/csv'
 import { chartsIn, type ChartSource } from '../../lib/chart/source'
 import { fileName, saveFile } from '../../lib/save'
@@ -71,7 +72,7 @@ export const useChartTools = (
   }
   const savePicture = async (form: 'png' | 'svg'): Promise<void> => {
     try {
-      const { pictureFile } = await import('../../lib/chart/draw')
+      const { pictureFile } = await bring(() => import('../../lib/chart/draw'))
       const file = await pictureFile(form, panel.current, title)
       saveFile(fileName(title, form, Date.now()), file)
       say('Picture saved')

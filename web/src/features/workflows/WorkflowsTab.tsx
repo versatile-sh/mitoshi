@@ -44,7 +44,7 @@ export const WorkflowsTab = ({ repo }: { repo: string }) => {
             body="list"
             stale={runsQuery.isError && runsQuery.data !== undefined}
             title="Workflows"
-            info="The workflows of this repository, the one that ran last first, with the state of that run. How often a workflow passed and its median duration are over the selected time range."
+            info="The workflows of this repository, the one that ran last first, with the state of that run. How often a workflow passed and how long it usually takes are over the selected time range."
             meta={rows.length > 0 && !broken ? `${rows.length}` : undefined}
             data={rows.map(({ runs, last, ...row }) => ({ ...row, runs: runs.length, last_run: last?.id }))}
           >

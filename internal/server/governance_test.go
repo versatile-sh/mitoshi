@@ -75,6 +75,7 @@ var govWrites = []struct{ method, path, body string }{
 	{http.MethodPost, "/api/settings/cache/clear", `{}`},
 	{http.MethodPut, "/api/admin/access/bindings", `{"bindings":[]}`},
 	{http.MethodPost, "/api/admin/access/revoke", `{"login":"x"}`},
+	{http.MethodPost, "/api/admin/access/release", `{"login":"x","sub":"x"}`},
 	{http.MethodPost, "/api/admin/policy/check", `{}`},
 	{http.MethodPut, "/api/admin/ai", `{"version":0,"setting":{}}`},
 	{http.MethodPost, "/auth/logout", ``},
@@ -688,7 +689,7 @@ func TestStreamEndsWhenTheSessionIsRevoked(t *testing.T) {
 	f.srv.resyncAPI()
 	ts := httptest.NewServer(f.h)
 	t.Cleanup(ts.Close)
-	rd, _, resp := openStream(t, ts, "/api/stream?repo=o/web", map[string]string{"Cookie": auth.SessionCookie + "=" + c.Value})
+	rd, _, resp := openStream(t, ts, "/api/stream?repo=o/web", map[string]string{"Cookie": c.Name + "=" + c.Value})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("stream: %d", resp.StatusCode)
 	}

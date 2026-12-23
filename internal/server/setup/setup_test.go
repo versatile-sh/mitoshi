@@ -7,15 +7,19 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/github"
+	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/srvconfig"
 )
 
@@ -205,8 +209,16 @@ func TestManifestShapeAndOwnerURLs(t *testing.T) {
 			t.Fatalf("a permission is not read-only: %v", m.Permissions)
 		}
 	}
-	if len(m.Events) != 4 || !strings.HasPrefix(m.Name, "mitoshi-") {
+	if !slices.Equal(m.Events, github.OrgHookEvents) || !strings.HasPrefix(m.Name, "mitoshi-") {
 		t.Fatalf("events/name = %v %s", m.Events, m.Name)
+	}
+	raw, err := os.ReadFile("../../../deploy/github-app/manifest.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var byHand Manifest
+	if err := json.Unmarshal(raw, &byHand); err != nil || !maps.Equal(byHand.Permissions, m.Permissions) {
+		t.Fatalf("deploy/github-app/manifest.json asks for %v, the setup page for %v (%v)", byHand.Permissions, m.Permissions, err)
 	}
 }
 
@@ -377,5 +389,16 @@ func TestSetupResponsesAllowTheManifestPost(t *testing.T) {
 		if !strings.Contains(csp, "script-src 'self'") || !strings.Contains(csp, "frame-ancestors 'none'") {
 			t.Fatalf("%s: csp lost its base directives: %q", target, csp)
 		}
+	}
+}
+
+func TestSetupAdmitsTheStyleOfThePage(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, false)
+	f.flow.opt.Page = []byte("<style>body{margin:0}</style>")
+	got := f.flow.policy()
+	want := guard.WithoutPictures(guard.PolicyFor(f.flow.opt.Page))
+	if strings.Contains(want, "github.com") || want == guard.WithoutPictures(guard.ContentSecurityPolicy) || !strings.Contains(got, strings.SplitN(want, "form-action", 2)[0]) {
+		t.Fatalf("policy = %q, want the page's own in it: %q", got, want)
 	}
 }

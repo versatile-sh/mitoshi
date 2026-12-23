@@ -186,20 +186,24 @@ func TestSyncNamesWhyTheLastListingFailedUntilOneWorks(t *testing.T) {
 	src := newFakeSource()
 	p := New(Options{Repos: []string{repo}, Source: src})
 	r := p.repo(repo)
+	const page = "https://github.com/orgs/acme/sso"
 	for _, tc := range []struct {
 		name string
 		err  error
-		want string
+		want model.RepoSync
 	}{
-		{"a repository GitHub does not show", &github.APIError{Status: http.StatusNotFound}, "http_404"},
-		{"a rate limit, which the budget tells of", limitErr{reset: time.Now().Add(-time.Second)}, "http_404"},
-		{"a listing that worked", nil, ""},
-		{"a network that does not answer", errors.New("dial tcp: no route"), "unreachable"},
+		{"a repository GitHub does not show", &github.APIError{Status: http.StatusNotFound}, model.RepoSync{Problem: "http_404"}},
+		{"a rate limit, which the budget tells of", limitErr{reset: time.Now().Add(-time.Second)}, model.RepoSync{Problem: "http_404"}},
+		{"a single sign-on", &github.APIError{Status: http.StatusForbidden, SSO: true, AllowPage: page}, model.RepoSync{Problem: "sso_required", AllowURL: page}},
+		{"an organization that allows only some addresses", &github.APIError{Status: http.StatusForbidden, Message: "not from here"}, model.RepoSync{Problem: "http_403", Words: "not from here"}},
+		{"a listing that worked", nil, model.RepoSync{}},
+		{"a network that does not answer", errors.New("dial tcp: no route"), model.RepoSync{Problem: "unreachable"}},
 	} {
 		src.setListErr(tc.err)
 		p.refreshList(context.Background(), r, func() {})
-		if got, _ := p.Sync(repo); got.Problem != tc.want {
-			t.Fatalf("after %s the problem is %q, want %q", tc.name, got.Problem, tc.want)
+		got, _ := p.Sync(repo)
+		if said := (model.RepoSync{Problem: got.Problem, AllowURL: got.AllowURL, Words: got.Words}); said != tc.want {
+			t.Fatalf("after %s it says %+v, want %+v", tc.name, said, tc.want)
 		}
 	}
 }

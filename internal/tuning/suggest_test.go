@@ -1,6 +1,7 @@
 package tuning
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -59,6 +60,31 @@ func TestEverySuggestionHasASavingAMethodAConfidenceAndYAML(t *testing.T) {
 	c := suggestionOf(list, SuggestConcurrency)
 	if c.Confidence != High || !strings.Contains(c.YAML, "refs/heads/main") || !strings.Contains(c.Method, "5 of the last 6 runs") {
 		t.Errorf("concurrency = %+v", c)
+	}
+}
+
+var insideWords = regexp.MustCompile(`(?i)\b(shards?|matrix|median|mean|p95|percentile|samples?|sampled|unbalanced|imbalance|saturated|consecutive|insights?)\b|\d\.\d+ ?x\b`)
+
+func TestWhatASuggestionSaysNeedsNoExplanation(t *testing.T) {
+	t.Parallel()
+	list := advised(t)
+	for _, kind := range []string{LossSuperseded, LossDocs, LossRepeated} {
+		if s, ok := (Subject{Flow: Flow{Repo: "o/r", Workflow: "ci"}}).fromLoss(Loss{Kind: kind, Detector: repeatedID, Runs: 6, Of: 7, Jobs: 27, RunnerS: 700, Pct: 50}, "main"); ok {
+			list = append(list, s)
+		}
+	}
+	for _, best := range []bool{true, false} {
+		list = append(list, Subject{}.runner(Suggestion{}, Job{Usage: &Usage{Samples: 40, Runs: 6, Cores: 2}}, Idea{Job: "unit", Arg: "ubuntu-latest", BestCase: best}))
+	}
+	list = append(list, SuggestStorage("o/r",
+		&CacheReport{Listed: 9, NeverUsed: 4, NeverUsedBytes: 3 * gib},
+		&ArtifactReport{Days: 10, Families: []ArtifactFamily{{Name: "report-*", Entries: 20, RetentionDays: 90, PerDayBytes: 100 * mib, KeptBytes: 9000 * mib}}})...)
+	for _, s := range list {
+		for _, text := range []string{s.Title, s.Method, s.Caution} {
+			if word := insideWords.FindString(text); word != "" {
+				t.Errorf("%s says %q in: %s", s.Kind, word, text)
+			}
+		}
 	}
 }
 
@@ -138,5 +164,23 @@ func TestStorageSuggestionsNeedSomethingWorthRemoving(t *testing.T) {
 	}
 	if got := SuggestStorage("o/r", nil, nil); got == nil || len(got) != 0 {
 		t.Errorf("nothing read = %+v", got)
+	}
+}
+
+func TestALossSeenInOneRunIsNoCertainty(t *testing.T) {
+	t.Parallel()
+	flow := Flow{Repo: "o/r", Workflow: "ci", Runs: []model.Run{runOf(1, pipeline(0))}, Rate: Rate{Runs: 7, Days: 7, PerMonth: 30}}
+	for _, kind := range []string{LossSuperseded, LossDocs, LossRepeated} {
+		confidence := func(runs int) Suggestion {
+			l := Loss{Kind: kind, Repo: "o/r", Workflow: "ci", Detector: repeatedID, Runs: runs, Of: 7, Jobs: 27, RunnerS: 700, CostMicros: 70_000, Pct: 50}
+			list := Suggest([]Subject{{Flow: flow, Why: ReasonFewRuns}}, []Loss{l}, cost.DefaultPrices())
+			if len(list) != 1 {
+				t.Fatalf("%s: %d suggestions", kind, len(list))
+			}
+			return list[0]
+		}
+		if one, many := confidence(1), confidence(sureRuns); one.Confidence != Low || many.Confidence == Low || strings.Contains(one.Method, "1 runs") {
+			t.Errorf("%s: seen in one run %s (%s), in %d runs %s", kind, one.Confidence, one.Method, sureRuns, many.Confidence)
+		}
 	}
 }

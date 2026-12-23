@@ -56,10 +56,23 @@ describe('healthCounts', () => {
 })
 
 describe('totals', () => {
-  it('sums counters and averages rates that exist', () => {
+  it('sums the counters and takes the success rate over all runs, not over the repositories', () => {
     const t = totals([
-      card('a/a', 'ok', { running: 1, failed_24h: 2, success_rate_7d: 90, p50_duration_s: 100 }),
-      card('b/b', 'ok', { running: 2, queued: 3, open_prs: 4, success_rate_7d: 70, p50_duration_s: 300 }),
+      card('a/a', 'ok', {
+        running: 1,
+        failed_24h: 2,
+        success_rate_7d: 90,
+        settled_7d: 100,
+        p50_duration_s: 100,
+      }),
+      card('b/b', 'ok', {
+        running: 2,
+        queued: 3,
+        open_prs: 4,
+        success_rate_7d: 0,
+        settled_7d: 20,
+        p50_duration_s: 300,
+      }),
       card('c/c', 'unknown'),
     ])
     expect(t).toEqual({
@@ -67,7 +80,7 @@ describe('totals', () => {
       queued: 3,
       failed_24h: 2,
       open_prs: 4,
-      success_rate_7d: 80,
+      week: { passed: 90, failed: 30, of: 120, passedPct: 75, failedPct: 25 },
       p50_duration_s: 100,
     })
   })
@@ -86,19 +99,30 @@ describe('readPanels', () => {
     expect(readPanels({ mode: 'server' })).toBe(noPanels)
     expect(readPanels(null)).toBe(noPanels)
   })
-  it('reads valid panels, clamps spans and drops unknown types', () => {
+  it('reads valid panels and clamps spans; a type that is no word is none', () => {
     const panels = readPanels({
       dashboard: {
         panels: [
           { id: 'a', type: 'repos', span: 99 },
           { type: 'stat', repo: 'o/r', span: 3, metric: 'p50_duration' },
-          { id: 'x', type: 'nope', span: 3 },
+          { id: 'costs', type: 'acme:costs', span: 6, height: 200 },
+          { id: 'x', type: 7, span: 3 },
+          {
+            span: 4,
+            stack: [
+              { id: 'b', type: 'cost' },
+              { id: 'y', type: '' },
+            ],
+          },
+          { span: 4, stack: [] },
         ],
       },
     })
     expect(panels).toEqual([
       { id: 'a', type: 'repos', span: 12 },
       { id: 'stat-1', type: 'stat', repo: 'o/r', span: 3, metric: 'p50_duration' },
+      { id: 'costs', type: 'acme:costs', span: 6, height: 100 },
+      { span: 4, stack: [{ id: 'b', type: 'cost', span: 12 }] },
     ])
   })
 })

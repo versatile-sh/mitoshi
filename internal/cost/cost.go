@@ -154,9 +154,9 @@ func (t Table) Rate(j model.Job) float64 {
 	return v
 }
 
-// Minutes is the minutes a job is billed: its duration rounded up to a whole minute, at least one; 0 when skipped or never started.
+// Minutes is the minutes a job is billed: its duration rounded up to a whole minute, at least one; 0 when skipped, never started or kept from an earlier attempt.
 func Minutes(j model.Job, now time.Time) int {
-	if j.StartedAt == nil || j.Conclusion == model.ConclusionSkipped {
+	if j.StartedAt == nil || j.Kept || j.Conclusion == model.ConclusionSkipped {
 		return 0
 	}
 	return max(1, int(math.Ceil(model.Span(j.StartedAt, j.CompletedAt, now)/60)))
@@ -167,11 +167,11 @@ func (t Table) Job(j model.Job, now time.Time) float64 {
 	return float64(Minutes(j, now)) * t.Rate(j)
 }
 
-// Run is the USD cost of the jobs of run at now, rounded to a tenth of a cent; nil while no job has started.
+// Run is the USD cost of the jobs that run, one attempt, ran itself, at now and rounded to a tenth of a cent; nil while no job has started.
 func (t Table) Run(run model.Run, now time.Time) *float64 {
 	started := false
 	var sum float64
-	for _, j := range run.Jobs {
+	for _, j := range run.Ran() {
 		if Minutes(j, now) == 0 {
 			continue
 		}

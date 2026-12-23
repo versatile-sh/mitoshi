@@ -1,5 +1,5 @@
-import { Button, CopyButton } from '../../ui'
-import { openHelp } from '../help/helpStore'
+import { CopyButton } from '../../ui'
+import { GuideLink } from '../help/GuideLink'
 import { Fact } from '../settings/Setting'
 import { Group } from '../settings/Sheet'
 import type { ProviderRow } from './types'
@@ -19,13 +19,9 @@ export const Providers = ({ providers }: { providers: ProviderRow[] }) => (
       <p className="st-row muted">
         <span>
           None, so nobody can sign in.{' '}
-          <Button
-            variant="ghost"
-            className="st-back"
-            onClick={() => openHelp({ view: 'guide', guide: '07-auth-and-access' })}
-          >
+          <GuideLink slug="07-auth-and-access" at="providers">
             Read how to add one
-          </Button>
+          </GuideLink>
         </span>
       </p>
     ) : (

@@ -2,7 +2,7 @@ import { Button } from '../../ui'
 import { openAssistant, useAssistantPanel } from './panel'
 
 const prefetch = (): void => {
-  void import('./AssistantDrawer')
+  void import('./AssistantDrawer').catch(() => undefined)
 }
 
 /** The top bar button that opens the assistant; its code is fetched when the pointer or the keyboard reaches it. */

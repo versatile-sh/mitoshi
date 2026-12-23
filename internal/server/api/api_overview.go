@@ -10,11 +10,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/model"
-	"github.com/versatile-sh/mitoshi/internal/server/guard"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/memo"
-	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
 	"github.com/versatile-sh/mitoshi/internal/trail"
 )
@@ -40,37 +40,33 @@ func (s *Handlers) visibleRepos(r *http.Request, audit bool, org string) []strin
 	return visible
 }
 
-func (s *Handlers) visibleReposOf(r *http.Request, audit bool, org string) (visible []string, candidates int) {
+func (s *Handlers) candidates(r *http.Request, org string) []string {
 	all := s.ConfigReposIn(org)
 	if s.opt.Auth == nil {
-		return all, len(all)
+		return all
 	}
-	all = s.discovery.WithDiscovered(r, all, org)
-	allowed := make([]bool, len(all))
-	valid := 0
-	var wg sync.WaitGroup
-	sem := make(chan struct{}, overviewWorkers)
-	for i, repo := range all {
-		if !httpx.ValidRepo(repo) {
-			continue
-		}
-		valid++
-		wg.Add(1)
-		sem <- struct{}{}
-		go func() {
-			defer func() { <-sem; wg.Done() }()
-			code, _ := s.G.CheckWith(r, repo, audit, rbac.ActionReadRuns)
-			allowed[i] = code == 0
-		}()
+	return s.discovery.WithDiscovered(r, all, org)
+}
+
+func (s *Handlers) readableOf(r *http.Request, repos []string, audit bool) []string {
+	if s.opt.Auth == nil {
+		return repos
 	}
-	wg.Wait()
-	out := make([]string, 0, len(all))
-	for i, repo := range all {
-		if allowed[i] {
-			out = append(out, repo)
+	return s.G.Readable(r, repos, audit)
+}
+
+func (s *Handlers) visibleReposOf(r *http.Request, audit bool, org string) (visible []string, candidates int) {
+	all := s.candidates(r, org)
+	valid := len(all)
+	if s.opt.Auth != nil {
+		valid = 0
+		for _, repo := range all {
+			if httpx.ValidRepo(repo) {
+				valid++
+			}
 		}
 	}
-	return out, valid
+	return s.readableOf(r, all, audit), valid
 }
 
 func (s *Handlers) unreadOf(repo string) string {
@@ -118,16 +114,8 @@ func (s *Handlers) RepoMeta(ctx context.Context, repo string) memo.RepoMeta {
 
 // Overview serves the repository cards and the summary; a repository nobody has read yet asks GitHub for nothing but its first listing.
 func (s *Handlers) Overview(w http.ResponseWriter, r *http.Request) {
-	if s.opt.Auth != nil {
-		sess, ok := s.live(r)
-		switch {
-		case !ok:
-			httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
-			return
-		case !sess.Admitted():
-			httpx.WriteProblemCode(w, r, http.StatusForbidden, model.CodeNotLinked, guard.MsgLinkRequired)
-			return
-		}
+	if !s.requireLinked(w, r) {
+		return
 	}
 	org, ok := orgParam(w, r)
 	if !ok {
@@ -139,17 +127,19 @@ func (s *Handlers) Overview(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	ctx, end := trail.Joined(r.Context())
+	defer end()
 	cards := make([]model.RepoCard, len(repos))
 	runsOf := make([][]model.RunSummary, len(repos))
 	jobs := make([]*overviewJob, len(repos))
 	for i, repo := range repos {
-		runsOf[i] = inRange(s.runs(r.Context(), repo), since, until)
+		runsOf[i] = inRange(s.runs(ctx, repo), since, until)
 		if unread := s.unreadOf(repo); unread != "" {
 			cards[i] = s.localCard(repo, runsOf[i], now)
 			cards[i].Unread = unread
 			continue
 		}
-		jobs[i] = s.startCard(r.Context(), repo, since, until, runsOf[i], now)
+		jobs[i] = s.startCard(ctx, repo, since, until, runsOf[i], now)
 	}
 	timer := time.NewTimer(s.lightWait)
 	defer timer.Stop()
@@ -164,14 +154,14 @@ func (s *Handlers) Overview(w http.ResponseWriter, r *http.Request) {
 			case <-j.done:
 			case <-timer.C:
 				expired = true
-			case <-r.Context().Done():
+			case <-ctx.Done():
 				expired = true
 			}
 		}
 		select {
 		case <-j.done:
 			cards[i] = j.card
-			j.made.Note(r.Context())
+			j.made.Note(ctx)
 		default:
 			cards[i] = s.localCard(repos[i], runsOf[i], now)
 			pending++
@@ -208,6 +198,9 @@ func (s *Handlers) rangeCounts(ctx context.Context, repo string, since, until ti
 	}
 	counter := s.runCounter()
 	if counter == nil || since.IsZero() || !until.IsZero() {
+		return runs, failed
+	}
+	if hub, ok := s.deps.Hub.(core.Coverer); ok && hub.Covers(repo, since) {
 		return runs, failed
 	}
 	since = since.UTC().Truncate(runCountBucket)
@@ -284,6 +277,7 @@ func BuildCard(repo, provider string, meta memo.RepoMeta, runs []model.RunSummar
 			settled++
 		}
 	}
+	card.Settled7d = settled
 	if settled > 0 {
 		rate := float64(succeeded) / float64(settled) * 100
 		card.SuccessRate7d = &rate
@@ -422,7 +416,29 @@ func (s *Handlers) localCard(repo string, rows []model.RunSummary, now time.Time
 	return card
 }
 
+func (s *Handlers) fullCard(ctx context.Context, repo string, since, until time.Time, rows []model.RunSummary, now time.Time) model.RepoCard {
+	var (
+		meta         memo.RepoMeta
+		runs, failed int
+		wg           sync.WaitGroup
+	)
+	wg.Go(func() { meta = s.RepoMeta(ctx, repo) })
+	wg.Go(func() { runs, failed = s.rangeCounts(ctx, repo, since, until, rows) })
+	wg.Wait()
+	card := BuildCard(repo, sources.ProviderOf(repo, s.opt.LocalRuns), meta, rows, now)
+	card.Runs, card.FailedRuns = runs, failed
+	return card
+}
+
 func (s *Handlers) startCard(ctx context.Context, repo string, since, until time.Time, rows []model.RunSummary, now time.Time) *overviewJob {
+	if ahead.Is(ctx) {
+		j := &overviewJob{done: make(chan struct{})}
+		defer close(j.done)
+		if ctx.Err() == nil {
+			j.card = s.fullCard(ctx, repo, since, until, rows, now)
+		}
+		return j
+	}
 	key := repo + "|" + since.UTC().Format(time.RFC3339) + "|" + until.UTC().Format(time.RFC3339)
 	s.cardMu.Lock()
 	defer s.cardMu.Unlock()
@@ -431,21 +447,12 @@ func (s *Handlers) startCard(ctx context.Context, repo string, since, until time
 	}
 	j := &overviewJob{done: make(chan struct{})}
 	s.cardJobs[key] = j
-	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), loaderFetchWait)
-	bg, made := trail.Making(bg)
+	bg, made := trail.Making(context.WithoutCancel(ctx))
 	go func() {
-		defer cancel()
 		s.cardSem <- struct{}{}
-		var (
-			meta         memo.RepoMeta
-			runs, failed int
-			wg           sync.WaitGroup
-		)
-		wg.Go(func() { meta = s.RepoMeta(bg, repo) })
-		wg.Go(func() { runs, failed = s.rangeCounts(bg, repo, since, until, rows) })
-		wg.Wait()
-		card := BuildCard(repo, sources.ProviderOf(repo, s.opt.LocalRuns), meta, rows, now)
-		card.Runs, card.FailedRuns = runs, failed
+		own, cancel := context.WithTimeout(bg, loaderFetchWait)
+		defer cancel()
+		card := s.fullCard(own, repo, since, until, rows, now)
 		<-s.cardSem
 		j.card, j.made = card, made()
 		s.cardMu.Lock()

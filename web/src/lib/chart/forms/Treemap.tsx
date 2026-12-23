@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
 import { go } from '../../../app/navigate'
-import { fitText, textWidth, useFonts } from '../textWidth'
+import { textWidth, useFonts } from '../textWidth'
 import { stepTarget } from '../keys'
 import { useChartSource } from '../source'
 import { useElementSize } from '../useElementSize'
@@ -9,7 +9,7 @@ import { ChartTip } from './ChartTip'
 import { exact } from './exact'
 import type { Box } from './squarify'
 import { treemapSource } from './sources'
-import { isRest, tileAt, tilesOf, type Tile } from './treemapLayout'
+import { isRest, nameIn, tileAt, tilesOf, type Tile } from './treemapLayout'
 import type { TreemapProps } from './types'
 import { Vacant } from './Vacant'
 import { focusedByKeyboard } from '../../keyboardFocus'
@@ -54,7 +54,7 @@ const inner = (b: Box): { width: number; height: number } => ({
 
 const Tag = ({ tile, text }: { tile: Tile; text: string }) => {
   const room = tile.box.w - PAD * 2
-  const name = tile.box.h >= LINE + 6 ? fitText(tile.label, room, NAME_FONT) : ''
+  const name = tile.box.h >= LINE + 6 ? nameIn(tile, room, NAME_FONT) : ''
   const beside = tile.group ? textWidth(name, NAME_FONT) + PAD : 0
   const fits =
     name !== '' && (tile.group || tile.box.h >= LINE * 2 + 8) && textWidth(text, VALUE_FONT) <= room - beside
@@ -82,6 +82,7 @@ const Tag = ({ tile, text }: { tile: Tile; text: string }) => {
 /** A whole cut into boxes as large as their share, with one level of groups; hover, tap or the arrow keys read a box and a click opens it. */
 export const Treemap = (props: TreemapProps) => {
   const { label, kind, nodes, onPick } = props
+  const say = props.say ?? ((v: number) => exact(kind, v))
   const figure = useChartSource(() => treemapSource(props))
   useFonts()
   const [plot, plotRef] = useElementSize()
@@ -171,7 +172,7 @@ export const Treemap = (props: TreemapProps) => {
                 style={{ ['--c' as string]: t.color }}
               >
                 <rect {...inner(t.box)} rx={3} />
-                <Tag tile={t} text={exact(kind, t.value)} />
+                <Tag tile={t} text={say(t.value)} />
               </g>
             ))}
           </svg>
@@ -183,15 +184,11 @@ export const Treemap = (props: TreemapProps) => {
             y={middle}
             plot={plot}
             title={hit.within ? `${hit.within}, ${hit.label}` : hit.label}
-            rows={[
-              { key: 'v', label: share(hit), value: exact(kind, hit.value), color: hit.color, swatch: 'bar' },
-            ]}
+            rows={[{ key: 'v', label: share(hit), value: say(hit.value), color: hit.color, swatch: 'bar' }]}
           />
         ) : null}
         <span className="visually-hidden" aria-live="polite">
-          {hit
-            ? `${hit.within ? `${hit.within}, ` : ''}${hit.label}. ${exact(kind, hit.value)}, ${share(hit)}`
-            : ''}
+          {hit ? `${hit.within ? `${hit.within}, ` : ''}${hit.label}. ${say(hit.value)}, ${share(hit)}` : ''}
         </span>
       </div>
     </figure>

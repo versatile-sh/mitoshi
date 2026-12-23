@@ -1,4 +1,4 @@
-// Package queue splits job time into queue wait and execution and aggregates it per runner label, repository and moment.
+// Package queue splits job time into waiting time and execution and aggregates it per runner label, repository and moment.
 package queue
 
 import (

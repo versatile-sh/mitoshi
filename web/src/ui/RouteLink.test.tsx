@@ -21,6 +21,12 @@ describe('RouteLink', () => {
     )
   })
 
+  it('keeps its own words for its menu when it says a filter itself', () => {
+    const to = '/queue?label=linux&var-repo=acme/web'
+    expect(RouteLink({ to }).props).toMatchObject({ href: to, 'data-context': to })
+    expect(RouteLink({ to: '/queue?label=linux' }).props['data-context']).toBeUndefined()
+  })
+
   it('takes the time range and the filters along as soon as someone reaches for it', () => {
     openBrowser('/runs?status=failed&range=7d&demo')
     for (const by of ['onPointerDownCapture', 'onKeyDownCapture', 'onContextMenuCapture'] as const)

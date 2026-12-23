@@ -1,0 +1,89 @@
+{
+ "since": "2026-12-04T15:57:40Z",
+ "until": "2026-12-18T15:57:40Z",
+ "micros_per_unit": 1000000,
+ "prices_version": 0,
+ "days": [
+  "2026-12-04",
+  "2026-12-05",
+  "2026-12-06",
+  "2026-12-07",
+  "2026-12-08",
+  "2026-12-09",
+  "2026-12-10",
+  "2026-12-11",
+  "2026-12-12",
+  "2026-12-13",
+  "2026-12-14",
+  "2026-12-15",
+  "2026-12-16",
+  "2026-12-17",
+  "2026-12-18"
+ ],
+ "measured_micros": [
+  0,
+  0,
+  0,
+  0,
+  570000,
+  0,
+  0,
+  24000,
+  0,
+  12000,
+  0,
+  30000,
+  558000,
+  24000,
+  0
+ ],
+ "estimated_micros": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "runs": 8,
+ "estimated_runs": 0,
+ "total_micros": 1218000,
+ "estimated_total_micros": 0,
+ "billed_minutes": 197,
+ "repositories": [
+  {"repo":"versatile-sh/mobile-app","micros":[0,0,0,0,558000,0,0,0,0,0,0,0,558000,0,0],"total_micros":1116000},
+  {"repo":"versatile-sh/orders-api","micros":[0,0,0,0,0,0,0,24000,0,0,0,18000,0,24000,0],"total_micros":66000},
+  {"repo":"versatile-sh/design-kit","micros":[0,0,0,0,12000,0,0,0,0,12000,0,12000,0,0,0],"total_micros":36000}
+ ],
+ "workflows": [
+  {"repo":"versatile-sh/mobile-app","workflow":"release","micros":[0,0,0,0,558000,0,0,0,0,0,0,0,558000,0,0],"total_micros":1116000},
+  {"repo":"versatile-sh/orders-api","workflow":"release","micros":[0,0,0,0,0,0,0,24000,0,0,0,18000,0,24000,0],"total_micros":66000},
+  {"repo":"versatile-sh/design-kit","workflow":"release","micros":[0,0,0,0,12000,0,0,0,0,12000,0,12000,0,0,0],"total_micros":36000}
+ ],
+ "runners": [
+  {"runner":"macos","micros":[0,0,0,0,558000,0,0,0,0,0,0,0,558000,0,0],"total_micros":1116000},
+  {"runner":"linux","micros":[0,0,0,0,12000,0,0,24000,0,12000,0,30000,0,24000,0],"total_micros":102000}
+ ],
+ "tables": {"repositories":[{"repo":"versatile-sh/mobile-app","runs":2,"estimated_runs":0,"cost_micros":1116000,"estimated_micros":0,"billed_minutes":180},{"repo":"versatile-sh/orders-api","runs":3,"estimated_runs":0,"cost_micros":66000,"estimated_micros":0,"billed_minutes":11},{"repo":"versatile-sh/design-kit","runs":3,"estimated_runs":0,"cost_micros":36000,"estimated_micros":0,"billed_minutes":6}],"workflows":[{"repo":"versatile-sh/mobile-app","workflow":"release","runs":2,"estimated_runs":0,"cost_micros":1116000,"estimated_micros":0,"billed_minutes":180},{"repo":"versatile-sh/orders-api","workflow":"release","runs":3,"estimated_runs":0,"cost_micros":66000,"estimated_micros":0,"billed_minutes":11},{"repo":"versatile-sh/design-kit","workflow":"release","runs":3,"estimated_runs":0,"cost_micros":36000,"estimated_micros":0,"billed_minutes":6}],"runners":[{"runner":"macos","runs":2,"estimated_runs":0,"cost_micros":1116000,"estimated_micros":0,"billed_minutes":180},{"runner":"linux","runs":6,"estimated_runs":0,"cost_micros":102000,"estimated_micros":0,"billed_minutes":17}]},
+ "jobs": [
+  {"repo":"versatile-sh/mobile-app","workflow":"release","job":"sign","jobs":2,"cost_micros":1116000,"share_bps":9162},
+  {"repo":"versatile-sh/orders-api","workflow":"release","job":"publish","jobs":3,"cost_micros":66000,"share_bps":541},
+  {"repo":"versatile-sh/design-kit","workflow":"release","job":"publish","jobs":3,"cost_micros":36000,"share_bps":295}
+ ],
+ "lost": {"reruns":{"runs":0,"jobs":0,"cost_micros":0,"share_bps":0},"cancelled":{"runs":0,"jobs":0,"cost_micros":0,"share_bps":0},"rounding":{"runs":8,"jobs":8,"cost_micros":72001,"share_bps":591},"cost_micros":72001,"share_bps":591},
+ "pulls": {"merged":17,"cost_micros":1218000,"per_pull_micros":71647,"repositories":[{"repo":"versatile-sh/mobile-app","merged":4,"cost_micros":1116000,"per_pull_micros":279000},{"repo":"versatile-sh/orders-api","merged":8,"cost_micros":66000,"per_pull_micros":8250},{"repo":"versatile-sh/design-kit","merged":5,"cost_micros":36000,"per_pull_micros":7200}]},
+ "pull_reads": {"repositories":3,"read":3,"pending":0,"unavailable":0,"skipped":0},
+ "unpriced": 0,
+ "partial_before": null,
+ "coverage": {"runs_considered":8,"runs_analysed":8,"runs_failed":0,"truncated":false},
+ "reads": {"repositories":9,"read":9,"pending":0,"unavailable":0,"skipped":0}
+}

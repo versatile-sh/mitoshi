@@ -4,7 +4,7 @@ import { nameDeploy, useNamed, type Named } from './named'
 
 const NOTHING: Named = {}
 
-/** The delivery of every repository or of one, counted from the deploys that were named in this browser, and the way to name another; sample data keeps none. */
+/** The delivery of every repository or of one, counted from the deploys that were named in this browser, and the way to name another; `keeps` is false with sample data, which remembers none. */
 export const useKeptDelivery = (only?: string, deploy?: string) => {
   const isDemo = useConfig().mode === 'demo'
   const kept = useNamed()
@@ -13,5 +13,5 @@ export const useKeptDelivery = (only?: string, deploy?: string) => {
   const keep = (repo: string, text: string | null): void => {
     if (!isDemo) nameDeploy(repo, text)
   }
-  return { delivery, named, keep }
+  return { delivery, named, keep, keeps: !isDemo }
 }

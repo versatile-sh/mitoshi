@@ -64,8 +64,7 @@ func (m Made) Take(ctx context.Context) bool {
 	if len(m.pieces) == 0 {
 		return true
 	}
-	t := from(ctx)
-	if t != nil && !t.take(m) {
+	if t := from(ctx); t != nil && !t.take(m, joiningOf(ctx)) {
 		return false
 	}
 	for outer := makingOf(ctx); outer != nil; outer = outer.outer {
@@ -85,22 +84,28 @@ func (m Made) Note(ctx context.Context) {
 		outer.since = min(outer.since, m.since)
 		outer.mu.Unlock()
 	}
-	t := from(ctx)
+	t, j := from(ctx), joiningOf(ctx)
+	j.use(m.at, m.pieces...)
 	now := t.b.now()
 	t.b.mu.Lock()
 	defer t.b.mu.Unlock()
-	t.record(m, now)
-	t.a.changed, t.a.checked = true, true
+	if j == nil {
+		t.record(m, now)
+	}
+	t.a.change(now)
 }
 
-func (t *Trail) take(m Made) bool {
+func (t *Trail) take(m Made, j *joining) bool {
+	j.use(m.at, m.pieces...)
 	now := t.b.now()
 	t.b.mu.Lock()
 	defer t.b.mu.Unlock()
 	if t.b.changedSince(m) {
 		return false
 	}
-	t.record(m, now)
+	if j == nil {
+		t.record(m, now)
+	}
 	return true
 }
 

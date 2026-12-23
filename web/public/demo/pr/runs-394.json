@@ -1,0 +1,8 @@
+{
+ "branch": "feat/coverage-line",
+ "commits": [
+  {"sha":"f2be91925ecb5b9e2c3549755a207ee17629b11e","subject":"Name it as the rest of the code does","head":true,"runs":[{"provider":"github","repo":"versatile-sh/mitoshi","id":50322094262,"attempt":1,"number":856,"workflow":"ci","branch":"feat/coverage-line","sha":"f2be91925ecb5b9e2c3549755a207ee17629b11e","event":"pull_request","ref_class":"pr","title":"Say how much of the range was read","actor":"ines","url":"https://github.com/versatile-sh/mitoshi/actions/runs/50322094262","status":"completed","conclusion":"success","created_at":"2026-12-18T07:35:07Z","duration_s":919,"queue_s":5,"max_queue_s":11,"jobs_done":7,"jobs_total":7,"findings":9,"top_severity":"medium","trend":{"n":1,"p50_s":946,"p90_s":946,"delta_s":-27,"delta_pct":-2.854122621564482,"verdict":"unknown"},"cost_usd":0.246}]},
+  {"sha":"8ea88c1f1a6dc6d2263e0f7dad943ab25fee671b","subject":"Say how much of the range was read","head":false,"runs":[{"provider":"github","repo":"versatile-sh/mitoshi","id":50321051035,"attempt":1,"number":853,"workflow":"ci","branch":"feat/coverage-line","sha":"8ea88c1f1a6dc6d2263e0f7dad943ab25fee671b","event":"pull_request","ref_class":"pr","title":"Say how much of the range was read","actor":"ines","url":"https://github.com/versatile-sh/mitoshi/actions/runs/50321051035","status":"completed","conclusion":"success","created_at":"2026-12-17T14:32:21Z","duration_s":946,"queue_s":6,"max_queue_s":9,"jobs_done":7,"jobs_total":7,"findings":10,"top_severity":"medium","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":0.252}]}
+ ],
+ "more": false
+}

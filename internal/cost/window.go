@@ -27,7 +27,7 @@ func (p Prices) TopJobs(runs []model.Run, weight Weight) []JobShare {
 	total := 0.0
 	for _, r := range runs {
 		w := weight.of(r)
-		for _, j := range r.Jobs {
+		for _, j := range r.Executions() {
 			if j.Status != model.StatusCompleted {
 				continue
 			}

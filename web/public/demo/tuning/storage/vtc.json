@@ -1,24 +1,26 @@
 {
  "usage": [],
- "usage_reads": {"repositories":0,"read":0,"pending":0,"unavailable":0,"skipped":0},
+ "usage_reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0},
  "repo": "versatile-sh/vtc",
  "caches": {"count":11,"size_bytes":3215065088,"limit_bytes":10737418240,"limit_known":false,"used_pct":29.9,"listed":11,"whole":true,"never_used":1,"never_used_bytes":101056512,"copies":0,"copies_bytes":0,"per_day_bytes":643013017,"life_days":7,"families":[{"name":"setup-go-Linux-x64-go-1.27.5-*","entries":5,"refs":1,"size_bytes":2161377280,"never_used":0,"never_used_bytes":0,"last_used_at":"2026-12-18T14:57:40Z"},{"name":"playwright-1.58-*","entries":2,"refs":1,"size_bytes":650248192,"never_used":0,"never_used_bytes":0,"last_used_at":"2026-12-18T14:57:40Z"},{"name":"golangci-lint-*","entries":4,"refs":2,"size_bytes":403439616,"never_used":1,"never_used_bytes":101056512,"last_used_at":"2026-12-18T14:57:40Z"}]},
  "artifacts": {"count":166,"listed":166,"whole":true,"size_bytes":462422016,"days":13.9,"families":[{"name":"timings","entries":111,"size_bytes":116391936,"largest_bytes":1048576,"retention_days":90,"per_day_bytes":8373520,"kept_bytes":753616800},{"name":"coverage","entries":55,"size_bytes":346030080,"largest_bytes":6291456,"retention_days":14,"per_day_bytes":24894250,"kept_bytes":348519500}]},
  "pays": [
-  {"workflow":"ci","job":"deps","jobs":40,"restore_s":28.5,"save_s":0,"with_s":null,"without_s":null,"hit_pct":null,"net_s":null},
-  {"workflow":"ci","job":"check","jobs":20,"restore_s":10,"save_s":10,"with_s":null,"without_s":null,"hit_pct":null,"net_s":null},
-  {"workflow":"ci","job":"test-plan","jobs":20,"restore_s":3,"save_s":0,"with_s":null,"without_s":null,"hit_pct":null,"net_s":null},
-  {"workflow":"ci","job":"race-plan","jobs":20,"restore_s":2,"save_s":0,"with_s":null,"without_s":null,"hit_pct":null,"net_s":null},
-  {"workflow":"ci","job":"race","jobs":120,"restore_s":1,"save_s":0,"with_s":null,"without_s":null,"hit_pct":null,"net_s":null},
-  {"workflow":"ci","job":"test-shard","jobs":80,"restore_s":1,"save_s":0,"with_s":null,"without_s":null,"hit_pct":null,"net_s":null},
-  {"workflow":"ci","job":"portability","jobs":135,"restore_s":0,"save_s":0,"with_s":4,"without_s":41,"hit_pct":70.4,"net_s":26},
-  {"workflow":"ci","job":"portability-check","jobs":30,"restore_s":0,"save_s":0,"with_s":null,"without_s":null,"hit_pct":null,"net_s":null},
-  {"workflow":"ci","job":"race-check","jobs":20,"restore_s":0,"save_s":0,"with_s":null,"without_s":null,"hit_pct":null,"net_s":null},
-  {"workflow":"ci","job":"test","jobs":20,"restore_s":0,"save_s":0,"with_s":null,"without_s":null,"hit_pct":null,"net_s":null}
+  {"workflow":"ci","job":"deps","class":"linux","jobs":58,"restore_s":34,"save_s":0,"with_s":null,"without_s":null,"hit_pct":null,"net_s":null},
+  {"workflow":"ci","job":"check","class":"linux","jobs":28,"restore_s":12,"save_s":11.5,"with_s":null,"without_s":null,"hit_pct":null,"net_s":null},
+  {"workflow":"ci","job":"test-plan","class":"linux","jobs":29,"restore_s":4,"save_s":0,"with_s":null,"without_s":null,"hit_pct":null,"net_s":null},
+  {"workflow":"ci","job":"race-plan","class":"linux","jobs":29,"restore_s":3,"save_s":0,"with_s":null,"without_s":null,"hit_pct":null,"net_s":null},
+  {"workflow":"ci","job":"race","class":"linux","jobs":172,"restore_s":1,"save_s":0,"with_s":null,"without_s":null,"hit_pct":null,"net_s":null},
+  {"workflow":"ci","job":"test","class":"linux","jobs":28,"restore_s":1,"save_s":0,"with_s":null,"without_s":null,"hit_pct":null,"net_s":null},
+  {"workflow":"ci","job":"test-shard","class":"linux","jobs":115,"restore_s":1,"save_s":0,"with_s":null,"without_s":null,"hit_pct":null,"net_s":null},
+  {"workflow":"ci","job":"portability","class":"macos","jobs":86,"restore_s":0,"save_s":0,"with_s":8,"without_s":85,"hit_pct":33.7,"net_s":26},
+  {"workflow":"ci","job":"portability","class":"windows","jobs":112,"restore_s":0,"save_s":0,"with_s":null,"without_s":null,"hit_pct":null,"net_s":null},
+  {"workflow":"ci","job":"portability-check","class":"linux","jobs":48,"restore_s":0,"save_s":0,"with_s":null,"without_s":null,"hit_pct":null,"net_s":null},
+  {"workflow":"ci","job":"race-check","class":"linux","jobs":27,"restore_s":0,"save_s":0,"with_s":null,"without_s":null,"hit_pct":null,"net_s":null}
  ],
  "suggestions": [
-  {"id":"91570d623a02","kind":"retention","repo":"versatile-sh/vtc","subject":"timings","title":"Keep this artifact for 7 days","saving":{"wall_s":0,"runner_s":0,"cost_micros":0,"month_wall_s":null,"month_runner_s":null,"month_cost_micros":null,"storage_bytes":695002160},"method":"111 artifacts of the last 13.9 days are kept for 90 days. At that pace they settle at the size shown, and a shorter life keeps a part of it.","confidence":"high","yaml":"      - uses: actions/upload-artifact@v4\n        with:\n          name: timings\n          retention-days: 7\n","edits":[]},
-  {"id":"f9e8198a7a6f","kind":"retention","repo":"versatile-sh/vtc","subject":"coverage","title":"Keep this artifact for 7 days","saving":{"wall_s":0,"runner_s":0,"cost_micros":0,"month_wall_s":null,"month_runner_s":null,"month_cost_micros":null,"storage_bytes":174259750},"method":"55 artifacts of the last 13.9 days are kept for 14 days. At that pace they settle at the size shown, and a shorter life keeps a part of it.","confidence":"high","yaml":"      - uses: actions/upload-artifact@v4\n        with:\n          name: coverage\n          retention-days: 7\n","edits":[]}
+  {"id":"91570d623a02","kind":"retention","repo":"versatile-sh/vtc","subject":"timings","title":"Keep this artifact for 7 days","saving":{"wall_s":0,"runner_s":0,"cost_micros":0,"month_wall_s":null,"month_runner_s":null,"month_cost_micros":null,"storage_bytes":695002160},"method":"111 artifacts of the last 13.9 days are kept for 90 days each. The saving is the room they take in the end at this pace, less what they would take when kept for 7 days.","confidence":"high","yaml":"      - uses: actions/upload-artifact@v4\n        with:\n          name: timings\n          retention-days: 7\n","edits":[]},
+  {"id":"f9e8198a7a6f","kind":"retention","repo":"versatile-sh/vtc","subject":"coverage","title":"Keep this artifact for 7 days","saving":{"wall_s":0,"runner_s":0,"cost_micros":0,"month_wall_s":null,"month_runner_s":null,"month_cost_micros":null,"storage_bytes":174259750},"method":"55 artifacts of the last 13.9 days are kept for 14 days each. The saving is the room they take in the end at this pace, less what they would take when kept for 7 days.","confidence":"high","yaml":"      - uses: actions/upload-artifact@v4\n        with:\n          name: coverage\n          retention-days: 7\n","edits":[]}
  ],
+ "coverage": {"runs_considered":50,"runs_analysed":50,"runs_failed":0,"truncated":false},
  "pending": 0
 }

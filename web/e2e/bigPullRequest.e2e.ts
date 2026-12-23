@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { at } from './open'
 import { REPO } from './pages'
 
@@ -35,14 +35,17 @@ const open = async (page: Page) => {
 
 const nodes = (page: Page) => page.evaluate(() => document.querySelectorAll('*').length)
 
-const height = (page: Page) => page.locator('.files-diffs').evaluate((el) => el.scrollHeight)
+/** What the reader scrolls: the diffs beside the tree on a wide screen, the page itself on a phone. */
+const scroller = (page: Page, info: TestInfo) =>
+  page.locator(info.project.name === '390x844' ? '.shell-content' : '.files-diffs')
 
-const scrollTo = (page: Page, share: number) =>
-  page.locator('.files-diffs').evaluate((el, at) => {
+const height = (page: Page, info: TestInfo) => scroller(page, info).evaluate((el) => el.scrollHeight)
+
+const scrollTo = (page: Page, info: TestInfo, share: number) =>
+  scroller(page, info).evaluate((el, at) => {
     el.scrollTo({ top: (el.scrollHeight - el.clientHeight) * at, behavior: 'instant' })
   }, share)
 
-/** A phone also scrolls the page around the panel, so the row is brought up before it is looked at. */
 const reach = async (page: Page, text: string) => {
   const row = page.getByText(text, { exact: true })
   await row.scrollIntoViewIfNeeded()
@@ -59,19 +62,19 @@ test.describe('a huge pull request', () => {
 
   test('keeps only the rows near the screen in the page, from the first file to the last', async ({
     page,
-  }) => {
+  }, info) => {
     await open(page)
-    const before = await height(page)
+    const before = await height(page, info)
     expect(await nodes(page)).toBeLessThan(MOST_NODES)
     for (const share of [0.25, 0.5, 0.75]) {
-      await scrollTo(page, share)
+      await scrollTo(page, info, share)
       await expect(page.locator('.diff-row').first()).toBeAttached()
       expect(await nodes(page)).toBeLessThan(MOST_NODES)
     }
-    await scrollTo(page, 1)
+    await scrollTo(page, info, 1)
     await reach(page, `"part-${FILES} line ${LINES}"`)
     expect(await nodes(page)).toBeLessThan(MOST_NODES)
-    expect(await height(page)).toBe(before)
+    expect(await height(page, info)).toBe(before)
   })
 
   test('opens a file of thousands of lines without putting them all in the page', async ({ page }) => {

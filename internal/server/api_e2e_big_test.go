@@ -105,7 +105,7 @@ func TestTheRankingsOfOnePageReadTheStoreOnce(t *testing.T) {
 	counted := &countedStore{Store: st, E2EStore: st.(model.E2EStore), before: func() { <-gate }}
 	h := browserServer(t, newBrowserFake(t), func(s *Server) { s.deps.Store = counted })
 	var wg sync.WaitGroup
-	for _, sort := range []string{"failing", "flaky", "slowest"} {
+	for _, sort := range []string{"all", "failing", "flaky", "slowest"} {
 		wg.Go(func() {
 			if rec := do(h, http.MethodGet, "/api/e2e/tests?repo=o/r&since=720h&sort="+sort, nil); rec.Code != http.StatusOK {
 				t.Errorf("%s: %d %s", sort, rec.Code, rec.Body.String())
@@ -119,7 +119,7 @@ func TestTheRankingsOfOnePageReadTheStoreOnce(t *testing.T) {
 	close(gate)
 	wg.Wait()
 	if n := counted.lists.Load(); n != 1 {
-		t.Errorf("the store was read %d times for three lists of one page", n)
+		t.Errorf("the store was read %d times for the lists of one page", n)
 	}
 }
 

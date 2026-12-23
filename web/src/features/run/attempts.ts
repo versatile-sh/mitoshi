@@ -54,13 +54,12 @@ export const readRunAttempts = (body: unknown): RunAttempts => {
   return { ...freshness(isPlainRecord(body) ? body : {}), attempts }
 }
 
-/** The trigger text: `Latest #N` on the newest attempt, else `Attempt #k of N`. */
-export const attemptTrigger = (shown: number, latest: number): string =>
-  shown === latest ? `Latest #${latest}` : `Attempt #${shown} of ${latest}`
+/** The trigger text: which attempt of how many is on the page. */
+export const attemptTrigger = (shown: number, latest: number): string => `Attempt ${shown} of ${latest}`
 
-/** The option title: `Latest attempt #N` for the newest, else `Attempt #k`. */
+/** The option title, which says of the newest attempt that it is. */
 export const attemptTitle = (attempt: number, latest: number): string =>
-  attempt === latest ? `Latest attempt #${attempt}` : `Attempt #${attempt}`
+  attempt === latest ? `Attempt ${attempt}, the latest` : `Attempt ${attempt}`
 
 /** The run route of one attempt: the newest is the open-ended attempt 0, the tab stays (the summary only when the link wrote it) and job, step, line and pane are dropped. */
 export const attemptRoute = (

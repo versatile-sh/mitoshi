@@ -140,7 +140,7 @@ type cypressTest struct {
 }
 
 func (d *cypressDecoder) test() {
-	if d.out.full() {
+	if d.out.full(d.room) {
 		return
 	}
 	var t cypressTest

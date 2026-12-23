@@ -1,5 +1,6 @@
 import { measured } from './exact'
 import { squarify, type Box } from './squarify'
+import { fitText, textWidth } from '../textWidth'
 import type { TreemapNode } from './types'
 
 /** The most boxes one level draws; the tail is one box that says how many it holds. */
@@ -13,6 +14,7 @@ const GROUP_LEAST = { w: 56, h: 52 }
 export type Tile = {
   id: string
   label: string
+  short?: string
   value: number
   color: string
   to?: string
@@ -54,6 +56,7 @@ const tileOf = (n: TreemapNode, box: Box, group: boolean, within?: string): Tile
   color: n.color,
   group,
   box,
+  ...(n.short ? { short: n.short } : {}),
   ...(n.to ? { to: n.to } : {}),
   ...(within ? { within } : {}),
 })
@@ -76,6 +79,10 @@ export const tilesOf = (nodes: readonly TreemapNode[], w: number, h: number): Ti
     return [tileOf(n, box, true)].concat(parts.map((c, j) => tileOf(c, inner[j]!, false, n.label)))
   })
 }
+
+/** The name of a box in the room it has: whole, else the part that tells it apart, else cut. */
+export const nameIn = (tile: Pick<Tile, 'label' | 'short'>, room: number, font: string): string =>
+  fitText(tile.short && textWidth(tile.label, font) > room ? tile.short : tile.label, room, font)
 
 /** The innermost box under a pixel, -1 outside all of them. */
 export const tileAt = (tiles: readonly Tile[], x: number, y: number): number =>

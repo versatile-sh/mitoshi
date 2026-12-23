@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
@@ -22,7 +23,13 @@ const (
 	Fresh = "fresh"
 	// Held asks GitHub only for what is missing: the page was told that what is held has changed.
 	Held = "held"
+	// Ahead is Held for what nobody opened yet: when something is missing the answer is a 204 with HeldHeader, and GitHub is not asked.
+	Ahead = "ahead"
 )
+
+// HeldHeader is the response header that says "no" on the 204 of a read ahead that could not be answered from what is held.
+// A 204 without it is the answer of a route that has nothing to say.
+const HeldHeader = "Mitoshi-Held"
 
 const apiPrefix = "/api/"
 
@@ -74,7 +81,13 @@ func (s *Service) read(next http.Handler) http.Handler {
 			path = PathOf(r)
 		}
 		ctx, open := s.board.Open(modeOf(r), name, path)
-		defer open.Close()
+		defer func() {
+			if ahead.Missed(ctx) {
+				open.Drop()
+			} else {
+				open.Close()
+			}
+		}()
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
@@ -89,7 +102,7 @@ func modeOf(r *http.Request) context.Context {
 	switch r.Header.Get(Header) {
 	case Fresh:
 		return github.WithAsk(r.Context())
-	case Held:
+	case Held, Ahead:
 		return github.WithHeld(r.Context())
 	}
 	return github.WithStale(r.Context())

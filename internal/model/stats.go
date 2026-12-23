@@ -35,7 +35,7 @@ type StatsCoverage struct {
 	Pending        int  `json:"pending,omitempty"`
 }
 
-// StatsReport is the answer of GET /api/stats: jobs slowest first and runners by runner time.
+// StatsReport is the answer of GET /api/stats: jobs slowest first and runners by machine time.
 type StatsReport struct {
 	Jobs     []JobStat     `json:"jobs"`
 	Runners  []RunnerStat  `json:"runners"`

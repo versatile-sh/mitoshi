@@ -9,6 +9,8 @@
   "default_permissions": {
     "actions": "read",
     "checks": "read",
+    "contents": "read",
+    "members": "read",
     "metadata": "read",
     "pull_requests": "read"
   },
@@ -16,6 +18,11 @@
     "workflow_run",
     "workflow_job",
     "check_run",
-    "pull_request"
+    "pull_request",
+    "pull_request_review",
+    "push",
+    "member",
+    "repository",
+    "membership"
   ]
 }

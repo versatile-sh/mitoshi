@@ -6,7 +6,7 @@
  ],
  "test": {"id":"77f34c23ce7cb191950c246cb4c9db71","spec":"tests/account.spec.ts","project":"","title_path":["Account","changes the password"],"line":33,"outcome":"passed","expected":"passed","duration_ms":2021,"retries":0,"media_count":0,"pictures":0},
  "attempts": [
-  {"retry":0,"status":"passed","started_at":"2026-12-18T15:44:17.132Z","duration_ms":2021,"worker":0,"parallel":0,"machine":"browser-tests","errors":[],"steps":[{"title":"Before Hooks","category":"hook","depth":0,"offset_ms":58,"duration_ms":210},{"title":"Navigate to \"/account\"","category":"pw:api","depth":0,"offset_ms":326,"duration_ms":740},{"title":"Expect \"toBeVisible\"","category":"expect","depth":0,"offset_ms":1124,"duration_ms":621},{"title":"After Hooks","category":"hook","depth":0,"offset_ms":1803,"duration_ms":160}],"media":[]}
+  {"retry":0,"status":"passed","started_at":"2026-12-18T15:44:17.137Z","duration_ms":2021,"worker":0,"parallel":0,"machine":"browser-tests","errors":[],"steps":[{"title":"Before Hooks","category":"hook","depth":0,"offset_ms":58,"duration_ms":210},{"title":"Navigate to \"/account\"","category":"pw:api","depth":0,"offset_ms":326,"duration_ms":740},{"title":"Expect \"toBeVisible\"","category":"expect","depth":0,"offset_ms":1124,"duration_ms":621},{"title":"After Hooks","category":"hook","depth":0,"offset_ms":1804,"duration_ms":160}],"media":[]}
  ],
  "spec_media": []
 }

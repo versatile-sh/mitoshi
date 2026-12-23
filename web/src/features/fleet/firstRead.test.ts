@@ -3,14 +3,19 @@ import type { RepoSync } from '../../model/types'
 import {
   answersOf,
   firstReadOf,
+  firstReadPanel,
   firstReadShort,
   firstReadText,
   isConnectionProblem,
+  neverRan,
+  NOT_ASKED,
   pageRead,
   refusalLines,
+  refusalsOf,
   stepsOf,
   toldNext,
   toldNothing,
+  wayOut,
 } from './firstRead'
 
 const waiting = (repo: string): RepoSync => ({ repo, synced_at: null, syncing: true, stored: 0 })
@@ -97,6 +102,30 @@ describe('firstReadOf', () => {
   })
 })
 
+const page = (...problems: string[]) => {
+  const first = at(problems.map((problem, i) => refused(`o/${i}`, problem)))
+  return { panel: firstReadPanel(first), ...firstReadText(first) }
+}
+
+describe('a page without anything from GitHub', () => {
+  it('says that GitHub gave no answer, and never that it refused', () => {
+    const slow = page('unreachable')
+    expect(slow.panel).toBe('No answer from GitHub')
+    expect(slow.title).toBe('This repository was not read')
+    expect(slow.why).toContain('did not answer in time')
+    expect(slow.why).toContain('keeps trying')
+    expect(page('unreachable', 'unreachable').panel).toBe('No answer from GitHub')
+  })
+
+  it('says that it refused when it did', () => {
+    expect(page('http_404').panel).toBe('GitHub refused')
+    expect(page('unreachable', 'bad_credentials').panel).toBe('GitHub refused')
+    expect(firstReadPanel({ state: 'reading', done: 0, total: 1, blank: true, refusals: [] })).toBe(
+      'First reading',
+    )
+  })
+})
+
 describe('stepsOf', () => {
   it('moves on when the runs of a repository arrive, and again when their jobs do', () => {
     const listed: RepoSync = { ...read('o/a'), syncing: true }
@@ -104,8 +133,9 @@ describe('stepsOf', () => {
   })
 })
 
-const settled = (...started: number[]) => answersOf(started.map((ms) => ({ started: ms, fetching: false })))
-const asking = (started: number) => answersOf([{ started, fetching: true }])
+const settled = (...started: number[]) =>
+  answersOf(started.map((ms) => ({ started: ms, fetching: false, holds: false })))
+const asking = (started: number, holds = false) => answersOf([{ started, fetching: true, holds }])
 
 describe('toldNext', () => {
   const listed: RepoSync = { ...read('o/a'), syncing: true }
@@ -114,6 +144,15 @@ describe('toldNext', () => {
   it('asks nothing again for the first answer about an organization', () => {
     expect(toldNext(null, 'o', [read('o/a')], settled(7)).again).toBe(false)
     expect(toldNext(toldNothing('other'), 'o', [read('o/a')], settled(7)).again).toBe(false)
+  })
+
+  it('goes on from nothing when only the list of repositories has named the organization', () => {
+    const listing = toldNothing('')
+    expect(toldNext(listing, 'o', [listed], settled(7))).toMatchObject({ again: true, after: 7, blank: true })
+    const told = toldNext(listing, 'o', [waiting('o/a')], settled(7))
+    expect(told).toMatchObject({ org: 'o', again: false })
+    expect(toldNext(told, 'o', [waiting('o/a')], settled(7))).toBe(told)
+    expect(toldNext(listing, '', [], settled(7))).toBe(listing)
   })
 
   it('has the pages ask again when the runs of a repository arrive, and remembers the answers that lack them', () => {
@@ -153,6 +192,22 @@ describe('toldNext', () => {
     expect(toldNext(told, 'o', [listed], settled(9, 7))).toBe(told)
     expect(toldNext(told, 'o', [listed], settled(5, 9))).toBe(told)
     expect(toldNext(told, 'o', [listed], settled(9, 10))).toMatchObject({ after: null, blank: false })
+  })
+
+  it('lets the page go once every answer it needs has something to show, also while newer ones are read', () => {
+    const more = [read('o/a'), waiting('o/b')]
+    const overview = { started: 9, fetching: true, holds: true }
+    const told = toldNext(nothing, 'o', more, answersOf([{ ...overview, started: 7 }, NOT_ASKED]))
+    expect(told).toMatchObject({ again: true, blank: true })
+    const lists = { started: 9, fetching: true, holds: false }
+    expect(toldNext(told, 'o', more, answersOf([overview, lists])).blank).toBe(true)
+    const both = answersOf([overview, { ...lists, holds: true }])
+    expect(toldNext(told, 'o', more, both)).toMatchObject({ again: false, blank: false, after: 7 })
+    expect(toldNext(told, 'o', [read('o/a'), read('o/b')], both)).toMatchObject({ again: true, blank: false })
+  })
+
+  it('never calls a page blank whose answers know the first repository already', () => {
+    expect(toldNext(nothing, 'o', [listed], asking(7, true))).toMatchObject({ again: true, blank: false })
   })
 
   it('has nothing left to wait for, nor to ask, once newer answers are on screen', () => {
@@ -207,8 +262,30 @@ describe('the words of a first reading', () => {
 
 describe('refusalLines', () => {
   it('joins the repositories of one reason and counts the ones past two', () => {
-    expect(refusalLines(['a', 'b', 'c', 'd'].map((r) => ({ repo: `o/${r}`, problem: 'http_403' })))).toEqual([
-      'Your token is not allowed to read the Actions runs of o/a, o/b and 2 more.',
+    expect(
+      refusalLines(['a', 'b', 'c', 'd'].map((r) => ({ repo: `o/${r}`, problem: 'no_permission' }))),
+    ).toEqual([
+      'The token is not allowed to read the Actions runs of o/a, o/b and 2 more. Give it the right to read Actions, then try again.',
+    ])
+  })
+
+  it('names the organizations whose single sign-on keeps the token out, each once', () => {
+    expect(
+      refusalLines(['acme/web', 'acme/api', 'beta/app'].map((repo) => ({ repo, problem: 'sso_required' }))),
+    ).toEqual([
+      'The single sign-on (SSO) of acme and beta has not let the token in yet. Allow it on GitHub, then try again.',
+    ])
+  })
+
+  it('gives the words of GitHub where it has no words of its own', () => {
+    const refusals = refusalsOf([
+      { ...refused('o/a', 'http_403'), words: 'Your address is not allowed.' },
+      { ...refused('o/b', 'http_403'), words: 'Your address is not allowed.' },
+      refused('p/c', 'http_403'),
+    ])
+    expect(refusalLines(refusals)).toEqual([
+      'GitHub does not let the token read the Actions runs of o/a and o/b. It says: Your address is not allowed.',
+      'GitHub does not let the token read the Actions runs of p/c.',
     ])
   })
 
@@ -222,6 +299,57 @@ describe('refusalLines', () => {
       'GitHub did not find o/a, or your token cannot read it.',
       'GitHub answered with error 500 for o/b.',
     ])
+  })
+})
+
+describe('wayOut', () => {
+  const tokens = 'https://github.com/settings/personal-access-tokens'
+  const allow = 'https://github.com/orgs/acme/sso?authorization_request=once'
+  const of = (over: Partial<RepoSync>) => wayOut(refusalsOf([{ ...refused('acme/web'), ...over }]), tokens)
+
+  it('leads to the page where the token is let in, or to the guide when GitHub named none', () => {
+    expect(of({ problem: 'sso_required', allow_url: allow })).toEqual({
+      kind: 'github',
+      to: allow,
+      label: 'Allow the token on GitHub',
+    })
+    expect(of({ problem: 'sso_required' })).toMatchObject({ kind: 'guide', guide: '13-troubleshooting' })
+  })
+
+  it('leads a token without the right to the page that gives it, unless the token is not theirs', () => {
+    expect(of({ problem: 'no_permission' })).toMatchObject({ kind: 'github', to: tokens })
+    expect(wayOut([{ repo: 'acme/web', problem: 'no_permission' }], '')).toMatchObject({
+      kind: 'settings',
+      tab: 'general',
+    })
+  })
+
+  it('leads a refused token to the connection, and a mistyped name to the list', () => {
+    expect(of({ problem: 'bad_credentials' })).toMatchObject({ kind: 'settings', tab: 'tokens' })
+    expect(of({ problem: 'http_404' })).toMatchObject({ kind: 'settings', tab: 'general' })
+  })
+})
+
+const idle = (repo: string, over: Partial<RepoSync> = {}): RepoSync => ({
+  repo,
+  synced_at: null,
+  syncing: false,
+  stored: 0,
+  ...over,
+})
+
+describe('neverRan', () => {
+  it('names the repositories when GitHub has no run of any of them', () => {
+    expect(
+      neverRan([idle('ana/notes'), idle('ana/dotfiles', { synced_at: '2026-01-02T03:04:05Z' })]),
+    ).toEqual(['ana/notes', 'ana/dotfiles'])
+  })
+
+  it('says nothing as long as one of them has a run, is being read or could not be read', () => {
+    for (const over of [{ stored: 1 }, { syncing: true }, { problem: 'http_404' }, { stale: 'budget' }])
+      expect(neverRan([idle('ana/notes'), idle('ana/web', over)])).toBeNull()
+    expect(neverRan([])).toBeNull()
+    expect(neverRan(undefined)).toBeNull()
   })
 })
 

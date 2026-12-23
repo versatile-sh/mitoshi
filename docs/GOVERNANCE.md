@@ -35,8 +35,11 @@ Every row has an actor, an action, a target and a detail. The detail of every ro
 | `settings.ingest_token.rotate` | `outcome`, `before_digest`, `after_digest` (a truncated hash of each token, never the token) |
 | `settings.cache.clear` | `entries_before`, `entries_after` |
 | `preferences.update` | `favourites` and `boards` (counts), `before_digest`, `after_digest`; the target is `preferences` and the actor is the person, never the content |
+| `dashboard.share`, `dashboard.update`, `dashboard.delete` | a dashboard that everybody on the server sees: `panels` (count), `before_digest`, `after_digest`; the target is its id, never its name or its content |
 | `access.bindings.replace` | `before`, `after` (counts), `before_digest`, `after_digest`, `persisted` |
 | `access.revoke`, `scim.deprovision` | sessions dropped |
+| `link`, `link.refused` | the provider; for a refusal also the `reason`. The target is the GitHub account |
+| `access.release` | `issuer` and `subject` of the person whose link is taken away; the target is the GitHub account. With `via=command` and the actor `operator` when it was `mitoshi access release` |
 | `scim.user.create`, `scim.user.update`, `scim.user.patch`, `scim.user.delete`, `scim.user.reactivate` | `userName` and `active`; the actor is `scim` |
 | `scim.group.create`, `scim.group.update`, `scim.group.patch`, `scim.group.delete` | `displayName`, members added and removed (counts); the actor is `scim` |
 | `retention.sweep` | rows removed, outcome (actor `system`) |
@@ -44,8 +47,11 @@ Every row has an actor, an action, a target and a detail. The detail of every ro
 | `ai.denied`, `ai.budget` | refusal category, policy code or budget scope; no text |
 | `ai.conversation.delete` | tenant (target is the conversation id) |
 | `session.rotated`, `session.revoked` | the reason |
+| `database.restore`, `database.behind` | a database that was [brought back from a backup](DEPLOY.md#what-comes-back-with-a-backup), by a command (actor `operator`) or noticed by a server (actor `system`): `backup` (its name, or `in place` for one that your provider brought back) or `reason`, `until` (the last sign of life in it), `sessions_ended`, `tokens_revoked`, `tokens_kept`; in the chain `_system` also `tokens`, the names of those that work again. One row in every chain |
 
 A decision about a repository that was read with the GitHub App for somebody without a GitHub account carries `via=github-app`, and the sign-in of that person carries `access=without-github` ([People without a GitHub account](AUTHZ.md#people-without-a-github-account)).
+
+A page over many repositories, such as the list of runs, decides on each of them. Every refusal is a row of its own. What was allowed is a row for each repository up to 20 of them; past that it is one row for each organization, with the target `<organization>/*` and a detail that ends with `repos=<how many> page=<which answer>`, for example `allow rule=binding-viewer reason=allowed by rule repos=588 page=fleet/runs`. What a person opens after that, a run or its log, is a row with its repository as always.
 
 A request that asks for a repository that none of its checks allowed is not in this log: it is a defect of Mitoshi, counted in `mitoshi_out_of_reach_total` and written to the log of the server ([Tenant isolation](SECURITY-MODEL.md#tenant-isolation)).
 
@@ -97,6 +103,7 @@ What it promises:
 - **At least once.** A row can arrive twice, for example when a connection breaks before its answer. `tenant` and `seq` name a row.
 - **In the order of each chain.** There is no order between two tenants.
 - **A gap shows.** `prev` is the `hash` of the row before it in the same tenant, so a reader checks that each record follows the last one, and can compute `hash` again as [above](#tamper-evidence) (over `ref:<actor_ref>` in place of the actor when `actor_ref` is there). When rows are missing, because retention removed them before they were sent or because somebody did, the stream itself adds a record with the action `audit.stream.gap` that says which.
+- **A restored database shows too.** The chain goes on from the state of the backup, so `prev` of the next record is an older hash than the last one you know, and that record is `database.restore` or `database.behind`. Records of before keep their numbers for themselves: the numbers after a restore begin above them, at the time in milliseconds.
 - **Bounded.** What waits is the audit log, which `retention.audit_days` bounds. A side that stays down longer than that loses the oldest rows, with a gap record.
 - **One sender.** With `platform.mode: ha` one replica leads the role `audit-stream`; the others take over when it is gone.
 
@@ -148,13 +155,17 @@ Finished jobs have their samples sealed into one compressed chunk (`sample_chunk
 
 | Scope | Body | Removes |
 | --- | --- | --- |
-| Person | `{"login":"octocat"}` or `{"sub":"..."}` | live sessions (and the sign-in is blocked for ten minutes), the identity link, MCP sessions, assistant conversations, messages and usage, the personal settings document, the runs the person follows, and the person's name in the audit log, the settings history and the quarantine list |
-| Repository | `{"repo":"acme/web"}` | runs, jobs, samples and their chunks, log lines and log index, analyses, completion claims, quarantine state, who follows its runs, queued jobs that name it, cached GitHub responses for it, embeddings, and the log objects no other repository of the tenant uses (objects are content-addressed, so a shared one stays) |
-| Organisation | `{"owner":"acme"}` | everything of the tenant, every object under `t/<tenant>/`, the assistant data of the tenant and the tenant's settings versions |
+| Person | `{"login":"octocat"}` or `{"sub":"..."}` | live sessions (and the sign-in is blocked for ten minutes), the identity link, MCP sessions, assistant conversations, messages and usage, the personal settings document with the person's own dashboards, the runs the person follows, and the person's name in the audit log, the settings history and the quarantine list |
+| Repository | `{"repo":"acme/web"}` | runs, jobs, samples and their chunks, log lines and log index, analyses, completion claims, quarantine state, who follows its runs, queued jobs that name it, embeddings, everything that is kept of what GitHub answered about it (the answers, job logs, pull requests, the views and lists of its runs and what was read from its artifacts), and the log objects no other repository of the tenant uses (objects are content-addressed, so a shared one stays) |
+| Organisation | `{"owner":"acme"}` | everything of the tenant, what is kept of what GitHub answered about its repositories, every object under `t/<tenant>/`, the assistant data of the tenant and the tenant's settings versions |
 
 Every call takes `"dry_run":true` and then answers `{scope,target,dry_run,tables,blobs,total,confirm}` and changes nothing. A real run needs `"confirm"` equal to the `confirm` value the preview returned (the login, `owner/name` or the owner, case-insensitive). An admin cannot erase the account they are signed in with.
 
+Take a repository out of the list the server follows before you erase it: a server that still follows it reads it from GitHub again. What the running server holds of it in memory ends when the server restarts.
+
 Audit: a preview writes `erasure.<scope>.preview`. A real run writes `erasure.<scope>.start` first and refuses to run when that row cannot be written, then `.done` with the counts (`table=n` pairs and `blobs=n`), or `.failed` after an error. Nothing erased is ever written. A person is named in these rows only by `user:` and the first twelve hex digits of the SHA-256 of the identity, so a request to prove an erasure can be answered by recomputing it. Person and repository rows go to the tenant chain or `_system`; organisation rows go to `_system`.
+
+A dashboard that the person shared with everybody stays as it is: it is the company's, and its row names nobody. That this person shared, changed or deleted it stands only in the audit log, where the erasure puts a pseudonym in place of the person. The title of a dashboard is text that somebody typed: when it names a person, whoever has `share_dashboards` gives it another one.
 
 A run is not one transaction. Each table is its own statement and objects are deleted after their references, so a failure part-way leaves a smaller remainder: repeat the request and it continues from there, and an object whose reference is gone is also caught by the orphan sweeper. Only one erasure runs at a time per server.
 
@@ -166,7 +177,7 @@ Erasing a person runs `audit_redact_actor` (a function that executes as the migr
 
 Rows written before `0025` hash the raw actor and cannot be rewritten without breaking their own hash. Erasure marks such a row `redacted`: its actor becomes the pseudonym, its link to the previous row is still checked, but its own hash is no longer recomputed, because the original text is gone by design. `GET /api/admin/audit/verify` reports the count as `redacted` per tenant. The existing chains are not re-anchored or rewritten, so every export and every `head` recorded outside the server keeps verifying. New rows never need this.
 
-What stays on purpose: the audit chain of an erased organisation (it records the erasure itself), rows where an admin acted on someone else (for example `access.resolve` details and `access.revoke` targets name the person; erase them by retention), the global bindings (they are server-wide), and the memory and file stores, where a person cannot be erased because their audit rows hash the actor text (`501`). Backups, exports already delivered, GitHub itself and the identity provider are outside the server.
+What stays on purpose: the audit chain of an erased organisation (it records the erasure itself), rows where an admin acted on someone else (for example `access.resolve` details, `access.revoke` targets and `access.release` rows name the person; erase them by retention), the global bindings (they are server-wide), the name of an erased repository in somebody's favourites, dashboards or a shared dashboard (whoever keeps it removes the panel; nobody can read anything through it), and the memory and file stores, where a person cannot be erased because their audit rows hash the actor text (`501`). Backups, exports already delivered, GitHub itself and the identity provider are outside the server.
 
 ## Policy as code
 

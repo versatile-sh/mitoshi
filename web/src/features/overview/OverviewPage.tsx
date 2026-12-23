@@ -1,11 +1,12 @@
 import { Suspense, useMemo } from 'react'
 import { useConfig } from '../../app/config'
 import { go } from '../../app/navigate'
-import { BoardActions, Dashboard, EditTools } from '../../app/pages'
+import { BoardActions, BoardList, Dashboard, EditTools } from '../../app/pages'
 import { timeLabel, useTimeRange } from '../../app/range'
 import { href, type HomeTab } from '../../app/route'
 import { Button, Cell, Empty, Page, Skeleton, Tabs, tabIds, type TabItem } from '../../ui'
 import { useIsEditing } from '../board/editing'
+import { boardPlace, STANDARD, useOpenBoard } from '../board/open'
 import { ExportsBanner } from '../exports/ExportsBanner'
 import { ExtensionPanels } from '../extensions/ExtensionPanels'
 import { useExtensionParts } from '../extensions/parts'
@@ -31,7 +32,6 @@ const tabs: TabItem<HomeView>[] = [
   { value: 'trends', label: 'Trends' },
   { value: 'health', label: 'Health' },
   { value: 'breakdown', label: 'Breakdown' },
-  { value: 'dashboard', label: 'Dashboard' },
 ]
 
 const extensionsTab: TabItem<HomeView> = { value: 'extensions', label: 'Extensions' }
@@ -60,8 +60,28 @@ const usePanels = (): readonly PanelSpec[] | undefined => {
   return data ?? opened
 }
 
-const open = (tab: HomeView): void =>
-  go(href(tab === 'overview' ? { name: 'overview' } : { name: 'overview', tab }))
+const useDashboardTab = (panels: readonly PanelSpec[] | undefined): TabItem<HomeView> => {
+  const { name } = useOpenBoard()
+  const list = panels && {
+    label: 'Dashboards',
+    children: (close: () => void) => (
+      <Suspense fallback={<Skeleton lines={4} />}>
+        <BoardList panels={panels} close={close} />
+      </Suspense>
+    ),
+  }
+  return { value: 'dashboard', label: name, ...(list ? { list } : {}) }
+}
+
+const useOpenTab = (): ((tab: HomeView) => void) => {
+  const { id } = useOpenBoard()
+  return (tab) =>
+    go(
+      tab === 'dashboard' && id !== STANDARD
+        ? boardPlace(id)
+        : href({ name: 'overview', ...(tab === 'overview' ? {} : { tab }) }),
+    )
+}
 
 /** Fleet home, one screen per question: what needs attention now, how the runs went over time, which repository needs a look, and how the runs split. */
 export const OverviewPage = ({ tab }: { tab: HomeView }) => {
@@ -70,6 +90,8 @@ export const OverviewPage = ({ tab }: { tab: HomeView }) => {
   const extended = useExtensionParts().panels.some((p) => p.on.includes('home'))
   const first = useFirstStart()
   const isEditing = useIsEditing() && tab === 'dashboard'
+  const dashboard = useDashboardTab(panels)
+  const open = useOpenTab()
   const ids = tabIds(BASE, tab)
   return (
     <Page
@@ -80,7 +102,7 @@ export const OverviewPage = ({ tab }: { tab: HomeView }) => {
           label="Home sections"
           base={BASE}
           value={tab}
-          tabs={[...tabs, ...(extended || tab === 'extensions' ? [extensionsTab] : [])]}
+          tabs={[...tabs, dashboard, ...(extended || tab === 'extensions' ? [extensionsTab] : [])]}
           onChange={open}
         />
       }

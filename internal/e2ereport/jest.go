@@ -160,7 +160,7 @@ func (d *jestDecoder) assertion() {
 	for _, b := range c.before {
 		size += textSize(b.fault.message, b.fault.stack)
 	}
-	if !d.out.admits(c.status, len(d.held)) {
+	if !d.out.admits(d.room, c.status, len(d.held)) {
 		return
 	}
 	if !d.room.take(size, forErrors) {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
@@ -32,7 +33,7 @@ func (w *world) PullRequestsPage(_ context.Context, repo, state string, limit in
 			break
 		}
 		s, _ := w.pull(r, p)
-		out.PRs = append(out.PRs, s)
+		out.PRs = append(out.PRs, w.listed(s, p))
 	}
 	return out, nil
 }
@@ -112,9 +113,6 @@ func (r *simRepo) pulls() []prSpec {
 }
 
 func (w *world) pull(r *simRepo, p prSpec) (model.PRSummary, []model.Check) {
-	if d, ok := w.authored[p.number]; ok {
-		return d.PR, d.Checks
-	}
 	sha := r.headOf(p)
 	checks := w.checksOf(r.full, sha)
 	s := model.PRSummary{
@@ -124,8 +122,23 @@ func (w *world) pull(r *simRepo, p prSpec) (model.PRSummary, []model.Check) {
 	return s, checks
 }
 
+func (w *world) listed(s model.PRSummary, p prSpec) model.PRSummary {
+	opened := ago(p.opened)
+	s.CreatedAt, s.ReviewDecision, s.Mergeable = &opened, p.review, "MERGEABLE"
+	if c, ok := w.contexts[p.number]; ok {
+		s.CreatedAt, s.ReviewDecision, s.Mergeable = c.CreatedAt, c.ReviewDecision, c.Mergeable
+	}
+	if s.ReviewDecision == "" {
+		s.ReviewDecision = "NONE"
+	}
+	return s
+}
+
 func (w *world) checksOf(repo, sha string) []model.Check {
 	out := []model.Check{}
+	if slices.ContainsFunc(w.repo(repo).spec.prs, func(p prSpec) bool { return p.stuck == sha }) {
+		out = append(out, model.Check{ID: 70101, Name: "license/cla", App: "CLA assistant", Status: model.StatusCompleted, Conclusion: model.ConclusionSuccess, DurationS: 1, URL: "https://github.com/" + repo + "/runs/70101"})
+	}
 	for _, s := range w.repo(repo).runs {
 		if s.run.SHA != sha {
 			continue
@@ -191,6 +204,69 @@ func (w *world) PullRequestFiles(_ context.Context, repo string, number int, _ s
 		}
 	}
 	return model.PRFiles{}, errUnknown
+}
+
+func (w *world) PullRequestBranch(_ context.Context, repo string, number int) (model.PRBranch, error) {
+	r := w.repo(repo)
+	if r == nil {
+		return model.PRBranch{}, errUnknown
+	}
+	for _, p := range r.pulls() {
+		if p.number != number {
+			continue
+		}
+		out := model.PRBranch{Name: p.branch, HeadSHA: r.headOf(p), Subjects: map[string]string{}}
+		for i := range p.pushes {
+			out.Subjects[r.pushed(p, i)] = subjectOf(p, i)
+		}
+		for _, s := range r.runs {
+			if s.run.Branch == p.branch {
+				out.Runs = append(out.Runs, s.run)
+			}
+		}
+		for _, b := range p.beside {
+			out.Runs = append(out.Runs, b.run(out.Runs[0]))
+		}
+		slices.SortStableFunc(out.Runs, func(a, b model.Run) int { return b.CreatedAt.Compare(a.CreatedAt) })
+		return out, nil
+	}
+	return model.PRBranch{}, errUnknown
+}
+
+func (b besideRun) run(of model.Run) model.Run {
+	at := of.CreatedAt.Add(-time.Duration(b.earlier) * time.Second)
+	end := at.Add(time.Duration(b.lasted) * time.Second)
+	of.ID, of.Number, of.Attempt, of.Workflow, of.WorkflowPath = b.id, b.number, 1, b.workflow, ".github/workflows/"+b.workflow+".yml"
+	of.URL = fmt.Sprintf("https://github.com/%s/actions/runs/%d", of.Repo, b.id)
+	of.Status, of.Conclusion, of.CreatedAt, of.StartedAt, of.UpdatedAt, of.CompletedAt = model.StatusCompleted, b.conclusion, at, &at, end, &end
+	of.Jobs = []model.Job{{ID: b.id * 100, Name: b.workflow, Status: model.StatusCompleted, Conclusion: b.conclusion, CreatedAt: at, StartedAt: &at, CompletedAt: &end}}
+	return of
+}
+
+var laterPushes = []string{"Fix what the review found", "Add a test for the empty case", "Name it as the rest of the code does", "Say why in the message"}
+
+func subjectOf(p prSpec, before int) string {
+	switch {
+	case before < len(p.subjects):
+		return p.subjects[before]
+	case before == p.pushes-1:
+		return p.title
+	}
+	return laterPushes[(p.number+before)%len(laterPushes)]
+}
+
+func (w *world) CommitRuns(_ context.Context, repo, sha string) ([]model.Run, error) {
+	r := w.repo(repo)
+	if r == nil {
+		return nil, errUnknown
+	}
+	var out []model.Run
+	for _, s := range r.runs {
+		if s.run.SHA == sha {
+			out = append(out, s.run)
+		}
+	}
+	return out, nil
 }
 
 func bodyOf(p prSpec) string {

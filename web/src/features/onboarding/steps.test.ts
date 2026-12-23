@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vite-plus/test'
 import type { GithubStatus } from './read'
 import { deriveSteps, firstOpen, progressOf, type SetupFacts } from './steps'
 
-const connected: GithubStatus = { source: 'GH_TOKEN', connected: true, scopes: null, rate: null, problem: '' }
+const connected: GithubStatus = {
+  source: 'GH_TOKEN',
+  connected: true,
+  scopes: null,
+  rate: null,
+  problem: '',
+  tokenPage: '',
+}
 
 const base = (over: Partial<SetupFacts> = {}): SetupFacts => ({
   mode: 'local',
@@ -43,9 +50,11 @@ describe('deriveSteps', () => {
   it('explains a missing token and a rejected one differently', () => {
     const none: GithubStatus = { ...connected, source: 'none', connected: false }
     const bad: GithubStatus = { ...connected, connected: false, problem: 'bad_credentials' }
-    expect(deriveSteps(base({ github: { kind: 'ready', status: none } }))[0]?.detail).toBe('No token found')
+    expect(deriveSteps(base({ github: { kind: 'ready', status: none } }))[0]?.detail).toBe(
+      'Not signed in yet',
+    )
     expect(deriveSteps(base({ github: { kind: 'ready', status: bad } }))[0]?.detail).toBe(
-      'GitHub rejected the token',
+      'GitHub refused the token',
     )
   })
 

@@ -1,6 +1,7 @@
-import { neighbour, paneOf, rectsOf, type Node, type Side } from '../../lib/board'
+import { neighbour, paneOf, type Node, type Side } from '../../lib/board'
 import { pct } from '../../lib/format'
 import { panelOf } from './known'
+import type { Stage } from './stage'
 
 const beyond: Record<Side, string> = {
   left: 'left of',
@@ -31,10 +32,11 @@ export const saidOfStep = (before: Node, after: Node, id: string, side: Side): s
     ? `${nameOfPane(before, id)} is at the ${side} already`
     : saidOfDrop(before, id, { side, on: neighbour(before, id, side) ?? null })
 
-/** How much of the board a pane has, in words. */
-export const saidOfSize = (root: Node, id: string): string => {
-  const r = rectsOf(root).get(id)
-  return r
-    ? `${nameOfPane(root, id)} has ${pct(r.w * 100)} of the width and ${pct(r.h * 100)} of the height`
+/** How much of the board a pane has on the screen, in words. */
+export const saidOfSize = (stage: Pick<Stage, 'would' | 'room'>, root: Node, id: string): string => {
+  const box = stage.would(root).boxes.get(id)
+  const { w, h } = stage.room()
+  return box
+    ? `${nameOfPane(root, id)} has ${pct((100 * box.w) / w)} of the width and ${pct((100 * box.h) / h)} of the height`
     : ''
 }

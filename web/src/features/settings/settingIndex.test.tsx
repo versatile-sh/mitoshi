@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Provider } from 'react-redux'
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import accessBody from '../../../public/demo/admin/access.json'
 import complianceBody from '../../../public/demo/admin/compliance.json'
 import policyBody from '../../../public/demo/admin/policy/rules.json'
@@ -61,6 +61,7 @@ const saver = { save: () => {}, saving: false, saved: false, error: undefined, r
 beforeEach(() =>
   vi.stubGlobal('location', { pathname: '/', search: '', hostname: 'localhost', href: 'http://localhost/' }),
 )
+afterEach(() => vi.unstubAllGlobals())
 
 const sections: [SettingsTab, ReactElement][] = [
   ['general', <RepositoriesTab key="general" doc={doc} />],
@@ -138,6 +139,7 @@ describe('findSettings', () => {
     ['polling', 'data:fast'],
     ['rotate', 'tokens:ingest-token'],
     ['slack', 'integrations:sinks'],
+    ['sink', 'integrations:sinks'],
     ['gdpr', 'access:erase'],
     ['shard', 'detectors:PAR001'],
   ])('finds "%s" by what it does, not only by its name', (query, want) => {

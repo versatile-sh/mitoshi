@@ -1,0 +1,7 @@
+{
+ "branch": "fix/discount",
+ "commits": [
+  {"sha":"2697723586016107ab85a6eb568e6d740ed8d309","subject":"Round the discount after the tax","head":true,"runs":[{"provider":"github","repo":"versatile-sh/web-shop","id":50322151929,"attempt":1,"number":3402,"workflow":"ci","branch":"fix/discount","sha":"2697723586016107ab85a6eb568e6d740ed8d309","event":"pull_request","ref_class":"pr","title":"Round the discount after the tax","actor":"ines","url":"https://github.com/versatile-sh/web-shop/actions/runs/50322151929","status":"completed","conclusion":"success","created_at":"2026-12-18T08:31:40Z","duration_s":967,"queue_s":5,"max_queue_s":15,"jobs_done":10,"jobs_total":10,"findings":8,"top_severity":"low","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":0.192}]}
+ ],
+ "more": false
+}

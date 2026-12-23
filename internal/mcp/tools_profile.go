@@ -99,7 +99,7 @@ func getTestProfile(ctx context.Context, b TestProfiler, args json.RawMessage) (
 func init() {
 	Register(Spec{
 		Name:        "get_test_profile",
-		Description: "Profile the tests of one repository from its recent runs: slowest, failing and flaky tests with p50 and p95, cache hits and retries, and the vtc totals (cache hit rate, time saved, CPU, peak memory, shard balance) read from vtc run records. Optionally narrow to one test or package.",
+		Description: "Profile the tests of one repository from its recent runs: slowest, failing and flaky tests with their usual time (p50), what the slowest 5% of their runs reach (p95), cache hits and retries, and the vtc totals (cache hit rate, time saved, CPU, peak memory, shard balance) read from vtc run records. Optionally narrow to one test or package.",
 		Schema: objectSchema([]string{"repo"}, withWindow(map[string]any{
 			"repo":  prop("string", "Repository as owner/name."),
 			"test":  prop("string", "A test name, a package or suite, or suite.name. Default: every test."),

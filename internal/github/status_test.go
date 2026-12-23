@@ -2,9 +2,11 @@ package github
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -105,6 +107,42 @@ func TestStatusFuncCachesForTTL(t *testing.T) {
 	}
 }
 
+func TestAGitHubThatGivesNoAnswerIsAskedAgainSoon(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name    string
+		answer  http.HandlerFunc
+		after   time.Duration
+		problem string
+	}{
+		{"no answer", func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }, askSoon, ""},
+		{"a refused token, which GitHub blocks when it comes too often", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusUnauthorized) }, askSoon, "bad_credentials"},
+		{"a refused token, later", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusUnauthorized) }, time.Minute, ""},
+	} {
+		var back atomic.Bool
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if !back.Load() {
+				c.answer(w, r)
+				return
+			}
+			_, _ = fmt.Fprint(w, `{}`)
+		}))
+		defer srv.Close()
+		client := NewClient("tok", srv.URL)
+		now := time.Unix(1700000000, 0)
+		client.now = func() time.Time { return now }
+		probe := client.StatusFunc("gh", time.Minute)
+		if st := probe(t.Context()); st.Connected {
+			t.Fatalf("%s: %+v", c.name, st)
+		}
+		back.Store(true)
+		now = now.Add(c.after)
+		if st := probe(t.Context()); st.Problem != c.problem || st.Connected != (c.problem == "") {
+			t.Errorf("%s, after %s: %+v", c.name, c.after, st)
+		}
+	}
+}
+
 func TestTokenSourceOrder(t *testing.T) {
 	t.Setenv("MITOSHI_TOKEN", "")
 	t.Setenv("GH_TOKEN", "b")
@@ -126,5 +164,32 @@ func TestTokenSourceNone(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	if tok, src, err := TokenSource(context.Background()); err == nil || tok != "" || src != "" {
 		t.Fatalf("got %q %q %v", tok, src, err)
+	}
+}
+
+func TestARefusalHasANameAndTheWordsOfGitHubWhenItHasNone(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		err         error
+		name, words string
+	}{
+		{&APIError{Status: 403, Message: "Resource protected by organization SAML enforcement.", SSO: true}, "sso_required", ""},
+		{&APIError{Status: 403, Message: "Resource not accessible by personal access token"}, "no_permission", ""},
+		{&APIError{Status: 403, Message: "Resource not accessible by integration"}, "no_permission", ""},
+		{&APIError{Status: 403, Message: "`acme` forbids access via a personal access token (classic)."}, "http_403", "`acme` forbids access via a personal access token (classic)."},
+		{&APIError{Status: 403, Message: strings.Repeat("é", 400)}, "http_403", strings.Repeat("é", maxWords) + "…"},
+		{&APIError{Status: 403, Message: "Forbidden"}, "http_403", ""},
+		{&APIError{Status: 404, Message: "Not Found"}, "http_404", ""},
+		{&APIError{Status: 401, Message: "Bad credentials"}, "bad_credentials", ""},
+		{&RateLimitError{}, "rate_limited", ""},
+		{errors.New("dial tcp: no route"), "unreachable", ""},
+	} {
+		words := ""
+		if api := (*APIError)(nil); errors.As(c.err, &api) {
+			words = api.Words()
+		}
+		if got := ProblemOf(fmt.Errorf("listing: %w", c.err)); got != c.name || words != c.words {
+			t.Errorf("%v: %q %q, want %q %q", c.err, got, words, c.name, c.words)
+		}
 	}
 }

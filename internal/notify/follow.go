@@ -35,6 +35,7 @@ func (n *Notifier) SendFollowed(ctx context.Context, name string, run RunInfo, e
 	if n == nil {
 		return ErrNoSink
 	}
+	run.Workflow, run.Title = model.WorkflowInWords(run.Workflow), model.TitleOf(run.Title)
 	list := n.current()
 	i := slices.IndexFunc(list, func(s *sink) bool { return s.name == name && s.spec.TellsEnds() && s.spec.Takes(run.Repo) })
 	if i < 0 {

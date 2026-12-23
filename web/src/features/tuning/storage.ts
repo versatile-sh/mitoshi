@@ -1,5 +1,5 @@
 import { asRecord, list, num, numOrNull, str, type Json } from '../../model/read'
-import { readReads, type Reads } from '../performance/reads'
+import { readReads, readSampled, type Reads, type Sampled } from '../performance/reads'
 import { readSuggestion, type Suggestion } from './report'
 
 /** What one repository keeps in caches, against the size at which GitHub starts to evict. */
@@ -63,6 +63,7 @@ export type Artifacts = {
 export type CachePay = {
   workflow: string
   job: string
+  runner: string
   jobs: number
   restoreS: number
   saveS: number
@@ -82,6 +83,7 @@ export type StorageReport = {
   artifactsReason: string
   pays: CachePay[]
   suggestions: Suggestion[]
+  coverage: Sampled
   pending: number
 }
 
@@ -138,6 +140,7 @@ const artifacts = (v: unknown): Artifacts | null => {
 const pay = (r: Json): CachePay => ({
   workflow: str(r.workflow),
   job: str(r.job),
+  runner: str(r.class),
   jobs: num(r.jobs),
   restoreS: num(r.restore_s),
   saveS: num(r.save_s),
@@ -166,7 +169,32 @@ export const readStorage = (body: unknown): StorageReport => {
     artifactsReason: str(r.artifacts_reason),
     pays: list(r.pays).map(pay),
     suggestions: list(r.suggestions).map(readSuggestion),
+    coverage: readSampled(r.coverage),
     pending: num(r.pending),
+  }
+}
+
+const least = {
+  artifacts: 'at least 100 MB of artifacts',
+  caches: '200 MB of caches that no run restored',
+}
+
+/** What to say when no change frees storage: that none is worth it only of what could be read. */
+export const nothingToFree = ({
+  caches: c,
+  artifacts: a,
+}: Pick<StorageReport, 'caches' | 'artifacts'>): { title: string; why: string } => {
+  if (Boolean(c) === Boolean(a))
+    return {
+      title: c
+        ? 'No storage is worth freeing'
+        : 'Nothing to say before the caches and the artifacts are read',
+      why: `A change is listed when it frees ${least.artifacts}, or ${least.caches}.`,
+    }
+  const [read, unread] = c ? (['caches', 'artifacts'] as const) : (['artifacts', 'caches'] as const)
+  return {
+    title: `Nothing to free among the ${read}`,
+    why: `A change is listed when it frees ${least[read]}. The ${unread} could not be read, so nothing is said of them.`,
   }
 }
 
@@ -184,3 +212,21 @@ export const payText = (p: CachePay): { text: string; tone: 'ok' | 'danger' | 'n
   if (Math.abs(p.netS) < 1) return { text: 'Even', tone: 'neutral' }
   return p.netS > 0 ? { text: 'Pays', tone: 'ok' } : { text: 'Costs time', tone: 'danger' }
 }
+
+/** The jobs whose verdict is known first, each group in its order. */
+export const paysFirst = (pays: readonly CachePay[]): CachePay[] =>
+  pays.toSorted((a, b) => Number(a.netS === null) - Number(b.netS === null))
+
+/** Where a cache was weighed: the workflow, and the runner when the job uses more than one. */
+export const placeOfPay = (p: CachePay, pays: readonly CachePay[]): string => {
+  const several = pays.some((o) => o.workflow === p.workflow && o.job === p.job && o.runner !== p.runner)
+  return several ? `${p.workflow}, ${p.runner}` : p.workflow
+}
+
+/** Whether the answer holds neither a cache nor an artifact, of any repository. */
+export const isWithoutStorage = (s: StorageReport): boolean =>
+  s.usage.length === 0 && s.caches === null && s.artifacts === null
+
+/** The reads of an answer without storage that the server tries again by itself. A missing permission is not one: the page names it and links to what the token must read. */
+export const lateStorage = (s: StorageReport): Reads | null =>
+  isWithoutStorage(s) && s.usageReads.retryAfterS > 0 ? s.usageReads : null

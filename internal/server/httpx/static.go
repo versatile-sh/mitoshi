@@ -118,6 +118,18 @@ func (h *StaticHandler) load(name string) (*asset, bool) {
 	return a, true
 }
 
+// Page returns the first document of the dashboard, or nothing when there is none.
+func (h *StaticHandler) Page() []byte {
+	if h.Fsys == nil {
+		return nil
+	}
+	a, ok := h.load("index.html")
+	if !ok {
+		return nil
+	}
+	return a.data
+}
+
 // ServeHTTP serves the requested asset, answers 304 on a matching ETag, and returns 404 for /api/ and /auth/ paths.
 func (h *StaticHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(r.URL.Path, "/api/") || strings.HasPrefix(r.URL.Path, "/auth/") {

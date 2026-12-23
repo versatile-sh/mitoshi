@@ -1,25 +1,32 @@
 package report
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"unicode"
 
+	"github.com/versatile-sh/mitoshi/internal/detect"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/textx"
 )
 
 const (
 	nameCap        = 80
 	cellCap        = 120
+	storyCap       = 400
 	topSteps       = 5
 	maxShardsN     = 8
 	maxFindingRows = 50
 )
 
 // Markdown renders a RunView as the summary shared by the step summary, the pull request comment and --format md.
-func Markdown(v model.RunView) string {
+func Markdown(v model.RunView) string { return markdown(v, nil) }
+
+func markdown(v model.RunView, tests *testResults) string {
 	var b strings.Builder
 	t := v.Analysis.Totals
 	state := string(v.Run.Status)
@@ -27,18 +34,18 @@ func Markdown(v model.RunView) string {
 		state = string(v.Run.Conclusion)
 	}
 	parts := []string{
-		"**" + esc(v.Run.Workflow, nameCap) + "**",
+		"**" + esc(model.WorkflowInWords(v.Run.Workflow), nameCap) + "**",
 		esc(state, nameCap),
-		"wall " + fmtDur(t.WallS),
-		"runner " + fmtDur(t.RunnerS),
+		"duration " + textx.Duration(t.WallS),
+		"machine time " + textx.Duration(t.RunnerS),
 	}
 	if t.CostUSD != nil {
 		parts = append(parts, "cost "+fmtUSD(*t.CostUSD))
 	}
 	if t.SavedS != nil || t.SavedUSD != nil {
-		s := "saved"
+		s := "could save"
 		if t.SavedS != nil {
-			s += " " + fmtDur(*t.SavedS)
+			s += " " + textx.Duration(*t.SavedS)
 		}
 		if t.SavedUSD != nil {
 			s += " (" + fmtUSD(*t.SavedUSD) + ")"
@@ -46,47 +53,66 @@ func Markdown(v model.RunView) string {
 		parts = append(parts, s)
 	}
 	b.WriteString("### " + strings.Join(parts, " · ") + "\n\n")
+	writeWhy(&b, v, toldBy(tests))
 
-	findings := v.Analysis.Findings
-	if len(findings) == 0 {
-		b.WriteString("No findings.\n\n")
-	} else {
-		b.WriteString("| Severity | Detector | Target | Versus | Evidence | Saving |\n")
-		b.WriteString("| --- | --- | --- | --- | --- | --- |\n")
-		shown := topFindings(findings, maxFindingRows)
-		for _, f := range shown {
-			fmt.Fprintf(&b, "| %s | %s | %s | %s | %s | %s |\n",
-				esc(f.Severity, nameCap), esc(f.Detector, nameCap), esc(f.Target, cellCap),
-				esc(f.Vs, cellCap), esc(evidenceText(f.Evidence), cellCap), esc(savingText(f.Savings), nameCap))
-		}
-		b.WriteString("\n")
-		if more := len(findings) - len(shown); more > 0 {
-			fmt.Fprintf(&b, "and %d more findings, lowest severity first omitted; read the full list with `mitoshi analyze`.\n\n", more)
-		}
-	}
+	writeFindings(&b, v)
 
 	if len(v.Shards) > 0 {
-		b.WriteString("| Shard set | Durations | Max/mean | Ideal | Balanced |\n")
+		b.WriteString("| Split jobs | Took | The longest | Evenly split | Even |\n")
 		b.WriteString("| --- | --- | --- | --- | --- |\n")
 		for _, s := range v.Shards {
-			fmt.Fprintf(&b, "| %s | %s | %.2f | %s | %s |\n",
-				esc(s.Group, nameCap), shardDurations(s.DurationS), s.Ratio, fmtDur(s.IdealS), yesNo(s.Balanced))
+			fmt.Fprintf(&b, "| %s | %s | %.1f times the average | %s | %s |\n",
+				esc(s.Group, nameCap), shardDurations(s.DurationS), s.Ratio, textx.Duration(s.IdealS), yesNo(s.Balanced))
 		}
 		b.WriteString("\n")
 	}
 
 	if steps := slowestSteps(v); len(steps) > 0 {
-		b.WriteString("| Slowest steps | Job | Duration | % of job | Trend |\n")
+		b.WriteString("| Slowest steps | Job | Duration | Of its job | Against usual |\n")
 		b.WriteString("| --- | --- | --- | --- | --- |\n")
 		for _, s := range steps {
 			fmt.Fprintf(&b, "| %s | %s | %s | %.0f%% | %s |\n",
-				esc(s.step.Name, nameCap), esc(s.job, nameCap), fmtDur(s.step.DurationS), s.step.PctOfJob, trendText(s.step.Trend))
+				esc(s.step.Name, nameCap), esc(s.job, nameCap), textx.Duration(s.step.DurationS), s.step.PctOfJob, trendText(s.step.Trend))
 		}
 		b.WriteString("\n")
 	}
 
 	b.WriteString(coverageLine(v.Analysis.Coverage) + "\n")
 	return b.String()
+}
+
+func ofFailures(f model.Finding) bool {
+	return detect.DescribeOne(f.Detector).Category == detect.CategoryFailures
+}
+
+func writeFindings(b *strings.Builder, v model.RunView) {
+	findings := v.Analysis.Findings
+	if len(diagnosed(v)) > 0 {
+		findings = slices.DeleteFunc(slices.Clone(findings), ofFailures)
+	}
+	if len(findings) == 0 {
+		b.WriteString("Nothing to improve was found.\n\n")
+		return
+	}
+	b.WriteString("| Severity | What was found | Where | What to do | Could save | Check |\n")
+	b.WriteString("| --- | --- | --- | --- | --- | --- |\n")
+	shown := topFindings(findings, maxFindingRows)
+	for _, f := range shown {
+		fmt.Fprintf(b, "| %s | %s | %s | %s | %s | %s |\n",
+			esc(f.Severity, nameCap), foundText(f), esc(cmp.Or(detect.Place(f), "-"), 2*cellCap), esc(cmp.Or(f.Action.Text, "-"), storyCap), esc(savingText(f.Savings), nameCap), esc(f.Detector, nameCap))
+	}
+	b.WriteString("\n")
+	if more := len(findings) - len(shown); more > 0 {
+		b.WriteString("And " + strconv.Itoa(more) + " more of the least severe. `mitoshi analyze` lists them all.\n\n")
+	}
+}
+
+func foundText(f model.Finding) string {
+	said := "**" + esc(cmp.Or(f.Title, detect.DescribeOne(f.Detector).Name), 2*cellCap) + "**"
+	if f.Happened != "" {
+		said += "<br>" + esc(f.Happened, storyCap)
+	}
+	return said
 }
 
 func topFindings(fs []model.Finding, n int) []model.Finding {
@@ -145,29 +171,23 @@ func trendText(t *model.Trend) string {
 
 func signedDur(s float64) string {
 	if s < 0 {
-		return "-" + fmtDur(-s)
+		return "-" + textx.Duration(-s)
 	}
-	return "+" + fmtDur(s)
+	return "+" + textx.Duration(s)
 }
 
+var sourceNames = map[string]string{"jobs": "the jobs", "history": "earlier runs", "samples": "what the machines measured"}
+
 func coverageLine(c model.Coverage) string {
-	sources := "none"
-	if len(c.Sources) > 0 {
-		ss := make([]string, len(c.Sources))
-		for i, s := range c.Sources {
-			ss[i] = esc(s, nameCap)
-		}
-		sources = strings.Join(ss, ", ")
+	read := make([]string, len(c.Sources))
+	for i, s := range c.Sources {
+		read[i] = esc(cmp.Or(sourceNames[s], s), nameCap)
 	}
-	line := "Coverage: sources " + sources
-	if len(c.Skipped) > 0 {
-		ks := make([]string, len(c.Skipped))
-		for i, s := range c.Skipped {
-			ks[i] = esc(s.ID, nameCap) + " (" + esc(s.Reason, cellCap) + ")"
-		}
-		line += "; skipped " + strings.Join(ks, ", ")
+	said := "Read from: " + cmp.Or(strings.Join(read, ", "), "nothing yet") + "."
+	if gaps := notChecked(c); gaps != "" {
+		said += " Not checked: " + esc(gaps, 2*storyCap) + "."
 	}
-	return line + "."
+	return said
 }
 
 func evidenceText(ev map[string]model.Metric) string {
@@ -208,7 +228,7 @@ func trimFloat(v float64) string {
 func savingText(s model.Savings) string {
 	var p []string
 	if s.Seconds != nil {
-		p = append(p, fmtDur(*s.Seconds))
+		p = append(p, textx.Duration(*s.Seconds))
 	}
 	if s.USD != nil {
 		p = append(p, fmtUSD(*s.USD))
@@ -226,11 +246,11 @@ func shardDurations(d []float64) string {
 	}
 	out := make([]string, n)
 	for i := 0; i < n; i++ {
-		out[i] = fmtDur(d[i])
+		out[i] = textx.Duration(d[i])
 	}
-	s := strings.Join(out, " ")
+	s := strings.Join(out, ", ")
 	if len(d) > n {
-		s += " …"
+		s += ", …"
 	}
 	return s
 }
@@ -244,20 +264,6 @@ func yesNo(b bool) string {
 
 func fmtUSD(v float64) string {
 	return "$" + strconv.FormatFloat(v, 'f', 2, 64)
-}
-
-func fmtDur(s float64) string {
-	if s < 0 {
-		s = 0
-	}
-	n := int(s + 0.5)
-	switch {
-	case n < 60:
-		return fmt.Sprintf("%ds", n)
-	case n < 3600:
-		return fmt.Sprintf("%dm%02ds", n/60, n%60)
-	}
-	return fmt.Sprintf("%dh%02dm", n/3600, n%3600/60)
 }
 
 func esc(s string, limit int) string {

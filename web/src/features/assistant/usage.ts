@@ -1,3 +1,4 @@
+import { plural } from '../../lib/format'
 import type { Usage } from './protocol'
 
 const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
@@ -9,16 +10,17 @@ export const costLabel = (micro: number): string => {
   return usd < 0.01 ? `$${usd.toFixed(4)}` : `$${usd.toFixed(2)}`
 }
 
-/** One line for the footer of the panel: the model, the tokens in and out, and the cost of the turn. */
-export const usageLine = (model: string, usage: Usage | null): string => {
-  const parts: string[] = []
-  if (model !== '') parts.push(model)
-  if (usage !== null) {
-    parts.push(`${compact.format(usage.input)} in`, `${compact.format(usage.output)} out`)
-    if (usage.cacheRead > 0) parts.push(`${compact.format(usage.cacheRead)} cached`)
-    parts.push(costLabel(usage.costMicroUsd))
-  }
-  return parts.join(' · ')
+/** Who gave an answer and what it cost; empty when neither is known. */
+export const answeredBy = (model: string, usage: Usage | null): string => {
+  const cost = usage === null ? '' : costLabel(usage.costMicroUsd)
+  if (model === '') return cost === '' ? '' : `This answer cost ${cost}`
+  return cost === '' ? `Answered by ${model}` : `Answered by ${model} for ${cost}`
+}
+
+/** What the model read and wrote for one answer. */
+export const tokensLine = (usage: Usage): string => {
+  const cached = usage.cacheRead > 0 ? ` and ${compact.format(usage.cacheRead)} from the cache` : ''
+  return `Tokens: ${compact.format(usage.input)} read${cached}, ${compact.format(usage.output)} written`
 }
 
 const encoder = new TextEncoder()
@@ -27,3 +29,9 @@ export const MAX_MESSAGE_BYTES = 8000
 
 /** The size the server limits: bytes of the trimmed message, not characters. */
 export const messageBytes = (text: string): number => encoder.encode(text.trim()).length
+
+/** How much of a question is over the limit, in words; empty when it fits. */
+export const tooLong = (text: string): string => {
+  const over = messageBytes(text) - MAX_MESSAGE_BYTES
+  return over > 0 ? `This question is too long. Shorten it by about ${plural(over, 'character')}.` : ''
+}

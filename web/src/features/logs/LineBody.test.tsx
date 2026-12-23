@@ -45,10 +45,17 @@ describe('LineBody', () => {
   it('marks the line among the ones around it and leads to it in the log of its job', async () => {
     const html = await drawn(line, around)
     expect(html.match(/<li/g)).toHaveLength(3)
-    expect(html).toContain(
-      '<li class="is-own" aria-current="true"><span class="lg-n">88</span><span class="lg-said">Process completed with exit code 1.</span></li>',
+    expect(html).toMatch(
+      /<li class="is-own" aria-current="true"[^>]*><span class="lg-n">88<\/span><span class="lg-said">Process completed with exit code 1\.<\/span><\/li>/,
     )
     expect(html).toMatch(/href="[^"]*job=9[^"]*line=88/)
+  })
+
+  it('says of each line where it stands, for a right click on it', async () => {
+    const html = await drawn(line, around)
+    for (const n of [87, 88, 89])
+      expect(html).toMatch(new RegExp(`data-context="[^"]*job=9[^"]*line=${n}[^"]*"`))
+    expect(html).toContain('data-context-text="Cleaning up"')
   })
 
   it('shows the line at once and keeps the room of the ones on their way', async () => {

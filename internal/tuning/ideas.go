@@ -18,7 +18,7 @@ const (
 	dominantShare = 0.5
 )
 
-// Idea is one change with its measured effect on the model: the time, runner time and money it saves per run, negative when it costs more.
+// Idea is one change with its measured effect on the model: the time, machine time and money it saves per run, negative when it costs more.
 type Idea struct {
 	Kind       string   `json:"kind"`
 	Job        string   `json:"job"`

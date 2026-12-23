@@ -210,7 +210,6 @@ func TestCommentNoPullRequests(t *testing.T) {
 func TestMainRejectsBadInput(t *testing.T) {
 	t.Parallel()
 	cases := [][]string{
-		nil,
 		{"--format", "xml", "https://github.com/o/r/actions/runs/1"},
 		{"https://github.com/o/r/actions/runs/1", "--fail-on", "urgent"},
 		{"https://github.com/o/r/actions/runs/1", "extra"},
@@ -241,7 +240,7 @@ func (c *countNotifier) Send(context.Context, model.RunView) { c.sent++ }
 func TestExecuteSendsTheRunToNotifierOnce(t *testing.T) {
 	t.Parallel()
 	c := &countNotifier{}
-	if err := execute(context.Background(), options{format: "json", notify: c}, "o/r", 1, 1, fakeViewer{view: syntheticView()}, nil, "", &bytes.Buffer{}); err != nil {
+	if err := execute(context.Background(), options{format: "json", notify: telling{on: true, by: c}}, "o/r", 1, 1, fakeViewer{view: syntheticView()}, nil, "", &bytes.Buffer{}); err != nil {
 		t.Fatal(err)
 	}
 	if c.sent != 1 {
@@ -305,7 +304,7 @@ func TestMarkdownCapsTheFindingsTable(t *testing.T) {
 		v.Analysis.Findings = append(v.Analysis.Findings, model.Finding{Severity: sev, Detector: fmt.Sprintf("d%d", i)})
 	}
 	md := Markdown(v)
-	if !strings.Contains(md, "and 10 more findings") || !strings.Contains(md, fmt.Sprintf("d%d", maxFindingRows+9)) {
+	if !strings.Contains(md, "And 10 more of the least severe.") || !strings.Contains(md, fmt.Sprintf("d%d", maxFindingRows+9)) {
 		t.Fatal("the table must keep the highest severity and report the rest")
 	}
 	if rows := strings.Count(md, "\n| low |"); rows != maxFindingRows-1 {

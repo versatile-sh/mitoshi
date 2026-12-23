@@ -2,9 +2,10 @@ import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { DEFAULT_RANGE, ranges, rangeLabel } from '../../app/range'
 import { refreshIntervals, refreshLabel } from '../../app/refresh'
 import { setThemePreference, type ThemePreference } from '../../app/uiSlice'
-import { clock, usd } from '../../lib/format'
+import { clock, plural, usd } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import {
+  changedPrefs,
   DURATION_FORMATS,
   NUMBER_LOCALES,
   resetPrefs,
@@ -13,12 +14,22 @@ import {
   type Density,
   type DurationFormat,
 } from '../../lib/prefs'
-import { Button, Segmented, Switch } from '../../ui'
+import { Segmented, Switch } from '../../ui'
+import { AskRow } from './AskFirst'
 import { Choice } from './Choice'
 import { Setting } from './Setting'
 import { Group, Sheet } from './Sheet'
 
 const MINUTE_MS = 60_000
+const ON_THIS_PAGE = [
+  'density',
+  'requests',
+  'timezone',
+  'numberLocale',
+  'durationFormat',
+  'range',
+  'refresh',
+] as const
 const SAMPLE_USD = 1234.5
 
 const zones = (): string[] => {
@@ -130,6 +141,7 @@ const Formats = () => {
 
 const Opening = () => {
   const prefs = usePrefs()
+  const changed = changedPrefs(prefs, ON_THIS_PAGE)
   return (
     <Group title="When a page opens" note="A link that names its own range or refresh keeps it.">
       <Setting id="range" label="Time range" help="The period that every page looks at." opens>
@@ -151,13 +163,21 @@ const Opening = () => {
           onSelect={(v) => setPref('refresh', v === '' ? null : v)}
         />
       </Setting>
-      <Setting
+      <AskRow
         id="reset"
         label="Start over"
-        help="Puts density, times, numbers and openings back as they came. The theme stays."
-      >
-        <Button onClick={resetPrefs}>Reset display</Button>
-      </Setting>
+        help="Puts every choice of this page back as it came, but not the theme."
+        act="Reset display"
+        sure="Reset now"
+        doing="Resetting"
+        off={changed === 0}
+        rest={changed === 0 ? 'They all are as they came.' : `${plural(changed, 'choice')} changed`}
+        mine
+        onDo={() => {
+          resetPrefs(ON_THIS_PAGE)
+          return Promise.resolve('')
+        }}
+      />
     </Group>
   )
 }

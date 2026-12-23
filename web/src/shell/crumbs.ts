@@ -2,16 +2,17 @@ import { href, type Route } from '../app/route'
 import { nameOf, ownerOf } from '../lib/repo'
 import type { Run } from '../model/types'
 import type { IconName } from '../ui'
-import { navPage, navPageOf } from './nav'
+import { navEntryOf, navPage, navPageOf } from './nav'
 
 /** The state of a run, drawn in place of the icon of its crumb. */
 export type CrumbState = Pick<Run, 'status' | 'conclusion'>
 
-/** One place in the path; `short` stands for the label on a phone when the page has its whole name under the bar. */
+/** One place in the path; `short` stands for the label on a phone when the page has its whole name under the bar, `said` is what a screen reader hears for it. */
 export type Crumb = {
   key: string
   label: string
   short?: string
+  said?: string
   icon: IconName
   href?: string
   owner?: string
@@ -36,7 +37,10 @@ const repoCrumb = (repo: string): Crumb => {
 
 const pageCrumb = (route: Route): Crumb => {
   const item = navPageOf(route)
-  return { key: 'page', label: item?.label ?? 'Home', icon: item?.icon ?? 'home' }
+  const entry = navEntryOf(route)
+  const label = item?.label ?? 'Home'
+  if (!entry || entry.label === label) return { key: 'page', label, icon: item?.icon ?? 'home' }
+  return { key: 'page', label: entry.label, said: `${label} · ${entry.label}`, icon: entry.icon }
 }
 
 const reposCrumb = (): Crumb => ({
@@ -84,28 +88,17 @@ const buildCrumbs = (route: Route, ctx: CrumbContext): Crumb[] => {
           icon: 'pr',
         },
       ]
-    case 'queue':
-    case 'trends':
-    case 'delivery':
-    case 'tuning':
-      return [...(route.only ? [repoCrumb(route.only)] : []), pageCrumb(route)]
     case 'runs':
-    case 'flaky':
-    case 'profile':
-    case 'interface':
     case 'prs':
       return [...(route.repo ? [repoCrumb(route.repo)] : []), pageCrumb(route)]
-    case 'e2e': {
-      const page = pageCrumb(route)
-      const scope = route.repo ? [repoCrumb(route.repo)] : []
-      return route.repo && route.test
+    case 'e2e':
+      return 'test' in route
         ? [
-            ...scope,
-            { ...page, href: href({ name: 'e2e', repo: route.repo, tab: 'tests' }) },
+            repoCrumb(route.repo),
+            { ...pageCrumb(route), href: href({ name: 'e2e', only: route.repo, tab: 'tests' }) },
             { key: 'test', label: 'History', icon: 'clock' },
           ]
-        : [...scope, page]
-    }
+        : [pageCrumb(route)]
     case 'notfound':
       return [{ key: 'page', label: 'Page not found', icon: 'alert' }]
     default:
@@ -123,7 +116,7 @@ const withoutSelfLink = (crumbs: Crumb[], route: Route): Crumb[] => {
 /** What a screen reader hears when the page changes: its most specific crumb first, then the ones above it. */
 export const pageName = (crumbs: readonly Crumb[]): string =>
   crumbs
-    .map((c) => c.label)
+    .map((c) => c.said ?? c.label)
     .toReversed()
     .join(' · ')
 

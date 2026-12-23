@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react'
 import { Tooltip } from '../../ui'
 
-export type ClipTextProps = { children: string; tip?: ReactNode; className?: string; tabbable?: boolean }
+export type ClipTextProps = { className?: string; tabbable?: boolean } & (
+  | { children: string; tip?: ReactNode }
+  | { children: ReactNode; tip: ReactNode }
+)
 
 /** Plain text on one line that ends in an ellipsis; `tip` opens in the kit tooltip on hover and on keyboard focus, and without one the text itself does when it was cut. `tabbable` is off inside a link or a button, which already takes the focus. */
 export const ClipText = ({ children, tip, className, tabbable = true }: ClipTextProps) => (

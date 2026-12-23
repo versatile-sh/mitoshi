@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { withAsking } from '../../api/quiet'
 import { useConfig } from '../../app/config'
+import { HelpLayer } from '../help/HelpLayer'
 import { serverRunning, useCreateManifestMutation, useSetupInfoQuery } from './api'
 import {
   checkNoteOf,
@@ -19,8 +20,7 @@ import { SetupView, type Handoff } from './SetupView'
 
 type Props = { token?: string; error?: string }
 
-/** The first-run setup page: reads where the server is in the setup, walks the person through the owner and the GitHub App, and hands the manifest to GitHub. */
-export const SetupPage = ({ token = '', error }: Props) => {
+const FirstRun = ({ token = '', error }: Props) => {
   const { mode } = useConfig()
   const info = useSetupInfoQuery(
     { token },
@@ -110,3 +110,11 @@ export const SetupPage = ({ token = '', error }: Props) => {
     />
   )
 }
+
+/** The first-run setup page: reads where the server is in the setup, walks the person through the owner and the GitHub App, and hands the manifest to GitHub. Help opens beside it, because the portal that holds it is not there yet. */
+export const SetupPage = (props: Props) => (
+  <>
+    <FirstRun {...props} />
+    <HelpLayer />
+  </>
+)

@@ -9,8 +9,8 @@
     {
       "id": "PAR001",
       "category": "sharding",
-      "title": "Shard imbalance",
-      "summary": "Flags parallel shards where the slowest job runs far longer than the average of its group, so the run waits on one straggler.",
+      "title": "Uneven split",
+      "summary": "Finds a job that is split over several machines where one part runs much longer than the others, so the run waits for it.",
       "needs": [
         "jobs"
       ],
@@ -20,7 +20,7 @@
         {
           "key": "min_saving_s",
           "label": "Smallest saving worth reporting",
-          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "help": "What would win back less than this is left out. 0 keeps everything.",
           "unit": "s",
           "default": 0,
           "low": 0,
@@ -35,7 +35,7 @@
         },
         {
           "key": "ratio",
-          "label": "Slowest shard against the average",
+          "label": "Slowest part against the average",
           "help": "How many times the average of its group the slowest job has to take.",
           "unit": "x",
           "default": 1.25,
@@ -72,10 +72,10 @@
     {
       "id": "PAR002",
       "category": "duration",
-      "title": "Critical path",
-      "summary": "Names the chain of jobs that sets the end of the run; speeding up a job off that chain saves nothing.",
+      "title": "Jobs that decide the end",
+      "summary": "Names the jobs that ran one after the other up to the end of the run. Making another job faster does not end the run sooner (longest path).",
       "describes": true,
-      "fixed": "Every run has such a chain, and this detector only names it.",
+      "fixed": "Every run has such jobs, and this check only names them.",
       "needs": [
         "jobs"
       ],
@@ -85,7 +85,7 @@
         {
           "key": "min_saving_s",
           "label": "Smallest saving worth reporting",
-          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "help": "What would win back less than this is left out. 0 keeps everything.",
           "unit": "s",
           "default": 0,
           "low": 0,
@@ -106,8 +106,8 @@
     {
       "id": "PAR004",
       "category": "duration",
-      "title": "Dominant step",
-      "summary": "Flags a step that takes most of its job and is long enough to be worth splitting or caching.",
+      "title": "One long step",
+      "summary": "Finds a step that takes most of its job and is long enough to be worth splitting.",
       "needs": [
         "jobs"
       ],
@@ -117,7 +117,7 @@
         {
           "key": "min_saving_s",
           "label": "Smallest saving worth reporting",
-          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "help": "What would win back less than this is left out. 0 keeps everything.",
           "unit": "s",
           "default": 0,
           "low": 0,
@@ -170,8 +170,8 @@
     {
       "id": "PAR005",
       "category": "sharding",
-      "title": "Duplicate work",
-      "summary": "Finds the same step repeated across jobs of one run: work that could run once and be shared.",
+      "title": "Repeated work",
+      "summary": "Finds the same build or install step in several jobs of one run: work that could run once.",
       "needs": [
         "jobs"
       ],
@@ -181,7 +181,7 @@
         {
           "key": "min_saving_s",
           "label": "Smallest saving worth reporting",
-          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "help": "What would win back less than this is left out. 0 keeps everything.",
           "unit": "s",
           "default": 0,
           "low": 0,
@@ -201,8 +201,8 @@
     {
       "id": "PAR006",
       "category": "duration",
-      "title": "Queue wait",
-      "summary": "Flags runs whose jobs waited a long time for a runner before they started.",
+      "title": "Waiting for a machine",
+      "summary": "Finds runs whose jobs waited long before a machine took them.",
       "needs": [
         "jobs"
       ],
@@ -212,7 +212,7 @@
         {
           "key": "min_saving_s",
           "label": "Smallest saving worth reporting",
-          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "help": "What would win back less than this is left out. 0 keeps everything.",
           "unit": "s",
           "default": 0,
           "low": 0,
@@ -227,7 +227,7 @@
         },
         {
           "key": "min_s",
-          "label": "Wait of a job for a runner",
+          "label": "Wait of a job for a machine",
           "help": "A job that waits at least this long before it starts is counted.",
           "unit": "s",
           "default": 60,
@@ -248,8 +248,8 @@
     {
       "id": "QUE001",
       "category": "duration",
-      "title": "Queue wait p95",
-      "summary": "Flags runner labels where the slowest jobs of a run waited long for a runner, the sign of a pool that is full.",
+      "title": "Long waits",
+      "summary": "Finds the kinds of machines that the slowest jobs of a run waited long for, the sign that there are too few of them.",
       "needs": [
         "jobs"
       ],
@@ -259,7 +259,7 @@
         {
           "key": "min_saving_s",
           "label": "Smallest saving worth reporting",
-          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "help": "What would win back less than this is left out. 0 keeps everything.",
           "unit": "s",
           "default": 0,
           "low": 0,
@@ -275,8 +275,8 @@
         },
         {
           "key": "p95_s",
-          "label": "Wait of the slowest jobs of a label",
-          "help": "95 of 100 jobs of the label started sooner than this.",
+          "label": "Wait of the slowest 5% of the jobs",
+          "help": "95 of 100 jobs for this kind of machine started sooner than this.",
           "unit": "s",
           "default": 120,
           "low": 10,
@@ -291,8 +291,8 @@
         },
         {
           "key": "min_jobs",
-          "label": "Fewest jobs to judge a label by",
-          "help": "A label with fewer jobs in the run is left out.",
+          "label": "Fewest jobs to judge by",
+          "help": "A kind of machine with fewer jobs in the run is left out.",
           "unit": "jobs",
           "default": 3,
           "low": 1,
@@ -312,8 +312,8 @@
     {
       "id": "SET001",
       "category": "duration",
-      "title": "Setup overhead",
-      "summary": "Flags jobs that spend a large share of their time on setup before the real work starts.",
+      "title": "Getting ready",
+      "summary": "Finds jobs that spend a large part of their time on setting up tools.",
       "needs": [
         "jobs"
       ],
@@ -323,7 +323,7 @@
         {
           "key": "min_saving_s",
           "label": "Smallest saving worth reporting",
-          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "help": "What would win back less than this is left out. 0 keeps everything.",
           "unit": "s",
           "default": 0,
           "low": 0,
@@ -338,7 +338,7 @@
         },
         {
           "key": "share",
-          "label": "Share of the job spent on setup",
+          "label": "Share of the job spent on getting ready",
           "help": "A job whose setup steps take more of it than this stands out.",
           "unit": "share",
           "default": 0.25,
@@ -376,7 +376,7 @@
       "id": "CAC001",
       "category": "cache",
       "title": "Cache cost",
-      "summary": "Flags cache restore or save steps that take long enough to cost more than they save.",
+      "summary": "Finds steps that fetch or save a cache and take so long that they may cost more than they save.",
       "needs": [
         "jobs"
       ],
@@ -386,7 +386,7 @@
         {
           "key": "min_saving_s",
           "label": "Smallest saving worth reporting",
-          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "help": "What would win back less than this is left out. 0 keeps everything.",
           "unit": "s",
           "default": 0,
           "low": 0,
@@ -403,7 +403,7 @@
         {
           "key": "step_min_s",
           "label": "Shortest cache step worth counting",
-          "help": "A shorter restore or save is left out.",
+          "help": "A shorter one is left out.",
           "unit": "s",
           "default": 30,
           "low": 0,
@@ -439,8 +439,8 @@
     {
       "id": "RES001",
       "category": "resources",
-      "title": "Underused runner",
-      "summary": "Flags large runners that stayed mostly idle, so a smaller one would do the same job for less.",
+      "title": "Idle machine",
+      "summary": "Finds large machines that had little to do, so a smaller one would do the same for less.",
       "needs": [
         "jobs",
         "samples"
@@ -451,7 +451,7 @@
         {
           "key": "min_saving_s",
           "label": "Smallest saving worth reporting",
-          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "help": "What would win back less than this is left out. 0 keeps everything.",
           "unit": "s",
           "default": 0,
           "low": 0,
@@ -483,8 +483,8 @@
         },
         {
           "key": "cpu_avg_pct",
-          "label": "Average CPU of an underused runner",
-          "help": "A runner that stays below this over the whole job stands out.",
+          "label": "How busy an idle machine is at most",
+          "help": "A machine whose processor stays below this over the whole job stands out.",
           "unit": "%",
           "default": 25,
           "low": 1,
@@ -499,8 +499,8 @@
         },
         {
           "key": "min_cores",
-          "label": "Smallest runner worth checking",
-          "help": "A runner with fewer cores is left out.",
+          "label": "Smallest machine worth checking",
+          "help": "A machine with fewer processor cores is left out.",
           "unit": "cores",
           "default": 4,
           "low": 1,
@@ -520,9 +520,9 @@
     {
       "id": "RES002",
       "category": "resources",
-      "title": "CPU saturation",
-      "summary": "Flags jobs whose CPU stayed pinned, where a bigger runner or more parallelism would shorten them.",
-      "fixed": "Its limit is two samples in a row with the CPU at 90% or more, or with work that waits for the CPU 20% of the time.",
+      "title": "Processor at its limit",
+      "summary": "Finds steps that kept the processor full, where a bigger machine or a split would make them faster.",
+      "fixed": "Its limit is fixed: the processor at least 90% busy, or work that waits for it 20% of the time, in two measurements in a row.",
       "needs": [
         "jobs",
         "samples"
@@ -533,7 +533,7 @@
         {
           "key": "min_saving_s",
           "label": "Smallest saving worth reporting",
-          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "help": "What would win back less than this is left out. 0 keeps everything.",
           "unit": "s",
           "default": 0,
           "low": 0,
@@ -554,9 +554,9 @@
     {
       "id": "RES003",
       "category": "resources",
-      "title": "Memory pressure",
-      "summary": "Flags jobs that came close to running out of memory, which risks swapping and killed processes.",
-      "fixed": "Its limit is two samples in a row with the memory at 90% or more, or with work that waits for memory 10% of the time. A process killed for lack of memory always counts.",
+      "title": "Memory nearly full",
+      "summary": "Finds steps that came close to using up the memory, where the system starts to stop processes.",
+      "fixed": "Its limit is fixed: memory at least 90% full, or work that waits for it 10% of the time, in two measurements in a row. A process stopped for lack of memory always counts.",
       "needs": [
         "jobs",
         "samples"
@@ -567,7 +567,7 @@
         {
           "key": "min_saving_s",
           "label": "Smallest saving worth reporting",
-          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "help": "What would win back less than this is left out. 0 keeps everything.",
           "unit": "s",
           "default": 0,
           "low": 0,
@@ -588,9 +588,9 @@
     {
       "id": "RES004",
       "category": "resources",
-      "title": "I/O bound",
-      "summary": "Flags jobs that waited on disk or network more than they computed.",
-      "fixed": "Its limit is two samples in a row in which the step waits for disk or network 20% of the time.",
+      "title": "Waiting for the disk",
+      "summary": "Finds steps that waited for the disk instead of working.",
+      "fixed": "Its limit is fixed: a wait for the disk 20% of the time, in two measurements in a row.",
       "needs": [
         "jobs",
         "samples"
@@ -601,7 +601,7 @@
         {
           "key": "min_saving_s",
           "label": "Smallest saving worth reporting",
-          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "help": "What would win back less than this is left out. 0 keeps everything.",
           "unit": "s",
           "default": 0,
           "low": 0,
@@ -622,8 +622,8 @@
     {
       "id": "REL003",
       "category": "duration",
-      "title": "Timeout proximity",
-      "summary": "Flags jobs that used most of their timeout, before they start timing out for real.",
+      "title": "Close to the time limit",
+      "summary": "Finds jobs that used most of their time limit, before GitHub starts to stop them.",
       "needs": [
         "jobs"
       ],
@@ -633,7 +633,7 @@
         {
           "key": "min_saving_s",
           "label": "Smallest saving worth reporting",
-          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "help": "What would win back less than this is left out. 0 keeps everything.",
           "unit": "s",
           "default": 0,
           "low": 0,
@@ -649,8 +649,8 @@
         },
         {
           "key": "ratio",
-          "label": "Share of the timeout a job may use",
-          "help": "A job that uses more of its timeout than this stands out.",
+          "label": "Share of the time limit a job may use",
+          "help": "A job that uses more of its time limit than this stands out.",
           "unit": "share",
           "default": 0.85,
           "low": 0.3,
@@ -670,8 +670,8 @@
     {
       "id": "REG001",
       "category": "duration",
-      "title": "Regression",
-      "summary": "Flags jobs and steps that got slower than their own recent history.",
+      "title": "Slower than usual",
+      "summary": "Finds jobs and steps that took longer than usual, the middle one of their own earlier runs (median).",
       "needs": [
         "jobs",
         "history"
@@ -682,7 +682,7 @@
         {
           "key": "min_saving_s",
           "label": "Smallest saving worth reporting",
-          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "help": "What would win back less than this is left out. 0 keeps everything.",
           "unit": "s",
           "default": 0,
           "low": 0,
@@ -698,7 +698,7 @@
         {
           "key": "pct",
           "label": "Slowdown against the usual time",
-          "help": "How much slower than the median of the earlier runs a job or a step has to be.",
+          "help": "How much longer than usual a job or a step has to take.",
           "unit": "%",
           "default": 15,
           "low": 1,
@@ -742,16 +742,112 @@
           "integer": true,
           "value": 10,
           "custom": false
+        },
+        {
+          "key": "high_s",
+          "label": "High: time lost",
+          "help": "Losing this much against the usual time is high, whatever its share.",
+          "unit": "s",
+          "default": 300,
+          "low": 60,
+          "high": 3600,
+          "step": 30,
+          "min": 0,
+          "max": 86400,
+          "min_open": true,
+          "integer": false,
+          "value": 300,
+          "custom": false
+        },
+        {
+          "key": "high_pct",
+          "label": "High: slowdown",
+          "help": "This much longer than usual is high too, once it loses the time below.",
+          "unit": "%",
+          "default": 100,
+          "low": 50,
+          "high": 400,
+          "step": 10,
+          "min": 0,
+          "max": 100000,
+          "min_open": true,
+          "integer": false,
+          "value": 100,
+          "custom": false
+        },
+        {
+          "key": "high_pct_s",
+          "label": "High: time lost with that slowdown",
+          "help": "With less than this lost, the slowdown alone does not make it high.",
+          "unit": "s",
+          "default": 60,
+          "low": 20,
+          "high": 600,
+          "step": 10,
+          "min": 0,
+          "max": 86400,
+          "min_open": true,
+          "integer": false,
+          "value": 60,
+          "custom": false
+        },
+        {
+          "key": "medium_s",
+          "label": "Medium: time lost",
+          "help": "Losing this much against the usual time is medium, whatever its share.",
+          "unit": "s",
+          "default": 120,
+          "low": 30,
+          "high": 1800,
+          "step": 10,
+          "min": 0,
+          "max": 86400,
+          "min_open": true,
+          "integer": false,
+          "value": 120,
+          "custom": false
+        },
+        {
+          "key": "medium_pct",
+          "label": "Medium: slowdown",
+          "help": "This much longer than usual is medium too, once it loses the time below.",
+          "unit": "%",
+          "default": 50,
+          "low": 20,
+          "high": 200,
+          "step": 5,
+          "min": 0,
+          "max": 100000,
+          "min_open": true,
+          "integer": false,
+          "value": 50,
+          "custom": false
+        },
+        {
+          "key": "medium_pct_s",
+          "label": "Medium: time lost with that slowdown",
+          "help": "With less than this lost, the slowdown alone leaves it low.",
+          "unit": "s",
+          "default": 20,
+          "low": 5,
+          "high": 300,
+          "step": 5,
+          "min": 0,
+          "max": 86400,
+          "min_open": true,
+          "integer": false,
+          "value": 20,
+          "custom": false
         }
       ],
-      "yaml": "thresholds:\n  REG001: { pct: 15, min_s: 20, history_runs: 10 }",
+      "yaml": "thresholds:\n  REG001: { pct: 15, min_s: 20, history_runs: 10, high_s: 300, high_pct: 100, high_pct_s: 60, medium_s: 120, medium_pct: 50, medium_pct_s: 20 }",
       "disable_yaml": "disable: [REG001]"
     },
     {
       "id": "CST001",
       "category": "ops",
-      "title": "Cost budget",
-      "summary": "Says what a run cost on hosted runners, and warns when it passes a budget you set.",
+      "title": "Cost",
+      "summary": "Says what a run cost on the machines of GitHub, and warns when it is over a budget you set.",
       "describes": true,
       "needs": [
         "jobs"
@@ -762,7 +858,7 @@
         {
           "key": "min_saving_s",
           "label": "Smallest saving worth reporting",
-          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "help": "What would win back less than this is left out. 0 keeps everything.",
           "unit": "s",
           "default": 0,
           "low": 0,
@@ -800,8 +896,8 @@
       "id": "FAIL001",
       "category": "failures",
       "title": "Test failure",
-      "summary": "Reports failed tests found in the job logs.",
-      "fixed": "Every failed test counts, except one in quarantine. One that passed on a re-run is a flaky failure.",
+      "summary": "Reports failed tests found in the logs of the jobs.",
+      "fixed": "Every failed test counts, except one in quarantine. One that passed when the same commit ran again is a flaky failure.",
       "needs": [],
       "state": "active",
       "enabled": true,
@@ -809,7 +905,7 @@
         {
           "key": "min_saving_s",
           "label": "Smallest saving worth reporting",
-          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "help": "What would win back less than this is left out. 0 keeps everything.",
           "unit": "s",
           "default": 0,
           "low": 0,
@@ -831,8 +927,8 @@
       "id": "FAIL002",
       "category": "failures",
       "title": "Lint failure",
-      "summary": "Reports lint errors found in the job logs.",
-      "fixed": "Every lint error it finds counts.",
+      "summary": "Reports what a check of the code (a linter) found, read from the logs of the jobs.",
+      "fixed": "Everything such a check finds counts.",
       "needs": [],
       "state": "active",
       "enabled": true,
@@ -840,7 +936,7 @@
         {
           "key": "min_saving_s",
           "label": "Smallest saving worth reporting",
-          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "help": "What would win back less than this is left out. 0 keeps everything.",
           "unit": "s",
           "default": 0,
           "low": 0,
@@ -862,8 +958,8 @@
       "id": "FAIL003",
       "category": "failures",
       "title": "Build failure",
-      "summary": "Reports compile and build errors found in the job logs.",
-      "fixed": "Every build error it finds counts.",
+      "summary": "Reports code that could not be built, read from the logs of the jobs.",
+      "fixed": "Every build error counts.",
       "needs": [],
       "state": "active",
       "enabled": true,
@@ -871,7 +967,7 @@
         {
           "key": "min_saving_s",
           "label": "Smallest saving worth reporting",
-          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "help": "What would win back less than this is left out. 0 keeps everything.",
           "unit": "s",
           "default": 0,
           "low": 0,
@@ -892,8 +988,8 @@
     {
       "id": "FAIL004",
       "category": "failures",
-      "title": "Infrastructure failure",
-      "summary": "Reports runner shutdowns, lost communication, full disks and out-of-memory kills.",
+      "title": "Machine failure",
+      "summary": "Reports machines that stopped or lost their connection, full disks and processes stopped for lack of memory.",
       "fixed": "Every failure of this kind counts.",
       "needs": [],
       "state": "disabled",
@@ -902,7 +998,7 @@
         {
           "key": "min_saving_s",
           "label": "Smallest saving worth reporting",
-          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "help": "What would win back less than this is left out. 0 keeps everything.",
           "unit": "s",
           "default": 0,
           "low": 0,
@@ -923,8 +1019,8 @@
     {
       "id": "FAIL005",
       "category": "failures",
-      "title": "Dependency or network failure",
-      "summary": "Reports failed downloads, registry errors and rate limits.",
+      "title": "Download or network failure",
+      "summary": "Reports downloads that failed, package servers that answered with an error and requests they refused as too many.",
       "fixed": "Every failure of this kind counts.",
       "needs": [],
       "state": "active",
@@ -933,7 +1029,7 @@
         {
           "key": "min_saving_s",
           "label": "Smallest saving worth reporting",
-          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "help": "What would win back less than this is left out. 0 keeps everything.",
           "unit": "s",
           "default": 0,
           "low": 0,
@@ -955,7 +1051,7 @@
       "id": "FAIL006",
       "category": "failures",
       "title": "Permission or secret failure",
-      "summary": "Reports denied access, bad credentials and missing secrets.",
+      "summary": "Reports denied access, wrong credentials and missing secrets.",
       "fixed": "Every failure of this kind counts.",
       "needs": [],
       "state": "active",
@@ -964,7 +1060,7 @@
         {
           "key": "min_saving_s",
           "label": "Smallest saving worth reporting",
-          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "help": "What would win back less than this is left out. 0 keeps everything.",
           "unit": "s",
           "default": 0,
           "low": 0,
@@ -986,8 +1082,8 @@
       "id": "FAIL007",
       "category": "failures",
       "title": "Flaky failure",
-      "summary": "Reports failures that passed on a re-run of the same commit.",
-      "fixed": "Every failure that passed on a re-run counts, except of a test in quarantine.",
+      "summary": "Reports failures that passed when the same commit ran again.",
+      "fixed": "Every failure that passed when the same commit ran again counts, except of a test in quarantine.",
       "needs": [],
       "state": "active",
       "enabled": true,
@@ -995,7 +1091,7 @@
         {
           "key": "min_saving_s",
           "label": "Smallest saving worth reporting",
-          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "help": "What would win back less than this is left out. 0 keeps everything.",
           "unit": "s",
           "default": 0,
           "low": 0,
@@ -1016,9 +1112,9 @@
     {
       "id": "OPS001",
       "category": "ops",
-      "title": "Webhook delivery",
-      "summary": "Flags webhook deliveries that failed or never arrived, which leaves runs missing from the dashboard.",
-      "fixed": "Every delivery that failed counts, and so does an event that started no run within 10 minutes.",
+      "title": "Event delivery",
+      "summary": "Finds events that GitHub could not deliver or that started no run, so runs may be missing on these pages.",
+      "fixed": "Every event that could not be delivered counts, and so does one that started no run within 10 minutes.",
       "needs": [],
       "state": "active",
       "enabled": true,
@@ -1026,7 +1122,7 @@
         {
           "key": "min_saving_s",
           "label": "Smallest saving worth reporting",
-          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "help": "What would win back less than this is left out. 0 keeps everything.",
           "unit": "s",
           "default": 0,
           "low": 0,
@@ -1047,9 +1143,9 @@
     {
       "id": "OPS002",
       "category": "ops",
-      "title": "Runner availability",
-      "summary": "Flags runs queued for too long or a runner that went offline.",
-      "fixed": "Its limit is 10 minutes of waiting for a runner.",
+      "title": "Machines available",
+      "summary": "Finds jobs that no machine took for a long time.",
+      "fixed": "Its limit is fixed: 10 minutes of waiting for a machine.",
       "needs": [],
       "state": "active",
       "enabled": true,
@@ -1057,7 +1153,7 @@
         {
           "key": "min_saving_s",
           "label": "Smallest saving worth reporting",
-          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "help": "What would win back less than this is left out. 0 keeps everything.",
           "unit": "s",
           "default": 0,
           "low": 0,
@@ -1078,8 +1174,8 @@
     {
       "id": "VTC001",
       "category": "duration",
-      "title": "vtc hint",
-      "summary": "Reports the bottlenecks vtc found in its own run, read from the run records of the sampler artifact.",
+      "title": "Hint of vtc",
+      "summary": "Shows what vtc found while it ran the tests, read from the files the run uploaded.",
       "needs": [],
       "state": "active",
       "enabled": true,
@@ -1087,7 +1183,7 @@
         {
           "key": "min_saving_s",
           "label": "Smallest saving worth reporting",
-          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "help": "What would win back less than this is left out. 0 keeps everything.",
           "unit": "s",
           "default": 0,
           "low": 0,

@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/zipfetch"
 )
@@ -83,7 +84,7 @@ func (a *logArchives) makeRoom() {
 
 func (d *DiagSource) gatheredLog(ctx context.Context, repo string, jobID int64) (model.JobLog, bool) {
 	want, ok := model.LogsWantedBy(ctx)
-	if !ok || want.Run.Repo != repo || want.Run.Status != model.StatusCompleted || want.Run.Attempt < 1 || !slices.Contains(want.Jobs, jobID) || !d.severalMissing(ctx, want) {
+	if !ok || ahead.Is(ctx) || want.Run.Repo != repo || want.Run.Status != model.StatusCompleted || want.Run.Attempt < 1 || !slices.Contains(want.Jobs, jobID) || !d.severalMissing(ctx, want) {
 		return model.JobLog{}, false
 	}
 	for {

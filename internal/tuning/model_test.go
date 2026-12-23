@@ -125,7 +125,7 @@ func near(t *testing.T, what string, got, want, within float64) {
 	}
 }
 
-func TestReplayingTheMeasuredGraphGivesTheMeasuredWallTime(t *testing.T) {
+func TestReplayingTheMeasuredGraphGivesTheMeasuredDuration(t *testing.T) {
 	t.Parallel()
 	m := fitted(t)
 	if m.Check.Runs != 9 || m.Check.Considered != 9 {

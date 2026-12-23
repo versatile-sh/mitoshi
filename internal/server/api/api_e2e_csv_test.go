@@ -49,7 +49,7 @@ func TestTheSampleCSVFilesAreTheSampleLists(t *testing.T) {
 			writeCSV(w, "", e2eSpecCSV, sampleOf[model.E2ESpecs](t, root, "e2e/specs.json").Specs)
 		},
 		"e2e/tests.csv": func(w http.ResponseWriter) {
-			writeCSV(w, "", e2eTestCSV, sampleOf[model.E2ETests](t, root, "e2e/tests-failing.json").Tests)
+			writeCSV(w, "", e2eTestCSV, sampleOf[model.E2ETests](t, root, "e2e/tests.json").Tests)
 		},
 		"e2e/errors.csv":       func(w http.ResponseWriter) { writeCSV(w, "", e2eErrorCSV, top) },
 		"e2e/errors/tests.csv": func(w http.ResponseWriter) { writeCSV(w, "", e2eErrorTestCSV(hit.Error.Repo, hit.Error.ID), hit.Tests) },

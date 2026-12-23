@@ -45,8 +45,8 @@ const vtcNote = (v: VtcSummary): string =>
 type Column = { by: TestColumn; label: string; tip?: string }
 
 const columns: readonly Column[] = [
-  { by: 'p50', label: 'Median', tip: 'The middle time of its runs.' },
-  { by: 'p95', label: 'p95', tip: 'Nineteen of twenty runs were faster.' },
+  { by: 'p50', label: 'Usual', tip: 'Half of its runs took this long or less.' },
+  { by: 'p95', label: 'Slowest 5%', tip: '5 of 100 runs took this long or longer.' },
   { by: 'runs', label: 'Runs' },
   { by: 'failed', label: 'Failed', tip: 'Runs in which it failed or stopped with an error.' },
   {
@@ -147,7 +147,7 @@ export const TestsPanel = () => {
       info="The slowest tests, the ones that fail most and the flakiest ones, from the test reports of the runs. Skipped cases are left out."
       meta={data && tests.length > 0 ? coverageNote(data.coverage) + vtcNote(data.vtc) : undefined}
       data={tests}
-      seeAll={{ to: href({ name: 'e2e', repo, tab: 'tests' }), label: 'All test results' }}
+      seeAll={{ to: href({ name: 'e2e', only: repo, tab: 'tests' }), label: 'All test results' }}
     >
       {isError && data === undefined ? (
         <ErrorState error={error} onRetry={refetch} />

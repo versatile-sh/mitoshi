@@ -1,0 +1,7 @@
+{
+ "branch": "chore/coverage-drop",
+ "commits": [
+  {"sha":"3b9c7e1a5d8f20466c4b8e2a9d7f1c30e5a8b642","subject":"Drop the unused coverage upload","head":true,"runs":[{"provider":"github","repo":"versatile-sh/vtc","id":50316664329,"attempt":1,"number":1099,"workflow":"ci","branch":"chore/coverage-drop","sha":"3b9c7e1a5d8f20466c4b8e2a9d7f1c30e5a8b642","event":"pull_request","ref_class":"pr","title":"Drop the unused coverage upload","actor":"lee","url":"https://github.com/versatile-sh/vtc/actions/runs/50316664329","status":"completed","conclusion":"success","created_at":"2026-12-14T14:51:40Z","duration_s":1239,"queue_s":6,"max_queue_s":37,"jobs_done":28,"jobs_total":28,"findings":10,"top_severity":"high","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":2.756},{"provider":"github","repo":"versatile-sh/vtc","id":50316664278,"attempt":1,"number":1276,"workflow":"lint","branch":"chore/coverage-drop","sha":"3b9c7e1a5d8f20466c4b8e2a9d7f1c30e5a8b642","event":"pull_request","ref_class":"pr","title":"Drop the unused coverage upload","actor":"lee","url":"https://github.com/versatile-sh/vtc/actions/runs/50316664278","status":"completed","conclusion":"success","created_at":"2026-12-14T14:51:37Z","duration_s":134,"queue_s":8,"max_queue_s":10,"jobs_done":3,"jobs_total":3,"findings":3,"top_severity":"low","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":0.036}]}
+ ],
+ "more": false
+}

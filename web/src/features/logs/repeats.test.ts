@@ -28,12 +28,15 @@ describe('shapeOf', () => {
     expect(shapeOf(text)).toBe(want)
   })
 
-  it('stays quick on a line made to be slow', () => {
-    const started = performance.now()
-    shapeOf('a'.repeat(500_000))
-    shapeOf('1.'.repeat(250_000))
-    shapeOf('0'.repeat(500_000))
-    expect(performance.now() - started).toBeLessThan(200)
+  it('stays quick on a line made to be slow, whatever else the machine does meanwhile', () => {
+    const tries = Array.from({ length: 5 }, () => {
+      const started = performance.now()
+      shapeOf('a'.repeat(500_000))
+      shapeOf('1.'.repeat(250_000))
+      shapeOf('0'.repeat(500_000))
+      return performance.now() - started
+    })
+    expect(Math.min(...tries)).toBeLessThan(200)
   })
 })
 

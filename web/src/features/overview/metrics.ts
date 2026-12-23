@@ -1,9 +1,10 @@
 import { matchesRepo, matchesRun, type Variables } from '../../app/variables'
 import type { HistogramBin } from '../../lib/chart'
 import { percentile } from '../../lib/stats'
+import { hasResult } from '../../model/conclusion'
 import type { RunSummary } from '../../model/types'
 import { compareVerdict, previousSpan, type Span } from '../trends/compare'
-import { isFinished, summarize, type Summary } from '../trends/derive'
+import { summarize, type Summary } from '../trends/derive'
 
 /** Compares only when every selected repository has history spanning both windows. */
 export const fleetBaseline = (
@@ -47,7 +48,7 @@ const spansFrom = (low: number, reach: number, most: number) => {
 /** Finished runs counted in half-open spans of one round width, more of them the more runs there are. The spans start at zero unless the fastest run is far from it, and one open span at the end holds the slowest runs, so one stuck run does not flatten the rest. */
 export const durationBins = (runs: readonly RunSummary[]): HistogramBin[] => {
   const took = runs
-    .filter((r) => isFinished(r) && Number.isFinite(r.duration_s) && r.duration_s >= 0)
+    .filter((r) => hasResult(r) && Number.isFinite(r.duration_s) && r.duration_s >= 0)
     .map((r) => r.duration_s)
     .toSorted((a, b) => a - b)
   const least = took[0]

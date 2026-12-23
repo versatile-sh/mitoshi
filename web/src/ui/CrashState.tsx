@@ -29,7 +29,7 @@ export const CrashState = ({ error, onRetry, scope = 'route' }: CrashStateProps)
       </p>
       <div className="crash-actions">
         {!stale && onRetry ? (
-          <Button variant="primary" onClick={onRetry} icon="clock">
+          <Button variant="primary" onClick={onRetry}>
             Try again
           </Button>
         ) : null}

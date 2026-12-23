@@ -17,6 +17,7 @@ export type FileSectionProps = {
   highlighter: Highlighter | null
   prUrl: string
   lazy: boolean
+  address?: string | undefined
 }
 
 const Counts = ({ file }: { file: PrFile }) => (
@@ -36,7 +37,12 @@ const Rest = ({ patch }: { patch: string }) => {
   return <div className="diff-rest" style={size} />
 }
 
-const Body = ({ file, highlighter, prUrl, lazy }: Omit<FileSectionProps, 'open' | 'onToggle'>) => {
+const Body = ({
+  file,
+  highlighter,
+  prUrl,
+  lazy,
+}: Omit<FileSectionProps, 'open' | 'onToggle' | 'address'>) => {
   const lang = highlighter?.languageOf(file.filename) ?? null
   const none = noDiff(file)
   const onProvider = safeHref(filesUrl(prUrl))
@@ -76,8 +82,9 @@ const Body = ({ file, highlighter, prUrl, lazy }: Omit<FileSectionProps, 'open' 
   )
 }
 
-/** One changed file: a disclosure header with its status and counts, and its diff while open. */
-export const FileSection = memo(({ file, open, onToggle, highlighter, prUrl, lazy }: FileSectionProps) => {
+/** One changed file: a disclosure header with its status and counts, and its diff while open; `address` is the one of the file, for the right button. */
+export const FileSection = memo((props: FileSectionProps) => {
+  const { file, open, onToggle, highlighter, prUrl, lazy, address } = props
   const section = useRef<HTMLElement>(null)
   const near = useNearView(section, !lazy)
   const { name, from } = fileTitle(file)
@@ -91,7 +98,7 @@ export const FileSection = memo(({ file, open, onToggle, highlighter, prUrl, laz
       className={['file', open && 'is-open', near && 'is-near'].filter(Boolean).join(' ')}
       aria-label={file.filename}
     >
-      <h3 className="file-head">
+      <h3 className="file-head" data-context={address}>
         <button
           type="button"
           className="file-toggle"

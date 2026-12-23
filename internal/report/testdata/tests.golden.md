@@ -2,18 +2,18 @@
 
 | Tool | Run | Tests | Passed | Failed | Flaky | Skipped | Not run | Time |
 | --- | --- | --: | --: | --: | --: | --: | --: | --: |
-| Playwright | [this run](https://github.com/o/r/actions/runs/71) | 6 | 1 | 3 | 2 | 0 | 0 | 1m05s |
-|  | [main, run 12](https://github.com/o/r/actions/runs/70) | 6 | 3 | 2 | 1 | 0 | 0 | 1m05s |
+| Playwright | [this run](https://github.com/o/r/actions/runs/71) | 6 | 1 | 3 | 2 | 0 | 0 | 1m 05s |
+|  | [main, run 12](https://github.com/o/r/actions/runs/70) | 6 | 3 | 2 | 1 | 0 | 0 | 1m 05s |
 
 **New failures (1)**
 
 - `tasks.spec.ts › Tasks › adds a task` in `chromium`  
-  `Error: expect(locator).toBeVisible() failed`
+  `Error: expect(locator).toBeVisible() failed · Locator: getByText('Buy milk')`
 
 **Failures with nothing to compare with (1)**
 
 - `tags.spec.ts › Tags › adds a tag` in `chromium` (added)  
-  `Error: expect(locator).toBeVisible() failed`
+  `Error: expect(locator).toBeVisible() failed · Locator: getByText('Buy milk')`
 
 <details><summary>Known failures (1)</summary>
 

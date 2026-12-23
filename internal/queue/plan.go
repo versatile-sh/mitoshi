@@ -89,7 +89,7 @@ func Capacity(entries []Entry, inv Inventory, cut bool) []model.QueueCapacity {
 		if own := c.Kind == KindSelf || c.Kind == KindARC; own && inv.Read && online[label].online > 0 {
 			n := online[label].online
 			c.Now, c.NowSource = &n, model.CapacityOnline
-		} else if n := held(list); !own && n > 0 {
+		} else if n := held(list); !own && n > 0 && c.MeasuredS >= heldWait {
 			c.Now, c.NowSource = &n, model.CapacitySeen
 		}
 		if c.Now != nil {

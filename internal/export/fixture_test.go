@@ -43,7 +43,7 @@ func fixtureView(id int64, attempt int, c model.Conclusion) model.RunView {
 			{Job: lint, QueueS: 4, DurationS: 36, BilledMin: 1},
 		},
 		Analysis: model.Analysis{Findings: []model.Finding{
-			{ID: "PAR001:ab", Detector: "PAR001", Severity: model.SeverityHigh, Title: "Shards are unbalanced", Target: "build"},
+			{ID: "PAR001:ab", Detector: "PAR001", Severity: model.SeverityHigh, Title: "One of 4 jobs runs 2.1 times as long as the others", Happened: "It ran 6m 18s, the others 3m 00s on average.", Target: "build"},
 		}},
 		At: t0.Add(3 * time.Minute),
 	}

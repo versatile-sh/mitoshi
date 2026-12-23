@@ -3,6 +3,7 @@ package model
 import (
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -80,4 +81,43 @@ func JobKey(j Job) string {
 		name = name[:i]
 	}
 	return strings.TrimSpace(name)
+}
+
+// PartOf reads the group and the number of a job that is one of several from the values in brackets after its name: "test (2)", "test (2, 4)", "test (linux, 4, 2)" and "test (2/4)" are all number 2.
+// A name that does not end in a number has no group. Whether a group is one job split into parts, its numbers tell: they count up.
+func PartOf(name string) (group string, number int) {
+	open := strings.Index(name, " (")
+	if open < 0 || !strings.HasSuffix(name, ")") {
+		return "", 0
+	}
+	values := strings.Split(name[open+2:len(name)-1], ",")
+	for i := range values {
+		values[i] = strings.TrimSpace(values[i])
+	}
+	last := len(values) - 1
+	number, ok := partNumber(values[last])
+	if !ok {
+		return "", 0
+	}
+	group = name[:open]
+	if last == 0 {
+		return group, number
+	}
+	beside, err := strconv.Atoi(values[last-1])
+	if err == nil {
+		number = min(number, beside)
+	}
+	if last > 1 || err != nil {
+		group += " (" + values[0] + ")"
+	}
+	return group, number
+}
+
+func partNumber(value string) (int, bool) {
+	number, total, ofTotal := strings.Cut(value, "/")
+	n, err := strconv.Atoi(strings.TrimSpace(number))
+	if err == nil && ofTotal {
+		_, err = strconv.Atoi(strings.TrimSpace(total))
+	}
+	return n, err == nil
 }

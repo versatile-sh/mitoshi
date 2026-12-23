@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/versatile-sh/mitoshi/internal/cli"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
@@ -161,39 +160,15 @@ func appReadCheck(cfg srvconfig.Config) GitHubReadFunc {
 	}
 }
 
-// MainAccess runs `mitoshi access explain`: it prints allow or deny and the rule that decided.
-func MainAccess(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	fs := cli.New("access explain", "", "Says if a person can read a repository on a team server, and which rule decides it.")
-	path := fs.String("config", "", "configuration `file` of the team server")
-	user := fs.String("user", "", "GitHub `login` of the person")
-	repo := fs.String("repo", "", "the repository, as `owner/name`")
-	words, code, ok := fs.Read(args, stdout, stderr)
-	switch {
-	case !ok:
-		return code
-	case len(words) != 1 || words[0] != "explain":
-		return fs.Misuse(stderr, "it is mitoshi access explain, with --config, --user and --repo.")
-	case *path == "" || *user == "" || *repo == "":
-		return fs.Misuse(stderr, "it needs --config, --user and --repo.")
-	}
-	cfg, err := srvconfig.LoadConfig(*path)
-	if err != nil && firstRun(*path) {
-		say(stderr, "mitoshi:", err)
-		say(stderr, "mitoshi: this config has no GitHub App or OAuth client yet; run `mitoshi server --config "+*path+" --setup` first")
-		return 2
-	}
-	if err != nil {
-		say(stderr, "mitoshi:", err)
-		return 2
-	}
+func explain(ctx context.Context, cfg srvconfig.Config, login, repo string, stdout, stderr io.Writer) int {
 	ctx, cancel := context.WithTimeout(ctx, explainTimeout)
 	defer cancel()
-	ex, err := ExplainAccess(ctx, cfg, *user, *repo, appReadCheck(cfg))
+	ex, err := ExplainAccess(ctx, cfg, login, repo, appReadCheck(cfg))
 	if err != nil {
 		say(stderr, "mitoshi:", err)
 		return 2
 	}
-	say(stdout, fmt.Sprintf("user %s, repo %s", *user, *repo))
+	say(stdout, fmt.Sprintf("user %s, repo %s", login, repo))
 	for _, s := range ex.Steps {
 		say(stdout, " ", s)
 	}

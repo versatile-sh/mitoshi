@@ -37,8 +37,8 @@ func samplePayload(kind string) notify.Payload {
 	switch kind {
 	case notify.EventFailure, notify.EventFinding, notify.EventRegression:
 		p.Findings = []notify.FindingInfo{
-			{ID: "PAR001:3f2a9c11", Detector: "PAR001", Severity: model.SeverityHigh, Title: "Shard 3 of 4 takes 2.1 times the median", Target: "test (3)"},
-			{ID: "CAC001:77b0e2d4", Detector: "CAC001", Severity: model.SeverityMedium, Title: "Dependencies are installed without a cache", Target: "build / Install"},
+			{ID: "PAR001:3f2a9c11", Detector: "PAR001", Severity: model.SeverityHigh, Title: "One of 4 jobs runs 2.1 times as long as the others", Happened: "It ran 6m 18s, the others 3m 00s on average, and the run waits for the slowest one (shards of one matrix).", Place: "test (3)", Target: "test (3)"},
+			{ID: "CAC001:77b0e2d4", Detector: "CAC001", Severity: model.SeverityMedium, Title: "A cache step takes 37s", Happened: "A cache that is never found, or is too big, costs more than it saves.", Place: "build › Install", Target: "build / Install"},
 		}
 	case notify.EventBrokenTest:
 		p.BrokenTests = &notify.BrokenTests{Total: 1, Tests: []notify.TestInfo{{

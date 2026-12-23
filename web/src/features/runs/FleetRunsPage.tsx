@@ -1,9 +1,10 @@
-import { useMemo, type ReactNode } from 'react'
-import { clearVariables, matchesRepo, useVariables } from '../../app/variables'
-import { plural } from '../../lib/format'
+import type { ReactNode } from 'react'
+import { useOnlyRepo } from '../../app/pageFilters'
+import { inTimeRange, useTimeRange } from '../../app/range'
+import { activeCount, clearVariables, useVariables } from '../../app/variables'
+import { count, plural } from '../../lib/format'
 import { useMedia } from '../../lib/media'
 import { useNow } from '../../lib/now'
-import type { RunSummary } from '../../model/types'
 import {
   Button,
   Cell,
@@ -16,36 +17,71 @@ import {
   Toolbar,
   useFirstLoad,
 } from '../../ui'
-import { useFleetRuns } from '../fleet/api'
+import { useRepoList, useRunsPage } from '../fleet/api'
 import { pausedLine } from '../fleet/budget'
+import { useIdleRepos } from '../fleet/firstRead'
 import { NARROW_BAR } from '../fleet/room'
+import type { RunsPage } from '../fleet/runsPage'
 import { useHalt } from '../fleet/useHalt'
-import { GuidedEmpty, NoFollowedRepos, routeAction } from '../onboarding/empty'
-import { activeFirst, matchesSearch, matchesStatus, statusOptions } from './filter'
+import { GuidedEmpty, NeverRan, NoFollowedRepos, routeAction, type EmptyAction } from '../onboarding/empty'
+import { statusOptions } from './filter'
 import { RunsOutOfRange } from './RunsOutOfRange'
 import { RunsTable } from './RunsTable'
 import { useRunsFilter } from './useRunsFilter'
 import './runs.css'
 
+const repositories = (n: number): string => plural(n, 'repository', 'repositories')
+
+/** What the end of the list says of the runs that are not in it: past the most a list holds, and of the repositories that ran more than the server keeps. Empty when every run is there. */
+export const leftOut = ({ runs, total, cut, kept }: RunsPage): string[] => [
+  ...(total > runs.length
+    ? [
+        `The first ${count(runs.length)} of ${count(total)} runs are shown. Search or filter to reach the rest.`,
+      ]
+    : []),
+  ...(cut > 0
+    ? [
+        `${repositories(cut)} ran more in this range than the newest ${kept} runs that are kept at hand, so older runs are missing here.`,
+      ]
+    : []),
+]
+
 type RowsProps = {
   waiting: boolean
-  runs: readonly RunSummary[]
-  inRange: number
-  all: RunSummary[]
-  unreachable: readonly string[]
+  page: RunsPage | undefined
+  missing: number
+  beyond: number
+  filtered: boolean
   failure: unknown
+  onMore: () => void
   onRetry: () => void
   onClear: () => void
 }
 
-/** The runs of all repositories in one drawing: a skeleton until the last of them has answered, then the list, or why it is empty. */
-export const Rows = ({ waiting, runs, inRange, all, unreachable, failure, onRetry, onClear }: RowsProps) => {
+/** The runs of all repositories in one drawing: a skeleton until they are there, then the list, or why it is empty. */
+export const Rows = ({
+  waiting,
+  page,
+  missing,
+  beyond,
+  filtered,
+  failure,
+  onMore,
+  onRetry,
+  onClear,
+}: RowsProps) => {
   const now = useNow(null)
+  const time = useTimeRange()
+  const idle = useIdleRepos()
+  const only = useOnlyRepo() ?? undefined
+  const clear: EmptyAction = { kind: 'button', label: 'Clear the filters', onClick: onClear }
   if (waiting) return <Skeleton lines={8} />
-  if (failure !== null) return <ErrorState error={failure} onRetry={onRetry} />
+  if (failure !== null || !page) return <ErrorState error={failure} repo={only} onRetry={onRetry} />
+  const { runs, newest, in_range: inRange } = page
+  const ends = beyond > 0 ? [] : leftOut(page)
   return (
     <>
-      {unreachable.length > 0 ? (
+      {missing > 0 ? (
         <Note
           icon="alert"
           tone="danger"
@@ -55,18 +91,23 @@ export const Rows = ({ waiting, runs, inRange, all, unreachable, failure, onRetr
             </Button>
           }
         >
-          The runs of {unreachable.join(', ')} could not be loaded.
+          The runs of {repositories(missing)} could not be read just now.
         </Note>
       ) : null}
       {runs.length > 0 ? (
-        <RunsTable runs={runs} showRepo />
-      ) : all.length > 0 && inRange === 0 ? (
-        <RunsOutOfRange runs={all} now={now} />
-      ) : all.length > 0 ? (
+        <>
+          <RunsTable runs={runs} showRepo beyond={beyond} onMore={onMore} />
+          {ends.length > 0 ? <p className="runs-end muted">{ends.join(' ')}</p> : null}
+        </>
+      ) : idle ? (
+        <NeverRan repos={idle} clear={filtered ? clear : null} />
+      ) : newest !== null && inRange === 0 && !inTimeRange(newest, time, now) ? (
+        <RunsOutOfRange runs={[{ created_at: newest }]} now={now} />
+      ) : newest !== null ? (
         <GuidedEmpty
           title="No run matches the filters"
           why="No run in the selected time range fits this search, status and filters."
-          action={{ kind: 'button', label: 'Clear the filters', onClick: onClear }}
+          action={clear}
         />
       ) : (
         <GuidedEmpty
@@ -81,19 +122,18 @@ export const Rows = ({ waiting, runs, inRange, all, unreachable, failure, onRetr
 
 /** Recent workflow runs of every followed repository in one list, running first, then newest first. */
 export const FleetRunsPage = () => {
-  const { data, repos, runs: inRange, all, unreachable, isLoading, isError, error, refetch } = useFleetRuns()
-  const waiting = useFirstLoad(isLoading, data !== undefined)
   const { halt } = useHalt()
   const { status, search, setStatus, setSearch, clear } = useRunsFilter(null)
-  const vars = useVariables()
+  const followed = useRepoList().length
+  const filtered = activeCount(useVariables()) > 0
+  const { page, asked, covered, missing, beyond, more, isLoading, isStale, isSwapping, failure, retry } =
+    useRunsPage(status, search)
+  const waiting = useFirstLoad(isLoading, page !== undefined)
   const narrow = useMedia(NARROW_BAR)
-  const asked = useMemo(() => repos.filter((r) => matchesRepo(r, vars)), [repos, vars])
-  const found = useMemo(() => activeFirst(inRange.filter((r) => matchesSearch(r, search))), [inRange, search])
-  const runs = useMemo(() => found.filter((r) => matchesStatus(r, status)), [found, status])
 
   const body = (): ReactNode => {
-    if (repos.length === 0) return <NoFollowedRepos />
-    if (asked.length === 0)
+    if (followed === 0) return <NoFollowedRepos />
+    if (asked === 0)
       return (
         <GuidedEmpty
           title="No repository matches the filters"
@@ -110,12 +150,13 @@ export const FleetRunsPage = () => {
         ) : null}
         <Rows
           waiting={waiting}
-          runs={runs}
-          inRange={inRange.length}
-          all={all}
-          unreachable={unreachable}
-          failure={isError && data === undefined ? error : null}
-          onRetry={() => void refetch()}
+          page={page}
+          missing={missing}
+          beyond={beyond}
+          filtered={filtered}
+          failure={failure}
+          onMore={more}
+          onRetry={retry}
           onClear={() => {
             clear()
             clearVariables()
@@ -132,15 +173,16 @@ export const FleetRunsPage = () => {
           id="fleet-runs"
           body="list"
           size="fill"
-          stale={isError && data !== undefined}
+          stale={isStale}
+          busy={isSwapping}
           title="Workflow runs"
-          info="Recent runs of every followed repository in the selected time range. A repository that fails to load is named above the list and does not hide the others."
-          data={runs}
+          info="Recent runs of every followed repository in the selected time range. The end of the list says which older runs are missing, if any are."
+          data={page?.runs ?? []}
           meta={
-            data
-              ? found.length < inRange.length
-                ? `${found.length} of ${plural(inRange.length, 'run')}`
-                : `${plural(inRange.length, 'run')} in ${plural(asked.length, 'repository', 'repositories')}`
+            page
+              ? page.found < page.in_range
+                ? `${count(page.found)} of ${plural(page.in_range, 'run')}`
+                : `${plural(page.in_range, 'run')} in ${repositories(covered)}`
               : undefined
           }
           metaReserve="000 runs in 00 repositories"
@@ -155,7 +197,7 @@ export const FleetRunsPage = () => {
               <Segmented
                 label="Status"
                 value={status}
-                options={statusOptions(data ? found : undefined, narrow)}
+                options={statusOptions(page, narrow)}
                 onChange={setStatus}
               />
             </Toolbar>

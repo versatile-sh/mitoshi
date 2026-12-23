@@ -61,7 +61,7 @@ describe('the series of the results over time', () => {
     ])
   })
 
-  it('give times in seconds with the way up to p95 as a band', () => {
+  it('give times in seconds with the way up to the slowest 5% as a band', () => {
     const { series, band } = timeSeries(frame([day(15, { p50_ms: 1500, p95_ms: 4000 }), day(16)]))
     expect(series[0]?.values.slice(1, 3)).toEqual([1.5, null])
     expect([band.low[1], band.high[1], band.high[2]]).toEqual([1.5, 4, null])

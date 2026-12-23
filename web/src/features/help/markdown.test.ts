@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { linkTarget, parseInline, parseMarkdown, slugify } from './markdown'
+import { linkTarget, parseInline, parseMarkdown, placeNamed, placesOf, slugify } from './markdown'
+
+const onGithub = (path: string) => ({
+  kind: 'external',
+  href: `https://github.com/versatile-sh/mitoshi/blob/main/${path}`,
+})
 
 describe('parseInline', () => {
   it('reads code, strong, emphasis and links', () => {
@@ -46,9 +51,19 @@ describe('linkTarget', () => {
     })
   })
 
-  it('keeps in-page anchors and drops links that leave the guides', () => {
+  it('keeps in-page anchors', () => {
     expect(linkTarget('#sample')).toEqual({ kind: 'anchor', id: 'sample' })
-    expect(linkTarget('../AUTHZ.md')).toEqual({ kind: 'none' })
+  })
+
+  it('opens a file outside the guides on GitHub, and a guide that is named from elsewhere here', () => {
+    expect(linkTarget('../AUTHZ.md#policy-file')).toEqual(onGithub('docs/AUTHZ.md#policy-file'))
+    expect(linkTarget('../../examples/extensions')).toEqual(onGithub('examples/extensions'))
+    expect(linkTarget('../guide/15-agents.md')).toEqual({ kind: 'guide', slug: '15-agents', anchor: null })
+  })
+
+  it('drops a path that leaves the project or is none', () => {
+    for (const href of ['../../../secret.md', '//example.org/x', '/etc/passwd', '..\\x.md', 'a b.md', ''])
+      expect(linkTarget(href), href).toEqual({ kind: 'none' })
   })
 })
 
@@ -127,6 +142,42 @@ describe('parseMarkdown', () => {
   it('numbers repeated heading ids like github does', () => {
     const ids = parseMarkdown('## Run\n\n## Run\n').map((b) => (b.t === 'heading' ? b.id : ''))
     expect(ids).toEqual(['run', 'run-1'])
+  })
+})
+
+describe('the places of a guide', () => {
+  const blocks = parseMarkdown(
+    [
+      '# The portal',
+      '',
+      '## The menu',
+      '',
+      '| Entry | Shows |',
+      '|---|---|',
+      '| **Home** | Tiles |',
+      '| **Runs**, CI | Live |',
+      '| **Runs**, CI | Again |',
+      '',
+      '## Queue time',
+    ].join('\n'),
+  )
+
+  it('are its headings and the rows of its tables', () => {
+    expect(placesOf(blocks)).toEqual([
+      'the-portal',
+      'the-menu',
+      'the-menu/home',
+      'the-menu/runs-ci',
+      'the-menu/runs-ci-1',
+      'queue-time',
+    ])
+  })
+
+  it('are found by the beginning of their name, but never by a part of a word', () => {
+    expect(placeNamed(blocks, 'the-menu/home')).toBe('the-menu/home')
+    expect(placeNamed(blocks, 'the-menu/runs')).toBe('the-menu/runs-ci')
+    expect(placeNamed(blocks, 'queue')).toBe('queue-time')
+    expect(placeNamed(blocks, 'que')).toBeNull()
   })
 })
 

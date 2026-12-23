@@ -20,6 +20,8 @@ const (
 	diagMaxAttempts    = 4
 	diagKnownHistory   = 10
 	diagCacheCap       = 2048
+	logSettles         = 2 * time.Minute
+	readAgainAfter     = 30 * time.Second
 )
 
 type diagSource interface {
@@ -30,6 +32,12 @@ type diagSource interface {
 type jobDiag struct {
 	failures    []model.Failure
 	annotations []model.Annotation
+	early       bool
+}
+
+type runDiag struct {
+	*model.Diagnosis
+	until time.Time
 }
 
 type diagKey struct {
@@ -39,7 +47,7 @@ type diagKey struct {
 
 type diagCache struct {
 	mu    sync.Mutex
-	runs  map[diagKey]*model.Diagnosis
+	runs  map[diagKey]runDiag
 	jobs  map[int64]jobDiag
 	known map[model.RunRef][]model.Failure
 	runQ  []diagKey
@@ -55,18 +63,18 @@ func evict[K comparable](q []K, limit int, drop func(K)) []K {
 	return q
 }
 
-func (c *diagCache) run(k diagKey) (*model.Diagnosis, bool) {
+func (c *diagCache) run(k diagKey, now time.Time) (*model.Diagnosis, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	d, ok := c.runs[k]
-	return d, ok
+	return d.Diagnosis, ok && (d.until.IsZero() || now.Before(d.until))
 }
 
-func (c *diagCache) putRun(k diagKey, d *model.Diagnosis) {
+func (c *diagCache) putRun(k diagKey, d runDiag) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.runs == nil {
-		c.runs = map[diagKey]*model.Diagnosis{}
+		c.runs = map[diagKey]runDiag{}
 	}
 	if _, ok := c.runs[k]; !ok {
 		c.runQ = append(c.runQ, k)
@@ -148,6 +156,14 @@ func (e *Engine) diagTimeout() time.Duration {
 	return defaultDiagTimeout
 }
 
+func within(ctx context.Context, d time.Duration) (own context.Context, late func() bool, done context.CancelFunc) {
+	if model.Patient(ctx) {
+		return ctx, func() bool { return false }, func() {}
+	}
+	own, done = context.WithTimeout(ctx, d)
+	return own, func() bool { return own.Err() != nil && ctx.Err() == nil }, done
+}
+
 func (e *Engine) diagnoseJob(ctx context.Context, src diagSource, repo string, job model.Job) (jobDiag, bool) {
 	if j, ok := e.diags.job(job.ID); ok {
 		return j, true
@@ -159,18 +175,21 @@ func (e *Engine) diagnoseJob(ctx context.Context, src diagSource, repo string, j
 	wg.Go(func() { anns, annErr = src.Annotations(ctx, repo, job.ID) })
 	jl, logErr := src.JobLog(ctx, repo, job.ID, true)
 	wg.Wait()
-	in := diag.Input{Job: job, Annotations: anns}
+	in, early := diag.Input{Job: job, Annotations: anns}, false
 	switch {
 	case annErr != nil:
 		return jobDiag{}, false
 	case logErr == nil:
 		in.Log = jl
 	case errors.Is(logErr, model.ErrLogNotReady), errors.Is(logErr, model.ErrLogGone):
+		early = job.CompletedAt != nil && e.now().Sub(*job.CompletedAt) < logSettles
 	default:
 		return jobDiag{}, false
 	}
-	out := jobDiag{failures: diag.Diagnose(in), annotations: anns}
-	e.diags.putJob(job.ID, out)
+	out := jobDiag{failures: diag.Diagnose(in), annotations: anns, early: early}
+	if !early {
+		e.diags.putJob(job.ID, out)
+	}
 	return out, true
 }
 
@@ -261,10 +280,11 @@ type failedJobs struct {
 	known  *model.Diagnosis
 	jobs   []jobDiag
 	unread int
+	late   bool
 	later  []model.Run
 }
 
-func (e *Engine) readFailed(ctx context.Context, run model.Run) failedJobs {
+func (e *Engine) readFailed(ctx context.Context, run model.Run, newest bool) failedJobs {
 	src, ok := e.Source.(diagSource)
 	if !ok {
 		return failedJobs{}
@@ -274,19 +294,22 @@ func (e *Engine) readFailed(ctx context.Context, run model.Run) failedJobs {
 		return failedJobs{}
 	}
 	got := failedJobs{key: diagKey{ref: run.RunRef, rev: revOf(jobs)}}
-	if d, ok := e.diags.run(got.key); ok {
+	if d, ok := e.diags.run(got.key, e.now()); ok {
 		got.known = d
 		return got
 	}
-	ctx, cancel := context.WithTimeout(ctx, e.diagTimeout())
-	defer cancel()
+	own, late, done := within(ctx, e.diagTimeout())
+	defer done()
 	var wg sync.WaitGroup
-	wg.Go(func() { got.later = e.laterAttempts(ctx, run) })
-	read := e.diagnoseJobs(ctx, src, run.Repo, jobs)
+	if !newest {
+		wg.Go(func() { got.later = e.laterAttempts(own, run) })
+	}
+	read := e.diagnoseJobs(own, src, run.Repo, jobs)
 	wg.Wait()
-	if ctx.Err() == nil {
+	if own.Err() == nil {
 		got.jobs, got.unread = read, len(jobs)-len(read)
 	}
+	got.late = late()
 	return got
 }
 
@@ -294,7 +317,8 @@ func (e *Engine) diagnosis(run model.Run, history []model.Run, got failedJobs) *
 	if got.known != nil || len(got.jobs) == 0 {
 		return got.known
 	}
-	res := &model.Diagnosis{Failures: []model.Failure{}, Annotations: []model.Annotation{}, Delivery: []model.DeliveryIssue{}, Partial: got.unread > 0}
+	early := slices.ContainsFunc(got.jobs, func(j jobDiag) bool { return j.early })
+	res := &model.Diagnosis{Failures: []model.Failure{}, Annotations: []model.Annotation{}, Delivery: []model.DeliveryIssue{}, Partial: got.unread > 0 || early}
 	var failures []model.Failure
 	for _, r := range got.jobs {
 		failures = append(failures, r.failures...)
@@ -306,6 +330,12 @@ func (e *Engine) diagnosis(run model.Run, history []model.Run, got failedJobs) *
 		res.Failures = diag.Order(run, diag.MarkFlaky(in))
 	}
 	e.diags.putKnown(run.RunRef, res.Failures)
-	e.diags.putRun(got.key, res)
+	switch {
+	case early:
+	case res.Partial:
+		e.diags.putRun(got.key, runDiag{res, e.now().Add(readAgainAfter)})
+	default:
+		e.diags.putRun(got.key, runDiag{Diagnosis: res})
+	}
 	return res
 }

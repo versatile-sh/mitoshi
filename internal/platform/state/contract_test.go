@@ -197,21 +197,122 @@ func TestLoginStatesAreTakenOnce(t *testing.T) {
 	})
 }
 
+func link(issuer, sub, login string) state.Link {
+	return state.Link{Issuer: issuer, Subject: sub, Login: login, Since: epoch}
+}
+
 func TestLinksArePairwiseUnique(t *testing.T) {
 	eachBackend(t, func(t *testing.T, s *state.Stores) {
 		ctx := context.Background()
 		sub, login := uid("sub"), uid("Login")
-		if err := s.Links.Bind(ctx, sub, login); err != nil {
+		if err := s.Links.Bind(ctx, link("company", sub, login)); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.Links.Bind(ctx, sub, strings.ToLower(login)); err != nil {
+		if err := s.Links.Bind(ctx, link("company", sub, strings.ToLower(login))); err != nil {
 			t.Fatalf("rebinding the same pair: %v", err)
 		}
-		if err := s.Links.Bind(ctx, sub, uid("other")); !errors.Is(err, state.ErrLinkConflict) {
+		if err := s.Links.Bind(ctx, link("company", sub, uid("other"))); !errors.Is(err, state.ErrSubjectLinked) || !errors.Is(err, state.ErrLinkConflict) {
 			t.Fatalf("subject to a second login: %v", err)
 		}
-		if err := s.Links.Bind(ctx, uid("sub"), login); !errors.Is(err, state.ErrLinkConflict) {
+		if err := s.Links.Bind(ctx, link("company", uid("sub"), login)); !errors.Is(err, state.ErrLoginTaken) || !errors.Is(err, state.ErrLinkConflict) {
 			t.Fatalf("login to a second subject: %v", err)
+		}
+	})
+}
+
+func TestTheSameSubjectAtTwoProvidersIsTwoPeople(t *testing.T) {
+	eachBackend(t, func(t *testing.T, s *state.Stores) {
+		ctx := context.Background()
+		sub, mine, theirs := uid("42"), uid("mine"), uid("theirs")
+		if err := s.Links.Bind(ctx, link("company", sub, mine)); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Links.Bind(ctx, link("partner", sub, theirs)); err != nil {
+			t.Fatalf("a person of another provider could not link: %v", err)
+		}
+		if err := s.Links.Bind(ctx, link("partner", uid("43"), mine)); !errors.Is(err, state.ErrLoginTaken) {
+			t.Fatalf("one GitHub account went to a person of each provider: %v", err)
+		}
+		if ok, err := s.Links.Release(ctx, link("partner", sub, theirs)); err != nil || !ok {
+			t.Fatalf("release = %v %v", ok, err)
+		}
+		if err := s.Links.Bind(ctx, link("company", sub, uid("else"))); !errors.Is(err, state.ErrSubjectLinked) {
+			t.Fatalf("the release at one provider took the link at the other: %v", err)
+		}
+	})
+}
+
+func TestAReleasedLinkIsFreeForBothSides(t *testing.T) {
+	eachBackend(t, func(t *testing.T, s *state.Stores) {
+		ctx := context.Background()
+		old, made, login, bystander := uid("sub"), uid("sub"), uid("Login"), uid("bystander")
+		for _, l := range []state.Link{link("company", old, login), link("company", bystander, bystander)} {
+			if err := s.Links.Bind(ctx, l); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for why, other := range map[string]state.Link{"of another provider": link("partner", old, login), "that changed since": link("company", old, bystander), "of somebody else": link("company", made, login)} {
+			if ok, err := s.Links.Release(ctx, other); err != nil || ok {
+				t.Fatalf("a link %s was released: %v %v", why, ok, err)
+			}
+		}
+		if ok, err := s.Links.Release(ctx, link("company", old, login)); err != nil || !ok {
+			t.Fatalf("release = %v %v", ok, err)
+		}
+		if ok, err := s.Links.Release(ctx, link("company", old, login)); err != nil || ok {
+			t.Fatalf("a link was released twice: %v %v", ok, err)
+		}
+		if err := s.Links.Bind(ctx, link("company", made, login)); err != nil {
+			t.Fatalf("the GitHub account is still taken: %v", err)
+		}
+		if err := s.Links.Bind(ctx, link("company", old, uid("other"))); err != nil {
+			t.Fatalf("the person is still linked: %v", err)
+		}
+		if err := s.Links.Bind(ctx, link("company", bystander, uid("other"))); !errors.Is(err, state.ErrSubjectLinked) {
+			t.Fatalf("the link of a bystander was released: %v", err)
+		}
+	})
+}
+
+func TestLinksAreFoundByIssuerAccountOrPartOfAName(t *testing.T) {
+	eachBackend(t, func(t *testing.T, s *state.Stores) {
+		ctx := context.Background()
+		mark := uid("find")
+		for i, l := range []state.Link{link("company", "a-"+mark, "vera-"+mark), link("partner", "B-"+mark, "tess-"+mark), link("company", uid("c"), uid("dora"))} {
+			l.Since = epoch.Add(time.Duration(i) * time.Hour)
+			if err := s.Links.Bind(ctx, l); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, c := range []struct {
+			q    state.LinkQuery
+			want string
+		}{
+			{state.LinkQuery{Text: mark}, "partner/tess company/vera"},
+			{state.LinkQuery{Text: mark, Limit: 1}, "partner/tess"},
+			{state.LinkQuery{Text: " VERA-" + strings.ToUpper(mark) + " "}, "company/vera"},
+			{state.LinkQuery{Text: "b-" + mark}, "partner/tess"},
+			{state.LinkQuery{Text: mark + "%"}, ""},
+			{state.LinkQuery{Text: mark, Issuer: "company"}, "company/vera"},
+			{state.LinkQuery{Text: mark, Issuer: "compan"}, ""},
+			{state.LinkQuery{Login: " Tess-" + mark}, "partner/tess"},
+			{state.LinkQuery{Login: mark}, ""},
+			{state.LinkQuery{Login: "tess-" + mark, Issuer: "company"}, ""},
+		} {
+			list, err := s.Links.Find(ctx, c.q)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, l := range list {
+				got = append(got, l.Issuer+"/"+strings.TrimSuffix(l.Login, "-"+mark))
+			}
+			if strings.Join(got, " ") != c.want {
+				t.Errorf("Find(%+v) = %q, want %q", c.q, got, c.want)
+			}
+		}
+		if list, err := s.Links.Find(ctx, state.LinkQuery{Text: mark, Limit: 1}); err != nil || !list[0].Since.Equal(epoch.Add(time.Hour)) || list[0].Subject != "B-"+mark {
+			t.Errorf("link = %+v %v", list, err)
 		}
 	})
 }
@@ -350,25 +451,25 @@ func TestForgetLinkAndCloseOwnersHonourDryRun(t *testing.T) {
 		ctx := context.Background()
 		sub, login, other := uid("sub"), uid("login"), uid("other")
 		ttl := time.Hour * 24 * 365 * 20
-		if err := s.Links.Bind(ctx, sub, login); err != nil {
+		if err := s.Links.Bind(ctx, link("company", sub, login)); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.Links.Bind(ctx, other, other+"-l"); err != nil {
+		if err := s.Links.Bind(ctx, link("company", other, other+"-l")); err != nil {
 			t.Fatal(err)
 		}
 		if n, err := s.Links.Forget(ctx, sub, login, true); err != nil || n < 1 {
 			t.Fatalf("dry forget = %d %v", n, err)
 		}
-		if err := s.Links.Bind(ctx, sub, "another"); !errors.Is(err, state.ErrLinkConflict) {
+		if err := s.Links.Bind(ctx, link("company", sub, "another")); !errors.Is(err, state.ErrLinkConflict) {
 			t.Fatalf("a dry run removed the link: %v", err)
 		}
 		if n, err := s.Links.Forget(ctx, sub, "", false); err != nil || n < 1 {
 			t.Fatalf("forget = %d %v", n, err)
 		}
-		if err := s.Links.Bind(ctx, sub, "another-"+login); err != nil {
+		if err := s.Links.Bind(ctx, link("company", sub, "another-"+login)); err != nil {
 			t.Fatalf("link survived: %v", err)
 		}
-		if err := s.Links.Bind(ctx, other, "x"); !errors.Is(err, state.ErrLinkConflict) {
+		if err := s.Links.Bind(ctx, link("company", other, "x")); !errors.Is(err, state.ErrLinkConflict) {
 			t.Fatalf("an unrelated link was forgotten: %v", err)
 		}
 

@@ -6,6 +6,7 @@ import {
   type UnknownAction,
 } from '@reduxjs/toolkit'
 import { api } from '../api/api'
+import { settleEarly } from '../api/early'
 import { writeStored } from './persist'
 import { STORAGE, setThemePreference, toggleSidebar, toggleTheme, uiSlice } from './uiSlice'
 import { syncWorkspace, type SyncRoot } from './workspaceSync'
@@ -35,7 +36,7 @@ listen({ matcher: isAnyOf(...savesPreferences), effect: syncWorkspace })
 export const createStore = () =>
   configureStore({
     reducer: { [api.reducerPath]: api.reducer, ui: uiSlice.reducer, workspace: workspaceSlice.reducer },
-    middleware: (m) => m().prepend(listener.middleware).concat(api.middleware),
+    middleware: (m) => m().prepend(listener.middleware).concat(settleEarly, api.middleware),
   })
 
 export type AppStore = ReturnType<typeof createStore>

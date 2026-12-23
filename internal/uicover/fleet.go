@@ -95,7 +95,7 @@ func (w workflowRuns) rules() []model.A11yRuleStat {
 				if !first {
 					now.Problems, now.Views = 0, 0
 				}
-				out = append(out, model.A11yRuleStat{Repo: w.repo, Workflow: w.workflow, RunID: r.RunID, RunAttempt: r.RunAttempt, A11yRuleCount: now})
+				out = append(out, model.A11yRuleStat{Repo: w.repo, Workflow: w.workflow, RunID: r.RunID, RunAttempt: r.RunAttempt, RunNumber: r.RunNumber, At: r.At, A11yRuleCount: now})
 			}
 			out[i].Runs++
 		}
@@ -126,7 +126,9 @@ func Fleet(runs []model.UIRunSummary) model.UIFleet {
 		}
 		for _, v := range latest.Views {
 			if v.Controls > 0 {
-				out.Views = append(out.Views, model.UIViewStat{Repo: w.repo, Workflow: w.workflow, RunID: latest.RunID, RunAttempt: latest.RunAttempt, UIViewCount: v})
+				out.Views = append(out.Views, model.UIViewStat{
+					Repo: w.repo, Workflow: w.workflow, RunID: latest.RunID, RunAttempt: latest.RunAttempt, RunNumber: latest.RunNumber, At: latest.At, UIViewCount: v,
+				})
 			}
 		}
 		latest.Views, latest.Rules = []model.UIViewCount{}, []model.A11yRuleCount{}
@@ -146,6 +148,12 @@ func Together(parts []model.UIFleet, note model.UIFleetNote) model.UIFleet {
 		out.Coverage.Runs += p.Coverage.Runs
 		out.Coverage.Partial += p.Coverage.Partial
 		out.Coverage.Truncated = out.Coverage.Truncated || p.Coverage.Truncated
+	}
+	out.Coverage.Views, out.Coverage.Rules = len(out.Views), len(out.Rules)
+	for _, v := range out.Views {
+		if v.Used == 0 {
+			out.Coverage.Untouched++
+		}
 	}
 	return sorted(out)
 }

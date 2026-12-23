@@ -1,5 +1,5 @@
 import type { TestsFocus } from '../../app/route'
-import { plural } from '../../lib/format'
+import { count as countText, plural } from '../../lib/format'
 import { Note, Stat, StatGrid, Tip } from '../../ui'
 import { carriedText, isAside, isAsideNote, missingText, notesFor, notesText } from './derive'
 import { fullReport, listText, reportName, sentences, stackName, stackOf } from './stacks'
@@ -8,7 +8,8 @@ import type { E2EReport, E2ERun, Outcome } from './types'
 /** The results on screen, and the tools they come from. */
 export type Shown = { run: E2ERun; tools: readonly E2ERun[] }
 
-const share = (n: number, of: number): number => (of > 0 ? (100 * n) / of : 0)
+const passedShare = (n: number, of: number): number =>
+  of > n ? Math.min(99, Math.round((100 * n) / of)) : of > 0 ? 100 : 0
 
 const flakyFigure = ({ run: { totals }, tools }: Shown) => {
   const blind = tools.filter((r) => r.totals.flaky === null)
@@ -23,10 +24,10 @@ const flakyFigure = ({ run: { totals }, tools }: Shown) => {
   }
   const said = totals.flaky > 0 ? 'passed on a retry' : 'no test needed a retry to pass'
   return {
-    value: String(totals.flaky),
+    value: countText(totals.flaky),
     tone: totals.flaky > 0 ? ('warn' as const) : ('neutral' as const),
     sub:
-      blind.length > 0 ? `${said}; not told by ${listText(blind.map((r) => stackName(r.framework)))}` : said,
+      blind.length > 0 ? `${said}; ${listText(blind.map((r) => stackName(r.framework)))} cannot tell` : said,
   }
 }
 
@@ -38,11 +39,11 @@ const failedText = (run: E2ERun): { aside: number; text: string } => {
   const broken = open.filter((x) => x.broken).length
   const aside = failed.length - open.length
   const ages = [
-    fresh ? `${fresh} new` : '',
-    known ? `${known} known` : '',
-    aside ? `${aside} quarantined` : '',
+    fresh ? `${countText(fresh)} new` : '',
+    known ? `${countText(known)} known` : '',
+    aside ? `${countText(aside)} quarantined` : '',
   ]
-  const said = [ages.filter(Boolean).join(', '), broken ? `${broken} broken` : ''].filter(Boolean)
+  const said = [ages.filter(Boolean).join(', '), broken ? `${countText(broken)} broken` : ''].filter(Boolean)
   return { aside, text: run.totals.failed === 0 ? '' : said.join('; ') }
 }
 
@@ -93,7 +94,7 @@ export const Totals = ({ run, tools, focus, link }: TotalsProps) => {
           id="e2e-failed"
           title="Failed"
           info="Tests that failed on their last attempt. New means the newest earlier result on the base branch passed. A quarantined failure is counted and does not turn the figure red."
-          value={String(t.failed)}
+          value={countText(t.failed)}
           tone={t.failed > aside ? 'danger' : 'neutral'}
           sub={text || `of ${plural(t.tests, 'test')}`}
           {...drill('failed', t.failed)}
@@ -109,19 +110,19 @@ export const Totals = ({ run, tools, focus, link }: TotalsProps) => {
           id="e2e-passed"
           title="Passed"
           info="Tests that passed on their first attempt, of every test the report names."
-          value={String(t.passed)}
-          sub={`of ${plural(t.tests, 'test')}, ${Math.round(share(t.passed, t.tests))}%`}
+          value={countText(t.passed)}
+          sub={`of ${plural(t.tests, 'test')}, ${passedShare(t.passed, t.tests)}%`}
           {...drill('passed', t.passed)}
         />
         <Stat
           id="e2e-idle"
           title="Skipped or not run"
           info="Skipped tests are left out on purpose. A test that was not run was planned, but the run ended before it."
-          value={t.not_run === null ? String(t.skipped) : String(t.skipped + t.not_run)}
+          value={countText(t.skipped + (t.not_run ?? 0))}
           sub={[
             t.not_run === null
               ? 'skipped; not run is not available'
-              : `${t.skipped} skipped, ${t.not_run} not run`,
+              : `${countText(t.skipped)} skipped, ${countText(t.not_run)} not run`,
             ...neverText(tools),
           ].join('; ')}
           {...drill('idle', t.skipped + (t.not_run ?? 0))}

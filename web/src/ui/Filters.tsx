@@ -1,18 +1,20 @@
 import { Icon } from './Icon'
 import { lazyTrigger, type Gate } from './lazy'
 import { optionText } from './MultiSelect'
+import type { Asked } from './pick'
 import { PopoverStatic } from './Popover'
 
-/** One thing a list can be filtered by: its options and the ones that are on. */
-export type FilterField = {
+/** One thing a list can be filtered by: its options and the ones that are on, one at most when it is `single`. */
+export type FilterField = Pick<Asked, 'total'> & {
   key: string
   label: string
   options: string[]
   value: string[]
   labels?: Readonly<Record<string, string>>
+  single?: boolean
 }
 
-export type FiltersProps = {
+export type FiltersProps = Omit<Asked, 'total'> & {
   fields: FilterField[]
   onChange: (key: string, value: string[]) => void
   onClear: () => void
@@ -49,12 +51,16 @@ export const filterHits = (fields: readonly FilterField[], query: string): Filte
   })
 }
 
-/** The trigger of the filter menu; `counted` puts the number of fields that are on in it, for a row without chips. */
+/** The trigger of the filter menu; `counted` puts the number of fields that are on in it, and what they are in its tip, for a row without chips. */
 export const filtersTrigger = ({ fields, counted = false }: FiltersProps) => {
-  const on = counted ? fields.filter((f) => f.value.length > 0).length : 0
+  const set = counted ? fields.filter((f) => f.value.length > 0) : []
+  const on = set.length
   return {
     triggerClassName: on > 0 ? 'chip-btn is-set' : 'chip-btn',
     triggerName: null,
+    tip: set.map((f) => `${f.label}: ${filterSummary(f)}`).join(', ') || 'Filters',
+    tipPlacement: 'below' as const,
+    tipWhenCut: on === 0,
     trigger: (
       <>
         <Icon name="filter" size={14} />

@@ -39,7 +39,7 @@ func (s *Handlers) RunArtifacts(w http.ResponseWriter, r *http.Request) {
 	ctx := model.WithEnded(r.Context(), v.Run.CompletedAt)
 	list, truncated, err := as.RunArtifacts(ctx, v.Run.Repo, v.Run.ID)
 	if err != nil {
-		s.log.Warn("run artifacts failed", "repo", v.Run.Repo, "run", v.Run.ID, "err", err.Error())
+		s.log.WarnContext(r.Context(), "run artifacts failed", "repo", v.Run.Repo, "run", v.Run.ID, "err", err.Error())
 		httpx.UpstreamProblem(s.now, w, r, err, "artifacts unavailable")
 		return
 	}
@@ -62,7 +62,7 @@ type jobNotes struct {
 
 // RunAnnotations serves the check-run annotations of the jobs of a run, read when the jobs open; jobs and annotations are capped.
 func (s *Handlers) RunAnnotations(w http.ResponseWriter, r *http.Request) {
-	v, ok := s.view(w, r, rbac.ActionReadRuns)
+	v, ok := s.viewOfJobs(w, r, httpx.PlainFail, rbac.ActionReadRuns)
 	if !ok {
 		return
 	}
@@ -100,7 +100,7 @@ func (s *Handlers) RunAnnotations(w http.ResponseWriter, r *http.Request) {
 	read := 0
 	for i, g := range got {
 		if g.err != nil {
-			s.log.Warn("run annotations failed", "repo", v.Run.Repo, "run", v.Run.ID, "job", jobs[i].ID, "err", g.err.Error())
+			s.log.WarnContext(ctx, "run annotations failed", "repo", v.Run.Repo, "run", v.Run.ID, "job", jobs[i].ID, "err", g.err.Error())
 			failed = g.err
 			continue
 		}

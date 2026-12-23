@@ -1,6 +1,8 @@
+import type { FetchBaseQueryError } from '@reduxjs/toolkit/query'
 import { api, currentTransport, poll, type RunKey } from '../../api/api'
 import { useConfig } from '../../app/config'
 import { useLivePollMs } from '../../app/refresh'
+import { again } from '../../lib/again'
 import { toProblem } from '../../lib/problem'
 import type { JobView, StepView } from '../../model/types'
 import { redirectToLogin } from '../login/redirect'
@@ -21,6 +23,39 @@ export const boundLog = (text: string, skipped = 0, max = MAX_LOG_CHARS): LogTex
   return { text: text.slice(cut), skipped: skipped + linesIn(text, cut) }
 }
 
+type LogAnswer = { data: LogText } | { error: FetchBaseQueryError }
+
+const LOST: LogAnswer = { error: { status: 'FETCH_ERROR', error: 'network' } }
+
+const NOT_IN_DEMO: LogAnswer = {
+  error: {
+    status: 404,
+    data: {
+      title: 'Not found',
+      code: 'not_found',
+      detail: 'No log is stored for this job in the demo data.',
+    },
+  },
+}
+
+const readLog = async (url: string, signal: AbortSignal): Promise<LogAnswer> => {
+  try {
+    const res = await fetch(url, { headers: { accept: 'text/plain' }, signal })
+    if ((res.headers.get('content-type') ?? '').includes('html')) return NOT_IN_DEMO
+    const skipped = Number(res.headers.get('x-log-skipped-lines') ?? 0) || 0
+    if (res.ok) return { data: boundLog(await res.text(), skipped) }
+    const body: unknown = await res.json().catch(() => null)
+    const requestId = res.headers.get('x-request-id')
+    const data =
+      typeof body === 'object' && body !== null && requestId && !('request_id' in body)
+        ? { ...body, request_id: requestId }
+        : body
+    return { error: { status: res.status, data } }
+  } catch {
+    return LOST
+  }
+}
+
 export const jobLogApi = api.injectEndpoints({
   endpoints: (b) => ({
     jobLog: b.query<LogText, LogKey>({
@@ -28,33 +63,12 @@ export const jobLogApi = api.injectEndpoints({
       queryFn: async ({ repo, id, attempt, job }, { signal }) => {
         const transport = currentTransport()
         const url = transport.url({ path: 'run/logs', params: { repo, id, attempt, job } })
-        try {
-          const res = await fetch(url, { headers: { accept: 'text/plain' }, signal })
-          const html = (res.headers.get('content-type') ?? '').includes('html')
-          const skipped = Number(res.headers.get('x-log-skipped-lines') ?? 0) || 0
-          if (res.ok && !html) return { data: boundLog(await res.text(), skipped) }
-          if (html)
-            return {
-              error: {
-                status: 404,
-                data: {
-                  title: 'Not found',
-                  code: 'not_found',
-                  detail: 'No log is stored for this job in the demo data.',
-                },
-              },
-            }
-          redirectToLogin(res.status, transport.mode)
-          const body: unknown = await res.json().catch(() => null)
-          const requestId = res.headers.get('x-request-id')
-          const data =
-            typeof body === 'object' && body !== null && requestId && !('request_id' in body)
-              ? { ...body, request_id: requestId }
-              : body
-          return { error: { status: res.status, data } }
-        } catch {
-          return { error: { status: 'FETCH_ERROR', error: 'network' } }
-        }
+        const answer = await again(
+          () => readLog(url, signal),
+          (got) => got === LOST && !signal.aborted,
+        )
+        if ('error' in answer) redirectToLogin(answer.error.status, transport.mode)
+        return answer
       },
     }),
   }),

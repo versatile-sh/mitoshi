@@ -1,4 +1,5 @@
 import type { JobView } from '../../../model/types'
+import { didRun, isKept } from '../derive'
 import type { GraphEdge, GraphNode, RunGraph } from './graph'
 import { legNames } from './legNames'
 
@@ -75,11 +76,34 @@ export const planOf = (jobs: readonly JobView[], graph: RunGraph): Plan => {
   return { boxes: [...members].map(([id, of]) => boxOf(id, of)), links: withoutShortcuts(links) }
 }
 
-/** How many of the boxes hold the first so many jobs. */
-export const boxesWith = (boxes: readonly Box[], jobs: number): number => {
-  let seen = 0
-  const last = boxes.findIndex((b) => (seen += b.legs.length) >= jobs)
-  return last < 0 ? boxes.length : last + 1
+/** The plan of the jobs that an attempt ran itself, which are the ones with a place on its time axis; the whole `plan` when it ran all of them. */
+export const ranPlanOf = (plan: Plan, jobs: readonly JobView[], graph: RunGraph): Plan =>
+  jobs.some(isKept)
+    ? planOf(
+        jobs.filter((j) => !isKept(j)),
+        graph,
+      )
+    : plan
+
+const never = ({ legs }: Box): boolean => legs.every((l) => l.job.status === 'completed' && !didRun(l.job))
+
+/** The boxes of the longest path, and between them the skipped ones that its links lead through. */
+export const pathOf = ({ boxes, links }: Plan): ReadonlySet<string> => {
+  const path = new Set(boxes.filter((b) => b.legs.some((l) => l.job.critical)).map((b) => b.id))
+  const skipped = new Set(boxes.filter(never).map((b) => b.id))
+  const beyond = (side: 'from' | 'to', other: 'from' | 'to'): ReadonlySet<string> => {
+    const seen = new Set<string>()
+    const next = [...path]
+    for (let at = next.pop(); at !== undefined; at = next.pop())
+      for (const l of links) {
+        if (l[side] !== at || !skipped.has(l[other]) || seen.has(l[other])) continue
+        seen.add(l[other])
+        next.push(l[other])
+      }
+    return seen
+  }
+  const before = beyond('to', 'from')
+  return new Set([...path, ...[...beyond('from', 'to')].filter((id) => before.has(id))])
 }
 
 /** Every box before and after one box, itself included. */

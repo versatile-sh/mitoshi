@@ -10,7 +10,7 @@
    "status": "failed",
    "limited": false,
    "unavailable": [],
-   "started_at": "2026-12-18T13:41:00Z",
+   "started_at": "2026-12-18T13:56:16Z",
    "duration_ms": 33870,
    "totals": {
     "tests": 26,
@@ -807,7 +807,7 @@
     "steps",
     "workers"
    ],
-   "started_at": "2026-12-18T13:41:00Z",
+   "started_at": "2026-12-18T13:56:16Z",
    "duration_ms": 10801,
    "totals": {
     "tests": 14,
@@ -836,7 +836,7 @@
     {
      "path": "github.com/versatile-sh/vtc/cmd/vtc",
      "project": "",
-     "started_at": "2026-12-18T13:41:01.08Z",
+     "started_at": "2026-12-18T13:56:17.08Z",
      "duration_ms": 1841,
      "totals": {
       "tests": 2,
@@ -849,7 +849,7 @@
      "runs": [
       {
        "machine": "go-test-results",
-       "started_at": "2026-12-18T13:41:01.08Z",
+       "started_at": "2026-12-18T13:56:17.08Z",
        "duration_ms": 1841
       }
      ]
@@ -857,7 +857,7 @@
     {
      "path": "github.com/versatile-sh/vtc/internal/cache",
      "project": "",
-     "started_at": "2026-12-18T13:41:00.27Z",
+     "started_at": "2026-12-18T13:56:16.27Z",
      "duration_ms": 2457,
      "totals": {
       "tests": 4,
@@ -870,7 +870,7 @@
      "runs": [
       {
        "machine": "go-test-results",
-       "started_at": "2026-12-18T13:41:00.27Z",
+       "started_at": "2026-12-18T13:56:16.27Z",
        "duration_ms": 2457,
        "failed": true
       }
@@ -879,7 +879,7 @@
     {
      "path": "github.com/versatile-sh/vtc/internal/net",
      "project": "",
-     "started_at": "2026-12-18T13:41:00.63Z",
+     "started_at": "2026-12-18T13:56:16.63Z",
      "duration_ms": 1040,
      "totals": {
       "tests": 2,
@@ -892,7 +892,7 @@
      "runs": [
       {
        "machine": "go-test-results",
-       "started_at": "2026-12-18T13:41:00.63Z",
+       "started_at": "2026-12-18T13:56:16.63Z",
        "duration_ms": 1040,
        "failed": true
       }
@@ -901,7 +901,7 @@
     {
      "path": "github.com/versatile-sh/vtc/internal/plan",
      "project": "",
-     "started_at": "2026-12-18T13:41:00.81Z",
+     "started_at": "2026-12-18T13:56:16.81Z",
      "duration_ms": 26,
      "totals": {
       "tests": 3,
@@ -914,7 +914,7 @@
      "runs": [
       {
        "machine": "go-test-results",
-       "started_at": "2026-12-18T13:41:00.81Z",
+       "started_at": "2026-12-18T13:56:16.81Z",
        "duration_ms": 26
       }
      ]
@@ -922,7 +922,7 @@
     {
      "path": "github.com/versatile-sh/vtc/internal/sched",
      "project": "",
-     "started_at": "2026-12-18T13:41:00Z",
+     "started_at": "2026-12-18T13:56:16Z",
      "duration_ms": 1848,
      "totals": {
       "tests": 3,
@@ -935,7 +935,7 @@
      "runs": [
       {
        "machine": "go-test-results",
-       "started_at": "2026-12-18T13:41:00Z",
+       "started_at": "2026-12-18T13:56:16Z",
        "duration_ms": 1848
       }
      ]
@@ -1432,7 +1432,7 @@
     "steps",
     "workers"
    ],
-   "started_at": "2026-12-18T13:41:20Z",
+   "started_at": "2026-12-18T13:56:36Z",
    "duration_ms": 828,
    "totals": {
     "tests": 9,
@@ -1461,7 +1461,7 @@
     {
      "path": "web/src/graph/layout.test.ts",
      "project": "",
-     "started_at": "2026-12-18T13:41:20.12Z",
+     "started_at": "2026-12-18T13:56:36.12Z",
      "duration_ms": 708,
      "totals": {
       "tests": 3,
@@ -1474,7 +1474,7 @@
      "runs": [
       {
        "machine": "vitest-results",
-       "started_at": "2026-12-18T13:41:20.12Z",
+       "started_at": "2026-12-18T13:56:36.12Z",
        "duration_ms": 708
       }
      ]
@@ -1482,7 +1482,7 @@
     {
      "path": "web/src/lib/format.test.ts",
      "project": "",
-     "started_at": "2026-12-18T13:41:20.24Z",
+     "started_at": "2026-12-18T13:56:36.24Z",
      "duration_ms": 4,
      "totals": {
       "tests": 3,
@@ -1495,7 +1495,7 @@
      "runs": [
       {
        "machine": "vitest-results",
-       "started_at": "2026-12-18T13:41:20.24Z",
+       "started_at": "2026-12-18T13:56:36.24Z",
        "duration_ms": 4
       }
      ]
@@ -1503,7 +1503,7 @@
     {
      "path": "web/src/report/share.test.ts",
      "project": "",
-     "started_at": "2026-12-18T13:41:20.08Z",
+     "started_at": "2026-12-18T13:56:36.08Z",
      "duration_ms": 3,
      "totals": {
       "tests": 1,
@@ -1516,7 +1516,7 @@
      "runs": [
       {
        "machine": "vitest-results",
-       "started_at": "2026-12-18T13:41:20.08Z",
+       "started_at": "2026-12-18T13:56:36.08Z",
        "duration_ms": 3
       }
      ]
@@ -1524,7 +1524,7 @@
     {
      "path": "web/src/report/totals.test.ts",
      "project": "",
-     "started_at": "2026-12-18T13:41:20Z",
+     "started_at": "2026-12-18T13:56:36Z",
      "duration_ms": 13,
      "totals": {
       "tests": 2,
@@ -1537,7 +1537,7 @@
      "runs": [
       {
        "machine": "vitest-results",
-       "started_at": "2026-12-18T13:41:20Z",
+       "started_at": "2026-12-18T13:56:36Z",
        "duration_ms": 13,
        "failed": true
       }

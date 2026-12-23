@@ -1,0 +1,320 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      e2e: ${{ steps.diff.outputs.e2e }}
+      portability: ${{ steps.diff.outputs.portability }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: diff
+        run: |
+          e2e=true portability=false range=
+          . tools/what-changed.sh
+
+  deps:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        race: [false, true]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build vtc from this commit, outside the cache it saves
+        run: go build -o "$RUNNER_TEMP/bin/vtc" ./cmd/vtc
+      - uses: ./action/deps-cache
+        with:
+          race: ${{ matrix.race }}
+
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: lint-${{ runner.os }}-${{ hashFiles('go.sum') }}
+      - name: vxc pins are reachable from vxc main
+        run: tools/pins.sh
+      - id: vxlint
+        run: echo "rev=$(sed -n 's/^VXLINT_REV = "\(.*\)"$/\1/p' mise.toml)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/vtc/vxlint
+          key: vxlint-${{ runner.os }}-${{ steps.vxlint.outputs.rev }}
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - run: git fetch --no-tags origin main:refs/remotes/origin/main
+      - run: go build ./...
+      - run: mise run lint
+      - run: tools/no-network.sh
+        if: ${{ !cancelled() }}
+      - run: tools/licence-check.sh
+        if: ${{ !cancelled() }}
+      - run: mise run bench:test
+        if: ${{ !cancelled() }}
+      - run: pipx install semgrep
+        if: ${{ !cancelled() }}
+      - run: mise run semgrep
+        if: ${{ !cancelled() }}
+
+  test-plan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .vtc/times.json
+          key: vtc-times-${{ github.job }}
+      - uses: ./action/deps-cache
+      - name: Build vtc from this commit
+        run: go build -o "$RUNNER_TEMP/bin/vtc" ./cmd/vtc
+      - name: Plan the tests the change reaches, or every test on a full run or when the change is unknown
+        run: vtc plan test --shards 4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-plan
+          path: .vtc/plan.json
+
+  test-shard:
+    needs: test-plan
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: ./action/deps-cache
+      - uses: ./action/vxtest
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-plan
+      - name: Run test shard ${{ matrix.shard }}
+        run: vtc test --shard ${{ matrix.shard }}/4
+
+  test:
+    needs: [test-plan, test-shard]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: The plan and every shard succeeded
+        run: test "${{ needs.test-plan.result }} ${{ needs.test-shard.result }}" = "success success"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .vtc/times.json
+          key: vtc-times-test
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-plan
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: test-shard-*
+      - name: Every package with tests passed in go test's own output
+        run: tools/packages.sh
+      - name: Every planned test ran exactly once and passed
+        run: vtc check .vtc/plan.json
+      - name: Merge the timings for the next plan
+        if: ${{ !cancelled() }}
+        run: vtc times merge .vtc/times.json
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ !cancelled() }}
+        with:
+          path: .vtc/times.json
+          key: vtc-times-test
+
+  race-plan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: ./action/deps-cache
+        with:
+          race: true
+      - name: Build vtc from this commit
+        run: go build -o "$RUNNER_TEMP/bin/vtc" ./cmd/vtc
+      - name: Plan the race tests
+        run: vtc plan race --shards 6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: race-plan
+          path: .vtc/plan.json
+
+  race:
+    needs: race-plan
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: ./action/deps-cache
+        with:
+          race: true
+      - uses: ./action/vxtest
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: race-plan
+      - name: Run race shard ${{ matrix.shard }}
+        run: vtc test --race --shard ${{ matrix.shard }}/6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: race-shard-${{ matrix.shard }}
+          path: .vtc/shards/${{ matrix.shard }}
+
+  race-check:
+    needs: [race-plan, race]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: The plan and every shard succeeded
+        run: test "${{ needs.race-plan.result }} ${{ needs.race.result }}" = "success success"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .vtc/times.json
+          key: vtc-times-race
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: race-plan
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: race-*
+      - name: Every package with tests passed in go test's own output
+        run: tools/packages.sh
+      - name: Every planned test ran exactly once and passed
+        run: vtc check .vtc/plan.json
+      - name: Merge the timings for the next plan
+        if: ${{ !cancelled() }}
+        run: vtc times merge .vtc/times.json
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ !cancelled() }}
+        with:
+          path: .vtc/times.json
+          key: vtc-times-race
+
+  portability:
+    needs: changes
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-15-intel, goos: darwin, shards: 3, shard: 0 }
+          - { os: macos-15-intel, goos: darwin, shards: 3, shard: 1 }
+          - { os: macos-15-intel, goos: darwin, shards: 3, shard: 2 }
+          - { os: windows-latest, goos: windows, shards: 4, shard: 0 }
+          - { os: windows-latest, goos: windows, shards: 4, shard: 1 }
+          - { os: windows-latest, goos: windows, shards: 4, shard: 2 }
+          - { os: windows-latest, goos: windows, shards: 4, shard: 3 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Short temp folder and long git paths, excluded from Defender
+        if: runner.os == 'Windows'
+        run: tools/windows.ps1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Build vtc from this commit
+        run: go build -o "$RUNNER_TEMP/bin/vtc" ./cmd/vtc
+      - name: Plan, then run shard ${{ matrix.shard }} of ${{ matrix.shards }}
+        run: vtc test --shard ${{ matrix.shard }}/${{ matrix.shards }}
+
+  portability-check:
+    needs: [changes, portability]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        goos: [darwin, windows]
+    steps:
+      - name: The changes and the portability shards succeeded
+        run: test "${{ needs.changes.result }} ${{ needs.portability.result }}" = "success success"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .vtc/times.json
+          key: vtc-times-portability
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: portability-${{ matrix.goos }}-*
+      - name: Every package with tests passed in go test's own output
+        run: tools/packages.sh
+      - name: One plan, and every planned test ran exactly once and passed
+        run: vtc check .vtc/plan.json
+      - name: Merge the timings for the next plan
+        if: ${{ !cancelled() }}
+        run: vtc times merge .vtc/times.json
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ !cancelled() }}
+        with:
+          path: .vtc/times.json
+          key: vtc-times-portability
+
+  e2e-browsers:
+    needs: changes
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+      - name: Jest fixture
+        run: npm ci --ignore-scripts
+      - name: Build vtc from this commit
+        run: go build -o "$RUNNER_TEMP/bin/vtc" ./cmd/vtc
+      - name: Playwright and Jest end-to-end, by vtc
+        run: vtc run --gate e2e --all

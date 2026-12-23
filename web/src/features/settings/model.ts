@@ -51,6 +51,8 @@ export type SettingsDoc = {
   config: ConfigState
   general: {
     repos: string[]
+    /** Followed because the token can read them, and not because somebody named them. */
+    found: string[]
     canFollow: boolean
     polling: { fastS: number; slowS: number; maxS: number }
     history: { value: number; default: number; min: number; max: number }
@@ -206,6 +208,7 @@ export const readSettings = (raw: unknown): SettingsDoc | null => {
     config: readConfigState(asRecord(raw['config'])),
     general: {
       repos: strings(general['repos']),
+      found: strings(general['found']),
       canFollow: general['can_follow'] === true,
       polling: {
         fastS: num(polling['fast_s']),

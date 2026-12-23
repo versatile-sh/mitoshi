@@ -106,6 +106,9 @@ export const SavedViews = ({ keys }: { keys: readonly VarKey[] }) => {
     <Popover
       label="Saved views"
       triggerClassName="chip-btn"
+      tip="Saved views"
+      tipPlacement="below"
+      tipWhenCut
       trigger={
         <>
           <Icon name="star" size={14} />

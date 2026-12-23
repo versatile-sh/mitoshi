@@ -95,6 +95,8 @@ jobs:
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
       - name: Action pins
         run: python3 tools/release/verify-actions.py --form
+      - name: Words and files of the repository
+        run: go test -count=1 ./internal/repohygiene
       - name: Vet
         run: go vet ./...
       - name: Lint config
@@ -302,6 +304,8 @@ jobs:
           build: host
       - name: Build the binary
         run: tools/gate/reads.py program go build -buildvcs=false -ldflags '-s -w' -o built/mitoshi ./cmd/mitoshi
+      - name: Build the company with a thousand repositories
+        run: tools/gate/reads.py layout-integrity go build -buildvcs=false -ldflags '-s -w' -o built/bigfleet ./tools/bigfleet
       - uses: ./.github/actions/tools
         with:
           names: vtc
@@ -349,7 +353,7 @@ jobs:
           path: built
       - name: Layout integrity
         run: |
-          chmod +x built/mitoshi built/vtc
+          chmod +x built/mitoshi built/bigfleet built/vtc
           mv built/mitoshi mitoshi
           tools/gate/reads.py layout-integrity built/vtc playwright test --plan built/playwright-plan.json --shard ${{ matrix.shard }}
           tools/gate/machine.sh > .vtc/playwright/${{ matrix.shard }}/machine
@@ -474,11 +478,20 @@ jobs:
         run: |
           bun install --frozen-lockfile
           ../../tools/gate/reads.py lighthouse-site bun run build
+      - name: Check the types of the site
+        if: matrix.part == 0
+        working-directory: docs/site
+        run: ../../tools/gate/reads.py lighthouse-site bun run typecheck
       - name: Draw the pages while they arrive
         if: matrix.part == 0
         timeout-minutes: 5
         working-directory: docs/site
         run: ../../tools/gate/reads.py lighthouse-site bun scripts/check-shift.ts
+      - name: Measure that every page keeps to one frame
+        if: matrix.part == 0
+        timeout-minutes: 5
+        working-directory: docs/site
+        run: ../../tools/gate/reads.py lighthouse-site bun scripts/check-frame.ts
       - uses: ./.github/actions/tools
         with:
           names: lhci

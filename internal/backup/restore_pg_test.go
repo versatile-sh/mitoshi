@@ -5,10 +5,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -93,6 +95,19 @@ func (c cluster) database(t *testing.T, prefix string) string {
 
 var base = time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
 
+var releases = model.SharedBoard{ID: "releases", Name: "Releases", UpdatedAt: base, Root: model.BoardNode{Dir: "row", Size: 1, Parts: []model.BoardNode{
+	{ID: "a", Panel: "cost", Size: 0.4}, {ID: "b", Panel: "repos", Repo: "acme/app", Size: 0.6},
+}}}
+
+func dashboardsOf(t *testing.T, st model.Store) store.Dashboards {
+	t.Helper()
+	d, ok := st.(store.Dashboards)
+	if !ok {
+		t.Fatal("the store keeps no shared dashboards")
+	}
+	return d
+}
+
 func seed(t *testing.T, c cluster, db string) {
 	t.Helper()
 	ctx := context.Background()
@@ -133,6 +148,9 @@ func seed(t *testing.T, c cluster, db string) {
 		Runs: []model.E2ERunRecord{{Run: model.E2ERun{Framework: model.E2ECypress, Source: model.E2ESourceCypress}}},
 	}); err != nil {
 		t.Fatalf("end-to-end results: %v", err)
+	}
+	if _, err := dashboardsOf(t, st).PutDashboard(ctx, releases, 0); err != nil {
+		t.Fatalf("shared dashboard: %v", err)
 	}
 	pool, ok := store.PostgresPool(st)
 	if !ok {
@@ -184,7 +202,7 @@ func restoreOpts(t *testing.T, c cluster, from, db, blobs string) backup.Restore
 		t.Fatal(err)
 	}
 	return backup.RestoreOptions{
-		From: from, AdminDSN: c.dsn(t, "", db), OwnerDSN: c.dsn(t, ownerRole, db), BlobsDir: blobs,
+		Announce: func(backup.Source) error { return nil }, From: from, AdminDSN: c.dsn(t, "", db), OwnerDSN: c.dsn(t, ownerRole, db), BlobsDir: blobs,
 		Stderr: &bytes.Buffer{}, KnownSchema: known,
 	}
 }
@@ -218,21 +236,32 @@ func TestBackupRestoreRoundTripKeepsRowsAndAuditChain(t *testing.T) {
 	if len(sum.Applied) != 0 {
 		t.Fatalf("a dump of the current schema must apply no migration, applied %v", sum.Applied)
 	}
-	for table, want := range map[string]int{"runs": 2, "audit": 6, "audit_head": 2, "settings_versions": 2, "test_quarantine": 1, "e2e_runs": 1} {
-		if got := rowCount(t, c.dsn(t, "", dst), table); got != want {
-			t.Errorf("%s: %d rows after restore, want %d", table, got, want)
-		}
-		if got := rowCount(t, c.dsn(t, "", src), table); got != want {
-			t.Errorf("%s: %d rows in the source, want %d", table, got, want)
+	for table, want := range map[string][2]int{
+		"runs": {2, 2}, "audit": {6, 9}, "audit_head": {2, 3}, "settings_versions": {2, 2}, "test_quarantine": {1, 1}, "e2e_runs": {1, 1},
+		"shared_dashboards": {1, 1},
+	} {
+		if got := [2]int{rowCount(t, c.dsn(t, "", src), table), rowCount(t, c.dsn(t, "", dst), table)}; got != want {
+			t.Errorf("%s: %v rows in the source and after the restore, want %v", table, got, want)
 		}
 	}
-	if len(sum.Chains) != 2 {
-		t.Fatalf("chains %+v", sum.Chains)
+	restored, err := store.Open(c.dsn(t, ownerRole, dst) + "&mitoshi_role=mitoshi_app")
+	if err != nil {
+		t.Fatalf("open the restored database: %v", err)
 	}
+	board, found, err := dashboardsOf(t, restored).Dashboard(ctx, releases.ID)
+	_ = restored.Close()
+	if err != nil || !found || board.Name != releases.Name || !reflect.DeepEqual(board.Root, releases.Root) {
+		t.Errorf("shared dashboard after restore: %+v found=%v err=%v", board, found, err)
+	}
+	chains := map[string]int{}
 	for _, ch := range sum.Chains {
-		if !ch.OK || ch.Entries != 3 || ch.Head == "" {
-			t.Errorf("chain %+v", ch)
+		chains[ch.Tenant] = ch.Entries
+		if was := sum.Settled.Heads[ch.Tenant].Hash; !ch.OK || ch.Head == "" || ch.Head == was || (was == "") != (ch.Tenant == "_system") {
+			t.Errorf("chain %+v, its head in the backup was %q", ch, was)
 		}
+	}
+	if want := map[string]int{"_system": 1, "acme": 4, "globex": 4}; !maps.Equal(chains, want) {
+		t.Errorf("rows of the chains: %v, want %v", chains, want)
 	}
 	if sum.BlobsFiles != 3 {
 		t.Errorf("blobs restored %d", sum.BlobsFiles)

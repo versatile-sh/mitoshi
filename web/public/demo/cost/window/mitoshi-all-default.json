@@ -1,0 +1,86 @@
+{
+ "since": "2026-12-04T15:57:40Z",
+ "until": "2026-12-18T15:57:40Z",
+ "micros_per_unit": 1000000,
+ "prices_version": 0,
+ "days": [
+  "2026-12-04",
+  "2026-12-05",
+  "2026-12-06",
+  "2026-12-07",
+  "2026-12-08",
+  "2026-12-09",
+  "2026-12-10",
+  "2026-12-11",
+  "2026-12-12",
+  "2026-12-13",
+  "2026-12-14",
+  "2026-12-15",
+  "2026-12-16",
+  "2026-12-17",
+  "2026-12-18"
+ ],
+ "measured_micros": [
+  0,
+  228000,
+  0,
+  786000,
+  528000,
+  504000,
+  240000,
+  552000,
+  0,
+  0,
+  510000,
+  336000,
+  510000,
+  534000,
+  516000
+ ],
+ "estimated_micros": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "runs": 21,
+ "estimated_runs": 0,
+ "total_micros": 5244000,
+ "estimated_total_micros": 0,
+ "billed_minutes": 874,
+ "repositories": [
+  {"repo":"versatile-sh/mitoshi","micros":[0,228000,0,786000,528000,504000,240000,552000,0,0,510000,336000,510000,534000,516000],"total_micros":5244000}
+ ],
+ "workflows": [
+  {"repo":"versatile-sh/mitoshi","workflow":"ci","micros":[0,228000,0,786000,528000,504000,240000,552000,0,0,510000,336000,510000,534000,516000],"total_micros":5244000}
+ ],
+ "runners": [
+  {"runner":"linux","micros":[0,228000,0,786000,528000,504000,240000,552000,0,0,510000,336000,510000,534000,516000],"total_micros":5244000}
+ ],
+ "tables": {"repositories":[{"repo":"versatile-sh/mitoshi","runs":21,"estimated_runs":0,"cost_micros":5244000,"estimated_micros":0,"billed_minutes":874}],"workflows":[{"repo":"versatile-sh/mitoshi","workflow":"ci","runs":21,"estimated_runs":0,"cost_micros":5244000,"estimated_micros":0,"billed_minutes":874}],"runners":[{"runner":"linux","runs":21,"estimated_runs":0,"cost_micros":5244000,"estimated_micros":0,"billed_minutes":874}]},
+ "jobs": [
+  {"repo":"versatile-sh/mitoshi","workflow":"ci","job":"layout","jobs":60,"cost_micros":3168000,"share_bps":6041},
+  {"repo":"versatile-sh/mitoshi","workflow":"ci","job":"go","jobs":21,"cost_micros":972000,"share_bps":1853},
+  {"repo":"versatile-sh/mitoshi","workflow":"ci","job":"web","jobs":21,"cost_micros":486000,"share_bps":926},
+  {"repo":"versatile-sh/mitoshi","workflow":"ci","job":"lighthouse","jobs":20,"cost_micros":366000,"share_bps":697},
+  {"repo":"versatile-sh/mitoshi","workflow":"ci","job":"security","jobs":21,"cost_micros":252000,"share_bps":480}
+ ],
+ "lost": {"reruns":{"runs":0,"jobs":0,"cost_micros":0,"share_bps":0},"cancelled":{"runs":0,"jobs":0,"cost_micros":0,"share_bps":0},"rounding":{"runs":21,"jobs":143,"cost_micros":473000,"share_bps":901},"cost_micros":473000,"share_bps":901},
+ "pulls": {"merged":9,"cost_micros":5244000,"per_pull_micros":582666,"repositories":[{"repo":"versatile-sh/mitoshi","merged":9,"cost_micros":5244000,"per_pull_micros":582666}]},
+ "pull_reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0},
+ "unpriced": 0,
+ "partial_before": null,
+ "coverage": {"runs_considered":21,"runs_analysed":21,"runs_failed":0,"truncated":false},
+ "reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0}
+}

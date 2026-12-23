@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/outbound"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
@@ -92,7 +93,7 @@ func (d *DeviceFlow) client() *http.Client {
 	if d.HTTP != nil {
 		return d.HTTP
 	}
-	return &http.Client{Timeout: 10 * time.Second}
+	return &http.Client{Timeout: 10 * time.Second, CheckRedirect: outbound.NoRedirect}
 }
 
 func (d *DeviceFlow) post(ctx context.Context, path string, form url.Values, v any) error {

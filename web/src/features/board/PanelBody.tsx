@@ -8,7 +8,7 @@ import { leftOutOf, type PanelInfo } from './catalog'
 import { drawnAs, usePanel } from './known'
 import { Waiting } from './panels/parts'
 
-type PanelBodyProps = { panel: string; repo: string | undefined }
+type PanelBodyProps = { panel: string; repo: string | undefined; isHidden?: boolean }
 
 const list = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' })
 
@@ -33,8 +33,8 @@ const Told = ({ info, children }: { info: PanelInfo; children: ReactNode }) => {
   return <PanelPlaceProvider value={told}>{children}</PanelPlaceProvider>
 }
 
-/** One panel of a board, held to its repository when it has one. A panel this version does not know, or about a repository the reader may not see, says so and asks for nothing. */
-export const PanelBody = memo(function PanelBody({ panel, repo }: PanelBodyProps) {
+/** One panel of a board, held to its repository when it has one. A panel this version does not know, or about a repository the reader may not see, whose name a shared dashboard keeps to itself, says so and asks for nothing. */
+export const PanelBody = memo(function PanelBody({ panel, repo, isHidden = false }: PanelBodyProps) {
   const info = usePanel(panel)
   const seen = useAllRepos()
   if (!info)
@@ -50,13 +50,13 @@ export const PanelBody = memo(function PanelBody({ panel, repo }: PanelBodyProps
         }
       />
     )
-  if (repo !== undefined && !seen.includes(repo))
+  if (isHidden || (repo !== undefined && !seen.includes(repo)))
     return (
       <Said
         panel={panel}
         title={info.title}
-        what="Nothing to show"
-        why={`${repo} is not among the repositories you can see here.`}
+        what="Not visible to you"
+        why={`${isHidden ? 'Its repository' : repo} is not among the repositories you can see here.`}
       />
     )
   const Panel = boardParts[info.from]

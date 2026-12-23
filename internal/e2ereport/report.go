@@ -81,8 +81,8 @@ func (r *Report) note(reason string, n int) {
 	r.Notes[i].Count += n
 }
 
-func (r *Report) full() bool {
-	if len(r.Tests) < maxTests || unitReport(r) && len(r.Tests) < maxUnits {
+func (r *Report) full(m *room) bool {
+	if len(r.Tests) < maxTests/m.part || unitReport(r) && len(r.Tests) < m.units() {
 		return false
 	}
 	r.note(model.SkipTruncated, 1)

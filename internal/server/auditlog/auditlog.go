@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/obs"
@@ -24,8 +25,11 @@ type Writer struct {
 	TrustedProxies []netip.Prefix
 }
 
-// Denied records a denial, rate limited per client address and action.
+// Denied records a denial, rate limited per client address and action. A read ahead that ended because something is not held was not denied.
 func (w *Writer) Denied(r *http.Request, actor, action, target, detail string) {
+	if ahead.Missed(r.Context()) {
+		return
+	}
 	if !w.DenyLimiter.Allow(httpx.ClientIP(r, w.TrustedProxies) + "\x00" + action) {
 		w.Metrics.AuditDropped.Add(1)
 		return

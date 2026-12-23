@@ -38,11 +38,13 @@ type Options struct {
 	Now     func() time.Time
 }
 
-// Result is the list of repositories one viewer follows; Pushed maps each lower-cased discovered name to its last push time; Found counts the visible repositories that are not pins and Capped says some were left out.
+// Result is the list of repositories one viewer follows; Pushed maps each lower-cased discovered name to its last push time and Newest is the repository pushed to last, a pin included; Found counts the visible repositories that are not pins, Over those of them beyond the limit, and Capped says some were left out.
 type Result struct {
 	Repos  []string
 	Pushed map[string]time.Time
+	Newest string
 	Found  int
+	Over   int
 	Capped bool
 }
 
@@ -123,6 +125,16 @@ func (f *Finder) Forget(key string) {
 	f.mu.Lock()
 	delete(f.cache, key)
 	f.mu.Unlock()
+}
+
+// Expire makes the next Find of one viewer ask again; when that fails, the last answer still serves.
+func (f *Finder) Expire(key string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if e, ok := f.cache[key]; ok {
+		e.exp = time.Time{}
+		f.cache[key] = e
+	}
 }
 
 func visible(repos []Repo) []Repo {
@@ -227,9 +239,17 @@ func (f *Finder) result(e entry, pins []string) Result {
 		}
 	}
 	taken := 0
+	var last time.Time
 	for _, r := range e.repos {
 		low := strings.ToLower(r.Name)
-		if _, dup := seen[low]; dup || !f.InScope(r.Name) {
+		_, pinned := seen[low]
+		if !pinned && !f.InScope(r.Name) {
+			continue
+		}
+		if r.PushedAt.After(last) {
+			out.Newest, last = r.Name, r.PushedAt
+		}
+		if pinned {
 			continue
 		}
 		out.Found++
@@ -241,6 +261,7 @@ func (f *Finder) result(e entry, pins []string) Result {
 			}
 		}
 	}
-	out.Capped = out.Found > taken || e.more
+	out.Over = out.Found - taken
+	out.Capped = out.Over > 0 || e.more
 	return out
 }

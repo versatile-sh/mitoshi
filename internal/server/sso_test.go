@@ -25,6 +25,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/oidc"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 	"github.com/versatile-sh/mitoshi/internal/server/secrets"
@@ -76,6 +77,7 @@ func signES256(key *ecdsa.PrivateKey, kid string, claims map[string]any) (string
 }
 
 type idpCode struct {
+	back      string
 	nonce     string
 	challenge string
 	claims    map[string]any
@@ -152,7 +154,7 @@ func newIDPServer(t *testing.T) *idpServer {
 			return
 		}
 		if !ok ||
-			r.PostForm.Get("redirect_uri") != ssoPublicURL+"/auth/callback" || auth.PKCEChallenge(r.PostForm.Get("code_verifier")) != c.challenge {
+			r.PostForm.Get("redirect_uri") != c.back || auth.PKCEChallenge(r.PostForm.Get("code_verifier")) != c.challenge {
 			w.WriteHeader(http.StatusBadRequest)
 			_ = json.NewEncoder(w).Encode(map[string]string{"error": "invalid_grant"})
 			return
@@ -179,11 +181,15 @@ func (s *idpServer) sign(claims map[string]any, alg string) string {
 }
 
 func (s *idpServer) register(nonce, challenge string, claims map[string]any) string {
+	return s.registerFor(ssoPublicURL+"/auth/callback", nonce, challenge, claims)
+}
+
+func (s *idpServer) registerFor(back, nonce, challenge string, claims map[string]any) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.seq++
 	code := fmt.Sprintf("idp-code-%d", s.seq)
-	s.codes[code] = idpCode{nonce: nonce, challenge: challenge, claims: claims}
+	s.codes[code] = idpCode{back: back, nonce: nonce, challenge: challenge, claims: claims}
 	return code
 }
 
@@ -348,7 +354,7 @@ func (f *ssoFixture) repoCalls(user, repo string) int {
 func cookieNamed(rec *httptest.ResponseRecorder, name string) *http.Cookie {
 	var out *http.Cookie
 	for _, c := range rec.Result().Cookies() {
-		if c.Name == name && c.MaxAge >= 0 && c.Value != "" {
+		if c.Name == httpx.CookieName(name, c.Secure) && c.MaxAge >= 0 && c.Value != "" {
 			out = c
 		}
 	}
@@ -392,7 +398,7 @@ func (f *ssoFixture) idpLogin(t *testing.T, planted *http.Cookie, claims func(no
 		t.Fatalf("authorize query = %v", q)
 	}
 	oauth := cookieNamed(rec, auth.OAuthCookie)
-	if oauth == nil || !oauth.HttpOnly || !oauth.Secure {
+	if oauth == nil || !oauth.HttpOnly || oauth.Secure != f.auth.Secure {
 		t.Fatalf("oauth cookie = %+v", oauth)
 	}
 	code := f.idp.register(q.Get("nonce"), q.Get("code_challenge"), claims(q.Get("nonce")))

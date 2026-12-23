@@ -13,6 +13,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/cli"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/outbound"
 	"github.com/versatile-sh/mitoshi/internal/remote"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
@@ -176,7 +177,8 @@ func (c *deviceClient) Login(ctx context.Context) (Credential, error) {
 
 // MainLogin signs the CLI in to a team server with the GitHub device flow and keeps the session token under XDG_CONFIG_HOME.
 func MainLogin(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	fs := cli.New("login", "", "Signs you in to a team server with GitHub: it shows a code that you type on github.com.")
+	fs := cli.New("login", "", "Signs you in to a team server with GitHub: it shows a code that you type on github.com.").
+		Example("mitoshi login --server https://mitoshi.example.com", "then tui, analyze and tests take the same --server")
 	server := fs.String("server", os.Getenv("MITOSHI_SERVER"), "`URL` of the team server (default $MITOSHI_SERVER)")
 	if _, code, ok := fs.Read(args, stdout, stderr); !ok {
 		return code
@@ -191,7 +193,7 @@ func MainLogin(ctx context.Context, args []string, stdout, stderr io.Writer) int
 		say(stderr, "mitoshi login:", err)
 		return 1
 	}
-	c := &deviceClient{Server: base, HTTP: &http.Client{Timeout: 15 * time.Second}, Sleep: sleepCtx, Out: stdout}
+	c := &deviceClient{Server: base, HTTP: &http.Client{Timeout: 15 * time.Second, CheckRedirect: outbound.NoRedirect}, Sleep: sleepCtx, Out: stdout}
 	cred, err := c.Login(ctx)
 	if err != nil {
 		say(stderr, "mitoshi login:", err)

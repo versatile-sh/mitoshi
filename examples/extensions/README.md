@@ -8,7 +8,7 @@ Five small extensions. Copy a folder into `~/.config/mitoshi/extensions`, or on 
 | [`one-long-step`](one-long-step) | detector, a program | Flags a job that is nearly all one step |
 | [`robot-framework`](robot-framework) | test reader, a mapping | Reads the `output.xml` of Robot Framework |
 | [`google-chat`](google-chat) | sink, a template | Tells a space of Google Chat about failed runs and high findings |
-| [`log-search`](log-search) | link | Opens your log system at the time of a run or a job |
+| [`log-search`](log-search) | link | Opens your log system for a repository, a pull request, a run or a job |
 
 Look at what one would do before you install it:
 

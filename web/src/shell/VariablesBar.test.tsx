@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { repoNames } from './VariablesBar'
+import { aSummary } from '../features/context/context.fixture'
+import { facets } from '../features/fleet/derive'
+import { optionsOf, repoNames } from './VariablesBar'
+
+describe('optionsOf', () => {
+  it('offers every followed repository and what the runs hold', () => {
+    const held = facets([
+      aSummary({ repo: 'acme/web', workflow: 'release' }),
+      aSummary({ repo: 'acme/web', workflow: 'ci' }),
+    ])
+    const options = optionsOf(['acme/web', 'acme/api'], held)
+    expect(options.repo).toEqual(['acme/api', 'acme/web'])
+    expect(options.workflow).toEqual(['ci', 'release'])
+  })
+})
 
 describe('repoNames', () => {
   it('calls a repository of the own organization by its name alone', () => {

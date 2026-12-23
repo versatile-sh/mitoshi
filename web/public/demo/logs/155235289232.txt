@@ -1,0 +1,45 @@
+2026-12-18T15:19:04.3333333Z Current runner version: '2.335.1'
+2026-12-18T15:19:04.6666666Z Runner Image Provisioner
+2026-12-18T15:19:05.0000000Z Prepare all required actions
+2026-12-18T15:19:05.3333333Z Getting action download info
+2026-12-18T15:19:05.6666666Z Complete job name: ci
+2026-12-18T15:19:06.0000000Z ##[group]Run The plan and every shard succeeded
+2026-12-18T15:19:06.0000000Z ##[endgroup]
+2026-12-18T15:19:06.0000000Z test plan: result=success
+2026-12-18T15:19:06.0000000Z test shards: result=success
+2026-12-18T15:19:06.0000000Z ##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+2026-12-18T15:19:06.0000000Z ##[endgroup]
+2026-12-18T15:19:06.5000000Z Syncing repository: versatile-sh/vtc
+2026-12-18T15:19:07.0000000Z Fetching the repository
+2026-12-18T15:19:07.5000000Z HEAD is now at 86271be Batch Playwright and Jest suites
+2026-12-18T15:19:08.0000000Z ##[group]Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+2026-12-18T15:19:08.0000000Z ##[endgroup]
+2026-12-18T15:19:08.2500000Z Setup go version spec 1.27.5
+2026-12-18T15:19:08.5000000Z Found in cache @ /opt/hostedtoolcache/go/1.27.5/x64
+2026-12-18T15:19:08.7500000Z Cache restored successfully
+2026-12-18T15:19:09.0000000Z ##[group]Run actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+2026-12-18T15:19:09.0000000Z ##[endgroup]
+2026-12-18T15:19:09.3333333Z Cache hit for: timings-main
+2026-12-18T15:19:09.6666666Z Cache restored successfully
+2026-12-18T15:19:10.0000000Z ##[group]Run actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+2026-12-18T15:19:10.0000000Z ##[endgroup]
+2026-12-18T15:19:10.6666666Z Total of 1 artifact(s) downloaded
+2026-12-18T15:19:11.3333333Z Download artifact has finished successfully
+2026-12-18T15:19:12.0000000Z ##[group]Run actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+2026-12-18T15:19:12.0000000Z ##[endgroup]
+2026-12-18T15:19:12.3333333Z Total of 1 artifact(s) downloaded
+2026-12-18T15:19:12.6666666Z Download artifact has finished successfully
+2026-12-18T15:19:13.0000000Z ##[group]Run Every package with tests passed in go test's own output
+2026-12-18T15:19:13.0000000Z ##[endgroup]
+2026-12-18T15:19:14.0000000Z Every package of the plan says ok
+2026-12-18T15:19:15.0000000Z ##[group]Run Every planned test ran exactly once and passed
+2026-12-18T15:19:15.0000000Z ##[endgroup]
+2026-12-18T15:19:15.0000000Z No test is missing, and none ran twice
+2026-12-18T15:19:15.0000000Z ##[group]Run Merge the timings for the next plan
+2026-12-18T15:19:15.0000000Z ##[endgroup]
+2026-12-18T15:19:15.0000000Z Merged the timings of 4 parts
+2026-12-18T15:19:15.0000000Z ##[group]Run actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+2026-12-18T15:19:15.0000000Z ##[endgroup]
+2026-12-18T15:19:15.5000000Z Cache saved with key: timings-main
+2026-12-18T15:19:16.0000000Z Post job cleanup.
+2026-12-18T15:19:16.0000000Z Post job cleanup.

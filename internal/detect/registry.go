@@ -86,6 +86,12 @@ var tunables = map[string][]tunable{
 		{key: "pct", lo: 0, loOpen: true, hi: 100000, set: func(c *model.Config, v float64) { c.RegressionPct = v }},
 		{key: "min_s", lo: 0, loOpen: true, hi: 86400, set: func(c *model.Config, v float64) { c.RegressionMinS = v }},
 		{key: "history_runs", lo: 1, hi: 100, integer: true, set: func(c *model.Config, v float64) { c.HistoryRuns = int(v) }},
+		{key: "high_s", lo: 0, loOpen: true, hi: 86400},
+		{key: "high_pct", lo: 0, loOpen: true, hi: 100000},
+		{key: "high_pct_s", lo: 0, loOpen: true, hi: 86400},
+		{key: "medium_s", lo: 0, loOpen: true, hi: 86400},
+		{key: "medium_pct", lo: 0, loOpen: true, hi: 100000},
+		{key: "medium_pct_s", lo: 0, loOpen: true, hi: 86400},
 	},
 	"CST001": {
 		{key: "budget_usd", lo: 0, hi: 1e9, set: func(c *model.Config, v float64) { c.BudgetUSD = v }},

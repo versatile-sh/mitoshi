@@ -11,7 +11,7 @@ import {
   pace,
   readDelivery,
   readings,
-  span,
+  pendingOf,
 } from './delivery'
 import { readNamed, withNamed } from './named'
 
@@ -84,14 +84,19 @@ describe('a definition', () => {
   })
 })
 
-describe('pace and span', () => {
+describe('pace', () => {
   it('use the unit people say', () => {
     expect(pace(12.4)).toEqual({ value: '12', per: 'a day' })
     expect(pace(5 / 7)).toEqual({ value: '5', per: 'a week' })
     expect(pace(0.07)).toEqual({ value: '2.1', per: 'a month' })
-    expect(span(80 * 3600)).toBe('3d 8h')
-    expect(span(47.6 * 3600 + 86_400)).toBe('3d 0h')
-    expect(span(90)).toBe('1m 30s')
+  })
+})
+
+describe('pendingOf', () => {
+  it('counts a repository once, though its deploys and its pull requests are both being read', () => {
+    const d = readDelivery({ reads: { pending: 3 }, pull_reads: { pending: 5 } })
+    expect(pendingOf(d)).toBe(5)
+    expect(pendingOf(fleet)).toBe(0)
   })
 })
 

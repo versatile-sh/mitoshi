@@ -27,13 +27,15 @@ const (
 	ActionAdminAI       Action = "admin_ai"
 	ActionAdminErasure  Action = "admin_erasure"
 	ActionActGitHub     Action = "act_github"
+
+	ActionShareDashboards Action = "share_dashboards"
 )
 
 // RoleActions lists the actions each built-in role grants.
 var RoleActions = map[string][]Action{
 	"viewer":     {ActionReadRuns, ActionReadSamples, ActionReadAnalysis},
-	"maintainer": {ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport, ActionUseAI, ActionActGitHub},
-	"admin":      {ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport, ActionAdminAudit, ActionAdminAccess, ActionAdminSettings, ActionUseAI, ActionAdminAI, ActionAdminErasure, ActionActGitHub},
+	"maintainer": {ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport, ActionUseAI, ActionActGitHub, ActionShareDashboards},
+	"admin":      {ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport, ActionAdminAudit, ActionAdminAccess, ActionAdminSettings, ActionUseAI, ActionAdminAI, ActionAdminErasure, ActionActGitHub, ActionShareDashboards},
 	"auditor":    {ActionAdminAudit},
 }
 
@@ -50,7 +52,7 @@ func RolesAllow(roles []string, a Action) bool {
 // ValidAction reports whether a is a known action.
 func ValidAction(a Action) bool {
 	switch a {
-	case ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport, ActionAdminAudit, ActionAdminAccess, ActionAdminSettings, ActionUseAI, ActionAdminAI, ActionAdminErasure, ActionActGitHub:
+	case ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport, ActionAdminAudit, ActionAdminAccess, ActionAdminSettings, ActionUseAI, ActionAdminAI, ActionAdminErasure, ActionActGitHub, ActionShareDashboards:
 		return true
 	}
 	return false

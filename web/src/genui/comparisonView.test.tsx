@@ -133,10 +133,10 @@ describe('the result of the comparison tool', () => {
 
   it('tells a run without a report and runs that were still being read', () => {
     const bare = { ...run, tools: [] }
-    expect(draw({ ...result, runs: [bare] })).toContain('ci: no browser test report.')
+    expect(draw({ ...result, runs: [bare] })).toContain('ci: no test report.')
     expect(draw({ ...result, runs: [{ ...bare, running: true }] })).toContain('ci: still going')
     expect(draw({ ...result, runs: [], reading: 1, looking: 1 })).toContain('2 more runs')
-    expect(draw({ repo: 'o/r', runs: [] })).toContain('No browser tests to compare')
+    expect(draw({ repo: 'o/r', runs: [] })).toContain('No tests to compare')
   })
 
   it('falls back on a payload of the wrong shape instead of drawing half of it', () => {

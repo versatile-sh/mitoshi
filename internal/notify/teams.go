@@ -94,7 +94,7 @@ func headline(p Payload) string {
 	case p.Followed != nil:
 		return endHeadline(p)
 	case p.BrokenTests != nil:
-		return plural(p.BrokenTests.Total, "browser test broke", "browser tests broke") + " in " + p.Run.Repo
+		return plural(p.BrokenTests.Total, "test broke", "tests broke") + " in " + p.Run.Repo
 	case p.FlakyRate != nil:
 		return fmt.Sprintf("The flaky rate of %s is %s%%, above %d%%", p.Run.Repo, percent(p.FlakyRate.Percent), p.FlakyRate.Above)
 	case p.Event == EventRegression:
@@ -133,7 +133,11 @@ func cardLines(p Payload) (head []cardBlock, lines []cardBlock, more int) {
 			more = len(p.Findings) - maxTests
 			break
 		}
-		lines = append(lines, block("small", cardText{Text: clip(f.Severity, 20) + " " + clip(f.Detector, 40) + ": ", Weight: "bolder"}, cardText{Text: clip(f.Title, 200)}))
+		what, happened := f.said()
+		lines = append(lines, block("small", cardText{Text: clip(f.Severity, 20) + " " + clip(f.Detector, 40) + ": ", Weight: "bolder"}, cardText{Text: clip(what, 300)}))
+		if happened != "" {
+			lines = append(lines, block("none", cardText{Text: clip(happened, 300), Subtle: true}))
+		}
 	}
 	return head, lines, more
 }

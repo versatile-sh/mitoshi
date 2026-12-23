@@ -4,7 +4,7 @@ import { at, placeOf } from './open'
 import { REPO, RUN } from './pages'
 
 const TESTS = `/run/${RUN}?tab=tests`
-const PULL = `/pr/${REPO}/712`
+const PULL = `/pr/${REPO}/712?tab=tests`
 
 const open = async (page: Page, place: string, query?: string) => {
   await page.goto(at(place, query))
@@ -22,17 +22,15 @@ test.describe('the comparison of browser tests', () => {
     test.skip(info.project.name !== '1280x720', 'one desktop size is enough for a behaviour check')
   })
 
-  test('open a new failure from the pull request, and go back to the comparison of its run', async ({
-    page,
-  }) => {
+  test('open a new failure from the pull request, beside the comparison of its run', async ({ page }) => {
     await open(page, PULL)
-    const rows = page.locator('#pr-tests li')
+    const rows = page.locator('#pr-tests .pr-test')
     await expect(rows.first()).toContainText('matches the reference image')
     await rows.first().click({ position: { x: 20, y: 20 } })
     await expect(page.getByRole('heading', { name: 'matches the reference image' })).toBeVisible()
     expect(await placeOf(page)).toContain('view=compare')
-    await page.getByRole('link', { name: 'All tests' }).click()
-    await expect(page.getByRole('button', { name: /^New failures/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^New failures/ })).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.locator('#e2e-view .is-open')).toContainText('matches the reference image')
   })
 
   test('show the rest of a long list where it is, and fold it again', async ({ page }) => {
@@ -40,14 +38,14 @@ test.describe('the comparison of browser tests', () => {
       .find((c) => c.id === 'pr-tests-long')
       ?.mock?.(page)
     await open(page, PULL)
-    const rows = page.locator('#pr-tests li')
+    const rows = page.locator('#pr-tests .pr-test')
     await expect(rows).toHaveCount(6)
-    const more = page.getByRole('button', { name: 'Show 44 more tests' })
+    const more = page.getByRole('button', { name: '44 more tests' })
     await more.scrollIntoViewIfNeeded()
-    const before = await topOf(page, '#pr-tests li')
+    const before = await topOf(page, '#pr-tests .pr-test')
     await more.click()
     await expect(rows).toHaveCount(50)
-    expect(await topOf(page, '#pr-tests li')).toBe(before)
+    expect(await topOf(page, '#pr-tests .pr-test')).toBe(before)
     const fewer = page.getByRole('button', { name: 'Show fewer tests' })
     await expect(fewer).toHaveAttribute('aria-expanded', 'true')
     await fewer.press('Enter')
@@ -97,6 +95,6 @@ test.describe('the comparison of browser tests', () => {
     const removed = page.locator('tbody[id]', { has: page.getByRole('img', { name: 'Not in this run' }) })
     await expect(removed.getByRole('link')).toHaveCount(2)
     for (const link of await removed.getByRole('link').all())
-      await expect(link).toHaveAttribute('href', /\/run\/versatile-sh\/vtc\/50322552217\/1\?.*&test=/)
+      await expect(link).toHaveAttribute('href', /\/run\/versatile-sh\/vtc\/50322550217\/1\?.*&test=/)
   })
 })

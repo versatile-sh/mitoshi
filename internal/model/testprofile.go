@@ -40,10 +40,19 @@ type TestProfile struct {
 	Packages    []PackageShare   `json:"packages"`
 }
 
+// RunName is what a run is called, the workflow and its number, with the commit it ran on; it is empty for a run that is not stored.
+type RunName struct {
+	RunNumber int    `json:"run_number,omitempty"`
+	Workflow  string `json:"workflow,omitempty"`
+	Branch    string `json:"branch,omitempty"`
+	SHA       string `json:"sha,omitempty"`
+}
+
 // TestHistoryPoint is one run of a test in its history, oldest first.
 type TestHistoryPoint struct {
-	RunID     int64     `json:"run_id"`
-	Attempt   int       `json:"attempt"`
+	RunID   int64 `json:"run_id"`
+	Attempt int   `json:"attempt"`
+	RunName
 	DurationS float64   `json:"duration_s"`
 	Outcome   string    `json:"outcome"`
 	At        time.Time `json:"at"`

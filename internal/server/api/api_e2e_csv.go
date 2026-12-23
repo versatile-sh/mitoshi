@@ -173,7 +173,7 @@ var e2eTestCSV = []csvColumn[model.E2ETestStat]{
 	{"quarantined_until", func(t model.E2ETestStat) string { return csvUntil(t.Quarantine) }},
 }
 
-var e2eTestCSVName = map[string]string{"failing": "e2e-tests", "flaky": "e2e-flaky", "slowest": "e2e-slowest"}
+var e2eTestCSVName = map[string]string{"all": "e2e-tests", "failing": "e2e-failing", "flaky": "e2e-flaky", "slowest": "e2e-slowest"}
 
 var e2eErrorCSV = []csvColumn[model.E2EErrorStat]{
 	{"repo", func(e model.E2EErrorStat) string { return e.Repo }},

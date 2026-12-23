@@ -16,6 +16,24 @@ describe('revealInline', () => {
     expect(left.scrollLeft).toBe(30)
   })
 
+  it('keeps the item clear of the end where a strip that goes on fades', () => {
+    const strip = box(0, 100)
+    revealInline(strip, box(50, 90), 20)
+    expect(strip.scrollLeft).toBe(10)
+  })
+
+  it('brings an item out from under the fade at the end', () => {
+    const strip = box(0, 100, 10)
+    revealInline(strip, box(40, 95), 20)
+    expect(strip.scrollLeft).toBe(25)
+  })
+
+  it('never pushes the start of a wide item out at the other side', () => {
+    const strip = box(0, 100)
+    revealInline(strip, box(10, 160), 20)
+    expect(strip.scrollLeft).toBe(10)
+  })
+
   it('leaves a strip alone when the item is already in view', () => {
     const strip = box(0, 100, 12)
     revealInline(strip, box(10, 60))

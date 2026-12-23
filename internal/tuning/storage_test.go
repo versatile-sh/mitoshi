@@ -106,6 +106,27 @@ func TestACacheIsWeighedOnlyWhenTheRunsShowAHitAndAMiss(t *testing.T) {
 	}
 }
 
+func TestACacheIsWeighedOnEachKindOfRunnerAlone(t *testing.T) {
+	t.Parallel()
+	var runs []model.Run
+	for i := range 8 {
+		quick, slow := cachedJob(int64(i), 10+i%3), cachedJob(int64(i), 90+i%3)
+		quick.Jobs[0].Labels, slow.Jobs[0].Labels = []string{"ubuntu-latest"}, []string{"macos-latest"}
+		quick.Jobs[0].Name, slow.Jobs[0].Name = "build (ubuntu-latest)", "build (macos-latest)"
+		quick.Jobs = append(quick.Jobs, slow.Jobs[0])
+		runs = append(runs, quick)
+	}
+	p := CachePays(runs)
+	if len(p) != 2 || p[0].Class != "linux" || p[1].Class != "macos" {
+		t.Fatalf("one row for each kind of runner: %+v", p)
+	}
+	for _, one := range p {
+		if one.Job != "build" || one.Jobs != 8 || one.HitPct != nil || one.NetS != nil {
+			t.Errorf("a slower machine is not a miss: %+v", one)
+		}
+	}
+}
+
 func TestFamiliesOfNames(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[string]string{

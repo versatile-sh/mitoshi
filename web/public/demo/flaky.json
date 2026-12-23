@@ -1,69 +1,16 @@
 {
-  "tests": [
-    {
-      "repo": "versatile-sh/vtc",
-      "workflow": "ci",
-      "suite": "internal/sched",
-      "name": "TestSchedulerFanout",
-      "file": "internal/sched/sched_test.go",
-      "runs": 24,
-      "shas": 9,
-      "flips": 4,
-      "flip_rate": 0.444,
-      "last_seen": "2026-12-01T09:40:00Z",
-      "last_flip": "2026-12-01T09:40:00Z",
-      "quarantined": false
-    },
-    {
-      "repo": "versatile-sh/vtc",
-      "workflow": "ci",
-      "suite": "internal/cache",
-      "name": "TestEvictUnderLoad",
-      "file": "internal/cache/evict_test.go",
-      "runs": 24,
-      "shas": 9,
-      "flips": 1,
-      "flip_rate": 0.111,
-      "last_seen": "2026-11-30T17:05:00Z",
-      "last_flip": "2026-11-29T11:20:00Z",
-      "quarantined": false
-    }
-  ],
-  "quarantined": [
-    {
-      "repo": "versatile-sh/vtc",
-      "workflow": "ci",
-      "suite": "internal/net",
-      "name": "TestRetryBackoff",
-      "runs": 22,
-      "shas": 8,
-      "flips": 3,
-      "flip_rate": 0.375,
-      "last_seen": "2026-12-01T08:10:00Z",
-      "last_flip": "2026-11-30T14:30:00Z",
-      "quarantined": true,
-      "quarantine": {
-        "repo": "versatile-sh/vtc",
-        "suite": "internal/net",
-        "name": "TestRetryBackoff",
-        "reason": "Tracked in an issue; the timer is not injectable yet",
-        "actor": "ana",
-        "at": "2026-11-28T10:00:00Z",
-        "stack": "go",
-        "until": "2027-01-15T00:00:00Z"
-      }
-    }
-  ],
-  "coverage": {
-    "runs_considered": 24,
-    "runs_scanned": 24,
-    "runs_with_reports": 24,
-    "runs_without_reports": 0,
-    "runs_failed": 0,
-    "truncated": false,
-    "globs": [
-      "*junit*",
-      "*test-results*"
-    ]
-  }
+ "tests": [
+  {"repo":"versatile-sh/web-shop","workflow":"ci","suite":"tests/search.spec.ts","name":"Search › finds a product by its name","runs":38,"shas":34,"flips":8,"flip_rate":0.23529411764705882,"last_seen":"2026-12-18T15:38:20Z","last_flip":"2026-12-18T15:38:20Z","quarantined":false},
+  {"repo":"versatile-sh/vtc","workflow":"ci","suite":"internal/sched","name":"TestSchedulerFanout","file":"internal/sched/sched_test.go","runs":24,"shas":23,"flips":6,"flip_rate":0.261,"last_seen":"2026-12-18T15:06:04Z","last_flip":"2026-12-18T13:55:16Z","quarantined":false},
+  {"repo":"versatile-sh/vtc","workflow":"ci","suite":"e2e/checkout.spec.ts","project":"webkit","name":"checkout › pays with a saved card after the session was renewed in another tab","file":"e2e/checkout.spec.ts","runs":23,"shas":22,"flips":5,"flip_rate":0.227,"last_seen":"2026-12-18T15:06:04Z","last_flip":"2026-12-18T11:45:40Z","quarantined":false},
+  {"repo":"versatile-sh/web-shop","workflow":"ci","suite":"tests/basket.spec.ts","name":"Basket › keeps the products after a reload","runs":38,"shas":34,"flips":4,"flip_rate":0.11764705882352941,"last_seen":"2026-12-18T15:38:20Z","last_flip":"2026-12-17T15:15:40Z","quarantined":false},
+  {"repo":"versatile-sh/vtc","workflow":"ci","suite":"e2e/checkout.spec.ts","project":"firefox","name":"checkout › keeps the basket when the network is slow","file":"e2e/checkout.spec.ts","runs":23,"shas":22,"flips":3,"flip_rate":0.136,"last_seen":"2026-12-18T15:06:04Z","last_flip":"2026-12-18T00:08:52Z","quarantined":false},
+  {"repo":"versatile-sh/vtc","workflow":"ci","suite":"internal/cache","name":"TestEvictUnderLoad","file":"internal/cache/evict_test.go","runs":24,"shas":23,"flips":2,"flip_rate":0.087,"last_seen":"2026-12-18T15:06:04Z","last_flip":"2026-12-17T14:51:40Z","quarantined":false},
+  {"repo":"versatile-sh/vtc","workflow":"ci","suite":"internal/report","name":"TestReportMergesLateShards","file":"internal/report/merge_test.go","runs":24,"shas":23,"flips":1,"flip_rate":0.043,"last_seen":"2026-12-18T15:06:04Z","last_flip":"2026-12-16T14:24:40Z","quarantined":false}
+ ],
+ "quarantined": [
+  {"repo":"versatile-sh/vtc","workflow":"ci","suite":"internal/net","name":"TestRetryBackoff","runs":22,"shas":21,"flips":5,"flip_rate":0.238,"last_seen":"2026-12-18T15:06:04Z","last_flip":"2026-12-18T13:55:16Z","quarantined":true,"quarantine":{"repo":"versatile-sh/vtc","suite":"internal/net","name":"TestRetryBackoff","stack":"go","reason":"Tracked in an issue; the timer is not injectable yet","actor":"ana","at":"2026-12-18T10:00:00Z","until":"2027-01-15T00:00:00Z"}},
+  {"repo":"versatile-sh/vtc","workflow":"ci","suite":"internal/walk","name":"TestWatchSeesARenamedFolder","runs":21,"shas":20,"flips":1,"flip_rate":0.05,"last_seen":"2026-12-18T15:06:04Z","last_flip":"2026-12-18T08:39:40Z","quarantined":true,"quarantine":{"repo":"versatile-sh/vtc","suite":"internal/walk","name":"TestWatchSeesARenamedFolder","stack":"go","reason":"The watcher reports a rename twice on some machines","actor":"rui","at":"2026-11-18T10:00:00Z","until":"2026-12-18T00:00:00Z","expired":true}}
+ ],
+ "coverage": {"runs_considered":252,"runs_scanned":252,"runs_with_reports":62,"runs_without_reports":190,"runs_failed":0,"cases":32038,"truncated":true,"globs":["*junit*","*test-results*","*playwright*","*blob-report*","*cypress*"]}
 }

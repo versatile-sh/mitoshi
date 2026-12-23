@@ -18,7 +18,9 @@ export type LineAt = { repo: string; id: number; attempt: number; job: number } 
 export const lineAt = ({ repo, run_id: id, attempt, job_id: job, n, t }: LogLine): LineAt | null =>
   job === undefined ? null : { repo, id, attempt, job, ...(n ? { line: n } : { at: t }) }
 
-const saysNothing = (text: string): boolean => readable(text).trim() === ''
+const DRAWN = /^[\s|+=_*#\-\u2010-\u2015\u2500-\u259F]*$/
+
+const saysNothing = (text: string): boolean => DRAWN.test(readable(text))
 
 /** The answer for the lines of a search that holds whole logs, as the sample data does. */
 export const aroundIn = (lines: readonly LogLine[], at: LineAt): LinesAround => {

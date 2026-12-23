@@ -1,12 +1,13 @@
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
-import { openBrowser } from './address.fixture'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { openBrowser, openTab } from './address.fixture'
 
-const openAt = async (address: string) => {
+const openAt = async (address: string, kept?: unknown) => {
   vi.resetModules()
-  const browser = openBrowser(address)
+  const browser = openBrowser(address, kept)
   return { browser, ...(await import('./address')) }
 }
 
+beforeEach(openTab)
 afterEach(() => vi.unstubAllGlobals())
 
 describe('an address from before the paths', () => {
@@ -89,13 +90,116 @@ describe('the address of another place', () => {
     expect(addressOf('/runs?range=24h')).toBe('/runs?demo&range=24h')
   })
 
+  it('leaves the filters behind on the way into the sample data, whose repositories have other names', async () => {
+    const real = await openAt('/runs?range=7d&var-repo=acme/web&var-branch=main')
+    expect(real.addressOf('/runs?demo=')).toBe('/runs?range=7d&demo=')
+    const sample = await openAt('/runs?demo&var-repo=acme/web')
+    expect(sample.addressOf('/queue')).toBe('/queue?demo&var-repo=acme/web')
+    expect(sample.addressOf('/queue?demo=')).toBe('/queue?var-repo=acme/web&demo=')
+  })
+
+  it('names a repository the way people write it', async () => {
+    const { browser, addressOf, push, replaceShared } = await openAt('/runs?var-repo=acme%2Fweb')
+    expect(addressOf('/queue')).toBe('/queue?var-repo=acme/web')
+    push('/queue?var-repo=acme%2Fapi')
+    expect(browser.bar()).toBe('/queue?var-repo=acme/api')
+    replaceShared((q) => q.set('var-repo', 'acme/shop'))
+    expect(browser.bar()).toBe('/queue?var-repo=acme/shop')
+  })
+
+  it('is where the reader is already when nothing it says would change', async () => {
+    const { isHere } = await openAt('/queue?label=linux&range=7d&var-repo=acme/web')
+    expect(isHere('/queue?label=linux')).toBe(true)
+    expect(isHere('/queue?label=linux&var-repo=acme%2Fweb')).toBe(true)
+    expect(isHere('/queue?label=linux&var-repo=acme/api')).toBe(false)
+    expect(isHere('/queue')).toBe(false)
+  })
+
   it('is the link to send once the host stands before it', async () => {
     const { linkTo } = await openAt('/runs?range=7d')
     expect(linkTo('/repos')).toBe('https://ci.example/repos?range=7d')
   })
 })
 
+const pick = (repo: string) => (q: URLSearchParams) => q.set('var-repo', repo)
+
+const drop = (q: URLSearchParams) => q.delete('var-repo')
+
+describe('a filter the reader sets', () => {
+  it('holds on every page, also on the way back and forward', async () => {
+    const { browser, push, replaceShared } = await openAt('/runs')
+    push('/trends?var-repo=acme/api')
+    push('/queue?label=linux')
+    replaceShared(pick('acme/web'))
+    browser.back()
+    expect(browser.bar()).toBe('/trends?var-repo=acme/web')
+    browser.back()
+    expect(browser.bar()).toBe('/runs?var-repo=acme/web')
+    browser.forward()
+    browser.forward()
+    expect(browser.bar()).toBe('/queue?label=linux&var-repo=acme/web')
+  })
+
+  it('stays cleared on every page once it is cleared on one', async () => {
+    const { browser, push, replaceShared } = await openAt('/runs?range=7d&var-repo=acme/web')
+    push('/queue')
+    replaceShared(drop)
+    browser.back()
+    expect(browser.bar()).toBe('/runs?range=7d')
+  })
+
+  it('is not what a link says: that holds from the page it opens, and ends on the way back', async () => {
+    const { browser, push, replaceShared } = await openAt('/runs')
+    replaceShared(pick('acme/web'))
+    push('/queue?var-repo=acme/api')
+    browser.back()
+    expect(browser.bar()).toBe('/runs?var-repo=acme/web')
+    browser.forward()
+    expect(browser.bar()).toBe('/queue?var-repo=acme/api')
+  })
+
+  it('holds on the way back after the app loaded again, and not in a link pasted into the tab', async () => {
+    const first = await openAt('/runs?range=7d')
+    const left: unknown = history.state
+    first.push('/queue')
+    first.replaceShared(pick('acme/web'))
+    expect((await openAt('/runs?range=7d', left)).browser.bar()).toBe('/runs?range=7d&var-repo=acme/web')
+    expect((await openAt('/runs?range=7d')).browser.bar()).toBe('/runs?range=7d')
+  })
+
+  it('is said to who puts the address in order, so that what was chosen for another one can go', async () => {
+    const { browser, place, push, replaceShared, rewrite, settleWith } = await openAt('/runs')
+    const said: string[][] = []
+    settleWith((changed) => {
+      said.push([...changed])
+      if (changed.has('var-repo')) rewrite(place().replace('label=linux', ''))
+    })
+    push('/queue?label=linux')
+    push('/trends?var-repo=acme/api')
+    replaceShared(pick('acme/web'))
+    browser.back()
+    expect(said).toEqual([[], [], [], ['var-repo'], ['var-repo']])
+    expect(browser.bar()).toBe('/queue?var-repo=acme/web')
+  })
+
+  it('works without a store, for as long as the page is on screen', async () => {
+    vi.stubGlobal('sessionStorage', undefined)
+    const { browser, push, replaceShared } = await openAt('/runs')
+    replaceShared(pick('acme/web'))
+    push('/queue')
+    expect(browser.bar()).toBe('/queue?var-repo=acme/web')
+  })
+})
+
 describe('a move', () => {
+  it('to the same place with another filter keeps what the entry notes about it, such as its scroll', async () => {
+    const { push } = await openAt('/trends', { scrollKey: 'a' })
+    push('/trends?var-repo=acme/web')
+    expect(history.state).toMatchObject({ scrollKey: 'a' })
+    push('/queue')
+    expect(history.state).not.toHaveProperty('scrollKey')
+  })
+
   it('to another place is an entry of the history and tells only who asked for the place', async () => {
     const { browser, onPlace, onShared, place, push } = await openAt('/runs?range=7d')
     const [moved, changed] = [vi.fn(), vi.fn()]

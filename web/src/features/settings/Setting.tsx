@@ -94,7 +94,11 @@ export type FactProps = {
 export const Fact = ({ id, label, help, note, wide = false, children }: FactProps) => {
   const row = useShownSetting(id ?? '')
   return (
-    <div ref={row} className={wide ? 'st-row is-wide' : 'st-row'} {...(id ? { id: settingId(id) } : {})}>
+    <div
+      ref={row}
+      className={wide ? 'st-row is-wide' : 'st-row is-fact'}
+      {...(id ? { id: settingId(id) } : {})}
+    >
       <Text label={label} help={help} />
       <div className="st-fact">
         {children}

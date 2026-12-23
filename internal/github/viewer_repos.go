@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	viewerReposPath = "/user/repos?affiliation=owner,collaborator,organization_member&sort=pushed&per_page=100"
+	viewerReposPath = viewerPath + "?affiliation=owner,collaborator,organization_member&sort=pushed&per_page=100"
 	firstPages      = 2
 )
 

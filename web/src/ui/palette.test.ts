@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
+import kit from './kit.css?raw'
 import tokens from './tokens.css?raw'
 
 type Vec = readonly [number, number, number]
@@ -194,8 +195,20 @@ describe.each(['light', 'dark'] as const)('interface contrast, %s theme', (theme
     ]) {
       expect(contrast(color(name), background), name).toBeGreaterThanOrEqual(4.5)
     }
-    for (const name of ['--control-line', '--chart-cpu', '--chart-mem', '--chart-io']) {
+    for (const name of ['--control-line', '--chart-cpu', '--chart-mem', '--chart-io', '--warn-fill']) {
       expect(contrast(color(name), background), name).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it('keeps the words of a tooltip legible, the quiet ones too', () => {
+    const background = color('--tip-bg')
+    for (const [name, own] of [
+      ['--fg', '--tip-fg'],
+      ['--fg-soft', '--tip-fg'],
+      ['--muted', '--tip-muted'],
+    ] as const) {
+      expect(/\n\.tip \{[^}]*/.exec(kit)?.[0], name).toContain(`${name}: var(${own});`)
+      expect(contrast(color(own), background), own).toBeGreaterThanOrEqual(4.5)
     }
   })
 })

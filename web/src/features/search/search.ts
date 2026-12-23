@@ -18,15 +18,16 @@ import {
   settingEntriesOf,
 } from './places'
 import { rootOf, type Place } from './recent'
-import { jobEntries, prEntry, repoEntry, runEntry, workflowEntries } from './things'
+import { fileEntries, jobEntries, prEntry, repoEntry, runEntry, workflowEntries } from './things'
 
-/** Everything one opening of the search is made from. */
+/** Everything one opening of the search is made from; `only` is the repository the page on screen shows alone. */
 export type Source = {
   known: Known
   repos: readonly string[]
   favourites: readonly string[]
   org: string
   here: string
+  only: string | null
   lastRepo: string
   who: SettingsReader
   settings: SettingsDoc | null | undefined
@@ -93,19 +94,17 @@ const recentOf = (source: Source, entries: ReadonlyMap<string, Entry>): Entry[] 
   })
 }
 
-const repoHere = ({ here }: Source): string => repoOf(parseRoute(here)) ?? ''
-
 const reposOf = (source: Source): Entry[] => {
   const {
     repos,
     org,
     favourites,
+    only,
     known: { health },
   } = source
-  const repo = repoHere(source)
   const starred = new Set(favourites)
   return repos.map((name) =>
-    repoEntry(name, org, health.get(name), starred.has(name) ? FAVOURITE : name === repo ? HERE : 0),
+    repoEntry(name, org, health.get(name), starred.has(name) ? FAVOURITE : name === only ? HERE : 0),
   )
 }
 
@@ -117,15 +116,14 @@ const indexOf = (source: Source): Index => {
     const alike = repos.map(ofOneKind)
     return { entries: keyed(alike), repos: alike, recent: [] }
   }
-  const { known: read, org, here, favourites } = source
-  const repo = repoHere(source)
-  const near = (name: string): number => (name === repo ? HERE : 0)
+  const { known: read, org, here, only, favourites } = source
+  const near = (name: string): number => (name === only ? HERE : 0)
   const route = parseRoute(here)
   const view =
     route.name === 'run'
       ? read.views.find((v) => v.run.id === route.id && v.run.repo === route.repo)
       : undefined
-  const tabbed = new Set([repo || source.lastRepo, ...favourites].filter(Boolean))
+  const tabbed = new Set([only ?? source.lastRepo, ...favourites].filter(Boolean))
   const entries = keyed([
     ...pageEntries(),
     ...repos,
@@ -139,6 +137,7 @@ const indexOf = (source: Source): Index => {
     ...read.runs.map((run) => runEntry(run, org, near(run.repo))),
     ...settingEntriesOf(source.who, source.settings),
     ...read.views.flatMap((v) => jobEntries(v, org, v === view ? HERE : 0)),
+    ...(route.name === 'pr' ? fileEntries(route, read.files.get(`${route.repo}#${route.number}`)) : []),
   ])
   const recent = recentOf(source, entries)
   for (const entry of recent) entries.set(entry.item.id, entry)
@@ -209,7 +208,7 @@ const guessesIn = (
     return [{ ...entry, text: { ...entry.text, names }, unseen: { ...entry.unseen, names } }]
   }
   const others = words.filter((word) => numberIn(word) === null)
-  const repo = others.length > 0 ? repoNamedBy(repos, others) : repoHere(source) || orElse()
+  const repo = others.length > 0 ? repoNamedBy(repos, others) : (source.only ?? orElse())
   if (!repo) return []
   const guess = guessOf(n, repo, source.org)
   return entries.has(guess.item.id) ? [] : [guess]

@@ -1,4 +1,5 @@
 import { bucketTitle, dayLabel } from '../../lib/chart/chartKit'
+import { ratesOf, type Rates } from '../../lib/rates'
 import { sum } from '../../lib/stats'
 
 /** The rule that decided the health of a repository and its numbers: `branch` is missing when every branch was judged, `since` is when the workflow broke and `more` counts the other red ones. */
@@ -16,7 +17,7 @@ export type HealthReason = {
 /** How the histories of one overview are cut: equal slots from a round moment. */
 export type HistoryWindow = { since: string; slot_s: number; slots: number }
 
-/** The workflow that took the most run time, with the medians of the older and the newer half of its runs. */
+/** The workflow that took the most run time, with the usual times of the older and the newer half of its runs. */
 export type MainWorkflow = {
   workflow: string
   runs: number
@@ -32,6 +33,12 @@ export type RepoHistory = {
   failed: number[]
   p50_s: (number | null)[]
   main: MainWorkflow
+}
+
+/** What passed and what failed in all the slots together. */
+export const ratesIn = (history: RepoHistory | undefined): Rates => {
+  const failed = sum(history?.failed ?? [])
+  return ratesOf(sum(history?.finished ?? []) - failed, failed)
 }
 
 const SLOWER_PCT = 10

@@ -33,7 +33,7 @@ export const RefreshControl = ({ read }: { read: FirstRead | null }) => {
   const readAt = useOverviewReadAt()
   const label = age ? 'Refresh from GitHub' : 'Refresh now'
   return (
-    <div className="refresh">
+    <div className="refresh joined">
       {read ? (
         <span className="refresh-age muted">{firstReadShort(read)}</span>
       ) : age ? (
@@ -64,7 +64,7 @@ export const RefreshControl = ({ read }: { read: FirstRead | null }) => {
           interval !== 'off'
             ? `Refreshes every ${refreshLabel[interval]}`
             : age
-              ? 'Only an open run updates by itself'
+              ? 'What you look at updates by itself'
               : 'Auto refresh is off'
         }
         tipPlacement="below"
@@ -73,7 +73,7 @@ export const RefreshControl = ({ read }: { read: FirstRead | null }) => {
         value={interval}
         options={refreshIntervals.map((r) => ({
           value: r,
-          text: r !== 'off' ? `Every ${refreshLabel[r]}` : age ? 'Open run only' : 'Off',
+          text: r !== 'off' ? `Every ${refreshLabel[r]}` : age ? 'By itself' : 'Off',
         }))}
         onSelect={(v) => {
           if (isRefresh(v)) setRefresh(v)

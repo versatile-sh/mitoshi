@@ -1,4 +1,4 @@
-import { plural } from '../../lib/format'
+import { count as thousands, plural } from '../../lib/format'
 import { Badge, Table, Th } from '../../ui'
 import { ListRow } from '../e2e/ListRow'
 import { usePaged } from '../e2e/parts'
@@ -29,13 +29,13 @@ const Share = ({ count }: { count: Count }) => {
   )
 }
 
-const usedText = ({ used, controls }: Count): string => `${used} of ${controls} used`
+const usedText = ({ used, controls }: Count): string => `${thousands(used)} of ${thousands(controls)} used`
 
 const ViewFacts = ({ view: v }: { view: ViewRow }) => (
   <>
     {v.untested ? (
       <>
-        <span className="ui-need">{v.untested} new without a test</span>
+        <span className="ui-need">{thousands(v.untested)} new without a test</span>
         {' · '}
       </>
     ) : null}

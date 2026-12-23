@@ -71,9 +71,9 @@ func summarizeVTC(runs []runTests) model.VTCSummary {
 	return sum
 }
 
-func (s *Handlers) timingTargets(repo, branch string) []scanRef {
+func (s *Handlers) timingTargets(ctx context.Context, repo, branch string) []scanRef {
 	var refs []scanRef
-	for _, rs := range s.deps.Hub.Runs(repo) {
+	for _, rs := range s.runs(ctx, repo) {
 		if rs.Status != model.StatusCompleted || (branch != "" && rs.Branch != branch) {
 			continue
 		}
@@ -116,8 +116,7 @@ func (s *Handlers) timingsAccess(w http.ResponseWriter, r *http.Request, repo st
 func (s *Handlers) timingsOIDC(w http.ResponseWriter, r *http.Request, repo, tok string) bool {
 	c, err := s.oidc.VerifyRun(r.Context(), tok)
 	if err != nil {
-		s.G.Denied(r, "anonymous", "timings.denied", "", "reason=invalid_oidc_token")
-		httpx.WriteProblem(w, r, http.StatusUnauthorized, "invalid token")
+		intake.RefuseRun(s.G, w, r, "timings.denied", err)
 		return false
 	}
 	actor := "github-actions/" + c.Repository
@@ -153,7 +152,7 @@ func (s *Handlers) TestTimings(w http.ResponseWriter, r *http.Request) {
 	}
 	actx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()
-	records := s.vtcRecords(actx, s.timingTargets(repo, branch))
+	records := s.vtcRecords(actx, s.timingTargets(actx, repo, branch))
 	body := vtcrun.Timings(records, step)
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")

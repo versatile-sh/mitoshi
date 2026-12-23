@@ -24,11 +24,13 @@ const (
 	accessParam  = "access"
 	accessTTL    = 30 * 24 * time.Hour
 	accessKept   = 64
-	signInCSP    = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+	signInCSP    = plainCSP + "; form-action 'none'"
 )
 
 //go:embed signin.html
-var signInPage []byte
+var signInHTML string
+
+var signInPage = plainBytes(signInHTML)
 
 // AccessGate guards the UI with a one-time link that becomes a cookie; the browsers it let in are kept as hashes.
 type AccessGate struct {
@@ -120,15 +122,16 @@ func hashOf(value string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func cookieFor(r *http.Request) string {
+func (g *AccessGate) cookieFor(r *http.Request) string {
+	name := accessCookie
 	if _, port, err := net.SplitHostPort(r.Host); err == nil && port != "" {
-		return accessCookie + "_" + port
+		name += "_" + port
 	}
-	return accessCookie
+	return CookieName(name, g.secure)
 }
 
 func (g *AccessGate) valid(r *http.Request) bool {
-	c, err := r.Cookie(cookieFor(r))
+	c, err := r.Cookie(g.cookieFor(r))
 	if err != nil {
 		return false
 	}
@@ -201,7 +204,7 @@ func (g *AccessGate) Wrap(next http.Handler) http.Handler {
 				return
 			}
 			http.SetCookie(w, &http.Cookie{
-				Name: cookieFor(r), Value: v, Path: "/", HttpOnly: true, MaxAge: int(accessTTL / time.Second),
+				Name: g.cookieFor(r), Value: v, Path: "/", HttpOnly: true, MaxAge: int(accessTTL / time.Second),
 				Secure: g.secure, SameSite: http.SameSiteStrictMode,
 			})
 		}

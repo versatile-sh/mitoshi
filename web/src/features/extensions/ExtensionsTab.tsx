@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { poll } from '../../api/api'
 import { useConfig } from '../../app/config'
-import { toProblem } from '../../lib/problem'
+import { toProblem, wordsOf } from '../../lib/problem'
 import { sessionOf } from '../../shell/session'
-import { Button, CopyButton, Empty, Note } from '../../ui'
+import { Button, CopyButton, Note } from '../../ui'
 import { useLock } from '../settings/lock'
 import { Notice } from '../settings/Notice'
 import { useSettingAt } from '../settings/settingAnchor'
@@ -49,12 +49,12 @@ const Installed = ({ doc }: { doc: ExtensionsDoc }) => {
         </div>
       ) : null}
       {doc.extensions.length === 0 ? (
-        <div className="st-blank">
-          <Empty title="No extension is installed">
-            Put a folder with a file <code>extension.yaml</code> in the folder below. It shows here a few
-            seconds later, and the server does not have to start again.
-          </Empty>
-        </div>
+        <p className="st-row muted">
+          <span>
+            None yet. Put a folder with a file <code>extension.yaml</code> in the folder below. It shows here
+            a few seconds later, and the server does not have to start again.
+          </span>
+        </p>
       ) : (
         doc.extensions.map((x) => (
           <ExtensionRow
@@ -85,7 +85,7 @@ const Folder = ({ doc }: { doc: ExtensionsDoc }) => {
       aside={
         problem ? (
           <span className="field-error" role="alert">
-            {problem.detail || problem.title}
+            {wordsOf(problem)}
           </span>
         ) : (
           <span role="status">

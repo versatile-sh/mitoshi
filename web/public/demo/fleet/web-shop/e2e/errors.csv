@@ -1,0 +1,13 @@
+repo,error,frameworks,count,tests,runs,duration_ms,first_at,last_at,last_run_id,last_run_attempt,last_branch,last_sha,message
+versatile-sh/web-shop,fe8f59640ec17d48,playwright,10,1,10,84000,2026-12-07T12:45:40Z,2026-12-18T15:38:20Z,50322593997,1,feat/saved-card,6fd242312c0e6d593fee38ebdf61c130026719da,"Error: expect(locator).toHaveText(expected) failed
+Locator: getByRole('listitem').first()
+Expected: ""Blue raincoat"""
+versatile-sh/web-shop,c838fc2e0f071cc7,playwright,10,1,5,117500,2026-12-09T01:45:40Z,2026-12-17T15:15:40Z,50321095209,1,main,e5f09f38c1c75b16541b4fa69762a4923db40b09,"Error: expect(locator).toHaveCount(expected) failed
+Locator: getByRole('listitem')
+Expected: 2"
+versatile-sh/web-shop,5f429f87e451bc62,playwright,4,1,2,47000,2026-12-16T17:36:23Z,2026-12-16T18:39:40Z,50319834489,1,feat/street,b3672adebf9b485d7cf6a3837c2be3fa1a5ce2f2,"Error: expect(locator).toBeVisible() failed
+Locator: getByRole('option', { name: 'High Street' })
+Expected: visible"
+versatile-sh/web-shop,537b2f55b30a2f0b,playwright,2,1,1,23500,2026-12-18T15:38:20Z,2026-12-18T15:38:20Z,50322593997,1,feat/saved-card,6fd242312c0e6d593fee38ebdf61c130026719da,"Error: expect(locator).toHaveText(expected) failed
+Locator: getByRole('heading', { level: 1 })
+Expected: ""Order confirmed"""

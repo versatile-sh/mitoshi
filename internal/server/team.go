@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/ai/conv"
 	"github.com/versatile-sh/mitoshi/internal/ai/provider"
 	"github.com/versatile-sh/mitoshi/internal/cli"
@@ -52,7 +53,7 @@ import (
 const expandEvery = 15 * time.Second
 
 func newLogger(w io.Writer) *slog.Logger {
-	return slog.New(slog.NewJSONHandler(w, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	return slog.New(ahead.Quiet(slog.NewJSONHandler(w, &slog.HandlerOptions{Level: slog.LevelInfo})))
 }
 
 type rotating struct {
@@ -69,6 +70,16 @@ type rotating struct {
 	samples model.SampleSource
 	prs     model.PRSource
 	readers func() model.ReportReaders
+	knows   func(ctx context.Context, repo, sha string) []model.Run
+}
+
+func (r *rotating) setKnown(runs func(ctx context.Context, repo, sha string) []model.Run) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.knows = runs
+	if r.client != nil {
+		r.client.Knows(runs)
+	}
 }
 
 func (r *rotating) setReaders(now func() model.ReportReaders) {
@@ -92,6 +103,7 @@ func (r *rotating) get(ctx context.Context) (*github.DiagSource, model.SampleSou
 		r.cur = t
 		r.client = github.NewClient(t, r.apiURL)
 		r.client.SetGovernor(r.gov)
+		r.client.Knows(r.knows)
 		if r.bind != nil {
 			r.bind(r.client)
 		}
@@ -234,6 +246,15 @@ func (r *rotating) outdated(repo string) {
 	r.mu.Unlock()
 	if c != nil {
 		c.Outdated(repo)
+	}
+}
+
+func (r *rotating) heard(h github.Hook) {
+	r.mu.Lock()
+	c := r.client
+	r.mu.Unlock()
+	if c != nil {
+		c.Heard(h)
 	}
 }
 
@@ -458,7 +479,9 @@ const orgScopeRefresh = 30 * time.Second
 
 // MainServer runs the team server with webhooks, storage and access control.
 func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	fs := cli.New("server", "", "The server of a team: people sign in with GitHub and see the repositories that they can read there.")
+	fs := cli.New("server", "", "The server of a team: people sign in with GitHub and see the repositories that they can read there.").
+		Example("mitoshi server --config mitoshi.yaml --setup", "the first time: create its GitHub App").
+		Example("mitoshi server --config mitoshi.yaml", "start it")
 	path := fs.String("config", "", "configuration `file`, YAML or JSON")
 	setupMode := fs.Bool("setup", false, "create the GitHub App of the server and store its credentials")
 	if _, code, ok := fs.Read(args, stdout, stderr); !ok {
@@ -466,6 +489,10 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	if *path == "" {
 		return fs.Misuse(stderr, "it needs --config.")
+	}
+	if _, err := os.Stat(*path); errors.Is(err, os.ErrNotExist) {
+		say(stderr, "mitoshi:", withoutConfig(*path, inContainer()))
+		return 2
 	}
 	if *setupMode || firstRun(*path) {
 		return runSetup(ctx, *path, *setupMode, stderr)
@@ -504,6 +531,11 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	defer func() { _ = st.Close() }()
 	if err := store.CheckIsolation(ctx, st); err != nil && os.Getenv(allowPrivilegedDBEnv) != "1" {
 		say(stderr, "mitoshi: store:", err)
+		return 1
+	}
+	pulse := newPulse(st, log)
+	if err := pulse.Beat(ctx); err != nil {
+		say(stderr, "mitoshi:", err)
 		return 1
 	}
 	pool, _ := store.PostgresPool(st)
@@ -595,13 +627,14 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	browser := act.browserTests(e2e.Config{Source: runSrc, Store: st, Log: log, PublicURL: cfg.PublicURL}, cfg.Store)
 	defer browser.Close()
-	poller := live.New(intake.WithTuning(live.Options{Repos: repos, Source: runSrc, Engine: eng, Remaining: src.rate, Budget: src.gov, Settler: act.settler, OnSettled: act.settled(eng), OnCompleted: platform.Completed(browser.Completed(nil)), Shared: shared, OnChecked: board.Checked, Looks: looks}, act.cfg.Polling))
+	poller := live.New(intake.WithTuning(live.Options{Repos: repos, Source: runSrc, Engine: eng, Remaining: src.rate, Budget: src.gov, Settler: act.settler, OnSettled: act.settled(eng), OnCompleted: platform.Completed(browser.Completed(nil)), Shared: shared, OnChecked: board.Checked, Heard: src.heard, Looks: looks}, act.cfg.Polling))
 	hub := fleet.New(poller, repos, func(repo string) fleet.PollerHub {
 		e := engine.New(runSrc, src)
 		e.Store = st
 		_ = act.configure(e)
-		return live.New(live.Options{Repos: []string{repo}, Source: runSrc, Engine: e, Budget: src.gov, Settler: act.settler, OnSettled: act.settled(e), OnCompleted: platform.Completed(browser.Completed(nil)), Shared: shared, OnChecked: board.Checked, Looks: looks})
+		return live.New(live.Options{Repos: []string{repo}, Source: runSrc, Engine: e, Budget: src.gov, Settler: act.settler, OnSettled: act.settled(e), OnCompleted: platform.Completed(browser.Completed(nil)), Shared: shared, OnChecked: board.Checked, Heard: src.heard, Looks: looks})
 	})
+	src.setKnown(hub.CommitRuns)
 	secure := strings.HasPrefix(cfg.PublicURL, "https://") || cfg.TLSCert != ""
 	authn := &auth.Auth{
 		Keys: secrets.Session, ClientID: cfg.GitHub.ClientID, ClientSecret: secrets.ClientSecret,
@@ -638,9 +671,9 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	policy = applySimpleAccess(cfg, authn, policy)
 	opt := Options{
 		Mode: core.ModeServer, Repos: cfg.Repos, WebhookSecret: secrets.Webhook, PublicURL: cfg.PublicURL, Auth: authn,
-		OIDC:           &oidc.OIDCVerifier{Issuer: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience},
+		OIDC:           &oidc.OIDCVerifier{Issuer: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience, Log: log},
 		TrustedProxies: proxies, SecureCookies: secure, Policy: policy, SCIMToken: secrets.SCIMToken, SCIMRoles: cfg.SCIM().GroupRoles, SCIMProvider: cfg.SCIM().Provider, Current: act.current, Extensions: act.ext.host.Current, Retention: sweeper,
-		AI: core.AIOptions{Operator: cfg.AI, Providers: aiProviders, Chats: aiChats}, State: ps.stores, Org: strings.Join(cfg.Org, ","), TokenDefaultTTL: cfg.Tokens.Default(), TokenMaxTTL: cfg.Tokens.Max(), GitHubWrite: cfg.GitHub.Actions.Write, GitHubApprove: cfg.GitHub.Actions.Approve, GitHubApp: cfg.GitHub.AppID != 0,
+		AI: core.AIOptions{Operator: cfg.AI, Providers: aiProviders, Chats: aiChats}, State: ps.stores, Org: strings.Join(cfg.Org, ","), TokenDefaultTTL: cfg.Tokens.Default(), TokenMaxTTL: cfg.Tokens.Max(), GitHubWrite: cfg.GitHub.Actions.Write, GitHubApprove: cfg.GitHub.Actions.Approve, GitHubApp: cfg.GitHub.AppID != 0, GitHubWeb: otherGitHub(cfg.GitHub.APIURL),
 	}
 	if ps.settings != nil {
 		opt.AI.Store = settings.AIPolicy(ps.settings, guard.ActorFrom)
@@ -733,9 +766,9 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	srv := New(Deps{
 		AuditStreams: streams, Follows: follows,
 		Hub: hub, Store: st, Source: runSrc, Samples: src, RateRemaining: src.rate, Export: act.x, Branches: act.branches, Logger: log, ExtraRepos: hub.Repos, E2E: browser,
-		PRs: src, Workflows: src, Settings: hooks, Identity: identity, Platform: platform, PlatformMetrics: func(w io.Writer) { rt.WriteMetrics(w); streams.WriteMetrics(w) }, Discover: teamFind, HookClient: src.apiClient,
+		PRs: src, Workflows: src, Settings: hooks, Identity: identity, Platform: platform, PlatformMetrics: func(w io.Writer) { rt.WriteMetrics(w); streams.WriteMetrics(w); pulse.WriteMetrics(w) }, Discover: teamFind, HookClient: src.apiClient,
 		UserClient: func(token string) *github.Client { return github.NewClient(token, cfg.GitHub.APIURL) },
-		Answers:    board, Outdated: src.outdated,
+		Answers:    board, Outdated: src.outdated, Heard: src.heard,
 	}, opt)
 	if retr != nil {
 		retr.SetPolicy(srv.aiH.AIStore())
@@ -749,6 +782,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if !web.HasDashboard() {
 		log.Warn("this binary was built without the dashboard", "see", cfg.PublicURL)
 	}
+	go pulse.Run(ctx, func(err error) { log.Warn("the sign of life in the database was not written", "err", err.Error()) })
 	go ps.stores.Run(ctx, time.Now, func(err error) { log.Warn("state sweep failed", "err", err.Error()) })
 	if orgScope != nil && ps.settings != nil {
 		go orgScope.Run(ctx, orgScopeRefresh, func(err error) { log.Warn("organization scope reload failed", "err", err.Error()) })

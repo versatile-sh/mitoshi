@@ -37,9 +37,12 @@ func syntheticView() model.RunView {
 				Skipped: []model.Skipped{{ID: "RES001", Reason: "no samples"}},
 			},
 			Findings: []model.Finding{{
-				Detector: "PAR001", Target: "portability (windows)", Severity: model.SeverityHigh, Vs: "sibling mean",
-				Evidence: map[string]model.Metric{"ratio": {V: 2.7, U: "ratio"}, "max": {V: 822, U: "s"}, "extra": {V: 1, U: "count"}},
-				Savings:  model.Savings{Seconds: ptr(120), USD: ptr(0.1)},
+				Detector: "PAR001", Target: "portability (windows)", Severity: model.SeverityHigh, Vs: "the 2 jobs took 9m 22s on average",
+				Title: "One of 2 jobs runs 2.7 times as long as the other", Happened: "It ran 13m 42s, the other 5m 01s, and the run waits for the slowest one (shards of one matrix).",
+				Action:    model.Action{Kind: "rebalance_shards", Text: "Split the work by how long it takes, not by the number of files."},
+				Untrusted: map[string]string{"group": "portability (windows)", "slowest_job": "portability (windows, 1)"},
+				Evidence:  map[string]model.Metric{"ratio": {V: 2.7, U: "ratio"}, "max": {V: 822, U: "s"}, "extra": {V: 1, U: "count"}},
+				Savings:   model.Savings{Seconds: ptr(120), USD: ptr(0.1)},
 			}},
 		},
 	}
@@ -59,7 +62,7 @@ func TestMarkdownGolden(t *testing.T) {
 func TestMarkdownNoFindings(t *testing.T) {
 	t.Parallel()
 	got := Markdown(model.RunView{Run: model.Run{Workflow: "CI", Status: model.StatusInProgress}})
-	for _, want := range []string{"### **CI** · in\\_progress · wall 0s · runner 0s", "No findings.", "Coverage: sources none."} {
+	for _, want := range []string{"### **CI** · in\\_progress · duration 0s · machine time 0s", "Nothing to improve was found.", "Read from: nothing yet."} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in\n%s", want, got)
 		}
@@ -71,7 +74,7 @@ func TestMarkdownEscapesHostileText(t *testing.T) {
 	v := syntheticView()
 	v.Run.Workflow = "x\n# @org `rm`"
 	v.Jobs[0].StepViews[0].Name = "a|b\n| fake | row |"
-	v.Analysis.Findings[0].Target = "@everyone fixes #12"
+	v.Analysis.Findings[0].Untrusted = map[string]string{"job": "@everyone fixes #12"}
 	got := Markdown(v)
 	for _, bad := range []string{"\n# @org", "a|b", "`rm`", "@everyone", "#12"} {
 		if strings.Contains(got, bad) {
@@ -114,15 +117,5 @@ func TestEsc(t *testing.T) {
 				t.Errorf("esc(%q) = %q, want %q", tc.in, got, tc.want)
 			}
 		})
-	}
-}
-
-func TestFmtDur(t *testing.T) {
-	t.Parallel()
-	cases := map[float64]string{0: "0s", 59.4: "59s", 60: "1m00s", 723: "12m03s", 3600: "1h00m", 7260: "2h01m", -5: "0s"}
-	for in, want := range cases {
-		if got := fmtDur(in); got != want {
-			t.Errorf("fmtDur(%v) = %q, want %q", in, got, want)
-		}
 	}
 }

@@ -1,0 +1,8 @@
+{
+ "branch": "perf/one-pass",
+ "commits": [
+  {"sha":"32114e6c6763dde490eecec842d47dfa163e25b6","subject":"Fix what the review found","head":true,"runs":[{"provider":"github","repo":"versatile-sh/shinsoku","id":50319377063,"attempt":1,"number":507,"workflow":"ci","branch":"perf/one-pass","sha":"32114e6c6763dde490eecec842d47dfa163e25b6","event":"pull_request","ref_class":"pr","title":"Hash the inputs in one pass","actor":"kim","url":"https://github.com/versatile-sh/shinsoku/actions/runs/50319377063","status":"completed","conclusion":"success","created_at":"2026-12-16T11:11:12Z","duration_s":342,"queue_s":6,"max_queue_s":6,"jobs_done":3,"jobs_total":3,"findings":3,"top_severity":"info","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":0.018}]},
+  {"sha":"9b70283b5510bd614c05da6e114e1eded88013d0","subject":"Hash the inputs in one pass","head":false,"runs":[{"provider":"github","repo":"versatile-sh/shinsoku","id":50318086345,"attempt":1,"number":505,"workflow":"ci","branch":"perf/one-pass","sha":"9b70283b5510bd614c05da6e114e1eded88013d0","event":"pull_request","ref_class":"pr","title":"Hash the inputs in one pass","actor":"kim","url":"https://github.com/versatile-sh/shinsoku/actions/runs/50318086345","status":"completed","conclusion":"failure","created_at":"2026-12-15T14:05:48Z","duration_s":633,"queue_s":135,"max_queue_s":550,"jobs_done":3,"jobs_total":3,"findings":5,"top_severity":"high","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":0.018}]}
+ ],
+ "more": false
+}

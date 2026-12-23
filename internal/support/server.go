@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/outbound"
 )
 
 const (
@@ -43,7 +45,7 @@ func (c *collector) ask(ctx context.Context, path string) (answer, error) {
 	if path == metricsPath && c.in.Token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.in.Token)
 	}
-	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := &http.Client{CheckRedirect: outbound.NoRedirect}
 	start := time.Now()
 	resp, err := client.Do(req)
 	if err != nil {

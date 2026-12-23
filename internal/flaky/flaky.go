@@ -24,6 +24,7 @@ type Observation struct {
 	File     string
 	RunID    int64
 	Attempt  int
+	Number   int
 	SHA      string
 	Branch   string
 	At       time.Time
@@ -144,8 +145,8 @@ func History(obs []Observation, repo, suite, name string) []model.FlakyObservati
 	out := make([]model.FlakyObservation, 0, len(own))
 	for _, o := range own {
 		out = append(out, model.FlakyObservation{
-			RunID: o.RunID, Attempt: o.Attempt, Project: o.Project, SHA: o.SHA, Workflow: o.Workflow, Branch: o.Branch, At: o.At,
-			Status: o.Status, Flip: commits[o.Project][o.commit()].flipped(),
+			RunID: o.RunID, Attempt: o.Attempt, RunNumber: o.Number, Project: o.Project, SHA: o.SHA, Workflow: o.Workflow, Branch: o.Branch, At: o.At,
+			Status: o.Status, Flip: commits[o.Project][o.commit()].flipped(), Retried: o.InReport,
 		})
 	}
 	slices.SortFunc(out, func(a, b model.FlakyObservation) int {

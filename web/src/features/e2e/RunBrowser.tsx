@@ -1,6 +1,7 @@
 import { useRunQuery, type RunKey } from '../../api/api'
 import { runHref, type TestsFocus, type TestView } from '../../app/route'
 import { plural } from '../../lib/format'
+import { useSettled } from '../../lib/settled'
 import { Button, Empty, ErrorState, Skeleton } from '../../ui'
 import type { RunRoute } from '../run/tabs'
 import { Beside, useBeside } from './Beside'
@@ -29,7 +30,6 @@ import { CauseRows, SpecRows, TestRows, type SpecSource } from './TestRows'
 import { TestsBar, unfiltered, viewTitle, type Words } from './TestsBar'
 import { Timeline } from './Timeline'
 import type { E2EReport, E2ERun, E2ETest } from './types'
-import { useSettled } from './useSettled'
 
 const LIST = 'e2e-view'
 

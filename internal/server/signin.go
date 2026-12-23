@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/github"
@@ -15,6 +16,11 @@ const (
 )
 
 var errSignedIn = errors.New("the gh CLI has another token")
+
+func hasGH() bool {
+	_, err := exec.LookPath("gh")
+	return err == nil
+}
 
 // signInWatch notices that a person signed in with the gh CLI while the token of the local server is missing or refused. It asks gh only
 // after its file of accounts changed, a few times, because gh keeps the token and the account in two places.

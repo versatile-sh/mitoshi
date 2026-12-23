@@ -62,11 +62,14 @@ test.describe('the pages behind one menu entry', () => {
   })
 
   test('keep the repository on screen and answer to the back button', async ({ page }) => {
-    await open(page, `/tests/flaky/${REPO}`)
+    const chip = page.getByRole('button', { name: /^Repository/ })
+    await open(page, `/tests/flaky?var-repo=${REPO}`)
     await choose('Tests: view', 'Results')(page)
-    await expect.poll(() => placeOf(page)).toBe(`/tests/results/${REPO}`)
+    await expect.poll(() => placeOf(page)).toBe('/tests')
+    await expect(chip).toHaveText('Repositoryvtc')
     await page.goBack()
-    await expect.poll(() => placeOf(page)).toBe(`/tests/flaky/${REPO}`)
+    await expect.poll(() => placeOf(page)).toBe('/tests/flaky')
+    await expect(chip).toHaveText('Repositoryvtc')
   })
 })
 
@@ -109,7 +112,7 @@ test.describe('the tabs of a run', () => {
   test('open every view of the jobs, each with an address', async ({ page }) => {
     await open(page, `/run/${RUN}?tab=jobs`)
     for (const [view, tab] of [
-      ['Shards', 'shards'],
+      ['Split jobs', 'shards'],
       ['Workflow file', 'workflow'],
       ['List', 'jobs'],
     ] as const) {

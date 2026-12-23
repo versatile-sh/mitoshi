@@ -23,6 +23,42 @@ test.describe('layoutChecks', () => {
     const result = await run(page, `<div id="content" class="shell-content">${wide}${tall}</div>`)
     expect(result.violations.map((v) => v.check)).toContain('frame-hscroll')
   })
+
+  const zoomed = (scale: number, inside: number) =>
+    `<div id="content" class="shell-content"><div style="inline-size:200px;transform:scale(${scale});transform-origin:0 0"><div class="box" style="inline-size:100px;block-size:40px;overflow:hidden"><div style="inline-size:${inside}px;block-size:20px"><b>it</b></div></div></div></div>`
+
+  test('what fits a box of a zoomed surface is not reported as cut', async ({ page }) => {
+    const result = await run(page, zoomed(1.5, 100))
+    expect(result.violations.filter((v) => v.check === 'clipped-content')).toEqual([])
+  })
+
+  test('what sticks out of a box is reported also where the surface is small', async ({ page }) => {
+    const result = await run(page, zoomed(0.5, 110))
+    expect(result.violations.map((v) => v.check)).toContain('clipped-content')
+  })
+
+  test('what stands beside the picture of a canvas is reached by moving it, like the rest of a scroller', async ({
+    page,
+  }) => {
+    const beside = (surface: string) =>
+      `<div id="content" class="shell-content"><div class="cell" style="position:relative;block-size:150px;overflow:hidden"><div class="${surface}" style="block-size:150px;overflow:hidden"><p style="margin:0;transform:translateX(-80px)">a node</p></div></div></div>`
+    const escapes = async (surface: string) =>
+      (await run(page, beside(surface))).violations.filter((v) => v.check === 'escapes-container')
+    expect(await escapes('cv-stage')).toEqual([])
+    expect(await escapes('pane')).not.toEqual([])
+  })
+
+  test('a line that leaves its cell is reported, one that a clamp takes away is not', async ({ page }) => {
+    const cell = (style: string) =>
+      `<div id="content" class="shell-content"><table style="table-layout:fixed;inline-size:90px"><tr><td style="padding:0;line-height:20px"><div style="block-size:40px;${style}"><span>one two three four five six seven eight nine ten</span></div></td></tr></table></div>`
+    const escapes = async (style: string) =>
+      (await run(page, cell(style))).violations.filter((v) => v.check === 'escapes-container')
+    expect(await escapes('')).not.toEqual([])
+    expect(
+      await escapes('display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2'),
+    ).toEqual([])
+  })
+
   test('screen-reader-only text is not reported as clipped', async ({ page }) => {
     const hidden =
       '<style>.visually-hidden{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}</style><ol style="display:flex"><li><span class="visually-hidden" style="display:block">Choose the owner of the repositories</span></li></ol>'
@@ -169,6 +205,14 @@ test.describe('layoutChecks', () => {
     expect(bands(filled.violations)).toEqual([])
   })
 
+  test('a tall panel fills every row it stands beside, and no row below its end', async ({ page }) => {
+    const beside = `${cell()}${cell('grid-row:span 2')}${cell()}`
+    const filled = await run(page, grid('1fr 1fr', beside))
+    expect(bands(filled.violations)).toEqual([])
+    const under = await run(page, grid('1fr 1fr', `${beside}${cell()}`))
+    expect(bands(under.violations)).toHaveLength(1)
+  })
+
   test('two panels that leave empty tracks of a grid are reported', async ({ page }) => {
     const result = await run(page, grid('repeat(3, 1fr)', `${cell()}${cell()}`))
     expect(bands(result.violations)).toHaveLength(1)
@@ -224,13 +268,20 @@ test.describe('layoutChecks', () => {
     expect(overlaps(under.violations)).toHaveLength(1)
   })
 
-  test('a readout under the link that covers its row is reported, one above it is not', async ({ page }) => {
+  test('a readout under the link that covers its row is reported, one above it or behind a drawer is not', async ({
+    page,
+  }) => {
     const row = (style: string) =>
       `<style>.row-link::after{content:"";position:absolute;inset:0}</style><ul id="content" class="shell-content"><li style="position:relative;display:flex;gap:1rem"><a class="row-link" href="/one" title="acme/web">acme/web</a><span data-tip="" style="${style}">12 runs</span></li></ul>`
     const covered = (violations: { check: string }[]) =>
       violations.filter((v) => v.check === 'covered-readout')
+    const drawer =
+      '<div style="position:fixed;inset:0;z-index:9;background:white"><ul style="margin:0"><li style="position:relative;block-size:200px"><a class="row-link" href="/two">Start page</a></li></ul></div>'
     expect(covered((await run(page, row(''))).violations)).toHaveLength(1)
     expect(covered((await run(page, row('position:relative;z-index:2'))).violations)).toEqual([])
+    expect(covered((await run(page, `${row('position:relative;z-index:2')}${drawer}`)).violations)).toEqual(
+      [],
+    )
   })
 
   test('the menu of a panel beside the second line of its head is reported, on the line of the title it is not', async ({
@@ -241,5 +292,96 @@ test.describe('layoutChecks', () => {
     const off = (violations: { check: string }[]) => violations.filter((v) => v.check === 'menu-off-title')
     expect(off((await run(page, panel(20))).violations)).toHaveLength(1)
     expect(off((await run(page, panel(0))).violations)).toEqual([])
+  })
+
+  test('a table keeps the same space at both sides of its panel, also when its last column is hidden', async ({
+    page,
+  }) => {
+    const table = (hidden: string, kept: number) =>
+      `<section class="cell" style="inline-size:360px"><div class="cell-body"><table class="dt" style="inline-size:100%;border-collapse:collapse"><thead><tr><th style="padding:4px 8px 4px 16px;text-align:start">Workflow</th><th style="padding:4px ${kept}px 4px 8px">In use</th><th style="padding:4px 16px 4px 8px;display:${hidden}">Ended</th></tr></thead></table></div></section>`
+    const uneven = (violations: { check: string }[]) => violations.filter((v) => v.check === 'uneven-sides')
+    expect(uneven((await run(page, table('table-cell', 8))).violations)).toEqual([])
+    expect(uneven((await run(page, table('none', 8))).violations)).toHaveLength(1)
+    expect(uneven((await run(page, table('none', 16))).violations)).toEqual([])
+  })
+
+  test('what a row has no room for may go out of sight whole, once nobody can reach it any more', async ({
+    page,
+  }) => {
+    const row = (rest: string) =>
+      `<div style="display:flex;flex-wrap:wrap;row-gap:20px;inline-size:200px;max-block-size:20px;overflow:clip"><span style="flex:none;inline-size:150px;line-height:20px">Needs attention</span><span ${rest} tabindex="0" style="flex:none;inline-size:100px;line-height:20px">Sampler off</span></div>`
+    const cut = (violations: { check: string }[]) => violations.filter((v) => v.check === 'clipped-content')
+    expect(cut((await run(page, row(''))).violations)).toHaveLength(1)
+    expect(cut((await run(page, row('inert'))).violations)).toEqual([])
+  })
+
+  test('a head that stays while its rows go by stands at the edge of its panel, or under another that stays', async ({
+    page,
+  }) => {
+    const rows = '<tr><td style="block-size:30px">vtc</td></tr>'.repeat(20)
+    const panel = (pad: number, top: number, over = '') =>
+      `<section class="cell"><div class="cell-body" style="block-size:150px;overflow:auto;padding-block-start:${pad}px">${over}<table class="dt" style="inline-size:100%;border-spacing:0"><thead><tr><th style="position:sticky;inset-block-start:${top}px;block-size:30px;background:white">Name</th></tr></thead>${rows}</table></div></section>`
+    const bar = '<div style="position:sticky;inset-block-start:0;block-size:30px;background:white">Tabs</div>'
+    const off = (violations: { check: string }[]) => violations.filter((v) => v.check === 'stuck-head')
+    expect(off((await run(page, panel(0, 0))).violations)).toEqual([])
+    expect(off((await run(page, panel(16, -16))).violations)).toEqual([])
+    expect(off((await run(page, panel(0, 30, bar))).violations)).toEqual([])
+    expect(off((await run(page, panel(0, 0, bar))).violations)).toHaveLength(1)
+    expect(off((await run(page, panel(0, -16))).violations)).toHaveLength(1)
+    expect(off((await run(page, panel(16, 0))).violations)).toHaveLength(1)
+  })
+
+  test('a button in the space that the link of its row keeps for it is not reported, one over its words is', async ({
+    page,
+  }) => {
+    const row = (kept: number) =>
+      `<ul style="margin:0;padding:0;inline-size:240px"><li style="position:relative;list-style:none"><a href="/run" style="display:block;padding-inline-end:${kept}px;line-height:30px">Charts that move with the data</a><button type="button" style="position:absolute;inset-block-start:0;inset-inline-end:0;inline-size:30px;block-size:30px">x</button></li></ul>`
+    const over = (violations: { check: string }[]) => violations.filter((v) => v.check === 'row-overlap')
+    expect(over((await run(page, row(32))).violations)).toEqual([])
+    expect(over((await run(page, row(0))).violations)).toHaveLength(1)
+  })
+
+  const cut = (violations: { check: string }[]) => violations.filter((v) => v.check === 'cut-with-room')
+  const clip = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap'
+
+  test('a text that is cut while its row is empty beside it is reported, one that has no more room is not', async ({
+    page,
+  }) => {
+    const row = (width: number, more = '') =>
+      `<ul style="margin:0;padding:0;inline-size:600px"><li style="display:flex;justify-content:space-between"><span style="inline-size:${width}px;${clip}">portability (windows-latest, windows, 4, 1) on the default branch of this repository, again</span><span>2h</span></li>${more}</ul>`
+    expect(cut((await run(page, row(300))).violations)).toHaveLength(1)
+    expect(cut((await run(page, row(560))).violations)).toEqual([])
+  })
+
+  test('a word that stands in a bar of a chart keeps to its bar and is not reported', async ({ page }) => {
+    const row = (position: string) =>
+      `<ul style="margin:0;padding:0"><li style="position:relative;list-style:none;inline-size:600px;block-size:30px"><span style="display:block;position:${position};inset-inline-start:0;inline-size:90px;${clip}">Run the browser tests</span></li></ul>`
+    expect(cut((await run(page, row('absolute'))).violations)).toEqual([])
+    expect(cut((await run(page, row('static'))).violations)).toHaveLength(1)
+  })
+
+  test('a text that ends where the next column begins in another row of the list is not reported', async ({
+    page,
+  }) => {
+    const row = (time: string) =>
+      `<li style="display:grid;grid-template-columns:300px 1fr;list-style:none"><span style="${clip}">portability (windows-latest, windows, 4, 1) on the default branch of this repository, again</span><span style="text-align:end">${time}</span></li>`
+    const list = (rows: string) => `<ul style="margin:0;padding:0;inline-size:600px">${rows}</ul>`
+    const long = 'waits for a runner of the group large since 14:05, 12 before it'
+    expect(cut((await run(page, list(row('2h') + row('3h')))).violations)).not.toEqual([])
+    expect(cut((await run(page, list(row('2h') + row(long)))).violations)).toEqual([])
+  })
+
+  test('a column that is cut while the others of its table are empty is reported', async ({ page }) => {
+    const table = (first: number) =>
+      `<table style="table-layout:fixed;inline-size:600px;border-spacing:0"><colgroup><col style="inline-size:${first}px"><col></colgroup><tr><td style="${clip}">fix/674-playwright-jest-batch-and-the-second-branch-of-it-with-a-long-name-again-and-again</td><td>2h</td></tr></table>`
+    expect(cut((await run(page, table(200))).violations)).toHaveLength(1)
+    expect(cut((await run(page, table(560))).violations)).toEqual([])
+  })
+
+  test('a column that a bar fills is not empty', async ({ page }) => {
+    const table = (bar: string) =>
+      `<table style="table-layout:fixed;inline-size:600px;border-spacing:0"><colgroup><col style="inline-size:200px"><col></colgroup><tr><td style="${clip}">fix/674-playwright-jest-batch-and-the-second-branch-of-it-with-a-long-name-again-and-again</td><td><span ${bar} style="display:block;block-size:8px"></span></td></tr></table>`
+    expect(cut((await run(page, table('role="img" aria-label="3 of 4 passed"'))).violations)).toEqual([])
+    expect(cut((await run(page, table(''))).violations)).toHaveLength(1)
   })
 })

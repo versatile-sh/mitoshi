@@ -230,6 +230,9 @@ func TestOnlyFirstAttemptsThatSucceededAreCompared(t *testing.T) {
 	if got := Changes(runs, model.Config{}); len(got) != 0 {
 		t.Errorf("changes = %+v", got)
 	}
+	if got := Changes(runsOf(model.Dependabot, 6*time.Hour, levels([2]float64{20, 300}, [2]float64{20, 600})), model.Config{}); len(got) != 0 {
+		t.Errorf("an update of something else is not a slower one: %+v", got)
+	}
 	mixed := runsOf("CI", 6*time.Hour, levels([2]float64{20, 300}, [2]float64{20, 600}))
 	for i := range mixed {
 		if i >= 20 {

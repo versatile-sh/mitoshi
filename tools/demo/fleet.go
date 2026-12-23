@@ -1,6 +1,10 @@
 package main
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/versatile-sh/mitoshi/internal/model"
+)
 
 func fleet(vtcJobs []jobSpec) []repoSpec {
 	return []repoSpec{vtc(vtcJobs), vxc(), mitoshi(), shinsoku(), webShop(), ordersAPI(), designKit(), mobileApp(), docsSite()}
@@ -22,7 +26,7 @@ func vtc(ci []jobSpec) repoSpec {
 	return repoSpec{
 		name: "vtc",
 		workflows: []workflowSpec{
-			{name: "ci", number: 1117, on: "all", jobs: ci, drift: rampSince(3, 1.12)},
+			{name: "ci", number: 1117, on: "all", jobs: ci, drift: rampSince(3, 1.12), text: textOf("vtc/ci.yml")},
 			{name: "lint", number: 1290, on: "pr", jobs: lint, drift: steady},
 		},
 		causes: []causeSpec{
@@ -32,10 +36,16 @@ func vtc(ci []jobSpec) repoSpec {
 			{id: "unused-shard", job: "golangci-lint", step: "Run golangci-lint run ./...", on: "pr", from: 9, to: 2, rate: 0.16, log: []string{"internal/plan/shard.go:71:6: func `mergeShards` is unused (unused)", "func mergeShards(a, b Shard) Shard {", "     ^", "1 issues:", "* unused: 1"}},
 		},
 		prs: []prSpec{
-			{number: 712, title: "Batch Playwright and Jest suites", author: "dev", branch: "fix/674-playwright-jest-batch", state: "open", review: "REVIEW_REQUIRED", merge: "BEHIND", reviewers: []string{"maria"}, opened: 25.3, updated: 0.66, pushed: 0.86, pushes: 3, sha: "9f3c2ab41d7e0c5b8a61f4d92e7b30c1a5d8e6f2", labels: []string{"ci"}},
-			{number: 709, title: "Speed up race shards", author: "maria", branch: "feat/vtc-shards", state: "open", review: "CHANGES_REQUESTED", merge: "BLOCKED", reviewers: []string{"lee"}, approved: []string{"ana"}, opened: 50, updated: 2.04, pushes: 3, sha: "1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5"},
+			{number: 712, title: "Batch Playwright and Jest suites", author: "dev", branch: "fix/674-playwright-jest-batch", state: "open", review: "REVIEW_REQUIRED", merge: "BEHIND", reviewers: []string{"maria"}, opened: 25.3, updated: 0.66, pushed: 0.86, pushes: 3, sha: "86271be4e0bd239209735b83766360d287082791", labels: []string{"ci"}, subjects: []string{"Run both suites from one plan", "Give each Jest shard its own cache folder", "Read the Playwright projects before the split"}},
+			{number: 709, title: "Speed up race shards", author: "maria", branch: "feat/vtc-shards", state: "open", review: "CHANGES_REQUESTED", merge: "BLOCKED", reviewers: []string{"lee"}, approved: []string{"ana"}, opened: 50, updated: 2.04, pushes: 3, sha: "1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5", subjects: []string{"Balance the race shards by recorded time", "Measure the race packages one by one", "Speed up race shards"}},
 			{number: 706, title: "Cache the module download step", author: "lee", branch: "chore/module-cache", state: "open", draft: true, review: "REVIEW_REQUIRED", merge: "DRAFT", opened: 74, updated: 7.3, pushes: 2, sha: "5c2d9e8a7b1f30462d5e8c91a7f3b0d46e2c8a19"},
-			{number: 701, title: "Retry flaky portability jobs", author: "sam", branch: "fix/portability-retry", state: "open", review: "CHANGES_REQUESTED", merge: "BLOCKED", reviewers: []string{"dev"}, opened: 121, updated: 25.1, pushes: 3, fails: "windows-path", sha: "e8b4a1c7d52f90368b1e4a7c5d2f9e30a8b6c147"},
+			{number: 701, title: "Retry flaky portability jobs", author: "sam", branch: "fix/portability-retry", state: "open", review: "CHANGES_REQUESTED", merge: "BLOCKED", reviewers: []string{"dev"}, opened: 121, updated: 22.4, pushed: 25.1, pushes: 3, fails: "windows-path", sha: "e8b4a1c7d52f90368b1e4a7c5d2f9e30a8b6c147",
+				stuck: "4c7be2095ad1f6830e9b57c2d4a8f61e03b9d57a", subjects: []string{"Retry a job that lost its runner", "Name the runner that was lost", "Retry flaky portability jobs"},
+				beside: []besideRun{
+					{workflow: "bench", id: 50321070881, number: 455, conclusion: model.ConclusionSkipped, lasted: 1},
+					{workflow: "bench", id: 50321070552, number: 454, conclusion: model.ConclusionSkipped, earlier: 14, lasted: 1},
+					{workflow: "bench", id: 50321070397, number: 453, conclusion: model.ConclusionCancelled, earlier: 23, lasted: 9},
+				}},
 		},
 		merges: []mergeSpec{
 			{710, "Print the plan before the first shard starts", "maria", "feat/print-plan", 4.2, 1},
@@ -48,7 +58,7 @@ func vtc(ci []jobSpec) repoSpec {
 			{681, "Write one report per shard", "sam", "feat/report-shard", 316.7, 1},
 		},
 		tried: map[int]string{690: "plan-order", 684: "unused-shard"},
-		ids:   map[string]int64{"9f3c2ab41d7e0c5b8a61f4d92e7b30c1a5d8e6f2/lint": 50322554390, "1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5/ci": 50322550471},
+		ids:   map[string]int64{"86271be4e0bd239209735b83766360d287082791/lint": 50322554390, "1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5/ci": 50322550471},
 		closed: []prSpec{
 			{number: 698, title: "Drop the unused coverage upload", author: "lee", branch: "chore/coverage-drop", review: "REVIEW_REQUIRED", merge: "UNKNOWN", opened: 126, updated: 97.1, pushes: 1, sha: "3b9c7e1a5d8f20466c4b8e2a9d7f1c30e5a8b642"},
 		},
@@ -60,9 +70,9 @@ func vxc() repoSpec {
 	build.name = "build"
 	oses := build.matrix([]string{"ubuntu-latest", "windows-latest", "macos-latest"}, []float64{1, 1.9, 1.3}, "Run go build ./cmd/vxc")
 	oses[1].labels, oses[2].labels = []string{"windows-latest"}, []string{"macos-latest"}
-	test := job("go test ./...", 205, golang(14)...).needing("build (ubuntu-latest)")
+	test := job("go test ./...", 205, golang(14)...).needing("build")
 	test.name = "test"
-	golden := job("go test ./internal/golden", 164, golang(14)...).needing("build (ubuntu-latest)")
+	golden := job("go test ./internal/golden", 164, golang(14)...).needing("build")
 	golden.name = "golden"
 	lint := job("vxlint ./...", 41, golang(14)...)
 	lint.name = "lint"
@@ -105,7 +115,7 @@ func mitoshi() repoSpec {
 	goJob = goJob.sampled(4, 93, 61)
 	web := job("npx vp test run", 96, with(node(38), stepSpec{"Run npx tsc --noEmit", 31}, stepSpec{"Run npx vp lint", 22})...)
 	web.name = "web"
-	layout := job("npx playwright test", 390, with(node(38), stepSpec{"Restore the browser cache", 34})...).needing("web").limited(20)
+	layout := job("npx playwright test", 390, with(node(38), stepSpec{"Restore the browser cache", 34}, stepSpec{"Run npx playwright install --with-deps", 9})...).needing("web").limited(20).saving("Restore the browser cache", 31, stepSpec{"Run npx playwright install --with-deps", 50})
 	layout.name = "layout"
 	light := job("node scripts/lighthouse.mjs", 118, node(38)...).needing("web")
 	light.name = "lighthouse"
@@ -187,7 +197,7 @@ func ordersAPI() repoSpec {
 	return repoSpec{
 		name: "orders-api",
 		workflows: []workflowSpec{
-			{name: "ci", number: 1874, on: "all", drift: rampSince(4.2, 1.34), jobs: jobs(build, unit, integration.matrix([]string{"postgres-16", "postgres-17"}, []float64{0.92, 1.06}, "Run go test -tags integration ./..."), contract, image)},
+			{name: "ci", number: 1874, on: "all", drift: rampSince(4.2, 1.5), jobs: jobs(build, unit, integration.matrix([]string{"postgres-16", "postgres-17"}, []float64{0.92, 1.06}, "Run go test -tags integration ./..."), contract, image)},
 			{name: "release", number: 96, on: "release", drift: steady, jobs: jobs(publish)},
 		},
 		causes: []causeSpec{
@@ -265,7 +275,7 @@ func mobileApp() repoSpec {
 	lint.name = "lint"
 	unit := job("npm test", 104, node(62)...)
 	unit.name = "unit"
-	android := job("./gradlew assembleRelease", 512, with(node(62), stepSpec{"Set up JDK 21", 24}, stepSpec{"Restore the Gradle cache", 71})...).needing("unit").sampled(4, 88, 95)
+	android := job("./gradlew assembleRelease", 512, with(node(62), stepSpec{"Set up JDK 21", 24}, stepSpec{"Restore the Gradle cache", 71})...).needing("unit").sampled(4, 88, 95).saving("Restore the Gradle cache", 58, stepSpec{"Run ./gradlew assembleRelease", 730})
 	android.name = "build-android"
 	ios := job("xcodebuild build", 604, with(node(74), stepSpec{"Install the pods", 148})...).needing("unit").at("macos-latest")
 	ios.name = "build-ios"

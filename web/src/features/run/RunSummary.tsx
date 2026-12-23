@@ -1,66 +1,57 @@
 import { href } from '../../app/route'
 import { useRoomForLists } from '../../lib/media'
-import type { RunView } from '../../model/types'
-import { Cell, LIST_ROWS, Note, capped } from '../../ui'
+import type { Run, RunView } from '../../model/types'
+import { Cell, LIST_ROWS, Note, Skeleton, capped } from '../../ui'
+import type { Failure } from '../diagnosis/types'
 import { ExtensionPanels } from '../extensions/ExtensionPanels'
 import { useExtensionParts } from '../extensions/parts'
 import { ROOM_ROWS } from '../fleet/room'
-import { InsightBrief, rankInsights } from './Insights'
-import { JobsList } from './JobsList'
-import { Moving } from './Moving'
+import { fixesOf } from './fixes'
+import { LongestPath } from './LongestPath'
 import { RunStats } from './RunStats'
-import { withFinding, withTab, type RunRoute } from './tabs'
+import { withTab, type RunRoute } from './tabs'
+import { WhatToFix } from './WhatToFix'
 
-export type RunSummaryProps = {
-  view: RunView
-  route: RunRoute
-  onSelect: (id: number) => void
+const nothingToFix = ({ status, conclusion }: Run, notes: number): string => {
+  if (status !== 'completed') return 'Nothing to fix so far. This is looked at again each time a job ends.'
+  const clean =
+    conclusion === 'cancelled'
+      ? 'Nothing to fix in what ran before this run was cancelled.'
+      : 'Nothing to fix: no failure, no waste and no slowdown in what could be measured.'
+  if (notes === 0) return clean
+  return `${clean} ${notes === 1 ? 'Its one insight only describes' : `Its ${notes} insights only describe`} the run.`
 }
 
-/** The figures of a run, then its jobs and what to fix first. With room under the figures the lists are whole and scroll in their panels; without it they show their first rows and only the page scrolls. */
-export const RunSummary = ({ view, route, onSelect }: RunSummaryProps) => {
+export type RunSummaryProps = { view: RunView; route: RunRoute; failures: readonly Failure[] | null }
+
+/** The figures of a run, then where its time went and what to fix first. `failures` is null while the reasons of a failed run are being read. With room under the figures the lists are whole and scroll in their panels; without it they show their first rows and only the page scrolls. */
+export const RunSummary = ({ view, route, failures }: RunSummaryProps) => {
   const added = useExtensionParts().panels.some((p) => p.on.includes('run'))
   const fits = useRoomForLists(ROOM_ROWS)
-  const room = fits && !added
-  const { rows: top, hidden } = capped(rankInsights(view))
-  const findings = view.analysis.findings ?? []
-  const insights = href(withTab(route, 'insights'))
+  const rows = fits && !added ? Infinity : LIST_ROWS
+  const fixes = fixesOf(view, failures ?? [], route)
+  const { rows: list, hidden } = capped(fixes.list, rows)
+  const clean = failures !== null && list.length === 0
   return (
     <div className="pane pane-summary fill-host">
       <RunStats view={view} />
-      {top.length ? null : (
-        <Note icon="check">
-          {view.run.status === 'completed'
-            ? 'Nothing to fix: every check that had its data found nothing.'
-            : 'Nothing to fix so far. The checks run again each time a job ends.'}
-        </Note>
-      )}
-      <div className={`panel-frame${room ? '' : ' is-whole'}${top.length ? ' has-top' : ''}`}>
-        <Moving view={view}>
-          {(d) => (
-            <JobsList
-              id="jobs-summary"
-              view={view}
-              drift={d}
-              selected={null}
-              onSelect={onSelect}
-              preview={{ rows: room ? Infinity : LIST_ROWS, to: href(withTab(route, 'jobs')) }}
-            />
-          )}
-        </Moving>
-        {top.length ? (
+      {clean ? <Note icon="check">{nothingToFix(view.run, fixes.notes)}</Note> : null}
+      <div className={`panel-frame${rows === Infinity ? '' : ' is-whole'}${clean ? '' : ' has-top'}`}>
+        <LongestPath view={view} route={route} rows={rows} />
+        {clean ? null : (
           <Cell
             id="top-insights"
-            size={room ? 'fill' : 'grow'}
-            title="Top insights"
-            meta={`${top.length} of ${findings.length}`}
-            info="The findings that matter most, worst first. Each row names what to fix and the time it could save; hover it for what happened, and open it for where the run is now, where it could be, and what to do."
-            {...(hidden > 0 ? { seeAll: { to: insights, label: `All ${findings.length}` } } : {})}
-            menu={{ data: top }}
+            size={rows === Infinity ? 'fill' : 'grow'}
+            title="What to fix first"
+            info="What broke this run, if anything did, then what would make it faster or cheaper, the worst first. Open a row for what happened and what to do."
+            {...(hidden > 0
+              ? { seeAll: { to: href(withTab(route, 'insights')), label: 'All insights' } }
+              : {})}
+            menu={{ data: list }}
           >
-            <InsightBrief list={top} to={(f) => href(withFinding(route, f.id))} />
+            {failures === null ? <Skeleton lines={4} /> : <WhatToFix list={list} rest={fixes.rest} />}
           </Cell>
-        ) : null}
+        )}
       </div>
       <ExtensionPanels on="run" repo={view.run.repo} id={view.run.id} attempt={view.run.attempt} />
     </div>

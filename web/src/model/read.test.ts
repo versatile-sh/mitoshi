@@ -13,13 +13,14 @@ describe('freshness', () => {
 })
 
 describe('stepLabel', () => {
-  it('strips the Run prefix and shortens a pinned action', () => {
+  it('strips the Run prefix and the commit of a pinned action', () => {
     const name = 'Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
-    expect(stepLabel(name)).toEqual({ text: 'actions/checkout@3d3c42e', full: name })
+    expect(stepLabel(name)).toEqual({ text: 'actions/checkout', full: name })
+    expect(stepLabel('Run actions/setup-node@v6').text).toBe('actions/setup-node@v6')
   })
   it('keeps the Post marker', () => {
     expect(stepLabel('Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1').text).toBe(
-      'Post actions/checkout@3d3c42e',
+      'Post actions/checkout',
     )
   })
   it('leaves other names alone', () => {

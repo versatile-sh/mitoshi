@@ -1,0 +1,7 @@
+{
+ "branch": "dependabot/npm/next-16.3.0",
+ "commits": [
+  {"sha":"c58403fac86eab6693fb2c3d3413f8a0d49560e0","subject":"Bump next from 16.2.1 to 16.3.0","head":true,"runs":[{"provider":"github","repo":"versatile-sh/web-shop","id":50315018049,"attempt":1,"number":3374,"workflow":"ci","branch":"dependabot/npm/next-16.3.0","sha":"c58403fac86eab6693fb2c3d3413f8a0d49560e0","event":"pull_request","ref_class":"pr","title":"Bump next from 16.2.1 to 16.3.0","actor":"dependabot[bot]","url":"https://github.com/versatile-sh/web-shop/actions/runs/50315018049","status":"completed","conclusion":"failure","created_at":"2026-12-13T11:57:40Z","duration_s":902,"queue_s":9,"max_queue_s":13,"jobs_done":10,"jobs_total":10,"findings":8,"top_severity":"high","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":0.174}]}
+ ],
+ "more": false
+}

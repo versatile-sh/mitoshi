@@ -26,6 +26,8 @@ type counts struct {
 	mismatches   uint64
 	lastAccepted time.Time
 	lastMismatch time.Time
+	looked       bool
+	missing      []string
 }
 
 // Tracker counts the deliveries of each repository; a nil Tracker ignores every call.
@@ -41,6 +43,15 @@ func New(now func() time.Time) *Tracker {
 	return &Tracker{now: now, repos: map[string]*counts{}}
 }
 
+func (t *Tracker) of(repo string) *counts {
+	c := t.repos[repo]
+	if c == nil && repo != "" && len(t.repos) < maxRepos {
+		c = &counts{}
+		t.repos[repo] = c
+	}
+	return c
+}
+
 func (t *Tracker) bump(repo string, f func(*counts, time.Time)) {
 	if t == nil {
 		return
@@ -49,18 +60,9 @@ func (t *Tracker) bump(repo string, f func(*counts, time.Time)) {
 	defer t.mu.Unlock()
 	at := t.now()
 	f(&t.global, at)
-	if repo == "" {
-		return
+	if c := t.of(repo); c != nil {
+		f(c, at)
 	}
-	c := t.repos[repo]
-	if c == nil {
-		if len(t.repos) >= maxRepos {
-			return
-		}
-		c = &counts{}
-		t.repos[repo] = c
-	}
-	f(c, at)
 }
 
 // Accepted records a verified delivery for repo.
@@ -76,6 +78,29 @@ func (t *Tracker) Rejected(repo string) {
 // Mismatch records a delivery whose signature did not verify; repo is the unauthenticated claim of the payload, empty when there was none.
 func (t *Tracker) Mismatch(repo string) {
 	t.bump(repo, func(c *counts, at time.Time) { c.mismatches++; c.lastMismatch = at })
+}
+
+// Looked records which events GitHub says the webhook of repo does not send; none when it lacks nothing or another webhook sends them.
+func (t *Tracker) Looked(repo string, missing []string) {
+	if t == nil {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if c := t.of(repo); c != nil {
+		c.looked, c.missing = true, missing
+	}
+}
+
+// NotLooked returns at most limit repositories that are fed by a webhook nobody looked at since the start.
+func (t *Tracker) NotLooked(sources []live.SourceInfo, limit int) []string {
+	var out []string
+	for _, in := range sources {
+		if len(out) < limit && in.Source == live.SourceWebhook && !t.countsOf(in.Repo).looked {
+			out = append(out, in.Repo)
+		}
+	}
+	return out
 }
 
 // Totals are the counts over every delivery the endpoint received.
@@ -141,6 +166,7 @@ func (t *Tracker) Build(sources []live.SourceInfo, repoOK func(repo string) bool
 		row := Repo{
 			Repo: in.Repo, Status: statusOf(in, c), Source: in.Source, LastDelivery: at(in.LastDelivery),
 			Accepted: c.accepted, Rejected: c.rejected, SignatureMismatches: c.mismatches, LastMismatchAt: at(c.lastMismatch),
+			MissingEvents: c.missing,
 		}
 		if in.PollInterval > 0 {
 			s := in.PollInterval.Seconds()

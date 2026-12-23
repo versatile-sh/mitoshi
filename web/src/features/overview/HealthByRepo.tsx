@@ -47,7 +47,7 @@ export const HealthByRepo = () => {
       size={short ? 'grow' : 'fill'}
       stale={isError && data !== undefined}
       title="Health by repository"
-      info="The repositories that need a look: what is failing first, the longest red one at the top, then what needs attention, then the ones that ran last. As many as fit are shown; all of them are on the Repositories page."
+      info="The repositories that need a look: what is failing first, the longest red one at the top, then what needs attention, then the ones that ran last. Health is about the default branch; the figures count the runs of every branch in the range. As many as fit are shown; all of them are on the Repositories page."
       meta={data ? plural(all.length, 'repository', 'repositories') : undefined}
       seeAll={{ to: page, label: 'All repositories' }}
       data={all}
@@ -60,7 +60,7 @@ export const HealthByRepo = () => {
         <NoFollowedRepos />
       ) : (
         <div ref={list} className="hm-fit">
-          <HealthTable repos={rows} />
+          <HealthTable repos={rows} window={data?.window} />
           <MoreLine hidden={hidden} to={page} />
         </div>
       )}

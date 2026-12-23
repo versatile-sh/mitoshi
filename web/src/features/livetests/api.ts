@@ -3,7 +3,7 @@ import { useActiveOrg } from '../workspace/org'
 import { readHistory, readProfile, type HistoryPoint, type TestProfile } from './types'
 
 type ProfileArg = { repo: string; org: string; runs: number }
-type HistoryArg = { repo: string; pkg: string; name: string }
+type HistoryArg = { repo: string; pkg: string; name: string; runs: number }
 
 const profileApi = api.injectEndpoints({
   endpoints: (b) => ({
@@ -13,7 +13,7 @@ const profileApi = api.injectEndpoints({
       providesTags: ['Live'],
     }),
     testHistory: b.query<HistoryPoint[], HistoryArg>({
-      query: ({ repo, pkg, name }) => ({ path: 'tests/history', params: { repo, pkg, name } }),
+      query: ({ repo, pkg, name, runs }) => ({ path: 'tests/history', params: { repo, pkg, name, runs } }),
       transformResponse: (body: unknown) => readHistory(body),
     }),
   }),

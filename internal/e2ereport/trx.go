@@ -94,7 +94,7 @@ func (d *trxDecoder) element(t xml.StartElement) {
 
 func (d *trxDecoder) result(t xml.StartElement) {
 	status := trxStatus(attr(t, "outcome"))
-	if !d.out.admits(status, len(d.cases)) {
+	if !d.out.admits(d.room, status, len(d.cases)) {
 		d.skip(t)
 		return
 	}

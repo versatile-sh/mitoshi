@@ -15,8 +15,8 @@ This page replaces the acceptance matrix of [VALIDATION.md](VALIDATION.md) for e
 | `.github/workflows/e2e-interface.yml` | The interface collectors of the guide in Playwright and in Cypress: two machines each, job `check`, job `cost` ([below](#the-interface-collectors)) |
 | `.github/workflows/e2e-replay.yml` | The recorder of browser tests in Cypress, Selenium, WebdriverIO and Puppeteer: jobs `cypress`, `other`, `check` and `cost` ([below](#the-recorder-of-browser-tests)) |
 | `e2e/verify` | Go program, standard library only. Queries the API and checks every expectation below |
-| `e2e/sink-receiver` | Loopback endpoint for the three sinks; checks webhook signatures and lists what arrived |
-| `e2e/config/mitoshi.e2e.yaml` | Config with thresholds, a rule, an external detector and three sinks |
+| `e2e/sink-receiver` | Loopback endpoint for the three destinations; checks webhook signatures and lists what arrived |
+| `e2e/config/mitoshi.e2e.yaml` | Config with thresholds, a rule, an external detector and three destinations (`sinks`) |
 | `e2e/webhook-replay`, `e2e/oidccheck` | Existing helpers: signed webhook deliveries, OIDC token validation |
 | `e2e/overhead-workload`, `e2e/overhead-report` | The fixed workload and the report of the overhead benchmark |
 | `e2e/interface` | A sample page, the same tests for Playwright and for Cypress, and the Go test that compares what the two collectors wrote |
@@ -29,7 +29,7 @@ Each job of `e2e-synthetic` exists to produce one observable case. `needs` form 
 | Job | What it does | Feature it proves | Check |
 | --- | --- | --- | --- |
 | `prepare` | `sleep 3` | root of the pipeline graph | G01 |
-| `shards (1..4)` | `sleep` 20, 25, 30, 70 s with the sampler | shard imbalance and the ideal, PAR001, per-step percentage | R02, R03, R04 |
+| `shards (1..4)` | `sleep` 20, 25, 30, 70 s with the sampler | an uneven split and the ideal, PAR001, per-step percentage | R02, R03, R04 |
 | `burn` step `CPU burn` | one `yes` per core for 25 s | CPU, saturation `cpu`, RES002, `yes` in the top processes | S01, S05, R05 |
 | `burn` step `Memory alloc` | holds memory up to 92% used for 20 s | RAM, saturation `memory`, RES003 | S02, R05 |
 | `burn` step `Disk write` | writes 1 GiB with `dd conv=fsync` | disk write per step | S03 |
@@ -52,7 +52,7 @@ The simulated cases print real tool output (`go test` is the real tool; lint, `t
 
 ## Before you start
 
-1. The four workflows merged to the default branch: GitHub only dispatches a workflow it already knows from there. Step 5 then dispatches the same file from another ref.
+1. The workflows of the kit merged to the default branch: GitHub only dispatches a workflow it already knows from there. Step 5 then dispatches the same file from another ref.
 2. `gh auth login` with read access to Actions, or `MITOSHI_TOKEN` set. `serve` reads the token in the order `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`, then `gh auth token`. It stays in the process.
 3. `openssl` and Go as in `go.mod`.
 4. Free ports `7788` (dashboard), `9099` (sink receiver), `8080` (scratch team server, only for the webhook row).
@@ -67,7 +67,7 @@ export REPO=versatile-sh/mitoshi
 
 ### 1. Start the receiver and Mitoshi, before any run
 
-Sinks notify only for runs that complete after the process started, so start them first. The three URLs are secrets for Mitoshi and are read from the environment, never from the file.
+Destinations hear only of runs that complete after the process started, so start them first. The three URLs are secrets for Mitoshi and are read from the environment, never from the file.
 
 ```sh
 export MITOSHI_E2E_HOOK=http://127.0.0.1:9099/hook
@@ -93,7 +93,7 @@ go run ./e2e/verify -repo "$REPO" -run "$RUN" -live -config -sink http://127.0.0
 
 `-live` polls the run every 2 s while it executes and records what it sees, then verifies the finished run. It takes about 4 to 8 minutes. The live checks `L01` to `L05` need `verify` to start before the run ends; if the run finished first they fail with a message saying so, and a new dispatch repeats them.
 
-Open `http://127.0.0.1:7788/run/$REPO/$RUN/1` in a browser while it runs and look at: the runs list row, per-step percentages moving, the CPU, RAM and disk charts of `burn`, the profile of `profile`, the shard imbalance card, the graph with its stages, and a provisional finding turning final.
+Open `http://127.0.0.1:7788/run/$REPO/$RUN/1` in a browser while it runs and look at: the runs list row, per-step percentages moving, the CPU, RAM and disk charts of `burn`, the profile of `profile`, the card of the uneven split, the graph with its stages, and a provisional finding turning final.
 
 ### 3. The flaky retry
 
@@ -160,11 +160,13 @@ After 10 minutes `D11` expects the inferred issue `runner_offline` (the job asks
 
 ### 8. Webhooks and the team server
 
-Follow "Row 8" of [VALIDATION.md](VALIDATION.md) with these changes: the secret variable is `MITOSHI_WEBHOOK_SECRET`, the repository list holds `versatile-sh/mitoshi`, and the server config may add `"actions_config": "e2e/config/mitoshi.e2e.yaml"`. After `go run ./e2e/webhook-replay` prints its four `ok` lines, the counters are checked by `W01`:
+Follow "Row 8" of [VALIDATION.md](VALIDATION.md) with these changes: the secret variable is `MITOSHI_WEBHOOK_SECRET`, the repository list holds `versatile-sh/mitoshi`, and the server config may add `"actions_config": "e2e/config/mitoshi.e2e.yaml"`. After `go run ./e2e/webhook-replay` prints its four `ok` lines, `W01` checks the counters:
 
 ```sh
 go run ./e2e/verify -repo "$REPO" -run "$RUN" -server http://127.0.0.1:8080
 ```
+
+It reads `/metrics`, which a team server refuses without a token: put an API token with the scope `metrics` in `MITOSHI_E2E_TOKEN`. A scratch server without a real login has none to give, and there the four `ok` lines are the proof.
 
 #### Replay the real-shaped fixtures with curl
 
@@ -190,9 +192,9 @@ gh workflow run e2e-overhead -R "$REPO"
 
 Two jobs run the same fixed workload (SHA-256 on every core), five times each, one with the sampler and one without. The `report` job writes a table to its step summary:
 
-- median, mean and standard deviation of the wall time per mode;
+- median, mean and standard deviation of the duration per mode;
 - the wall delta of the medians, in milliseconds and percent;
-- the sampler self CPU (seconds and percent of the sampled wall time) and its peak RSS, taken from the `overhead` field of the last sample;
+- the sampler self CPU (seconds and percent of the sampled duration) and its peak RSS, taken from the `overhead` field of the last sample;
 - a warning when the two jobs ran on different CPU models, because then the delta carries hardware noise. Rerun until they match.
 
 Input `budget-pct` makes the report fail above a percentage; `0` only reports. Check `S05` of `verify` applies a separate budget (default 5% of the job wall in sampler CPU, flag `-overhead-budget-pct`) to the main run. Neither number is a measured result: set the budgets after the first real run.
@@ -263,13 +265,13 @@ Exit code `0` only when every check passed. `1` when any check failed. `3` when 
 | P01 | `-pr` | checks rollup and list agree, state `failure` |
 | W01 | `-server` | webhook counters accepted, bad_signature and duplicate moved |
 | K01 | `-sink` | signed webhook, Slack and generic deliveries each arrived once |
-| C01 | | all features on; with `-config`, three sinks showing the host `127.0.0.1` only |
+| C01 | | all features on; with `-config`, three destinations showing the host `127.0.0.1` only |
 | C02 | `-config` | ORG001 (rule), `EXT:e2e` (external), REL003 on a shard job (lowered threshold) |
 | L01 to L05 | `-live` | run seen in progress, step percentage moving, samples while running, ETA and a provisional finding, at least 3 stream events |
 
 ## The recorder of browser tests
 
-`e2e/replay` is a small shop with a Cypress test that fails three times, one that passes when it is tried again and one that passes. `node extract.js` takes the configuration, the support file and the helper out of the [guide](guide/27-end-to-end-tests.md#record-the-steps-of-a-cypress-test) and of [REPLAY.md](REPLAY.md), so the run proves what a person copies.
+`e2e/replay` is a small shop with a Cypress test that fails three times, one that passes when it is tried again and one that passes. `node extract.js` takes the configuration, the support file and the helper out of [Test results](guide/27-end-to-end-tests.md#record-the-steps-of-a-cypress-test) and of [REPLAY.md](REPLAY.md), so the run proves what a person copies.
 
 ```sh
 gh workflow run e2e-replay -R "$REPO"
@@ -301,4 +303,4 @@ Cancel anything still queued (`gh run list -R "$REPO" --status queued`). The art
 - `lint-fail` and `tsc-fail` prove the parsers on real output formats, not the tools themselves.
 - Windows runners, GitHub Enterprise Server and GitHub App delivery failures are out of scope.
 - The comparison pictures of the [Cypress plugins](guide/27-end-to-end-tests.md#compare-screenshots-in-cypress) are proven with the folders and names from the documentation of each plugin (`internal/e2ereport/visual_test.go`), not yet with a run on GitHub. Such a run needs one visual test that fails for each plugin, with its folder uploaded beside `cypress/results`; every test must then open with its own three pictures.
-- Nothing of this has been executed yet: the checks, workflows and thresholds are written against the code and the docs. The first run decides which expectations need adjusting.
+- Only `e2e-synthetic` has run on GitHub so far, once, on 2026-12-22: its Linux jobs were done after three minutes, and `darwin` was cancelled after 15 minutes of waiting for a macOS runner, so the sampler on macOS is still to be proven there. The other workflows have not run, and the checks and thresholds of `verify` are written against the code and the docs: the first full pass decides which expectations need adjusting.

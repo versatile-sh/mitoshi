@@ -19,7 +19,7 @@
   "p50_ms": 2332,
   "p95_ms": 2614,
   "last_outcome": "passed",
-  "last_at": "2026-12-18T15:08:00.000Z",
+  "last_at": "2026-12-18T15:06:04.000Z",
   "last_run_id": 50322554217,
   "last_run_attempt": 1,
   "mixed_commits": 0
@@ -29,10 +29,10 @@
    "run_id": 50322554217,
    "run_attempt": 1,
    "run_number": 1117,
-   "workflow": "e2e",
-   "branch": "main",
-   "sha": "b6589fc6ab0dc82cf12099d1c2d40ab994e8410c",
-   "at": "2026-12-18T15:08:00.000Z",
+   "workflow": "ci",
+   "branch": "fix/674-playwright-jest-batch",
+   "sha": "86271be4e0bd239209735b83766360d287082791",
+   "at": "2026-12-18T15:06:04.000Z",
    "outcome": "passed",
    "duration_ms": 2336,
    "retries": 0
@@ -287,7 +287,7 @@
    "p50_ms": 2030,
    "p95_ms": 2229,
    "last_outcome": "passed",
-   "last_at": "2026-12-18T15:08:00.000Z",
+   "last_at": "2026-12-18T15:06:04.000Z",
    "last_run_id": 50322554217,
    "last_run_attempt": 1,
    "mixed_commits": 0
@@ -311,7 +311,7 @@
    "p50_ms": 2332,
    "p95_ms": 2614,
    "last_outcome": "passed",
-   "last_at": "2026-12-18T15:08:00.000Z",
+   "last_at": "2026-12-18T15:06:04.000Z",
    "last_run_id": 50322554217,
    "last_run_attempt": 1,
    "mixed_commits": 0

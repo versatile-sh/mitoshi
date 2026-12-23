@@ -109,7 +109,7 @@ const limitText = ({ limit: l, machines }: Forecast, name = fileName): string =>
     : !l.title
       ? `${name(l.spec)} alone takes ${ms(l.duration_ms)}`
       : l.tests > 1
-        ? `${l.tests} tests of ${name(l.spec)} wait for each other and take ${ms(l.duration_ms)}`
+        ? `${plural(l.tests, 'test')} of ${name(l.spec)} wait for each other and take ${ms(l.duration_ms)}`
         : `one test of ${name(l.spec)} takes ${ms(l.duration_ms)}`
   return ` ${more} do not help: ${what}.`
 }

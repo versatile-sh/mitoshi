@@ -4,18 +4,8 @@ import { repoWeb } from '../../lib/githubWeb'
 import { useMedia } from '../../lib/media'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { nameOf } from '../../lib/repo'
-import {
-  Badge,
-  Chip,
-  HeadBar,
-  HeadState,
-  LinkButton,
-  RelativeTime,
-  RouteLink,
-  StatusIcon,
-  type HeadTone,
-} from '../../ui'
-import { ExtensionLinks } from '../extensions/ExtensionLinks'
+import { Badge, Chip, HeadBar, HeadState, RelativeTime, RouteLink, StatusIcon, type HeadTone } from '../../ui'
+import { LinksOut } from '../extensions/ExtensionLinks'
 import { repoValues } from '../extensions/read'
 import { isLocalRepo } from '../fleet/derive'
 import { useOverviewData } from '../overview/api'
@@ -64,19 +54,14 @@ export const RepoHeader = ({ repo }: { repo: string }) => {
         </>
       }
       actions={
-        <>
-          <ExtensionLinks on="repository" values={repoValues(repo)} />
-          {isLocalRepo(repo) ? null : (
-            <LinkButton
-              href={repoWeb({ repo, url: last?.url })}
-              icon="external"
-              label="Open on GitHub"
-              external
-            >
-              Open on GitHub
-            </LinkButton>
-          )}
-        </>
+        <LinksOut
+          on="repository"
+          values={repoValues(repo)}
+          href={isLocalRepo(repo) ? null : repoWeb({ repo, url: last?.url })}
+          label="Open on GitHub"
+        >
+          Open on GitHub
+        </LinksOut>
       }
     />
   )

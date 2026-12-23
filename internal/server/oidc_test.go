@@ -9,7 +9,9 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log/slog"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -19,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/intake"
 	"github.com/versatile-sh/mitoshi/internal/server/oidc"
@@ -56,6 +59,7 @@ type jwksServer struct {
 	*httptest.Server
 	keys  atomic.Pointer[[]map[string]string]
 	fetch atomic.Int32
+	away  atomic.Bool
 }
 
 func newJWKS(t *testing.T, initial ...map[string]string) *jwksServer {
@@ -68,6 +72,10 @@ func newJWKS(t *testing.T, initial ...map[string]string) *jwksServer {
 			return
 		}
 		js.fetch.Add(1)
+		if js.away.Load() {
+			http.Error(w, "away", http.StatusBadGateway)
+			return
+		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"keys": *js.keys.Load()})
 	}))
 	t.Cleanup(js.Close)
@@ -196,6 +204,85 @@ func TestOIDCJWKSCacheAndRotation(t *testing.T) {
 	claims["iat"] = now.Add(-time.Minute).Unix()
 	if _, err := v.Verify(ctx, mint(t, b, "kid-b", claims)); err != nil {
 		t.Fatalf("rotated key rejected: %v", err)
+	}
+}
+
+func TestKeysThatCannotBeReadRefuseNoJobForGood(t *testing.T) {
+	t.Parallel()
+	a, _ := testKeys(t)
+	js := newJWKS(t, jwk("kid-a", &a.PublicKey))
+	js.away.Store(true)
+	var logs bytes.Buffer
+	now := oidcNow
+	v := &oidc.OIDCVerifier{Issuer: js.URL, Audience: "mitoshi", Now: func() time.Time { return now }, Log: slog.New(slog.NewTextHandler(&logs, nil))}
+	hub := newFakeHub()
+	s := newTestServer(t, hub, &fakeStore{}, Options{Mode: core.ModeServer, OIDC: v, Repos: []string{"o/*"}})
+	good, bad := mint(t, a, "kid-a", goodClaims(js.URL)), mint(t, a, "kid-x", goodClaims(js.URL))
+	ask := func(what, token string, code int, asked int32) {
+		t.Helper()
+		rec := postIngest(s.Handler(), "/api/ingest", token, ndjson(`{"job_id":9}`))
+		if rec.Code != code || js.fetch.Load() != asked {
+			t.Errorf("%s: %d %s after %d requests to the issuer, want %d after %d", what, rec.Code, rec.Body, js.fetch.Load(), code, asked)
+		}
+		if again := rec.Header().Get("Retry-After"); (again != "") != (code == http.StatusServiceUnavailable) {
+			t.Errorf("%s: Retry-After %q", what, again)
+		}
+	}
+	ask("the first job", good, 503, 1)
+	ask("the next one", good, 503, 1)
+	js.away.Store(false)
+	ask("the issuer is back, a moment later", good, 503, 1)
+	now = now.Add(oidc.JWKSMinRefetch)
+	ask("ten seconds later", good, 202, 2)
+	ask("an unknown key", bad, 401, 2)
+	js.away.Store(true)
+	now = now.Add(oidc.JWKSMinRefetch)
+	ask("an unknown key while the issuer is away", bad, 503, 3)
+	ask("a known key while the issuer is away", good, 202, 3)
+	if got := logs.String(); strings.Count(got, "\n") != 2 || strings.Count(got, js.URL+"/.well-known/jwks") != 2 || !strings.Contains(got, "status 502") {
+		t.Errorf("the log:\n%s", got)
+	}
+}
+
+func TestACallerWhoHangsUpKeepsNobodyOut(t *testing.T) {
+	t.Parallel()
+	a, _ := testKeys(t)
+	js := newJWKS(t, jwk("kid-a", &a.PublicKey))
+	v := &oidc.OIDCVerifier{Issuer: js.URL, Audience: "mitoshi", Now: func() time.Time { return oidcNow }}
+	gone, hangUp := context.WithCancel(t.Context())
+	hangUp()
+	good := mint(t, a, "kid-a", goodClaims(js.URL))
+	_, _ = v.Verify(gone, good)
+	if _, err := v.Verify(t.Context(), good); err != nil || js.fetch.Load() != 1 {
+		t.Errorf("the next caller: %v after %d requests", err, js.fetch.Load())
+	}
+}
+
+func TestAWeakKeySignsNoTokenOfAJob(t *testing.T) {
+	t.Parallel()
+	weak, err := rsa.GenerateKey(rand.Reader, 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
+	js := newJWKS(t, jwk("weak", &weak.PublicKey))
+	v := &oidc.OIDCVerifier{Issuer: js.URL, Audience: "mitoshi", Now: func() time.Time { return oidcNow }}
+	if _, err := v.Verify(t.Context(), mint(t, weak, "weak", goodClaims(js.URL))); err == nil || errors.Is(err, intake.ErrKeys) {
+		t.Errorf("a token signed with 1024 bits: %v", err)
+	}
+	if step := v.CheckKeys(t.Context()); step.Status != auth.CheckFail || step.Found != "it publishes no key that Mitoshi accepts" {
+		t.Errorf("the check says %+v", step)
+	}
+}
+
+func TestTheKeysOfJobsNeverComeFromARedirect(t *testing.T) {
+	t.Parallel()
+	a, _ := testKeys(t)
+	there := newJWKS(t, jwk("kid-a", &a.PublicKey))
+	here := httptest.NewServer(http.RedirectHandler(there.URL+"/.well-known/jwks", http.StatusFound))
+	t.Cleanup(here.Close)
+	v := &oidc.OIDCVerifier{Issuer: here.URL, Audience: "mitoshi", Now: func() time.Time { return oidcNow }}
+	if _, err := v.Verify(t.Context(), mint(t, a, "kid-a", goodClaims(here.URL))); !errors.Is(err, intake.ErrKeys) || there.fetch.Load() != 0 {
+		t.Errorf("%v after %d requests to another address", err, there.fetch.Load())
 	}
 }
 

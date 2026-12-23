@@ -1,21 +1,31 @@
-import { useState } from 'react'
+import { useContext, useMemo } from 'react'
 import { clearVariables } from '../../app/variables'
-import { plural } from '../../lib/format'
+import { roomFor, useFirstRows } from '../../lib/firstRows'
+import { count, plural, relative } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
-import { Button, Cell, Chip, MultiSelect, SearchField, Skeleton, Table, Th, Toolbar } from '../../ui'
+import { Cell, MultiSelect, OrgScope, SearchField, Skeleton, Table, Th, Toolbar } from '../../ui'
 import { GuidedEmpty, NoFollowedRepos } from '../onboarding/empty'
 import type { RepoCardData } from '../overview/types'
-import { healths, isRepoFiltered, noRepoFilter, type RepoFilter } from './fleetRepos'
+import { repoColumns } from './columns'
+import { healths, isRepoFiltered, noRepoFilter, reasonParts, type RepoFilter } from './fleetRepos'
 import { slotLabel, type HistoryWindow } from './history'
+import { MissingRepos } from './MissingRepos'
 import { healthText } from './RepoHealth'
 import { RepoRow } from './RepoRow'
 import { toggleRepoSort, type RepoSortKey } from './sort'
 
-const PAGE = 100
-const WHOLE = 20
 const MOST_ROWS = 300
 
-const healthNames = Object.fromEntries(healths.map((h) => [h, healthText[h].label]))
+const SLOWER = 'slower'
+
+const showable = [...healths, SLOWER]
+
+const showNames = {
+  ...Object.fromEntries(healths.map((h) => [h, healthText[h].label])),
+  [SLOWER]: 'Getting slower',
+}
+
+const repoKey = (card: RepoCardData): string => card.repo
 
 type ListProps = {
   followed: number
@@ -47,16 +57,32 @@ const Empty = ({ followed, cards, onFilter }: ListProps) => {
   )
 }
 
+const Rows = ({ listed, window }: Pick<ListProps, 'listed' | 'window'>) => {
+  const now = useNow(RELATIVE_TICK_MS)
+  const { rows, waiting } = useFirstRows(listed, repoKey)
+  const per = slotLabel(window)
+  return (
+    <tbody style={roomFor(waiting)}>
+      {rows.map((card) => (
+        <RepoRow
+          key={card.repo}
+          card={card}
+          window={window}
+          per={per}
+          {...reasonParts(card, now)}
+          started={card.last_run ? relative(card.last_run.created_at, now) : ''}
+        />
+      ))}
+    </tbody>
+  )
+}
+
 /** Every followed repository, the ones in trouble first, with the search, the filters and the order kept in the address. */
 export const RepoList = (p: ListProps) => {
   const { cards, listed, window, filter, loading, room, onFilter } = p
-  const now = useNow(RELATIVE_TICK_MS)
-  const view = JSON.stringify([filter.health, filter.slower, filter.search])
-  const [more, setMore] = useState({ view, pages: 0 })
-  const pages = more.view === view ? more.pages : 0
-  const limit = Math.min(MOST_ROWS, (room ? PAGE : WHOLE) + pages * PAGE)
-  const hidden = Math.max(0, listed.length - limit)
-  const per = slotLabel(window)
+  const org = useContext(OrgScope)
+  const shown = useMemo(() => listed.slice(0, MOST_ROWS), [listed])
+  const columns = useMemo(() => repoColumns(cards, org), [cards, org])
   const head = (key: RepoSortKey) => ({
     sorted: filter.sort.key === key ? filter.sort.dir : null,
     onSort: () => onFilter({ sort: toggleRepoSort(filter.sort, key) }),
@@ -66,8 +92,11 @@ export const RepoList = (p: ListProps) => {
       id="repos-table"
       size={room ? 'fill' : 'grow'}
       title="Followed repositories"
-      info="Failing: the newest finished run of a workflow on the default branch failed. Attention: something failed in the last 24 hours, or under 80% of the runs of 7 days passed. Duration is the median of the workflow that takes most of the run time, and how its newer runs compare with the older ones."
-      meta={loading || !isRepoFiltered(filter) ? undefined : `${listed.length} of ${cards.length}`}
+      info="Health is about the default branch. Failing: the newest finished run of a workflow failed. Needs attention: something failed in the last 24 hours, or under 80% of the runs of 7 days passed. Runs, Success and the bars count the runs of every branch. Duration is how long the workflow that takes most of the run time usually takes, and how its newer runs compare with the older ones."
+      meta={
+        loading || !isRepoFiltered(filter) ? undefined : `${count(listed.length)} of ${count(cards.length)}`
+      }
+      metaReserve={`${count(cards.length)} of ${count(cards.length)}`}
       actions={
         <Toolbar>
           <SearchField
@@ -78,28 +107,27 @@ export const RepoList = (p: ListProps) => {
           />
           <MultiSelect
             label="Health"
-            options={[...healths]}
-            labels={healthNames}
-            value={filter.health}
-            onChange={(picked) => onFilter({ health: healths.filter((h) => picked.includes(h)) })}
+            options={showable}
+            labels={showNames}
+            value={filter.slower ? [...filter.health, SLOWER] : filter.health}
+            onChange={(picked) =>
+              onFilter({
+                health: healths.filter((h) => picked.includes(h)),
+                slower: picked.includes(SLOWER),
+              })
+            }
           />
         </Toolbar>
       }
     >
+      <MissingRepos />
       {loading ? (
         <Skeleton lines={8} />
       ) : listed.length === 0 ? (
         <Empty {...p} />
       ) : (
         <>
-          {filter.slower ? (
-            <p className="rl-picks">
-              <Chip removeLabel="Show every repository" onRemove={() => onFilter({ slower: false })}>
-                Getting slower
-              </Chip>
-            </p>
-          ) : null}
-          <Table className="rl-table" label="Followed repositories" sticky stack>
+          <Table className="rl-table" label="Followed repositories" sticky stack style={columns}>
             <thead>
               <tr>
                 <Th className="col-main" {...head('repo')}>
@@ -108,18 +136,22 @@ export const RepoList = (p: ListProps) => {
                 <Th className="rl-col-health" {...head('health')}>
                   Health
                 </Th>
-                <Th num {...head('runs')}>
+                <Th
+                  num
+                  tip="Runs of every branch that passed or failed. Under it: how many the range has, with those that were cancelled or skipped, have not finished, or are older and were not read."
+                  {...head('runs')}
+                >
                   Runs
                 </Th>
                 <Th
                   className="rl-col-bars"
-                  tip="Finished runs, the failed ones in red at the foot. Each row is scaled to its own busiest slot; days start at midnight UTC."
+                  tip="When these runs started, the failed ones in red at the foot. Each row is scaled to its own busiest slot; days start at midnight UTC."
                 >
-                  {per}
+                  {slotLabel(window)}
                 </Th>
                 <Th
                   num
-                  tip="The share of the finished runs of the default branch that passed in the last 7 days."
+                  tip="How many of these runs passed. Under 5 runs it is a count, not a share."
                   {...head('success')}
                 >
                   Success
@@ -135,24 +167,11 @@ export const RepoList = (p: ListProps) => {
                 </Th>
               </tr>
             </thead>
-            <tbody>
-              {listed.slice(0, limit).map((card) => (
-                <RepoRow key={card.repo} card={card} window={window} per={per} now={now} />
-              ))}
-            </tbody>
+            <Rows listed={shown} window={window} />
           </Table>
-          {hidden > 0 ? (
-            <p className="ins-more rl-more">
-              {limit < MOST_ROWS ? (
-                <Button onClick={() => setMore({ view, pages: pages + 1 })}>
-                  {`Show ${Math.min(PAGE, hidden, MOST_ROWS - limit)} more`}
-                </Button>
-              ) : null}
-              <span className="muted">
-                {limit < MOST_ROWS
-                  ? `${limit} of ${listed.length} shown`
-                  : `The first ${MOST_ROWS} of ${listed.length} are shown. Search or filter to reach the rest, or save them all as CSV.`}
-              </span>
+          {listed.length > MOST_ROWS ? (
+            <p className="rl-end">
+              {`The first ${MOST_ROWS} of ${count(listed.length)} are shown. Search or filter to reach the rest, or save them all as CSV.`}
             </p>
           ) : null}
         </>

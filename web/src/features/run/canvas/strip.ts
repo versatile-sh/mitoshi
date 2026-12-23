@@ -41,6 +41,10 @@ const ofCache: Record<CacheResult, Tone> = {
   not_saved: 'idle',
 }
 
+/** The step a job failed in, the first of several. */
+export const failedStep = (j: JobView): StepView | undefined =>
+  isFailed(j) ? (j.step_views ?? []).find((s) => isFailedConclusion(s.conclusion)) : undefined
+
 /** The colour of one step: how it ended, then what its cache did, then the kind of work. */
 export const toneOf = (s: StepView, use: CacheUse | null): Tone => {
   if (s.status === 'in_progress') return 'live'
@@ -151,6 +155,11 @@ export const timedPieces = (strip: Strip, px: number): Piece[] =>
 export const stepOfPiece = (p: Piece | undefined): number | undefined =>
   p?.steps.length === 1 ? p.steps[0]?.number : undefined
 
+const wholeName = (name: string): string => {
+  const { text, full } = stepLabel(name)
+  return text.endsWith('…') ? full : text
+}
+
 /** The words of one piece: the step and its time, what its cache did, or how many short steps it stands for. */
 export const pieceText = (p: Piece): { title: string; text: string } => {
   const [only] = p.steps
@@ -159,7 +168,7 @@ export const pieceText = (p: Piece): { title: string; text: string } => {
     return { title: `${p.steps.length} short steps`, text: `${duration(p.seconds)} in total` }
   const used = p.use ? [cacheLook[p.use.result].text, cacheSizeAndTime(p.use)].filter(Boolean).join(', ') : ''
   return {
-    title: stepLabel(only.name).text,
+    title: wholeName(only.name),
     text: [duration(p.seconds), p.tone === 'fail' ? 'failed' : '', used].filter(Boolean).join(' · '),
   }
 }

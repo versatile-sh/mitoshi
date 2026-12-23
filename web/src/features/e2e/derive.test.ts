@@ -22,6 +22,7 @@ import {
   notableText,
   notesFor,
   notesText,
+  fileOf,
   placeOf,
   share,
   slowest,
@@ -742,5 +743,16 @@ describe('the timeline of a run', () => {
 describe('facet', () => {
   it('orders the values by use, then by name, and drops the empty one', () => {
     expect(facet(['b', 'a', '', 'c', 'c'])).toEqual(['c', 'a', 'b'])
+  })
+})
+
+describe('fileOf', () => {
+  it('names a file without its folders, and a package without the module it is in', () => {
+    expect(fileOf('cypress/e2e/checkout.cy.js')).toBe('checkout.cy.js')
+    expect(fileOf('internal/sched')).toBe('internal/sched')
+    expect(fileOf('github.com/versatile-sh/vtc/internal/sched')).toBe('internal/sched')
+    expect(fileOf('github.com/versatile-sh/vtc')).toBe('github.com/versatile-sh/vtc')
+    expect(fileOf('com.acme.gateway')).toBe('com.acme.gateway')
+    expect(fileOf('')).toBe('')
   })
 })

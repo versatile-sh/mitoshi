@@ -8,10 +8,15 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/ahead"
+	"github.com/versatile-sh/mitoshi/internal/outbound"
 )
 
 const (
@@ -25,8 +30,10 @@ type greeting struct {
 	most                 int
 	account, source, app string
 	ingest               string
-	bare                 bool
+	bare, boxed          bool
 }
+
+func (g greeting) signedOut() bool { return g.source == "" && g.app == "" }
 
 func (g greeting) write(w io.Writer) {
 	say(w, "mitoshi listening on", g.base)
@@ -45,6 +52,9 @@ func (g greeting) write(w io.Writer) {
 	if g.bare {
 		line("dashboard", "none in this build; the page says how to get it")
 	}
+	if g.boxed {
+		line("container", "only this container can open that address; --addr 0.0.0.0:7788 --allow-remote lets your browser in")
+	}
 	line("to stop", "Ctrl+C")
 }
 
@@ -57,7 +67,10 @@ func (g greeting) followed() string {
 	}
 	if g.most > 0 {
 		who, whose := g.account, "all"
-		if who == "" {
+		switch {
+		case g.signedOut():
+			who = "you"
+		case who == "":
 			who = "your token"
 		}
 		if len(g.owners) > 0 {
@@ -68,6 +81,9 @@ func (g greeting) followed() string {
 	if len(all) == 0 {
 		return "only the runs of this machine, from mitoshi run"
 	}
+	if g.signedOut() {
+		return strings.Join(all, ", and ") + ", as soon as you are signed in"
+	}
 	return strings.Join(all, ", and ")
 }
 
@@ -77,7 +93,7 @@ func (g greeting) identity() string {
 		name = "the token of the gh CLI"
 	}
 	switch {
-	case g.source == "" && g.app == "":
+	case g.signedOut():
 		return "not signed in"
 	case g.source == "":
 		return "the app " + g.app
@@ -87,6 +103,13 @@ func (g greeting) identity() string {
 		return g.account + ", with " + name
 	}
 	return name
+}
+
+func inContainer() bool {
+	return slices.ContainsFunc([]string{"/.dockerenv", "/run/.containerenv"}, func(mark string) bool {
+		_, err := os.Stat(mark)
+		return err == nil
+	})
 }
 
 func whyNotListening(ctx context.Context, addr string, err error) string {
@@ -107,7 +130,7 @@ func isMitoshi(ctx context.Context, base string) bool {
 	if err != nil {
 		return false
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := (&http.Client{CheckRedirect: outbound.NoRedirect}).Do(req)
 	if err != nil {
 		return false
 	}
@@ -123,10 +146,10 @@ func localLogger(w io.Writer, verbose bool) *slog.Logger {
 	if verbose {
 		level = slog.LevelInfo
 	}
-	return slog.New(slog.NewTextHandler(w, &slog.HandlerOptions{Level: level, ReplaceAttr: func(groups []string, a slog.Attr) slog.Attr {
+	return slog.New(ahead.Quiet(slog.NewTextHandler(w, &slog.HandlerOptions{Level: level, ReplaceAttr: func(groups []string, a slog.Attr) slog.Attr {
 		if len(groups) == 0 && a.Key == slog.TimeKey {
 			return slog.String(slog.TimeKey, a.Value.Time().Format(time.TimeOnly))
 		}
 		return a
-	}}))
+	}})))
 }

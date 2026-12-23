@@ -1,5 +1,6 @@
 import { api, pendingPoll } from '../../api/api'
 import { timeQuery, useTimeRange, type TimeRange } from '../../app/range'
+import { onPage } from '../../lib/now'
 import { useActiveOrg } from '../workspace/org'
 import { aroundIn, type LineAt } from './around'
 import { readAround, readLogLines, readLogSearch, type LinesAround, type LogSearch } from './types'
@@ -51,7 +52,7 @@ export const useLogs = (query: string, reading = 0) => {
     error,
     isLoading,
     refetch,
-    readAt: fulfilledTimeStamp,
+    readAt: fulfilledTimeStamp === undefined ? undefined : onPage(fulfilledTimeStamp),
     searching: waiting && data !== undefined && error === undefined,
     failed: waiting && error !== undefined,
   }

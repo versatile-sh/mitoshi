@@ -26,6 +26,10 @@ spec:
         {{- end }}
     spec:
       automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
       securityContext:
         runAsNonRoot: true
@@ -45,11 +49,14 @@ spec:
           envFrom:
             - secretRef:
                 name: {{ .Values.secrets.envSecretName }}
-          {{- if or .Values.goMemLimit .Values.extraEnv }}
+          {{- if or .Values.goMemLimit .Values.extraEnv .Values.trustedCA.configMap }}
           env:
             {{- with .Values.goMemLimit }}
             - name: GOMEMLIMIT
               value: {{ . | quote }}
+            {{- end }}
+            {{- if .Values.trustedCA.configMap }}
+            {{- include "mitoshi.trustedCAEnv" . | nindent 12 }}
             {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
@@ -99,6 +106,9 @@ spec:
               readOnly: true
             - name: tmp
               mountPath: /tmp
+            {{- if .Values.trustedCA.configMap }}
+            {{- include "mitoshi.trustedCAMount" . | nindent 12 }}
+            {{- end }}
             {{- with .Values.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -113,6 +123,9 @@ spec:
         - name: tmp
           emptyDir:
             sizeLimit: {{ .Values.tmp.sizeLimit }}
+        {{- if .Values.trustedCA.configMap }}
+        {{- include "mitoshi.trustedCAVolume" . | nindent 8 }}
+        {{- end }}
         {{- with .Values.extraVolumes }}
         {{- toYaml . | nindent 8 }}
         {{- end }}

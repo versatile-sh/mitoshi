@@ -5,7 +5,7 @@ import type { RunView } from '../../model/types'
 import { Icon, StatusIcon } from '../../ui'
 import { jobHref } from '../context/addresses'
 import type { PrSummary } from '../prs/types'
-import { entryOf, FAVOURITE, line, type Entry } from './entry'
+import { entryOf, FAVOURITE, HERE, line, type Entry } from './entry'
 import type { KnownRun } from './known'
 
 const RepoMark = ({ health = 'unknown', starred }: { health?: string | undefined; starred: boolean }) => (
@@ -90,6 +90,27 @@ export const workflowEntries = (
   }
   return [...seen.values()]
 }
+
+/** The files that the pull request on screen changes, each found by its name and by its whole path. */
+export const fileEntries = (
+  { repo, number }: { repo: string; number: number },
+  files: readonly string[] = [],
+): Entry[] =>
+  files.map((file) => {
+    const name = file.lastIndexOf('/') + 1
+    return entryOf(
+      {
+        id: `file:${repo}#${number}:${file}`,
+        label: file.slice(name),
+        ...(name === 0 ? {} : { detail: file.slice(0, name - 1) }),
+        icon: 'file',
+        kind: 'Changed file',
+        to: href({ name: 'pr', repo, number, tab: 'files', file }),
+        names: [file],
+      },
+      HERE,
+    )
+  })
 
 /** The jobs of a run whose page was read. */
 export const jobEntries = ({ run, jobs }: RunView, org: string, near: number): Entry[] =>

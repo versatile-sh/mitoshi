@@ -100,7 +100,7 @@ const MainButton = ({ run, gate, onOpen }: Omit<RunButtonsProps, 'more'>) => {
 export const RunButtons = ({ run, gate, onOpen, more }: RunButtonsProps) => (
   <span className="gh-actions" role="group" aria-label="GitHub actions">
     <MainButton run={run} gate={gate} onOpen={onOpen} />
-    {hasMore(run) ? (
+    {hasMore(run) || more ? (
       <Popover
         label="More run actions"
         caret={false}

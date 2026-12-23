@@ -19,13 +19,18 @@ func column(size float64, parts ...BoardNode) BoardNode {
 	return BoardNode{Dir: "column", Size: size, Parts: parts}
 }
 
+func tall(n BoardNode) BoardNode {
+	n.Tall = true
+	return n
+}
+
 func validBoards() *Boards {
 	return &Boards{
 		Open: "releases",
 		List: []Board{
 			{ID: "default", Name: "Default", Root: pane("only", 1)},
 			{ID: "releases", Name: "Releases", Root: column(1,
-				row(0.2, pane("a", 0.5), BoardNode{ID: "b", Panel: "extension:queue", Repo: "acme/web", Folded: true, Size: 0.5}),
+				tall(row(0.2, pane("a", 0.5), BoardNode{ID: "b", Panel: "extension:queue", Repo: "acme/web", Folded: true, Size: 0.5})),
 				pane("c", 0.8),
 			)},
 		},
@@ -117,6 +122,9 @@ func TestNormalizeRejectsBoardsThatCannotBeDrawn(t *testing.T) {
 		"a line break in the name": {
 			func(b *Boards) { b.List[1].Name = "a\nb" }, "boards.list[1].name",
 		},
+		"a name that turns around": {
+			func(b *Boards) { b.List[1].Name = "a\u202eb" }, "boards.list[1].name",
+		},
 		"too many panels":      {set(panes(MaxBoardPanels + 1)), root + ".parts[24]"},
 		"too deep":             {set(nested(MaxBoardDepth + 1)), root + strings.Repeat(".parts[1]", MaxBoardDepth)},
 		"no root":              {set(BoardNode{}), root + ".size"},
@@ -161,5 +169,73 @@ func TestNormalizeRejectsBoardsLargerThanTheDocumentMayBe(t *testing.T) {
 	_, issues := Preferences{Boards: b}.Normalize()
 	if len(issues) != 1 || issues[0].Field != "" {
 		t.Fatalf("issues = %v", issues)
+	}
+}
+
+func validShared() SharedBoard {
+	return SharedBoard{ID: "releases", Name: " Releases ", Root: validBoards().List[1].Root}
+}
+
+func TestASharedDashboardIsKeptAsItWasShared(t *testing.T) {
+	t.Parallel()
+	got, issues := validShared().Normalize()
+	if len(issues) != 0 || got.Name != "Releases" || got.ID != "releases" {
+		t.Fatalf("dashboard = %+v, issues %v", got, issues)
+	}
+	raw, _ := json.Marshal(got.Root)
+	want, _ := json.Marshal(validShared().Root)
+	if string(raw) != string(want) {
+		t.Fatalf("root = %s\nwant   %s", raw, want)
+	}
+}
+
+func TestASharedDashboardThatCannotBeDrawnIsRefused(t *testing.T) {
+	t.Parallel()
+	cases := map[string]struct {
+		change func(b *SharedBoard)
+		field  string
+	}{
+		"an id with a dot": {func(b *SharedBoard) { b.ID = "a.b" }, "id"},
+		"no name":          {func(b *SharedBoard) { b.Name = "  " }, "name"},
+		"no panel":         {func(b *SharedBoard) { b.Root = BoardNode{} }, "root"},
+		"too many panels":  {func(b *SharedBoard) { b.Root = panes(MaxBoardPanels + 1) }, "root.parts[24]"},
+		"too deep":         {func(b *SharedBoard) { b.Root = nested(MaxBoardDepth + 1) }, "root.parts[1]"},
+		"a repository unnamed": {func(b *SharedBoard) {
+			b.Root = row(1, pane("a", 0.5), BoardNode{ID: "b", Panel: "cost", Hidden: true, Size: 0.5})
+		}, "root.parts[1].hidden"},
+	}
+	for name, tc := range cases {
+		b := validShared()
+		tc.change(&b)
+		_, issues := b.Normalize()
+		if len(issues) == 0 || !strings.HasPrefix(issues[0].Field, tc.field) {
+			t.Errorf("%s: %v, want an issue at %s", name, issues, tc.field)
+		}
+	}
+}
+
+func TestThePanelsOfABoardAreReadInOrderAndChangedInPlace(t *testing.T) {
+	t.Parallel()
+	root := validBoards().List[1].Root
+	var ids, at []string
+	for _, p := range root.Panels() {
+		ids = append(ids, p.ID)
+	}
+	named := root.Each("root", func(where string, p BoardNode) BoardNode {
+		at = append(at, where)
+		p.Repo = "acme/" + p.ID
+		return p
+	})
+	if got := strings.Join(ids, " "); got != "a b c" {
+		t.Fatalf("panels = %s", got)
+	}
+	if got := strings.Join(at, " "); got != "root.parts[0].parts[0] root.parts[0].parts[1] root.parts[1]" {
+		t.Fatalf("places = %s", got)
+	}
+	if p := named.Panels(); p[0].Repo != "acme/a" || p[2].Repo != "acme/c" || !p[1].Folded {
+		t.Fatalf("changed = %+v", p)
+	}
+	if p := root.Panels(); p[0].Repo != "" {
+		t.Fatalf("the board itself changed: %+v", p)
 	}
 }

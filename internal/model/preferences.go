@@ -29,7 +29,7 @@ type Preferences struct {
 	UpdatedAt  *time.Time `json:"updated_at,omitempty"`
 }
 
-// PreferenceIssue names one field of a preferences document that failed validation.
+// PreferenceIssue names one field of a preferences document, or of a shared dashboard, that failed validation.
 type PreferenceIssue struct {
 	Field   string `json:"field"`
 	Message string `json:"message"`

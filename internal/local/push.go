@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/outbound"
 	"github.com/versatile-sh/mitoshi/internal/sampler"
 )
 
@@ -35,7 +36,7 @@ type httpPusher struct {
 // NewPusher returns a Pusher that POSTs NDJSON to endpoint/api/ingest with the per-process ingest token.
 func NewPusher(endpoint, token string, client *http.Client) Pusher {
 	if client == nil {
-		client = &http.Client{}
+		client = &http.Client{CheckRedirect: outbound.NoRedirect}
 	}
 	return &httpPusher{endpoint: strings.TrimRight(endpoint, "/"), token: token, client: client}
 }

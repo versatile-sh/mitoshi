@@ -4,8 +4,8 @@
 
 ## Install
 
-- `curl -fsSL mitoshi.versatile.sh/install | sh`: installs to `~/.local/bin`. With a release it verifies the SHA-256 (and the attestation when `gh` is signed in); without one it runs `go install github.com/versatile-sh/mitoshi/cmd/mitoshi@main`. Options: `-b <dir>`, `vX.Y.Z`.
-- From source: `git clone https://github.com/versatile-sh/mitoshi && cd mitoshi && go build ./cmd/mitoshi` (Go 1.27.3 or later).
+- `curl -fsSL https://mitoshi.versatile.sh/install | sh`: installs to `~/.local/bin`. With a release it verifies the SHA-256 (and the attestation when `gh` is signed in); without one it builds the newest code of `main` with its dashboard, which needs Go 1.21 or later and Node 22.18 or later. Options: `-b <dir>`, `vX.Y.Z`.
+- By hand or in a container: [docs/guide/02-quick-start-local.md](docs/guide/02-quick-start-local.md#other-ways-to-install-it). `go build` alone gives a program without the dashboard: `pnpm build` in `web/` makes its pages first.
 - Agent setup: [skills/mitoshi-setup/SKILL.md](skills/mitoshi-setup/SKILL.md)
 
 ## Docs
@@ -14,20 +14,24 @@
 - [docs/CONTRACT.md](docs/CONTRACT.md): packages, signatures, commands, HTTP API, sample transport and detectors
 - [docs/CONFIG.md](docs/CONFIG.md): `mitoshi.yaml`; schema in [docs/config.schema.json](docs/config.schema.json)
 - [docs/DEPLOY.md](docs/DEPLOY.md): Docker Compose, Helm, systemd, Render
-- [docs/guide/20-quick-start-team.md](docs/guide/20-quick-start-team.md): one shared team server with Docker Compose
+- [docs/guide/20-quick-start-team.md](docs/guide/20-quick-start-team.md): one shared team server, from two lines of configuration or with Docker Compose
 - [docs/guide/22-data-sources.md](docs/guide/22-data-sources.md): webhook, active, idle and no-Actions states per repository
 - [docs/guide/26-vtc.md](docs/guide/26-vtc.md): read vtc run records, cache and flaky data, and serve timings back to vtc
 - [docs/guide/24-faq.md](docs/guide/24-faq.md): short answers
-- [docs/guide/17-agent-task-guides.md](docs/guide/17-agent-task-guides.md): follow a pull request check, find the critical path, rebalance shards, with the MCP calls
+- [docs/guide/17-agent-task-guides.md](docs/guide/17-agent-task-guides.md): follow a pull request check, find the longest path, rebalance shards, with the MCP calls
 - [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md): what the tool reads, stores and sends, and how the token is handled
 - [SECURITY.md](SECURITY.md): how to report a vulnerability
 
 ## Commands
 
 - `mitoshi serve --repo owner/name [--repo ...] [--store file:<dir>] [--open]`: local dashboard on `127.0.0.1:7788`; the token stays in the process
-- `mitoshi watch <run-url>`: the same, opened on one run
-- `mitoshi analyze <run-url> --format json|md`: the analysis of one run; `--fail-on <severity>` exits 3 on a finding at or above it; `--summary` appends to `$GITHUB_STEP_SUMMARY`; `--comment` keeps one pull request comment; `--status` posts the browser tests of the run as a commit status
-- `mitoshi mcp`: a read-only MCP server on stdio. Tools: `list_runs` (repo, limit, branch, workflow), `get_run` (url), `analyze_run` (url), `get_fix_prompt` (url), `get_findings` (url, min_severity), `compare_runs` (url_a, url_b)
+- `mitoshi watch [<run>]`: the same, opened on one run
+- `mitoshi analyze [<run>] --format text|json|md|prompt`: why a run failed, where its time went and what to change. `<run>` is its address or number, a pull request `owner/name#12`, or `owner/name`; without it, the newest run of the branch checked out here; `--fail-on <severity>` exits 3 on a finding at or above it; `--summary` appends to `$GITHUB_STEP_SUMMARY`; `--comment` keeps one pull request comment; `--status` posts the browser tests of the run as a commit status
+- `mitoshi mcp`: a read-only MCP server on stdio. Tools: `get_diagnosis` (url: why it failed), `get_fix_prompt` (url), `list_runs` (repo, limit, branch, workflow, status), `get_run` (url, job), `analyze_run` (url), `get_findings` (url, min_severity), `compare_runs` (url_a, url_b). `url` also takes a run number, `owner/name#12` or `owner/name`; without it, the newest run of the branch checked out in the folder where it was started
+- `mitoshi tests [<owner/name>] [--since 7d] [--format table|json]`: the tests that fail most, are flaky or are slowest, from a running `mitoshi serve`; `mitoshi tests quarantine list --format go` (or another runner) is the skip list
+- `mitoshi doctor [<owner/name>]`: tries the configuration, the token, GitHub, a repository, the store and the address, and says what helps; exits 1 when something is wrong
+- `mitoshi config check [<file>]`: every mistake of a `mitoshi.yaml` or of the file of a team server, by its line; needs no token; exits 1 on a mistake
+- `mitoshi completion bash|zsh|fish`: the script for the TAB key
 - `mitoshi server --config <file>`: the team server (webhooks, GitHub App, Postgres, sign-in, OIDC sample ingest)
 - `mitoshi sample`: the in-job sampler, started by the action `versatile-sh/mitoshi/action`
 - `claude mcp add mitoshi -- mitoshi mcp`: register the MCP server in Claude Code

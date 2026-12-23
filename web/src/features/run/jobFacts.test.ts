@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { findingsOfJob, hasSamples, jobFacts, runnerOf, shardLabel } from './jobFacts'
+import { findingsOfJob, hasSamples, jobFacts, nameInLane, runnerOf } from './jobFacts'
 import { finding, job } from './testViews'
 
 describe('jobFacts', () => {
-  it('reports wall and queue time, with the running job on the clock', () => {
+  it('reports duration and waiting time, with the running job on the clock', () => {
     const j = job({ status: 'in_progress', duration_s: 20, queue_s: 5, started_at: '2026-12-18T00:00:05Z' })
     expect(jobFacts(j, 3)).toMatchObject({ duration_s: 23, queue_s: 5, sampled: false })
   })
@@ -32,10 +32,30 @@ describe('runnerOf', () => {
   })
 })
 
+const lane = (label: string, names: string[], ratio?: number) => ({
+  key: label,
+  label,
+  jobs: names.map((name, i) => job({ id: i + 1, name, group: label })),
+  ...(ratio === undefined ? {} : { ratio }),
+})
+
+describe('nameInLane', () => {
+  it('counts the parts of a split job from 1', () => {
+    const parts = lane('e2e', ['e2e (0)', 'e2e (1)'], 1.2)
+    expect([0, 1].map((at) => nameInLane(parts, at))).toEqual(['part 1', 'part 2'])
+  })
+
+  it('names a job that ran with other settings by them, without what its group says already', () => {
+    expect(nameInLane(lane('test', ['test (18)', 'test (20)']), 1)).toBe('20')
+    expect(nameInLane(lane('test (linux)', ['test (linux, arm64, 20)']), 0)).toBe('arm64, 20')
+    expect(nameInLane(lane('build', ['build everything']), 0)).toBe('build everything')
+  })
+})
+
 describe('findingsOfJob', () => {
   const j = job({ id: 7, name: 'portability (macos)', group: 'portability', index: 2 })
 
-  it('matches by job id, by job name and by shard label', () => {
+  it('matches by job id, by job name and by the number of the job in its group', () => {
     const all = [
       finding({ id: 'a', job_id: 7, target: 'other' }),
       finding({ id: 'b', target: 'portability (macos)' }),
@@ -46,9 +66,8 @@ describe('findingsOfJob', () => {
     expect(findingsOfJob(all, j).map((f) => f.id)).toEqual(['a', 'b', 'c'])
   })
 
-  it('gives the first shard its number, which the server leaves out', () => {
+  it('knows the first job of a group, whose number the server leaves out', () => {
     const first = job({ id: 8, name: 'portability (0)', group: 'portability' })
-    expect(shardLabel(first)).toBe('shard 0')
     expect(findingsOfJob([finding({ target: 'portability · shard 0' })], first)).toHaveLength(1)
   })
 

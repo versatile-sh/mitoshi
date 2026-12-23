@@ -5,7 +5,7 @@ import (
 	"slices"
 )
 
-// Scan bounds how many stored runs one answer about the fleet reads, of each repository and in all; zero keeps the built-in bound.
+// Scan bounds how many stored runs one answer about the fleet reads, of each repository or workflow and in all; zero keeps the built-in bound.
 type Scan struct {
 	PerRepo int
 	Total   int

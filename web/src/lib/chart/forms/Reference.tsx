@@ -6,7 +6,7 @@ import type { SeriesLimit, SeriesMark } from './types'
 
 const LABEL_ROOM = 14
 
-/** A budget, a capacity or a target: one dashed line across the plot that ends in its name and number. */
+/** A budget, a capacity or a target: one dashed line across the plot. Its name and number stand at the start, away from the end that a growing total reaches. */
 export const LimitLine = ({
   limit,
   kind,
@@ -23,7 +23,7 @@ export const LimitLine = ({
   return (
     <g className="ch-limit">
       <line x1={0} x2={scene.plot.w} y1={y} y2={y} />
-      <text x={scene.plot.w - 2} y={under ? y + LABEL_ROOM : y - 5} textAnchor="end">
+      <text x={2} y={under ? y + LABEL_ROOM : y - 5}>
         {`${limit.label} ${exact(kind, limit.value)}`}
       </text>
     </g>

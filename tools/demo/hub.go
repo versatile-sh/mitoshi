@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"maps"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -22,18 +24,20 @@ type world struct {
 	views  map[int64]model.RunView
 	runs   map[int64]*simRun
 	logs   map[int64]string
+	notes  map[int64][]model.Annotation
 
-	authored map[int]model.PRDetail
+	contexts map[int]model.PRContext
 	uploads  map[int64][]upload
 }
 
-func newWorld(repos []*simRepo, newest model.RunView, authored map[int]model.PRDetail) (*world, error) {
-	w := &world{repos: repos, authored: authored, rows: map[string][]model.RunSummary{}, views: map[int64]model.RunView{}, runs: map[int64]*simRun{}, logs: map[int64]string{}}
+func newWorld(repos []*simRepo) (*world, error) {
+	w := &world{repos: repos, rows: map[string][]model.RunSummary{}, views: map[int64]model.RunView{}, runs: map[int64]*simRun{}, logs: map[int64]string{}, notes: map[int64][]model.Annotation{}}
 	for _, r := range repos {
 		for _, s := range r.runs {
 			w.runs[s.run.ID] = s
-			for id, text := range s.logs {
-				w.logs[id] = text
+			maps.Copy(w.logs, s.logs)
+			if s.recording != nil {
+				maps.Copy(w.notes, s.recording.notes)
 			}
 		}
 	}
@@ -42,15 +46,11 @@ func newWorld(repos []*simRepo, newest model.RunView, authored map[int]model.PRD
 	w.engine.DefaultBranch = func(string) string { return "main" }
 	for _, r := range repos {
 		for _, s := range r.runs {
-			if s.run.ID == newestID {
-				w.views[newestID] = newest
-				w.rows[r.full] = append(w.rows[r.full], rowOf(w.engine.Summary(s.run), newest))
-				continue
-			}
-			v, err := w.engine.View(context.Background(), s.run)
+			v, err := w.engine.View(noHurry, s.run)
 			if err != nil {
 				return nil, err
 			}
+			s.recording.keepRicherProfiles(&v)
 			w.views[s.run.ID] = v
 			row := w.engine.Summary(s.run)
 			row.Trend = v.Trend
@@ -58,12 +58,6 @@ func newWorld(repos []*simRepo, newest model.RunView, authored map[int]model.PRD
 		}
 	}
 	return w, nil
-}
-
-func rowOf(row model.RunSummary, v model.RunView) model.RunSummary {
-	row.DurationS, row.JobsDone, row.Trend = v.ElapsedS, 20, v.Trend
-	row.Findings, row.TopSeverity = len(v.Analysis.Findings), model.SeverityHigh
-	return row
 }
 
 func (w *world) Runs(repo string) []model.RunSummary { return w.rows[repo] }
@@ -149,6 +143,13 @@ func (w *world) Samples(_ context.Context, run model.Run) (map[int64][]model.Sam
 	if !ok {
 		return nil, nil
 	}
+	return s.samples(), nil
+}
+
+func (s *simRun) samples() map[int64][]model.Sample {
+	if s.recording != nil {
+		return s.recording.samples
+	}
 	out := map[int64][]model.Sample{}
 	for i, j := range s.run.Jobs {
 		if i < len(s.plan.flow.jobs) {
@@ -157,7 +158,7 @@ func (w *world) Samples(_ context.Context, run model.Run) (map[int64][]model.Sam
 			}
 		}
 	}
-	return out, nil
+	return out
 }
 
 func (w *world) Runners(_ context.Context, repo string) ([]model.RunnerInfo, error) {
@@ -177,6 +178,9 @@ func (w *world) JobLog(_ context.Context, _ string, jobID int64, _ bool) (model.
 }
 
 func (w *world) Annotations(_ context.Context, _ string, jobID int64) ([]model.Annotation, error) {
+	if notes, ok := w.notes[jobID]; ok {
+		return slices.Clone(notes), nil
+	}
 	if s, ok := w.runs[jobID/100]; ok {
 		for _, j := range s.run.Jobs {
 			if j.ID == jobID && j.Conclusion == model.ConclusionFailure {
@@ -203,27 +207,57 @@ func (w *world) RunArtifacts(_ context.Context, _ string, id int64) ([]model.Art
 	return out, false, nil
 }
 
+func (w *world) names() []string {
+	out := make([]string, len(w.repos))
+	for i, r := range w.repos {
+		out[i] = r.full
+	}
+	return out
+}
+
+func (w *world) workflows() []string {
+	var out []string
+	for _, r := range w.repos {
+		for _, f := range r.spec.workflows {
+			out = append(out, f.name)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+func (w *world) flowOf(run model.Run) *workflowSpec {
+	r := w.repo(run.Repo)
+	if r == nil {
+		return nil
+	}
+	name := strings.TrimSuffix(path.Base(run.WorkflowPath), ".yml")
+	i := slices.IndexFunc(r.spec.workflows, func(f workflowSpec) bool { return f.name == name })
+	if i < 0 {
+		return nil
+	}
+	return &r.spec.workflows[i]
+}
+
 func (w *world) WorkflowJobs(_ context.Context, run model.Run) ([]model.WorkflowJob, error) {
-	s, ok := w.runs[run.ID]
-	if !ok {
+	flow := w.flowOf(run)
+	if flow == nil {
 		return nil, errUnknown
 	}
 	seen, ids := map[string]bool{}, map[string]string{}
 	var out []model.WorkflowJob
-	for _, j := range s.plan.flow.jobs {
-		name := j.name
-		if j.group != "" {
-			name = j.group
-		}
-		if seen[name] {
+	for _, j := range flow.jobs {
+		name := j.base()
+		id := cmp.Or(j.id, name)
+		if ids[name] = id; seen[id] {
 			continue
 		}
-		seen[name], ids[name] = true, cmp.Or(j.id, name)
+		seen[id] = true
 		needs := slices.Clone(j.needs)
 		for i, need := range needs {
 			needs[i] = cmp.Or(ids[need], need)
 		}
-		out = append(out, model.WorkflowJob{ID: ids[name], Name: name, Needs: needs, TimeoutMinutes: j.timeout})
+		out = append(out, model.WorkflowJob{ID: id, Name: name, Needs: needs, TimeoutMinutes: j.timeout})
 	}
 	return out, nil
 }
@@ -255,10 +289,7 @@ func (w *world) WorkflowText(_ context.Context, run model.Run) (string, error) {
 	b.WriteString("name: " + run.Workflow + "\n\non:\n  push:\n    branches: [main]\n  pull_request:\n\njobs:\n")
 	seen := map[string]bool{}
 	for _, j := range s.plan.flow.jobs {
-		name := j.name
-		if j.group != "" {
-			name = j.group
-		}
+		name := j.base()
 		if seen[name] {
 			continue
 		}

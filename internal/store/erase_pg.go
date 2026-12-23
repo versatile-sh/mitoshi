@@ -109,7 +109,7 @@ func (p *postgres) EraseRepo(ctx context.Context, repo string, dry bool) (Erasur
 	if err := requireMaintenance(ctx); err != nil {
 		return rep, err
 	}
-	tenant, _, err := splitRepo(repo)
+	tenant, name, err := splitRepo(repo)
 	if err != nil {
 		return rep, err
 	}
@@ -135,10 +135,14 @@ func (p *postgres) EraseRepo(ctx context.Context, repo string, dry bool) (Erasur
 		eraseStep{table: "blob_refs", where: "tenant = $1 AND key = ANY($2)", args: []any{tenant, keys}},
 		byRepo("job_logs"),
 		byRepo("runs"),
-		eraseStep{table: "jobs", where: "tenant = $1 AND position(lower($2::text) in lower(payload::text)) > 0", args: []any{tenant, repo}},
-		eraseStep{table: "cache_entries", where: "tenant = $1 AND position(lower('/' || $2::text) in lower(key)) > 0", args: []any{systemTenant, repo}},
+		eraseStep{table: "jobs", where: `tenant = $1 AND position(lower('"' || $2::text || '"') in lower(payload::text)) > 0`, args: []any{tenant, repo}},
 	)
-	return rep, p.runSteps(ctx, dry, steps, &rep)
+	if err := p.runSteps(ctx, dry, steps, &rep); err != nil {
+		return rep, err
+	}
+	n, err := p.eraseKept(ctx, keptOf{tenant, strings.ToLower(name)}, dry)
+	rep.add(cacheEntries, n)
+	return rep, err
 }
 
 func (p *postgres) EraseTenant(ctx context.Context, tenant string, dry bool) (ErasureReport, error) {
@@ -167,12 +171,15 @@ func (p *postgres) EraseTenant(ctx context.Context, tenant string, dry bool) (Er
 		byTenant("blob_refs"), byTenant("job_logs"), byTenant("runs"),
 		byTenant("ai_messages"), byTenant("ai_conversations"), byTenant("ai_usage"), byTenant("ai_turns"),
 		byTenant("jobs"),
-		eraseStep{table: "cache_entries", where: "tenant = $1 AND (position(lower('/' || $2::text || '/') in lower(key)) > 0 OR lower(key) LIKE '%/' || lower($2::text))", args: []any{systemTenant, tenant}},
 	)
 	if err := p.runSteps(ctx, dry, steps, &rep); err != nil {
 		return rep, err
 	}
-	n, err := p.eraseTenantSettings(ctx, tenant, dry)
+	n, err := p.eraseKept(ctx, keptOf{owner: tenant}, dry)
+	if rep.add(cacheEntries, n); err != nil {
+		return rep, err
+	}
+	n, err = p.eraseTenantSettings(ctx, tenant, dry)
 	rep.add("settings_versions", n)
 	return rep, err
 }

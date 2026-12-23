@@ -22,6 +22,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 var previewRobots = map[string]string{
@@ -450,7 +451,7 @@ func TestATeamShowsOnlyTheGeneralCard(t *testing.T) {
 	if tags := tagsOf(t, page); tags["og:title"] != "See what your pipeline is doing" {
 		t.Errorf("the general page: %v", tags)
 	}
-	for name, cookie := range map[string]*http.Cookie{"nobody": nil, "a made up session": {Name: auth.SessionCookie, Value: "made-up"}, "alice": alice} {
+	for name, cookie := range map[string]*http.Cookie{"nobody": nil, "a made up session": {Name: httpx.CookieName(auth.SessionCookie, true), Value: "made-up"}, "alice": alice} {
 		for _, repo := range []string{"o/web", "o/secret"} {
 			for _, target := range hiddenPages(repo) {
 				rec := ask(target, cookie)

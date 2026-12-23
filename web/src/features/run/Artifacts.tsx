@@ -2,9 +2,15 @@ import { bytes, dateTime, plural, relative, until } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { isNotFound } from '../../lib/problem'
 import { safeHref } from '../../lib/safeHref'
+import './artifacts.css'
 import { Badge, Cell, Empty, ErrorState, LinkButton, Note, Skeleton, Table, Td, Th, Tip } from '../../ui'
 import type { RunKey } from '../../api/api'
-import { useRunArtifactsQuery, type RunArtifact, type RunArtifacts as Listing } from './runExtrasApi'
+import {
+  downloadUrl,
+  useRunArtifactsQuery,
+  type RunArtifact,
+  type RunArtifacts as Listing,
+} from './runExtrasApi'
 
 const stamp = (iso: string | undefined, now: number, phrase: (iso: string, now: number) => string) =>
   iso ? (
@@ -17,58 +23,62 @@ const stamp = (iso: string | undefined, now: number, phrase: (iso: string, now: 
 
 const Row = ({ a, now, link }: { a: RunArtifact; now: number; link: string | undefined }) => (
   <tr className={a.expired ? 'is-skipped' : undefined}>
-    <Td className="col-main">
-      <span className="step-text">{a.name}</span>
-    </Td>
-    <Td label="Size" className="col-num mono">
-      {bytes(a.size_bytes)}
-    </Td>
-    <Td label="Created" className="mono">
+    <Td className="art-name">{a.name}</Td>
+    <Td className="art-fact col-num mono">{bytes(a.size_bytes)}</Td>
+    <Td className="art-fact mono">
+      <span className="art-word">created </span>
       {stamp(a.created_at, now, relative)}
     </Td>
-    <Td label="Expires" className="mono">
-      {a.expired ? <Badge tone="warn">expired</Badge> : stamp(a.expires_at, now, until)}
+    <Td className="art-fact mono">
+      {a.expired ? (
+        <Badge tone="warn">Expired</Badge>
+      ) : (
+        <>
+          <span className="art-word">expires </span>
+          {stamp(a.expires_at, now, until)}
+        </>
+      )}
     </Td>
-    <Td label="Download">
+    <Td className="art-get">
       {link && !a.expired ? (
-        <LinkButton href={link} icon="download" external label={`Open ${a.name} on GitHub`}>
+        <LinkButton href={link} icon="download" external label={`Download ${a.name} from GitHub`}>
           Download
         </LinkButton>
-      ) : (
-        <span className="muted">–</span>
-      )}
+      ) : null}
     </Td>
   </tr>
 )
 
-/** The artifacts table; an expired artifact has no download and a cut list says so. */
-export const ArtifactList = ({ data, link, now }: { data: Listing; link: string | undefined; now: number }) => (
+/** The artifacts table: each one downloads from its own page at GitHub, an expired one is gone there, and a cut list says so. */
+export const ArtifactList = ({ data, now }: { data: Listing; now: number }) => (
   <>
     <Table label="Artifacts" sticky stack className="artifacts-table">
       <thead>
         <tr>
-          <Th className="col-main">Name</Th>
+          <Th>Name</Th>
           <Th num>Size</Th>
           <Th>Created</Th>
-          <Th tip="Hover for the exact time. The provider deletes an artifact when it expires.">Expires</Th>
-          <Th>Download</Th>
+          <Th tip="GitHub deletes an artifact on the day it expires.">Expires</Th>
+          <Th>
+            <span className="visually-hidden">Download</span>
+          </Th>
         </tr>
       </thead>
       <tbody>
         {data.artifacts.map((a) => (
-          <Row key={a.id} a={a} now={now} link={link} />
+          <Row key={a.id} a={a} now={now} link={downloadUrl(data.url, a.id)} />
         ))}
       </tbody>
     </Table>
     {data.truncated ? (
       <Note icon="alert" tone="warn">
-        The run has more artifacts than this list shows. Open the run on GitHub for the rest.
+        The run has more artifacts than this list shows. The rest is on GitHub.
       </Note>
     ) : null}
   </>
 )
 
-/** The artifacts a run uploaded, read when the tab opens; each links to the provider's artifact list for the download. */
+/** The artifacts a run uploaded, read when the tab opens; the files stay at GitHub and download from there. */
 export const RunArtifacts = ({ run }: { run: RunKey }) => {
   const now = useNow(RELATIVE_TICK_MS)
   const { data, isLoading, isError, error, refetch } = useRunArtifactsQuery(run)
@@ -81,8 +91,8 @@ export const RunArtifacts = ({ run }: { run: RunKey }) => {
       size="fill"
       body="list"
       title="Artifacts"
-      meta={data ? plural(list.length, 'artifact') : undefined}
-      info="The files this run uploaded, with their size and when they expire. Downloads happen on GitHub; only the screenshots, videos and traces of a browser test open here, in the Tests tab."
+      meta={list.length > 0 ? plural(list.length, 'artifact') : undefined}
+      info="Files that the run kept after it ended, such as a build or a report. They download from GitHub, which asks for your account there. The screenshots, videos and traces of a browser test also open here, in the tab Tests."
       {...(data ? { data: list } : {})}
       actions={
         link ? (
@@ -93,15 +103,18 @@ export const RunArtifacts = ({ run }: { run: RunKey }) => {
       }
     >
       {missing ? (
-        <Note icon="info">This source does not list artifacts for this run.</Note>
+        <Empty title="No artifacts">There is no list of artifacts for this run.</Empty>
       ) : isError && !data ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : isLoading || !data ? (
         <Skeleton lines={6} />
       ) : list.length === 0 ? (
-        <Empty title="No artifacts">This run uploaded no artifacts, or they were already deleted.</Empty>
+        <Empty title="No artifacts">
+          A run can keep files, such as a build or a report, with the step actions/upload-artifact. This one
+          kept none, or GitHub has deleted them.
+        </Empty>
       ) : (
-        <ArtifactList data={data} link={link} now={now} />
+        <ArtifactList data={data} now={now} />
       )}
     </Cell>
   )

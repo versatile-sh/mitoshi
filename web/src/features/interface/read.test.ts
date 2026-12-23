@@ -107,18 +107,26 @@ describe('the answers about a pull request and over time', () => {
     expect(reading).toBe(1)
   })
 
-  it('add up the problems of a run, null when nothing checked it', () => {
-    const { repos, trend, stored_history } = readFleetInterface({
+  it('keep the problems of a run by severity, null when nothing checked it', () => {
+    const { repos, trend, counts, stored_history } = readFleetInterface({
       repos: [
         { repo: 'o/a', latest: { problems: { serious: 2, minor: 1 }, total: null } },
         { repo: 'o/b', latest: { problems: null, total: { controls: 2, used: 1 } } },
         { repo: 'o/c', latest: null },
       ],
       trend: [{ day: '2026-12-18', share: 0, problems: null }],
-      coverage: { stored_history: true },
+      coverage: { stored_history: true, views: 812, views_untouched: 40, rules: 7 },
     })
-    expect(repos.map((r) => r.latest?.problems)).toEqual([3, null, undefined])
+    expect(repos.map((r) => r.latest?.problems)).toEqual([
+      [
+        { severity: 'serious', count: 2 },
+        { severity: 'minor', count: 1 },
+      ],
+      null,
+      undefined,
+    ])
     expect(trend[0]).toMatchObject({ share: 0, problems: null })
+    expect(counts).toEqual({ views: 812, untouched: 40, rules: 7 })
     expect(stored_history).toBe(true)
   })
 })

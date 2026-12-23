@@ -349,7 +349,7 @@ func TestATeamKeepsItsSinksInTheDatabaseAndNamesVariables(t *testing.T) {
 	if code, body := send(alice, http.MethodPatch, "/api/settings", `{"sinks":{"by-file":null}}`); code != http.StatusConflict || !strings.Contains(body, "managed by the file") {
 		t.Errorf("a sink of the file is removed: %d %s", code, body)
 	}
-	if body := f.get("/api/alerting", alice).Body.String(); !strings.Contains(body, `"sinks_reason":"the configuration file has sinks of its own`) || strings.Contains(body, "rules_reason") {
+	if body := f.get("/api/alerting", alice).Body.String(); !strings.Contains(body, `"sinks_reason":"the configuration file has destinations (sinks) of its own`) || strings.Contains(body, "rules_reason") {
 		t.Errorf("the page says %s", body)
 	}
 }

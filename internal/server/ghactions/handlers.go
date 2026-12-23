@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
@@ -155,7 +156,9 @@ func (s *Handlers) repoCaps(ctx context.Context, r *http.Request, repo string) (
 	if !s.team {
 		v.Write, v.Merge = true, true
 	}
-	s.caps.Put(key, v)
+	if !ahead.Is(ctx) {
+		s.caps.Put(key, v)
+	}
 	return v, true
 }
 
@@ -309,7 +312,8 @@ func (s *Handlers) execute(w http.ResponseWriter, r *http.Request, actor string,
 		s.deny(w, r, http.StatusForbidden, "no_credential", sp.name, req.Repo, "no_credential", bad)
 		return
 	}
-	ctx := context.WithoutCancel(r.Context())
+	ctx, done := httpx.Finish(r.Context())
+	defer done()
 	admin := github.ActionAdmin{C: c}
 	var info github.RepoInfo
 	if s.team || sp.need == needMerge {

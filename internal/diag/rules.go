@@ -17,19 +17,19 @@ type rule struct {
 
 var infraRules = []rule{
 	{regexp.MustCompile(`(?i)The runner has received a shutdown signal`), model.FailInfra, "runner", "Runner received a shutdown signal",
-		"The runner was preempted or recycled while the job ran: rerun the job; on self-hosted or spot runners check the autoscaler and the machine logs."},
+		"The machine was taken away while the job ran: run the job again. If it is one of your own or a spot machine, look at what starts and stops it and at its log."},
 	{regexp.MustCompile(`(?i)(lost communication with the server|hosted runner lost connection|runner lost connection)`), model.FailInfra, "runner", "Runner lost communication with GitHub",
-		"The runner stopped answering: usually an out-of-memory kill, a full disk or a machine restart. Check memory and disk in the sampler view, then rerun."},
+		"The machine stopped answering: usually its memory ran out, its disk was full or it restarted. Look at how full both were, then run the job again."},
 	{regexp.MustCompile(`(?i)(no space left on device|ENOSPC|You are running out of disk space)`), model.FailInfra, "runner", "Runner ran out of disk space",
-		"Free disk before the heavy step (remove unused toolchains, run docker system prune, drop build caches) or use a larger runner; the sampler view shows disk_free by step."},
+		"Make room before the step that needs it: remove tools you do not use, run `docker system prune`, keep smaller caches. Or take a machine with a larger disk."},
 	{regexp.MustCompile(`(?i)(exit code 137|^Killed$|signal: killed|OOMKilled|out of memory|oom-kill)`), model.FailInfra, "runner", "Process killed, likely out of memory",
-		"Exit 137 is SIGKILL, most often the kernel out-of-memory killer: compare the memory peak of this step in the sampler view with the runner size, lower parallelism or use a larger runner."},
+		"Exit code 137 means that the system stopped the process, most often because no memory was left: let the step do less at the same time, or take a machine with more memory."},
 	{regexp.MustCompile(`(?i)(API rate limit exceeded|secondary rate limit|You have exceeded a secondary rate limit)`), model.FailInfra, "github", "GitHub API rate limit hit",
 		"Authenticate the call with the job token (GITHUB_TOKEN) instead of anonymous access, reduce parallel calls, or wait for the limit to reset."},
 	{regexp.MustCompile(`(?i)toomanyrequests`), model.FailInfra, "registry", "Container registry rate limit hit",
 		"Log in to the registry before pulling, or pull from a mirror; anonymous pulls share a small hourly budget."},
 	{regexp.MustCompile(`(?i)(Received request to deprovision|runner has been deprovisioned)`), model.FailInfra, "runner", "Runner was deprovisioned during the job",
-		"The ephemeral runner was removed while the job ran: rerun the job and check the runner autoscaler."},
+		"The machine was made for this job and was removed while it ran: run the job again, and look at what starts and stops your machines."},
 	{regexp.MustCompile(`(?i)(Failed to download action|Unable to download action|Error: Unable to process file command)`), model.FailInfra, "github", "Action download failed",
 		"GitHub could not fetch an action: rerun the job; if it repeats, check the action reference and the allow-list of actions."},
 	{regexp.MustCompile(`(?i)(i/o timeout|connection reset by peer|TLS handshake timeout|Could not resolve host|Temporary failure in name resolution|503 Service Unavailable|502 Bad Gateway)`), model.FailDependency, "network", "Network error while fetching a dependency",
@@ -58,7 +58,7 @@ var permRules = []rule{
 }
 
 var timeoutRule = rule{regexp.MustCompile(`(?i)exceeded the maximum execution time of \d`), model.FailTimeout, "runner", "Job exceeded its time limit",
-	"Find the slowest step in the step view and fix it; raise timeout-minutes only if the work is legitimately long."}
+	"Look which step took longest and make it faster. Raise the limit (timeout-minutes) only if the work is meant to take this long."}
 
 func applyRules(seg Segment, rs []rule) []model.Failure {
 	var out []model.Failure

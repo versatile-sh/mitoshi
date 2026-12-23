@@ -1,42 +1,12 @@
 {
- "truncated": false,
  "jobs": [
-  {
-   "job_id": 155249746937,
-   "count": 2,
-   "annotations": [
-    {
-     "job_id": 155249746937,
-     "level": "failure",
-     "path": "cmd/vtc/main.go",
-     "start_line": 88,
-     "end_line": 88,
-     "title": "Portability check",
-     "message": "darwin build is missing the portability shard 3.",
-     "url": "https://github.com/versatile-sh/vtc/blob/86271be4e0bd239209735b83766360d287082791/cmd/vtc/main.go#L88"
-    },
-    {
-     "job_id": 155249746937,
-     "level": "warning",
-     "message": "Process completed with exit code 1."
-    }
-   ]
-  },
-  {
-   "job_id": 155235289232,
-   "count": 1,
-   "annotations": [
-    {
-     "job_id": 155235289232,
-     "level": "notice",
-     "path": ".github/workflows/ci.yml",
-     "start_line": 120,
-     "end_line": 124,
-     "title": "Cache miss",
-     "message": "No cache hit for the Go build cache; the run rebuilt it.",
-     "url": "https://github.com/versatile-sh/vtc/blob/86271be4e0bd239209735b83766360d287082791/.github/workflows/ci.yml#L120-L124"
-    }
-   ]
-  }
- ]
+  {"job_id":155229212801,"count":3,"annotations":[{"job_id":155229212801,"level":"failure","path":"site/src/lib/grid.ts","start_line":41,"end_line":41,"title":"TS2322","message":"Type 'string | undefined' is not assignable to type 'string'.","url":"https://github.com/versatile-sh/vtc/blob/86271be4e0bd239209735b83766360d287082791/site/src/lib/grid.ts#L41"},{"job_id":155229212801,"level":"failure","path":".github","start_line":53,"end_line":53,"message":"Process completed with exit code 1.","url":"https://github.com/versatile-sh/vtc/blob/86271be4e0bd239209735b83766360d287082791/.github#L53"},{"job_id":155229212801,"level":"warning","title":"Node.js 20 actions are deprecated","message":"actions/cache@55cc8345 runs on Node.js 20, which GitHub is retiring. Update to a release that runs on Node.js 24."}]},
+  {"job_id":155229367383,"count":1,"annotations":[{"job_id":155229367383,"level":"failure","path":".github","start_line":343,"end_line":343,"message":"The hosted runner lost communication with the server. Verify the machine is running and has a healthy network connection.","url":"https://github.com/versatile-sh/vtc/blob/86271be4e0bd239209735b83766360d287082791/.github#L343"}]},
+  {"job_id":155230101903,"count":2,"annotations":[{"job_id":155230101903,"level":"failure","path":"internal/plan/plan_test.go","start_line":218,"end_line":218,"title":"TestPlanRebalance/two_shards_uneven","message":"shard 1 got 14 tests, want 12","url":"https://github.com/versatile-sh/vtc/blob/86271be4e0bd239209735b83766360d287082791/internal/plan/plan_test.go#L218"},{"job_id":155230101903,"level":"failure","path":".github","start_line":4060,"end_line":4060,"message":"Process completed with exit code 1.","url":"https://github.com/versatile-sh/vtc/blob/86271be4e0bd239209735b83766360d287082791/.github#L4060"}]},
+  {"job_id":155235289232,"count":1,"annotations":[{"job_id":155235289232,"level":"notice","path":".github/workflows/ci.yml","start_line":134,"end_line":136,"title":"Cache miss","message":"No cache hit for the Go build cache; the run rebuilt it.","url":"https://github.com/versatile-sh/vtc/blob/86271be4e0bd239209735b83766360d287082791/.github/workflows/ci.yml#L134-L136"}]},
+  {"job_id":155239826414,"count":2,"annotations":[{"job_id":155239826414,"level":"failure","path":".github","start_line":8,"end_line":8,"message":"a race shard did not succeed","url":"https://github.com/versatile-sh/vtc/blob/86271be4e0bd239209735b83766360d287082791/.github#L8"},{"job_id":155239826414,"level":"failure","path":".github","start_line":9,"end_line":9,"message":"Process completed with exit code 1.","url":"https://github.com/versatile-sh/vtc/blob/86271be4e0bd239209735b83766360d287082791/.github#L9"}]},
+  {"job_id":155249746937,"count":2,"annotations":[{"job_id":155249746937,"level":"failure","path":".github","start_line":7,"end_line":7,"message":"a portability shard did not succeed","url":"https://github.com/versatile-sh/vtc/blob/86271be4e0bd239209735b83766360d287082791/.github#L7"},{"job_id":155249746937,"level":"failure","path":".github","start_line":8,"end_line":8,"message":"Process completed with exit code 1.","url":"https://github.com/versatile-sh/vtc/blob/86271be4e0bd239209735b83766360d287082791/.github#L8"}]},
+  {"job_id":155249746959,"count":2,"annotations":[{"job_id":155249746959,"level":"failure","path":".github","start_line":7,"end_line":7,"message":"a portability shard did not succeed","url":"https://github.com/versatile-sh/vtc/blob/86271be4e0bd239209735b83766360d287082791/.github#L7"},{"job_id":155249746959,"level":"failure","path":".github","start_line":8,"end_line":8,"message":"Process completed with exit code 1.","url":"https://github.com/versatile-sh/vtc/blob/86271be4e0bd239209735b83766360d287082791/.github#L8"}]}
+ ],
+ "truncated": false
 }

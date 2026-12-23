@@ -3,6 +3,7 @@ import { shortRepo } from '../../lib/repo'
 import type { RunView } from '../../model/types'
 import { navPages, navRoute } from '../../shell/nav'
 import type { IconName, PaletteItem } from '../../ui'
+import { openHelp } from '../help/helpStore'
 import { runTabLabel, withTab, type RunRoute, type RunTab } from '../run/tabs'
 import { repoTabLabel, tabsOf } from '../scope/tabs'
 import type { SettingsDoc } from '../settings/model'
@@ -11,7 +12,16 @@ import { settingEntries, settingHref } from '../settings/settingIndex'
 import { settingsTabInfo, type SettingsReader } from '../settings/tabs'
 import { entryOf, line, type Entry } from './entry'
 
-/** Every page of the menu; the sentence that explains a page finds it too. */
+/** What a page was called before; whoever still looks for that finds it. */
+const oldNames: Partial<Record<(typeof navPages)[number]['id'], string>> = {
+  tuning: 'Tuning',
+  queue: 'Queue time',
+  runners: 'Runner sizes',
+  storage: 'Caches and storage',
+  cost: 'CI cost',
+}
+
+/** Every page of the menu; an old name and the sentence that explains a page find it too. */
 export const pageEntries = (): Entry[] =>
   navPages.map((page) =>
     entryOf({
@@ -20,16 +30,17 @@ export const pageEntries = (): Entry[] =>
       icon: page.icon,
       kind: 'Page',
       to: href(navRoute(page.id)),
+      names: [oldNames[page.id]].flatMap((name) => name ?? []),
       about: page.description,
     }),
   )
 
-type Tab = { label: string; route: Route; icon: IconName }
+type Tab = { label: string; route: Route; icon: IconName; names?: readonly string[] }
 
 const tabEntries = (of: string, tabs: readonly Tab[]): Entry[] =>
-  tabs.map(({ label, route, icon }) => {
+  tabs.map(({ label, route, icon, names }) => {
     const to = href(route)
-    return entryOf({ id: `tab:${to}`, label, detail: of, icon, kind: 'Tab', to })
+    return entryOf({ id: `tab:${to}`, label, detail: of, icon, kind: 'Tab', to, names })
   })
 
 /** The tabs of the pages that have some, beside the one each page opens on. */
@@ -42,12 +53,20 @@ export const pageTabEntries = (): Entry[] => [
   ...tabEntries('Test results', [
     { label: 'Suites', route: { name: 'e2e', tab: 'suites' }, icon: 'flask' },
     { label: 'Runs with tests', route: { name: 'e2e', tab: 'runs' }, icon: 'workflow' },
-    { label: 'Failing tests', route: { name: 'e2e', tab: 'tests' }, icon: 'x-circle' },
+    { label: 'Failing tests', route: { name: 'e2e', tab: 'failing' }, icon: 'x-circle' },
     { label: 'Slowest tests', route: { name: 'e2e', tab: 'slowest' }, icon: 'clock' },
     { label: 'Errors', route: { name: 'e2e', tab: 'errors' }, icon: 'alert' },
   ]),
+  ...tabEntries('What to change', [
+    { label: 'What if', route: { name: 'tuning', tab: 'what-if' }, icon: 'sliders' },
+  ]),
   ...tabEntries('Alerting', [
-    { label: 'Sinks', route: { name: 'alerting', tab: 'sinks' }, icon: 'bell' },
+    {
+      label: 'Destinations',
+      route: { name: 'alerting', tab: 'sinks' },
+      icon: 'bell',
+      names: ['sinks in the configuration file'],
+    },
     { label: 'Lately', route: { name: 'alerting', tab: 'lately' }, icon: 'clock' },
   ]),
 ]
@@ -121,7 +140,8 @@ export const screenTabEntries = (route: Route, view: RunView | undefined): Entry
   return tabEntries(`#${number}`, [
     { label: 'Overview', route: { name: 'pr', repo, number }, icon: 'pr' },
     { label: 'Pipeline', route: { name: 'pr', repo, number, tab: 'pipeline' }, icon: 'workflow' },
-    { label: 'Files changed', route: { name: 'pr', repo, number, tab: 'files' }, icon: 'code' },
+    { label: 'Tests', route: { name: 'pr', repo, number, tab: 'tests' }, icon: 'flask' },
+    { label: 'Files', route: { name: 'pr', repo, number, tab: 'files' }, icon: 'code' },
   ])
 }
 
@@ -143,10 +163,20 @@ export const settingEntriesOf = (who: SettingsReader, doc: SettingsDoc | null | 
     })
   })
 
-/** The pages that look further for a text than the names the search knows; `alone` says that nothing else was found. */
+const isQuestion = (text: string): boolean =>
+  /^(?:how|what|why|where|when|which|who|can|does|do|is|are)\s|\?$/i.test(text)
+
+/** The places that look further for a text than the names the search knows, Help first for a question; `alone` says that nothing else was found. */
 export const furtherItems = (text: string, alone: boolean): PaletteItem[] => {
   const group = alone ? { group: 'Nothing here has that name' } : {}
-  return [
+  const help: PaletteItem = {
+    id: 'further:help',
+    label: `Look for “${text}” in Help`,
+    icon: 'search',
+    onSelect: () => openHelp({ find: text }),
+    ...group,
+  }
+  const pages: PaletteItem[] = [
     {
       id: 'further:runs',
       label: `Look for “${text}” in every run`,
@@ -162,4 +192,5 @@ export const furtherItems = (text: string, alone: boolean): PaletteItem[] => {
       ...group,
     },
   ]
+  return isQuestion(text) ? [help, ...pages] : [...pages, help]
 }

@@ -17,6 +17,7 @@ const (
 	touchEvery   = 30 * time.Second
 	mcpLockKey   = "mitoshi_mcp_sessions"
 	deliveryKeep = 48 * time.Hour
+	sealBatch    = 200
 )
 
 type postgresState struct {
@@ -252,7 +253,67 @@ func (p pgSessions) List(ctx context.Context, now time.Time) ([]Session, error) 
 }
 
 func (p pgSessions) Sweep(ctx context.Context, now time.Time) (int, error) {
-	return p.sweep(ctx, `DELETE FROM sessions WHERE exp <= $1`, now)
+	n, err := p.sweep(ctx, `DELETE FROM sessions WHERE exp <= $1`, now)
+	return n, errors.Join(err, p.sealAgain(ctx))
+}
+
+type sealedRow struct {
+	id          string
+	token, hint []byte
+}
+
+func (p pgSessions) sealAgain(ctx context.Context) error {
+	older := p.seal.older()
+	for more := len(older) > 0; more; {
+		err := p.tx(ctx, func(tx pgx.Tx) error {
+			rows, err := tx.Query(ctx, `SELECT id, token_enc, hint_enc FROM sessions
+				WHERE substring(token_enc FROM 2 FOR 4) = ANY($1) OR substring(hint_enc FROM 2 FOR 4) = ANY($1) LIMIT $2 FOR UPDATE SKIP LOCKED`, older, sealBatch)
+			if err != nil {
+				return err
+			}
+			old, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (sealedRow, error) {
+				var r sealedRow
+				err := row.Scan(&r.id, &r.token, &r.hint)
+				return r, err
+			})
+			if err != nil {
+				return err
+			}
+			for _, r := range old {
+				if err := p.moveSeal(ctx, tx, r); err != nil {
+					return err
+				}
+			}
+			more = len(old) == sealBatch
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (p pgSessions) moveSeal(ctx context.Context, tx pgx.Tx, r sealedRow) error {
+	token, ok := p.again(r.token, r.id)
+	if !ok {
+		_, err := tx.Exec(ctx, "DELETE FROM sessions WHERE id = $1", r.id)
+		return err
+	}
+	hint, _ := p.again(r.hint, hintRow(r.id))
+	_, err := tx.Exec(ctx, "UPDATE sessions SET token_enc = $2, hint_enc = $3 WHERE id = $1", r.id, token, hint)
+	return err
+}
+
+func (p pgSessions) again(blob []byte, aad string) ([]byte, bool) {
+	if blob == nil {
+		return nil, true
+	}
+	plain, err := p.seal.Open(blob, aad)
+	if err != nil {
+		return nil, false
+	}
+	return p.seal.Seal(plain, aad), true
 }
 
 func (p *postgresState) sweep(ctx context.Context, query string, now time.Time) (int, error) {
@@ -311,30 +372,64 @@ func (p pgLogins) Sweep(ctx context.Context, now time.Time) (int, error) {
 
 type pgLinks struct{ *postgresState }
 
-func (p pgLinks) Bind(ctx context.Context, sub, login string) error {
-	login = lower(login)
+func (p pgLinks) Bind(ctx context.Context, l Link) error {
+	l.Login = lower(l.Login)
 	return p.tx(ctx, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `INSERT INTO identity_links (sub, login) VALUES ($1,$2) ON CONFLICT DO NOTHING`, sub, login)
+		if _, err := tx.Exec(ctx, `UPDATE identity_links SET issuer = $1 WHERE issuer = '' AND sub = $2 AND login = $3`, l.Issuer, l.Subject, l.Login); err != nil {
+			return err
+		}
+		tag, err := tx.Exec(ctx, `INSERT INTO identity_links (issuer, sub, login, created_at) SELECT $1, $2, $3, $4
+			WHERE NOT EXISTS (SELECT 1 FROM identity_links WHERE issuer = '' AND sub = $2) ON CONFLICT DO NOTHING`, l.Issuer, l.Subject, l.Login, l.Since)
 		if err != nil || tag.RowsAffected() == 1 {
 			return err
 		}
 		var cur string
-		err = tx.QueryRow(ctx, `SELECT login FROM identity_links WHERE sub = $1`, sub).Scan(&cur)
-		if errors.Is(err, pgx.ErrNoRows) || (err == nil && cur != login) {
-			return ErrLinkConflict
+		err = tx.QueryRow(ctx, `SELECT login FROM identity_links WHERE issuer IN ($1, '') AND sub = $2`, l.Issuer, l.Subject).Scan(&cur)
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+			return ErrLoginTaken
+		case err == nil && cur != l.Login:
+			return ErrSubjectLinked
 		}
 		return err
 	})
 }
 
+func (p pgLinks) Find(ctx context.Context, q LinkQuery) ([]Link, error) {
+	q = q.clean()
+	var out []Link
+	err := p.tx(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT issuer, sub, login, created_at FROM identity_links
+			WHERE ($1 = '' OR issuer = $1) AND ($2 = '' OR login = $2) AND (position($3 in login) > 0 OR position($3 in lower(sub)) > 0)
+			ORDER BY created_at DESC, login LIMIT NULLIF($4, 0)`, q.Issuer, q.Login, q.Text, q.Limit)
+		if err != nil {
+			return err
+		}
+		out, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Link])
+		return err
+	})
+	return out, err
+}
+
+func (p pgLinks) Release(ctx context.Context, l Link) (bool, error) {
+	n := int64(0)
+	err := p.tx(ctx, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `DELETE FROM identity_links WHERE issuer = $1 AND sub = $2 AND login = $3`, l.Issuer, l.Subject, lower(l.Login))
+		n = tag.RowsAffected()
+		return err
+	})
+	return n > 0, err
+}
+
 func (p pgLinks) Forget(ctx context.Context, sub, login string, dry bool) (int, error) {
+	const which = ` FROM identity_links WHERE (lower(sub) = $1 AND $1 <> '') OR (login = $2 AND $2 <> '')`
 	n := 0
-	sub, login = strings.TrimSpace(sub), lower(strings.TrimSpace(login))
+	sub, login = lower(strings.TrimSpace(sub)), lower(strings.TrimSpace(login))
 	err := p.tx(ctx, func(tx pgx.Tx) error {
 		if dry {
-			return tx.QueryRow(ctx, `SELECT count(*) FROM identity_links WHERE (sub = $1 AND $1 <> '') OR (login = $2 AND $2 <> '')`, sub, login).Scan(&n)
+			return tx.QueryRow(ctx, `SELECT count(*)`+which, sub, login).Scan(&n)
 		}
-		tag, err := tx.Exec(ctx, `DELETE FROM identity_links WHERE (sub = $1 AND $1 <> '') OR (login = $2 AND $2 <> '')`, sub, login)
+		tag, err := tx.Exec(ctx, `DELETE`+which, sub, login)
 		n = int(tag.RowsAffected())
 		return err
 	})

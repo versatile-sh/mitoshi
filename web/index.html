@@ -14,6 +14,61 @@
     <link rel="preload" href="/fonts/space-grotesk-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <style>
+      @layer boot {
+        @font-face {
+          font-family: 'Space Grotesk';
+          font-display: swap;
+          font-weight: 600 800;
+          src: url('/fonts/space-grotesk-latin-700-normal.woff2') format('woff2');
+        }
+        @font-face {
+          font-family: 'Noto Sans';
+          font-display: swap;
+          font-weight: 100 500;
+          src: url('/fonts/noto-sans-latin-400-normal.woff2') format('woff2');
+        }
+        :root {
+          --canvas: #ffffff;
+          --brand: #6234ce;
+          --muted: #62636b;
+        }
+        [data-theme='dark'] {
+          color-scheme: dark;
+          --canvas: #010101;
+          --brand: #baa1ff;
+          --muted: #95969d;
+        }
+        html,
+        body,
+        #root,
+        .boot {
+          block-size: 100%;
+        }
+        body {
+          margin: 0;
+          background-color: var(--canvas);
+          -webkit-font-smoothing: antialiased;
+        }
+        .boot {
+          display: grid;
+          align-content: center;
+          gap: 0.5rem;
+          text-align: center;
+        }
+        .boot-mark {
+          margin: 0;
+          color: var(--brand);
+          font: 700 clamp(3.5rem, 25vw, 8rem) / 1 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+          letter-spacing: -0.02em;
+        }
+        .boot-text {
+          margin: 0;
+          color: var(--muted);
+          font: 400 0.875rem / 1.5 'Noto Sans', ui-sans-serif, system-ui, sans-serif;
+        }
+      }
+    </style>
     <script src="/theme.js"></script>
   </head>
   <body>

@@ -1,4 +1,5 @@
 import { useContext, useMemo } from 'react'
+import { useRowsAhead, type RowAim } from '../../../api/ahead'
 import { href, useScopeRepo } from '../../../app/route'
 import { matchesRepo, useVariables } from '../../../app/variables'
 import { useMedia } from '../../../lib/media'
@@ -13,17 +14,18 @@ import { MoreLine } from '../../overview/MoreLine'
 import { useOpenPrsQuery } from '../../prs/api'
 import { prKey } from '../../prs/derive'
 import { NoOpenPrs } from '../../prs/NoOpenPrs'
+import { prFirst } from '../../prs/tabsAhead'
 import type { PrSummary } from '../../prs/types'
 import { busiestWithPrs, checksOf } from './openPrs'
 
 const MOST_REPOS = 12
 const MOST_ROWS = { room: 25, narrow: 6 }
 
-const Row = ({ pr }: { pr: PrSummary }) => {
+const Row = ({ pr, aim }: { pr: PrSummary; aim: RowAim<PrSummary> }) => {
   const org = useContext(OrgScope)
   const checks = checksOf(pr.checks)
   return (
-    <li>
+    <li onPointerMove={(e) => aim(e.pointerType === 'touch' ? null : pr)} onClick={() => aim(pr, true)}>
       <Icon
         name="pr"
         className={pr.draft ? 'board-pr is-draft' : 'board-pr'}
@@ -53,12 +55,13 @@ type RowsProps = { prs: readonly PrSummary[]; open: number; to: string }
 
 const Rows = ({ prs, open, to }: RowsProps) => {
   const room = useMedia('(min-width: 64rem)')
+  const aim = useRowsAhead(prKey, prFirst)
   const { rows } = capped(prs, room ? MOST_ROWS.room : MOST_ROWS.narrow)
   return (
     <>
-      <ul className="hm-list" aria-label="Open pull requests">
+      <ul className="hm-list" aria-label="Open pull requests" onPointerLeave={() => aim(null)}>
         {rows.map((pr) => (
-          <Row key={prKey(pr)} pr={pr} />
+          <Row key={prKey(pr)} pr={pr} aim={aim} />
         ))}
       </ul>
       <MoreLine hidden={Math.max(open, prs.length) - rows.length} to={to} />

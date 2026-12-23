@@ -1,16 +1,20 @@
 package local
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/cli"
+	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
@@ -46,7 +50,10 @@ func StateDir(getenv func(string) string, home func() (string, error)) string {
 }
 
 func parseOptions(args []string, stdout, stderr io.Writer) (o options, code int, ok bool) {
-	fs := cli.New("run", "[-- <command>...]", "Runs commands or a job of a workflow on this machine and records them like a run of GitHub Actions.").First("step", "workflow", "job").Leading()
+	fs := cli.New("run", "[-- <command>...]", "Runs commands or a job of a workflow on this machine and records them like a run of GitHub Actions.").
+		Example("mitoshi run -- go test ./...", "one command").
+		Example(`mitoshi run --step lint="make lint" --step test="make test"`, "two steps of one job").
+		Example("mitoshi run --workflow .github/workflows/ci.yml --job unit", "the run: steps of a job of a workflow").First("step", "workflow", "job").Leading()
 	fs.StringVar(&o.name, "name", "", "`name` of the job in the dashboard")
 	fs.Var(&o.steps, "step", "one step as `name=command`; repeatable")
 	fs.StringVar(&o.workflow, "workflow", "", "run the run: steps of this GitHub workflow `file`")
@@ -71,6 +78,14 @@ func parseStep(v string) StepSpec {
 	return StepSpec{Name: strings.TrimSpace(name), Command: cmd}
 }
 
+func inFile(name string, err error) error {
+	if at, ok := errors.AsType[*config.Error](err); ok {
+		at.File = name
+		return at
+	}
+	return fmt.Errorf("%s: %w", name, err)
+}
+
 func buildPlan(o options, dir string, readFile func(string) ([]byte, error)) (Plan, error) {
 	switch {
 	case o.workflow != "":
@@ -83,7 +98,7 @@ func buildPlan(o options, dir string, readFile func(string) ([]byte, error)) (Pl
 		}
 		p, err := LoadWorkflowJob(src, o.job)
 		if err != nil {
-			return Plan{}, err
+			return Plan{}, inFile(o.workflow, err)
 		}
 		if o.name != "" {
 			p.Name = o.name
@@ -147,10 +162,34 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "mitoshi: %v\n", err)
 		return 2
 	}
-	d.Pusher, d.PushWarn = pusher, warn
+	shown := &shownBy{Pusher: pusher}
+	if pusher != nil {
+		d.Pusher, d.PushWarn = shown, warn
+	}
 	run, code := Execute(ctx, plan, d)
 	summarize(stderr, run)
+	fmt.Fprintln(stderr, "mitoshi: "+shown.where(cmp.Or(o.server, DefaultServer), run.RunRef))
 	return code
+}
+
+type shownBy struct {
+	Pusher
+	took atomic.Bool
+}
+
+func (s *shownBy) Push(ctx context.Context, ref model.RunRef, samples []model.Sample) error {
+	err := s.Pusher.Push(ctx, ref, samples)
+	if err == nil {
+		s.took.Store(true)
+	}
+	return err
+}
+
+func (s *shownBy) where(server string, ref model.RunRef) string {
+	if !s.took.Load() {
+		return "mitoshi serve --open shows it, under Runs, Local"
+	}
+	return "see it at " + strings.TrimRight(server, "/") + "/run/" + ref.Repo + "/" + strconv.FormatInt(ref.ID, 10) + "/" + strconv.Itoa(ref.Attempt)
 }
 
 func buildPusher(o options, getenv func(string) string) (Pusher, bool, error) {

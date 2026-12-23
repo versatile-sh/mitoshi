@@ -77,7 +77,7 @@ const CardStat = ({
   </div>
 )
 
-/** One repository of the Dashboard as a card: its health, activity, success, median duration and last run. */
+/** One repository of the Dashboard as a card: its health, activity, success, usual duration and last run. */
 export const RepoSummary = ({ card }: { card: RepoCardData }) => {
   const failed = failedOf(card)
   const passed = card.sparkline.filter((p) => p.conclusion === 'success').length
@@ -123,8 +123,8 @@ export const RepoSummary = ({ card }: { card: RepoCardData }) => {
           {pct(card.success_rate_7d)}
         </CardStat>
         <CardStat
-          label="p50"
-          tip="Median run duration over the last 7 days, and how it moved against the week before"
+          label="Usual time"
+          tip="How long a run usually took in the last 7 days, and how that moved against the week before"
         >
           {duration(card.p50_duration_s)}
           <Delta pct={card.p50_trend_pct} />

@@ -16,6 +16,17 @@ const (
 	StatusPending    Status = "pending"
 )
 
+// Stage orders the states by how far the work is: 0 while it waits, 1 while it runs, 2 once it is over.
+func (s Status) Stage() int {
+	switch s {
+	case StatusCompleted:
+		return 2
+	case StatusInProgress:
+		return 1
+	}
+	return 0
+}
+
 // Conclusion is the final outcome of a completed run, job or step; empty while it runs.
 type Conclusion string
 
@@ -31,6 +42,9 @@ const (
 	// ConclusionActionRequired is what a run says while it waits for a person to approve it.
 	ConclusionActionRequired Conclusion = "action_required"
 )
+
+// Failed reports whether the work ended red on its own: it failed or ran into its time limit.
+func (c Conclusion) Failed() bool { return c == ConclusionFailure || c == ConclusionTimedOut }
 
 // RunRef identifies one attempt of one run at one provider.
 type RunRef struct {
@@ -60,6 +74,8 @@ type Run struct {
 	CompletedAt  *time.Time `json:"completed_at,omitempty"`
 	Jobs         []Job      `json:"jobs,omitempty"`
 	ObservedAt   time.Time  `json:"observed_at"`
+	// Earlier is the attempts before this one, oldest first, when a sum over runs asked for them.
+	Earlier []Run `json:"-"`
 }
 
 // Over reports whether the attempt cannot change any more: it is completed, and not only waiting for an approval.
@@ -86,6 +102,8 @@ type Job struct {
 	CompletedAt    *time.Time `json:"completed_at,omitempty"`
 	Steps          []Step     `json:"steps,omitempty"`
 	URL            string     `json:"url,omitempty"`
+	// Kept marks a job that an earlier attempt ran and this one only lists again: it took no time and no machine here.
+	Kept bool `json:"kept,omitempty"`
 }
 
 // Step is one step of a job.
@@ -224,6 +242,7 @@ type Finding struct {
 	JobID       int64             `json:"job_id,omitempty"`
 	Step        int               `json:"step,omitempty"`
 	Title       string            `json:"title"`
+	Happened    string            `json:"happened,omitempty"`
 	Severity    string            `json:"severity"`
 	Confidence  string            `json:"confidence"`
 	Provisional bool              `json:"provisional"`
@@ -244,8 +263,11 @@ type Coverage struct {
 	Skipped []Skipped `json:"skipped"`
 }
 
-// PartialError reports a usable but incomplete result; Reason says what is missing.
-type PartialError struct{ Reason string }
+// PartialError reports a usable but incomplete result; Reason says what is missing, and Late that only the time for it was over.
+type PartialError struct {
+	Reason string
+	Late   bool
+}
 
 // Error implements error.
 func (e *PartialError) Error() string { return e.Reason }
@@ -256,13 +278,14 @@ type Skipped struct {
 	Reason string `json:"reason"`
 }
 
-// Totals sums a run: wall clock, runner time, billed minutes and cost.
+// Totals sums one attempt of a run: duration, machine time, billed minutes and cost; EarlierUSD is what the attempts before it cost, when they were read.
 type Totals struct {
 	WallS        float64            `json:"wall_s"`
 	RunnerS      float64            `json:"runner_s"`
 	QueueS       float64            `json:"queue_s"`
 	BilledMin    map[string]int     `json:"billed_min"`
 	CostUSD      *float64           `json:"cost_usd"`
+	EarlierUSD   *float64           `json:"earlier_usd,omitempty"`
 	SavedS       *float64           `json:"saved_s"`
 	SavedUSD     *float64           `json:"saved_usd"`
 	CriticalPath []int64            `json:"critical_path"`

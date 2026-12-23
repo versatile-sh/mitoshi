@@ -1,0 +1,7 @@
+{
+ "branch": "fix/dark-border",
+ "commits": [
+  {"sha":"c6afae62b291cdde0c9663966705b0c60aa64287","subject":"Darker border in the dark theme","head":true,"runs":[{"provider":"github","repo":"versatile-sh/design-kit","id":50321162529,"attempt":1,"number":701,"workflow":"ci","branch":"fix/dark-border","sha":"c6afae62b291cdde0c9663966705b0c60aa64287","event":"pull_request","ref_class":"pr","title":"Darker border in the dark theme","actor":"tom","url":"https://github.com/versatile-sh/design-kit/actions/runs/50321162529","status":"completed","conclusion":"success","created_at":"2026-12-17T16:21:40Z","duration_s":441,"queue_s":7,"max_queue_s":8,"jobs_done":5,"jobs_total":5,"findings":4,"top_severity":"low","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":0.084}]}
+ ],
+ "more": false
+}

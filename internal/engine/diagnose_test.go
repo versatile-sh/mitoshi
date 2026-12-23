@@ -178,6 +178,77 @@ func TestDiagnosisIsCachedAcrossViews(t *testing.T) {
 	}
 }
 
+type lateLog struct {
+	*diagFake
+	there atomic.Bool
+}
+
+func (f *lateLog) JobLog(ctx context.Context, repo string, jobID int64, completed bool) (model.JobLog, error) {
+	l, err := f.diagFake.JobLog(ctx, repo, jobID, completed)
+	if !f.there.Load() {
+		return model.JobLog{}, model.ErrLogGone
+	}
+	return l, err
+}
+
+func TestALogThatArrivesAfterItsJobIsInTheDiagnosis(t *testing.T) {
+	t.Parallel()
+	named := func(d *model.Diagnosis) bool {
+		return d != nil && slices.ContainsFunc(d.Failures, func(f model.Failure) bool { return f.Test == "TestPay" })
+	}
+	run := failedRun(1, model.ConclusionFailure)
+	now := run.CompletedAt.Add(3 * time.Second)
+	src := &lateLog{diagFake: &diagFake{}}
+	e := engine.New(src, nil)
+	e.Now = func() time.Time { return now }
+	if got := viewWith(t, e, run); got == nil || !got.Partial || named(got) {
+		t.Fatalf("before the log is there the diagnosis is %+v, want a partial one", got)
+	}
+	src.there.Store(true)
+	if got := viewWith(t, e, run); got == nil || got.Partial || !named(got) {
+		t.Fatalf("with the log the diagnosis is %+v, want the test that failed", got)
+	}
+	asked := src.logCalls.Load()
+	if viewWith(t, e, run); src.logCalls.Load() != asked {
+		t.Error("a diagnosis with every log asked again")
+	}
+
+	src = &lateLog{diagFake: &diagFake{}}
+	e = engine.New(src, nil)
+	e.Now = func() time.Time { return now }
+	now = run.CompletedAt.Add(2 * time.Minute)
+	if got := viewWith(t, e, run); got == nil || got.Partial {
+		t.Fatalf("a log that is gone for good leaves %+v, want a whole diagnosis", got)
+	}
+	asked = src.logCalls.Load()
+	if viewWith(t, e, run); src.logCalls.Load() != asked {
+		t.Error("a log that is gone for good was asked for again")
+	}
+}
+
+func TestAJobThatCouldNotBeReadIsReadAgainHalfAMinuteLater(t *testing.T) {
+	t.Parallel()
+	run := failedRun(1, model.ConclusionFailure)
+	second := run.Jobs[0]
+	second.ID = 2
+	run.Jobs = append(run.Jobs, second)
+	now := run.CompletedAt.Add(time.Hour)
+	src := &diagFake{}
+	failing := oneLogFails{src}
+	e := engine.New(failing, nil)
+	e.Now = func() time.Time { return now }
+	viewWith(t, e, run)
+	asked := src.annCalls.Load()
+	now = now.Add(29 * time.Second)
+	if got := viewWith(t, e, run); got == nil || !got.Partial || src.annCalls.Load() != asked {
+		t.Fatalf("within half a minute: %+v, %d more reads", got, src.annCalls.Load()-asked)
+	}
+	now = now.Add(time.Second)
+	if viewWith(t, e, run); src.annCalls.Load() != asked+1 {
+		t.Errorf("half a minute later %d jobs were read again, want the one that is missing", src.annCalls.Load()-asked)
+	}
+}
+
 func TestRunningJobsAreNotFetched(t *testing.T) {
 	t.Parallel()
 	src := &diagFake{}

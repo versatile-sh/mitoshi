@@ -83,6 +83,28 @@ func TestRemoteHubSendsRunsOnlyWhenTheyChange(t *testing.T) {
 	}
 }
 
+func TestRemoteHubSendsTheRunsAgainAfterAFailedReading(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	api := &fakeAPI{runs: fixtureSummaries()}
+	ch, stop := fastHub(ctx, api).Subscribe("versatile-sh/vtc", 0)
+	defer stop()
+	for _, step := range []struct {
+		err  error
+		want string
+	}{{nil, model.EventRuns}, {errors.New("no route to host"), eventUnread}, {nil, model.EventRuns}} {
+		api.mu.Lock()
+		api.err = step.err
+		api.mu.Unlock()
+		for e := next(t, ch); e.Type != step.want; e = next(t, ch) {
+			if e.Type != eventUnread {
+				t.Fatalf("event = %+v, want %s", e, step.want)
+			}
+		}
+	}
+}
+
 func TestRemoteHubStopsAfterARejectedSession(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -90,7 +112,7 @@ func TestRemoteHubStopsAfterARejectedSession(t *testing.T) {
 	api := &fakeAPI{err: remote.ErrUnauthorized}
 	ch, _ := fastHub(ctx, api).Subscribe("o/r", 0)
 	e := next(t, ch)
-	if e.Type != eventError {
+	if e.Type != eventUnread {
 		t.Fatalf("event = %+v", e)
 	}
 	select {

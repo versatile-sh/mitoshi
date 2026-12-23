@@ -120,7 +120,9 @@ func (s *Handlers) handleExtensionsReload(w http.ResponseWriter, r *http.Request
 		httpx.WriteProblem(w, r, http.StatusConflict, "the extensions were not applied, the last ones stay: "+fileErrors(err)[0].text())
 		return
 	}
-	if !s.G.Required(w, r, context.WithoutCancel(r.Context()), actor, "extension.reload", "extensions", "extensions="+strconv.Itoa(len(x.Host.View().List))) {
+	ctx, done := httpx.Finish(r.Context())
+	defer done()
+	if !s.G.Required(w, r, ctx, actor, "extension.reload", "extensions", "extensions="+strconv.Itoa(len(x.Host.View().List))) {
 		return
 	}
 	s.writeExtensions(w, r, x)
@@ -150,7 +152,8 @@ func (s *Handlers) handleExtensionSwitch(w http.ResponseWriter, r *http.Request)
 		httpx.WriteValidation(w, r, "nothing was changed", []httpx.FieldError{{Field: "enabled", Message: "is needed: true or false"}})
 		return
 	}
-	ctx := context.WithoutCancel(r.Context())
+	ctx, done := httpx.Finish(r.Context())
+	defer done()
 	var auditFailed bool
 	err := x.Switch(ctx, actor, name, *body.Enabled, func() error {
 		err := s.G.Err(ctx, actor, "extension.switch", name, "enabled="+strconv.FormatBool(*body.Enabled)+" digest="+at.List[i].Digest)

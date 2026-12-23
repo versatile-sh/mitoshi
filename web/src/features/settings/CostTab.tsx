@@ -1,9 +1,9 @@
 import { dateTime } from '../../lib/format'
-import { isNotFound, toProblem } from '../../lib/problem'
+import { asSentence, isNotFound, toProblem } from '../../lib/problem'
 import { safeHref } from '../../lib/safeHref'
 import { Button, Input } from '../../ui'
 import { useCostPricesQuery, useSaveCostPricesMutation } from './costApi'
-import { changedPrices, dollarsOf, draftOf, isStale, toPut, type CostDoc, type CostDraft } from './costModel'
+import { changedPrices, dollarsOf, draftOf, toPut, type CostDoc, type CostDraft } from './costModel'
 import { draftStore } from './drafts'
 import { useLock } from './lock'
 import { fieldErrors } from './model'
@@ -11,6 +11,7 @@ import { Notice } from './Notice'
 import { SaveBar } from './SaveBar'
 import { Fact, NumberBox, Setting, Standing } from './Setting'
 import { Group, Sheet } from './Sheet'
+import { refusedBar } from './stale'
 
 const SAVED_ROWS = 5
 
@@ -58,11 +59,11 @@ const Prices = ({
   return (
     <Group
       id="prices"
-      title="GitHub runners"
+      title="Machines of GitHub"
       note="The multiplier counts minutes against the free ones of your plan; the price is what a minute costs after them."
     >
       <div className="st-row is-dense st-heads" aria-hidden>
-        <span>Runner</span>
+        <span>Machine</span>
         <span className="st-price">
           <span>Multiplier</span>
           <span>USD per minute</span>
@@ -148,7 +149,7 @@ const Own = ({
   const moved = draft.self.trim() !== was
   const set = (self: string) => drafts.edit((d) => ({ ...(d ?? draft), self }))
   return (
-    <Group title="Your own runners">
+    <Group title="Your own machines">
       <Setting
         id="self-hosted"
         label="Self-hosted runner"
@@ -250,11 +251,9 @@ export const CostTable = ({
   const built = toPut(doc.version, doc.prices.currency, draft)
   const server = saver.error ? fieldErrors(saver.error) : {}
   const problem = saver.error && Object.keys(server).length === 0 ? toProblem(saver.error) : null
-  const stale = problem !== null && isStale(problem.status, problem.detail)
   const wrong = Object.keys(built.errors).length
   const changes = changedPrices(doc.prices, draft)
   const disabled = locked !== '' || saver.saving
-  const said = problem ? problem.detail || problem.title : (server['prices'] ?? '')
   return (
     <Sheet
       tab="cost"
@@ -268,9 +267,8 @@ export const CostTable = ({
           wrong={wrong}
           saving={saver.saving}
           {...(saver.saved ? { saved: 'Saved. The cost pages use it from now on.' } : {})}
-          {...(said ? { problem: said } : {})}
-          onDiscard={drafts.clear}
-          {...(stale ? { more: <Button onClick={saver.reload}>Load the saved table</Button> } : {})}
+          {...refusedBar(problem, { drop: drafts.clear, reload: saver.reload })}
+          {...(server['prices'] ? { problem: asSentence(server['prices']) } : {})}
         />
       }
     >

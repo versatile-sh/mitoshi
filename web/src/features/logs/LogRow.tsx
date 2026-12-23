@@ -51,7 +51,7 @@ export const LogRow = memo(({ id, line, zone, fleet = false, dated = false, ...p
         <ClipText className="lg-place" tabbable={false}>
           {fleet ? `${nameOf(line.repo)} / ${line.job}` : `${line.job} / ${line.step}`}
         </ClipText>
-        <span className="lg-text mono">
+        <span className="lg-words mono">
           <span className="clip">{head}</span>
           {more > 0 ? <span className="lg-more">{moreLabel(more)}</span> : null}
         </span>

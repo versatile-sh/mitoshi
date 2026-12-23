@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { lastLook, lookAt, lookAtLists } from '../app/refresh'
 import { createStore } from '../app/store'
 import type { LiveEvent } from '../model/types'
+import { LocalRequest } from '../testing/localRequest'
 import { hearNews, readAgain, readShown, readTold, takeTold } from './answers'
 import { api, setTransport } from './api'
+import { openStream } from './stream'
 import { createTransport } from './transport'
 
 type Seen = { path: string; read: string | null }
@@ -24,12 +27,6 @@ const probe = api.injectEndpoints({
 
 const seen: Seen[] = []
 let answers: Record<string, () => Answer> = {}
-
-class LocalRequest extends Request {
-  public constructor(input: RequestInfo | URL, init?: RequestInit) {
-    super(input instanceof Request ? input : new URL(input, 'http://127.0.0.1/'), init)
-  }
-}
 
 const settle = (turns = 12): Promise<void> =>
   turns === 0 ? Promise.resolve() : new Promise((r) => setTimeout(r, 0)).then(() => settle(turns - 1))
@@ -63,6 +60,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   setTransport(createTransport('demo'))
   vi.unstubAllGlobals()
 })
@@ -175,6 +173,19 @@ describe('what every stream tells', () => {
     expect(seen.slice(1)).toEqual([{ path: 'pr', read: 'held' }])
     news.stop()
   })
+
+  it('does not read again what the stream brings itself, and says that it is checked', async () => {
+    const store = createStore()
+    answers['pr'] = () => ({ body: { title: 'one', reading: 1 } })
+    await open(store, 'pr')
+    seen.length = 0
+    const news = hearNews(store.dispatch, (address) => address === 'pr')
+    news.take(event('answer', { path: 'pr', changed: true }))
+    await settle()
+    expect(seen).toEqual([])
+    expect(dataOf(store, 'pr')).toEqual({ title: 'one' })
+    news.stop()
+  })
 })
 
 describe('a person who refreshes', () => {
@@ -246,6 +257,153 @@ describe('a run that is read again', () => {
       { path: 'refresh', read: 'fresh' },
       { path: 'refresh', read: null },
     ])
+  })
+})
+
+class FakeStream extends EventTarget {
+  public static readonly CLOSED = 2
+  public static last: FakeStream | null = null
+  public readyState = 0
+
+  public constructor() {
+    super()
+    FakeStream.last = this
+  }
+
+  public close(): void {
+    this.readyState = FakeStream.CLOSED
+  }
+}
+
+const lookedAt = (next_s?: number) => () => ({
+  body: [{ repo: 'o/a', synced_at: null, syncing: false, stored: 1, next_s }],
+})
+
+describe('a run that is open and goes on', () => {
+  const look = lookAt('o/a', { run: { id: 7, attempt: 1 } })
+
+  it.each([
+    [5, 5000],
+    [0.2, 1000],
+    [7200, 3_600_000],
+    [undefined, 15_000],
+  ])('is asked for in the pace that the server names, within limits: %s s', async (next, wait) => {
+    answers['refresh'] = lookedAt(next)
+    expect(await createStore().dispatch(look)).toBe(wait)
+  })
+
+  it('is asked for in the usual pace after a look that failed', async () => {
+    answers['refresh'] = () => ({ status: 502, body: {} })
+    expect(await createStore().dispatch(look)).toBe(15_000)
+  })
+
+  it('notes when it was looked at, twice a minute at most, and nothing when the look failed', async () => {
+    const start = Date.now()
+    const noteAfter = async (ms: number, status = 200): Promise<number | undefined> => {
+      vi.useFakeTimers({ toFake: ['Date'], now: start + ms })
+      answers['refresh'] = () => ({ ...lookedAt(5)(), status })
+      await createStore().dispatch(look)
+      return lastLook.get()?.at
+    }
+    lastLook.set(null)
+    expect(await noteAfter(0, 502)).toBeUndefined()
+    expect(await noteAfter(0)).toBe(start)
+    expect(await noteAfter(29_000)).toBe(start)
+    expect(await noteAfter(30_000)).toBe(start + 30_000)
+    expect(await noteAfter(60_000, 502)).toBe(start + 30_000)
+  })
+
+  it('has what nothing was told about read again rarely where the server wants to be asked rarely', async () => {
+    vi.stubGlobal('EventSource', FakeStream)
+    const store = await afterAPageBefore()
+    answers['refresh'] = lookedAt(60)
+    const close = openStream('stream', { onEvent: () => {}, onReconnect: () => {} })
+    FakeStream.last?.dispatchEvent(new Event('open'))
+    const readAfter = async (ms: number): Promise<string[]> => {
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + ms })
+      seen.length = 0
+      await store.dispatch(look)
+      await settle()
+      return seen.map((s) => s.path)
+    }
+    expect(await readAfter(300_000)).toEqual(['refresh'])
+    expect(await readAfter(61_000)).toEqual(['refresh', 'sync'])
+    close()
+  })
+
+  it('has its page read again at once where no stream can tell what changed, else once a minute', async () => {
+    vi.stubGlobal('EventSource', FakeStream)
+    const store = await afterAPageBefore()
+    answers['refresh'] = lookedAt(5)
+    const close = openStream('stream', { onEvent: () => {}, onReconnect: () => {} })
+    const looks = async (): Promise<string[]> => {
+      seen.length = 0
+      await store.dispatch(look)
+      await settle()
+      return seen.map((s) => s.path)
+    }
+    const connecting = await looks()
+    FakeStream.last?.dispatchEvent(new Event('open'))
+    const live = await looks()
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 61_000 })
+    const aMinuteLater = await looks()
+    FakeStream.last?.dispatchEvent(new Event('error'))
+    const lost = await looks()
+    FakeStream.last?.dispatchEvent(new Event('open'))
+    close()
+    const closed = await looks()
+    expect({ connecting, live, aMinuteLater, lost, closed }).toEqual({
+      connecting: ['refresh', 'sync'],
+      live: ['refresh'],
+      aMinuteLater: ['refresh', 'sync'],
+      lost: ['refresh', 'sync'],
+      closed: ['refresh', 'sync'],
+    })
+  })
+})
+
+const manyRepos = Array.from({ length: 55 }, (_, i) => `o/r${i}`)
+
+describe('the lists of runs on a page', () => {
+  it('are looked at in one call however many they are, and again when the first of them is due', async () => {
+    answers['refresh'] = lookedAt(20)
+    const looks = vi.spyOn(api.endpoints.refresh, 'initiate')
+    const store = createStore()
+    expect(await store.dispatch(lookAtLists(manyRepos))).toBe(20_000)
+    await store.dispatch(lookAtLists([...manyRepos, 'other/r']))
+    await store.dispatch(lookAtLists(manyRepos.slice(0, 25)))
+    expect(looks.mock.calls.map(([arg]) => [arg.repos.length, arg.org, arg.look, arg.asked])).toEqual([
+      [0, 'o', 55, undefined],
+      [0, undefined, 56, undefined],
+      [25, undefined, 25, undefined],
+    ])
+    looks.mockRestore()
+  })
+
+  it('are looked at rarely where only the menu counts their runs', async () => {
+    answers['refresh'] = lookedAt(60)
+    const looks = vi.spyOn(api.endpoints.refresh, 'initiate')
+    seen.length = 0
+    expect(await createStore().dispatch(lookAtLists(['o/a', 'o/b'], 0))).toBe(60_000)
+    expect(looks.mock.calls.map(([arg]) => [arg.repos, arg.look])).toEqual([[['o/a', 'o/b'], 0]])
+    looks.mockRestore()
+  })
+
+  it('are read again by the page only where no stream can tell what changed', async () => {
+    vi.stubGlobal('EventSource', FakeStream)
+    const store = await afterAPageBefore()
+    answers['refresh'] = lookedAt(60)
+    seen.length = 0
+    expect(await store.dispatch(lookAtLists(['o/a']))).toBe(60_000)
+    await settle()
+    expect(seen.map((s) => s.path)).toEqual(['refresh', 'sync'])
+    const close = openStream('stream', { onEvent: () => {}, onReconnect: () => {} })
+    FakeStream.last?.dispatchEvent(new Event('open'))
+    seen.length = 0
+    await store.dispatch(lookAtLists(['o/a']))
+    await settle()
+    expect(seen.map((s) => s.path)).toEqual(['refresh'])
+    close()
   })
 })
 

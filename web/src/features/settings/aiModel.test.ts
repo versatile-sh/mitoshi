@@ -4,7 +4,6 @@ import {
   changedFields,
   draftErrors,
   draftOf,
-  isStale,
   modelChoice,
   modelChoices,
   readAiDoc,
@@ -175,11 +174,5 @@ describe('text helpers', () => {
     expect(tenantParam('Acme', 'local')).toBe('acme')
     expect(tenantParam('local', 'local')).toBe('')
     expect(tenantParam('', 'local')).toBe('')
-  })
-
-  it('tells a stale write from another conflict by its detail', () => {
-    expect(isStale(409, 'the setting changed since you loaded it; reload and retry')).toBe(true)
-    expect(isStale(409, 'the operator has not enabled the assistant')).toBe(false)
-    expect(isStale(422, 'changed since')).toBe(false)
   })
 })

@@ -1,0 +1,84 @@
+{
+ "since": "2026-12-04T15:57:40Z",
+ "until": "2026-12-18T15:57:40Z",
+ "micros_per_unit": 1000000,
+ "prices_version": 0,
+ "days": [
+  "2026-12-04",
+  "2026-12-05",
+  "2026-12-06",
+  "2026-12-07",
+  "2026-12-08",
+  "2026-12-09",
+  "2026-12-10",
+  "2026-12-11",
+  "2026-12-12",
+  "2026-12-13",
+  "2026-12-14",
+  "2026-12-15",
+  "2026-12-16",
+  "2026-12-17",
+  "2026-12-18"
+ ],
+ "measured_micros": [
+  0,
+  0,
+  24000,
+  30000,
+  36000,
+  36000,
+  0,
+  60000,
+  0,
+  0,
+  36000,
+  54000,
+  60000,
+  78000,
+  210000
+ ],
+ "estimated_micros": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "runs": 21,
+ "estimated_runs": 0,
+ "total_micros": 624000,
+ "estimated_total_micros": 0,
+ "billed_minutes": 104,
+ "repositories": [
+  {"repo":"versatile-sh/vtc","micros":[0,0,24000,30000,36000,36000,0,60000,0,0,36000,54000,60000,78000,210000],"total_micros":624000}
+ ],
+ "workflows": [
+  {"repo":"versatile-sh/vtc","workflow":"lint","micros":[0,0,24000,30000,36000,36000,0,60000,0,0,36000,54000,60000,78000,210000],"total_micros":624000}
+ ],
+ "runners": [
+  {"runner":"linux","micros":[0,0,24000,30000,36000,36000,0,60000,0,0,36000,54000,60000,78000,210000],"total_micros":624000}
+ ],
+ "tables": {"repositories":[{"repo":"versatile-sh/vtc","runs":21,"estimated_runs":0,"cost_micros":624000,"estimated_micros":0,"billed_minutes":104}],"workflows":[{"repo":"versatile-sh/vtc","workflow":"lint","runs":21,"estimated_runs":0,"cost_micros":624000,"estimated_micros":0,"billed_minutes":104}],"runners":[{"runner":"linux","runs":21,"estimated_runs":0,"cost_micros":624000,"estimated_micros":0,"billed_minutes":104}]},
+ "jobs": [
+  {"repo":"versatile-sh/vtc","workflow":"lint","job":"golangci-lint","jobs":21,"cost_micros":288000,"share_bps":4615},
+  {"repo":"versatile-sh/vtc","workflow":"lint","job":"vxlint","jobs":21,"cost_micros":210000,"share_bps":3365},
+  {"repo":"versatile-sh/vtc","workflow":"lint","job":"actionlint","jobs":21,"cost_micros":126000,"share_bps":2019}
+ ],
+ "lost": {"reruns":{"runs":0,"jobs":0,"cost_micros":0,"share_bps":0},"cancelled":{"runs":0,"jobs":0,"cost_micros":0,"share_bps":0},"rounding":{"runs":21,"jobs":60,"cost_micros":225000,"share_bps":3605},"cost_micros":225000,"share_bps":3605},
+ "pulls": {"merged":7,"cost_micros":624000,"per_pull_micros":89142,"repositories":[{"repo":"versatile-sh/vtc","merged":7,"cost_micros":624000,"per_pull_micros":89142}]},
+ "pull_reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0},
+ "unpriced": 0,
+ "partial_before": null,
+ "coverage": {"runs_considered":21,"runs_analysed":21,"runs_failed":0,"truncated":false},
+ "reads": {"repositories":9,"read":9,"pending":0,"unavailable":0,"skipped":0}
+}

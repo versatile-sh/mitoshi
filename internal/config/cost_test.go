@@ -27,7 +27,7 @@ func TestCostPricesAreParsedAndConfigureTheEngine(t *testing.T) {
 func TestCostPricesRejectNegativeAndUnknownKeys(t *testing.T) {
 	t.Parallel()
 	cases := map[string]string{
-		"cost:\n  prices:\n    ubuntu-latest: -1\n":  "must be >= 0",
+		"cost:\n  prices:\n    ubuntu-latest: -1\n":  "must be 0 or more",
 		"cost:\n  prices:\n    ubuntu-latest: abc\n": "must be a number",
 		"cost:\n  currency: eur\n":                   "unknown key",
 	}

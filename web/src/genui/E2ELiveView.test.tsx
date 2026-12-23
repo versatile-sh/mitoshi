@@ -54,7 +54,7 @@ const machine = (over: object): string => html({ ...run, live: { ...live, suites
 describe('E2ERunView of a run that still goes', () => {
   it('draws each machine with its specs, its failures and what it runs', () => {
     const out = html(run)
-    expect(out).toContain('Browser tests so far')
+    expect(out).toContain('Tests so far')
     expect(out).toContain('Shard 2 of 3')
     expect(out).toContain('/run/o/r/55/1?tab=jobs&amp;job=7&amp;pane=tests')
     expect(out).toContain('3 of 9 specs')
@@ -130,13 +130,13 @@ describe('E2ERunView of a run that still goes', () => {
 
 describe('E2ERunView of a run without a report', () => {
   it('says that a run which goes has no result so far', () => {
-    expect(html({ ...run, live: undefined })).toContain('No browser test result so far')
-    expect(html({ ...run, live: undefined, in_progress: false })).toContain('No browser tests in this run')
+    expect(html({ ...run, live: undefined })).toContain('No test result so far')
+    expect(html({ ...run, live: undefined, in_progress: false })).toContain('No test results in this run')
   })
 
   it('keeps what came live as the past of a run that ended', () => {
     const over = { ...run, in_progress: false }
-    expect(html(over)).toContain('Browser tests while it ran')
+    expect(html(over)).toContain('Tests while it ran')
     expect(html(over)).toContain('Job ended before its suite')
     expect(html(over)).not.toContain('so far')
     const ended = { ...over, live: { ...live, suites: [{ ...suite, state: 'ended' }] } }

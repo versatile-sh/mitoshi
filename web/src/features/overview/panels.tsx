@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { matchesRepo, useVariables } from '../../app/variables'
 import { pct } from '../../lib/format'
+import { outOf } from '../../lib/rates'
 import { Cell, ErrorState, SearchField, Segmented, Skeleton, Stat, Toolbar, useFirstLoad } from '../../ui'
 import { GuidedEmpty, NoFollowedRepos } from '../onboarding/empty'
 import { RepoSummary } from '../repos/RepoSummary'
@@ -16,7 +17,7 @@ const useFollowed = (): RepoCardData[] => {
 
 /** The followed repositories as cards, to search and to narrow by health. */
 export const ReposPanel = () => {
-  const { data, currentData, isLoading, isError, error, refetch } = useOverview()
+  const { data, isLoading, isError, error, refetch } = useOverview()
   const first = useFirstLoad(isLoading, data !== undefined)
   const [health, setHealth] = useState<HealthFilter>('all')
   const [search, setSearch] = useState('')
@@ -28,7 +29,6 @@ export const ReposPanel = () => {
       id="repos"
       body="list"
       stale={isError && data !== undefined}
-      busy={currentData === undefined && data !== undefined && !isError}
       title="Repositories"
       info="Every followed repository with its health, recent runs and open pull requests."
       data={repos}
@@ -91,27 +91,31 @@ export type NowMetric = Exclude<StatMetric, 'running' | 'p50_duration'>
 
 type StatDef = {
   title: string
-  hint: string
+  info: string
   value: (t: Totals) => string
+  sub: (t: Totals) => string
   bad?: (t: Totals) => boolean
 }
 
 const statDefs: Record<NowMetric, StatDef> = {
   failed_24h: {
     title: 'Failed, 24 h',
-    hint: 'Runs that failed or timed out in the last day.',
+    info: 'Runs that failed or timed out in the last day. Of a repository with runs on its default branch only those count.',
     value: (t) => String(t.failed_24h),
+    sub: () => 'On the default branches',
     bad: (t) => t.failed_24h > 0,
   },
   success_rate_7d: {
     title: 'Success rate, 7 d',
-    hint: 'Finished runs that passed in the last week.',
-    value: (t) => pct(t.success_rate_7d),
+    info: 'Runs that passed in the last seven days, out of those that passed or failed. Cancelled and skipped runs do not count. Of a repository with runs on its default branch only those count.',
+    value: (t) => pct(t.week.passedPct, 1),
+    sub: (t) => outOf(t.week.passed, t.week),
   },
   open_prs: {
     title: 'Open pull requests',
-    hint: 'Waiting for checks or review.',
+    info: 'Pull requests that are open now in the followed repositories.',
     value: (t) => String(t.open_prs),
+    sub: () => 'Waiting for checks or review',
   },
 }
 
@@ -123,12 +127,12 @@ export const NowStat = ({ metric }: { metric: NowMetric }) => {
   const def = statDefs[metric]
   const t = totals(useFollowed())
   const value = first || failed ? '–' : def.value(t)
-  const sub = failed ? 'Could not load the overview.' : def.hint
+  const sub = failed ? 'Could not load the overview.' : def.sub(t)
   return (
     <Stat
       id={`now-${metric}`}
       title={def.title}
-      info={def.hint}
+      info={def.info}
       value={value}
       tone={def.bad?.(t) ? 'danger' : 'neutral'}
       sub={first ? '' : sub}

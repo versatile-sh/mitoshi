@@ -4,7 +4,7 @@ import { readHookResult, readWebhooks, type HookResult, type WebhooksDoc } from 
 
 export type HookRequest = { scope: string; callback_url?: string; ping?: boolean }
 
-const integrationsApi = api.injectEndpoints({
+const integrationsApi = api.enhanceEndpoints({ addTagTypes: ['Webhooks'] }).injectEndpoints({
   endpoints: (b) => ({
     integrations: b.query<IntegrationsDoc | null, void>({
       query: () => ({ path: 'integrations' }),
@@ -12,14 +12,17 @@ const integrationsApi = api.injectEndpoints({
     }),
     webhooks: b.query<WebhooksDoc | null, void>({
       query: () => ({ path: 'integrations/webhooks' }),
+      providesTags: ['Webhooks'],
       transformResponse: (body: unknown) => readWebhooks(body),
     }),
     setupWebhook: b.mutation<HookResult | null, HookRequest>({
       query: (body) => ({ path: 'integrations/webhooks/setup', method: 'POST', body }),
+      invalidatesTags: ['Webhooks'],
       transformResponse: (body: unknown) => readHookResult(body),
     }),
     verifyWebhook: b.mutation<HookResult | null, HookRequest>({
       query: (body) => ({ path: 'integrations/webhooks/verify', method: 'POST', body }),
+      invalidatesTags: ['Webhooks'],
       transformResponse: (body: unknown) => readHookResult(body),
     }),
   }),

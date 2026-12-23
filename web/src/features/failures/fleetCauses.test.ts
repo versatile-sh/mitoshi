@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vite-plus/test'
 import { DAY, HOUR } from '../../lib/chart/chartKit'
 import type { RunSummary } from '../../model/types'
 import {
-  fileInRepo,
   causesCsv,
   causesOf,
   failedRunsCsv,
@@ -100,6 +99,45 @@ const filter = (query: string): FailFilter => readFailFilter(new URLSearchParams
 
 const ids = (list: { run: RunSummary }[]): number[] => list.map((r) => r.run.id)
 
+const broken = (rule: string, title: string, file: string, over: Record<string, unknown> = {}) => ({
+  kind: 'lint',
+  repo: 'o/shop',
+  tool: 'go vet',
+  rule,
+  title: `${rule}: ${title}`,
+  message: `${rule}: ${title}`,
+  file,
+  ...over,
+})
+
+const linted = (causes: Record<string, unknown>[], hits: number[][]) =>
+  rowsOf(
+    hits.map((_, i) => run(20 - i, { created_at: `2026-12-${18 - i}T09:00:00Z` })),
+    readFailures({
+      causes,
+      runs: hits.map((list, i) => ({
+        repo: 'o/shop',
+        id: 20 - i,
+        attempt: 1,
+        read: true,
+        hits: list.map((cause) => ({ cause, jobs: ['lint'], lines: [cause + 10 * (i + 1)] })),
+      })),
+    }),
+  )
+
+const comments = [
+  broken('doc-comment', 'doc comment on pages', 'jobs.go'),
+  broken('doc-comment', 'doc comment on jobs', 'jobs.go'),
+  broken('doc-comment', 'doc comment on runs', 'api.go'),
+]
+
+const inFile = (file: string) => ({
+  kind: 'build',
+  repo: 'o/shop',
+  title: 'time.Now: use the clock',
+  file,
+})
+
 describe('rowsOf', () => {
   it('joins every failed run with its causes, newest first', () => {
     expect(ids(rows)).toEqual([5, 4, 3, 2])
@@ -139,21 +177,74 @@ describe('causesOf', () => {
     expect(causesOf(rows.filter((r) => r.run.id === 4))[0]?.kind).toBe('flaky')
   })
 
+  it('joins what was found in several files, and counts a run once', () => {
+    const found = causesOf(
+      rowsOf(
+        [run(5)],
+        readFailures({
+          causes: ['a.go', 'b.go', 'a.go'].map(inFile),
+          runs: [
+            {
+              repo: 'o/shop',
+              id: 5,
+              attempt: 1,
+              read: true,
+              hits: [
+                { cause: 0, jobs: ['lint'] },
+                { cause: 1, jobs: ['lint'] },
+                { cause: 2, jobs: ['build'] },
+              ],
+            },
+          ],
+        }),
+      ),
+    )
+    expect(found.map((c) => [c.files, c.jobs, c.rows.length])).toEqual([
+      [['a.go', 'b.go'], ['lint', 'build'], 1],
+    ])
+  })
+
+  it('is one line for a rule that several places break, and counts each place once', () => {
+    const found = causesOf(
+      linted(comments, [
+        [0, 1],
+        [0, 2],
+      ]),
+    )
+    expect(found.map((c) => [c.name, c.title, c.rows.length])).toEqual([
+      ['doc-comment, 3 places in 2 files', 'doc-comment, 3 places in 2 files', 2],
+    ])
+    expect(found[0]?.places.map((p) => [p.file, p.lines])).toEqual([
+      ['api.go', [22]],
+      ['jobs.go', [10]],
+      ['jobs.go', [11]],
+    ])
+  })
+
+  it('keeps the words of a rule that one place breaks', () => {
+    const [cause] = causesOf(linted(comments.slice(0, 1), [[0], [0]]))
+    expect(cause?.name).toBe('doc-comment: doc comment on pages')
+    expect(cause?.places).toEqual([])
+  })
+
+  it('tells rules, tools and errors without a rule apart', () => {
+    const found = causesOf(
+      linted(
+        [
+          broken('unused', 'a is unused', 'a.go'),
+          broken('unused', 'b is unused', 'a.go', { tool: 'golangci-lint' }),
+          broken('errcheck', 'c is unchecked', 'a.go'),
+          broken('', 'undefined: d', 'a.go', { kind: 'build', title: 'undefined: d' }),
+          broken('', 'undefined: e', 'a.go', { kind: 'build', title: 'undefined: e' }),
+        ],
+        [[0, 1, 2, 3, 4]],
+      ),
+    )
+    expect(found).toHaveLength(5)
+  })
+
   it('puts the gate that repeats other failures last', () => {
     expect(causes.at(-1)?.cause.kind).toBe('gate')
-  })
-})
-
-describe('fileInRepo', () => {
-  it('leaves out the folder a runner checks the code out to', () => {
-    expect(fileInRepo('/home/runner/work/shop/shop/src/total.ts')).toBe('src/total.ts')
-    expect(fileInRepo('D:\\a\\shop\\shop\\src\\total.ts')).toBe('src\\total.ts')
-    expect(fileInRepo('/__w/shop/shop/src/total.ts')).toBe('src/total.ts')
-  })
-
-  it('leaves every other path alone', () => {
-    expect(fileInRepo('src/total.ts')).toBe('src/total.ts')
-    expect(fileInRepo('/usr/lib/go/src/testing/testing.go')).toBe('/usr/lib/go/src/testing/testing.go')
   })
 })
 
@@ -247,5 +338,11 @@ describe('the files', () => {
     const causeLines = causesCsv(causesOf(rows))
     expect(causeLines).toContain("'=cmd|unused")
     expect(causeLines).toContain('"a, ""quoted"" message"')
+  })
+
+  it('name every place of a rule in its line', () => {
+    const line = causesCsv(causesOf(linted(comments, [[0, 1, 2]]))).split('\r\n')[1]
+    expect(line).toContain('"doc-comment, 3 places in 2 files"')
+    expect(line).toContain('api.go:12 jobs.go:10 jobs.go:11')
   })
 })

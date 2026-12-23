@@ -14,6 +14,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/secrets"
 )
 
@@ -98,11 +99,11 @@ func login(t *testing.T, f *authFixture, h http.Handler) *http.Cookie {
 	}
 	var stateCookie *http.Cookie
 	for _, c := range rec.Result().Cookies() {
-		if c.Name == auth.OAuthCookie {
+		if c.Name == httpx.CookieName(auth.OAuthCookie, f.auth.Secure) {
 			stateCookie = c
 		}
 	}
-	if stateCookie == nil || !stateCookie.HttpOnly || !stateCookie.Secure {
+	if stateCookie == nil || !stateCookie.HttpOnly || stateCookie.Secure != f.auth.Secure {
 		t.Fatalf("state cookie = %+v", stateCookie)
 	}
 	cb := do(h, http.MethodGet, "/auth/callback?code=good-code&state="+url.QueryEscape(q.Get("state")), func(r *http.Request) { r.AddCookie(stateCookie) })
@@ -110,8 +111,8 @@ func login(t *testing.T, f *authFixture, h http.Handler) *http.Cookie {
 		t.Fatalf("callback: %d %s", cb.Code, cb.Body.String())
 	}
 	for _, c := range cb.Result().Cookies() {
-		if c.Name == auth.SessionCookie && c.MaxAge > 0 {
-			if !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteLaxMode {
+		if c.Name == httpx.CookieName(auth.SessionCookie, f.auth.Secure) && c.MaxAge > 0 {
+			if !c.HttpOnly || c.Secure != f.auth.Secure || c.SameSite != http.SameSiteLaxMode {
 				t.Fatalf("session cookie flags = %+v", c)
 			}
 			if strings.Contains(c.Value, "tok-alice") {
@@ -140,6 +141,36 @@ func TestOAuthFlowAndPKCE(t *testing.T) {
 	_ = json.Unmarshal(rec.Body.Bytes(), &cfg)
 	if cfg["user"] != "alice" || cfg["mode"] != "server" {
 		t.Fatalf("config = %v", cfg)
+	}
+}
+
+func TestTheSecretForGitHubNeverFollowsARedirect(t *testing.T) {
+	t.Parallel()
+	f := newAuthFixture(t)
+	bounce := httptest.NewServer(http.RedirectHandler(f.idp.URL+"/login/oauth/access_token", http.StatusTemporaryRedirect))
+	t.Cleanup(bounce.Close)
+	f.auth.WebBase = bounce.URL
+	h := f.server(t, newFakeHub(), "o/r").Handler()
+	rec := do(h, http.MethodGet, "/auth/login", nil)
+	at, err := url.Parse(rec.Header().Get("Location"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	back := do(h, http.MethodGet, "/auth/callback?code=good-code&state="+url.QueryEscape(at.Query().Get("state")), func(r *http.Request) {
+		for _, c := range rec.Result().Cookies() {
+			r.AddCookie(c)
+		}
+	})
+	if back.Code != http.StatusBadRequest {
+		t.Errorf("a sign-in over a redirect: %d %s", back.Code, back.Body)
+	}
+	if _, err := (&auth.DeviceFlow{ClientID: "cid", WebBase: bounce.URL, Now: func() time.Time { return f.now }}).Start(t.Context()); err == nil {
+		t.Error("a sign-in of the terminal went over a redirect")
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.idpHits) != 0 {
+		t.Errorf("the other host was sent %v", f.idpHits)
 	}
 }
 

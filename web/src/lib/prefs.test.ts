@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { PREF_KEYS, readPrefs } from './prefs'
+import { changedPrefs, PREF_KEYS, readPrefs } from './prefs'
 
 const from = (values: Record<string, string>) => (key: string) => values[key] ?? null
 
@@ -64,5 +64,15 @@ describe('readPrefs', () => {
       notices: 'page',
       cacheHits: 'hidden',
     })
+  })
+})
+
+describe('changedPrefs', () => {
+  const prefs = readPrefs(from({ [PREF_KEYS.density]: 'compact', [PREF_KEYS.notices]: 'browser' }))
+
+  it('counts the choices that differ from how they came, only among the ones named', () => {
+    expect(changedPrefs(prefs, ['density', 'range'])).toBe(1)
+    expect(changedPrefs(prefs, ['density', 'notices'])).toBe(2)
+    expect(changedPrefs(readPrefs(from({})), ['density', 'notices'])).toBe(0)
   })
 })

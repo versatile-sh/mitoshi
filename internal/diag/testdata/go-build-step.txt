@@ -1,0 +1,9 @@
+##[group]Run go build ./...
+go build ./...
+shell: /usr/bin/bash -e {0}
+##[endgroup]
+# github.com/acme/orders/store
+store/store.go:3:8: "strings" imported and not used
+store/store.go:6:2: declared and not used: total
+store/store.go:8:10: undefined: ErrMissing
+##[error]Process completed with exit code 1.

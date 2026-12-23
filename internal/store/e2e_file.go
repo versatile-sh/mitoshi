@@ -117,27 +117,7 @@ func e2eFiles(dir string) ([]e2eFile, error) {
 	return out, nil
 }
 
-func (f *fileStore) e2eHeads(repo string, visit func(model.E2ERecord) bool) error {
-	return f.eachE2E(repo, func(file io.Reader) (bool, error) {
-		var rec model.E2ERecord
-		if err := readE2EHead(file, &rec); err != nil {
-			return true, err
-		}
-		return visit(rec), nil
-	})
-}
-
-func (f *fileStore) e2eBriefs(repo string, visit func(e2eBrief) (bool, error)) error {
-	return f.eachE2E(repo, func(file io.Reader) (bool, error) {
-		b, err := readE2EBrief(file)
-		if err != nil {
-			return true, err
-		}
-		return visit(b)
-	})
-}
-
-func (f *fileStore) eachE2E(repo string, visit func(io.Reader) (bool, error)) error {
+func (f *fileStore) eachE2E(repo string, visit func(file *io.SectionReader) (bool, error)) error {
 	dir, err := f.repoDir(repo)
 	if err != nil {
 		return err
@@ -160,13 +140,17 @@ func (f *fileStore) eachE2E(repo string, visit func(io.Reader) (bool, error)) er
 	return nil
 }
 
-func visitE2E(path string, visit func(io.Reader) (bool, error)) (bool, error) {
+func visitE2E(path string, visit func(file *io.SectionReader) (bool, error)) (bool, error) {
 	file, err := os.Open(filepath.Clean(path))
 	if err != nil {
 		return false, err
 	}
 	defer func() { _ = file.Close() }()
-	return visit(file)
+	info, err := file.Stat()
+	if err != nil {
+		return false, err
+	}
+	return visit(io.NewSectionReader(file, 0, info.Size()))
 }
 
 func damagedE2E(err error) bool {
@@ -188,8 +172,8 @@ func (f *fileStore) PruneE2E(ctx context.Context, before time.Time) (int, error)
 		}
 		for _, file := range files {
 			old := false
-			_, err := visitE2E(file.path, func(r io.Reader) (bool, error) {
-				b, err := readE2EBrief(r)
+			_, err := visitE2E(file.path, func(file *io.SectionReader) (bool, error) {
+				b, err := readE2EBrief(file)
 				old = b.At.Before(before)
 				return false, err
 			})

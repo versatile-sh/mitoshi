@@ -2,8 +2,8 @@
  "repo": "versatile-sh/vtc",
  "run_id": 50322554219,
  "run_attempt": 1,
- "run_number": 1117,
- "workflow": "ci",
+ "run_number": 1116,
+ "workflow": "e2e",
  "running": false,
  "base_branch": "main",
  "pull_request": 712,
@@ -11,11 +11,11 @@
   {
    "framework": "playwright",
    "base": {
-    "run_id": 50322552217,
+    "run_id": 50322550217,
     "run_attempt": 1,
-    "run_number": 1116,
-    "sha": "5d41402abc4b2a76b9719d911017c592ae1f3c08",
-    "at": "2026-12-18T09:40:12Z",
+    "run_number": 1114,
+    "sha": "1b6453892473a467d07372d45eb05abc2031647a",
+    "at": "2026-12-17T11:08:00Z",
     "duration_ms": null,
     "totals": {
      "tests": 26,
@@ -54,7 +54,7 @@
        "duration_ms": 7020,
        "base_duration_ms": 2380,
        "failure": "new",
-       "error": "Error: expect(page).toHaveScreenshot(expected) failed"
+       "error": "Error: expect(page).toHaveScreenshot(expected) failed\nSnapshot: home.png"
       }
      ]
     },
@@ -75,7 +75,7 @@
        "base_duration_ms": 22104,
        "failure": "known",
        "broken": true,
-       "error": "Error: expect(locator).toHaveText(expected) failed"
+       "error": "Error: expect(locator).toHaveText(expected) failed\nLocator: getByRole('status')\nExpected: \"Payment accepted\""
       }
      ]
     },
@@ -240,7 +240,7 @@
       "duration_ms": 8438,
       "base_duration_ms": 8587,
       "spec_changed": true,
-      "error": "TimeoutError: locator.click: Timeout 5000ms exceeded."
+      "error": "TimeoutError: locator.click: Timeout 5000ms exceeded.\nwaiting for getByRole('button', { name: 'Apply' })"
      },
      {
       "id": "d56c49664bc60037daaf78046333d44d",

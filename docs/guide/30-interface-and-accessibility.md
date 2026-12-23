@@ -170,7 +170,7 @@ With Playwright an event that a script makes, such as `dispatchEvent('click')`, 
 
 ### What it costs
 
-Measured on the portal of Mitoshi with 60 of its own layout tests, Playwright 1.66 and headless Chromium. One look at a page of about 1,000 elements and 80 controls takes 3 to 5 ms, the first one 5 to 14 ms. A test took 12 looks on average, which is 37 ms in the page (the median test 28 ms, the slowest 120 ms) and 10 ms at its end: about 3% of a test of 1.8 seconds. The files of these 60 tests were 354 KB before compression. A page is looked at before and after an action, before it goes away and at the end of the test; nothing runs on a timer.
+Measured on the portal of Mitoshi with 60 of its own layout tests, Playwright 1.66 and headless Chromium. One look at a page of about 1,000 elements and 80 controls takes 3 to 5 ms, the first one 5 to 14 ms. A test took 12 looks on average, which is 37 ms in the page (usually 28 ms, the slowest 120 ms) and 10 ms at its end: about 3% of a test of 1.8 seconds. The files of these 60 tests were 354 KB before compression. A page is looked at before and after an action, before it goes away and at the end of the test; nothing runs on a timer.
 
 ### What is not seen
 
@@ -244,7 +244,15 @@ A view opens on its map, where each control stands in its place and is as large 
 
 ## Over time
 
-The view **Interface** of Tests in the menu shows the followed repositories over the time range: the share of controls in use by workflow and day, the newest run of each workflow, the views with the least coverage, and the accessibility rules that come back. Each row leads into a run.
+The view **Interface** of Tests in the menu shows the followed repositories over the time range. The overview counts the controls in use, the views that no test touches or opens, and the accessibility problems, all in the newest run of each workflow. Under the figures stand the views with the least coverage, the rules that come back, and a chart by day.
+
+Three lists hold all of it, the ones that need work first:
+
+- **Workflows**: the newest run of each workflow. A row opens that run.
+- **Views**: a row opens the map of the view beside the list.
+- **Accessibility**: the rules by the number of runs in which they found something. A row opens the rule beside the list, with how to fix it and the elements that have the problem.
+
+The menu at the end of the tabs saves the views or the rules as CSV.
 
 It counts runs on the default branch. When a day has several, the last one that lacks no part stands for it. Mitoshi stores the counts of a run when it reads the files, so they stay after the artifact expires ([which runs are read](27-end-to-end-tests.md#which-artifacts-are-read)).
 

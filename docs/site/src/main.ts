@@ -1,15 +1,14 @@
 import { join, normalize } from 'node:path';
-import { brotliCompressSync, gzipSync } from 'node:zlib';
+import { compress, type Encoding } from './compress';
 import { contentType } from './content-type';
 import { csp, edgeCache, immutableCache, revalidateCache, securityHeaders } from './headers';
+import { languageOf, missingFor, pathIn, plainPath } from './languages';
 import { groupRedirects } from './nav';
 
 const root = join(import.meta.dir, '../build/client');
 const policies = new Map<string, string>();
-const compressed = new Map<string, Blob>();
+const compressed = new Map<string, Promise<Blob>>();
 const compressible = /^(text\/|application\/(json|xml|manifest\+json)|image\/svg\+xml)/;
-
-type Encoding = 'br' | 'gzip';
 
 function negotiate(accept: string | null): Encoding | null {
   if (!accept) return null;
@@ -18,13 +17,13 @@ function negotiate(accept: string | null): Encoding | null {
   return null;
 }
 
-async function encode(f: Bun.BunFile, key: string, encoding: Encoding): Promise<Blob> {
+function encode(f: Bun.BunFile, key: string, encoding: Encoding): Promise<Blob> {
   const id = `${encoding}:${key}`;
   let body = compressed.get(id);
   if (!body) {
-    const raw = new Uint8Array(await f.arrayBuffer());
-    body = new Blob([encoding === 'br' ? brotliCompressSync(raw) : gzipSync(raw, { level: 9 })]);
+    body = f.bytes().then(async (raw) => new Blob([await compress(raw, encoding)]));
     compressed.set(id, body);
+    body.catch(() => compressed.delete(id));
   }
   return body;
 }
@@ -34,7 +33,7 @@ async function file(path: string, status = 200, accept: string | null = null): P
   if (!full.startsWith(`${root}/`)) return null;
   const f = Bun.file(full);
   if (!(await f.exists())) return null;
-  const type = contentType(full) ?? (path === '/api/search' ? 'application/json; charset=utf-8' : path === '/install' ? 'text/plain; charset=utf-8' : f.type);
+  const type = contentType(full) ?? (path.startsWith('/api/search') ? 'application/json; charset=utf-8' : path === '/install' ? 'text/plain; charset=utf-8' : f.type);
   const headers: Record<string, string> = { ...securityHeaders, 'cache-control': path.startsWith('/assets/') ? immutableCache : revalidateCache, 'content-type': type };
   const edge = edgeCache(path, status);
   if (edge) headers['cloudflare-cdn-cache-control'] = edge;
@@ -55,22 +54,22 @@ async function file(path: string, status = 200, accept: string | null = null): P
   return new Response(await encode(f, key, encoding), { status, headers: { ...withPolicy, 'content-encoding': encoding } });
 }
 
-/** Serves the built site: files, directory indexes, the installer at /install and the not-found page with a 404. */
+/** Serves the built site: files, directory indexes, the installer at /install and, with a 404, the missing page of that part and language. */
 export async function handle(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const path = decodeURIComponent(url.pathname);
   if (path === '/up') return new Response('ok');
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
   if (path.length > 1 && path.endsWith('/')) return Response.redirect(new URL(path.replace(/\/+$/, ''), req.url).href, 301);
-  const folder = groupRedirects[path];
-  if (folder) return Response.redirect(new URL(folder, req.url).href, 302);
+  const folder = groupRedirects[plainPath(path)];
+  if (folder) return Response.redirect(new URL(pathIn(languageOf(path), folder), req.url).href, 302);
   const accept = req.headers.get('accept-encoding');
   const found = await file(path, 200, accept);
   if (found) return found;
   if (path.startsWith('/assets/')) {
     return new Response('Not found', { status: 404, headers: { ...securityHeaders, 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
   }
-  return (await file(`${path}/index.html`, 200, accept)) ?? (await file('/__spa-fallback.html', 404, accept)) ?? new Response('Not found', { status: 404 });
+  return (await file(`${path}/index.html`, 200, accept)) ?? (await file(`${missingFor(path)}.html`, 404, accept)) ?? new Response('Not found', { status: 404 });
 }
 
 if (import.meta.main) {

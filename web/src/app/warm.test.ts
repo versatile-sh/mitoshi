@@ -55,11 +55,13 @@ describe('the code brought while the browser is idle', () => {
   })
 
   it('waits for the pieces it asked for before it asks for more', async () => {
-    const all = [piece(async () => new Promise((resolve) => setTimeout(resolve, 20))), ...pieces(8)]
-    warmWhileIdle(() => all)
+    let arrive: (() => void) | undefined
+    const slow = piece(async () => new Promise<void>((resolve) => (arrive = resolve)))
+    warmWhileIdle(() => [slow, ...pieces(8)])
     await idle()
     expect(waiting).toEqual([])
-    await new Promise((resolve) => setTimeout(resolve, 30))
+    arrive?.()
+    await new Promise((resolve) => setTimeout(resolve))
     expect(waiting).toHaveLength(1)
   })
 

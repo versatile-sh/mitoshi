@@ -149,7 +149,7 @@ func stepRows(j model.JobView, least float64) (rows []row) {
 func timelineOf(v model.RunView, s state) (rows []row, total float64) {
 	total = within(v.ElapsedS, 1, eternity)
 	var ran, wait []model.JobView
-	for _, j := range v.Jobs {
+	for _, j := range v.Ran() {
 		switch {
 		case j.Conclusion == model.ConclusionSkipped:
 		case j.StartedAt != nil:

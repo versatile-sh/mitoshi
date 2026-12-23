@@ -15,6 +15,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
+	"github.com/versatile-sh/mitoshi/internal/flight"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/zipfetch"
 )
@@ -51,8 +53,9 @@ type signedURL struct {
 }
 
 type storage struct {
-	c  *Client
-	hc *http.Client
+	c    *Client
+	hc   *http.Client
+	asks flight.Group[string]
 
 	mu   sync.Mutex
 	urls map[string]signedURL
@@ -98,6 +101,10 @@ func (s *storage) signed(ctx context.Context, path string, refresh bool) (string
 	if ok && !refresh && s.c.now().Sub(e.at) < signedURLTTL {
 		return e.url, nil
 	}
+	return together(ctx, &s.asks, path, func() (string, error) { return s.ask(ctx, path) })
+}
+
+func (s *storage) ask(ctx context.Context, path string) (string, error) {
 	u, err := s.c.resolve(path)
 	if err != nil {
 		return "", err
@@ -129,6 +136,9 @@ func (s *storage) signed(ctx context.Context, path string, refresh bool) (string
 }
 
 func (s *storage) get(ctx context.Context, path, span string) (*http.Response, error) {
+	if ahead.Miss(ctx) {
+		return nil, ahead.ErrNotHeld
+	}
 	for try := range 2 {
 		raw, err := s.signed(ctx, path, try > 0)
 		if err != nil {

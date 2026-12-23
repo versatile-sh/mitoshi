@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/cost"
 	"github.com/versatile-sh/mitoshi/internal/detect"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
@@ -227,10 +228,11 @@ func ReadArtifacts(s model.ArtifactStore, now time.Time) ArtifactReport {
 	return out
 }
 
-// CachePay weighs what a cache costs a job against what it saves. HitPct, WithS, WithoutS and NetS are null when the runs do not show both a hit and a miss.
+// CachePay weighs what a cache costs a job on one class of runner against what it saves. HitPct, WithS, WithoutS and NetS are null when the runs do not show both a hit and a miss.
 type CachePay struct {
 	Workflow string   `json:"workflow"`
 	Job      string   `json:"job"`
+	Class    string   `json:"class"`
 	Jobs     int      `json:"jobs"`
 	RestoreS float64  `json:"restore_s"`
 	SaveS    float64  `json:"save_s"`
@@ -240,15 +242,16 @@ type CachePay struct {
 	NetS     *float64 `json:"net_s"`
 }
 
-type payKey struct{ workflow, job string }
+type payKey struct{ workflow, job, class string }
 
 type payAcc struct{ restore, save, install []float64 }
 
 // CachePays reads from the jobs of the runs how long each one spends to restore and save its caches, and how much faster its install and setup are with a hit.
+// A job on several classes of runner is weighed on each alone: a slower machine is not a miss.
 func CachePays(runs []model.Run) []CachePay {
 	seen := map[payKey]*payAcc{}
 	for _, r := range runs {
-		for _, j := range r.Jobs {
+		for _, j := range r.Executions() {
 			if !finished(j) || j.Conclusion != model.ConclusionSuccess {
 				continue
 			}
@@ -256,7 +259,7 @@ func CachePays(runs []model.Run) []CachePay {
 			if !cached {
 				continue
 			}
-			k := payKey{r.Workflow, model.JobKey(j)}
+			k := payKey{r.Workflow, model.JobKey(j), cost.Class(j)}
 			if seen[k] == nil {
 				seen[k] = &payAcc{}
 			}
@@ -270,7 +273,7 @@ func CachePays(runs []model.Run) []CachePay {
 		out = append(out, a.weigh(k))
 	}
 	slices.SortFunc(out, func(a, b CachePay) int {
-		return cmp.Or(cmp.Compare(b.RestoreS+b.SaveS, a.RestoreS+a.SaveS), strings.Compare(a.Workflow+"\x00"+a.Job, b.Workflow+"\x00"+b.Job))
+		return cmp.Or(cmp.Compare(b.RestoreS+b.SaveS, a.RestoreS+a.SaveS), strings.Compare(a.Workflow+"\x00"+a.Job+"\x00"+a.Class, b.Workflow+"\x00"+b.Job+"\x00"+b.Class))
 	})
 	return out[:min(len(out), maxPayRows)]
 }
@@ -298,7 +301,7 @@ func cacheTimes(j model.Job) (restore, save, install float64, cached bool) {
 }
 
 func (a *payAcc) weigh(k payKey) CachePay {
-	out := CachePay{Workflow: k.workflow, Job: k.job, Jobs: len(a.install), RestoreS: detect.Median(a.restore), SaveS: detect.Median(a.save)}
+	out := CachePay{Workflow: k.workflow, Job: k.job, Class: k.class, Jobs: len(a.install), RestoreS: detect.Median(a.restore), SaveS: detect.Median(a.save)}
 	if len(a.install) < minToCompare {
 		return out
 	}

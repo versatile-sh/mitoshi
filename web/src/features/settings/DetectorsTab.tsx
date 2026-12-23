@@ -2,17 +2,17 @@ import { useState } from 'react'
 import { pendingPoll } from '../../api/api'
 import { useAppDispatch } from '../../app/hooks'
 import { plural } from '../../lib/format'
-import { Button, Switch } from '../../ui'
+import { Switch } from '../../ui'
 import { refreshAlerting, useAlertEffectQuery } from '../alerting/api'
 import { categoryLabel } from '../alerting/derive'
 import { effectText } from '../alerting/effect'
 import { TriedBox } from '../alerting/TriedRuns'
 import { categories, type Effect } from '../alerting/types'
 import { useTried } from '../alerting/useTried'
+import { AskRow } from './AskFirst'
 import { informsOnly, shownThresholds, type DetectorRow, type SettingsDoc } from './model'
 import { OpenRow } from './OpenRow'
 import { SaveBar } from './SaveBar'
-import { Setting } from './Setting'
 import { useSettingAt } from './settingAnchor'
 import { Group, Sheet } from './Sheet'
 import { useThresholdDrafts, type DetectorPatch } from './thresholdDrafts'
@@ -89,37 +89,23 @@ const asideOf = (d: DetectorRow, on: boolean, effect: Effect | undefined, waitin
   return [waiting > 0 ? 'Not saved' : isCustom(d) ? 'Changed' : '', said].filter(Boolean).join('. ')
 }
 
-const ResetAll = ({ disabled, onReset }: { disabled: boolean; onReset: () => void }) => {
-  const [asking, setAsking] = useState(false)
-  return (
-    <Setting
-      id="reset-detectors"
-      label="Every detector at once"
-      help="Switches all of them on and puts every number back to its default."
-      aside={disabled ? 'They all are as they came.' : asking ? 'What you changed is lost.' : ''}
-    >
-      {asking ? (
-        <>
-          <Button
-            onClick={() => {
-              setAsking(false)
-              onReset()
-            }}
-          >
-            Reset all
-          </Button>
-          <Button variant="ghost" onClick={() => setAsking(false)}>
-            Keep
-          </Button>
-        </>
-      ) : (
-        <Button disabled={disabled} onClick={() => setAsking(true)}>
-          Reset to defaults
-        </Button>
-      )}
-    </Setting>
-  )
-}
+const ResetAll = ({ changed, onReset }: { changed: number; onReset: () => Promise<void> }) => (
+  <AskRow
+    id="reset-detectors"
+    label="Every detector at once"
+    help="Switches all of them on and puts every number back to its default."
+    act="Reset to defaults"
+    sure="Reset all"
+    doing="Resetting"
+    off={changed === 0}
+    rest={changed === 0 ? 'They all are as they came.' : `${plural(changed, 'detector')} changed`}
+    warns="What you changed is lost."
+    onDo={async () => {
+      await onReset()
+      return ''
+    }}
+  />
+)
 
 /** Every detector in words with its switch, which works at once, and inside each its numbers and what they say about the last runs, which wait for Save. */
 export const DetectorsTab = ({ doc }: { doc: SettingsDoc }) => {
@@ -170,7 +156,7 @@ export const DetectorsTab = ({ doc }: { doc: SettingsDoc }) => {
           saving={saver.saving && flip === null}
           saved={saver.notice}
           rest="A switch applies at once, a number waits for Save"
-          {...(saver.problem ? { problem: saver.problem.detail || saver.problem.title } : {})}
+          problem={saver.problem}
           onDiscard={() => {
             saver.touch(...Object.keys(saver.errors))
             numbers.forget(doc.detectors)
@@ -234,10 +220,7 @@ export const DetectorsTab = ({ doc }: { doc: SettingsDoc }) => {
         </Group>
       ))}
       <Group title="Start over">
-        <ResetAll
-          disabled={Object.keys(resetPatch(doc.detectors)).length === 0}
-          onReset={() => void reset()}
-        />
+        <ResetAll changed={Object.keys(resetPatch(doc.detectors)).length} onReset={reset} />
       </Group>
     </Sheet>
   )

@@ -1,6 +1,6 @@
 import { addressOf } from '../../app/address'
 import { ranges, rangeLabel, type Range } from '../../app/range'
-import { href, isPage, parseRoute, repoOf, runHref } from '../../app/route'
+import { href, isPage, parseRoute, runHref } from '../../app/route'
 import { own } from '../../lib/own'
 import { shortRepo } from '../../lib/repo'
 import { runIdLabel, runName, runWorkflowLine } from '../../lib/runName'
@@ -18,11 +18,12 @@ import type { Doing } from '../context/useActs'
 import { entryOf, HERE, line, type Entry } from './entry'
 import { followOf, type Known, type KnownRun } from './known'
 
-/** What the actions on things are made from: the cache, the address on screen and what this person may do. Where nobody has asked yet whether a run may be changed, the question before the change finds out. */
+/** What the actions on things are made from: the cache, the address on screen, the repository its page shows alone and what this person may do. Where nobody has asked yet whether a run may be changed, the question before the change finds out. */
 export type Reach = {
   queries: Queries
   known: Known
   here: string
+  only: string | null
   org: string
   isFavourite: (repo: string) => boolean
   quarantining: Facts['quarantining']
@@ -130,10 +131,9 @@ const actEntries = (
 const only = (groups: readonly Group[], keep: (id: string) => boolean): Group[] =>
   groups.map(({ entries, note }) => ({ entries: entries.filter((e) => keep(e.id)), note }))
 
-/** What the address on screen shows, from the inside out: a job before its run, a run before its repository. */
-export const thingsAt = (here: string): Thing[] => {
+/** What the address on screen shows, from the inside out: a job before its run, a run before the only repository of the page. */
+export const thingsAt = ({ here, only: repo }: Pick<Reach, 'here' | 'only'>): Thing[] => {
   const route = parseRoute(here)
-  const repo = repoOf(route)
   const inner = thingAt(here)
   const run = route.name === 'run' && inner?.kind !== 'run' ? thingAt(runHref(route)) : null
   const whole = repo && inner?.kind !== 'repo' ? thingAt(href({ name: 'repo', repo, tab: 'overview' })) : null
@@ -142,7 +142,7 @@ export const thingsAt = (here: string): Thing[] => {
 
 /** Everything the right button does with what is on screen, the innermost thing first. */
 export const screenActs = (reach: Reach): Entry[] =>
-  thingsAt(reach.here).flatMap((named, depth) => {
+  thingsAt(reach).flatMap((named, depth) => {
     const held = heldFor(reach.queries, named)
     const thing = ofAttempt(named, held.view?.run.attempt)
     const groups = only(menuOf(thing, factsOf(thing, held, reach)), (id) => !OPENS.has(id))
@@ -154,7 +154,7 @@ const mayAct = (run: KnownRun): boolean =>
 
 /** What can be done with the newest runs that go on or have failed, wherever they are; it stands behind a thing that fits as well. */
 export const runActs = (reach: Reach): Entry[] => {
-  const shown = new Set(thingsAt(reach.here).flatMap((t) => (t.kind === 'run' ? [t.run.id] : [])))
+  const shown = new Set(thingsAt(reach).flatMap((t) => (t.kind === 'run' ? [t.run.id] : [])))
   return reach.known.runs
     .filter((run) => mayAct(run) && !shown.has(run.id))
     .slice(0, MOST_RUNS)

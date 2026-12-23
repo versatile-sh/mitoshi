@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/cli"
@@ -17,6 +18,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/notify"
+	"github.com/versatile-sh/mitoshi/internal/runref"
 	"github.com/versatile-sh/mitoshi/internal/sampler"
 )
 
@@ -35,12 +37,12 @@ func exitCode(err error) int {
 var errThreshold = errors.New("findings at or above the --fail-on severity")
 
 type options struct {
-	url     string
 	format  string
+	screen  cli.Screen
 	summary bool
 	comment bool
 	failOn  string
-	notify  notifier
+	notify  telling
 
 	status     bool
 	statusName string
@@ -49,10 +51,6 @@ type options struct {
 	minCoverage *float64
 	maxNewA11y  *int
 	say         func(string)
-}
-
-type notifier interface {
-	Send(ctx context.Context, v model.RunView)
 }
 
 type viewer interface {
@@ -89,8 +87,12 @@ func (e engineViewer) RunView(ctx context.Context, repo string, id int64, attemp
 func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var o options
 	var apiURL, configPath, serverURL, asidePath string
-	fs := cli.New("analyze", "<run-url>", "Reads one run and prints what is slow, broken or flaky in it, for a person, a script or an AI agent.").First("format", "fail-on")
-	fs.StringVar(&o.format, "format", "json", "`json|md|prompt`: data, a report, or a prompt that asks an AI agent for the fix")
+	getenv := os.Getenv
+	fs := cli.New("analyze", "[<run>]", "Says why a run failed, where its time went and what to change, for a person, a script or an AI agent.").
+		Example("mitoshi analyze", "the newest run of the branch you are on, inside a clone").
+		Example("mitoshi analyze https://github.com/owner/name/actions/runs/123", "this run").
+		Example("mitoshi analyze owner/name#12 --format prompt | claude -p", "let an AI agent repair the newest run of a pull request").First("format", "fail-on")
+	fs.StringVar(&o.format, "format", "", "`text|json|md|prompt`: text for a person, data for a program, a report in Markdown, or a prompt that asks an AI agent for the fix. Without it a terminal gets text, a file and a pipe get json")
 	fs.BoolVar(&o.summary, "summary", false, "append the report to the summary of the job, $GITHUB_STEP_SUMMARY")
 	fs.BoolVar(&o.comment, "comment", false, "keep one comment on the pull request up to date (needs pull-requests: write)")
 	fs.BoolVar(&o.status, "status", false, "post the tests of the run as a commit status that a branch rule can require (needs statuses: write)")
@@ -98,6 +100,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&asidePath, "quarantine", "", "`file` with the tests in quarantine, whose failures are shown and count for nothing, or - for the standard input: what mitoshi tests quarantine list --format json prints")
 	fs.StringVar(&o.failOn, "fail-on", "", "exit 3 when there is a finding of this `severity` or a higher one: critical, high, medium, low or info. Exit 1 is a failure at run time and 2 a wrong command")
 	o.interfaceFlags(fs.Func)
+	o.notify.flag(fs.FlagSet, getenv)
 	fs.StringVar(&apiURL, "api-url", "", "GitHub API `URL`, for GitHub Enterprise Server")
 	fs.StringVar(&serverURL, "server", "", "read the run from the team server at this `URL`, with the session of mitoshi login")
 	fs.StringVar(&configPath, "config", "", "configuration `file` (default: mitoshi.yaml or .json here, if there is one)")
@@ -105,89 +108,136 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if !ok {
 		return code
 	}
-	if len(words) != 1 {
-		return fs.Misuse(stderr, "give it the address of one run, https://github.com/owner/name/actions/runs/123.")
-	}
-	o.url = words[0]
-	if err := o.validate(); err != nil {
-		_, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %v\n", err)
-		return 2
-	}
-	repo, id, attempt, err := github.ParseRunURL(o.url)
+	target, err := runref.Read(ctx, words, ".")
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %v\n", err)
-		return 2
+		return fs.Misuse(stderr, err.Error()+".")
+	}
+	o.screen = cli.ScreenOf(stdout, getenv)
+	o.say = func(text string) { _, _ = fmt.Fprintf(stderr, "mitoshi analyze: %s\n", text) }
+	if o.format == "" {
+		o.format = formatFor(o.screen)
+	}
+	if err := o.validate(); err != nil {
+		return fs.Misuse(stderr, err.Error()+".")
 	}
 	if serverURL != "" {
 		if asidePath != "" {
 			return fs.Misuse(stderr, "--quarantine is for the runs read from GitHub: a team server has its own list.")
 		}
-		return remoteAnalyze(ctx, o, serverURL, repo, id, attempt, stdout, stderr)
+		return remoteAnalyze(ctx, o, serverURL, target, stdout)
 	}
 	aside, err := readQuarantine(asidePath, time.Now())
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %v\n", err)
+		_, _ = fmt.Fprintf(stderr, "mitoshi analyze: %v\n", err)
 		return 2
 	}
 	token, err := github.Token(ctx)
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %v\n", err)
+		o.say("no GitHub token found. " + github.NoTokenHelp)
 		return 1
 	}
 	c := github.NewClient(token, apiURL)
-	src := github.NewSource(c)
-	cfg, err := config.Open(configPath, ".", os.Getenv)
+	src := github.NewDiagSource(github.NewSource(c), c, nil)
+	cfg, err := config.Open(configPath, ".", getenv)
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %v\n", err)
+		_, _ = fmt.Fprintf(stderr, "mitoshi analyze: %v\n", err)
 		return 2
 	}
 	eng := engine.New(src, sampler.GitHubSamples(c))
 	if err := cfg.Configure(eng); err != nil {
-		_, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %v\n", err)
+		_, _ = fmt.Fprintf(stderr, "mitoshi analyze: %v\n", err)
 		return 2
 	}
 	log := slog.New(slog.NewTextHandler(stderr, nil))
-	n, err := cfg.Notifier(ctx, notify.Options{Getenv: os.Getenv, Now: time.Now, Logger: log})
+	stop, err := o.notify.start(ctx, cfg, notify.Options{Getenv: getenv, Now: time.Now, Logger: log}, o.say)
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %v\n", err)
+		_, _ = fmt.Fprintf(stderr, "mitoshi analyze: %v\n", err)
 		return 2
 	}
-	defer n.Close()
-	o.notify, o.limits, o.say = n, cfg.TestLimits(), func(text string) { _, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %s\n", text) }
+	defer stop()
+	o.limits = cfg.TestLimits()
 	v := engineViewer{src, eng, testReader{
-		reports: github.NewDiagSource(src, c, nil), globs: cfg.TestArtifactGlobs(), here: os.Getenv("GITHUB_RUN_ID"), aside: aside, log: log,
+		reports: src, globs: cfg.TestArtifactGlobs(), here: getenv("GITHUB_RUN_ID"), aside: aside, log: log,
 	}}
-	if err := execute(ctx, o, repo, id, attempt, v, c, os.Getenv("GITHUB_STEP_SUMMARY"), stdout); err != nil {
-		_, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %v\n", err)
-		return exitCode(err)
+	return o.run(ctx, target, src, v, c, stdout)
+}
+
+func (o options) run(ctx context.Context, t runref.Target, from runref.Lister, v viewer, c *github.Client, stdout io.Writer) int {
+	err := func() error {
+		if !t.Exact() {
+			found, err := runref.Find(ctx, from, t)
+			if err != nil {
+				return github.Explain(err)
+			}
+			o.say(found.String() + ".")
+			t = found.Target()
+		}
+		return execute(ctx, o, t.Repo, t.ID, t.Attempt, v, c, os.Getenv("GITHUB_STEP_SUMMARY"), stdout)
+	}()
+	if err == nil {
+		return 0
 	}
-	return 0
+	o.say(err.Error())
+	return exitCode(err)
+}
+
+const (
+	formatText   = "text"
+	formatJSON   = "json"
+	formatMD     = "md"
+	formatPrompt = "prompt"
+)
+
+var (
+	formats    = []string{formatText, formatJSON, formatMD, formatPrompt}
+	severities = []string{model.SeverityCritical, model.SeverityHigh, model.SeverityMedium, model.SeverityLow, model.SeverityInfo}
+)
+
+func formatFor(s cli.Screen) string {
+	if s.Terminal {
+		return formatText
+	}
+	return formatJSON
 }
 
 func (o options) validate() error {
-	if o.format != "json" && o.format != "md" && o.format != "prompt" {
-		return fmt.Errorf("unknown --format %q", o.format)
+	if !slices.Contains(formats, o.format) {
+		return cli.Choice("--format", o.format, formats)
 	}
 	if o.failOn != "" && model.SeverityRank(o.failOn) == 0 {
-		return fmt.Errorf("unknown --fail-on severity %q", o.failOn)
+		return cli.Choice("--fail-on", o.failOn, severities)
 	}
 	return o.validStatus()
 }
 
 type document struct {
+	Schema     string           `json:"schema"`
+	Run        model.RunRef     `json:"run"`
+	URL        string           `json:"url,omitempty"`
+	Status     model.Status     `json:"status"`
+	Conclusion model.Conclusion `json:"conclusion,omitempty"`
+	Failures   []failureDoc     `json:"failures"`
 	model.Analysis
 	Tests *testResults `json:"tests,omitempty"`
+}
+
+func documentOf(v model.RunView, tests *testResults) document {
+	a := normalize(v.Analysis)
+	return document{
+		Schema: a.Schema, Run: a.Run, URL: a.URL, Status: a.Status, Conclusion: v.Run.Conclusion,
+		Failures: failureDocs(v), Analysis: a, Tests: tests,
+	}
 }
 
 func execute(ctx context.Context, o options, repo string, id int64, attempt int, v viewer, api ghAPI, summaryPath string, stdout io.Writer) error {
 	view, err := v.RunView(ctx, repo, id, attempt)
 	if err != nil {
-		return err
+		return github.Explain(err)
 	}
 	tests := testsOf(ctx, v, view.Run)
 	ui := o.interfaceTests(ctx, v, view.Run, tests)
-	md := tests.section(view.Run.URL, o.status) + ui.section(view.Run.URL) + Markdown(view)
-	if o.format == "prompt" {
+	md := tests.section(view.Run.URL, o.status) + ui.section(view.Run.URL) + markdown(view, tests)
+	if o.format == formatPrompt {
 		in := PromptInput{View: view, Tests: tests.why()}
 		if wt, ok := v.(interface {
 			WorkflowText(context.Context, model.Run) (string, error)
@@ -197,11 +247,15 @@ func execute(ctx context.Context, o options, repo string, id int64, attempt int,
 		if _, err := io.WriteString(stdout, Prompt(in)); err != nil {
 			return err
 		}
-	} else if o.format == "md" {
+	} else if o.format == formatMD {
 		if _, err := io.WriteString(stdout, md); err != nil {
 			return err
 		}
-	} else if err := writeJSON(stdout, document{normalize(view.Analysis), tests}); err != nil {
+	} else if o.format == formatText {
+		if _, err := io.WriteString(stdout, text(view, tests, o.screen)); err != nil {
+			return err
+		}
+	} else if err := writeJSON(stdout, documentOf(view, tests)); err != nil {
 		return err
 	}
 	if o.summary {
@@ -215,9 +269,7 @@ func execute(ctx context.Context, o options, repo string, id int64, attempt int,
 	if err := o.publish(ctx, v, api, repo, view.Run, md, tests); err != nil {
 		return err
 	}
-	if o.notify != nil {
-		o.notify.Send(ctx, view)
-	}
+	o.tell(ctx, view)
 	var failed error
 	if o.failOn != "" && hasAtLeast(view.Analysis.Findings, o.failOn) {
 		failed = errThreshold

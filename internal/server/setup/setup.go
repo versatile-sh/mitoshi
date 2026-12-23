@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -85,6 +86,7 @@ type Options struct {
 	Exchange   Exchanger
 	Installed  func(ctx context.Context, appID int64, pem []byte, owner string) (bool, error)
 	UI         http.Handler
+	Page       []byte
 	Log        *slog.Logger
 	Now        func() time.Time
 	Token      string
@@ -162,7 +164,11 @@ func (f *Flow) Handler() http.Handler {
 
 func (f *Flow) policy() string {
 	web := strings.TrimRight(srvconfig.WebBase(f.opt.Config.GitHub.APIURL), "/")
-	return strings.Replace(guard.ContentSecurityPolicy, "form-action 'self'", "form-action 'self' "+web, 1)
+	csp := guard.PolicyFor(f.opt.Page)
+	if web != srvconfig.PublicWeb {
+		csp = guard.WithoutPictures(csp)
+	}
+	return strings.Replace(csp, "form-action 'self'", "form-action 'self' "+web, 1)
 }
 
 func (f *Flow) secure(next http.Handler) http.Handler {
@@ -292,7 +298,7 @@ func (f *Flow) newManifest(name string) Manifest {
 			"actions": "read", "checks": "read", "contents": "read",
 			"metadata": "read", "pull_requests": "read", "members": "read",
 		},
-		Events: []string{"workflow_run", "workflow_job", "check_run", "pull_request"},
+		Events: slices.Clone(github.OrgHookEvents),
 	}
 }
 

@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { resetPrefs, setPref } from '../../../lib/prefs'
 import { CacheNotes } from './CacheNotes'
 import { Legend, type Hits } from './Legend'
-import { afterPress, type LegendKey } from './legend'
-import type { CacheCount } from './strip'
+import { marksOf, type LegendKey } from './legend'
+import type { CacheCount, Piece, Tone } from './strip'
 
 const marks: LegendKey[] = ['work', 'hit', 'part', 'miss']
 
@@ -17,8 +17,8 @@ const caches: CacheCount = {
   firstHit: { job: 8, step: 4 },
 }
 
-const notes = (always?: boolean): string =>
-  renderToStaticMarkup(<CacheNotes caches={caches} nameOf={(id) => `job ${id}`} always={always ?? false} />)
+const notes = (always?: boolean, of = caches): string =>
+  renderToStaticMarkup(<CacheNotes caches={of} nameOf={(id) => `job ${id}`} always={always ?? false} />)
 
 const textOf = (html: string): string => html.replaceAll(/<[^>]*>/g, ' ').replaceAll(/\s+/g, ' ')
 
@@ -36,36 +36,53 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+const piece = (tone: Tone): Piece => ({ key: 1, tone, seconds: 1, from: 0, steps: [], use: null })
+
+describe('marksOf', () => {
+  it('lists each mark that is on screen once, in the order of the legend', () => {
+    expect(marksOf([piece('fail'), piece('work'), piece('fail'), piece('miss')])).toEqual([
+      'work',
+      'miss',
+      'fail',
+    ])
+  })
+
+  it('adds what is drawn besides the pieces, and explains nothing on an empty screen', () => {
+    expect(marksOf([piece('work')], ['now', 'crit'])).toEqual(['work', 'crit', 'now'])
+    expect(marksOf([])).toEqual([])
+  })
+})
+
 describe('Legend', () => {
   describe('with the hits of a run', () => {
     it('offers them as a button that is off at first and says how many there are', () => {
-      const out = legend({ count: 41, pending: false })
+      const out = legend(41)
       expect(out).toContain('aria-pressed="false"')
       expect(textOf(out)).toContain('Cache hit 41')
-      expect(out).not.toContain('No cache hit')
       expect(out).not.toContain('Partial hit')
     })
 
     it('names the partial ones too once they are on', () => {
       setPref('cacheHits', 'shown')
-      const out = legend({ count: 41, pending: false })
+      const out = legend(41)
       expect(out).toContain('aria-pressed="true"')
       expect(out).toContain('Partial hit')
     })
   })
 
   describe('with a run that hit nothing', () => {
-    it('says so on the button itself, the only stop of the keyboard there', () => {
-      const out = legend({ count: 0, pending: false })
-      expect(out).toMatch(/<button[^>]*aria-disabled="true"[^>]*aria-description="No cache hit in this run"/)
-      expect(out).not.toContain('tabindex')
-      expect(legend({ count: 0, pending: true })).toContain('No cache hit so far')
+    it('says so as plain text, with nothing to press', () => {
+      const out = legend(0)
+      expect(textOf(out)).toContain('Cache hit 0')
+      expect(out).not.toMatch(/<button|tabindex|aria-pressed/)
     })
+  })
 
-    it('leaves what the reader chose for other runs', () => {
-      expect([afterPress('hidden', 0), afterPress('shown', 0)]).toEqual(['hidden', 'shown'])
-      expect([afterPress('hidden', 3), afterPress('shown', 3)]).toEqual(['shown', 'hidden'])
-      expect(afterPress('hidden', null)).toBe('shown')
+  describe('while nobody knows the hits', () => {
+    it('has the button, without a number', () => {
+      const out = legend(null)
+      expect(out).toContain('<button')
+      expect(textOf(out)).toContain('Cache hit Cache miss')
     })
   })
 
@@ -89,5 +106,9 @@ describe('CacheNotes', () => {
 
   it('keeps them where their room is there anyway', () => {
     expect(notes(true)).toContain('is-hit')
+  })
+
+  it('never says that nothing hit where the hits only made room for something else', () => {
+    expect(notes(true, { ...caches, hit: 0 })).not.toContain('is-hit')
   })
 })

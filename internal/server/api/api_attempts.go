@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"sync"
 
+	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
@@ -25,10 +26,10 @@ func (s *Handlers) RunAttempts(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, http.StatusOK, out)
 		return
 	}
-	ctx := r.Context()
+	ctx := github.WithoutJobs(r.Context())
 	latest, err := s.deps.Source.GetRun(ctx, repo, id, 0)
 	if err != nil {
-		s.log.Warn("run attempts failed", "repo", repo, "run", id, "err", err.Error())
+		s.log.WarnContext(ctx, "run attempts failed", "repo", repo, "run", id, "err", err.Error())
 		httpx.UpstreamProblem(s.now, w, r, err, "run unavailable")
 		return
 	}

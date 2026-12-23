@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Provider } from 'react-redux'
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { ConfigProvider } from '../../app/config'
 import { createStore } from '../../app/store'
 import { SetupPage } from './SetupPage'
@@ -22,6 +22,7 @@ const onThisMachine = (): string =>
   )
 
 beforeEach(() => vi.stubGlobal('location', { pathname: '/setup', search: '', href: '' }))
+afterEach(() => vi.unstubAllGlobals())
 
 describe('SetupPage', () => {
   it('says that there is nothing to set up on a server of this machine, and leads to the app', () => {

@@ -1,0 +1,10 @@
+{
+ "jobs": [
+  {"repo":"versatile-sh/docs-site","workflow":"pages","job":"build","runs":7,"failed":0,"cancelled":0,"p50_s":90,"p95_s":93,"queue_p50_s":6,"billed_min":14},
+  {"repo":"versatile-sh/docs-site","workflow":"pages","job":"links","runs":7,"failed":0,"cancelled":0,"p50_s":74,"p95_s":78,"queue_p50_s":6,"billed_min":14}
+ ],
+ "runners": [
+  {"runner":"linux","os":"linux","jobs":14,"runner_s":1133,"billed_min":28,"cost_usd":0.168,"queue_p50_s":6}
+ ],
+ "coverage": {"runs_considered":7,"runs_analysed":7,"runs_failed":0,"truncated":false}
+}

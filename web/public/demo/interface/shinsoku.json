@@ -1,0 +1,17 @@
+{
+ "repos": [
+  {"repo":"versatile-sh/shinsoku","workflow":"browser tests","runs":7,"latest":{"repo":"versatile-sh/shinsoku","run_id":50322490218,"run_attempt":1,"run_number":412,"workflow":"browser tests","branch":"main","sha":"5d4cd9cabc4b2a76b9719d911017c592ae1f3c08","ref_class":"default","at":"2026-12-18T12:40:00Z","total":null,"views":[],"unopened":0,"checked":4,"problems":{},"rules":[]},"first":null}
+ ],
+ "trend": [
+  {"day":"2026-12-12","repo":"versatile-sh/shinsoku","workflow":"browser tests","run_id":50322484218,"run_attempt":1,"share":null,"problems":4},
+  {"day":"2026-12-13","repo":"versatile-sh/shinsoku","workflow":"browser tests","run_id":50322485218,"run_attempt":1,"share":null,"problems":4},
+  {"day":"2026-12-14","repo":"versatile-sh/shinsoku","workflow":"browser tests","run_id":50322486218,"run_attempt":1,"share":null,"problems":3},
+  {"day":"2026-12-15","repo":"versatile-sh/shinsoku","workflow":"browser tests","run_id":50322487218,"run_attempt":1,"share":null,"problems":3},
+  {"day":"2026-12-16","repo":"versatile-sh/shinsoku","workflow":"browser tests","run_id":50322488218,"run_attempt":1,"share":null,"problems":1},
+  {"day":"2026-12-17","repo":"versatile-sh/shinsoku","workflow":"browser tests","run_id":50322489218,"run_attempt":1,"share":null,"problems":1},
+  {"day":"2026-12-18","repo":"versatile-sh/shinsoku","workflow":"browser tests","run_id":50322490218,"run_attempt":1,"share":null,"problems":0}
+ ],
+ "views": [],
+ "rules": [],
+ "coverage": {"repos":1,"runs":7,"runs_partial":0,"truncated":false,"runs_per_repo":500,"stored_history":true,"views":0,"views_untouched":0,"rules":0}
+}

@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react'
+import { Fragment, useId, type ReactNode } from 'react'
 import type { RunKey } from '../../api/api'
 import { runHref, type TestsFocus } from '../../app/route'
 import { plural } from '../../lib/format'
@@ -20,18 +20,9 @@ import { filterOf, type FilterChoice } from '../e2e/ListBar'
 import type { E2EReport } from '../e2e/types'
 import { docsAction, GuidedEmpty } from '../onboarding/empty'
 import { Caret } from '../run/Caret'
-import {
-  markLabel,
-  severityOf,
-  shareOf,
-  shareText,
-  stateOf,
-  type Doubts as Told,
-  type Mark,
-  type Move,
-} from './derive'
+import { markLabel, severityOf, stateOf, type Doubts as Told, type Mark } from './derive'
 import type { Asked } from './interfaceApi'
-import type { ChangeState, Count, Severity } from './types'
+import type { ChangeState, Severity } from './types'
 
 /** What both views about the interface get from the Tests tab: `link` is the address of a focus of the tab, which stays on the view unless the focus names another source. */
 export type SurfaceProps = {
@@ -75,6 +66,15 @@ export const StateMark = ({ state }: { state: ChangeState | null }) => {
   ) : null
 }
 
+/** The address of a view, which a narrow place breaks after a slash or before a query, and not inside a word. */
+export const ViewAddress = ({ view }: { view: string }) =>
+  view.split(/(?<=\/)|(?=[?&])/).map((piece, i) => (
+    <Fragment key={i}>
+      {i > 0 ? <wbr /> : null}
+      {piece}
+    </Fragment>
+  ))
+
 /** The tooltip of a row: its whole name, and under it what else is known. */
 export const tipOf = (title: string, meta: string) => (
   <span className="ln-tip">
@@ -82,22 +82,6 @@ export const tipOf = (title: string, meta: string) => (
     <span className="ln-tip-meta">{meta}</span>
   </span>
 )
-
-/** The used part of some controls as a bar with its share, and beside it the count or, when there is one, how far the share moved. */
-export const Usage = ({ count, move }: { count: Count; move?: Move | null }) => {
-  const share = shareOf(count)
-  return (
-    <span className="ui-usage">
-      <span className="ui-usage-track" aria-hidden>
-        <span style={{ ['--fill' as string]: (share ?? 0) / 100 }} />
-      </span>
-      <span className="mono">{shareText(share)}</span>
-      <span className="ln-quiet clip">
-        {move ? `${move.way} ${move.text}` : `${count.used} of ${count.controls}`}
-      </span>
-    </span>
-  )
-}
 
 const NOTED = 2
 

@@ -24,6 +24,10 @@ spec:
         spec:
           restartPolicy: Never
           automountServiceAccountToken: false
+          {{- with .Values.imagePullSecrets }}
+          imagePullSecrets:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           securityContext:
             runAsNonRoot: true
             runAsUser: 999
@@ -68,6 +72,9 @@ spec:
                   {{- end }}
                 - name: tmp
                   mountPath: /tmp
+                {{- if .Values.trustedCA.configMap }}
+                {{- include "mitoshi.trustedCAMount" . | nindent 16 }}
+                {{- end }}
               resources:
                 {{- toYaml .Values.backup.resources | nindent 16 }}
           volumes:
@@ -76,6 +83,9 @@ spec:
                 claimName: {{ $claim | quote }}
             - name: tmp
               emptyDir: {}
+            {{- if .Values.trustedCA.configMap }}
+            {{- include "mitoshi.trustedCAVolume" . | nindent 12 }}
+            {{- end }}
           {{- with .Values.nodeSelector }}
           nodeSelector:
             {{- toYaml . | nindent 12 }}

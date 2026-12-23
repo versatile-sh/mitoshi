@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useHighlighter } from '../../lib/highlight'
-import { Empty, ErrorState, Select, Skeleton } from '../../ui'
+import { Empty, ErrorState, Picker, Skeleton } from '../../ui'
 import { SyntaxText } from '../../ui/SyntaxText'
 import { useE2eReplaySourceQuery, type ReplayKey } from './replayApi'
 import { Rows } from './Rows'
@@ -84,18 +84,18 @@ export const SourceView = ({ replay, source, step }: { replay: Replay; source: R
     <div className="replay-list">
       <div className="replay-tools">
         {places.length > 1 ? (
-          <Select
-            aria-label="Place in the source"
-            value={at}
-            onChange={(e) => setChosen({ step, at: Number(e.currentTarget.value) })}
-          >
-            {places.map((p, i) => (
-              <option key={i} value={i}>
-                {nameOf(p)}
-                {i === 0 ? '' : ' (called it)'}
-              </option>
-            ))}
-          </Select>
+          <Picker
+            label="Place in the source"
+            trigger={<span className="clip mono">{nameOf(place)}</span>}
+            triggerName={`Place in the source: ${nameOf(place)}`}
+            value={String(at)}
+            options={places.map((p, i) => ({
+              value: String(i),
+              text: nameOf(p),
+              ...(i === 0 ? {} : { hint: 'called it' }),
+            }))}
+            onSelect={(v) => setChosen({ step, at: Number(v) })}
+          />
         ) : (
           <span className="replay-text mono">{nameOf(place)}</span>
         )}

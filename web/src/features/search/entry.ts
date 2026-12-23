@@ -12,6 +12,7 @@ export const kinds = [
   'Run',
   'Setting',
   'Job',
+  'Changed file',
 ] as const
 
 export type Kind = (typeof kinds)[number]

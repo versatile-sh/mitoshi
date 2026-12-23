@@ -2,6 +2,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { Provider } from 'react-redux'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { createStore } from '../../app/store'
+import { fillLink, runValues } from '../extensions/read'
+import { testValues } from './derive'
 import { IssueChoices, type EvidenceState } from './IssueMenu'
 import { TestActions, TestMenu } from './TestMenu'
 import { e2eTest } from './testData'
@@ -62,6 +64,12 @@ const drawn = (outcome: 'passed' | 'failed') =>
     </Provider>,
   )
 
+const linkOf = (title_path: string[], spec: string) =>
+  fillLink('https://a.example/{name}?suite={suite}&test={test}&file={file}', {
+    ...runValues({ repo: 'o/r', id: 9, attempt: 1 }),
+    ...testValues({ title_path, spec }),
+  })
+
 describe('the places of a new issue', () => {
   it('offers GitHub always and Jira only when the server names a project', () => {
     expect(links(choices('read'))).toEqual(['https://github.com/o/r/issues/new'])
@@ -84,6 +92,15 @@ describe('the menu of an opened test', () => {
     expect(menu('o/r')).toContain('Quarantine this test')
     expect(menu('o/r', e2eTest({ outcome: 'flaky' }))).toContain('Quarantine this test')
     expect(menu('o/r', e2eTest({ outcome: 'passed' }))).not.toContain('Quarantine')
+  })
+
+  it('gives the link of an extension the test, its suite and its file', () => {
+    expect(linkOf(['Cart', 'pays'], 'cart.spec.ts')).toBe(
+      'https://a.example/r?suite=Cart&test=pays&file=cart.spec.ts',
+    )
+    expect(linkOf(['TestPays'], 'internal/cart')).toBe(
+      'https://a.example/r?suite=internal%2Fcart&test=TestPays&file=internal%2Fcart',
+    )
   })
 
   it('is absent when a test has nothing to offer', () => {

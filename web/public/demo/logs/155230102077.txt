@@ -1,0 +1,40 @@
+2026-12-18T15:15:02.5000000Z Current runner version: '2.335.1'
+2026-12-18T15:15:03.0000000Z Runner Image Provisioner
+2026-12-18T15:15:03.5000000Z Prepare all required actions
+2026-12-18T15:15:04.0000000Z Getting action download info
+2026-12-18T15:15:04.5000000Z Complete job name: ci
+2026-12-18T15:15:05.0000000Z ##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+2026-12-18T15:15:05.0000000Z ##[endgroup]
+2026-12-18T15:15:05.2500000Z Syncing repository: versatile-sh/vtc
+2026-12-18T15:15:05.5000000Z Fetching the repository
+2026-12-18T15:15:05.7500000Z HEAD is now at 86271be Batch Playwright and Jest suites
+2026-12-18T15:15:06.0000000Z ##[group]Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+2026-12-18T15:15:06.0000000Z ##[endgroup]
+2026-12-18T15:15:07.7500000Z Setup go version spec 1.27.5
+2026-12-18T15:15:09.5000000Z Found in cache @ /opt/hostedtoolcache/go/1.27.5/x64
+2026-12-18T15:15:11.2500000Z Cache restored successfully
+2026-12-18T15:15:13.0000000Z ##[group]Run ./action/deps-cache
+2026-12-18T15:15:13.0000000Z ##[endgroup]
+2026-12-18T15:15:15.0000000Z Cache restored from key: deps-linux-6e1f2a
+2026-12-18T15:15:17.0000000Z ##[group]Run ./action/vxtest
+2026-12-18T15:15:17.0000000Z ##[endgroup]
+2026-12-18T15:15:18.0000000Z vxtest v0.9.4 installed
+2026-12-18T15:15:19.0000000Z ##[group]Run actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+2026-12-18T15:15:19.0000000Z ##[endgroup]
+2026-12-18T15:15:20.3333333Z Total of 1 artifact(s) downloaded
+2026-12-18T15:15:21.6666666Z Download artifact has finished successfully
+2026-12-18T15:15:23.0000000Z ##[group]Run race shard 0
+2026-12-18T15:15:23.0000000Z ##[endgroup]
+2026-12-18T15:15:54.8571428Z vtc test --race --shard 0/6
+2026-12-18T15:16:26.7142857Z ok  	github.com/versatile-sh/vtc/internal/balance	22.800s
+2026-12-18T15:16:58.5714285Z ok  	github.com/versatile-sh/vtc/internal/gitrepo	48.000s
+2026-12-18T15:17:30.4285714Z ok  	github.com/versatile-sh/vtc/internal/otlp	19.200s
+2026-12-18T15:18:02.2857142Z ok  	github.com/versatile-sh/vtc/internal/source	44.400s
+2026-12-18T15:18:34.1428571Z ok  	github.com/versatile-sh/vtc/internal/tmpslot	15.600s
+2026-12-18T15:19:06.0000000Z ##[group]Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+2026-12-18T15:19:06.0000000Z ##[endgroup]
+2026-12-18T15:19:06.6666666Z With the provided path, there will be 1 file uploaded
+2026-12-18T15:19:07.3333333Z Finished uploading artifact content to blob storage!
+2026-12-18T15:19:08.0000000Z Post job cleanup.
+2026-12-18T15:19:08.0000000Z Post job cleanup.
+2026-12-18T15:19:08.0000000Z Post job cleanup.

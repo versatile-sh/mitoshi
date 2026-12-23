@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"math/big"
 	"net/http"
 	"strconv"
@@ -17,6 +18,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/outbound"
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/intake"
 )
 
@@ -52,11 +55,13 @@ type OIDCVerifier struct {
 	Audience string
 	HTTP     *http.Client
 	Now      func() time.Time
+	Log      *slog.Logger
 
 	mu      sync.Mutex
 	keys    map[string]*rsa.PublicKey
 	fetched time.Time
 	tried   time.Time
+	away    bool
 }
 
 type rawClaims struct {
@@ -120,7 +125,7 @@ func (v *OIDCVerifier) Verify(ctx context.Context, token string) (Claims, error)
 	}
 	key, err := v.key(ctx, hdr.Kid)
 	if err != nil {
-		return Claims{}, errToken
+		return Claims{}, err
 	}
 	digest := sha256.Sum256([]byte(parts[0] + "." + parts[1]))
 	if rsa.VerifyPKCS1v15(key, crypto.SHA256, digest[:], sig) != nil {
@@ -161,34 +166,65 @@ func (v *OIDCVerifier) key(ctx context.Context, kid string) (*rsa.PublicKey, err
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	now := v.now()
-	fresh := v.keys != nil && now.Sub(v.fetched) < jwksTTL
-	if k, ok := v.keys[kid]; ok && fresh {
+	if k := v.held(kid, now); k != nil {
 		return k, nil
 	}
-	if fresh && now.Sub(v.tried) < JWKSMinRefetch {
-		return nil, errToken
+	if now.Sub(v.tried) >= JWKSMinRefetch {
+		v.tried = now
+		v.refresh(context.WithoutCancel(ctx), now)
 	}
-	v.tried = now
+	if k := v.held(kid, now); k != nil {
+		return k, nil
+	}
+	if v.away {
+		return nil, intake.ErrKeys
+	}
+	return nil, errToken
+}
+
+func (v *OIDCVerifier) held(kid string, now time.Time) *rsa.PublicKey {
+	if now.Sub(v.fetched) >= jwksTTL {
+		return nil
+	}
+	return v.keys[kid]
+}
+
+func (v *OIDCVerifier) refresh(ctx context.Context, now time.Time) {
 	keys, err := v.fetchJWKS(ctx)
-	if err != nil {
-		return nil, err
+	if err == nil {
+		v.keys, v.fetched, v.away = keys, now, false
+		return
 	}
-	v.keys, v.fetched = keys, now
-	k, ok := keys[kid]
-	if !ok {
-		return nil, errToken
+	if !v.away && v.Log != nil {
+		v.Log.Warn("cannot read the keys that GitHub signs the tokens of jobs with, so no job can send anything until it works", "url", v.keysURL(), "err", err)
 	}
-	return k, nil
+	v.away = true
+}
+
+func (v *OIDCVerifier) keysURL() string {
+	return strings.TrimRight(v.Issuer, "/") + "/.well-known/jwks"
+}
+
+// CheckKeys asks the issuer for its keys, and says what to fix when no token of a job could be checked with them.
+func (v *OIDCVerifier) CheckKeys(ctx context.Context) auth.CheckStep {
+	keys, err := v.fetchJWKS(ctx)
+	switch {
+	case err != nil:
+		return auth.CheckStep{Name: "keys", Status: auth.CheckFail, Found: auth.ErrorText(err.Error()), Fix: "Check the DNS, the proxy and the certificate authorities of this machine: it must open " + v.keysURL() + "."}
+	case len(keys) == 0:
+		return auth.CheckStep{Name: "keys", Status: auth.CheckFail, Found: "it publishes no key that Mitoshi accepts", Fix: "Write in oidc.issuer who signs the tokens of the jobs on your GitHub, or leave it out."}
+	}
+	return auth.CheckStep{Name: "keys", Status: auth.CheckOK, Found: fmt.Sprintf("it publishes %d %s", len(keys), plural(len(keys), "key", "keys"))}
 }
 
 func (v *OIDCVerifier) fetchJWKS(ctx context.Context) (map[string]*rsa.PublicKey, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(v.Issuer, "/")+"/.well-known/jwks", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, v.keysURL(), nil)
 	if err != nil {
 		return nil, err
 	}
 	hc := v.HTTP
 	if hc == nil {
-		hc = &http.Client{Timeout: 10 * time.Second}
+		hc = &http.Client{Timeout: 10 * time.Second, CheckRedirect: outbound.NoRedirect}
 	}
 	resp, err := hc.Do(req)
 	if err != nil {
@@ -216,14 +252,14 @@ func (v *OIDCVerifier) fetchJWKS(ctx context.Context) (map[string]*rsa.PublicKey
 		}
 		nb, err1 := base64.RawURLEncoding.DecodeString(k.N)
 		eb, err2 := base64.RawURLEncoding.DecodeString(k.E)
-		if err1 != nil || err2 != nil || len(nb) == 0 || len(eb) == 0 || len(eb) > 4 {
+		if err1 != nil || err2 != nil || len(eb) > 4 {
 			continue
 		}
-		e := int(new(big.Int).SetBytes(eb).Int64())
-		if e < 3 {
+		n, e := new(big.Int).SetBytes(nb), int(new(big.Int).SetBytes(eb).Int64())
+		if n.BitLen() < minRSABits || e < 3 {
 			continue
 		}
-		out[k.Kid] = &rsa.PublicKey{N: new(big.Int).SetBytes(nb), E: e}
+		out[k.Kid] = &rsa.PublicKey{N: n, E: e}
 	}
 	return out, nil
 }

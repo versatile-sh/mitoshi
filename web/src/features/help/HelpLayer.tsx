@@ -1,14 +1,20 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { whenIdle } from '../../lib/idle'
-import { Drawer } from '../../ui'
-import { useHelp } from './helpStore'
-import { useTour } from './tour'
+import { part } from '../../lib/part'
+import { Boundary, Drawer } from '../../ui'
+import { closeHelp, useHelp } from './helpStore'
+import { stopTour, useTour } from './tour'
 
-const loadDrawer = () => import('./HelpDrawer')
-const HelpDrawer = lazy(() => loadDrawer().then((m) => ({ default: m.HelpDrawer })))
-const TourHost = lazy(() => import('./TourHost').then((m) => ({ default: m.TourHost })))
+const HelpDrawer = part(
+  () => import('./HelpDrawer'),
+  (m) => m.HelpDrawer,
+)
+const TourHost = part(
+  () => import('./TourHost'),
+  (m) => m.TourHost,
+)
 
-/** Mounts the help drawer and the tour once, at the shell; the drawer mounts closed while the browser is idle. */
+/** Mounts the help drawer and the tour once, at the shell; the drawer mounts closed while the browser is idle. Code that cannot be loaded closes them again. */
 export const HelpLayer = () => {
   const { open } = useHelp()
   const tour = useTour()
@@ -18,14 +24,21 @@ export const HelpLayer = () => {
     () =>
       whenIdle(() => {
         Drawer.preload()
-        void loadDrawer().then(() => setDrawerSeen(true))
+        void HelpDrawer.warm().then(
+          () => setDrawerSeen(true),
+          () => undefined,
+        )
       }),
     [],
   )
   return (
-    <Suspense fallback={null}>
-      {drawerSeen ? <HelpDrawer /> : null}
-      {tour ? <TourHost /> : null}
-    </Suspense>
+    <>
+      <Boundary fallback={null} resetKey={open} onError={closeHelp}>
+        <Suspense fallback={null}>{drawerSeen ? <HelpDrawer /> : null}</Suspense>
+      </Boundary>
+      <Boundary fallback={null} resetKey={tour !== null} onError={stopTour}>
+        <Suspense fallback={null}>{tour ? <TourHost /> : null}</Suspense>
+      </Boundary>
+    </>
   )
 }

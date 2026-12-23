@@ -1,3 +1,4 @@
+import { projectFile } from '../../lib/docs'
 import {
   secretFields,
   type AlertingEdit,
@@ -8,7 +9,7 @@ import {
   type SinkPatch,
 } from './types'
 
-const docs = (at: string): string => `https://github.com/versatile-sh/mitoshi/blob/main/docs/${at}`
+const docs = (at: string): string => projectFile(`docs/${at}`)
 
 export type SinkSecret = { field: SecretField; label: string; help: string; optional?: true }
 
@@ -69,7 +70,7 @@ export const kindSecrets: Record<OwnSinkKind, SinkSecret[]> = {
   opsgenie: [{ field: 'token', label: 'API key', help: 'From an API integration in Opsgenie.' }, region],
 }
 
-const incidents = { href: docs('EXPORT.md#alert-sinks'), label: 'How incidents open and close' }
+const incidents = { href: docs('EXPORT.md#incident-tools'), label: 'How incidents open and close' }
 
 const messages = { href: docs('CONFIG.md#sinks'), label: 'What a message holds' }
 
@@ -96,7 +97,7 @@ export const sinkEvents = [
   },
   {
     event: 'broken_test',
-    label: 'A browser test breaks',
+    label: 'A test breaks',
     hint: 'Twice in a row on the default branch.',
   },
 ] as const
@@ -191,7 +192,7 @@ export const sinkMistakes = (d: SinkDraft, taken: readonly string[]): Record<str
   const strange = reposOf(d.repos).find((r) => !repoName.test(r))
   return {
     ...(name !== '' && !sinkName.test(name) ? { name: 'Small letters, digits and dashes, at most 40.' } : {}),
-    ...(taken.includes(name) ? { name: 'There is a sink with this name.' } : {}),
+    ...(taken.includes(name) ? { name: 'There is a destination with this name.' } : {}),
     ...(flaky !== '' && !/^\d{1,2}$/.test(flaky) ? { flaky: 'A whole number from 0 to 99.' } : {}),
     ...(strange ? { repos: `${strange} is not owner/name or owner/*.` } : {}),
   }

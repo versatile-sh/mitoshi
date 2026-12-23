@@ -13,7 +13,10 @@ const (
 	maxLines = 60
 )
 
-func body(repo string, run model.Run, step model.Step) []string {
+func body(repo string, run model.Run, j model.Job, step model.Step) []string {
+	if said, ok := vtcSays(j, step); ok && repo == owner+rootRepo {
+		return said
+	}
 	name := strings.TrimPrefix(step.Name, "Run ")
 	short := strings.TrimPrefix(repo, owner)
 	seconds := 0.0
@@ -60,7 +63,7 @@ func body(repo string, run model.Run, step model.Step) []string {
 	return []string{fmt.Sprintf("done in %.1fs", seconds)}
 }
 
-func logOf(repo string, run model.Run, j model.Job, spec jobSpec, cause *causeSpec) string {
+func logOf(repo string, run model.Run, j model.Job, cause *causeSpec) string {
 	if j.StartedAt == nil {
 		return ""
 	}
@@ -72,7 +75,7 @@ func logOf(repo string, run model.Run, j model.Job, spec jobSpec, cause *causeSp
 		}
 	}
 	for _, step := range j.Steps {
-		if step.StartedAt == nil {
+		if step.StartedAt == nil || step.Conclusion == model.ConclusionSkipped {
 			continue
 		}
 		t := *step.StartedAt
@@ -104,7 +107,7 @@ func logOf(repo string, run model.Run, j model.Job, spec jobSpec, cause *causeSp
 			write(end, "##[error]The operation was canceled.")
 			continue
 		}
-		lines := body(repo, run, step)
+		lines := body(repo, run, j, step)
 		for i, l := range lines {
 			write(t.Add(end.Sub(t)*time.Duration(i+1)/time.Duration(len(lines)+1)), l)
 		}

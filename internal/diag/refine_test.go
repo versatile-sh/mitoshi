@@ -143,7 +143,7 @@ func TestRefineCollapsesTurnsGatesAndRanksThem(t *testing.T) {
 			t.Errorf("gate title %q lacks %q", gate.Title, name)
 		}
 	}
-	if !strings.HasPrefix(gate.Title, "Gate failed because ") || !strings.HasSuffix(gate.Title, " failed") {
+	if !strings.HasPrefix(gate.Title, "Red only because ") || !strings.HasSuffix(gate.Title, " failed") {
 		t.Errorf("gate title %q", gate.Title)
 	}
 	if len(gate.Upstream) != 2 || gate.Upstream[0] != cmd.ID || gate.Upstream[1] != cancelled.ID {

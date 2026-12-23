@@ -17,6 +17,32 @@ func ValidRepo(repo string) bool {
 	return owner != "." && owner != ".." && name != "." && name != ".."
 }
 
+// PlaceOf reads what stands between the slashes of a name or of an address of GitHub, without its host, query and fragment, and says whether it was an address.
+func PlaceOf(word string) (segs []string, address bool) {
+	word = strings.TrimSpace(word)
+	if _, rest, ok := strings.Cut(word, "://"); ok {
+		_, word, _ = strings.Cut(rest, "/")
+		address = true
+	} else if host, path, ok := strings.Cut(word, ":"); ok && strings.Contains(host, "@") {
+		word, address = path, true
+	} else if host, path, ok := strings.Cut(word, "/"); ok && strings.Contains(host, ".") {
+		word, address = path, true
+	}
+	word, _, _ = strings.Cut(word, "?")
+	word, _, _ = strings.Cut(word, "#")
+	return strings.FieldsFunc(word, func(r rune) bool { return r == '/' }), address
+}
+
+// RepoNamed is the owner/name that a person wrote, or the one in the address of a repository or of any page in it.
+func RepoNamed(word string) (string, bool) {
+	segs, address := PlaceOf(word)
+	if len(segs) < 2 || (len(segs) > 2 && !address) {
+		return "", false
+	}
+	repo := segs[0] + "/" + strings.TrimSuffix(segs[1], ".git")
+	return repo, ValidRepo(repo)
+}
+
 // Allowlist holds exact repositories and whole owners that are allowed, compared case-insensitively.
 type Allowlist struct {
 	mu     *sync.RWMutex

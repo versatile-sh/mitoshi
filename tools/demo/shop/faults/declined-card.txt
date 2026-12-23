@@ -51,7 +51,7 @@ Call log:
      |                        ^
   49 |   })
   50 |
-  51 |   test('pays with a gift card', async ({ page }) => {
+  51 |   test('pays with another card', async ({ page }) => {
 
 == files
 attachment #1: order-confirmed (image/png)

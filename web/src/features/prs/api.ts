@@ -2,6 +2,7 @@ import { api } from '../../api/api'
 import { mapLimit } from '../../lib/mapLimit'
 import { joinOpenPrs, type OpenPrs } from './derive'
 import {
+  CLOSED_PRS_LIMIT,
   OPEN_PRS_LIMIT,
   type PrContext,
   type PrCounts,
@@ -12,9 +13,12 @@ import {
   type PrSummary,
 } from './types'
 
+/** The states that are read in pages. */
+export type PagedState = 'open' | 'closed'
+
 type PrKey = { repo: string; number: number }
 type FilesArg = PrKey & { head: string }
-type PageArg = { repo: string; state: string; cursor?: string }
+type PageArg = { repo: string; state: PagedState; cursor?: string }
 
 const COMMIT = /^[0-9a-f]{40}$/
 
@@ -30,14 +34,10 @@ export const filesOf = ({ repo, number, head_sha: sha }: PrSummary): FilesArg =>
 })
 
 /** What the newest pull requests of a repository in one state are asked with. */
-export const pageOf = (repo: string, state: string): PageArg => ({ repo, state })
+export const pageOf = (repo: string, state: PagedState): PageArg => ({ repo, state })
 
 export const prsApi = api.injectEndpoints({
   endpoints: (b) => ({
-    prs: b.query<PrSummary[], { repo: string }>({
-      query: ({ repo }) => ({ path: 'prs', params: { repo, state: 'all', limit: 100 } }),
-      providesTags: ['Live'],
-    }),
     openPrs: b.query<OpenPrs, { repos: string[] }>({
       queryFn: async ({ repos }, _api, _extra, baseQuery) =>
         joinOpenPrs(
@@ -52,7 +52,7 @@ export const prsApi = api.injectEndpoints({
     prsPage: b.query<PrPage, PageArg>({
       query: ({ repo, state, cursor }) => ({
         path: 'prs/page',
-        params: { repo, state, limit: OPEN_PRS_LIMIT, cursor },
+        params: { repo, state, limit: state === 'open' ? OPEN_PRS_LIMIT : CLOSED_PRS_LIMIT, cursor },
       }),
       providesTags: ['Live'],
     }),
@@ -77,7 +77,6 @@ export const prsApi = api.injectEndpoints({
 })
 
 export const {
-  usePrsQuery,
   useOpenPrsQuery,
   usePrsPageQuery,
   useLazyPrsPageQuery,

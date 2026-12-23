@@ -27,7 +27,8 @@ const (
 	maxHistoryKeys = 256
 )
 
-// SourceInfo says where a repository's run state comes from, when GitHub last pushed, and what it costs in API calls.
+// SourceInfo says where a repository's run state comes from, when GitHub last pushed, and how it was asked for in the last hour.
+// The counts are requests this process really sent or saved, never a projection.
 type SourceInfo struct {
 	Repo               string
 	Source             string
@@ -45,12 +46,9 @@ type SourceInfo struct {
 
 type hourCounter struct {
 	mu     sync.Mutex
-	start  time.Time
 	counts [counterBuckets]int
 	stamps [counterBuckets]int64
 }
-
-func newHourCounter(start time.Time) *hourCounter { return &hourCounter{start: start} }
 
 func (c *hourCounter) add(now time.Time) {
 	m := now.Unix() / 60
@@ -63,7 +61,7 @@ func (c *hourCounter) add(now time.Time) {
 	c.counts[i]++
 }
 
-func (c *hourCounter) perHour(now time.Time) int {
+func (c *hourCounter) lastHour(now time.Time) int {
 	m := now.Unix() / 60
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -73,8 +71,7 @@ func (c *hourCounter) perHour(now time.Time) int {
 			total += c.counts[i]
 		}
 	}
-	elapsed := min(max(now.Sub(c.start), time.Minute), time.Hour)
-	return int(float64(total) * float64(time.Hour) / float64(elapsed))
+	return total
 }
 
 type histItem struct {
@@ -244,6 +241,8 @@ func (p *Poller) ApplyHook(h github.Hook) {
 	if p.follower() {
 		p.shared.publish(context.Background(), bus.Event{Kind: kindHook, Repo: r.name})
 	}
+	r.hooks.Lock()
+	defer r.hooks.Unlock()
 	switch {
 	case h.Run != nil:
 		run := *h.Run
@@ -256,17 +255,40 @@ func (p *Poller) ApplyHook(h github.Hook) {
 	}
 }
 
+// Hint says that something of repo changed which may have started runs, as an event about a pull request does: the list is looked at again,
+// unless webhooks tell of the runs too.
+func (p *Poller) Hint(repo string) {
+	r := p.repo(repo)
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	fed := p.hookedLocked(r)
+	r.mu.Unlock()
+	switch {
+	case fed:
+	case p.follower():
+		p.shared.publish(context.Background(), bus.Event{Kind: kindTouch, Repo: r.name, RunID: "0"})
+	default:
+		p.wantList(r)
+	}
+}
+
 func (p *Poller) hookRun(r *repoState, run model.Run) {
 	r.mu.Lock()
-	if old, ok := r.knownRunLocked(run.RunRef); ok && len(run.Jobs) == 0 {
+	old, known := r.knownRunLocked(run.RunRef)
+	r.mu.Unlock()
+	if known && overtaken(run, old) {
+		return
+	}
+	if known && len(run.Jobs) == 0 {
 		run.Jobs = old.Jobs
 	}
-	r.mu.Unlock()
 	run = p.settle(r, run)
 	r.mu.Lock()
 	rows := p.applyLocked(r, run)
 	r.mu.Unlock()
-	p.finishHook(r, rows)
+	p.finishHook(r, run.SHA, rows)
 }
 
 func (p *Poller) hookJob(r *repoState, ref model.RunRef, job model.Job) {
@@ -277,49 +299,24 @@ func (p *Poller) hookJob(r *repoState, ref model.RunRef, job model.Job) {
 		run, ok = p.stored(r, ref)
 	}
 	if !ok {
-		r.mu.Lock()
-		r.kickList = true
-		r.mu.Unlock()
-		p.signal(r)
+		p.wantList(r)
 		return
 	}
 	run.Jobs = mergeJob(run.Jobs, job)
+	run.MarkJobs()
 	run = p.settle(r, run)
 	r.mu.Lock()
 	rows := p.applyLocked(r, run)
 	r.mu.Unlock()
-	p.finishHook(r, rows)
+	p.finishHook(r, run.SHA, rows)
 }
 
-func (p *Poller) finishHook(r *repoState, rows []model.RunSummary) {
-	if rows != nil {
-		p.storeRows(r, rows)
+func (p *Poller) finishHook(r *repoState, sha string, rows []model.RunSummary) {
+	if rows != nil && p.storeRows(r, rows) {
+		p.tellList(r)
 	}
+	p.tellCommit(r, sha)
 	p.signal(r)
-}
-
-func mergeJob(jobs []model.Job, in model.Job) []model.Job {
-	out := append([]model.Job(nil), jobs...)
-	for i, old := range out {
-		if old.ID != in.ID {
-			continue
-		}
-		if len(in.Steps) == 0 {
-			in.Steps = old.Steps
-		}
-		if len(in.Labels) == 0 {
-			in.Labels, in.OS = old.Labels, old.OS
-		}
-		if in.RunnerName == "" {
-			in.RunnerName, in.RunnerGroup = old.RunnerName, old.RunnerGroup
-		}
-		if in.CreatedAt.IsZero() {
-			in.CreatedAt = old.CreatedAt
-		}
-		out[i] = in
-		return out
-	}
-	return append(out, in)
 }
 
 func (r *repoState) knownRunLocked(ref model.RunRef) (model.Run, bool) {
@@ -367,6 +364,7 @@ func (p *Poller) applyLocked(r *repoState, run model.Run) []model.RunSummary {
 		if k.id != run.ID || !w.has || (k.attempt != 0 && k.attempt != run.Attempt) || run.Attempt < w.run.Attempt {
 			continue
 		}
+		w.stale = w.stale || run.Attempt > w.run.Attempt && len(run.Jobs) == 0
 		w.run, w.pushed, w.dirty = run, true, true
 		if run.Status != model.StatusCompleted {
 			w.done, w.finalPending, w.completed = false, false, false
@@ -381,7 +379,7 @@ func (p *Poller) applyLocked(r *repoState, run model.Run) []model.RunSummary {
 	}
 	if row.JobsTotal == 0 {
 		if c, ok := r.counts[run.RunRef]; ok {
-			row.JobsDone, row.JobsTotal, row.QueueS = c.done, c.total, c.queueS
+			row.JobsDone, row.JobsTotal, row.QueueS, row.MaxQueueS = c.done, c.total, c.queueS, c.maxQueueS
 		}
 	}
 	r.remember(row, false, p.now().Add(p.tuning.Load().Reconcile))
@@ -433,10 +431,10 @@ func (p *Poller) Sources() []SourceInfo {
 			info.PollInterval = 0
 		}
 		r.mu.Unlock()
-		info.BilledPerHour = r.calls.perHour(now)
-		info.ConditionalPerHour = r.cond.perHour(now)
+		info.BilledPerHour = r.calls.lastHour(now)
+		info.ConditionalPerHour = r.cond.lastHour(now)
 		info.CallsPerHour = info.BilledPerHour + info.ConditionalPerHour
-		info.CacheHitsPerHour = r.hits.perHour(now)
+		info.CacheHitsPerHour = r.hits.lastHour(now)
 		out = append(out, info)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Repo < out[j].Repo })

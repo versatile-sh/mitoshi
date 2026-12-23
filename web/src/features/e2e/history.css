@@ -1,30 +1,48 @@
 .e2e-history {
   --frame-cols: minmax(0, 4fr) minmax(0, 5fr);
 }
-@container page (max-width: 51.99rem) {
-  .page .e2e-history .cell[data-panel-size='fill'],
-  .e2e-history .cell-body-list {
-    min-block-size: auto;
-  }
+.page .e2e-history:not(.is-compared) {
+  display: flex;
+}
+.page .e2e-history.has-room {
+  flex: 1 1 0;
+  min-block-size: var(--panel-floor);
+}
+.page .e2e-history.has-room > .cell {
+  flex: 1 1 0;
+  min-block-size: 0;
+  max-block-size: calc(100dvh - var(--control-height) * 2);
+}
+.page .e2e-history.has-room > .cell > .cell-body {
+  flex: 1 1 0;
+  min-block-size: 0;
+  max-block-size: 100%;
+  overflow-y: auto;
+}
+.page .e2e-history:not(.has-room, .is-compared) {
+  flex: 1 0 auto;
+}
+#e2e-projects > .cell-body {
+  min-block-size: 0;
 }
 @container page (min-width: 52rem) {
-  @media (min-height: 46rem) {
-    .page .e2e-history:not(.is-compared) {
-      display: flex;
-    }
+  .page .e2e-history.is-compared .cell[data-panel-size='grow'] {
+    flex: 1 1 0;
+    min-block-size: 0;
+    max-block-size: calc(100dvh - var(--control-height) * 2);
+  }
+  .page .e2e-history.is-compared .cell[data-panel-size='grow'] > .cell-body {
+    flex: 1 1 0;
+    min-block-size: 0;
+    max-block-size: 100%;
+    overflow-y: auto;
+  }
+  @media (min-height: 50rem) {
     .e2e-history .e2e-strip:not(.is-timeless) {
       --plot: clamp(5rem, 100dvh - 50rem, 9rem);
     }
     .e2e-history.is-compared .e2e-strip:not(.is-timeless) {
       --plot: clamp(5rem, 100dvh - 44rem, 14rem);
-    }
-  }
-  @media (max-height: 45.99rem) {
-    .e2e-history:not(.is-compared) .e2e-strip:not(.is-timeless) {
-      --plot: clamp(5rem, 100dvh - 24rem, 16rem);
-    }
-    .e2e-history:not(.is-compared) > div > .cell {
-      flex: 1;
     }
   }
 }
@@ -84,7 +102,7 @@
   flex: 1 1 0;
   min-inline-size: 0;
   border-radius: var(--radius-bar);
-  color: var(--success);
+  color: var(--skipped);
   text-decoration: none;
   grid-template-rows: var(--flag) var(--plot) 1rem;
   justify-items: center;
@@ -92,14 +110,14 @@
 .e2e-strip-run:hover {
   background: var(--wash);
 }
+.e2e-strip-run.is-passed {
+  color: var(--chart-passed);
+}
 .e2e-strip-run.is-failed {
   color: var(--failure);
 }
 .e2e-strip-run.is-flaky {
-  color: var(--queued);
-}
-.e2e-strip-run:is(.is-skipped, .is-not_run) {
-  color: var(--skipped);
+  color: var(--warn-fill);
 }
 .e2e-strip-flag {
   color: var(--failure);
@@ -130,4 +148,18 @@
 }
 .e2e-past-list .ln-name {
   align-items: baseline;
+}
+@container page (min-width: 36.01rem) and (max-width: 48rem) {
+  .e2e-past-list .e2e-name {
+    padding-block: 0;
+  }
+  .e2e-past-list .ln-name {
+    white-space: nowrap;
+  }
+  .e2e-past-list :is(.e2e-name-own, .e2e-name-trail) {
+    display: inline;
+  }
+  .e2e-past-list .e2e-name-sub {
+    display: none;
+  }
 }

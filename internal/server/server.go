@@ -45,6 +45,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/obs"
 	"github.com/versatile-sh/mitoshi/internal/server/oidc"
 	"github.com/versatile-sh/mitoshi/internal/server/platformrt"
+	"github.com/versatile-sh/mitoshi/internal/server/query"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 	"github.com/versatile-sh/mitoshi/internal/server/retention"
 	"github.com/versatile-sh/mitoshi/internal/server/scim"
@@ -84,11 +85,15 @@ type Deps struct {
 	Platform      *platformrt.Runtime
 	Discover      *fleet.TeamDiscovery
 	HookClient    func(ctx context.Context) (*github.Client, error)
-	Rediscover    func()
+	Rediscover    func(ctx context.Context, pressed bool)
 	Listing       func() bool
+	FirstOwner    func() string
+	LeftOut       func() int
+	NotFollowed   func() int
 	UserClient    func(token string) *github.Client
 	Answers       *trail.Board
 	Outdated      func(repo string)
+	Heard         func(h github.Hook)
 	Follows       *follow.Service
 
 	PlatformMetrics func(w io.Writer)
@@ -132,6 +137,7 @@ type Options struct {
 	GitHubWrite     bool
 	GitHubApprove   bool
 	GitHubApp       bool
+	GitHubWeb       string
 	Scan            api.Scan
 }
 
@@ -231,7 +237,7 @@ func New(deps Deps, opt Options) *Server {
 	if s.tokenSvc = s.newTokens(); s.tokenSvc != nil {
 		tokenAuthority = s.tokenSvc
 	}
-	s.guard = guard.New(guard.Config{Tokens: tokenAuthority, Auth: opt.Auth, Sessions: s.authH, Authz: opt.Authz, Policy: opt.Policy, Audit: s.auditW, Repos: s.repos, RepoPatterns: opt.Repos, TrustedProxies: opt.TrustedProxies, SecureCookies: opt.SecureCookies, SCIMToken: opt.SCIMToken, IngestToken: opt.IngestToken, Metrics: s.metrics, Limiter: limiter, AuthLimit: authLimit, LogoutLimit: logoutLimit, DenyLimit: denyLimiter, Limits: opt.Limits, Now: deps.Now, Log: s.log})
+	s.guard = guard.New(guard.Config{Tokens: tokenAuthority, Auth: opt.Auth, Sessions: s.authH, Authz: opt.Authz, Policy: opt.Policy, Audit: s.auditW, Repos: s.repos, RepoPatterns: opt.Repos, TrustedProxies: opt.TrustedProxies, SecureCookies: opt.SecureCookies, SCIMToken: opt.SCIMToken, IngestToken: opt.IngestToken, Metrics: s.metrics, Limiter: limiter, AuthLimit: authLimit, LogoutLimit: logoutLimit, DenyLimit: denyLimiter, Limits: opt.Limits, Now: deps.Now, Log: s.log, Page: s.ui.Page(), OtherGitHub: opt.GitHubWeb != ""})
 	if s.tokenSvc != nil && opt.Auth != nil {
 		s.tokenH = tokenapi.New(tokenapi.Config{Guard: s.guard, Sessions: s.authH, Auth: opt.Auth, Tokens: s.tokenSvc, Log: s.log, Now: s.now})
 		opt.Auth.OnLoginEnded = s.revokeTokensOf
@@ -248,7 +254,7 @@ func New(deps Deps, opt Options) *Server {
 	if opt.OIDC != nil {
 		runs = opt.OIDC
 	}
-	s.intakeH = intake.New(intake.Config{G: s.guard, Hub: deps.Hub, Store: deps.Store, LocalStore: deps.LocalStore, Follow: deps.Follow, OIDC: runs, LocalRuns: opt.LocalRuns, WebhookSecret: opt.WebhookSecret, Auth: opt.Auth, TrustedProxies: opt.TrustedProxies, Repos: s.repos, Limiter: limiter, Metrics: s.metrics, Deliveries: deliveries, Health: s.health, Cache: s.cache, Log: s.log, Now: s.now})
+	s.intakeH = intake.New(intake.Config{G: s.guard, Hub: deps.Hub, Store: deps.Store, LocalStore: deps.LocalStore, Follow: deps.Follow, OIDC: runs, LocalRuns: opt.LocalRuns, WebhookSecret: opt.WebhookSecret, Auth: opt.Auth, TrustedProxies: opt.TrustedProxies, Repos: s.repos, Limiter: limiter, Metrics: s.metrics, Deliveries: deliveries, Health: s.health, Cache: s.cache, Heard: deps.Heard, Log: s.log, Now: s.now})
 	s.ghActionsH = ghactions.New(ghactions.Config{G: s.guard, Enabled: opt.GitHubWrite, Approve: opt.GitHubApprove, Team: opt.Auth != nil, App: opt.GitHubApp, Client: deps.HookClient, User: deps.UserClient, Login: opt.LocalUser, Hub: deps.Hub, Cache: s.cache, Metrics: s.metrics, Now: s.now})
 	s.api = s.newAPI()
 	s.mcpLimiter, s.mcpStore = limiter, mcpStore
@@ -287,7 +293,7 @@ func (s *Server) revokeTokensOf(login string) {
 		s.log.Warn("owner tokens not revoked", "err", err.Error())
 	}
 	for _, t := range ended {
-		s.auditW.Audit(ctx, "system", "token.revoke", t.ID, "name="+t.Name+" owner="+t.OwnerKind+":"+t.Owner+" reason=owner_deprovisioned")
+		s.auditW.Audit(ctx, "system", tokens.ActionRevoke, t.ID, tokens.EndedDetail(t))
 	}
 }
 
@@ -343,7 +349,7 @@ func (s *Server) readerOf(r *http.Request) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	return auth.ActorOf(sess.User()), true
+	return sess.Person(), true
 }
 
 func (s *Server) newSCIM() *scim.Handlers {
@@ -392,8 +398,8 @@ func allowedPatterns(opt Options) []string {
 // Handler returns the full HTTP handler with security headers, guards and metrics applied.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	s.routes(mux)
-	h := httpx.MethodProblems(httpx.CompressJSON(mux))
+	s.routes(query.Router(httpx.Timed(mux, routePatience)))
+	h := httpx.MethodProblems(httpx.CompressJSON(answers.Whole(mux)))
 	if s.gate != nil {
 		h = s.gate.Wrap(h)
 	}
@@ -428,6 +434,7 @@ func (s *Server) routes(mux httpx.Router) {
 	mux.HandleFunc("POST /api/integrations/webhooks/verify", s.integrationsH.Verify)
 	mux.HandleFunc("POST /api/mcp/report", s.mcpH.Report)
 	s.settingsH.MountPreferences(mux)
+	s.settingsH.MountDashboards(mux)
 	s.mcpH.Mount(mux)
 	s.aiH.MountAssistant(mux)
 	pages.HandleFunc("GET /api/github/budget", s.handleBudget)
@@ -495,6 +502,8 @@ func (a apiSettings) LiveDashboard() (config.Dashboard, bool) { return a.s.setti
 
 func (a apiSettings) PreferencesAvailable() bool { return a.s.settingsH.PreferencesAvailable() }
 
+func (a apiSettings) SharesDashboards() bool { return a.s.settingsH.SharesDashboards() }
+
 func (a apiSettings) Alerting() settings.Alerting { return a.s.settings.Alerting() }
 
 func (a apiSettings) Deliveries() []notify.Delivery { return a.s.settings.Deliveries() }
@@ -544,10 +553,14 @@ func (s *Server) newAPI() *api.Handlers {
 		Org:           s.opt.Org,
 		GitHubActions: s.ghActionsH.Enabled(),
 		GitHubReason:  s.ghActionsH.Reason(),
+		GitHubWeb:     s.opt.GitHubWeb,
 		Scan:          s.opt.Scan,
 		Prices:        s.settingsH.CostPrices,
 		Rediscover:    s.deps.Rediscover,
 		Listing:       s.deps.Listing,
+		FirstOwner:    s.deps.FirstOwner,
+		LeftOut:       s.deps.LeftOut,
+		NotFollowed:   s.deps.NotFollowed,
 		E2E:           s.deps.E2E,
 		Extensions:    s.opt.Extensions,
 	}

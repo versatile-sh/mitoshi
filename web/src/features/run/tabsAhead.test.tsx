@@ -1,11 +1,14 @@
+import type { ReactNode } from 'react'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
-import { createStore } from '../../app/store'
+import { createStore, type AppStore } from '../../app/store'
 import type { Footprint, JobView, RunView } from '../../model/types'
-import { drawn, placeholder, readAhead, serveSamples, stopSamples } from '../../testing/samples'
+import { drawn, freeOf, placeholder, readAhead, serveSamples, stopSamples } from '../../testing/samples'
+import { RunTests } from '../e2e/RunTests'
 import { RunArtifacts } from './Artifacts'
-import { RunStats } from './RunStats'
+import { useRunFacts } from './canvas/useRunFacts'
 import { runTabs } from './tabsAhead'
 import { job, view } from './testViews'
+import { RunWorkflow } from './WorkflowFile'
 
 vi.mock('../../app/urlState', async (original) => ({
   ...(await original<typeof import('../../app/urlState')>()),
@@ -17,7 +20,13 @@ const run = { repo: 'versatile-sh/vtc', id: 50322554217, attempt: 0 }
 const one = view([job({ id: 1 })])
 const known: RunView = {
   ...one,
-  run: { ...one.run, ...run, workflow: 'ci', created_at: '2026-12-20T00:00:00Z' },
+  run: {
+    ...one.run,
+    ...run,
+    workflow: 'ci',
+    workflow_path: '.github/workflows/ci.yml',
+    created_at: '2026-12-20T00:00:00Z',
+  },
 }
 
 const footprint: Footprint = {
@@ -39,31 +48,51 @@ const measured = (over: Partial<JobView>): RunView => ({
 
 const tabsOf = (of: RunView) => runTabs(run, of)(createStore().getState()).map((a) => a.tab)
 
-beforeAll(serveSamples)
+const samplesOf = (of: RunView) =>
+  runTabs(run, of)(createStore().getState()).filter((a) => a.id.startsWith('samples '))
+
+const Pipeline = () => (useRunFacts(known).ready ? 'drawn' : <span className="skeleton" />)
+
+const tabs: Record<string, ReactNode> = {
+  pipeline: <Pipeline />,
+  tests: <RunTests run={run} state={known.run} route={{ name: 'run', ...run, tab: 'tests' }} jobs={[]} />,
+  workflow: <RunWorkflow run={run} />,
+  artifacts: <RunArtifacts run={run} />,
+}
+
+let store: AppStore
+
+beforeAll(async () => {
+  serveSamples()
+  store = await readAhead(runTabs(run, known))
+}, 30_000)
 
 afterAll(stopSamples)
 
 describe('a tab of a run', () => {
-  it('opens with its answer: artifacts', async () => {
-    expect(drawn(<RunArtifacts run={run} />, '')).toMatch(placeholder)
-    const store = await readAhead(runTabs(run, known), ['artifacts'])
-    expect(drawn(<RunArtifacts run={run} />, '', store)).not.toMatch(placeholder)
+  for (const [tab, part] of Object.entries(tabs))
+    it(`opens with its answer: ${tab}`, () => {
+      expect(drawn(part, '')).toMatch(placeholder)
+      expect(drawn(part, '', store)).not.toMatch(placeholder)
+    })
+
+  it('is never asked for without a look at what the server has at hand', () => {
+    expect(freeOf(runTabs(run, measured({})), store)).toEqual([])
   })
 
-  it('opens with its answer: the curve of the earlier runs on the Summary', async () => {
-    const curve = 'Wall time of'
-    const drawnWith = (store = createStore()) => drawn(<RunStats view={known} />, '', store)
-    expect(drawnWith()).not.toContain(curve)
-    expect(drawnWith(await readAhead(runTabs(run, known), ['summary']))).toContain(curve)
-  })
-
-  it('costs GitHub nothing before somebody is about to open it', () => {
-    expect(tabsOf(measured({}))).toEqual(['summary', 'jobs', 'artifacts'])
+  it('waits for the click when it asks GitHub once for each job, or downloads', () => {
+    const costly = runTabs(run, known)(store.getState()).filter((a) => a.costly)
+    expect(costly.map((a) => a.id.split(' ')[0])).toEqual([
+      'runCache',
+      'e2eReport',
+      'runInterface',
+      'runAnnotations',
+    ])
   })
 
   it('has the samples of the job that Jobs opens with once that job has ended', () => {
-    expect(tabsOf(measured({}))).toContain('jobs')
-    expect(tabsOf(measured({ status: 'in_progress', conclusion: '' }))).not.toContain('jobs')
+    expect(samplesOf(measured({}))).toHaveLength(1)
+    expect(samplesOf(measured({ status: 'in_progress', conclusion: '' }))).toEqual([])
   })
 
   it('asks for no artifacts of a run that has none on GitHub', () => {

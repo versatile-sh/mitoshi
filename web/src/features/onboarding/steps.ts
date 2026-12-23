@@ -29,8 +29,8 @@ export type SetupFacts = {
 export type Step = { id: StepId; title: string; detail: string; done: boolean; manual: boolean }
 
 const problemText: Record<string, string> = {
-  bad_credentials: 'GitHub rejected the token',
-  rate_limited: 'GitHub rate limit used up',
+  bad_credentials: 'GitHub refused the token',
+  rate_limited: 'The requests of this hour are used up',
   unreachable: 'GitHub could not be reached',
 }
 
@@ -45,41 +45,42 @@ const githubStep = (f: SetupFacts): Step => {
     }
   const title = 'Connect GitHub'
   if (f.github.kind === 'skipped')
-    return { ...base, title, done: false, detail: 'Demo data: no GitHub connection yet' }
+    return { ...base, title, done: false, detail: 'Sample data, nobody is signed in' }
   if (f.github.kind === 'loading') return { ...base, title, done: false, detail: 'Checking the token' }
   if (f.github.kind === 'unknown')
-    return { ...base, title, done: false, detail: 'This server does not report its token' }
+    return { ...base, title, done: false, detail: 'This server does not say where its token is from' }
   const s = f.github.status
   if (s.connected) return { ...base, title, done: true, detail: `Token from ${sourceLabel(s.source)}` }
-  if (s.source === 'none') return { ...base, title, done: false, detail: 'No token found' }
+  if (s.source === 'none') return { ...base, title, done: false, detail: 'Not signed in yet' }
   return { ...base, title, done: false, detail: problemText[s.problem] ?? 'The token does not work' }
 }
 
 const followStep = (f: SetupFacts): Step => ({
   id: 'follow',
-  title: 'Follow repositories',
+  title: 'Choose repositories',
   manual: false,
   done: f.mode !== 'demo' && f.followed.length > 0,
   detail:
     f.mode === 'demo'
-      ? `Demo data: ${plural(f.followed.length, 'sample repository', 'sample repositories')}`
+      ? `Sample data: ${plural(f.followed.length, 'sample repository', 'sample repositories')}`
       : f.followed.length > 0
         ? `${plural(f.followed.length, 'repository', 'repositories')} followed`
-        : 'None followed yet',
+        : 'None yet',
 })
 
 const samplerDetail = (f: SetupFacts): string => {
-  if (f.mode === 'demo') return 'Demo data'
+  if (f.mode === 'demo') return 'Sample data'
   const s = f.sampled
-  if (s.kind === 'no-runs') return f.followed.length > 0 ? 'No run to check yet' : 'Follow a repository first'
-  if (s.kind === 'loading') return `Checking the latest run of ${s.repo}`
-  if (s.kind === 'sampled') return `Samples found on the latest run of ${s.repo}`
-  return `The latest run of ${s.repo} has no samples`
+  if (s.kind === 'no-runs')
+    return f.followed.length > 0 ? 'No run to look at yet' : 'Choose a repository first'
+  if (s.kind === 'loading') return `Looking at the latest run of ${s.repo}`
+  if (s.kind === 'sampled') return `The latest run of ${s.repo} was measured`
+  return `The latest run of ${s.repo} was not measured`
 }
 
 const samplerStep = (f: SetupFacts): Step => ({
   id: 'sampler',
-  title: 'Add the sampler to a workflow',
+  title: 'Measure CPU, memory and disk',
   manual: false,
   done: f.mode !== 'demo' && f.sampled.kind === 'sampled',
   detail: samplerDetail(f),
@@ -87,20 +88,20 @@ const samplerStep = (f: SetupFacts): Step => ({
 
 const localStep = (f: SetupFacts): Step => ({
   id: 'local',
-  title: 'Try a local run',
+  title: 'Run something here',
   manual: false,
   done: f.localRepos.length > 0,
   detail:
     f.localRepos.length > 0
-      ? `${plural(f.localRepos.length, 'local repository', 'local repositories')} recorded`
-      : 'No local run recorded',
+      ? `Runs of ${plural(f.localRepos.length, 'folder')} on this machine`
+      : 'No run of this machine yet',
 })
 
 const aiStep = (f: SetupFacts): Step => {
   const done = f.confirmed.includes('ai')
   return {
     id: 'ai',
-    title: 'Connect your AI',
+    title: 'Connect your coding agent',
     manual: true,
     done,
     detail: done ? 'Marked as done' : 'Mitoshi cannot see this one: tell it when you are done',

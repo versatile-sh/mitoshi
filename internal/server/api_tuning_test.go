@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -112,6 +113,16 @@ func TestTheMonthIsHeldAgainstTheBudgetThatWasSaved(t *testing.T) {
 	}
 	if one := ask[cost.MonthReport](t, s, "/api/cost/month?repo=o/r"); one.Budget.Micros != 2000000 || len(one.Repositories) != 0 {
 		t.Errorf("repository = %+v", one)
+	}
+	for _, part := range []string{"workflow=CI", "ref=default", "repo=o/r&workflow=ci"} {
+		if got := ask[cost.MonthReport](t, s, "/api/cost/month?"+part); got.SoFarMicros != all.SoFarMicros || got.Budget != nil || len(got.Repositories) != 0 {
+			t.Errorf("%s: a part of the runs has no budget: %+v", part, got)
+		}
+	}
+	for _, part := range []string{"workflow=release", "ref=pr"} {
+		if got := ask[cost.MonthReport](t, s, "/api/cost/month?"+part); got.SoFarMicros != 0 {
+			t.Errorf("%s: cost = %d, want that of none of the runs", part, got.SoFarMicros)
+		}
 	}
 	save(2, &cost.Budget{})
 	if none := ask[cost.MonthReport](t, s, "/api/cost/month"); none.Budget != nil {
@@ -254,6 +265,49 @@ func TestTuningSaysWhereTheTimeWentAndWhatToChange(t *testing.T) {
 	}
 }
 
+func TestTheUpdatesOfDependabotAreOneWorkflowThatNobodyIsAskedToChange(t *testing.T) {
+	t.Parallel()
+	o := newOrg(30, 2*time.Hour, evenly(240))
+	update := func(i int) string { return "npm_and_yarn in /web for vite - Update #" + strconv.Itoa(1810799401+i) }
+	for i := range 6 {
+		o.change(i, func(r *model.Run) {
+			r.Workflow, r.WorkflowPath, r.Event = update(i), "dynamic/dependabot/dependabot-updates", "dynamic"
+		})
+	}
+	s := o.server(t, Options{})
+	paid := map[string]int{}
+	for _, w := range ask[cost.Window](t, s, "/api/cost/window?since=7d").Tables.Workflows {
+		paid[w.Workflow] = w.Runs
+	}
+	if len(paid) != 2 || paid["ci"] != 24 || paid[model.Dependabot] != 6 {
+		t.Errorf("cost by workflow = %v", paid)
+	}
+	for _, asked := range []string{model.Dependabot, update(3)} {
+		if one := ask[cost.Window](t, s, "/api/cost/window?since=7d&workflow="+url.QueryEscape(asked)); one.Runs != 6 {
+			t.Errorf("%q = %d runs", asked, one.Runs)
+		}
+	}
+	took := map[string]int{}
+	for _, g := range ask[trend.Report](t, s, "/api/trends/fleet?since=7d").Workflows {
+		took[g.Workflow] = g.Now.Runs
+	}
+	if len(took) != 2 || took[model.Dependabot] != 6 {
+		t.Errorf("trends by workflow = %v", took)
+	}
+	got := ask[tuning.Report](t, s, "/api/tuning?since=7d")
+	if len(got.Workflows) != 1 || got.Workflows[0].Workflow != "ci" {
+		t.Errorf("workflows to change = %+v", got.Workflows)
+	}
+	if len(got.Map.Workflows) != 2 {
+		t.Errorf("the time of the updates is part of the whole: %+v", got.Map.Workflows)
+	}
+	for _, j := range ask[tuning.RunnerReport](t, s, "/api/tuning/runners?since=7d").Jobs {
+		if j.Workflow != "ci" {
+			t.Errorf("a runner to change for %q", j.Workflow)
+		}
+	}
+}
+
 func TestWhatIfAnswersAChangeAndRefusesOneItCannotMake(t *testing.T) {
 	t.Parallel()
 	o := newOrg(12, 2*time.Hour, evenly(240))
@@ -350,9 +404,22 @@ func TestStorageSaysWhyItCannotBeRead(t *testing.T) {
 	if len(all.Usage) != 1 || all.Usage[0].UsedPct != 90 || all.UsageReads.Unavailable != 1 || !strings.Contains(all.UsageReads.Reason, "HTTP 403") {
 		t.Errorf("usage = %+v, %+v", all.Usage, all.UsageReads)
 	}
+	if all.UsageReads.RetryAfterS != 0 {
+		t.Errorf("a missing permission is tried again in %d seconds", all.UsageReads.RetryAfterS)
+	}
 	one := ask[tuning.StorageReport](t, s, "/api/tuning/storage?repo=o/r&since=7d")
 	if one.Caches == nil || one.Caches.NeverUsed != 1 || one.Artifacts != nil || one.ArtifactsReason != "The GitHub request budget is spent until 12:30 UTC, so the artifacts were not read." {
 		t.Errorf("storage = %+v", one)
+	}
+	if one.Coverage.RunsConsidered == 0 || one.Coverage.RunsAnalysed != one.Coverage.RunsConsidered {
+		t.Errorf("what the caches save was read from %+v", one.Coverage)
+	}
+	if one.UsageReads.Read != 1 || one.CachesReason != "" || one.UsageReads.RetryAfterS != 1800 {
+		t.Errorf("the caches were read and the artifacts wait for the budget until 12:30, but it says %+v", one.UsageReads)
+	}
+	shut := ask[tuning.StorageReport](t, s, "/api/tuning/storage?repo=o/closed&since=7d")
+	if shut.Caches != nil || !strings.HasPrefix(shut.CachesReason, "The token may not read the caches (HTTP 403).") || shut.UsageReads.Unavailable != 1 {
+		t.Errorf("caches that may not be read = %+v", shut)
 	}
 	if rows := csvOf(t, s, "/api/tuning/storage?repo=o/r&format=csv"); len(rows) != 2 || rows[1][0] != "npm-linux-*" {
 		t.Errorf("rows = %v", rows)

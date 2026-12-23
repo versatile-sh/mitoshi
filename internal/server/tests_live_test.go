@@ -150,6 +150,10 @@ func TestTestProfileAndHistoryFromStoredResults(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	stored := model.Run{RunRef: model.RunRef{Provider: "github", Repo: "o/r", ID: 4, Attempt: 1}, Number: 812, Workflow: "ci", Branch: "main", SHA: "a1b2c3d", Status: model.StatusCompleted, CreatedAt: base}
+	if err := mem.PutRun(t.Context(), stored); err != nil {
+		t.Fatal(err)
+	}
 	rec := do(s.Handler(), http.MethodGet, "/api/tests/profile?repo=o/r", nil)
 	var p model.TestProfile
 	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &p) != nil || p.Runs != 4 || len(p.Slowest) != 1 || len(p.Regressions) != 1 {
@@ -159,6 +163,9 @@ func TestTestProfileAndHistoryFromStoredResults(t *testing.T) {
 	var h []model.TestHistoryPoint
 	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &h) != nil || len(h) != 4 || h[3].DurationS != 3 {
 		t.Fatalf("%d %s", rec.Code, rec.Body.String())
+	}
+	if named := (model.RunName{RunNumber: 812, Workflow: "ci", Branch: "main", SHA: "a1b2c3d"}); h[3].RunName != named || h[2].RunName != (model.RunName{}) {
+		t.Fatalf("names of the runs: %+v then %+v", h[2].RunName, h[3].RunName)
 	}
 	if rec := do(s.Handler(), http.MethodGet, "/api/tests/history?repo=o/r", nil); rec.Code != 400 {
 		t.Fatalf("missing pkg: %d", rec.Code)

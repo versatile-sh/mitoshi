@@ -1,6 +1,8 @@
-import { memo, Suspense, useLayoutEffect } from 'react'
+import { memo, Suspense, useContext, useLayoutEffect } from 'react'
 import { Boundary } from '../ui/Boundary'
 import { CrashState } from '../ui/CrashState'
+import { GitHubPictures } from '../ui/GitHubPictures'
+import { OrgScope } from '../ui/OrgScope'
 import { TooltipLayer } from '../ui/TooltipLayer'
 import type { AppConfig } from '../model/types'
 import { loginRequired } from '../features/login/read'
@@ -11,6 +13,7 @@ import { Shell } from '../shell/Shell'
 import { ConfigProvider } from './config'
 import { ExtensionPartsProvider } from '../features/extensions/parts'
 import { usePageAddress } from './navigate'
+import { orgKey } from './pageFilters'
 import {
   AlertingPage,
   CostPage,
@@ -39,7 +42,6 @@ import {
 } from './pages'
 import {
   pageKey,
-  routeOf,
   ShownPlaceProvider,
   useAddressShown,
   usePlace,
@@ -49,6 +51,7 @@ import {
 } from './route'
 import { RouteFallback } from './RouteFallback'
 import { pageShown } from './scroll'
+import { useNarrowed } from './variables'
 
 /** The page a route opens; only an entity page carries a key, so a switch of repository keeps the scope mounted. */
 export const RoutePage = ({ route, mode }: { route: Route; mode: AppConfig['mode'] }) => {
@@ -64,13 +67,13 @@ export const RoutePage = ({ route, mode }: { route: Route; mode: AppConfig['mode
     case 'prs':
       return route.repo ? <RepoScope repo={route.repo} tab="prs" /> : <FleetPrsPage />
     case 'flaky':
-      return <FlakyPage {...(route.repo ? { repo: route.repo } : {})} />
+      return <FlakyPage route={route} />
     case 'profile':
-      return <ProfilePage {...(route.repo ? { repo: route.repo } : {})} />
+      return <ProfilePage route={route} />
     case 'e2e':
       return <E2EPage route={route} />
     case 'interface':
-      return <InterfacePage {...(route.repo ? { repo: route.repo } : {})} />
+      return <InterfacePage route={route} />
     case 'queue':
       return <FleetQueuePage route={route} />
     case 'failures':
@@ -90,7 +93,7 @@ export const RoutePage = ({ route, mode }: { route: Route; mode: AppConfig['mode
     case 'local':
       return <LocalPage />
     case 'cost':
-      return <CostPage by={route.by ?? 'repositories'} />
+      return <CostPage route={route} />
     case 'trends':
       return <FleetTrendsPage route={route} />
     case 'delivery':
@@ -128,14 +131,15 @@ const ShownSignal = () => {
 /** The page of the address on screen. It alone follows the address, so the frame around it stays as it is. */
 const ShownPage = ({ mode }: { mode: AppConfig['mode'] }) => {
   const at = usePageAddress()
-  const route = routeOf(at)
+  const route = useNarrowed(at)
+  const org = useContext(OrgScope)
   return (
     <ShownPlaceProvider value={at}>
       <ShownSignal />
       <PageControls>
-        <Boundary fallback={crash} resetKey={at}>
+        <Boundary fallback={crash} resetKey={route}>
           <Suspense fallback={<RouteFallback route={route} />}>
-            <Page route={route} mode={mode} />
+            <Page key={orgKey(route, org)} route={route} mode={mode} />
           </Suspense>
         </Boundary>
       </PageControls>
@@ -176,12 +180,14 @@ export const App = ({ config }: { config: AppConfig }) => {
   if (front !== null || loginRequired(config)) return <FrontPage config={config} />
   return (
     <ConfigProvider value={config}>
-      <ExtensionPartsProvider>
-        <Shell>
-          <ShownPage mode={config.mode} />
-        </Shell>
-      </ExtensionPartsProvider>
-      <TooltipLayer />
+      <GitHubPictures value={!config.github_web}>
+        <ExtensionPartsProvider>
+          <Shell>
+            <ShownPage mode={config.mode} />
+          </Shell>
+        </ExtensionPartsProvider>
+        <TooltipLayer />
+      </GitHubPictures>
     </ConfigProvider>
   )
 }

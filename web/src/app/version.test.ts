@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
-import { openBrowser } from './address.fixture'
-import { loadVersion, lookForVersion, scriptOf, versionStore, whenPaused } from './version'
+import { openBrowser, openTab } from './address.fixture'
+import {
+  canLoadAgain,
+  loadAgain,
+  loadVersion,
+  lookForVersion,
+  scriptOf,
+  versionStore,
+  whenPaused,
+} from './version'
 
 const page = (script: string): string =>
   `<!doctype html><script src="/theme.js"></script><script type="module" crossorigin src="/assets/${script}"></script>`
@@ -21,12 +29,7 @@ describe('a tab that looks for a newer version', () => {
   let browser: ReturnType<typeof openBrowser>
 
   beforeEach(() => {
-    const kept = new Map<string, string>()
-    vi.stubGlobal('sessionStorage', {
-      getItem: (key: string) => kept.get(key) ?? null,
-      setItem: (key: string, value: string) => void kept.set(key, value),
-      removeItem: (key: string) => void kept.delete(key),
-    })
+    openTab()
     vi.stubGlobal('document', {
       querySelector: () => ({ getAttribute: () => onScreen }),
       querySelectorAll: () => [],
@@ -65,6 +68,38 @@ describe('a tab that looks for a newer version', () => {
     loadVersion('/assets/index-B.js', '/logs')
     expect(browser.assign.mock.calls).toEqual([['/logs?range=7d']])
     expect(browser.reload).not.toHaveBeenCalled()
+  })
+})
+
+describe('a page that misses a piece of its version', () => {
+  const answer = vi.fn(() => Promise.resolve(new Response('')))
+  let browser: ReturnType<typeof openBrowser>
+
+  beforeEach(() => {
+    openTab()
+    vi.stubGlobal('document', {
+      querySelector: () => ({ getAttribute: () => '/assets/index-A.js' }),
+      querySelectorAll: () => [],
+    })
+    vi.stubGlobal('fetch', answer)
+    vi.stubGlobal('navigator', { onLine: true })
+    browser = openBrowser('/runs')
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('loads anew once its file can be had', async () => {
+    await expect(canLoadAgain('/assets/Help-1.js')).resolves.toBe(true)
+    answer.mockResolvedValueOnce(new Response('', { status: 404 }))
+    await expect(canLoadAgain('/assets/Help-1.js')).resolves.toBe(false)
+    answer.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await expect(canLoadAgain('/assets/Help-1.js')).resolves.toBe(false)
+  })
+
+  it('does not load again and again: once a minute at most', async () => {
+    loadAgain()
+    expect(browser.reload).toHaveBeenCalledTimes(1)
+    await expect(canLoadAgain('/assets/Help-1.js')).resolves.toBe(false)
+    await expect(canLoadAgain(null)).resolves.toBe(false)
   })
 })
 

@@ -1,7 +1,17 @@
 import { str } from '../../model/read'
 import { isPlainRecord } from '../../lib/record'
 import { readProviders } from '../login/read'
-import type { Access, BindingKind, BindingRow, DecisionRow, GrantRow, Resolution, UserRow } from './types'
+import type {
+  Access,
+  BindingKind,
+  BindingRow,
+  DecisionRow,
+  GrantRow,
+  LinkRow,
+  Links,
+  Resolution,
+  UserRow,
+} from './types'
 
 const strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
@@ -84,6 +94,20 @@ export const readAccess = (body: unknown): Access | null => {
     appReads: body['app_reads'] === true,
   }
 }
+
+const readLink = (v: unknown): LinkRow | null => {
+  if (!isPlainRecord(v)) return null
+  const login = str(v['login'])
+  const sub = str(v['sub'])
+  if (!login || !sub) return null
+  return { login, provider: str(v['provider']), issuer: str(v['issuer']), sub, since: str(v['since']) }
+}
+
+/** Narrows `GET /api/admin/access/links`; null when the body holds no list of links. */
+export const readLinks = (body: unknown): Links | null =>
+  isPlainRecord(body) && Array.isArray(body['links'])
+    ? { rows: list(body['links'], readLink), more: body['more'] === true }
+    : null
 
 const readDecision = (v: unknown): DecisionRow | null =>
   isPlainRecord(v) && str(v['action'])

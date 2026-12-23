@@ -34,7 +34,7 @@ const SlowerRow = ({ repo, slower }: { repo: string; slower: Slower }) => (
       >
         {slower.workflow}
       </ClipLink>
-      <span className="hm-where">Median {duration(slower.medianS)}</span>
+      <span className="hm-where">Usually {duration(slower.medianS)}</span>
     </span>
     <span className="hm-state">
       <span className="scope-slower">{signedPct(slower.pct)} slower</span>
@@ -50,6 +50,7 @@ const Attention = ({ runs, repo, most }: { runs: RunSummary[]; repo: string; mos
       <NothingInRange
         title="Nothing needs attention"
         why="No run failed and no workflow got slower in this time range."
+        beside
       />
     )
   return (
@@ -121,7 +122,7 @@ export const OverviewTab = ({ repo }: { repo: string }) => {
               why="Runs appear here as soon as a workflow starts inside the selected time range."
             />
           ) : (
-            <RunLines runs={recent} label="Recent runs" branch />
+            <RunLines runs={recent} label="Recent runs" />
           )}
         </Cell>
         <Cell

@@ -28,13 +28,14 @@ type MatrixInfo struct {
 	Total int    `json:"total"`
 }
 
-// GraphNode is one job, or one matrix expansion of a job, in the pipeline graph.
+// GraphNode is one job, or one matrix expansion of a job, in the pipeline graph; a kept one ran in an earlier attempt and has no figures here.
 type GraphNode struct {
 	ID         string      `json:"id"`
 	Label      string      `json:"label"`
 	JobIDs     []int64     `json:"job_ids"`
 	Status     Status      `json:"status"`
 	Conclusion Conclusion  `json:"conclusion,omitempty"`
+	Kept       bool        `json:"kept,omitempty"`
 	Pct        *float64    `json:"pct"`
 	DurationS  float64     `json:"duration_s"`
 	QueueS     float64     `json:"queue_s"`
@@ -149,7 +150,7 @@ func findingsByJob(a Analysis) map[int64]jobFindings {
 
 func nodeOf(jv JobView, fs map[int64]jobFindings) GraphNode {
 	n := GraphNode{
-		Label: jv.Name, JobIDs: []int64{jv.ID}, Status: jv.Status, Conclusion: jv.Conclusion,
+		Label: jv.Name, JobIDs: []int64{jv.ID}, Status: jv.Status, Conclusion: jv.Conclusion, Kept: jv.Kept,
 		DurationS: jv.DurationS, QueueS: jv.QueueS,
 	}
 	switch {

@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
 import { roomFor, useFirstRows } from '../../lib/firstRows'
-import { duration, plural } from '../../lib/format'
+import { count, duration, plural } from '../../lib/format'
 import { nameOf } from '../../lib/repo'
 import { Button, capped, Cell, MultiSelect, Skeleton, Switch, Toolbar, type PanelAction } from '../../ui'
 import { PickList } from '../fleet/PickList'
 import { ReadMore } from '../fleet/ReadMore'
-import { docsAction, GuidedEmpty, NothingInRange } from '../onboarding/empty'
+import { useWhichRepos } from '../fleet/whichRepos'
+import { docsAction, GuidedEmpty, NothingInRange, useUnfilterAction } from '../onboarding/empty'
 import { bands, noFilter, type InsightFilter } from './fleet'
 import { InsightItem } from './InsightItem'
 import { insightItem } from './pickItem'
@@ -29,15 +30,14 @@ const Rows = ({ insights, one }: { insights: readonly Insight[]; one: boolean })
 
 const bandLabels = { high: 'High', medium: 'Medium', low: 'Low' }
 
-const verb = { done: 'analysed', doing: 'Analysing', ask: 'Analyse' }
+const verb = { done: 'read', doing: 'Reading', ask: 'Read' }
 
-const Lead = ({ top }: { top: Insight | undefined }) =>
-  top ? (
-    <p className="fleet-lead">
-      Start with <b>{nameOf(top.repo)}</b>: {(detectorNames[top.detector] ?? top.detector).toLowerCase()},
-      about <b>{duration(top.impactS)}</b> {top.perWeekS === null ? 'in the range' : 'a week'}.
-    </p>
-  ) : null
+const Lead = ({ top }: { top: Insight }) => (
+  <p className="fleet-lead">
+    Start with <b>{nameOf(top.repo)}</b>: {(detectorNames[top.detector] ?? top.detector).toLowerCase()}, about{' '}
+    <b>{duration(top.impactS)}</b> {top.perWeekS === null ? 'in the range' : 'a week'}.
+  </p>
+)
 
 /** `one` is for the page of one repository; there `picked` names the insight that is open beside the list, and is null where rows open in place. */
 export type RankingProps = {
@@ -53,24 +53,27 @@ export type RankingProps = {
   onFilter: (next: Partial<InsightFilter>) => void
 }
 
-const namesOf = (insights: readonly Insight[]): Record<string, string> =>
+/** The detectors to choose from by their names: those of the insights and those that are chosen already. */
+const namesOf = (insights: readonly Insight[], chosen: readonly string[]): Record<string, string> =>
   Object.fromEntries(
-    [...new Set(insights.map((i) => i.detector))]
+    [...new Set([...insights.map((i) => i.detector), ...chosen])]
       .map((d) => [d, detectorNames[d] ?? d] as const)
       .toSorted(([, a], [, b]) => a.localeCompare(b)),
   )
 
 const finishedIn = (c: FindingsCoverage): number => c.runs_considered + c.runs_unread
 
-type NothingProps = Pick<RankingProps, 'filter' | 'coverage' | 'one' | 'onFilter'> & { total: number }
+type NothingProps = Pick<RankingProps, 'filter' | 'coverage' | 'onFilter'> & { total: number }
 
-const Nothing = ({ filter, total, coverage, one = false, onFilter }: NothingProps) => {
+const Nothing = ({ filter, total, coverage, onFilter }: NothingProps) => {
+  const where = useWhichRepos()
+  const unfilter = useUnfilterAction()
   const clear = (): void => onFilter(noFilter)
   if (total > 0 && filter.fresh && coverage.compared === 0)
     return (
       <GuidedEmpty
         title="Nothing to compare with yet"
-        why={`No run older than a week was analysed in ${one ? 'this repository' : 'these repositories'}, so no insight can be called new.`}
+        why={`No run older than a week was read in ${where}, so nothing can be called new.`}
         action={{ kind: 'button', label: 'Show every insight', onClick: clear }}
       />
     )
@@ -78,30 +81,32 @@ const Nothing = ({ filter, total, coverage, one = false, onFilter }: NothingProp
     return (
       <GuidedEmpty
         title="No insight matches the filters"
-        why={`${plural(total, 'insight')} in the range, none with this severity, detector and age.`}
+        why={`${plural(total, 'insight')} in the range, and none of them fits these filters.`}
         action={{ kind: 'button', label: 'Clear the filters', onClick: clear }}
       />
     )
   if (finishedIn(coverage) === 0)
     return (
       <NothingInRange
-        title="No insights"
-        why={`No run of ${one ? 'this repository' : 'these repositories'} finished in the time range.`}
+        title="No finished run in this range"
+        why={`Insights are found in the runs of ${where} that finished.`}
       />
     )
+  const guide = docsAction('DIAGNOSIS.md', 'Read what Mitoshi looks for')
   if (coverage.runs_analysed > 0)
     return (
       <GuidedEmpty
-        title="No findings in the analysed runs"
-        why="The detectors looked at them and had nothing to say."
-        action={docsAction('DIAGNOSIS.md', 'Read what the detectors check')}
+        title="Nothing to improve was found"
+        why={`Mitoshi read ${coverage.runs_analysed === finishedIn(coverage) ? 'every finished run' : plural(coverage.runs_analysed, 'finished run')} of ${where} and found nothing.`}
+        action={unfilter ?? guide}
+        also={unfilter ? guide : null}
       />
     )
   return (
     <GuidedEmpty
-      title="No run was analysed yet"
-      why="Mitoshi lists every run and analyses one when somebody opens it, or when you ask for more here. It costs a few GitHub requests per run, so it never starts on its own."
-      action={docsAction('DIAGNOSIS.md', 'Read what the detectors check')}
+      title="No run was read yet"
+      why="Mitoshi lists every run and reads one when somebody opens it, or when you ask for more here. It costs a few GitHub requests per run, so it never starts on its own."
+      action={guide}
     />
   )
 }
@@ -118,7 +123,7 @@ export const Ranking = (props: RankingProps) => {
   )
   const inPlace = picked === null
   const items = useMemo(() => (inPlace ? [] : rows.map(insightItem)), [inPlace, rows])
-  const names = useMemo(() => namesOf(insights), [insights])
+  const names = useMemo(() => namesOf(insights, filter.detectors), [insights, filter.detectors])
   const detectors = Object.keys(names)
   const byDetector =
     one && detectors.length < 2 && filter.detectors.length === 0 ? null : (
@@ -132,7 +137,7 @@ export const Ranking = (props: RankingProps) => {
     )
   const all = shown.length === insights.length
   const total = finishedIn(coverage)
-  const reads = total > 0 && (!one || coverage.runs_analysed < total)
+  const top = one ? undefined : shown.find((i) => i.impactS > 0)
   const beside = !inPlace && shown.length > 0
   return (
     <Cell
@@ -140,14 +145,14 @@ export const Ranking = (props: RankingProps) => {
       size={room ? 'fill' : 'grow'}
       title="By impact"
       more={props.more}
-      info="Ranked by the time they cost per week, or by the time seen in the range when less than a day was observed; critical ones come first. Savings of different insights can overlap, so they are not added up. New ones were not in the runs analysed for the week before."
+      info="What costs the most time each week stands first, after the critical ones. When less than a day was seen, the time in the range counts. Two insights can name the same minutes, so they are not added up. New ones were not seen in the week before."
       meta={
-        loading
+        loading || insights.length === 0
           ? undefined
           : !all
-            ? `${shown.length} of ${insights.length}`
+            ? `${count(shown.length)} of ${count(insights.length)}`
             : one
-              ? String(insights.length)
+              ? count(insights.length)
               : plural(insights.length, 'insight')
       }
       metaReserve={one ? '00' : '000 insights'}
@@ -173,9 +178,9 @@ export const Ranking = (props: RankingProps) => {
         <Skeleton lines={8} />
       ) : (
         <>
-          {reads ? (
+          {total > 0 && (top !== undefined || coverage.runs_analysed < total) ? (
             <div className={beside ? 'pick-top' : 'fleet-top'}>
-              {one ? null : <Lead top={shown.find((i) => i.impactS > 0)} />}
+              {top === undefined ? null : <Lead top={top} />}
               <ReadMore
                 read={coverage.runs_analysed}
                 total={total}
@@ -186,13 +191,7 @@ export const Ranking = (props: RankingProps) => {
             </div>
           ) : null}
           {shown.length === 0 ? (
-            <Nothing
-              filter={filter}
-              total={insights.length}
-              coverage={coverage}
-              one={one}
-              onFilter={onFilter}
-            />
+            <Nothing filter={filter} total={insights.length} coverage={coverage} onFilter={onFilter} />
           ) : inPlace ? (
             <Rows insights={rows} one={one} />
           ) : (
@@ -203,7 +202,7 @@ export const Ranking = (props: RankingProps) => {
               <Button
                 onClick={() => setMore({ view, pages: pages + 1 })}
               >{`Show ${Math.min(PAGE, hidden)} more`}</Button>
-              <span className="muted">{`${rows.length} of ${shown.length} shown`}</span>
+              <span className="muted">{`${count(rows.length)} of ${count(shown.length)} shown`}</span>
             </p>
           ) : null}
         </>

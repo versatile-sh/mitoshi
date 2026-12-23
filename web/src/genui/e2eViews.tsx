@@ -16,7 +16,8 @@ import '../features/e2e/e2e.css'
 import { OutcomeIcon, outcomeIcon, TermText, TestMarks, Took } from '../features/e2e/parts'
 import { readCarried, readPast, readRunRow, readTestRow } from '../features/e2e/read'
 import { RunRows } from '../features/e2e/StatRows'
-import { PastResults, PastStrip } from '../features/e2e/TestHistory'
+import { pastRun, PastStrip, type StripResult } from '../features/e2e/PastStrip'
+import { PastResults } from '../features/e2e/TestHistory'
 import { TestRows } from '../features/e2e/TestRows'
 import type { E2ETest, Framework } from '../features/e2e/types'
 import { E2ELiveView } from './E2ELiveView'
@@ -46,13 +47,13 @@ export const Showing = ({ shown, of, noun }: { shown: number; of: number; noun: 
 
 export const E2ERunsView = ({ data }: { data: E2ERunsResult }) =>
   data.runs.length === 0 ? (
-    <Empty title="No run with browser tests" />
+    <Empty title="No run with test results" />
   ) : (
     <div className="genui-stack genui-e2e">
       <dl className="genui-facts">
         <Fact label="Clean runs" value={share(data.pass_rate)} />
         <Fact label="Flaky runs" value={share(data.flaky_rate)} />
-        <Fact label="Median duration" value={ms(data.p50_ms)} />
+        <Fact label="Usual duration" value={ms(data.p50_ms)} />
       </dl>
       <RunRows
         fleet
@@ -76,7 +77,9 @@ const ToolTests = ({ data, tool }: OneTool) => {
   return (
     <>
       <p className="genui-compare-head">
-        <RouteLink to={link()}>{stackName(tool.framework)} tests of this run</RouteLink>
+        <RouteLink className="goes" to={link()}>
+          {stackName(tool.framework)} tests of this run
+        </RouteLink>
         <span className="mono muted">{ms(tool.duration_ms)}</span>
       </p>
       <dl className="genui-facts">
@@ -107,7 +110,7 @@ const ToolTests = ({ data, tool }: OneTool) => {
 
 export const E2ERunView = ({ data }: { data: E2ERunResult }) =>
   data.runs.length === 0 && !data.live ? (
-    <Empty title={data.in_progress ? 'No browser test result so far' : 'No browser tests in this run'} />
+    <Empty title={data.in_progress ? 'No test result so far' : 'No test results in this run'} />
   ) : (
     <div className="genui-stack genui-e2e">
       {data.live ? <E2ELiveView data={data} live={data.live} /> : null}
@@ -191,7 +194,8 @@ export const E2EHistoryView = ({ data }: { data: E2EHistoryResult }) => {
   const now = useNow(RELATIVE_TICK_MS)
   const t = data.test
   const first = data.first_failing ? readPast(data.first_failing) : null
-  const past = { repo: data.repo, test: t.id, results: data.results.map(readPast), first }
+  const results = data.results.map(readPast)
+  const toRun = (r: StripResult): string => pastRun(data.repo, r, t.id)
   return (
     <div className="genui-stack genui-e2e">
       <div className="genui-finding-head">
@@ -204,12 +208,17 @@ export const E2EHistoryView = ({ data }: { data: E2EHistoryResult }) => {
         />
         <Fact label="Failed" value={failedOf(t)} />
         <Fact label="Passed on retry" value={count(t.flaky)} />
-        <Fact label="Median duration" value={ms(t.p50_ms)} />
+        <Fact label="Usual duration" value={ms(t.p50_ms)} />
       </dl>
-      {past.results.length > 0 ? (
+      {results.length > 0 ? (
         <>
-          <PastStrip {...past} median={t.p50_ms} />
-          <PastResults {...past} how="The report of this run did not carry its retries." />
+          <PastStrip results={results} to={toRun} median={t.p50_ms} first={first} />
+          <PastResults
+            results={results}
+            to={toRun}
+            first={first}
+            how="The report of this run did not carry its retries."
+          />
         </>
       ) : (
         <Empty title="No stored result" />
@@ -220,7 +229,7 @@ export const E2EHistoryView = ({ data }: { data: E2EHistoryResult }) => {
             <tr>
               <Th>Project</Th>
               <Th num>Failed</Th>
-              <Th num>Median</Th>
+              <Th num>Usual time</Th>
             </tr>
           </thead>
           <tbody>

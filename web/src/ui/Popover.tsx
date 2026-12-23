@@ -13,6 +13,7 @@ export type PopoverProps = {
   title?: string
   tip?: string
   tipPlacement?: TooltipPlacement
+  tipWhenCut?: boolean
   placement?: PopoverPlacement
   caret?: boolean
   children: (close: () => void) => ReactNode
@@ -29,11 +30,12 @@ export const PopoverStatic = ({
   title,
   tip,
   tipPlacement = 'right',
+  tipWhenCut = false,
   caret = true,
   gate,
 }: PopoverStaticProps) => (
   <div className="popover" data-slot="popover-host" {...gate.root}>
-    <Tooltip title={tip ?? ''} placement={tipPlacement} disabled={!tip}>
+    <Tooltip title={tip ?? ''} placement={tipPlacement} disabled={!tip} whenCut={tipWhenCut}>
       {(bind) => (
         <button
           {...bind}

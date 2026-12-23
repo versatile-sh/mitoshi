@@ -1,0 +1,7 @@
+{
+ "branch": "feat/shard-budget",
+ "commits": [
+  {"sha":"3c3203ab723603c8d5ee13f90d22040aace1669c","subject":"Stop a shard when its budget is spent","head":true,"runs":[{"provider":"github","repo":"versatile-sh/vtc","id":50317956231,"attempt":1,"number":1100,"workflow":"ci","branch":"feat/shard-budget","sha":"3c3203ab723603c8d5ee13f90d22040aace1669c","event":"pull_request","ref_class":"pr","title":"Stop a shard when its budget is spent","actor":"dev","url":"https://github.com/versatile-sh/vtc/actions/runs/50317956231","status":"completed","conclusion":"success","created_at":"2026-12-15T11:58:14Z","duration_s":1280,"queue_s":6,"max_queue_s":16,"jobs_done":28,"jobs_total":28,"findings":9,"top_severity":"high","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":2.748},{"provider":"github","repo":"versatile-sh/vtc","id":50317956180,"attempt":1,"number":1277,"workflow":"lint","branch":"feat/shard-budget","sha":"3c3203ab723603c8d5ee13f90d22040aace1669c","event":"pull_request","ref_class":"pr","title":"Stop a shard when its budget is spent","actor":"dev","url":"https://github.com/versatile-sh/vtc/actions/runs/50317956180","status":"completed","conclusion":"success","created_at":"2026-12-15T11:58:11Z","duration_s":111,"queue_s":6,"max_queue_s":5,"jobs_done":3,"jobs_total":3,"findings":3,"top_severity":"low","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":0.024}]}
+ ],
+ "more": false
+}

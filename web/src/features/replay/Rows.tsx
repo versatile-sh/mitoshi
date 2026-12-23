@@ -39,6 +39,10 @@ export const scrollFor = (at: number, top: number, box: Box, count: number): num
   return Math.max(0, (far ? at - Math.floor(box.rows / 2) : near) * box.row)
 }
 
+/** The height of a list of rows. One that scrolls ends with the part of a row that it shows too much, so the first row in sight is whole at the end too. */
+export const heightOf = (count: number, row: number, seen: number): number =>
+  count * row + (count * row > seen ? seen % row : 0)
+
 export type RowsProps<T> = {
   label: string
   items: readonly T[]
@@ -65,7 +69,7 @@ export const Rows = <T,>({
 }: RowsProps<T>) => {
   const id = useId()
   const el = useRef<HTMLDivElement | null>(null)
-  const [box, setBox] = useState<Box>({ rows: 0, row: code ? CODE_ROW_PX : FALLBACK_ROW_PX })
+  const [box, setBox] = useState({ rows: 0, row: code ? CODE_ROW_PX : FALLBACK_ROW_PX, tall: 0 })
   const [first, setFirst] = useState(0)
   const count = items.length
 
@@ -77,8 +81,8 @@ export const Rows = <T,>({
         const row = code
           ? CODE_ROW_PX
           : pixels(getComputedStyle(node).getPropertyValue('--row-height').trim())
-        const rows = Math.ceil(node.clientHeight / row)
-        setBox((b) => (b.rows === rows && b.row === row ? b : { rows, row }))
+        const tall = node.clientHeight
+        setBox((b) => (b.tall === tall && b.row === row ? b : { rows: Math.ceil(tall / row), row, tall }))
       }
       const watch = new ResizeObserver(read)
       watch.observe(node)
@@ -143,7 +147,7 @@ export const Rows = <T,>({
     >
       <div
         className="replay-rows-all"
-        style={{ blockSize: count * box.row, paddingBlockStart: from * box.row }}
+        style={{ blockSize: heightOf(count, box.row, box.tall), paddingBlockStart: from * box.row }}
       >
         {drawn.map((item, k) => {
           const i = from + k

@@ -3,8 +3,8 @@ package fleet
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -19,6 +19,7 @@ const DefaultAPIBudget = 3000
 
 const (
 	discoverEvery      = time.Minute
+	discoverAgain      = 2 * time.Second
 	activeShareDivisor = 10
 )
 
@@ -43,17 +44,19 @@ type LocalDiscovery struct {
 	Remove func(string) bool
 	Admit  func(string)
 	Revoke func(string)
-	Log    *slog.Logger
-	Max    int
+	Told   func(discover.Result, error)
 
 	OnDemand bool
 
 	mu     sync.Mutex
 	have   map[string]string
-	capped bool
+	owner  string
+	over   int
+	next   chan struct{}
 	wake   chan struct{}
 	once   sync.Once
 	listed atomic.Bool
+	missed atomic.Bool
 }
 
 func (d *LocalDiscovery) wakeCh() chan struct{} {
@@ -61,14 +64,61 @@ func (d *LocalDiscovery) wakeCh() chan struct{} {
 	return d.wake
 }
 
-// Listing reports whether the first discovery pass has not ended yet.
-func (d *LocalDiscovery) Listing() bool { return !d.listed.Load() }
+// Listing reports whether the first discovery pass has not ended yet. A list that could not be read then, as without a network, is read
+// again for the next page that asks.
+func (d *LocalDiscovery) Listing() bool {
+	if d.missed.CompareAndSwap(true, false) {
+		d.listed.Store(false)
+		d.Kick()
+	}
+	return !d.listed.Load()
+}
+
+// Owner is who owns the repository that was pushed to last when the list was first read. It stays the same as long as something of that
+// owner is listed, so that a page never changes under the person who reads it.
+func (d *LocalDiscovery) Owner() string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.owner
+}
 
 // Kick asks Run for a discovery pass now, so a changed organization scope narrows the followed list without waiting for the next tick.
 func (d *LocalDiscovery) Kick() {
 	select {
 	case d.wakeCh() <- struct{}{}:
 	default:
+	}
+}
+
+// Over is how many repositories the token can read beyond the limit; they are not followed, because their last push is older.
+func (d *LocalDiscovery) Over() int {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.over
+}
+
+func (d *LocalDiscovery) nextPass(begins bool) chan struct{} {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.next == nil {
+		d.next = make(chan struct{})
+	}
+	ended := d.next
+	if begins {
+		d.next = nil
+	}
+	return ended
+}
+
+// Again asks GitHub for the list now, however new the last one is, and returns when it was read or ctx ends: what a person who presses
+// refresh wants.
+func (d *LocalDiscovery) Again(ctx context.Context) {
+	d.Finder.Expire(d.Key)
+	ended := d.nextPass(false)
+	d.Kick()
+	select {
+	case <-ended:
+	case <-ctx.Done():
 	}
 }
 
@@ -95,11 +145,18 @@ func notePushes(push func(string, time.Time), res discover.Result) {
 	}
 }
 
-func (d *LocalDiscovery) pass(ctx context.Context) {
+func lists(repos []string, owner string) bool {
+	return slices.ContainsFunc(repos, func(repo string) bool {
+		of, _, _ := strings.Cut(repo, "/")
+		return strings.EqualFold(of, owner)
+	})
+}
+
+func (d *LocalDiscovery) pass(ctx context.Context) error {
 	pins := d.Pins()
 	res, err := d.Finder.Find(ctx, d.Key, pins, d.List)
-	if err != nil {
-		d.Log.Warn("repository discovery failed", "err", err.Error())
+	if d.Told != nil {
+		d.Told(res, err)
 	}
 	want := make(map[string]string, len(res.Repos))
 	for _, r := range res.Repos {
@@ -115,7 +172,11 @@ func (d *LocalDiscovery) pass(ctx context.Context) {
 		d.have = map[string]string{}
 	}
 	if err != nil && len(want) == 0 && len(d.have) > 0 {
-		return
+		return err
+	}
+	d.over = res.Over
+	if !lists(res.Repos, d.owner) {
+		d.owner, _, _ = strings.Cut(res.Newest, "/")
 	}
 	for low, name := range want {
 		if _, ok := d.have[low]; ok {
@@ -134,16 +195,12 @@ func (d *LocalDiscovery) pass(ctx context.Context) {
 		d.Revoke(name)
 		delete(d.have, low)
 	}
-	if res.Capped && !d.capped {
-		d.Log.Warn("repository discovery capped", "followed", len(d.have), "max", d.Max, "visible", res.Found)
-	}
-	d.capped = res.Capped
+	return err
 }
 
 // Run discovers once and then every minute until ctx ends; when OnDemand it passes again only on Kick.
 func (d *LocalDiscovery) Run(ctx context.Context) {
-	d.pass(ctx)
-	d.listed.Store(true)
+	known := false
 	var tick <-chan time.Time
 	if !d.OnDemand {
 		t := time.NewTicker(discoverEvery)
@@ -151,15 +208,29 @@ func (d *LocalDiscovery) Run(ctx context.Context) {
 		tick = t.C
 	}
 	for {
+		ended := d.nextPass(true)
+		err := d.pass(ctx)
+		known = known || err == nil
+		switch {
+		case known:
+			d.missed.Store(false)
+		case !isRefused(err):
+			time.AfterFunc(discoverAgain, func() { d.missed.Store(true) })
+		}
+		d.listed.Store(true)
+		close(ended)
 		select {
 		case <-ctx.Done():
 			return
 		case <-tick:
-			d.pass(ctx)
 		case <-d.wakeCh():
-			d.pass(ctx)
 		}
 	}
+}
+
+func isRefused(err error) bool {
+	var api *github.APIError
+	return errors.As(err, &api) && api.Status == http.StatusUnauthorized
 }
 
 // IsAuthLost reports whether err means the credential no longer reaches the repository.

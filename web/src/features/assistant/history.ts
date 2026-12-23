@@ -1,5 +1,6 @@
 import { isPlainRecord } from '../../lib/record'
 import { emptyChat, type AssistantMessage, type Block, type Chat, type Message } from './chat'
+import { subjectOf } from './context'
 import { stopReasons, type ChatContext } from './protocol'
 
 export type ConversationSummary = {
@@ -25,6 +26,13 @@ export const readContext = (v: unknown): ChatContext | null => {
     ...(job === undefined ? {} : { job }),
     ...(pr === undefined ? {} : { pr }),
   }
+}
+
+/** Where a past conversation began, in words; empty when it began with nothing. */
+export const whereOf = (ctx: ChatContext | null): string => {
+  if (ctx === null) return ''
+  if (ctx.run_id !== undefined) return `A run of ${ctx.repo}`
+  return ctx.pr === undefined ? ctx.repo : `Pull request #${ctx.pr} of ${ctx.repo}`
 }
 
 /** Keeps the well-formed rows of `GET /api/assistant/conversations`, newest first as the server sent them. */
@@ -146,10 +154,12 @@ export const readConversation = (body: unknown): Chat | null => {
     }
     setLast(cur)
   }
+  const context = readContext(body['context'])
   return {
     ...emptyChat(),
     conversationId: body['id'],
-    context: readContext(body['context']),
+    context,
+    about: subjectOf(context),
     messages,
     serial,
   }

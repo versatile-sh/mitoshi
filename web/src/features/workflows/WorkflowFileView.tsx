@@ -87,13 +87,13 @@ export const WorkflowFileView = ({ run, workflow }: { run: RunSummary; workflow:
             </RouteLink>
           }
         >
-          {plural(placed.loose.length, 'more finding')} of this workflow not tied to a line of its file.
+          {plural(placed.loose.length, 'more finding')} without a line in this file.
         </Note>
       ) : null}
       <WorkflowText file={data} highlighter={highlighter} notes={notes} />
       {data.truncated ? (
         <Note icon="alert" tone="warn">
-          The file is long and is cut here.
+          The file is longer than this page shows. The rest of it is on GitHub.
         </Note>
       ) : null}
     </>

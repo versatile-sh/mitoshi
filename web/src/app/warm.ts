@@ -1,6 +1,5 @@
-import { whenIdle } from '../lib/idle'
+import { savesData, whenIdle } from '../lib/idle'
 import type { Loaded } from '../lib/part'
-import { isRecord } from '../lib/record'
 import { place } from './address'
 import { codeAhead } from './pages'
 import { parseRoute } from './route'
@@ -8,11 +7,6 @@ import { parseRoute } from './route'
 const nothing = (): void => undefined
 
 const AT_ONCE = 8
-
-const savesData = (): boolean => {
-  const line: unknown = 'connection' in navigator ? navigator.connection : null
-  return isRecord(line) && line['saveData'] === true
-}
 
 /** Brings the code that is not here yet, a few pieces each time the browser is idle and the nearest to the page on screen first, so that no tab and no page waits for it at the click; together, since every stylesheet that arrives alone styles the whole page again. Not for a reader whose browser saves data. Returns how to stop. */
 export const warmWhileIdle = (ahead: (at: string) => Loaded[] = (at) => codeAhead(parseRoute(at))) => {

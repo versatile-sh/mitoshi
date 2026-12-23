@@ -1,7 +1,9 @@
+import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Provider } from 'react-redux'
-import { describe, expect, it, vi } from 'vite-plus/test'
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createStore } from '../../app/store'
+import { duration } from '../../lib/format'
 import type { Footprint, JobView, StepView } from '../../model/types'
 import { diagnosisApi } from '../diagnosis/api'
 import type { Failure } from '../diagnosis/types'
@@ -12,6 +14,17 @@ import { job, view } from './testViews'
 vi.mock('../../app/route', async (original) => ({
   ...(await original<typeof import('../../app/route')>()),
   usePlace: () => '/',
+}))
+
+const screen = vi.hoisted(() => ({ stacked: false }))
+
+vi.mock('../../lib/media', async (original) => ({
+  ...(await original<typeof import('../../lib/media')>()),
+  useMedia: () => screen.stacked,
+}))
+vi.mock('../../ui', async (original) => ({
+  ...(await original<typeof import('../../ui')>()),
+  Drawer: ({ children }: { children: ReactNode }) => <div role="dialog">{children}</div>,
 }))
 
 vi.stubGlobal('location', { pathname: '/', search: '' })
@@ -59,6 +72,7 @@ type Setup = {
   closes?: boolean
   failures?: Failure[]
   provider?: string
+  attempt?: number
 }
 
 const render = ({
@@ -67,6 +81,7 @@ const render = ({
   closes = false,
   failures = [],
   provider = 'github',
+  attempt = 1,
 }: Setup = {}): string => {
   const j = job({ id: 5, name: 'lighthouse-site', started_at: '2026-12-18T00:00:05Z', ...over })
   const v = view([j])
@@ -83,7 +98,7 @@ const render = ({
   return renderToStaticMarkup(
     <Provider store={store}>
       <JobDetail
-        view={{ ...v, run: { ...v.run, provider } }}
+        view={{ ...v, run: { ...v.run, provider, attempt } }}
         job={j}
         drift={0}
         mode="server"
@@ -97,12 +112,54 @@ const render = ({
   )
 }
 
+const words = (html: string): string => html.replace(/<[^>]*>/g, ' ').replace(/[ \n]+/g, ' ')
+
 const optionsOf = (html: string): string[] =>
   [...html.matchAll(/<label class="segmented-item[^"]*">.*?<span>(.*?)<\/span>/g)].map((m) => m[1] ?? '')
 
 const ALL = ['Steps', 'Log', 'Findings', 'Tests']
 
+beforeEach(() => {
+  screen.stacked = false
+})
+
 describe('JobDetail', () => {
+  it('leaves the list the last panel of the page where it opens as a sheet over it', () => {
+    expect(render()).toMatch(/^<aside class="job-detail" id="job-detail" aria-label="Job lighthouse-site">/)
+    screen.stacked = true
+    expect(render()).toMatch(/^<div role="dialog">/)
+    expect(optionsOf(render())).toEqual(ALL)
+  })
+
+  describe('of a job that this attempt did not run again', () => {
+    const old: Partial<JobView> = {
+      kept: true,
+      conclusion: 'success',
+      duration_s: 0,
+      started_at: '2026-12-18T00:00:05Z',
+      completed_at: '2026-12-18T00:02:05Z',
+    }
+
+    it('says so first, with the way to the attempt that ran it', () => {
+      const html = render({ over: old, attempt: 2 })
+      expect(words(html)).toMatch(/Not run again: this is its result from attempt.1 \./)
+      expect(html).toMatch(/<a [^>]*href="\/run\/o\/r\/1\/1\?tab=jobs"/)
+      expect(words(render({ over: old, attempt: 3 }))).toContain('from an earlier attempt.')
+    })
+
+    it('shows what it took then and no wait, which is not known', () => {
+      const html = render({ over: old, attempt: 2 })
+      expect(html).toContain(duration(120))
+      expect(html).not.toContain('>Waited<')
+    })
+
+    it('says nothing of it when the job ran', () => {
+      const html = render({ attempt: 2 })
+      expect(html).not.toContain('Not run again')
+      expect(html).toContain('>Waited<')
+    })
+  })
+
   describe('its views', () => {
     it('are the steps, the log, the findings and the tests', () => {
       expect(optionsOf(render())).toEqual(ALL)
@@ -141,7 +198,7 @@ describe('JobDetail', () => {
 
     it('are buttons that open the log of the step', () => {
       expect(rows.filter((r) => r.startsWith('<button'))).toHaveLength(2)
-      expect(html).toContain('actions/checkout@0c366fd')
+      expect(html).toContain('>actions/checkout<')
     })
 
     it('cannot be opened when they were skipped, because such a step has no log', () => {
@@ -190,7 +247,7 @@ describe('JobDetail', () => {
 
     it('keeps how long it took and how long it waited', () => {
       expect(html).toContain('<dt>Duration</dt>')
-      expect(html).toContain('In queue')
+      expect(html).toContain('Waited')
     })
   })
 
@@ -198,15 +255,24 @@ describe('JobDetail', () => {
     const html = render({ over: { footprint } })
 
     it('shows CPU and memory and no sampler note', () => {
-      expect(html).toContain('p95 90%')
       expect(html).toContain('<dt>Memory peak</dt>')
       expect(html).not.toContain('not measured for this job')
+    })
+
+    it('says each level in words, and the exact term only to those who ask for it', () => {
+      expect(html).toContain(' on average, 90% at its busiest<')
+      expect(html).toMatch(/Memory peak<.*\(\d+% of the machine\)</)
+      expect(html).toMatch(/aria-description="How busy the processors were[^"]*\(p95\)/)
+      expect(html).toMatch(/aria-description="How much of the time[^"]*\(I\/O wait\)"/)
+      expect(html.replace(/aria-description="[^"]*"/g, '')).not.toMatch(/p95|I\/O wait|saturation/i)
     })
 
     it('says what the disk moved in the same figure as its wait', () => {
       const read = { read_bytes: 3_865_470_566, write_bytes: 1_073_741_824 }
       const moved = render({ over: { footprint: { ...footprint, ...read } } })
-      expect(moved).toMatch(/Disk wait<.*1\.0%<span class="muted"> 3\.6 GB read, 1\.0 GB written</)
+      expect(moved).toMatch(
+        /Disk wait<.*1\.0%<span class="muted"> of the time, 3\.6 GB read, 1\.0 GB written</,
+      )
       expect(html).not.toContain(' read, ')
     })
   })
@@ -224,6 +290,13 @@ describe('JobDetail', () => {
       expect(html).not.toContain('cell-meta')
       expect(render({ over: { labels } })).not.toContain('The machine')
     })
+  })
+
+  it('names no time and no result of a job of which only the end is known', () => {
+    const html = render({ over: { status: 'completed', conclusion: '', started_at: null } })
+    expect(html.match(/<dd class="mono">–<\/dd>/g)).toHaveLength(2)
+    expect(html).toContain('This job ended')
+    expect(html).not.toContain('GitHub listed no step')
   })
 
   it('says why a skipped job has no steps', () => {

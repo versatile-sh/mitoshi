@@ -12,13 +12,19 @@ describe('PanelHead', () => {
   })
 
   it('leaves a longer line to stand under the title there, so that a control fits beside the title', () => {
-    expect(metaOf({ title: 'Needs attention', meta: '13 still failing' })).toBe('cell-meta')
+    const actions = <button type="button">Sort</button>
+    expect(metaOf({ title: 'Needs attention', meta: '13 still failing', actions })).toBe('cell-meta')
     expect(metaOf({ title: 'By impact', meta: <b>45</b> })).toBe('cell-meta')
+  })
+
+  it('keeps that line beside the title when the title has no control next to it', () => {
+    expect(metaOf({ title: 'Tests with this error', meta: '1 test' })).toBe('cell-meta is-beside')
+    expect(metaOf({ title: 'Results over time', meta: 'the newest 30 of 120 runs' })).toBe('cell-meta')
   })
 
   it('holds the place of a count that is still on its way at the line where the count will stand', () => {
     expect(metaOf({ title: 'By impact', metaReserve: '00' })).toBe('cell-meta is-reserved is-beside')
-    expect(metaOf({ title: 'Needs attention', metaReserve: '00 still failing' })).toBe(
+    expect(metaOf({ title: 'Results over time', metaReserve: 'the newest 00 of 000 runs' })).toBe(
       'cell-meta is-reserved',
     )
   })

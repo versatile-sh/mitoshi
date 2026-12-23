@@ -6,9 +6,9 @@ import type { Finding } from '../../model/types'
 import { Badge, Collapse, CopyButton, Icon, RepoName, RouteLink, SeverityBadge, Tooltip } from '../../ui'
 import { ago } from '../fleet/ago'
 import { Fact } from '../fleet/Fact'
-import { detailsOf } from '../run/insight'
+import { detailsOf, leadOf } from '../run/insight'
 import { insightMarkdown } from './copy'
-import { costOf, fixOf, happenedOf, matterOf, readable, titleOf } from './explain'
+import { costOf, fixOf, titleOf } from './explain'
 import { impactOf } from './impact'
 import { Confidence, FixBlock } from './parts'
 import { detectorNames, type Insight } from './types'
@@ -61,10 +61,11 @@ export const OpenWorst = ({ i }: { i: Insight }) => (
   </RouteLink>
 )
 
-/** What happened, why it matters, a fix to copy and the numbers behind an insight; `children` stand under those. */
+/** What happened, what it costs, a fix to copy and the numbers behind an insight; `children` stand under those. */
 export const InsightBody = ({ i, children }: { i: Insight; children?: ReactNode }) => {
   const now = useNow(RELATIVE_TICK_MS)
   const f = i.occurrence
+  const happened = f ? leadOf(f, titleOf(i)) : ''
   const cost = f ? costOf(f) : null
   const fix = f ? fixOf(f, { repo: i.repo, workflow: i.workflows[0] }) : null
   const job = said(f, 'job', 'worst_job')
@@ -72,26 +73,30 @@ export const InsightBody = ({ i, children }: { i: Insight; children?: ReactNode 
   return (
     <div className="open-row">
       <dl className="open-said">
-        <dt>Happened</dt>
-        <dd>{f ? happenedOf(f) : i.title}</dd>
-        <dt>Why it matters</dt>
+        {happened ? (
+          <>
+            <dt>Happened</dt>
+            <dd>{happened}</dd>
+          </>
+        ) : null}
+        <dt>What it costs</dt>
         <dd>
-          {f ? matterOf(f) : ''}
-          {cost ? ` Each time costs about ${cost.text}.` : ''} {impactOf(i).basis}
+          {cost ? `Each time costs about ${cost.text}. ` : ''}
+          {impactOf(i).basis}
           {cost?.method ? <span className="muted"> Estimated as: {cost.method}.</span> : null}
         </dd>
         {f?.action.text || fix ? (
           <>
             <dt>Fix</dt>
             <dd>
-              {f?.action.text ? <p className="ins-fix">{readable(f.action.text)}</p> : null}
+              {f?.action.text ? <p className="ins-fix">{f.action.text}</p> : null}
               {fix ? <FixBlock fix={fix} /> : null}
             </dd>
           </>
         ) : null}
       </dl>
       <div className="open-side">
-        <dl className="open-facts is-wide">
+        <dl className="open-facts">
           {job ? <Fact name="Job">{job}</Fact> : null}
           {step ? <Fact name="Step">{step}</Fact> : null}
           {f
@@ -121,7 +126,6 @@ export const InsightBody = ({ i, children }: { i: Insight; children?: ReactNode 
 
 type HeadProps = Pick<Insight, 'severity' | 'isNew'> & {
   title: string
-  about: string | undefined
   repo: string | null
   value: string
   unit: string
@@ -132,9 +136,9 @@ type HeadProps = Pick<Insight, 'severity' | 'isNew'> & {
 }
 
 const Head = memo(
-  ({ title, about, repo, severity, isNew, value, unit, worst, open, bodyId, onToggle }: HeadProps) => (
+  ({ title, repo, severity, isNew, value, unit, worst, open, bodyId, onToggle }: HeadProps) => (
     <h3 className="ins-title" data-context={worst}>
-      <Tooltip title={title} description={about} disabled={open}>
+      <Tooltip title={title} disabled={open} whenCut>
         {(bind) => (
           <button
             type="button"
@@ -167,7 +171,7 @@ Head.displayName = 'InsightHead'
 /** `one` is for a list of one repository, whose rows do not name it. */
 export type InsightItemProps = { i: Insight; one?: boolean; defaultOpen?: boolean }
 
-/** One finding group as a one-line row (severity, repository, title, yield) that opens in place to what happened, why it matters, a fix to copy and the numbers behind it. */
+/** One finding group as a one-line row (severity, repository, title, yield) that opens in place to what happened, what it costs, a fix to copy and the numbers behind it. */
 export const InsightItem = memo(({ i, one = false, defaultOpen = false }: InsightItemProps) => {
   const [open, setOpen] = useState(defaultOpen)
   const [opened, setOpened] = useState(defaultOpen)
@@ -180,7 +184,6 @@ export const InsightItem = memo(({ i, one = false, defaultOpen = false }: Insigh
     <li className="ins">
       <Head
         title={titleOf(i)}
-        about={detectorNames[i.detector]}
         repo={one ? null : i.repo}
         severity={i.severity}
         isNew={i.isNew}

@@ -3,6 +3,8 @@ package replay
 import (
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -325,6 +327,23 @@ func FuzzPage(f *testing.F) {
 			t.Errorf("%s in\n%s", fault, clipped(string(raw)))
 		}
 	})
+}
+
+func TestThePagesOfTheSampleHoldNoCode(t *testing.T) {
+	t.Parallel()
+	pages, err := filepath.Glob(filepath.Join("..", "..", "web", "public", "demo", "run", "e2e", "replay", "*", "page-*.html"))
+	if err != nil || len(pages) == 0 {
+		t.Fatalf("%d pages, %v", len(pages), err)
+	}
+	for _, path := range pages {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if fault := unsafe(string(raw), 0); fault != "" {
+			t.Errorf("%s: %s", path, fault)
+		}
+	}
 }
 
 func TestTheCheckOfTheseTestsFindsWhatItShould(t *testing.T) {

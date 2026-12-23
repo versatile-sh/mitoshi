@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { Footprint } from '../../model/types'
 import {
+  didRun,
   drift,
   groupLook,
+  hasWorkflowFile,
+  jobOf,
+  jobs,
+  keptJobs,
   lanes,
   overallPct,
   pickJob,
@@ -26,6 +31,40 @@ const footprint = (over: Partial<Footprint>): Footprint => ({
   psi_mem_max: 1,
   psi_io_max: 3,
   ...over,
+})
+
+describe('the jobs of an attempt that ran only some of them', () => {
+  const ran = job({ id: 2, name: 'test', conclusion: 'success', started_at: '2026-12-22T02:12:53Z' })
+  const old = job({ id: 1, name: 'build', started_at: '2026-12-22T02:08:59Z', kept: true })
+  const second = view([old, ran], 'completed')
+
+  it('are those it ran itself', () => {
+    expect(jobs(second)).toEqual([ran])
+    expect(keptJobs(second)).toEqual([old])
+    expect([old, ran].map(didRun)).toEqual([false, true])
+  })
+
+  it('are the list as it came when every job ran', () => {
+    const first = view([ran], 'completed')
+    expect(jobs(first)).toBe(first.jobs)
+    expect(jobs({ ...first, jobs: null })).toEqual([])
+  })
+
+  it('are what opens beside the list, except when another job is asked for', () => {
+    expect(pickJob(second, null)?.id).toBe(2)
+    expect(pickJob(second, 1)?.id).toBe(1)
+    expect(jobOf(second, 9)).toBeUndefined()
+  })
+})
+
+describe('hasWorkflowFile', () => {
+  it('knows the runs without a file: those of this machine and those that GitHub starts by itself', () => {
+    const path = '.github/workflows/ci.yml'
+    expect(hasWorkflowFile({ provider: 'github', workflow_path: path })).toBe(true)
+    expect(hasWorkflowFile({ provider: 'local', workflow_path: path })).toBe(false)
+    expect(hasWorkflowFile({ provider: 'github', workflow_path: 'dynamic/dependabot/updates' })).toBe(false)
+    expect(hasWorkflowFile({ provider: 'github' })).toBe(false)
+  })
 })
 
 describe('lanes', () => {
@@ -99,7 +138,7 @@ describe('wallOf', () => {
 })
 
 describe('shareOfRun', () => {
-  it('is the job time over the wall time, and zero for a job that never ran', () => {
+  it('is the job time over the duration of the run, and zero for a job that never ran', () => {
     const ran = job({ started_at: '2026-12-18T00:00:00Z', duration_s: 4 })
     expect(shareOfRun(ran, 200, 0)).toBeCloseTo(2)
     expect(shareOfRun(job({ conclusion: 'skipped', started_at: '2026-12-18T00:00:00Z' }), 200, 0)).toBe(0)

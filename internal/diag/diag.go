@@ -5,6 +5,7 @@ package diag
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"math"
 	"regexp"
 	"slices"
 	"strconv"
@@ -20,6 +21,7 @@ const (
 	maxLineBytes = 400
 	maxTitle     = 140
 	maxPerTool   = 25
+	tabStop      = 4
 )
 
 // Input is one failed job with its log, its annotations and optional JUnit XML artifacts.
@@ -81,6 +83,7 @@ func hasKind(fs []model.Failure, kind string) bool {
 }
 
 func diagnoseSegment(seg Segment) []model.Failure {
+	seg = withoutTasks(seg)
 	var out []model.Failure
 	for _, p := range parsers {
 		out = append(out, p(seg)...)
@@ -240,10 +243,10 @@ func genericFailure(seg Segment) model.Failure {
 }
 
 func timeoutFailure(j model.Job) model.Failure {
-	f := model.Failure{Kind: model.FailTimeout, Title: "Job timed out", Message: "the job hit its time limit", Hint: "Find the slowest step in the step view and fix it, or raise timeout-minutes if the work is legitimately long."}
+	f := model.Failure{Kind: model.FailTimeout, Title: "Job timed out", Message: "the job hit its time limit", Hint: "Look which step took longest and make it faster. Raise the limit (timeout-minutes) only if the work is meant to take this long."}
 	if j.TimeoutMinutes > 0 {
 		f.Message = "the job hit its limit of " + strconv.Itoa(j.TimeoutMinutes) + " minutes"
-		f.Hint = "Find the slowest step in the step view and fix it; the limit is " + strconv.Itoa(j.TimeoutMinutes) + " minutes, raise timeout-minutes only if the work is legitimately long."
+		f.Hint = "Look which step took longest and make it faster. The limit is " + strconv.Itoa(j.TimeoutMinutes) + " minutes; raise it (timeout-minutes) only if the work is meant to take this long."
 	}
 	return f
 }
@@ -251,7 +254,7 @@ func timeoutFailure(j model.Job) model.Failure {
 func cancelledFailure(_ model.Job) model.Failure {
 	return model.Failure{
 		Kind: model.FailCancelled, Title: "Job was cancelled", Message: "the job was cancelled before it finished",
-		Hint: "Check for a newer run that cancelled it (concurrency group with cancel-in-progress), a failed sibling job with fail-fast, or a manual cancel.",
+		Hint: "Look for a newer run that stopped it (a concurrency group with cancel-in-progress), for a job of the same group that failed first (fail-fast), or for a person who stopped it.",
 	}
 }
 
@@ -280,15 +283,37 @@ func cleanText(s string, limit int) string {
 		}
 		return r
 	}, s)
-	s = strings.TrimSpace(s)
-	if len(s) > limit {
-		s = s[:limit]
-		for !utf8.ValidString(s) {
-			s = s[:len(s)-1]
-		}
-		s += "..."
+	return cutText(strings.TrimSpace(s), limit)
+}
+
+func cutText(s string, limit int) string {
+	if len(s) <= limit {
+		return s
 	}
-	return s
+	s = s[:limit]
+	for !utf8.ValidString(s) {
+		s = s[:len(s)-1]
+	}
+	return s + "..."
+}
+
+func inColumns(s string) string {
+	var b strings.Builder
+	column := 0
+	for _, r := range s {
+		switch {
+		case b.Len() > 4*maxLineBytes:
+			return b.String()
+		case r == '\t':
+			n := tabStop - column%tabStop
+			b.WriteString(strings.Repeat(" ", n))
+			column += n
+		case !unicode.IsControl(r):
+			b.WriteRune(r)
+			column++
+		}
+	}
+	return strings.TrimRightFunc(b.String(), unicode.IsSpace)
 }
 
 func cleanExcerpt(lines []string) []string {
@@ -301,9 +326,15 @@ func cleanExcerpt(lines []string) []string {
 	if len(lines) > maxExcerpt {
 		lines = lines[:maxExcerpt]
 	}
-	out := make([]string, len(lines))
+	out, shared := make([]string, len(lines)), math.MaxInt
 	for i, l := range lines {
-		out[i] = cleanText(l, maxLineBytes)
+		out[i] = inColumns(l)
+		if out[i] != "" {
+			shared = min(shared, len(out[i])-len(strings.TrimLeft(out[i], " ")))
+		}
+	}
+	for i, l := range out {
+		out[i] = cutText(l[min(shared, len(l)):], maxLineBytes)
 	}
 	return out
 }

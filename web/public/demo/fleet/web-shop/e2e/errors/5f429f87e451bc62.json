@@ -1,0 +1,8 @@
+{
+ "error": {"repo":"versatile-sh/web-shop","id":"5f429f87e451bc62","rule":3,"frameworks":["playwright"],"message":"Error: expect(locator).toBeVisible() failed\nLocator: getByRole('option', { name: 'High Street' })\nExpected: visible","count":4,"tests":1,"runs":2,"duration_ms":47000,"first_at":"2026-12-16T17:36:23Z","last_at":"2026-12-16T18:39:40Z","last_run":{"run_id":50319834489,"run_attempt":1,"run_number":3389,"workflow":"ci","branch":"feat/street","sha":"b3672adebf9b485d7cf6a3837c2be3fa1a5ce2f2"}},
+ "tests": [
+  {"id":"eaef883f5b458c2e0c9e2d4c19fbf7bf","spec":"tests/address.spec.ts","project":"","title_path":["Addresses","suggests the street while typing"],"framework":"playwright","runs":2,"first_at":"2026-12-16T17:36:23Z","last_at":"2026-12-16T18:39:40Z","last_run":{"run_id":50319834489,"run_attempt":1,"run_number":3389,"workflow":"ci","branch":"feat/street","sha":"b3672adebf9b485d7cf6a3837c2be3fa1a5ce2f2"}}
+ ],
+ "total": 1,
+ "coverage": {"repos":1,"runs":144,"runs_limited":48,"runs_missing_shards":0,"truncated":false,"runs_per_repo":5000,"stored_history":true}
+}

@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vite-plus/test'
 import {
   applyBatch,
   applyEvent,
+  changeText,
   isLive,
   liveElapsed,
   MAX_FINISHED,
   rowsOf,
   shortPkg,
+  slowerBy,
   sortFinished,
   summarize,
 } from './derive'
@@ -279,5 +281,15 @@ describe('isLive', () => {
   it('treats stored results and sampler artifacts as finished', () => {
     expect(isLive(jobOf('stored'))).toBe(false)
     expect(isLive(jobOf('artifact'))).toBe(false)
+  })
+})
+
+describe('a change of the time of a test', () => {
+  it('is a share that is said as percent with its sign', () => {
+    expect([0.61, 0, -0.254].map(changeText)).toEqual(['+61%', '0%', '−25%'])
+  })
+
+  it('is as many seconds as the newest run took more than the middle of the runs before', () => {
+    expect(slowerBy({ latest_s: 30, regression_pct: 0.5 })).toBeCloseTo(10, 6)
   })
 })

@@ -1,3 +1,61 @@
+.open-list {
+  container: rows / inline-size;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.open-item {
+  min-inline-size: 0;
+  border-block-end: 1px solid var(--line);
+}
+.open-item:last-child {
+  border-block-end: 0;
+}
+.open-title {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  position: relative;
+  isolation: isolate;
+  margin: 0;
+  font-size: var(--text-label);
+  font-weight: 400;
+}
+.open-title::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline: calc(-1 * var(--space-2));
+  z-index: -1;
+  border-radius: var(--radius-key);
+  content: '';
+}
+.open-title:hover::before {
+  background: var(--wash);
+}
+.open-toggle {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: var(--row-height);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.open-toggle[data-keyboard-focus]:focus-visible {
+  outline-offset: -2px;
+}
+.open-figures {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
 .open-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -25,14 +83,10 @@
   justify-self: start;
 }
 .open-facts {
-  --fact-name: 4rem;
   display: grid;
-  grid-template-columns: var(--fact-name) minmax(0, 1fr);
+  grid-template-columns: fit-content(9rem) minmax(0, 1fr);
   gap: var(--space-2) var(--space-3);
   margin: 0;
-}
-.open-facts.is-wide {
-  --fact-name: 9rem;
 }
 .open-fact {
   display: grid;
@@ -81,8 +135,10 @@
   text-wrap: pretty;
 }
 .open-said > dd:last-child {
-  max-inline-size: none;
   margin: 0;
+}
+.open-said > dd:has(.codeblock) {
+  max-inline-size: none;
 }
 .open-runs {
   display: grid;
@@ -124,16 +180,19 @@
     grid-template-columns: 6.5rem minmax(0, 1fr);
     column-gap: var(--space-3);
   }
+  .open-said > dd {
+    grid-column: 2;
+  }
 }
 @container rows (min-width: 48rem) {
-  .open-row:not(.is-log) {
+  .open-row:not(.is-log, .is-single) {
     grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
   }
   .is-log > .open-side {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .open-facts.is-pairs {
-    grid-template-columns: repeat(2, var(--fact-name) minmax(0, 1fr));
+    grid-template-columns: repeat(2, fit-content(9rem) minmax(0, 1fr));
   }
   .is-pairs > .open-fact {
     grid-column: span 2;

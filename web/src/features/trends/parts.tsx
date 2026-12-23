@@ -4,7 +4,7 @@ import { FEW_RUNS } from '../../lib/chart/chartKit'
 import { duration, pct, plural } from '../../lib/format'
 import type { RunSummary } from '../../model/types'
 import { resultSeries } from '../shares/results'
-import type { Bucket, Frame, Summary } from './derive'
+import { failureOf, type Bucket, type Frame, type Summary } from './derive'
 
 type Values = (number | null)[]
 
@@ -59,22 +59,27 @@ export const RunsChart = ({ frame, runs, previous }: ChartOf<{ runs: readonly Ru
   )
 }
 
-/** The median duration of finished runs per interval with a band up to the p95. */
+/** The usual duration of finished runs per interval, with a band up to what the slowest 5% reach. */
 export const DurationChart = ({ frame, summary, previous }: ChartOf<{ summary: Summary }>) => {
   const { series, band } = useMemo(() => {
     const p50 = frame.buckets.map((b) => b.p50)
     const color = 'var(--viz-1)'
     return {
       series: [
-        { key: 'p50', label: 'Median', color, values: p50, total: duration(summary.p50) },
-        ...earlier('Median, previous period', color, previous),
+        { key: 'p50', label: 'Usual', color, values: p50, total: duration(summary.p50) },
+        ...earlier('Usual, previous period', color, previous),
       ],
-      band: { label: 'Median to p95', top: 'p95', low: p50, high: frame.buckets.map((b) => b.p95) },
+      band: {
+        label: 'Up to the slowest 5%',
+        top: 'Slowest 5%',
+        low: p50,
+        high: frame.buckets.map((b) => b.p95),
+      },
     }
   }, [frame, summary, previous])
   return (
     <TimeSeries
-      label="Run duration per interval, median and p95"
+      label="Run duration per interval, usual and slowest 5%"
       axis={frame}
       size={frame.sizeMs}
       series={series}
@@ -86,13 +91,13 @@ export const DurationChart = ({ frame, summary, previous }: ChartOf<{ summary: S
           ? 'No run in this interval'
           : b.finished === 0
             ? 'No run finished in this interval'
-            : `${plural(b.finished, 'finished run')}${b.finished < FEW_RUNS ? ', so p95 is the slowest one' : ''}`,
+            : `${plural(b.finished, 'finished run')}${b.finished < FEW_RUNS ? ', so the top is the slowest one' : ''}`,
       )}
     />
   )
 }
 
-/** The share of finished runs that failed in each interval, as bars from a zero baseline. */
+/** The failure rate of each interval, as bars from a zero baseline. */
 export const FailureRateChart = ({ frame, summary, previous }: ChartOf<{ summary: Summary }>) => {
   const series = useMemo(
     () => [
@@ -100,8 +105,8 @@ export const FailureRateChart = ({ frame, summary, previous }: ChartOf<{ summary
         key: 'rate',
         label: 'Failure rate',
         color: 'var(--failure)',
-        values: frame.buckets.map((b) => (b.finished === 0 ? null : (100 * b.failed) / b.finished)),
-        total: pct(summary.failureRate),
+        values: frame.buckets.map(failureOf),
+        total: pct(summary.failureRate, 1),
       },
       ...earlier('Failure rate, previous period', 'var(--failure)', previous),
     ],
@@ -120,20 +125,20 @@ export const FailureRateChart = ({ frame, summary, previous }: ChartOf<{ summary
         b.runs === 0
           ? 'No run in this interval'
           : b.finished === 0
-            ? 'No run finished in this interval'
-            : `${b.failed} of ${plural(b.finished, 'finished run')} failed`,
+            ? 'No run passed or failed in this interval'
+            : `${b.failed} of ${plural(b.finished, 'run')} failed`,
       )}
     />
   )
 }
 
-/** The median time runs waited for a runner in each interval, in the color of waiting. */
+/** The usual time runs waited for a runner in each interval, in the color of waiting. */
 export const WaitChart = ({ frame }: { frame: Frame }) => {
   const series = useMemo(
     () => [
       {
         key: 'wait',
-        label: 'Median wait',
+        label: 'Usual wait',
         color: 'var(--chart-queue)',
         values: frame.buckets.map((b) => b.queueP50),
       },
@@ -142,7 +147,7 @@ export const WaitChart = ({ frame }: { frame: Frame }) => {
   )
   return (
     <TimeSeries
-      label="Median queue wait per interval"
+      label="Usual waiting time per interval"
       axis={frame}
       size={frame.sizeMs}
       series={series}

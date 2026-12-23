@@ -124,7 +124,8 @@ func (s *Handlers) handleCostPut(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusInternalServerError, "the price table could not be encoded")
 		return
 	}
-	ctx := guard.WithActor(context.WithoutCancel(r.Context()), actor)
+	ctx, done := httpx.Finish(guard.WithActor(r.Context(), actor))
+	defer done()
 	var auditFailed bool
 	_, err = s.costs.Put(ctx, settings.Write{
 		Scope: settings.GlobalScope, Key: settings.KeyCost, Expected: body.Version, Body: doc, Actor: actor,

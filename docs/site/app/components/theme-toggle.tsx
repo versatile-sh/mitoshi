@@ -1,19 +1,21 @@
-import { Moon, Sun } from '@/components/icons';
 import { useTheme } from 'next-themes';
+import { Moon, Sun } from '@/components/icons';
+import { useText } from '@/lib/text';
 
 /** The theme switch: one button that sets the other theme; the icon follows the root class. */
 export function ThemeToggle() {
   const { setTheme } = useTheme();
+  const label = useText().header.theme;
   return (
     <button
       type="button"
       className="icon-button theme-toggle"
-      aria-label="Switch the theme"
-      title="Switch the theme"
+      aria-label={label}
+      title={label}
       onClick={() => setTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark')}
     >
-      <Sun className="sun" aria-hidden="true" />
-      <Moon className="moon" aria-hidden="true" />
+      <Sun className="sun" />
+      <Moon className="moon" />
     </button>
   );
 }

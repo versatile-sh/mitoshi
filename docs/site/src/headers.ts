@@ -39,17 +39,3 @@ export function csp(html: string): string {
     "frame-ancestors 'none'",
   ].join('; ');
 }
-
-/** Cloudflare Pages and Netlify `_headers` rules: security headers everywhere, long cache for hashed assets, a CSP and a short cache per page. */
-export function headersFile(pages: { route: string; html: string }[], patterns: string[]): string {
-  const title = (name: string) => name.replace(/(^|-)([a-z])/g, (_, d: string, c: string) => `${d}${c.toUpperCase()}`);
-  const block = (path: string, headers: Record<string, string>) => `${path}\n${Object.entries(headers).map(([k, v]) => `  ${title(k)}: ${v}`).join('\n')}\n`;
-  const rules = [
-    block('/*', securityHeaders),
-    block('/assets/*', { 'cache-control': immutableCache }),
-    ...patterns.map((p) => block(p, { 'cache-control': revalidateCache })),
-    ...pages.map((p) => block(p.route, { 'cache-control': revalidateCache, 'content-security-policy': csp(p.html) })),
-  ];
-  if (rules.length > 100) throw new Error(`_headers has ${rules.length} rules; the limit is 100`);
-  return rules.join('\n');
-}

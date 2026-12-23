@@ -3,11 +3,13 @@ import {
   axisLabel,
   barPath,
   barWidth,
+  bucketTitle,
   bucketAt,
   floorTo,
   niceScale,
   placeTicks,
   strokeOf,
+  slotTicks,
   timeTicks,
   xScale,
   yScale,
@@ -50,6 +52,8 @@ describe('axisLabel', () => {
   it('uses short readable labels', () => {
     expect(axisLabel('seconds', 0)).toBe('0')
     expect(axisLabel('seconds', 90)).toBe('1m 30s')
+    expect(axisLabel('seconds', 172_800, 43_200)).toBe('48h')
+    expect(axisLabel('seconds', 172_800, 86_400)).toBe('2d')
     expect(axisLabel('percent', 25)).toBe('25%')
     expect(axisLabel('usd', 0)).toBe('$0')
     expect(axisLabel('usd', 0.15)).toBe('$0.15')
@@ -114,6 +118,52 @@ describe('timeTicks', () => {
   })
 })
 
+describe('slotTicks', () => {
+  const day = 86_400_000
+  const from = Date.parse('2026-12-22T00:00:00Z')
+  const names = (days: number, width: number, zone: string): string[] =>
+    slotTicks({ from, to: from + days * day }, day, width, zone).map((t) => t.label)
+
+  it('names every day of a short range, never an hour', () => {
+    expect(names(2, 900, 'UTC')).toEqual(['Dec 22', 'Dec 23'])
+  })
+
+  it('keeps the name of a day that was cut in another zone', () => {
+    expect(names(2, 900, 'America/Sao_Paulo')).toEqual(['Dec 22', 'Dec 23'])
+    expect(names(2, 900, 'Asia/Tokyo')).toEqual(['Dec 22', 'Dec 23'])
+  })
+
+  it('stands in the middle of its slot', () => {
+    const [first] = slotTicks({ from, to: from + 2 * day }, day, 900, 'UTC')
+    expect(first?.t).toBe(from + day / 2)
+  })
+
+  it('leaves names out evenly when there is no room, and keeps the newest', () => {
+    const thin = names(14, 400, 'UTC')
+    expect(thin.at(-1)).toBe('Jan 4')
+    expect(thin.length).toBeLessThan(14)
+    expect(thin.at(-2)).toBe('Jan 2')
+  })
+
+  it('names a slot of a week by its first day', () => {
+    const weeks = slotTicks({ from, to: from + 14 * day }, 7 * day, 900, 'UTC')
+    expect(weeks.map((t) => t.label)).toEqual(['Dec 22', 'Dec 29'])
+  })
+})
+
+describe('bucketTitle', () => {
+  const day = 86_400_000
+  const from = Date.parse('2026-12-22T00:00:00Z')
+
+  it('names a day that was cut in another zone by its own name', () => {
+    expect(bucketTitle(from, from + day, day, 'America/Sao_Paulo')).toBe('Dec 22')
+  })
+
+  it('names the first and the last day of a week', () => {
+    expect(bucketTitle(from, from + 7 * day, 7 * day, 'UTC')).toBe('Dec 22 to Dec 28')
+  })
+})
+
 describe('placeTicks', () => {
   const ticks = [
     { t: 0, label: '00:00', major: false },
@@ -162,6 +212,8 @@ describe('plot geometry', () => {
     expect(barWidth(200)).toBe(24)
     expect(barWidth(10)).toBe(8)
     expect(barWidth(2)).toBe(3)
+    expect(barWidth(600, true)).toBe(576)
+    expect(barWidth(10, true)).toBe(8)
   })
 })
 

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -21,6 +22,8 @@ const (
 	maxRunSamples   = 200000
 	maxZipEntries   = 64
 	checkRunPages   = 5
+	relayedFor      = checkRunEvery
+	unrelayedFor    = 2 * time.Minute
 	actionsAppSlug  = "github-actions"
 )
 
@@ -92,12 +95,19 @@ func (g githubSamples) Samples(ctx context.Context, run model.Run) (map[int64][]
 func (g githubSamples) fetch(ctx context.Context, run model.Run) (map[int64][]model.Sample, error) {
 	out := map[int64][]model.Sample{}
 	if run.SHA != "" {
-		_ = g.fromCheckRuns(ctx, run, out)
+		_ = g.fromCheckRuns(github.RenewAfter(ctx, relayAge), run, out)
 	}
 	if len(out) == 0 && run.Status == model.StatusCompleted {
 		_ = g.fromArtifacts(ctx, run, out)
 	}
 	return out, nil
+}
+
+func relayAge(held []byte) time.Duration {
+	if bytes.Contains(held, []byte(strings.TrimRight(CheckRunPrefix, " ·"))) {
+		return relayedFor
+	}
+	return unrelayedFor
 }
 
 func (g githubSamples) fromCheckRuns(ctx context.Context, run model.Run, out map[int64][]model.Sample) error {

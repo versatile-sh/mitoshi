@@ -1,12 +1,13 @@
 import { weakMapMemoize } from '@reduxjs/toolkit'
 import { useMemo } from 'react'
-import { ahead, useAhead, type Aim, type Needed } from '../../api/ahead'
+import { ahead, nearest, useAhead, type Aim, type Needed } from '../../api/ahead'
 import { api } from '../../api/api'
 import { useConfig } from '../../app/config'
 import { timeQuery, useTimeRange, type TimeRange } from '../../app/range'
 import type { RepoTab } from '../../app/route'
 import { useVariables, type Variables } from '../../app/variables'
 import { useMedia } from '../../lib/media'
+import { pageTime } from '../../lib/now'
 import { diagnosisApi } from '../diagnosis/api'
 import { failuresArg, fleetFailuresApi } from '../failures/fleetApi'
 import { causesOf, rowsOf } from '../failures/fleetCauses'
@@ -20,8 +21,9 @@ import { logsApi, logsArg } from '../logs/api'
 import { scopedQuery } from '../logs/scope'
 import { pageOf, prsApi } from '../prs/api'
 import { repoRunsApi } from '../trends/api'
+import { workflowsApi } from '../workflows/api'
 import { useActiveOrg, useAllRepos } from '../workspace/org'
-import { tabsOf } from './tabs'
+import { inStrip, tabsOf } from './tabs'
 
 type Place = {
   repo: string
@@ -40,6 +42,7 @@ export const repoTabs = ({ repo, time, org, vars, sample, beside }: Place): Need
   const why = ahead(fleetFailuresApi.endpoints.failures, failuresArg(time, org))
   const plain = [
     ahead(api.endpoints.runs, { repo }),
+    ahead(workflowsApi.endpoints.repoWorkflows, { repo }, on('workflows')),
     ...(tabsOf(repo).includes('prs')
       ? [
           ahead(prsApi.endpoints.prsPage, pageOf(repo, 'open'), on('prs')),
@@ -54,7 +57,7 @@ export const repoTabs = ({ repo, time, org, vars, sample, beside }: Place): Need
   ]
   const logIn = weakMapMemoize((data: FleetData | undefined, report: FailuresReport | undefined) => {
     if (!data || !report || !beside) return null
-    const rows = rowsOf(scopeRuns(data.runs, vars, sample ? null : time, Date.now()), report)
+    const rows = rowsOf(scopeRuns(data.runs, vars, sample ? null : time, pageTime()), report)
     const run = causesOf(rows)[0]?.rows[0]?.run
     if (!run) return null
     const { id, attempt } = run
@@ -68,8 +71,8 @@ export const repoTabs = ({ repo, time, org, vars, sample, beside }: Place): Need
 
 const nothing: Needed = () => []
 
-/** Keeps what the other tabs of a repository show ready while its page is open; the server holds nothing of one that nobody follows. */
-export const useTabsAhead = (repo: string): Aim => {
+/** Keeps what the other tabs of a repository show ready while its page is open on `tab`; the server holds nothing of one that nobody follows. */
+export const useTabsAhead = (repo: string, tab: RepoTab): Aim => {
   const known = useAllRepos().includes(repo)
   const time = useTimeRange()
   const org = useActiveOrg()
@@ -81,5 +84,6 @@ export const useTabsAhead = (repo: string): Aim => {
       () => (known ? repoTabs({ repo, time, org, vars, sample, beside }) : nothing),
       [known, repo, time, org, vars, sample, beside],
     ),
+    nearest(inStrip(repo), tab),
   )
 }

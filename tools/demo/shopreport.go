@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/e2ereport"
@@ -25,14 +26,15 @@ const (
 
 type upload struct {
 	model.Artifact
-	data []byte
+	report func() ([]byte, error)
 }
 
 type fields map[string]any
 
 var shopSizes = map[string]int64{"shop-build": 40265318, "unit-tests": 21874, "api-tests": 3318, "browser-tests": 3892417}
 
-func shopUploads(run model.Run, dir string) ([]upload, error) {
+func shopUploads(s *simRun, dir string) []upload {
+	run := s.run
 	var out []upload
 	for _, u := range []struct{ job, step, saved, name string }{
 		{"Build", "", "Save the build", "shop-build"},
@@ -47,15 +49,11 @@ func shopUploads(run model.Run, dir string) ([]upload, error) {
 		at, gone := *saved.CompletedAt, saved.CompletedAt.AddDate(0, 0, keptDays)
 		up := upload{Artifact: model.Artifact{ID: run.ID%1e6*10 + int64(len(out)), Name: u.name, SizeBytes: shopSizes[u.name], CreatedAt: &at, ExpiresAt: &gone}}
 		if step, ok := stepOf(run, u.job, u.step); ok {
-			data, err := reportOf(run, step, dir)
-			if err != nil {
-				return nil, err
-			}
-			up.data = data
+			up.report = sync.OnceValues(func() ([]byte, error) { return reportOf(run, step, s.cause, dir) })
 		}
 		out = append(out, up)
 	}
-	return out, nil
+	return out
 }
 
 func stepOf(run model.Run, job, step string) (model.Step, bool) {
@@ -69,7 +67,7 @@ func stepOf(run model.Run, job, step string) (model.Step, bool) {
 	return model.Step{}, false
 }
 
-func reportOf(run model.Run, step model.Step, dir string) ([]byte, error) {
+func reportOf(run model.Run, step model.Step, cause *causeSpec, dir string) ([]byte, error) {
 	begin, seconds := *step.StartedAt, lasted(step)
 	switch step.Name {
 	case unitTests:
@@ -77,9 +75,8 @@ func reportOf(run model.Run, step model.Step, dir string) ([]byte, error) {
 	case apiTests:
 		return zipped("api-tests.xml", func(b *bytes.Buffer) error { return nodeReport(b, apiRun(seconds)) })
 	}
-	var cause *causeSpec
-	if step.Conclusion == model.ConclusionFailure {
-		cause = &causeSpec{browser: declinedCard}
+	if step.Conclusion != model.ConclusionFailure {
+		cause = nil
 	}
 	return playwrightReport(browserRun(run, seconds, cause), begin, seconds, step.Conclusion, dir)
 }
@@ -339,22 +336,34 @@ type memoryFile struct{ *bytes.Reader }
 
 func (memoryFile) Close() error { return nil }
 
+func (w *world) reports(run int64) ([]*e2ereport.Artifact, error) {
+	var held []*e2ereport.Artifact
+	for _, u := range w.uploads[run] {
+		if u.report == nil {
+			continue
+		}
+		data, err := u.report()
+		if err != nil {
+			return nil, err
+		}
+		a := &e2ereport.Artifact{ID: u.ID, Name: u.Name, Size: u.SizeBytes, CreatedAt: u.CreatedAt, ExpiresAt: u.ExpiresAt, Attempt: 1}
+		if err := e2ereport.Collect(memoryFile{bytes.NewReader(data)}, a); err != nil {
+			return nil, err
+		}
+		held = append(held, a)
+	}
+	return held, nil
+}
+
 func (w *world) E2EReport(_ context.Context, run model.Run, _ []string) (model.E2ERecord, error) {
 	rec := model.E2ERecord{Ref: run.RunRef, Runs: []model.E2ERunRecord{}, Coverage: []model.CoverageNote{}}
 	if len(w.uploads[run.ID]) == 0 {
 		return rec, nil
 	}
 	rec.RunNumber, rec.Workflow, rec.Branch, rec.SHA, rec.At, rec.Artifacts = run.Number, run.Workflow, run.Branch, run.SHA, *run.StartedAt, len(w.uploads[run.ID])
-	var held []*e2ereport.Artifact
-	for _, u := range w.uploads[run.ID] {
-		if u.data == nil {
-			continue
-		}
-		a := &e2ereport.Artifact{ID: u.ID, Name: u.Name, Size: u.SizeBytes, CreatedAt: u.CreatedAt, ExpiresAt: u.ExpiresAt, Attempt: 1}
-		if err := e2ereport.Collect(memoryFile{bytes.NewReader(u.data)}, a); err != nil {
-			return model.E2ERecord{}, err
-		}
-		held = append(held, a)
+	held, err := w.reports(run.ID)
+	if err != nil {
+		return model.E2ERecord{}, err
 	}
 	rec.Runs, rec.Coverage = e2ereport.Build(run.Repo+"#"+strconv.FormatInt(run.ID, 10)+"#1", held)
 	if rec.Coverage == nil {
@@ -363,11 +372,21 @@ func (w *world) E2EReport(_ context.Context, run model.Run, _ []string) (model.E
 	return rec, nil
 }
 
+func (w *world) RunTests(_ context.Context, _ string, run int64, _ []string) (model.RunTests, error) {
+	held, err := w.reports(run)
+	out := model.RunTests{Cases: []model.TestCase{}, Artifacts: len(held)}
+	for _, a := range held {
+		out.Cases = append(out.Cases, e2ereport.Cases(a, true)...)
+	}
+	return out, err
+}
+
 func (w *world) OpenArtifact(_ context.Context, _ string, id, _ int64) (model.ArtifactFile, error) {
 	for _, list := range w.uploads {
 		for _, u := range list {
-			if u.ID == id && u.data != nil {
-				return memoryFile{bytes.NewReader(u.data)}, nil
+			if u.ID == id && u.report != nil {
+				data, err := u.report()
+				return memoryFile{bytes.NewReader(data)}, err
 			}
 		}
 	}

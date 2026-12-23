@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -15,6 +16,12 @@ const (
 	MaxBoardPanels = 24
 	MaxBoardDepth  = 6
 	MaxBoardName   = 60
+)
+
+// Limits of the dashboards that everybody on a server sees.
+const (
+	MaxSharedBoards     = 50
+	MaxSharedBoardBytes = 32 << 10
 )
 
 const (
@@ -40,12 +47,25 @@ type Board struct {
 	Root BoardNode `json:"root"`
 }
 
+// SharedBoard is a dashboard that everybody on the server sees.
+// Version is a number that only grows, also when a dashboard of the same ID is made again; an edit names the one it was made from.
+type SharedBoard struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	Version   int64     `json:"version"`
+	UpdatedAt time.Time `json:"updated_at"`
+	Root      BoardNode `json:"root"`
+}
+
 // BoardNode is one panel, or a row or column of parts; Size is its share of the part it stands in.
+// Tall says that somebody gave a row of figures its height. Hidden stands in place of Repo in the answer to somebody who may not read that repository; it is never stored.
 type BoardNode struct {
 	ID     string      `json:"id,omitempty"`
 	Panel  string      `json:"panel,omitempty"`
 	Repo   string      `json:"repo,omitempty"`
+	Hidden bool        `json:"hidden,omitempty"`
 	Folded bool        `json:"folded,omitempty"`
+	Tall   bool        `json:"tall,omitempty"`
 	Dir    string      `json:"dir,omitempty"`
 	Size   float64     `json:"size"`
 	Parts  []BoardNode `json:"parts,omitempty"`
@@ -59,13 +79,42 @@ func (b *Boards) Count() int {
 	return len(b.List)
 }
 
+// Panels returns the panels of n in the order in which they are read.
+func (n BoardNode) Panels() []BoardNode {
+	if n.Parts == nil {
+		return []BoardNode{n}
+	}
+	var out []BoardNode
+	for _, p := range n.Parts {
+		out = append(out, p.Panels()...)
+	}
+	return out
+}
+
+// Each returns n with every panel replaced by what change makes of it; at is where the panel stands, as an issue names it.
+func (n BoardNode) Each(at string, change func(at string, panel BoardNode) BoardNode) BoardNode {
+	if n.Parts == nil {
+		return change(at, n)
+	}
+	parts := make([]BoardNode, len(n.Parts))
+	for i, p := range n.Parts {
+		parts[i] = p.Each(partAt(at, i), change)
+	}
+	n.Parts = parts
+	return n
+}
+
+func partAt(at string, i int) string { return fmt.Sprintf("%s.parts[%d]", at, i) }
+
 type boardReader struct {
 	seen map[string]struct{}
 	bad  func(field, format string, args ...any)
 }
 
 func validBoardName(s string) bool {
-	return s != "" && utf8.RuneCountInString(s) <= MaxBoardName && !strings.ContainsFunc(s, unicode.IsControl)
+	return s != "" && utf8.RuneCountInString(s) <= MaxBoardName && !strings.ContainsFunc(s, func(r rune) bool {
+		return unicode.In(r, unicode.Cc, unicode.Bidi_Control)
+	})
 }
 
 func (r boardReader) panel(n BoardNode, at string) bool {
@@ -80,6 +129,8 @@ func (r boardReader) panel(n BoardNode, at string) bool {
 		r.bad(at+".panel", "must be the name of a panel")
 	case n.Repo != "" && !validRepoRef(n.Repo):
 		r.bad(at+".repo", "must be a repository as owner/name")
+	case n.Hidden:
+		r.bad(at+".hidden", "must name a repository, or none for all of them")
 	case len(r.seen) == MaxBoardPanels:
 		r.bad(at, "at most %d panels on a board", MaxBoardPanels)
 	default:
@@ -105,12 +156,12 @@ func (r boardReader) node(n BoardNode, at string, depth int) bool {
 	case n.Dir != boardRow && n.Dir != boardColumn:
 		r.bad(at+".dir", "must be %s or %s", boardRow, boardColumn)
 		return false
-	case n.ID != "" || n.Panel != "" || n.Repo != "" || n.Folded:
+	case n.ID != "" || n.Panel != "" || n.Repo != "" || n.Hidden || n.Folded:
 		r.bad(at, "is a panel and a %s at once", n.Dir)
 		return false
 	}
 	for i, p := range n.Parts {
-		if !r.node(p, fmt.Sprintf("%s.parts[%d]", at, i), depth+1) {
+		if !r.node(p, partAt(at, i), depth+1) {
 			return false
 		}
 	}
@@ -145,4 +196,21 @@ func (b *Boards) normalize(bad func(field, format string, args ...any)) *Boards 
 		}
 	}
 	return out
+}
+
+// Normalize returns b with a clean name, and every issue found; an issue means that it must not be stored.
+func (b SharedBoard) Normalize() (SharedBoard, []PreferenceIssue) {
+	var issues []PreferenceIssue
+	bad := func(field, format string, args ...any) {
+		issues = append(issues, PreferenceIssue{Field: field, Message: fmt.Sprintf(format, args...)})
+	}
+	b.Name = strings.TrimSpace(b.Name)
+	if !boardIDPattern.MatchString(b.ID) {
+		bad("id", "must be lowercase letters, digits, - or _, at most 48")
+	}
+	if !validBoardName(b.Name) {
+		bad("name", "must be 1 to %d characters", MaxBoardName)
+	}
+	boardReader{seen: make(map[string]struct{}), bad: bad}.node(b.Root, "root", 0)
+	return b, issues
 }

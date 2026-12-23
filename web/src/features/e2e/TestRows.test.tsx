@@ -145,7 +145,7 @@ describe('the rows of tests', () => {
   it('say how many there are when only the first came', () => {
     const many = Array.from({ length: 300 }, (_, i) => e2eTest({ id: `t${i}` }))
     const out = renderToStaticMarkup(<TestRows tests={many} total={50_000} to={to} tools={[go]} />)
-    expect(out).toContain('Show 100 more of 49900')
+    expect(out).toContain('Show 100 more of 49,900')
   })
 
   it('show a quarantined failure without its red, and say what it is', () => {

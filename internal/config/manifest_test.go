@@ -88,9 +88,9 @@ func TestAManifestSaysTheLineOfEachProblem(t *testing.T) {
 		"since: 2d":                         {"since: 2w", "query.since must be a number of hours or days"},
 		"limit: 5":                          {"limit: many", "query.limit"},
 		"on: [run, job], ":                  {"", "a link needs on"},
-		"{big: 0.5}":                        {"{big: -1}", "prices.big must be >= 0"},
+		"{big: 0.5}":                        {"{big: -1}", "prices.big must be 0 or more"},
 		"rules:":                            {"rule:", "unknown key \"rule\""},
-		"detectors:\n":                      {"detectors:\n  - text\n", "extension.yaml:8: detectors must hold mappings"},
+		"detectors:\n":                      {"detectors:\n  - text\n", `extension.yaml:8: detectors must hold entries with settings of their own, got "text"`},
 	} {
 		src := strings.Replace(wholeManifest, from, tc.to, 1)
 		if src == wholeManifest {

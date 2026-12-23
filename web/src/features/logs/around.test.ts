@@ -43,6 +43,26 @@ describe('nearLines', () => {
     ])
   })
 
+  it('counts no line that only draws a rule or a frame', () => {
+    const texts = [
+      'a',
+      'b',
+      'c',
+      'd',
+      '   |',
+      '=====',
+      'FAIL',
+      '┌───┐',
+      '',
+      '--- ***',
+      '1 | x',
+      '  | ^~~',
+      'e',
+    ]
+    const drawn: LinesAround = { from: 7, to: 7, lines: numbered(1, texts) }
+    expect(numbers(nearLines(line({ text: 'FAIL' }), drawn))).toEqual([1, 2, 3, 4, 7, 11, 12, 13])
+  })
+
   it('tells two lines of one moment apart by their number, else by their text', () => {
     const twins: LinesAround = { from: 2, to: 4, lines: numbered(1, ['a', 'FAIL', 'ok', 'FAIL', 'b']) }
     const ownOf = (l: LogLine) => nearLines(l, twins).find((x) => x.own)?.n

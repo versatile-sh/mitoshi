@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import {
+  fieldOf,
+  instantOf,
   ranges,
   rangeLabel,
   setTimeRange,
@@ -8,22 +10,20 @@ import {
   useTimeRange,
   type TimeRange,
 } from '../app/range'
+import { pageTime } from '../lib/now'
+import { usePrefs } from '../lib/prefs'
 import { Button, Icon, ListOption, Popover, TextField } from '../ui'
 
-const p = (n: number): string => String(n).padStart(2, '0')
-
-const local = (iso: string): string => {
-  const d = new Date(iso)
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
-}
-
 const Panel = ({ time, close }: { time: TimeRange; close: () => void }) => {
+  const { timezone } = usePrefs()
   const [from, setFrom] = useState(() =>
-    local(time.kind === 'custom' ? time.from : new Date(Date.now() - 3_600_000).toISOString()),
+    fieldOf(time.kind === 'custom' ? Date.parse(time.from) : pageTime() - 3_600_000, timezone),
   )
-  const [to, setTo] = useState(() => local(time.kind === 'custom' ? time.to : new Date().toISOString()))
-  const a = Date.parse(from)
-  const b = Date.parse(to)
+  const [to, setTo] = useState(() =>
+    fieldOf(time.kind === 'custom' ? Date.parse(time.to) : pageTime(), timezone),
+  )
+  const a = instantOf(from, timezone)
+  const b = instantOf(to, timezone)
   const valid = Number.isFinite(a) && Number.isFinite(b) && a < b
   return (
     <div className="range-panel">
@@ -54,7 +54,7 @@ const Panel = ({ time, close }: { time: TimeRange; close: () => void }) => {
           close()
         }}
       >
-        <p className="range-title">Custom range</p>
+        <p className="range-title">Custom range{timezone === 'local' ? '' : `, ${timezone}`}</p>
         <TextField label="From" type="datetime-local" value={from} onChange={setFrom} />
         <TextField
           label="To"

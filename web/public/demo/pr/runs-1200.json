@@ -1,0 +1,8 @@
+{
+ "branch": "perf/batches",
+ "commits": [
+  {"sha":"1ebc3a7b735ac22bb46c4e896ca86200342a2cc9","subject":"Fix what the review found","head":true,"runs":[{"provider":"github","repo":"versatile-sh/vxc","id":50320948487,"attempt":1,"number":2309,"workflow":"ci","branch":"perf/batches","sha":"1ebc3a7b735ac22bb46c4e896ca86200342a2cc9","event":"pull_request","ref_class":"pr","title":"Load packages in batches","actor":"kim","url":"https://github.com/versatile-sh/vxc/actions/runs/50320948487","status":"completed","conclusion":"success","created_at":"2026-12-17T12:51:49Z","duration_s":291,"queue_s":6,"max_queue_s":12,"jobs_done":9,"jobs_total":9,"findings":5,"top_severity":"low","trend":{"n":1,"p50_s":317,"p90_s":317,"delta_s":-26,"delta_pct":-8.201892744479496,"verdict":"unknown"},"cost_usd":0.258}]},
+  {"sha":"42dff34700f63ee906e0dee43e52c13c1ae5cf73","subject":"Load packages in batches","head":false,"runs":[{"provider":"github","repo":"versatile-sh/vxc","id":50319377495,"attempt":1,"number":2301,"workflow":"ci","branch":"perf/batches","sha":"42dff34700f63ee906e0dee43e52c13c1ae5cf73","event":"pull_request","ref_class":"pr","title":"Load packages in batches","actor":"kim","url":"https://github.com/versatile-sh/vxc/actions/runs/50319377495","status":"completed","conclusion":"success","created_at":"2026-12-16T11:11:38Z","duration_s":317,"queue_s":7,"max_queue_s":16,"jobs_done":9,"jobs_total":9,"findings":5,"top_severity":"low","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":0.258}]}
+ ],
+ "more": false
+}

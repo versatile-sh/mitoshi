@@ -1,0 +1,26 @@
+{
+  "links": [
+    {
+      "login": "mei",
+      "provider": "Company SSO",
+      "issuer": "https://id.example.com",
+      "sub": "00u7m3q8",
+      "since": "2026-12-14T10:42:05Z"
+    },
+    {
+      "login": "dee",
+      "provider": "Company SSO",
+      "issuer": "https://id.example.com",
+      "sub": "00u4d7k2",
+      "since": "2026-11-30T07:38:51Z"
+    },
+    {
+      "login": "idris",
+      "provider": "Company SSO",
+      "issuer": "https://id.example.com",
+      "sub": "00u2h9v4",
+      "since": "2026-11-26T13:05:27Z"
+    }
+  ],
+  "more": false
+}

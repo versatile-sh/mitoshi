@@ -1,4 +1,4 @@
-import { duration, plural, relative } from '../../lib/format'
+import { count, duration, plural, relative } from '../../lib/format'
 import { Icon, StatusIcon, Tooltip, type IconName, type Tone } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { liveElapsed } from '../livetests/derive'
@@ -153,16 +153,16 @@ const Row = ({ machine: m, clock }: { machine: LiveMachine; clock: Clock }) => {
             ? '–'
             : m.planned === null
               ? plural(ended, 'spec')
-              : `${ended} of ${plural(m.planned, 'spec')}`}
+              : `${count(ended)} of ${plural(m.planned, 'spec')}`}
         </span>
       </span>
       <SpecBar counts={m.specs} />
       <span className="live-line">
         <Doing machine={m} clock={clock} />
         <span className="live-bad">
-          {m.failed > 0 ? <span className="is-danger">{m.failed} failed</span> : null}
-          {m.flaky ? <span className="is-warn">{m.flaky} flaky</span> : null}
-          {m.specs.not_run > 0 ? <span>{m.specs.not_run} not run</span> : null}
+          {m.failed > 0 ? <span className="is-danger">{count(m.failed)} failed</span> : null}
+          {m.flaky ? <span className="is-warn">{count(m.flaky)} flaky</span> : null}
+          {m.specs.not_run > 0 ? <span>{count(m.specs.not_run)} not run</span> : null}
         </span>
       </span>
     </li>

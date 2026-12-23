@@ -11,15 +11,22 @@ import (
 	"time"
 )
 
-const statusBody = 64 << 10
+const (
+	statusBody    = 64 << 10
+	notAccessible = "Resource not accessible by"
+	maxWords      = 300
+	unreachable   = "unreachable"
+)
 
-// Status is what a credential can do against GitHub; it never carries the credential.
+// Status is what a credential can do against GitHub; it never carries the credential. Err is why it is not connected.
 type Status struct {
 	Source    string      `json:"source"`
 	Connected bool        `json:"connected"`
 	Scopes    []string    `json:"scopes"`
 	Rate      *RateStatus `json:"rate"`
 	Problem   string      `json:"problem,omitempty"`
+	TokenPage string      `json:"token_page,omitempty"`
+	Err       error       `json:"-"`
 }
 
 // RateStatus is the core REST rate limit of the credential.
@@ -34,7 +41,7 @@ func (c *Client) Status(ctx context.Context, source string) Status {
 	st := Status{Source: source}
 	resp, err := c.Get(ctx, "/rate_limit")
 	if err != nil {
-		st.Problem = ProblemOf(err)
+		st.Problem, st.Err = ProblemOf(err), err
 		return st
 	}
 	defer func() { _ = resp.Body.Close() }()
@@ -58,12 +65,13 @@ func (c *Client) Status(ctx context.Context, source string) Status {
 	return st
 }
 
-// StatusFunc returns a probe that keeps its last answer for ttl, so repeated asks cost one GitHub call; a page is answered at once by an older one that was connected.
+// StatusFunc returns a probe that keeps its last answer for ttl, so repeated asks cost one GitHub call; a page is answered at once by an older one that was connected. That GitHub gave no answer is kept for a moment only.
 func (c *Client) StatusFunc(source string, ttl time.Duration) func(context.Context) Status {
 	k := kept[Status]{
 		key: "status|" + source + "|" + c.asker(), every: ttl, young: true,
 		ask:   func(ctx context.Context) (Status, error) { st := c.Status(ctx, source); return st, ctx.Err() },
 		holds: func(st Status) bool { return st.Connected },
+		soon:  func(st Status) bool { return st.Problem == unreachable },
 	}
 	return func(ctx context.Context) Status {
 		st, err := keep(ctx, c, k)
@@ -84,7 +92,7 @@ func splitScopes(raw string) []string {
 	return out
 }
 
-// ProblemOf names a failed GitHub request: rate_limited, bad_credentials, http_<status> or unreachable.
+// ProblemOf names a failed GitHub request: rate_limited, bad_credentials, sso_required, no_permission, http_<status> or unreachable.
 func ProblemOf(err error) string {
 	var rl *RateLimitError
 	var api *APIError
@@ -93,9 +101,24 @@ func ProblemOf(err error) string {
 		return "rate_limited"
 	case errors.As(err, &api) && api.Status == http.StatusUnauthorized:
 		return "bad_credentials"
+	case errors.As(err, &api) && api.SSO:
+		return "sso_required"
+	case errors.As(err, &api) && api.Status == http.StatusForbidden && strings.HasPrefix(api.Message, notAccessible):
+		return "no_permission"
 	case errors.As(err, &api):
 		return "http_" + strconv.Itoa(api.Status)
 	default:
-		return "unreachable"
+		return unreachable
 	}
+}
+
+// Words is what GitHub itself said to a refusal without a name of its own, as when an organization allows only some addresses or tokens.
+func (e *APIError) Words() string {
+	if e.Status != http.StatusForbidden || e.SSO || strings.HasPrefix(e.Message, notAccessible) || e.Message == http.StatusText(e.Status) {
+		return ""
+	}
+	if words := []rune(e.Message); len(words) > maxWords {
+		return string(words[:maxWords]) + "…"
+	}
+	return e.Message
 }

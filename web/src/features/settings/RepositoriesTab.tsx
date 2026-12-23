@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { href } from '../../app/route'
 import { toggleFavourite } from '../../app/workspaceSlice'
@@ -6,6 +6,8 @@ import { plural } from '../../lib/format'
 import { Button, ClipLink, Input, SearchField } from '../../ui'
 import { GuidedEmpty } from '../onboarding/empty'
 import { FOLLOW_COMMAND } from '../onboarding/snippets'
+import { ChooseRepos, overLimit } from '../repos/MissingRepos'
+import { useFleetReposQuery } from '../workspace/api'
 import { REPO_EXAMPLE, useFollow } from './FollowForm'
 import type { SettingsDoc } from './model'
 import { Setting } from './Setting'
@@ -49,7 +51,7 @@ const FollowRow = ({
       <Setting
         id="follow"
         label="Follow a repository"
-        help="The server first checks that its token can read it, then reads its latest runs."
+        help="Its name or its address. The server first checks that its token can read it, then reads its latest runs."
         htmlFor="follow-name"
         aside={
           error ? (
@@ -58,7 +60,7 @@ const FollowRow = ({
             </span>
           ) : saver.problem ? (
             <span className="field-error" role="alert">
-              {saver.problem.detail || saver.problem.title}
+              {saver.problem}
             </span>
           ) : gone ? (
             <>
@@ -97,15 +99,11 @@ const FollowRow = ({
 const RepoRow = ({
   repo,
   favourite,
-  locked,
-  busy,
-  onRemove,
+  children,
 }: {
   repo: string
   favourite: boolean
-  locked: string
-  busy: boolean
-  onRemove: () => void
+  children: ReactNode
 }) => {
   const dispatch = useAppDispatch()
   return (
@@ -125,32 +123,87 @@ const RepoRow = ({
           >
             Favourite
           </Button>
-          <Button
-            variant="ghost"
-            icon="x"
-            aria-label={`Stop following ${repo}`}
-            disabled={locked !== '' || busy}
-            onClick={onRemove}
-          >
-            Unfollow
-          </Button>
+          {children}
         </div>
       </div>
     </li>
   )
 }
 
-/** The repositories this server reads: one form to follow another, and the list with its own search. */
-export const RepositoriesTab = ({ doc }: { doc: SettingsDoc }) => {
-  const saver = useSave()
+type RepoGroupProps = {
+  id?: string
+  title: string
+  repos: readonly string[]
+  /** What else there is to know about them, after how many they are. */
+  about?: ReactNode
+  /** What a row offers beside the favourite. */
+  act?: (repo: string) => ReactNode
+}
+
+/** Some of the followed repositories by name, with a search of their own once they are many. */
+const RepoGroup = ({ id, title, repos, about, act }: RepoGroupProps) => {
   const favourites = useAppSelector((s) => s.workspace.prefs.favourites)
   const [query, setQuery] = useState('')
-  const [gone, setGone] = useState<Gone | null>(null)
-  const { repos, canFollow } = doc.general
-  const locked = doc.writable ? '' : doc.readOnlyReason || 'This server is read only.'
-  const off = locked || (canFollow ? '' : FIXED_LIST)
   const starred = new Set(favourites.map((f) => f.toLowerCase()))
   const shown = reposNamed(repos, query)
+  const all = plural(repos.length, 'repository', 'repositories')
+  return (
+    <Group
+      {...(id ? { id } : {})}
+      title={title}
+      note={
+        <>
+          {query.trim() ? `${shown.length} of ${all}` : all}
+          {about}
+        </>
+      }
+      {...(repos.length >= SEARCH_FROM
+        ? {
+            tools: (
+              <SearchField
+                label={`${title}: search by name`}
+                placeholder="Search by name"
+                value={query}
+                onChange={setQuery}
+              />
+            ),
+          }
+        : {})}
+    >
+      {shown.length === 0 ? (
+        <p className="st-row muted">No followed repository has that name.</p>
+      ) : (
+        <ul className="st-list" aria-label={title}>
+          {shown.map((r) => (
+            <RepoRow key={r} repo={r} favourite={starred.has(r.toLowerCase())}>
+              {act?.(r)}
+            </RepoRow>
+          ))}
+        </ul>
+      )}
+    </Group>
+  )
+}
+
+const AboutFound = () => {
+  const { over } = useFleetReposQuery(undefined, {
+    selectFromResult: ({ data }) => ({ over: data?.notFollowed ?? 0 }),
+  })
+  return (
+    <>
+      . {over > 0 ? `${overLimit(over)} ` : ''}
+      <ChooseRepos />
+    </>
+  )
+}
+
+/** The repositories this server reads: one form to follow another, those that somebody named and those that it follows because its token can read them. */
+export const RepositoriesTab = ({ doc }: { doc: SettingsDoc }) => {
+  const saver = useSave()
+  const [gone, setGone] = useState<Gone | null>(null)
+  const { repos, found, canFollow } = doc.general
+  const locked = doc.writable ? '' : doc.readOnlyReason || 'This server is read only.'
+  const off = locked || (canFollow ? '' : FIXED_LIST)
   const follow = (repo: string) => {
     setGone(null)
     void saver.save({ general: { repos: { add: [repo] } } })
@@ -165,28 +218,25 @@ export const RepositoriesTab = ({ doc }: { doc: SettingsDoc }) => {
       <Group title="Follow">
         <FollowRow saver={saver} locked={off} gone={gone} onFollow={() => setGone(null)} />
       </Group>
-      <Group
-        id="repos"
-        title="Followed"
-        note={
-          query.trim()
-            ? `${shown.length} of ${plural(repos.length, 'repository', 'repositories')}`
-            : plural(repos.length, 'repository', 'repositories')
-        }
-        {...(repos.length >= SEARCH_FROM
-          ? {
-              tools: (
-                <SearchField
-                  label="Search the followed repositories"
-                  placeholder="Search by name"
-                  value={query}
-                  onChange={setQuery}
-                />
-              ),
-            }
-          : {})}
-      >
-        {repos.length === 0 ? (
+      {repos.length > 0 ? (
+        <RepoGroup
+          id="repos"
+          title={found.length > 0 ? 'Followed by name' : 'Followed'}
+          repos={repos}
+          act={(repo) => (
+            <Button
+              variant="ghost"
+              icon="x"
+              aria-label={`Stop following ${repo}`}
+              disabled={off !== '' || saver.saving}
+              onClick={() => void remove(repo)}
+            >
+              Unfollow
+            </Button>
+          )}
+        />
+      ) : found.length === 0 ? (
+        <Group id="repos" title="Followed" note={plural(0, 'repository', 'repositories')}>
           <div className="st-blank">
             <GuidedEmpty
               title="No repository is followed"
@@ -194,23 +244,16 @@ export const RepositoriesTab = ({ doc }: { doc: SettingsDoc }) => {
               action={{ kind: 'command', code: FOLLOW_COMMAND, label: 'serve command' }}
             />
           </div>
-        ) : shown.length === 0 ? (
-          <p className="st-row muted">No followed repository has that name.</p>
-        ) : (
-          <ul className="st-list" aria-label="Followed repositories">
-            {shown.map((r) => (
-              <RepoRow
-                key={r}
-                repo={r}
-                favourite={starred.has(r.toLowerCase())}
-                locked={off}
-                busy={saver.saving}
-                onRemove={() => void remove(r)}
-              />
-            ))}
-          </ul>
-        )}
-      </Group>
+        </Group>
+      ) : null}
+      {found.length > 0 ? (
+        <RepoGroup
+          {...(repos.length === 0 ? { id: 'repos' } : {})}
+          title="Followed through your token"
+          repos={found}
+          about={<AboutFound />}
+        />
+      ) : null}
     </Sheet>
   )
 }

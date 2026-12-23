@@ -36,7 +36,7 @@ export const unjudgedText = (counts: Counts): string => {
   const n = s.runs - s.judged
   return n === 0 || s.judged === 0
     ? ''
-    : `${plural(n, 'run')} without samples or enough earlier runs ${n === 1 ? 'is' : 'are'} left out`
+    : `${plural(n, 'run')} left out: no measurements, or too few earlier runs to compare with`
 }
 
 /** What a rule says about the last runs, in force or as a draft, ready to be drawn. */

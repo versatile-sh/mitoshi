@@ -3,6 +3,7 @@ import { useConfig } from '../../app/config'
 import { useTimeRange } from '../../app/range'
 import { useVariables } from '../../app/variables'
 import { dateTime } from '../../lib/format'
+import { pageTime } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
 import { Icon, LinkButton } from '../../ui'
 import { windowOf } from '../trends/derive'
@@ -24,7 +25,7 @@ export const ExportsBanner = ({ runs, repo }: ExportsBannerProps) => {
   const notice = useMemo(() => exportsNotice(config), [config])
   if (!notice) return null
   const before = runsBeforeExport(runs, notice.since)
-  const win = windowOf(time, Date.now())
+  const win = windowOf(time, pageTime())
   const href = repo
     ? grafanaUrl(notice.grafanaUrl, {
         repo,

@@ -1,0 +1,45 @@
+.artifacts-table {
+  --dt-cols: minmax(10rem, 3fr) 5rem minmax(7rem, 1.2fr) minmax(7rem, 1.2fr) 8rem;
+}
+.art-name {
+  overflow-wrap: anywhere;
+}
+.art-word {
+  display: none;
+}
+@container dt (width > 52rem) {
+  .artifacts-table tbody tr {
+    min-block-size: var(--row);
+  }
+  .artifacts-table .col-num {
+    padding-inline-end: var(--space-4);
+  }
+}
+@container dt (max-width: 52rem) {
+  .artifacts-table tbody tr {
+    grid-template-columns: auto auto auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 var(--space-3);
+    padding-block: var(--space-2);
+  }
+  .artifacts-table .art-name {
+    grid-column: 1 / 5;
+  }
+  .artifacts-table .art-fact {
+    grid-row: 2;
+    color: var(--muted);
+    font-family: var(--font-body);
+    font-size: var(--text-meta);
+    text-align: start;
+  }
+  .artifacts-table .art-word {
+    display: inline;
+  }
+  .artifacts-table .art-get {
+    grid-row: 1 / 3;
+    grid-column: 5;
+  }
+  .art-get .btn-label {
+    display: none;
+  }
+}

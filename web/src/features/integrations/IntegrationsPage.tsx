@@ -21,20 +21,20 @@ const POLL_MS = 15_000
 const Sinks = ({ sinks }: { sinks: IntegrationsDoc['sinks'] }) => {
   const silent = sinks.filter((s) => !s.urlConfigured).length
   return (
-    <Fact id="sinks" label="Sinks" help="Slack, Microsoft Teams and other places that hear of a run.">
+    <Fact id="sinks" label="Destinations" help="Slack, Microsoft Teams and other places that hear of a run.">
       {sinks.length === 0 ? (
         <>
           None, so nothing is sent.{' '}
           <RouteLink className="goes" to={newHref('sinks')}>
-            Connect Slack or another channel
+            Connect Slack or another destination
           </RouteLink>
         </>
       ) : (
         <>
-          {plural(sinks.length, 'sink')}
+          {plural(sinks.length, 'destination')}
           {silent > 0 ? `, ${silent} without an address` : ''}.{' '}
           <RouteLink className="goes" to={href({ name: 'alerting', tab: 'sinks' })}>
-            Open the sinks
+            Open the destinations
           </RouteLink>
         </>
       )}

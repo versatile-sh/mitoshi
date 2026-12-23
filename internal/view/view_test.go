@@ -162,6 +162,30 @@ func TestTrendVerdicts(t *testing.T) {
 	}
 }
 
+func TestAnAttemptThatRanOnlySomeJobsIsNotComparedWithWholeRuns(t *testing.T) {
+	t.Parallel()
+	job := func(id int64, name string, started, ended int) model.Job {
+		return model.Job{ID: id, Name: name, Status: model.StatusCompleted, Conclusion: model.ConclusionSuccess, RunnerName: "r", CreatedAt: *at(1001), StartedAt: at(started), CompletedAt: at(ended)}
+	}
+	for name, c := range map[string]struct {
+		build model.Job
+		told  bool
+	}{
+		"only the tests ran again": {job(10, "build", 0, 100), false},
+		"every job ran again":      {job(10, "build", 1002, 1100), true},
+	} {
+		run := model.Run{
+			RunRef: model.RunRef{Provider: "github", Repo: "o/r", ID: 1, Attempt: 2}, Workflow: "ci", Status: model.StatusCompleted, Conclusion: model.ConclusionSuccess,
+			CreatedAt: t0, StartedAt: at(1000), CompletedAt: at(1130), Jobs: []model.Job{c.build, job(11, "test", 1002, 1130)},
+		}
+		run.MarkJobs()
+		v := view.Build(model.Input{Run: run, Now: *at(1200), History: []model.Run{histRun(0, 100, 50), histRun(1, 100, 50), histRun(2, 100, 50)}}, nil)
+		if (v.Trend != nil) != c.told {
+			t.Errorf("%s: trend of the run = %+v", name, v.Trend)
+		}
+	}
+}
+
 func TestFootprintAndSaturationPerStep(t *testing.T) {
 	t.Parallel()
 	in := runningInput(60, nil, nil)

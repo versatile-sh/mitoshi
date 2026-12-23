@@ -1,5 +1,6 @@
 import { Suspense } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { prerender } from 'react-dom/static'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { part } from './part'
 
@@ -11,6 +12,16 @@ const drawn = (Part: (props: { to: string }) => React.ReactNode): string =>
       <Part to="you" />
     </Suspense>,
   )
+
+const settled = async (Part: (props: { to: string }) => React.ReactNode): Promise<string> => {
+  const { prelude } = await prerender(
+    <Suspense fallback={<i>waits</i>}>
+      <Part to="you" />
+    </Suspense>,
+    { onError: () => undefined },
+  )
+  return (await new Response(prelude).text()).replaceAll(/<!--.*?-->/g, '')
+}
 
 describe('a component whose code loads apart', () => {
   it('waits in the nearest Suspense while its code is not here', () => {
@@ -38,5 +49,13 @@ describe('a component whose code loads apart', () => {
     expect(Part.isWarm()).toBe(false)
     await Part.warm()
     expect(Part.isWarm()).toBe(true)
+  })
+
+  it('asks for its code anew when it is drawn again after a failure, so that "Try again" does something', async () => {
+    const load = vi.fn(async () => ({ Hello })).mockRejectedValueOnce(new Error('gone'))
+    const Part = part(load, (m) => m.Hello)
+    expect(await settled(Part)).toContain('waits')
+    expect(await settled(Part)).toBe('<p>Hello you</p>')
+    expect(load).toHaveBeenCalledTimes(2)
   })
 })

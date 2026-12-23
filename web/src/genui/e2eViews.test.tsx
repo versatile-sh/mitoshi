@@ -131,7 +131,7 @@ const history = {
 
 const payloads = { e2e_runs: runs, e2e_run: run, e2e_test: test, e2e_history: history }
 
-describe('the browser test tools', () => {
+describe('the tools of the tests', () => {
   it('map to a kind that takes their payload once its text is lifted', () => {
     expect(kindOfTool('list_e2e_runs')).toBe('e2e_runs')
     expect(kindOfTool('get_e2e_run')).toBe('e2e_run')
@@ -205,9 +205,9 @@ describe('E2ERunView', () => {
     expect(out).not.toMatch(/from attempt/i)
   })
 
-  it('says so when the run has no browser tests', () => {
+  it('says so when the run has no test results', () => {
     const none: E2ERunResult = { repo: 'o/r', run_id: 1, run_attempt: 1, runs: [] }
-    expect(html(<E2ERunView data={none} />)).toContain('No browser tests in this run')
+    expect(html(<E2ERunView data={none} />)).toContain('No test results in this run')
   })
 })
 

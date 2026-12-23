@@ -1,17 +1,5 @@
 .live-frame {
   --frame-cols: minmax(0, 3fr) minmax(19rem, 2fr);
-  --live-list: min(var(--panel-max-l), 80dvh);
-}
-@container page (min-width: 52rem) {
-  .live-frame:not(.is-whole) {
-    --live-list: var(--panel-floor);
-  }
-}
-.live-frame > :first-child[data-panel-size='fill'] {
-  min-block-size: var(--live-list);
-}
-.live-frame > :first-child[data-panel-size='fill'] > .cell-body {
-  flex: 1 1 0;
 }
 .live-w-where {
   inline-size: 11rem;
@@ -22,6 +10,11 @@
 @container page (min-width: 30rem) {
   .e2e-table .live-opt-ended {
     display: table-cell;
+  }
+}
+@container page (width < 30rem) {
+  .live-specs :is(th, td):has(+ .live-opt-ended) {
+    padding-inline-end: var(--dt-end);
   }
 }
 @container page (min-width: 72rem) {
@@ -38,11 +31,11 @@
 .live-specs :is(thead, tr) {
   overflow-anchor: none;
 }
-.live-specs tbody + tbody > tr:first-child > td {
+.live-specs tbody > tr:first-child > td {
   border-block-start: 1px solid var(--line);
 }
-.live-specs .e2e-name-trail {
-  font-weight: 400;
+.live-specs thead + tbody > tr:first-child > td {
+  border-block-start-color: transparent;
 }
 .live-test {
   padding-inline-start: calc(var(--icon-status) + var(--space-2));

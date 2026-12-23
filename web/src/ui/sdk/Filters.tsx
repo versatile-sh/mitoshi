@@ -9,7 +9,7 @@ import {
 } from '../Filters'
 import { Icon } from '../Icon'
 import type { OpenOnMount } from '../lazy'
-import { OptionList, PickPanel } from './MultiSelect'
+import { NoOption, OptionList, PickPanel, useAsking } from './MultiSelect'
 import { Popover } from './Popover'
 import './sdk.css'
 
@@ -29,11 +29,14 @@ const Fields = ({ fields, onOpen }: FieldsProps) => (
   </div>
 )
 
-type FirstProps = Pick<FiltersProps, 'fields' | 'onChange' | 'onClear'> & { onOpen: (key: string) => void }
+type PanelProps = Pick<FiltersProps, 'fields' | 'onChange' | 'onClear' | 'looking' | 'onAsk'>
 
-const First = ({ fields, onChange, onClear, onOpen }: FirstProps) => {
+type FirstProps = PanelProps & { onOpen: (key: string) => void }
+
+const First = ({ fields, onChange, onClear, onOpen, looking = false, onAsk }: FirstProps) => {
   const [query, setQuery] = useState('')
   const host = useRef<HTMLDivElement>(null)
+  useAsking(onAsk, query)
   const hits = filterHits(fields, query)
   const move = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
@@ -63,7 +66,7 @@ const First = ({ fields, onChange, onClear, onOpen }: FirstProps) => {
       {query.trim() === '' ? (
         <Fields fields={fields} onOpen={onOpen} />
       ) : hits.length === 0 ? (
-        <p data-slot="pick-empty">Nothing matches</p>
+        <NoOption looking={looking} typed={query} />
       ) : (
         <div data-slot="pick-groups">
           {hits.map((f) => (
@@ -76,6 +79,7 @@ const First = ({ fields, onChange, onClear, onOpen }: FirstProps) => {
                 options={f.options}
                 value={f.value}
                 onChange={(v) => onChange(f.key, v)}
+                single={f.single ?? false}
                 {...(f.labels ? { labels: f.labels } : {})}
               />
             </div>
@@ -93,9 +97,9 @@ const First = ({ fields, onChange, onClear, onOpen }: FirstProps) => {
   )
 }
 
-type OneProps = { field: FilterField; onChange: FiltersProps['onChange']; onBack: () => void }
+type OneProps = Omit<PanelProps, 'fields' | 'onClear'> & { field: FilterField; onBack: () => void }
 
-const One = ({ field, onChange, onBack }: OneProps) => {
+const One = ({ field, onChange, onBack, looking = false, onAsk }: OneProps) => {
   const leave = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key !== 'Backspace' || !(e.target instanceof HTMLInputElement) || e.target.value !== '') return
     e.preventDefault()
@@ -112,19 +116,23 @@ const One = ({ field, onChange, onBack }: OneProps) => {
         options={field.options}
         value={field.value}
         onChange={(v) => onChange(field.key, v)}
+        looking={looking}
+        onAsk={onAsk}
+        {...(field.total === undefined ? {} : { total: field.total })}
+        single={field.single ?? false}
         {...(field.labels ? { labels: field.labels } : {})}
       />
     </div>
   )
 }
 
-const Panel = ({ fields, onChange, onClear }: Pick<FiltersProps, 'fields' | 'onChange' | 'onClear'>) => {
+const Panel = ({ fields, onClear, ...rest }: PanelProps) => {
   const [at, setAt] = useState<string | null>(null)
   const field = fields.find((f) => f.key === at)
   return field ? (
-    <One key={field.key} field={field} onChange={onChange} onBack={() => setAt(null)} />
+    <One key={field.key} field={field} onBack={() => setAt(null)} {...rest} />
   ) : (
-    <First fields={fields} onChange={onChange} onClear={onClear} onOpen={setAt} />
+    <First fields={fields} onClear={onClear} onOpen={setAt} {...rest} />
   )
 }
 
@@ -135,6 +143,14 @@ export const Filters = ({ openOnMount, ...props }: FiltersProps & OpenOnMount) =
     {...filtersTrigger(props)}
     {...(openOnMount ? { openOnMount } : {})}
   >
-    {() => <Panel fields={props.fields} onChange={props.onChange} onClear={props.onClear} />}
+    {() => (
+      <Panel
+        fields={props.fields}
+        onChange={props.onChange}
+        onClear={props.onClear}
+        looking={props.looking ?? false}
+        onAsk={props.onAsk}
+      />
+    )}
   </Popover>
 )

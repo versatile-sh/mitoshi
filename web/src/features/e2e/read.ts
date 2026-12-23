@@ -36,6 +36,7 @@ import {
   type PastResult,
   type RunRow,
   type Severity,
+  type StillFailing,
   type Shards,
   type SpecStat,
   type SuiteStat,
@@ -352,6 +353,12 @@ const facets = (v: unknown): Facets => {
   }
 }
 
+const stillFailing = (v: unknown): StillFailing | null => {
+  if (v === null || v === undefined) return null
+  const o = asRecord(v)
+  return { still: num(o['still']), quarantined: num(o['quarantined']) }
+}
+
 /** Reads the runs with test results of the fleet or of one repository. */
 export const readFleet = (body: unknown): E2EFleet => {
   const o = asRecord(body)
@@ -451,6 +458,7 @@ export const readTests = (body: unknown): E2ETests => {
     tests: list(o['tests']).map(testStat),
     total: num(o['total']),
     severity: severity(o['severity']),
+    failing: stillFailing(o['failing']),
     coverage: coverage(o['coverage']),
     next: str(o['next']),
   }

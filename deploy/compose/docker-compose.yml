@@ -8,6 +8,7 @@ services:
       dockerfile: deploy/Dockerfile
       target: source
     restart: unless-stopped
+    stop_grace_period: 30s
     depends_on:
       postgres:
         condition: service_healthy
@@ -33,7 +34,7 @@ services:
       - no-new-privileges:true
 
   postgres:
-    image: postgres:17
+    image: ${MITOSHI_POSTGRES_IMAGE:-postgres:17}
     restart: unless-stopped
     environment:
       POSTGRES_USER: mitoshi_owner

@@ -15,7 +15,7 @@ const (
 	maxTuningText     = 300
 )
 
-// TuningReader reads where the runner time of a window went with the changes worth making, and asks the model of one workflow what a set of changes would do.
+// TuningReader reads where the machine time of a window went with the changes worth making, and asks the model of one workflow what a set of changes would do.
 type TuningReader interface {
 	Tuning(ctx context.Context, repo, since, until string) (tuning.Report, error)
 	WhatIf(ctx context.Context, repo, workflow string, edits []string, since, until string) (tuning.WhatIf, error)
@@ -24,8 +24,8 @@ type TuningReader interface {
 func init() {
 	Register(Spec{
 		Name: "get_tuning",
-		Description: "Get what to change to make CI faster or cheaper: where the runner time went, what of it was lost (overtaken runs, repeated steps, documentation-only runs, retries) and the next changes with their expected saving per run and per month, how it was estimated, its confidence and the YAML to paste. Nothing is applied. " +
-			"With repo and workflow it returns the model of that workflow instead: its jobs, critical path and cost today, and with edits what those changes would do to them. Read the check first: error_pct is how far the model is from the measured runs.",
+		Description: "Get what to change to make CI faster or cheaper: where the machine time went, what of it was lost (overtaken runs, repeated steps, documentation-only runs, retries) and the next changes with their expected saving per run and per month, how it was estimated, its confidence and the YAML to paste. Nothing is applied. " +
+			"With repo and workflow it returns the model of that workflow instead: its jobs, its longest path (critical_path) and its cost today, and with edits what those changes would do to them. Read the check first: error_pct is how far the model is from the measured runs.",
 		Schema: objectSchema(nil, withWindow(map[string]any{
 			"repo":     prop("string", "Repository as owner/name. Default: every repository you can read."),
 			"workflow": prop("string", "Workflow name; with repo, returns the model of this workflow."),

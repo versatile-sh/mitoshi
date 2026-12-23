@@ -30,13 +30,15 @@ export type Message = UserMessage | AssistantMessage
 export type Chat = {
   conversationId: string | null
   context: ChatContext | null
+  /** What it is about in words, as the page named it when the conversation began. */
+  about: string
   messages: Message[]
   busy: boolean
   serial: number
 }
 
 export type ChatAction =
-  | { type: 'send'; text: string; context: ChatContext | null }
+  | { type: 'send'; text: string; context: ChatContext | null; about?: string }
   | { type: 'retry' }
   | { type: 'event'; event: ChatEvent }
   | { type: 'http-failed'; problem: Problem }
@@ -49,6 +51,7 @@ export type ChatAction =
 export const emptyChat = (): Chat => ({
   conversationId: null,
   context: null,
+  about: '',
   messages: [],
   busy: false,
   serial: 0,
@@ -126,12 +129,14 @@ const apply = (chat: Chat, event: ChatEvent): Chat => {
   }
 }
 
-const send = (chat: Chat, text: string, context: ChatContext | null): Chat => {
+const send = (chat: Chat, text: string, context: ChatContext | null, about: string): Chat => {
   if (chat.busy) return chat
+  const opens = chat.conversationId === null
   const user: UserMessage = { id: `m${chat.serial}`, role: 'user', text }
   return {
     ...chat,
-    context: chat.conversationId === null ? context : chat.context,
+    context: opens ? context : chat.context,
+    about: opens ? about : chat.about,
     messages: [...chat.messages, user, placeholder(`m${chat.serial + 1}`)],
     busy: true,
     serial: chat.serial + 2,
@@ -154,7 +159,7 @@ const retry = (chat: Chat): Chat => {
 export const reduceChat = (chat: Chat, action: ChatAction): Chat => {
   switch (action.type) {
     case 'send':
-      return send(chat, action.text, action.context)
+      return send(chat, action.text, action.context, action.about ?? '')
     case 'retry':
       return retry(chat)
     case 'event':

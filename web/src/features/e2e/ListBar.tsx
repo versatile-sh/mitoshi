@@ -100,15 +100,22 @@ const ROOM = '(min-width: 96rem)'
 
 const isOn = (f: FilterField): boolean => f.value.length > 0
 
-type NarrowProps = { filters: FilterField[]; onFilter: SetFilter; onClear: () => void }
+const STRIP_ROOM = '(min-width: 112rem)'
+const CHIPS = 2
 
-const Narrow = ({ filters, onFilter, onClear }: NarrowProps) => {
-  const roomy = useMedia(ROOM)
-  const folds = filters.length > (roomy ? 2 : 1)
-  const chips = folds ? filters.filter((f) => roomy && isOn(f)) : filters
+type NarrowProps = { filters: FilterField[]; onFilter: SetFilter; onClear: () => void; strip?: boolean }
+
+/** The filters of a list: one button for all when they are many, and what is on as chips where there is room. In the `strip` of the tabs a narrow window has only the button, and it counts what is on when that needs more than two chips. */
+export const Narrow = ({ filters, onFilter, onClear, strip = false }: NarrowProps) => {
+  const roomy = useMedia(strip ? STRIP_ROOM : ROOM)
+  const on = filters.filter(isOn)
+  const folds = filters.length > (roomy ? CHIPS : strip ? 0 : 1)
+  const chips = !folds ? filters : roomy && (!strip || on.length <= CHIPS) ? on : []
   return (
     <>
-      {folds ? <Filters fields={filters} counted={!roomy} onChange={onFilter} onClear={onClear} /> : null}
+      {folds ? (
+        <Filters fields={filters} counted={chips.length < on.length} onChange={onFilter} onClear={onClear} />
+      ) : null}
       {chips.length > 0 ? (
         <span className="e2e-chips">
           {chips.map(({ key, ...f }) => (

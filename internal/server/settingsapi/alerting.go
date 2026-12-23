@@ -89,7 +89,7 @@ func (c *Ctl) Alerting() settings.Alerting {
 			v.RulesReason = managedReason("rules")
 		}
 		if c.db.managed[settings.KeySinks] {
-			v.SinksReason = managedReason("sinks")
+			v.SinksReason = managedReason("destinations (sinks)")
 		}
 	}
 	return v
@@ -234,7 +234,7 @@ func (c *Ctl) planSinks(next *config.Config, patch map[string]*sinkPatch, res *a
 		p := patch[name]
 		switch {
 		case p == nil && i < 0:
-			res.bad(at, "there is no sink with this name")
+			res.bad(at, "there is no destination with this name")
 			continue
 		case p == nil:
 			sinks, labels = slices.Delete(sinks, i, i+1), slices.Delete(labels, i, i+1)
@@ -260,7 +260,7 @@ func (c *Ctl) planSinks(next *config.Config, patch map[string]*sinkPatch, res *a
 		res.changed = append(res.changed, at)
 	}
 	if len(sinks) > maxSinks {
-		res.bad("sinks", fmt.Sprintf("at most %d sinks", maxSinks))
+		res.bad("sinks", fmt.Sprintf("at most %d destinations", maxSinks))
 	}
 	next.Sinks = sinks
 	for _, p := range filesOf(sinks, dir) {
@@ -377,7 +377,7 @@ func (c *Ctl) secretOf(sink, field string, p secretPatch, files *sinkFiles) (sec
 		return secret.Ref{}, errors.New("a variable has capital letters, digits and underscores in its name")
 	}
 	if p.Env != "" && files.dir == "" && !strings.HasPrefix(p.Env, SinkVariable) {
-		return secret.Ref{}, errors.New("the variable of a sink that is made here starts with " + SinkVariable)
+		return secret.Ref{}, errors.New("the variable of a destination that is made here starts with " + SinkVariable)
 	}
 	return ref, nil
 }
@@ -396,7 +396,7 @@ func (s *Handlers) handleSinkTest(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	d, err := s.Ctl.h.Alerting.Sinks.Test(ctx, name)
 	if err != nil {
-		httpx.WriteProblem(w, r, http.StatusNotFound, "there is no sink with this name")
+		httpx.WriteProblem(w, r, http.StatusNotFound, "there is no destination with this name")
 		return
 	}
 	if !s.G.Required(w, r, ctx, actor, "settings.sink.test", name, "outcome="+d.Outcome+" status="+strconv.Itoa(d.Status)) {

@@ -8,16 +8,17 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 
+	"github.com/versatile-sh/mitoshi/internal/cli"
 	"github.com/versatile-sh/mitoshi/internal/cost"
 	"github.com/versatile-sh/mitoshi/internal/delivery"
 	"github.com/versatile-sh/mitoshi/internal/detect"
@@ -38,22 +39,6 @@ type Features struct {
 	Graph     bool `json:"graph"`
 	Cards     bool `json:"cards"`
 }
-
-// Panel is one tile of the dashboard layout.
-type Panel struct {
-	ID   string `json:"id"`
-	Type string `json:"type"`
-	Repo string `json:"repo,omitempty"`
-	Span int    `json:"span"`
-}
-
-// Dashboard is the panel layout the UI renders on the overview.
-type Dashboard struct {
-	Panels []Panel `json:"panels"`
-}
-
-// PanelTypes are the panel types the UI knows.
-var PanelTypes = []string{"runs", "trend", "repos", "prs", "findings", "stat"}
 
 // Polling holds the poll intervals in seconds; zero means the command-line or built-in default.
 // ReconcileS is the slow safety poll of a repository fed by webhooks; IdleMaxS is where the idle poll backoff stops.
@@ -121,7 +106,7 @@ func (d *decoder) budgetPercent(fp pair, c *Config) {
 		return
 	}
 	if v < 1 || v > 100 {
-		d.fail(fp.line, "github.budget_percent must be between 1 and 100")
+		d.mustBe(fp, "github.budget_percent", "between 1 and 100")
 		return
 	}
 	c.GitHub.BudgetPercent = v
@@ -368,6 +353,36 @@ func (d *decoder) fail(line int, format string, a ...any) {
 	d.errs = append(d.errs, &Error{File: d.file, Line: line, Msg: fmt.Sprintf(format, a...)})
 }
 
+func (d *decoder) mustBe(p pair, name, want string) {
+	d.fail(p.line, "%s must be %s, got %s", name, want, p.val.given())
+}
+
+func (n *node) given() string {
+	switch {
+	case n.isNull():
+		return "nothing"
+	case n.kind == kindMap:
+		return "settings"
+	case n.kind == kindSeq:
+		return "a list"
+	}
+	return strconv.Quote(n.str)
+}
+
+func (n *node) bare(want string) string {
+	if n.kind == kindScalar && n.quoted {
+		return want + " without quotes"
+	}
+	return want
+}
+
+func orNear(word string, known []string, page string) string {
+	if near := cli.Closest(word, known); near != "" {
+		return "; did you mean " + near + "?"
+	}
+	return "; " + page + " lists them"
+}
+
 // Parse validates src, read from the file called name, and returns the configuration or every Error found.
 func Parse(name string, src []byte, env Env) (*Config, error) {
 	d := &decoder{file: name, dir: filepath.Dir(name), env: env}
@@ -405,7 +420,11 @@ func (d *decoder) fields(n *node, ctx string, allowed ...string) map[string]pair
 		return out
 	}
 	if n.kind != kindMap {
-		d.fail(n.line, "%s must be a mapping", ctx)
+		has := ""
+		if len(allowed) > 0 {
+			has = " (" + strings.Join(allowed, ", ") + ")"
+		}
+		d.fail(n.line, "%s must hold its settings%s, got %s", ctx, has, n.given())
 		return out
 	}
 	for _, p := range n.pairs {
@@ -428,7 +447,7 @@ func (d *decoder) fields(n *node, ctx string, allowed ...string) map[string]pair
 
 func (d *decoder) text(p pair, ctx string) (string, bool) {
 	if p.val.kind != kindScalar || p.val.isNull() {
-		d.fail(p.line, "%s must be text", ctx)
+		d.mustBe(p, ctx, "text")
 		return "", false
 	}
 	return p.val.str, true
@@ -437,12 +456,12 @@ func (d *decoder) text(p pair, ctx string) (string, bool) {
 func (d *decoder) number(p pair, ctx string) (float64, bool) {
 	n := p.val
 	if n.kind != kindScalar || n.quoted {
-		d.fail(p.line, "%s must be a number", ctx)
+		d.mustBe(p, ctx, n.bare("a number"))
 		return 0, false
 	}
 	v, err := parseNumber(n.str)
 	if err != nil {
-		d.fail(p.line, "%s must be a number, got %q", ctx, n.str)
+		d.mustBe(p, ctx, "a number")
 		return 0, false
 	}
 	return v, true
@@ -454,7 +473,7 @@ func (d *decoder) integer(p pair, ctx string) (int, bool) {
 		return 0, false
 	}
 	if v != float64(int(v)) {
-		d.fail(p.line, "%s must be a whole number", ctx)
+		d.mustBe(p, ctx, "a whole number")
 		return 0, false
 	}
 	return int(v), true
@@ -465,7 +484,7 @@ func (d *decoder) boolean(p pair, ctx string) (bool, bool) {
 	if n.kind == kindScalar && !n.quoted && (n.str == "true" || n.str == "false") {
 		return n.str == "true", true
 	}
-	d.fail(p.line, "%s must be true or false", ctx)
+	d.mustBe(p, ctx, n.bare("true or false"))
 	return false, false
 }
 
@@ -474,7 +493,7 @@ func (d *decoder) list(p pair, ctx string) ([]*node, bool) {
 		return nil, true
 	}
 	if p.val.kind != kindSeq {
-		d.fail(p.line, "%s must be a list", ctx)
+		d.mustBe(p, ctx, "a list")
 		return nil, false
 	}
 	return p.val.items, true
@@ -562,7 +581,7 @@ func (d *decoder) tests(p pair, c *Config) {
 	}
 	if mp, ok := f["media"]; ok {
 		if c.Tests.Media, ok = d.text(mp, "tests.media"); ok && c.Tests.Media != MediaOff && c.Tests.Media != MediaOnDemand {
-			d.fail(mp.line, "tests.media must be %s or %s", MediaOff, MediaOnDemand)
+			d.mustBe(mp, "tests.media", MediaOff+" or "+MediaOnDemand)
 			return
 		}
 	}
@@ -609,7 +628,7 @@ func (d *decoder) priceTable(p pair, ctx string) map[string]float64 {
 			continue
 		}
 		if v < 0 {
-			d.fail(kp.line, "%s must be >= 0", name)
+			d.mustBe(kp, name, "0 or more")
 			continue
 		}
 		out[kp.key] = v
@@ -670,7 +689,7 @@ func (d *decoder) polling(p pair, c *Config) {
 	if fp, ok := f["sync"]; ok {
 		if v, ok := d.text(fp, "polling.sync"); ok {
 			if v != SyncOnDemand && v != SyncBackground {
-				d.fail(fp.line, "polling.sync must be %s or %s", SyncOnDemand, SyncBackground)
+				d.mustBe(fp, "polling.sync", SyncOnDemand+" or "+SyncBackground)
 			} else {
 				c.Polling.Sync = v
 			}
@@ -686,7 +705,7 @@ func (d *decoder) polling(p pair, c *Config) {
 			continue
 		}
 		if v < 1 || v > MaxPollS {
-			d.fail(fp.line, "polling.%s must be between 1 and %d", key, MaxPollS)
+			d.mustBe(fp, "polling."+key, "between 1 and "+strconv.Itoa(MaxPollS))
 			continue
 		}
 		*dst = v
@@ -737,7 +756,7 @@ func (d *decoder) disable(p pair, c *Config) {
 			continue
 		}
 		if !known[it.str] && !detect.OfExtension(it.str) {
-			d.fail(it.line, "cannot disable unknown detector %q", it.str)
+			d.fail(it.line, "cannot disable unknown detector %q%s", it.str, orNear(strings.ToUpper(it.str), slices.Sorted(maps.Keys(known)), "docs/guide/09-detectors-and-diagnosis.md"))
 			continue
 		}
 		c.Disable = append(c.Disable, it.str)
@@ -799,7 +818,7 @@ func (d *decoder) ruleSpec(it *node) detect.RuleSpec {
 	if wp, ok := f["when"]; ok {
 		d.when(wp, &spec)
 	} else if it.kind == kindMap {
-		d.fail(it.line, "a rule needs a when mapping")
+		d.fail(it.line, "a rule needs when, with what a step or a job must have")
 	}
 	return spec
 }
@@ -871,18 +890,13 @@ func (d *decoder) detectors(p pair, c *Config) {
 			d.fail(it.line, "detector id %q is already used by a built-in detector, a rule or another detector; set id to tell them apart", e.ID)
 			continue
 		}
-		path := e.Exec
-		if strings.ContainsRune(path, filepath.Separator) || strings.Contains(path, "/") {
-			if !filepath.IsAbs(path) {
-				path = filepath.Join(d.dir, path)
-			}
-		}
-		det, err := detect.NewExternal(e.ID, path, e.Args, d.env)
+		det, err := detect.NewExternal(e.ID, programPath(d.dir, e.Exec), e.Args, d.env)
 		if err != nil {
 			d.fail(it.line, "detector %s: %v", e.ID, err)
 			continue
 		}
 		ids[e.ID] = true
+		c.lines["detectors."+strconv.Itoa(len(c.Detectors))] = it.line
 		c.Detectors = append(c.Detectors, e)
 		c.extra = append(c.extra, det)
 	}
@@ -898,7 +912,9 @@ func (d *decoder) sinks(p pair, c *Config) {
 		f := d.fields(it, "a sink", "type", "url_env", "url_file", "secret_env", "secret_file", "token_env", "token_file", "routing_key_env", "routing_key_file", "on", "name", "repos")
 		s := d.sinkFields(f)
 		if err := s.Validate(); err != nil {
-			d.fail(it.line, "sink: %v", err)
+			for text := range strings.SplitSeq(err.Error(), "\n") {
+				d.fail(it.line, "sink: %s", text)
+			}
 			continue
 		}
 		if names[s.Label(i)] {
@@ -985,79 +1001,6 @@ func (d *decoder) exports(p pair, c *Config) {
 		return
 	}
 	c.Exports.OTLP = &spec
-}
-
-var (
-	panelID  = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
-	repoName = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
-)
-
-const maxPanels = 50
-
-func (d *decoder) dashboard(p pair, c *Config) {
-	f := d.fields(p.val, "dashboard", "panels")
-	pp, ok := f["panels"]
-	if !ok {
-		return
-	}
-	items, ok := d.list(pp, "dashboard.panels")
-	if !ok {
-		return
-	}
-	if len(items) > maxPanels {
-		d.fail(pp.line, "dashboard.panels holds %d panels, the limit is %d", len(items), maxPanels)
-		return
-	}
-	seen := map[string]bool{}
-	for _, it := range items {
-		pf := d.fields(it, "a panel", "id", "type", "repo", "span")
-		panel := Panel{Span: 12}
-		bad := false
-		if fp, ok := pf["id"]; ok {
-			if v, ok := d.text(fp, "panel id"); ok {
-				panel.ID = v
-			} else {
-				bad = true
-			}
-		}
-		if fp, ok := pf["type"]; ok {
-			if v, ok := d.text(fp, "panel type"); ok {
-				panel.Type = v
-			} else {
-				bad = true
-			}
-		}
-		if fp, ok := pf["repo"]; ok {
-			if v, ok := d.text(fp, "panel repo"); ok {
-				panel.Repo = v
-			} else {
-				bad = true
-			}
-		}
-		if fp, ok := pf["span"]; ok {
-			if v, ok := d.integer(fp, "panel span"); ok {
-				panel.Span = v
-			} else {
-				bad = true
-			}
-		}
-		switch {
-		case bad:
-		case !panelID.MatchString(panel.ID):
-			d.fail(it.line, "panel id %q must match %s", panel.ID, panelID)
-		case seen[panel.ID]:
-			d.fail(it.line, "panel id %q is used twice", panel.ID)
-		case !contains(PanelTypes, panel.Type):
-			d.fail(it.line, "panel %s: type %q must be one of %s", panel.ID, panel.Type, strings.Join(PanelTypes, ", "))
-		case panel.Span < 1 || panel.Span > 12:
-			d.fail(it.line, "panel %s: span must be between 1 and 12", panel.ID)
-		case panel.Repo != "" && !repoName.MatchString(panel.Repo):
-			d.fail(it.line, "panel %s: repo must look like owner/name", panel.ID)
-		default:
-			seen[panel.ID] = true
-			c.Dashboard.Panels = append(c.Dashboard.Panels, panel)
-		}
-	}
 }
 
 func contains(list []string, v string) bool {

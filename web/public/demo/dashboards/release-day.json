@@ -1,0 +1,65 @@
+{
+  "id": "release-day",
+  "name": "Release day",
+  "version": 1,
+  "updated_at": "2026-11-30T09:12:00Z",
+  "root": {
+    "dir": "column",
+    "size": 1,
+    "parts": [
+      {
+        "dir": "row",
+        "size": 0.16,
+        "parts": [
+          {
+            "id": "delivery-frequency-1",
+            "panel": "delivery-frequency",
+            "size": 0.25
+          },
+          {
+            "id": "delivery-lead-1",
+            "panel": "delivery-lead",
+            "size": 0.25
+          },
+          {
+            "id": "delivery-failure-1",
+            "panel": "delivery-failure",
+            "size": 0.25
+          },
+          {
+            "id": "delivery-restore-1",
+            "panel": "delivery-restore",
+            "size": 0.25
+          }
+        ]
+      },
+      {
+        "dir": "row",
+        "size": 0.84,
+        "parts": [
+          {
+            "dir": "column",
+            "size": 0.58,
+            "parts": [
+              {
+                "id": "delivery-deploys-1",
+                "panel": "delivery-deploys",
+                "size": 0.5
+              },
+              {
+                "id": "failure-trend-1",
+                "panel": "failure-trend",
+                "size": 0.5
+              }
+            ]
+          },
+          {
+            "id": "delivery-list-1",
+            "panel": "delivery-list",
+            "size": 0.42
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,6 +1,7 @@
 package model
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"time"
@@ -12,6 +13,9 @@ const (
 	PRStateClosed = "closed"
 	PRStateMerged = "merged"
 )
+
+// ReviewNone is the review decision of a pull request that no rule asks a review of.
+const ReviewNone = "NONE"
 
 // Check rollup states.
 const (
@@ -36,20 +40,24 @@ type CheckRollup struct {
 	RequiredFailing []string `json:"required_failing"`
 }
 
-// PRSummary is one pull request with the rollup of the checks on its head commit.
+// PRSummary is one pull request with the rollup of the checks on its head commit. ReviewDecision and Mergeable are the
+// words of GitHub, empty when it was not asked for them.
 type PRSummary struct {
-	Repo      string      `json:"repo"`
-	Number    int         `json:"number"`
-	Title     string      `json:"title"`
-	Author    string      `json:"author"`
-	Branch    string      `json:"branch"`
-	Base      string      `json:"base"`
-	State     string      `json:"state"`
-	Draft     bool        `json:"draft"`
-	URL       string      `json:"url"`
-	UpdatedAt time.Time   `json:"updated_at"`
-	HeadSHA   string      `json:"head_sha"`
-	Checks    CheckRollup `json:"checks"`
+	Repo           string      `json:"repo"`
+	Number         int         `json:"number"`
+	Title          string      `json:"title"`
+	Author         string      `json:"author"`
+	Branch         string      `json:"branch"`
+	Base           string      `json:"base"`
+	State          string      `json:"state"`
+	Draft          bool        `json:"draft"`
+	URL            string      `json:"url"`
+	CreatedAt      *time.Time  `json:"created_at,omitempty"`
+	UpdatedAt      time.Time   `json:"updated_at"`
+	HeadSHA        string      `json:"head_sha"`
+	Checks         CheckRollup `json:"checks"`
+	ReviewDecision string      `json:"review_decision,omitempty"`
+	Mergeable      string      `json:"mergeable,omitempty"`
 }
 
 // Check is one check run; the jobs of Actions runs are check runs.
@@ -102,7 +110,7 @@ const (
 	HealthUnknown = "unknown"
 )
 
-// RepoCard is one repository on the overview.
+// RepoCard is one repository on the overview. SuccessRate7d is of the Settled7d runs that passed or failed in the last seven days.
 type RepoCard struct {
 	Repo          string       `json:"repo"`
 	Provider      string       `json:"provider"`
@@ -114,6 +122,7 @@ type RepoCard struct {
 	Runs          int          `json:"runs"`
 	FailedRuns    int          `json:"failed_runs"`
 	SuccessRate7d *float64     `json:"success_rate_7d"`
+	Settled7d     int          `json:"settled_7d"`
 	P50DurationS  *float64     `json:"p50_duration_s"`
 	P50TrendPct   *float64     `json:"p50_trend_pct"`
 	OpenPRs       int          `json:"open_prs"`
@@ -161,6 +170,19 @@ type PRSource interface {
 // PRDetailSource reads one pull request together with its checks in one pass.
 type PRDetailSource interface {
 	PullRequestDetail(ctx context.Context, repo string, number int) (PRSummary, []Check, error)
+}
+
+// PRLook is what one look at an open pull request found: whether anything changed since the look before, whether a check or a run of its latest commit
+// goes on, and these runs when they changed.
+type PRLook struct {
+	Changed bool
+	GoesOn  bool
+	Runs    []Run
+}
+
+// PRLooker asks again only for what can have changed of a pull request that a page shows.
+type PRLooker interface {
+	LookAtPull(ctx context.Context, repo string, number int) (PRLook, error)
 }
 
 // PRPage is one page of pull requests, newest updated first; Next is the opaque cursor of the following page when HasMore.
@@ -229,9 +251,23 @@ func MarkRequired(checks []Check, names []string) {
 	}
 }
 
+func endedFirst(a, b Check) int {
+	switch {
+	case a.CompletedAt != nil && b.CompletedAt != nil:
+		return cmp.Or(a.CompletedAt.Compare(*b.CompletedAt), cmp.Compare(a.Name, b.Name))
+	case a.CompletedAt != nil:
+		return -1
+	case b.CompletedAt != nil:
+		return 1
+	}
+	return cmp.Compare(a.Name, b.Name)
+}
+
 // Rollup counts checks and derives the state: failure, running, pending, success, else neutral.
+// The required ones that failed stand in the order they ended, so a check that only waited for another one comes after it.
 func Rollup(checks []Check) CheckRollup {
 	r := CheckRollup{Total: len(checks), RequiredFailing: []string{}}
+	var red []Check
 	for _, c := range checks {
 		switch CheckState(c) {
 		case "success":
@@ -239,7 +275,7 @@ func Rollup(checks []Check) CheckRollup {
 		case "failure":
 			r.Failure++
 			if c.Required {
-				r.RequiredFailing = append(r.RequiredFailing, c.Name)
+				red = append(red, c)
 			}
 		case "running":
 			r.Running++
@@ -248,13 +284,16 @@ func Rollup(checks []Check) CheckRollup {
 		case "cancelled":
 			r.Cancelled++
 			if c.Required {
-				r.RequiredFailing = append(r.RequiredFailing, c.Name)
+				red = append(red, c)
 			}
 		default:
 			r.Skipped++
 		}
 	}
-	slices.Sort(r.RequiredFailing)
+	slices.SortStableFunc(red, endedFirst)
+	for _, c := range red {
+		r.RequiredFailing = append(r.RequiredFailing, c.Name)
+	}
 	switch {
 	case r.Failure > 0:
 		r.State = RollupFailure

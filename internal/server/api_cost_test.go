@@ -193,12 +193,13 @@ func TestCostEndpointRejectsBadInput(t *testing.T) {
 	t.Parallel()
 	s, _ := costServer(t, "ci")
 	for target, want := range map[string]int{
-		"/api/cost?ref=main":      http.StatusBadRequest,
-		"/api/cost?until=bad":     http.StatusBadRequest,
-		"/api/cost?format=xml":    http.StatusBadRequest,
-		"/api/cost?repo=x/y":      http.StatusNotFound,
-		"/api/cost?org=bad%20o":   http.StatusBadRequest,
-		"/api/cost?format=csv&x=": http.StatusOK,
+		"/api/cost?ref=main":         http.StatusBadRequest,
+		"/api/cost?until=bad":        http.StatusBadRequest,
+		"/api/cost?format=xml":       http.StatusBadRequest,
+		"/api/cost?repo=x/y":         http.StatusNotFound,
+		"/api/cost?org=bad%20o":      http.StatusBadRequest,
+		"/api/cost?format=csv&x=":    http.StatusBadRequest,
+		"/api/cost?format=csv&repo=": http.StatusOK,
 	} {
 		if got := do(s.Handler(), http.MethodGet, target, nil).Code; got != want {
 			t.Errorf("%s = %d, want %d", target, got, want)

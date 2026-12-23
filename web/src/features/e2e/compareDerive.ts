@@ -1,5 +1,5 @@
 import type { TestFilter } from '../../app/route'
-import { plural } from '../../lib/format'
+import { count, plural } from '../../lib/format'
 import { own } from '../../lib/own'
 import type { Tone } from '../../ui'
 import type { CompareBase, ComparedTest, RunComparison, TestDelta, ToolComparison } from './compareTypes'
@@ -123,7 +123,7 @@ export const groupsOf = (...tools: readonly ToolComparison[]): TestGroup[] => li
 
 /** A count, or the least it can be when a report lacks tests. */
 export const amount = (list: Pick<TestDelta, 'count' | 'partial'>): string =>
-  list.partial ? `at least ${list.count}` : String(list.count)
+  list.partial ? `at least ${count(list.count)}` : count(list.count)
 
 /** The rows of a group that pass the filters; a test of the base alone has no result and no tags here, so a filter on those leaves it out. */
 export const keptRows = (

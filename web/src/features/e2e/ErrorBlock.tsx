@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { parseAnsi } from '../../lib/ansi'
+import { plural } from '../../lib/format'
 import { useHighlighter } from '../../lib/highlight'
 import { Button, CopyButton, Icon } from '../../ui'
 import { SyntaxText } from '../../ui/SyntaxText'
@@ -19,7 +20,7 @@ const useLong = (text: string): { shown: string; toggle: ReactNode } => {
     shown: all ? text : lines.slice(0, BRIEF).join('\n'),
     toggle: (
       <Button variant="secondary" className="e2e-long" aria-expanded={all} onClick={() => setAll(!all)}>
-        {all ? 'Show less' : `Show all ${lines.length} lines`}
+        {all ? 'Show less' : `Show all ${plural(lines.length, 'line')}`}
       </Button>
     ),
   }

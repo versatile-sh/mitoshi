@@ -6,6 +6,9 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/live"
@@ -17,6 +20,12 @@ import (
 const (
 	maxHookBody  = 4 << 10
 	webhookRoute = "/api/webhook"
+
+	lookAtOnce   = 100
+	lookers      = 4
+	lookRefusals = 3
+	lookTime     = 20 * time.Second
+	lookWait     = 700 * time.Millisecond
 )
 
 type webhooksView struct {
@@ -64,12 +73,79 @@ func (s *Handlers) liveSources() []live.SourceInfo {
 	return out
 }
 
-// Health writes the webhook health of every followed repository for a settings administrator.
+func missingOf(rep github.HookReport) []string {
+	if !rep.Found || !rep.Active {
+		return nil
+	}
+	return rep.MissingEvents
+}
+
+func (s *Handlers) look(ctx context.Context, repos []string) {
+	c, err := s.deps.HookClient(ctx)
+	if err != nil || c == nil {
+		return
+	}
+	admin, callback := github.HookAdmin{C: c}, s.callbackURL()
+	todo := make(chan string, len(repos))
+	for _, repo := range repos {
+		todo <- repo
+	}
+	close(todo)
+	var refused atomic.Int32
+	var wg sync.WaitGroup
+	for range min(lookers, len(repos)) {
+		wg.Go(func() {
+			for repo := range todo {
+				if ctx.Err() != nil || refused.Load() >= lookRefusals {
+					return
+				}
+				rep, err := admin.Verify(ctx, repo, callback)
+				var api *github.APIError
+				if err == nil || errors.As(err, &api) {
+					s.health.Looked(repo, missingOf(rep))
+				}
+				if err != nil {
+					refused.Add(1)
+				}
+			}
+		})
+	}
+	wg.Wait()
+}
+
+func (s *Handlers) lookAtHooks(ctx context.Context, in []live.SourceInfo) {
+	if !s.canManage() || s.callbackURL() == "" {
+		return
+	}
+	repos := s.health.NotLooked(in, lookAtOnce)
+	if len(repos) == 0 || !s.looking.CompareAndSwap(false, true) {
+		return
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		defer s.looking.Store(false)
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), lookTime)
+		defer cancel()
+		s.look(ctx, repos)
+	}()
+	wait := time.NewTimer(lookWait)
+	defer wait.Stop()
+	select {
+	case <-done:
+	case <-wait.C:
+	case <-ctx.Done():
+	}
+}
+
+// Health writes the webhook health of every followed repository for a settings administrator; what the webhook of a repository lacks is asked of GitHub once.
 func (s *Handlers) Health(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.G.SettingsActor(w, r); !ok {
 		return
 	}
-	repos := s.health.Build(s.liveSources(), nil)
+	in := s.liveSources()
+	s.lookAtHooks(r.Context(), in)
+	repos := s.health.Build(in, nil)
 	scopes := make([]string, 0, len(repos))
 	for _, row := range repos {
 		scopes = append(scopes, row.Repo)
@@ -144,7 +220,8 @@ func (s *Handlers) Setup(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ctx := context.WithoutCancel(r.Context())
+	ctx, done := httpx.Finish(r.Context())
+	defer done()
 	if s.G.Err(ctx, actor, "webhook.setup", req.Scope, "callback="+callback) != nil {
 		s.metrics.AuditFailed.Add(1)
 		httpx.WriteProblem(w, r, http.StatusInternalServerError, "the change could not be recorded in the audit log")
@@ -161,6 +238,7 @@ func (s *Handlers) Setup(w http.ResponseWriter, r *http.Request) {
 		hookProblem(w, r, err)
 		return
 	}
+	s.noteLook(req.Scope, res.Report)
 	if req.Ping {
 		res.PingSent = admin.Ping(ctx, req.Scope, id) == nil
 	}
@@ -174,7 +252,8 @@ func (s *Handlers) Verify(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ctx := context.WithoutCancel(r.Context())
+	ctx, done := httpx.Finish(r.Context())
+	defer done()
 	if s.G.Err(ctx, actor, "webhook.verify", req.Scope, "callback="+callback) != nil {
 		s.metrics.AuditFailed.Add(1)
 		httpx.WriteProblem(w, r, http.StatusInternalServerError, "the check could not be recorded in the audit log")
@@ -185,7 +264,14 @@ func (s *Handlers) Verify(w http.ResponseWriter, r *http.Request) {
 		hookProblem(w, r, err)
 		return
 	}
+	s.noteLook(req.Scope, rep)
 	httpx.WriteJSON(w, http.StatusOK, hookResult{Scope: req.Scope, CallbackURL: callback, HookID: rep.ID, Report: rep})
+}
+
+func (s *Handlers) noteLook(scope string, rep github.HookReport) {
+	if strings.Contains(scope, "/") {
+		s.health.Looked(scope, missingOf(rep))
+	}
 }
 
 func failureReason(err error) string {

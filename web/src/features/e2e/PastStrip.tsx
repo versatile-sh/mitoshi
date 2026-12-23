@@ -14,7 +14,7 @@ export const STRIP_RESULTS = 60
 const NEAR = 18
 
 /** The run of a past result, with the test open in it. */
-export const pastRun = (repo: string, r: PastResult, test: string): string =>
+export const pastRun = (repo: string, r: StripResult, test: string): string =>
   runHref({ repo, id: r.run_id, attempt: r.run_attempt }, { tab: 'tests', tests: { test } })
 
 /** The workflow and number of a run, or its id when it has no number. */
@@ -22,17 +22,13 @@ export const runName = (r: Pick<PastResult, 'workflow' | 'run_number' | 'run_id'
   [r.workflow, r.run_number ? `#${r.run_number}` : runIdLabel(r.run_id)].filter(Boolean).join(' ')
 
 /** Whether two results are of the same attempt of the same run. */
-export const sameResult = (a: PastResult, b: PastResult | null): boolean =>
+export const sameResult = (a: StripResult, b: StripResult | null): boolean =>
   b !== null && a.run_id === b.run_id && a.run_attempt === b.run_attempt
 
-export type PastProps = {
-  repo: string
-  test: string
-  results: readonly PastResult[]
-  first: PastResult | null
-}
+/** What the strip draws of a result. */
+export type StripResult = Omit<PastResult, 'retries'>
 
-type ColumnProps = { result: PastResult; to: string; flagged: boolean; height: number }
+type ColumnProps = { result: StripResult; to: string; flagged: boolean; height: number }
 
 const Column = ({ result: r, to, flagged, height }: ColumnProps) => (
   <Tooltip
@@ -41,7 +37,9 @@ const Column = ({ result: r, to, flagged, height }: ColumnProps) => (
       runName(r),
       `${r.branch} ${shortSha(r.sha)}`.trim(),
       r.duration_ms === null ? 'no duration' : ms(r.duration_ms),
-    ].join(' · ')}
+    ]
+      .filter(Boolean)
+      .join(' · ')}
   >
     {(bind) => (
       <RouteLink
@@ -63,8 +61,15 @@ const Column = ({ result: r, to, flagged, height }: ColumnProps) => (
   </Tooltip>
 )
 
-/** The past results of a test as columns, the newest at the end: height for the duration, colour and sign for the result, a flag on the `first` of the present failures and a line at the `median`. */
-export const PastStrip = ({ repo, test, results, first, median }: PastProps & { median: number | null }) => {
+type PastStripProps = {
+  results: readonly StripResult[]
+  to: (result: StripResult) => string
+  median: number | null
+  first?: StripResult | null
+}
+
+/** The past results of a test as columns, the newest at the end: height for the duration, colour and sign for the result, a flag on the `first` of the present failures and a line at the `median`. A column opens `to`. */
+export const PastStrip = ({ results, to, median, first = null }: PastStripProps) => {
   const now = useNow(RELATIVE_TICK_MS)
   const shown = results.slice(0, STRIP_RESULTS)
   const times = shown.flatMap((r) => r.duration_ms ?? [])
@@ -92,7 +97,7 @@ export const PastStrip = ({ repo, test, results, first, median }: PastProps & { 
             <Column
               key={`${r.run_id}/${r.run_attempt}`}
               result={r}
-              to={pastRun(repo, r, test)}
+              to={to(r)}
               flagged={sameResult(r, first)}
               height={timed ? Math.max(4, (100 * (r.duration_ms ?? 0)) / top) : 100}
             />

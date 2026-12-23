@@ -5,50 +5,19 @@ import { href, runHref } from '../../app/route'
 import { approx, usd } from '../../lib/format'
 import { useMedia } from '../../lib/media'
 import type { Finding, RunView, Severity } from '../../model/types'
-import { Cell, CopyButton, Empty, Icon, RouteLink, SeverityBadge, Tooltip } from '../../ui'
+import { Cell, CopyButton, Empty, Icon, RouteLink } from '../../ui'
 import { inRun } from '../context/target'
 import { findingMarkdown, findingsMarkdown } from '../insights/copy'
-import { happenedOf } from '../insights/explain'
 import { detectorNames } from '../insights/types'
 import { Detail, STACKED } from './Detail'
 import { FindingBody } from './FindingBody'
-import { byImpact, findingTitle, gapsOf, placeOf, plainTitle, savingShort, sentence } from './insight'
+import { byImpact, findingTitle, gapsOf, placeOf, savingShort, sentence } from './insight'
 import { SAMPLER_DOCS } from './RunStats'
 import { withFinding, type RunRoute } from './tabs'
 import './findings.css'
 
 /** The findings of a run, the worst first. */
 export const rankInsights = (view: RunView): Finding[] => (view.analysis.findings ?? []).toSorted(byImpact)
-
-/** One line per finding for a dashboard panel: severity, the title cut to one line, the saving; the full text opens in the tooltip and the row opens the Insights tab. */
-export const InsightBrief = ({ list, to }: { list: Finding[]; to: (f: Finding) => string }) => (
-  <div className="brief">
-    <div className="brief-head" aria-hidden>
-      <span>Severity</span>
-      <span>Finding</span>
-      <span>Saving</span>
-    </div>
-    <ul className="brief-list">
-      {list.map((f) => {
-        const title = plainTitle(f)
-        const saving = savingShort(f)
-        return (
-          <li key={f.id} className="brief-row">
-            <SeverityBadge severity={f.severity} />
-            <Tooltip title={title} description={happenedOf(f)}>
-              {(bind) => (
-                <RouteLink to={to(f)} {...bind} className="brief-title row-link clip">
-                  {title}
-                </RouteLink>
-              )}
-            </Tooltip>
-            {saving ? <span className="brief-save mono">{saving}</span> : null}
-          </li>
-        )
-      })}
-    </ul>
-  </div>
-)
 
 const contextOf = (f: Finding, run: string): string =>
   f.job_id ? inRun({ job: f.job_id, step: f.step }) : run
@@ -100,7 +69,7 @@ export const NotChecked = ({ view }: { view: RunView }) => {
         <>
           {' '}
           <a href={SAMPLER_DOCS} target="_blank" rel="noreferrer noopener">
-            How to record runner samples <Icon name="external" size={12} />
+            How to measure them <Icon name="external" size={12} />
           </a>
         </>
       )}

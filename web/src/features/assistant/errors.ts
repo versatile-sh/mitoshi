@@ -2,7 +2,7 @@ import type { Problem } from '../../lib/problem'
 import type { Failure, AssistantState } from './chat'
 import { toolErrorCodes, type StopReason, type ToolErrorCode, type TurnErrorCode } from './protocol'
 
-export type ErrorCopy = { title: string; detail: string }
+export type ErrorCopy = { title: string; detail: string; fix?: { label: string; href: string } }
 
 export const turnErrorCopy = {
   budget_exceeded: {
@@ -18,8 +18,8 @@ export const turnErrorCopy = {
     detail: 'The connection ended before the answer was complete. You can ask again.',
   },
   timeout: {
-    title: 'The turn took too long',
-    detail: 'It passed the time limit of one turn. Ask a narrower question, or try again.',
+    title: 'The answer took too long',
+    detail: 'It passed the time limit. Ask something narrower, or try again.',
   },
   policy: {
     title: 'Your organization does not allow this',
@@ -27,22 +27,22 @@ export const turnErrorCopy = {
   },
   internal: {
     title: 'Something failed on the server',
-    detail: 'The turn ended with an error. Try again, and report it if it keeps happening.',
+    detail: 'The answer ended with an error. Try again, and report it if it keeps happening.',
   },
 } as const satisfies Record<TurnErrorCode, ErrorCopy>
 
 export const toolErrorCopy = {
-  not_found: 'The tool found nothing, or you cannot see it.',
-  invalid_input: 'The tool refused the input the model gave it.',
-  tool_error: 'The tool failed.',
-  limit: 'The assistant reached its limit of tool calls for this turn.',
+  not_found: 'It found nothing, or you may not see it.',
+  invalid_input: 'The model asked for it in a way that Mitoshi does not understand.',
+  tool_error: 'This step failed.',
+  limit: 'The assistant reached its limit of steps for one answer.',
 } as const satisfies Record<ToolErrorCode, string>
 
 export const stopCopy = {
   end_turn: null,
   max_tokens: 'The answer reached the length limit and stops here.',
   refusal: 'The model declined to answer this.',
-  tool_limit: 'The assistant reached its limit of tool calls, so this answer may be incomplete.',
+  tool_limit: 'The assistant reached its limit of steps, so this answer may be incomplete.',
 } as const satisfies Record<StopReason, string | null>
 
 export const toolErrorText = (code: string): string => {
@@ -53,11 +53,16 @@ export const toolErrorText = (code: string): string => {
 const httpCopy = (p: Problem): ErrorCopy => {
   switch (p.status) {
     case 401:
-      return { title: 'You are signed out', detail: 'Sign in again to ask the assistant.' }
+      return {
+        title: 'You are signed out',
+        detail: 'Sign in again to ask the assistant.',
+        fix: { label: 'Sign in', href: '/login' },
+      }
     case 403:
       return {
-        title: 'Link your GitHub account',
-        detail: 'The assistant reads with your own GitHub access, so link your account first.',
+        title: 'Your GitHub account is not linked',
+        detail: 'The assistant reads only what you may read on GitHub, so it needs your account first.',
+        fix: { label: 'Link GitHub account', href: '/auth/link' },
       }
     case 404:
       return {
@@ -75,7 +80,7 @@ const httpCopy = (p: Problem): ErrorCopy => {
     case 503:
       return {
         title: 'The assistant is unavailable',
-        detail: 'The server could not start the turn. Try again in a moment.',
+        detail: 'The server could not start the answer. Try again in a moment.',
       }
     default:
       return { title: p.title, detail: p.detail }

@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Provider } from 'react-redux'
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { ConfigProvider } from '../../app/config'
 import { createStore } from '../../app/store'
 import type { AppConfig } from '../../model/types'
@@ -25,6 +25,7 @@ const looks = (html: string): string[] =>
 beforeEach(() =>
   vi.stubGlobal('location', { pathname: '/login', search: '', origin: 'https://ci.acme.com', href: '' }),
 )
+afterEach(() => vi.unstubAllGlobals())
 
 describe('LoginPage', () => {
   it('says that nobody signs in on a server of this machine, and leads on', () => {

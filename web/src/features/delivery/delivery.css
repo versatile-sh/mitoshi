@@ -1,19 +1,77 @@
+.delivery-frame {
+  --frame-cols: repeat(2, minmax(0, 1fr));
+}
+.delivery-frame > :last-child {
+  grid-column: 1 / -1;
+}
 .delivery-repos {
-  --dt-cols: minmax(12rem, 2fr) minmax(11rem, 1.6fr) 6.5rem 6rem 4.5rem 6.5rem;
+  --dt-cols: minmax(10rem, 2fr) minmax(11rem, 1.6fr) 6.5rem 6rem 4.5rem 6.5rem;
+}
+.delivery-repos.is-bare {
+  --dt-cols: minmax(10rem, 1fr) minmax(12rem, 1fr);
+}
+.delivery-unread {
+  grid-column: 1 / -1;
+}
+@container dt (width > 52rem) {
+  .delivery-repos {
+    --row: 2.0625rem;
+  }
+  .delivery-deploys {
+    --row: 1.8125rem;
+  }
+  .delivery-repos tbody tr {
+    min-block-size: 2.0625rem;
+  }
+  .delivery-repos .popover-trigger {
+    block-size: 1.5rem;
+  }
+}
+@container dt (max-width: 52rem) {
+  .dt.is-stack.is-lines.delivery-repos tr:has(.popover-trigger) {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+  .dt.is-stack.is-lines.delivery-repos tr:has(.popover-trigger) > td.col-main {
+    flex: 1 1 0;
+    min-inline-size: 0;
+  }
 }
 .delivery-deploys {
-  --dt-cols: minmax(15rem, 3fr) 7.5rem 5.5rem 6rem 7rem 7rem;
+  --dt-cols: minmax(13rem, 3fr) 7.5rem 5.5rem 6rem 7rem 7rem;
 }
 .delivery-changes {
-  --dt-cols: minmax(18rem, 4fr) 6rem 6rem 6rem 7rem;
+  --dt-cols: minmax(16rem, 4fr) 6rem 6rem 6rem 7rem;
 }
-.delivery-meaning {
+.delivery-chosen {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5ch;
+  min-inline-size: 0;
+  max-inline-size: 18rem;
+}
+.delivery-chosen > .muted {
+  flex: none;
+}
+.delivery-lead {
   max-inline-size: var(--measure);
   margin: 0;
   text-wrap: pretty;
 }
-.delivery-keep {
+.delivery-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.delivery-share {
   display: grid;
   gap: var(--space-2);
-  max-inline-size: 44rem;
+  max-inline-size: 26rem;
+  padding: var(--space-3);
+}
+.delivery-share > p {
+  margin: 0;
+  text-wrap: pretty;
 }

@@ -126,8 +126,8 @@ type ShardSet struct {
 	Balanced  bool      `json:"balanced"`
 }
 
-// RunView is everything the interface shows for one run, recomputed on every change.
-// Diagnosis is the failure diagnosis for in-process callers such as the prompt builders; it is nil when unavailable and no part of the answer. Reading is 1 while GitHub is asked behind the answer whether the view is still right.
+// RunView is everything the interface shows for one run, recomputed on every change. Reading is 1 while GitHub is asked behind the answer whether the view is still right.
+// Diagnosis, for in-process callers such as the prompt builders, is nil when unavailable; Late says that a part was left out because its time was over, which a view made with WithPatience has.
 type RunView struct {
 	Run       Run        `json:"run"`
 	Jobs      []JobView  `json:"jobs"`
@@ -141,9 +141,11 @@ type RunView struct {
 	At        time.Time  `json:"at"`
 	Reading   int        `json:"reading,omitempty"`
 	Diagnosis *Diagnosis `json:"-"`
+	Late      bool       `json:"-"`
 }
 
-// RunSummary is one row of the runs list.
+// RunSummary is one row of the runs list. QueueS is the wait until its first job started, MaxQueueS the longest one of its jobs waited for a runner, nil while nobody read them.
+// StartedAt is when a later attempt began; the first one begins with CreatedAt.
 type RunSummary struct {
 	RunRef
 	Number      int        `json:"number,omitempty"`
@@ -158,8 +160,10 @@ type RunSummary struct {
 	Status      Status     `json:"status"`
 	Conclusion  Conclusion `json:"conclusion,omitempty"`
 	CreatedAt   time.Time  `json:"created_at"`
+	StartedAt   time.Time  `json:"started_at,omitzero"`
 	DurationS   float64    `json:"duration_s"`
 	QueueS      float64    `json:"queue_s,omitempty"`
+	MaxQueueS   *float64   `json:"max_queue_s,omitempty"`
 	JobsDone    int        `json:"jobs_done"`
 	JobsTotal   int        `json:"jobs_total"`
 	Findings    int        `json:"findings"`
@@ -192,7 +196,7 @@ const (
 	EventRunCompleted  = "run.completed"
 )
 
-// RepoSync is how fresh the stored runs of one repository are: SyncedAt is the last listing of this process, nil while Syncing; Stored counts the rows served now; Stale is budget while background polling is paused because Mitoshi spent its own share, or rate_limit when GitHub itself refused, with PausedUntil the resume time. Problem names why the last listing failed, as github.ProblemOf does, and Reading is 1 while GitHub is asked for newer runs behind the answers.
+// RepoSync is how fresh the stored runs of one repository are: SyncedAt is the last listing of this process, nil while Syncing; Stored counts the rows served now; Stale is budget while background polling is paused because Mitoshi spent its own share, or rate_limit when GitHub itself refused, with PausedUntil the resume time. Problem names why the last listing failed, as github.ProblemOf does; AllowURL is the page of GitHub on which a person lets the token into an organization with single sign-on, and Words what GitHub itself said to a refusal without a name of its own, both on a local server only. Reading is 1 while GitHub is asked for newer runs behind the answers. NextS, in the answer to a refresh of one run, is in how many seconds its page should ask again.
 type RepoSync struct {
 	Repo     string     `json:"repo"`
 	SyncedAt *time.Time `json:"synced_at"`
@@ -202,5 +206,8 @@ type RepoSync struct {
 	Stale       string     `json:"stale,omitempty"`
 	PausedUntil *time.Time `json:"paused_until,omitempty"`
 	Problem     string     `json:"problem,omitempty"`
+	AllowURL    string     `json:"allow_url,omitempty"`
+	Words       string     `json:"words,omitempty"`
 	Reading     int        `json:"reading,omitempty"`
+	NextS       float64    `json:"next_s,omitempty"`
 }

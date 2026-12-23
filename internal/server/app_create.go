@@ -3,10 +3,10 @@ package server
 import (
 	"context"
 	"crypto/subtle"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html/template"
 	"io"
 	"net"
 	"net/http"
@@ -25,7 +25,27 @@ const (
 	appCreateTimeout = 10 * time.Minute
 	defaultWebHost   = "https://github.com"
 	appHomepage      = "https://github.com/versatile-sh/mitoshi"
+	appRightsGuide   = appHomepage + "/blob/main/docs/guide/06-team-server.md#the-rights-of-the-app"
 )
+
+//go:embed app_create.html
+var appCreateHTML string
+
+var appCreatePage = httpx.PlainPage(appCreateHTML)
+
+type appRight struct {
+	Name string
+	For  string
+	key  string
+}
+
+var localRights = []appRight{
+	{key: "actions", Name: "Actions", For: "The runs with their jobs, steps and logs."},
+	{key: "checks", Name: "Checks", For: "The checks of a pull request, and what GitHub notes about a failed job."},
+	{key: "contents", Name: "Contents", For: "The workflow file, for the lines between jobs. GitHub gives this right for all files; Mitoshi reads no other."},
+	{key: "metadata", Name: "Metadata", For: "The names of the repositories."},
+	{key: "pull_requests", Name: "Pull requests", For: "Pull requests with their files and reviews."},
+}
 
 type appManifest struct {
 	Name        string            `json:"name"`
@@ -36,10 +56,11 @@ type appManifest struct {
 }
 
 func localManifest(name, redirect string) appManifest {
-	return appManifest{
-		Name: name, URL: appHomepage, RedirectURL: redirect,
-		Permissions: map[string]string{"actions": "read", "checks": "read", "metadata": "read", "pull_requests": "read"},
+	asked := make(map[string]string, len(localRights))
+	for _, r := range localRights {
+		asked[r.key] = "read"
 	}
+	return appManifest{Name: name, URL: appHomepage, RedirectURL: redirect, Permissions: asked}
 }
 
 type manifestConversion struct {
@@ -62,19 +83,14 @@ func githubExchange(apiURL string) appExchange {
 	}
 }
 
-var formPage = template.Must(template.New("form").Parse(`<!doctype html>
-<meta charset="utf-8"><title>&gt; ~/mitoshi</title>
-<body onload="document.forms[0].submit()">
-<form method="post" action="{{.Action}}"><input type="hidden" name="manifest" value="{{.Manifest}}">
-<noscript><button type="submit">Continue to GitHub</button></noscript></form>
-<p>Sending you to GitHub to approve the app.</p>`))
-
-var donePage = template.Must(template.New("done").Parse(`<!doctype html>
-<meta charset="utf-8"><title>&gt; ~/mitoshi</title>
-<h1>App created</h1>
-<p>The key is stored on this machine. Install the app on each organization to follow:</p>
-<p><a href="{{.InstallURL}}">{{.InstallURL}}</a></p>
-<p>You can close this tab.</p>`))
+type appCreateView struct {
+	Failed     bool
+	InstallURL string
+	Action     string
+	Manifest   string
+	Rights     []appRight
+	Guide      string
+}
 
 type appCreateFlow struct {
 	manifest appManifest
@@ -104,9 +120,9 @@ func (f *appCreateFlow) serveForm(w http.ResponseWriter, _ *http.Request) {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	_ = formPage.Execute(w, map[string]string{"Action": f.action + "?state=" + url.QueryEscape(f.state), "Manifest": string(raw)})
+	httpx.WritePlain(w, http.StatusOK, appCreatePage, appCreateView{
+		Action: f.action + "?state=" + url.QueryEscape(f.state), Manifest: string(raw), Rights: localRights, Guide: appRightsGuide,
+	})
 }
 
 func (f *appCreateFlow) callback(w http.ResponseWriter, r *http.Request) {
@@ -125,12 +141,11 @@ func (f *appCreateFlow) callback(w http.ResponseWriter, r *http.Request) {
 		err = github.SaveAppCredentials(f.stateDir, creds)
 	}
 	if err != nil {
-		http.Error(w, "app creation failed; see the terminal", http.StatusBadGateway)
+		httpx.WritePlain(w, http.StatusBadGateway, appCreatePage, appCreateView{Failed: true})
 		f.finish(appResult{err: err})
 		return
 	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_ = donePage.Execute(w, map[string]string{"InstallURL": installURL(f.webHost, creds.Slug)})
+	httpx.WritePlain(w, http.StatusOK, appCreatePage, appCreateView{InstallURL: installURL(f.webHost, creds.Slug)})
 	f.finish(appResult{creds: github.AppCredentials{AppID: creds.AppID, Slug: creds.Slug}})
 }
 
@@ -155,7 +170,9 @@ func appActionURL(webHost, org string) string {
 
 // MainApp runs `mitoshi app create`: the GitHub App manifest flow with a localhost callback.
 func MainApp(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	fs := cli.New("app create", "", "Creates a GitHub App of your own that mitoshi serve uses instead of your gh token. You confirm it in the browser.")
+	fs := cli.New("app create", "", "Creates a GitHub App of your own that mitoshi serve uses instead of your gh token. You confirm it in the browser.").
+		Example("mitoshi app create", "in your own account").
+		Example("mitoshi app create --org acme", "in an organization that you own")
 	org := fs.String("org", "", "create it in this `organization` instead of your account")
 	name := fs.String("name", "", "`name` of the app, which nobody else on GitHub may have (default mitoshi-<random>)")
 	noOpen := fs.Bool("no-open", false, "print the address instead of opening the browser")

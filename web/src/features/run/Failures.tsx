@@ -297,7 +297,7 @@ export const Failures = ({ view, route, diagnosis }: FailuresProps) => {
           </Suspense>
         ) : null}
         <Group title="Later failures" note="after a step or a job had failed" list={later} row={row} />
-        <Group title="Gates" note="only report the result of other jobs" list={gates} row={row} />
+        <Group title="Only report other jobs" list={gates} row={row} />
         <Group
           title="Quarantined tests"
           note="failed, but not counted as a regression"

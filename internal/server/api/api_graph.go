@@ -19,7 +19,7 @@ func (s *Handlers) Graph(w http.ResponseWriter, r *http.Request) {
 	if s.deps.Workflows != nil && !(s.opt.LocalRuns && sources.IsLocalRepo(v.Run.Repo)) {
 		var err error
 		if defs, err = s.deps.Workflows.WorkflowJobs(r.Context(), v.Run); err != nil {
-			s.log.Warn("workflow file unavailable", "repo", v.Run.Repo, "run", v.Run.ID, "err", err.Error())
+			s.log.WarnContext(r.Context(), "workflow file unavailable", "repo", v.Run.Repo, "run", v.Run.ID, "err", err.Error())
 			defs = nil
 		}
 	}

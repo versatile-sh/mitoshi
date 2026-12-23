@@ -1,0 +1,7 @@
+{
+ "branch": "feat/keep-basket",
+ "commits": [
+  {"sha":"14867538058fd50b778fc258f822d3bbff21850a","subject":"Keep the basket when the session ends","head":true,"runs":[{"provider":"github","repo":"versatile-sh/web-shop","id":50319426271,"attempt":1,"number":3386,"workflow":"ci","branch":"feat/keep-basket","sha":"14867538058fd50b778fc258f822d3bbff21850a","event":"pull_request","ref_class":"pr","title":"Keep the basket when the session ends","actor":"maria","url":"https://github.com/versatile-sh/web-shop/actions/runs/50319426271","status":"completed","conclusion":"success","created_at":"2026-12-16T11:59:27Z","duration_s":1031,"queue_s":11,"max_queue_s":14,"jobs_done":10,"jobs_total":10,"findings":7,"top_severity":"info","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":0.192}]}
+ ],
+ "more": false
+}

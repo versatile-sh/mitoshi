@@ -1,8 +1,9 @@
 import type { TestFilter, TestsFocus, TestView } from '../../app/route'
-import { duration, plural } from '../../lib/format'
+import { count as countText, duration, plural } from '../../lib/format'
 import { own } from '../../lib/own'
 import type { Run } from '../../model/types'
 import type { Tone } from '../../ui'
+import type { LinkValues } from '../extensions/read'
 import { errorParts, plain } from './errorText'
 import { ALL_TOOLS, capital, stackName, stackOf } from './stacks'
 import { failedPath } from './stepPath'
@@ -73,15 +74,36 @@ export const ms = (v: number | null): string => {
   return v < 10_000 ? `${(v / 1000).toFixed(1)}s` : duration(v / 1000)
 }
 
+/** From what time on the slowest 5% of some runs lie, in words for the line under their usual time. */
+export const slowestText = (v: number | null): string => (v === null ? '' : `slowest 5%: ${ms(v)} or more`)
+
 /** A share from 0 to 1 as whole percent, or null when it could not be measured. */
 export const share = (v: number | null): string => (v === null ? UNKNOWN : `${Math.round(v * 100)}%`)
 
 /** A count, or the words for one the report cannot tell. */
-export const count = (v: number | null): string => (v === null ? UNKNOWN : String(v))
+export const count = (v: number | null): string => (v === null ? UNKNOWN : countText(v))
 
 export const titleOf = (t: { title_path: string[] }): string => t.title_path.at(-1) ?? 'Untitled test'
 
 export const suiteOf = (t: { title_path: string[] }): string => t.title_path.slice(0, -1).join(' › ')
+
+/** What a test gives to the link of an extension. A test that stands alone has its file, class or package as its suite. */
+export const testValues = (t: { title_path: string[]; spec: string }): LinkValues => ({
+  test: titleOf(t),
+  suite: suiteOf(t) || t.spec,
+  file: t.spec,
+})
+
+const MODULE = /^(?:[\w-]+\.)+[\w-]+\/[^/]+\/[^/]+\//
+
+/** A path as a list shows it: a Go package without the module, which is its repository again; its end tells it apart. */
+export const pathInRepo = (path: string): string => path.replace(MODULE, '')
+
+/** The name of a file without its folders; a package has no file and keeps its path in the repository. */
+export const fileOf = (path: string): string => {
+  const name = path.slice(path.lastIndexOf('/') + 1)
+  return name.includes('.') ? name : pathInRepo(path)
+}
 
 /** The line under the title of a test: suite, file and project, without the file when it is the title, as for a spec that never ran. */
 export const placeOf = (t: { title_path: string[]; spec: string; project: string }): string[] =>
@@ -364,7 +386,7 @@ const noteText: Record<string, (c: CoverageNote) => string> = {
   unknown_version: (c) => `${c.artifact || 'A report'} comes from a version that is not known yet.`,
   failed: (c) => `${c.artifact || 'An artifact'} could not be read.`,
   truncated: (c) =>
-    `The list was cut${c.count ? `: ${c.count} more ${c.count === 1 ? 'was' : 'were'} left out` : ''}.`,
+    `The list was cut${c.count ? `: ${countText(c.count)} more ${c.count === 1 ? 'was' : 'were'} left out` : ''}.`,
   duplicate_test: (c) =>
     `${c.count ? plural(c.count, 'test') : 'Some tests'} ran on more than one machine; the worst result counts.`,
   never_started: (c) => {
@@ -443,9 +465,9 @@ export const carriedText = ({ carried, totals }: Pick<E2ERun, 'carried' | 'total
   if (tests === 0) return `The results of some machines are from ${from} of this run.`
   if (tests >= totals.tests)
     return `Every result is from ${from} of this run; this attempt has none of its own.`
-  const part = `${tests} of ${totals.tests} tests ${tests === 1 ? 'is' : 'are'} from`
+  const part = `${countText(tests)} of ${plural(totals.tests, 'test')} ${tests === 1 ? 'is' : 'are'} from`
   if (kept.length === 1) return `${part} ${from} of this run${kept.map(wholeShards).join('')}.`
-  const each = kept.map((c) => `${c.tests} from attempt ${c.from_attempt}${wholeShards(c)}`)
+  const each = kept.map((c) => `${countText(c.tests)} from attempt ${c.from_attempt}${wholeShards(c)}`)
   return `${part} earlier attempts of this run: ${each.join('; ')}.`
 }
 

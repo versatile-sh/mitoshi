@@ -30,7 +30,7 @@ describe('the Markdown of a badge', () => {
   it('has the whole address of the picture and of the tests', () => {
     expect(targets(badgeMarkdown('acme/shop', newest, site))).toEqual([
       'https://ci.example.com/badge/acme/shop.svg',
-      'https://ci.example.com/tests/results/acme/shop',
+      'https://ci.example.com/tests?var-repo=acme/shop',
     ])
     expect(targets(badgeMarkdown('acme/shop', newest, 'http://ci:7788'))[0]).toBe(
       'http://ci:7788/badge/acme/shop.svg',

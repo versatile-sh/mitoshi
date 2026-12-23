@@ -46,9 +46,8 @@ describe('a quarantine', () => {
   })
 
   it('tells its end in the few words of a row', () => {
-    expect(endText(entry)).toBe('until 15 Jan 2027')
-    expect(endText({ ...entry, expired: true })).toBe('ended 15 Jan 2027')
-    expect(endText({})).toBe('no end')
+    expect(endText(entry)).toBe('15 Jan 2027')
+    expect(endText({})).toBe('No end')
   })
 
   it('names a test of a run by its file and its titles, on one line', () => {

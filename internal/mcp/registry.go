@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/versatile-sh/mitoshi/internal/ai/provider"
+	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
@@ -53,6 +54,7 @@ type entry struct {
 	info   ToolDef
 	schema *provider.Schema
 	fits   func(Backend) bool
+	finds  []string
 	run    func(ctx context.Context, b Backend, args json.RawMessage) (any, error)
 }
 
@@ -103,10 +105,15 @@ func newToolbox(b Backend) *toolbox {
 	registry.mu.RLock()
 	defer registry.mu.RUnlock()
 	t := &toolbox{b: b}
+	_, finds := b.(Locator)
 	for _, e := range registry.entries {
-		if e.fits(b) {
-			t.entries = append(t.entries, e)
+		if !e.fits(b) {
+			continue
 		}
+		if finds {
+			e = e.located()
+		}
+		t.entries = append(t.entries, e)
 	}
 	return t
 }
@@ -140,16 +147,30 @@ func (t *toolbox) call(ctx context.Context, name string, args json.RawMessage) (
 		if len(args) == 0 {
 			args = json.RawMessage("{}")
 		}
-		if err := e.schema.Validate(args); err != nil {
-			return textResult(map[string]string{"error": err.Error()}, true), true
-		}
-		v, err := e.run(ctx, t.b, args)
+		v, notes, err := t.answer(ctx, e, args)
 		if err != nil {
-			return textResult(map[string]string{"error": publicMessage(name, err)}, true), true
+			return textResult(refusal(name, err), true), true
 		}
-		return textResult(v, false), true
+		res := textResult(v, false)
+		for _, note := range notes {
+			res.Content = append(res.Content, textResult(note, false).Content...)
+		}
+		return res, true
 	}
 	return CallResult{}, false
+}
+
+func (t *toolbox) answer(ctx context.Context, e entry, args json.RawMessage) (v any, notes []any, err error) {
+	if err := e.schema.Validate(args); err != nil {
+		return nil, nil, badArgs("%v", err)
+	}
+	if len(e.finds) > 0 {
+		if args, notes, err = locate(ctx, t.b.(Locator), e.finds, args); err != nil {
+			return nil, nil, err
+		}
+	}
+	v, err = e.run(ctx, t.b, args)
+	return v, notes, err
 }
 
 func registered() []entry {
@@ -164,11 +185,30 @@ func (e publicError) Error() string { return e.msg }
 
 func badArgs(format string, a ...any) error { return publicError{msg: fmt.Sprintf(format, a...)} }
 
+type choicesError struct {
+	error
+	names []string
+}
+
+func (e choicesError) Unwrap() error { return e.error }
+
+func refusal(tool string, err error) map[string]any {
+	out := map[string]any{"error": publicMessage(tool, err)}
+	var c choicesError
+	if errors.As(err, &c) {
+		out["untrusted"], out["notice"] = map[string]any{"names": clipAll(c.names, maxNames, clipLine)}, UntrustedNotice
+	}
+	return out
+}
+
 func publicMessage(tool string, err error) string {
 	var pe publicError
+	var said *github.Explanation
 	switch {
 	case errors.As(err, &pe):
 		return pe.msg
+	case errors.As(err, &said):
+		return said.Text
 	case errors.Is(err, context.DeadlineExceeded):
 		return "the request timed out"
 	case errors.Is(err, context.Canceled):

@@ -1,0 +1,16 @@
+{{if .Failed}}<h1>The App was not created</h1>
+<p>The terminal says what went wrong. Run <code>mitoshi app create</code> there for another try.</p>
+{{else if .InstallURL}}<h1>The App is created</h1>
+<p>Its key is in a file on this machine that only you can read. Now install the App on each account or organization with repositories that you follow.</p>
+<div class="next"><a class="button" href="{{.InstallURL}}">Install it on GitHub</a></div>
+<p>Then start <code>mitoshi serve</code>. It reads those repositories through the App, and all others through your token as before.</p>
+{{else}}<h1>Create your own GitHub App</h1>
+<p>Mitoshi then reads GitHub through this App, with a request limit of its own, and not through your token. It asks for these rights, all of them read only:</p>
+<dl>
+{{range .Rights}}<dt>{{.Name}}</dt><dd>{{.For}}</dd>
+{{end}}</dl>
+<form method="post" action="{{.Action}}">
+<input type="hidden" name="manifest" value="{{.Manifest}}">
+<div class="next"><button class="button">Continue to GitHub</button><a href="{{.Guide}}" target="_blank" rel="noreferrer noopener">More about these rights</a></div>
+</form>
+{{end}}

@@ -1,10 +1,9 @@
-import { tickLabel } from '../../../lib/chart/tickLabel'
-import { boxPath, INKS, type Area, type InkTone, type Word } from './ink'
+import { boxPath, INKS, type Area, type InkTone } from './ink'
 import { MARKS } from './heldRows'
+import { namesOfTicks } from './sight'
+import { HALF, type Word } from './words'
 
 const SVG = 'http://www.w3.org/2000/svg'
-
-const LABEL_ROOM = 52
 
 const OFF = 1.5
 
@@ -21,6 +20,10 @@ export type TimeInk = {
   around: (box: Area | null) => void
   ticks: (ticks: readonly number[], at: (second: number) => number, end: number) => void
 }
+
+/** Where a word stands, without a transform: each of those is a layer of its own, which every change of the page would have to put together again. */
+export const placeOfWord = ({ x, y, width }: Word): string =>
+  `inline-size:${width}px;inset:${y - HALF}px auto auto ${x}px`
 
 const pool = <E extends Element>(parent: Element | null, make: () => E): ((count: number) => E[]) => {
   const made: E[] = []
@@ -59,7 +62,7 @@ export const createTimeInk = (host: HTMLElement): TimeInk => {
         if (!word) return
         if (el.textContent !== word.text) el.textContent = word.text
         write(el, 'class', `tl-word is-${word.tone}`)
-        const place = `inline-size:${word.width}px;transform:translate(${word.x}px, ${word.y}px) translateY(-50%)`
+        const place = placeOfWord(word)
         if (placed[i] !== place) el.style.cssText = place
         placed[i] = place
       })
@@ -73,12 +76,13 @@ export const createTimeInk = (host: HTMLElement): TimeInk => {
     },
     ticks: (ticks, at, end) => {
       write(notches, 'd', ticks.map((t) => boxPath(at(t), 0, 1, 10)).join(''))
-      const named = ticks.filter((t) => t === 0 || end - at(t) >= LABEL_ROOM)
-      labels(named.length).forEach((el, i) => {
-        const tick = named[i] ?? 0
-        const text = tickLabel(tick)
-        if (el.textContent !== text) el.textContent = text
-        write(el, 'x', String(at(tick) + 6))
+      const names = namesOfTicks(ticks, at, end)
+      labels(names.length).forEach((el, i) => {
+        const name = names[i]
+        if (!name) return
+        if (el.textContent !== name.text) el.textContent = name.text
+        write(el, 'text-anchor', name.anchor)
+        write(el, 'x', String(name.x))
       })
     },
   }

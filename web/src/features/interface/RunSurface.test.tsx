@@ -92,7 +92,11 @@ const draw = (source: string, focus: TestsFocus = {}, report?: E2EReport): strin
     .replaceAll('&#x27;', "'")
     .replaceAll('&amp;', '&')
 
-const words = (html: string): string => html.replaceAll(/<[^>]*>/g, ' ').replaceAll(/\s+/g, ' ')
+const words = (html: string): string =>
+  html
+    .replaceAll('<wbr/>', '')
+    .replaceAll(/<[^>]*>/g, ' ')
+    .replaceAll(/\s+/g, ' ')
 
 const links = (html: string): string[] =>
   [...html.matchAll(/href="([^"]*)"/g)].map(([, at = '']) => decodeURIComponent(at))
@@ -237,7 +241,7 @@ describe('the view Interface of a run', () => {
     answers.now.controls = runInterface({ total: null, views: [], controls: [] })
     const out = draw(INTERFACE)
     expect(words(out)).toContain('This run left no file about the interface')
-    expect(out).toContain('30-interface-and-accessibility')
+    expect(out).toMatch(/<button[^>]*>(?:<[^>]*>)*Read how to set it up/)
     expect(links(out)).toContainEqual(
       expect.stringMatching(/^\/run\/versatile-sh\/vtc\/.*tool=interface&(?:amp;)?demo=$/),
     )

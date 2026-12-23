@@ -5,6 +5,7 @@ import (
 	"context"
 	"maps"
 	"slices"
+	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/card"
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -94,7 +95,11 @@ func fits(r model.RunSummary, checks []model.Check) bool {
 func (h *Handlers) jobsOf(r model.RunSummary) (out []model.Check) {
 	v, _ := h.known(r.Repo, r.ID, r.Attempt)
 	for _, j := range v.Jobs {
-		out = append(out, model.Check{Name: j.Name, RunID: r.ID, JobID: j.ID, Status: j.Status, Conclusion: j.Conclusion, StartedAt: j.StartedAt, DurationS: j.DurationS})
+		took := j.DurationS
+		if j.Kept {
+			took = model.Span(j.StartedAt, j.CompletedAt, time.Time{})
+		}
+		out = append(out, model.Check{Name: j.Name, RunID: r.ID, JobID: j.ID, Status: j.Status, Conclusion: j.Conclusion, StartedAt: j.StartedAt, DurationS: took})
 	}
 	return out
 }

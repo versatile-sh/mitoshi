@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/cost"
 	"github.com/versatile-sh/mitoshi/internal/export"
@@ -29,12 +30,12 @@ func (s *Handlers) RefOf(repo string, rs model.RunSummary) string {
 	return model.RefClass(rs.Event, rs.Branch, s.deps.Branches.Get(repo))
 }
 
-func (s *Handlers) statsTargets(repos []string, since, until time.Time, ref, workflow string, openToo bool) (refs []scanRef, truncated bool) {
+func (s *Handlers) statsTargets(repos []string, since, until time.Time, ref, workflow string) (refs []scanRef, truncated bool) {
 	scan := s.scan.or(Scan{PerRepo: statsRunsPerRepo, Total: statsRunsTotal})
 	for _, repo := range repos {
 		var picked []model.RunSummary
 		for _, rs := range inRange(s.deps.Hub.Runs(repo), since, until) {
-			if (!openToo && rs.Status != model.StatusCompleted) || (workflow != "" && !strings.EqualFold(rs.Workflow, workflow)) {
+			if rs.Status != model.StatusCompleted || !model.OfWorkflow(rs.Workflow, workflow) {
 				continue
 			}
 			if ref != "" && s.RefOf(repo, rs) != ref {
@@ -76,16 +77,16 @@ func (s *Handlers) Stats(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	refs, truncated := s.statsTargets(repos, since, until, ref, workflow, false)
+	refs, truncated := s.statsTargets(repos, since, until, ref, workflow)
 	actx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()
-	views, failed, pending := s.timedRuns(actx, refs)
+	attempts, read, failed, pending := s.timedRuns(actx, refs)
 	var prices cost.Table
 	if ac := s.actions(); ac != nil {
 		prices = cost.New(ac.Prices())
 	}
-	rep := BuildStats(views, prices)
-	rep.Coverage = model.StatsCoverage{RunsConsidered: len(refs), RunsAnalysed: len(views), RunsFailed: failed, Truncated: truncated, Pending: pending}
+	rep := BuildStats(attempts, prices)
+	rep.Coverage = model.StatsCoverage{RunsConsidered: len(refs), RunsAnalysed: read, RunsFailed: failed, Truncated: truncated, Pending: pending}
 	httpx.WriteJSON(w, http.StatusOK, rep)
 }
 
@@ -107,7 +108,7 @@ func (s *Handlers) readableRepos(w http.ResponseWriter, r *http.Request, org str
 	for _, repo := range repos {
 		s.runs(r.Context(), repo)
 	}
-	return repos, true
+	return repos, !ahead.Missed(r.Context())
 }
 
 type jobAcc struct {
@@ -141,16 +142,16 @@ func percentileOf(v []float64, p float64) float64 {
 	return roundTo(nearestRank(s, p), 1)
 }
 
-// BuildStats builds the statistics report of the given runs.
+// BuildStats builds the statistics report of the given attempts of runs; a job that an attempt only lists again is not one of its jobs.
 func BuildStats(views []model.RunView, prices cost.Table) model.StatsReport {
 	jobs := map[jobStatKey]*jobAcc{}
 	runners := map[runnerStatKey]*runnerAcc{}
 	for _, v := range views {
-		for _, jv := range v.Jobs {
+		for _, jv := range v.Ran() {
 			if jv.Status != model.StatusCompleted || jv.Conclusion == model.ConclusionSkipped {
 				continue
 			}
-			jk := jobStatKey{v.Run.Repo, v.Run.Workflow, model.JobKey(jv.Job)}
+			jk := jobStatKey{v.Run.Repo, model.WorkflowOf(v.Run.Workflow), model.JobKey(jv.Job)}
 			a := jobs[jk]
 			if a == nil {
 				a = &jobAcc{stat: model.JobStat{Repo: jk.repo, Workflow: jk.workflow, Job: jk.job}}
@@ -168,7 +169,10 @@ func BuildStats(views []model.RunView, prices cost.Table) model.StatsReport {
 				continue
 			}
 			a.durations = append(a.durations, jv.DurationS)
-			a.queues = append(a.queues, jv.QueueS)
+			waited := !jv.CreatedAt.After(*jv.StartedAt)
+			if waited {
+				a.queues = append(a.queues, jv.QueueS)
+			}
 			rk := runnerStatKey{cost.Class(jv.Job), model.JobOS(jv.Job)}
 			r := runners[rk]
 			if r == nil {
@@ -180,7 +184,9 @@ func BuildStats(views []model.RunView, prices cost.Table) model.StatsReport {
 			r.stat.BilledMin += jv.BilledMin
 			r.usd += prices.Job(jv.Job, v.At)
 			r.priced = true
-			r.queues = append(r.queues, jv.QueueS)
+			if waited {
+				r.queues = append(r.queues, jv.QueueS)
+			}
 		}
 	}
 	rep := model.StatsReport{Jobs: []model.JobStat{}, Runners: []model.RunnerStat{}}

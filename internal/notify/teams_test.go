@@ -92,15 +92,15 @@ func TestTeamsGetsACardForEveryEvent(t *testing.T) {
 		return c
 	}
 	n.Observe(view(1, model.ConclusionFailure, finding("PAR001", "low")))
-	same("A run failed in acme/app", "#1 ci on main, failure", "low PAR001: PAR001 title")
+	same("A run failed in acme/app", "#1 ci on main, failure", "low PAR001: PAR001 title: build/2")
 	n.Observe(unread(view(2, model.ConclusionFailure)))
 	same("A run failed in acme/app", "#2 ci on main, failure", "Mitoshi did not read the findings of this run")
 	n.Observe(view(3, model.ConclusionSuccess, finding("REG001", "medium")))
-	same("A run of acme/app has a regression", "#3 ci on main, success", "medium REG001: REG001 title")
+	same("A run of acme/app has a regression", "#3 ci on main, success", "medium REG001: REG001 title: build/2")
 	n.Observe(view(4, model.ConclusionSuccess, finding("PAR001", "high"), finding("PAR002", "critical")))
-	same("A run of acme/app has 2 findings", "#4 ci on main, success", "high PAR001: PAR001 title", "critical PAR002: PAR002 title")
+	same("A run of acme/app has 2 findings", "#4 ci on main, success", "high PAR001: PAR001 title: build/2", "critical PAR002: PAR002 title: build/2")
 	n.ObserveTests(testsView(5, model.E2EChange{Broke: broke(11)}))
-	want := []string{"11 browser tests broke in acme/app", "#5 ci on main, failure"}
+	want := []string{"11 tests broke in acme/app", "#5 ci on main, failure"}
 	for _, b := range broke(10) {
 		want = append(want, "tests/checkout.spec.ts › checkout › "+b.Test.TitlePath[1]+" [chromium], failing since 2026-12-18 10:00 UTC, commit 0a1b2c3")
 	}
@@ -109,7 +109,7 @@ func TestTeamsGetsACardForEveryEvent(t *testing.T) {
 		t.Errorf("link = %v", link)
 	}
 	n.ObserveTests(testsView(6, model.E2EChange{Before: shares(9), After: shares(11, 9)}))
-	same("The flaky rate of acme/app is 22%, above 20%", "#6 ci on main, failure", "11 of the last 50 runs of the default branch had a flaky browser test: 22%, above 20%")
+	same("The flaky rate of acme/app is 22%, above 20%", "#6 ci on main, failure", "11 of the last 50 runs of the default branch had a flaky test: 22%, above 20%")
 }
 
 func TestATeamsMessageStaysUnderTheLimit(t *testing.T) {

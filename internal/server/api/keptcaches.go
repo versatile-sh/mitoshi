@@ -6,8 +6,10 @@ import (
 	"maps"
 	"strconv"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/cachelog"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
 )
 
@@ -40,10 +42,12 @@ func (s *Handlers) keptCaches(ctx context.Context, run model.RunRef) map[int64]j
 }
 
 func (s *Handlers) keepCaches(ctx context.Context, run model.RunRef, kept map[int64]jobLogRead) {
-	if s.deps.Facts == nil || sources.IsLocalRepo(run.Repo) {
+	if s.deps.Facts == nil || sources.IsLocalRepo(run.Repo) || ahead.Is(ctx) {
 		return
 	}
 	if raw, err := json.Marshal(kept); err == nil {
-		_ = s.deps.Facts.PutCache(context.WithoutCancel(ctx), cachesKind, cachesKey(run), model.CacheEntry{Immutable: true, Body: raw, At: s.now()})
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), core.StateTimeout)
+		defer cancel()
+		_ = s.deps.Facts.PutCache(ctx, cachesKind, cachesKey(run), model.CacheEntry{Immutable: true, Body: raw, At: s.now()})
 	}
 }

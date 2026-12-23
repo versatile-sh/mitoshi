@@ -39,9 +39,10 @@ type Message struct {
 }
 
 func stateOf(run model.Run, expected int) model.FollowState {
+	jobs := run.Ran()
 	st := model.FollowState{
 		Attempt: run.Attempt, Number: run.Number, Workflow: plain(run.Workflow), Title: plain(run.Title), Branch: plain(run.Branch), URL: run.URL,
-		Status: run.Status, Conclusion: run.Conclusion, StartedAt: run.CreatedAt, JobsTotal: len(run.Jobs), ExpectedS: expected,
+		Status: run.Status, Conclusion: run.Conclusion, StartedAt: run.CreatedAt, JobsTotal: len(jobs), ExpectedS: expected,
 	}
 	if run.StartedAt != nil {
 		st.StartedAt = *run.StartedAt
@@ -52,8 +53,8 @@ func stateOf(run model.Run, expected int) model.FollowState {
 		}
 	}
 	var first *model.Job
-	for i := range run.Jobs {
-		job := &run.Jobs[i]
+	for i := range jobs {
+		job := &jobs[i]
 		if job.Status == model.StatusCompleted {
 			st.JobsDone++
 		}

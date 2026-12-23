@@ -1,6 +1,7 @@
 package github
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -27,53 +28,61 @@ var (
 	_ model.PRCountSource = (*prSource)(nil)
 )
 
+const (
+	namedChecks = `contexts(first: 100) {
+      pageInfo { hasNextPage }
+      nodes { __typename ... on CheckRun { name status conclusion } }
+    }`
+	countedChecks = `contexts(first: 1) { checkRunCountsByState { state count } }`
+)
+
 const prFragment = `fragment prs on PullRequestConnection {
   pageInfo { hasNextPage endCursor }
   nodes {
-    number title state isDraft mergedAt url updatedAt
+    number title state isDraft mergedAt url createdAt updatedAt reviewDecision mergeable
     author { login }
     headRefName headRefOid baseRefName
-    commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) {
-      pageInfo { hasNextPage }
-      nodes { __typename ... on CheckRun {
-        databaseId name status conclusion startedAt completedAt detailsUrl permalink
-        checkSuite { app { name slug } }
-        annotations(first: 1) { totalCount }
-      } }
-    } } } } }
+    commits(last: 1) { nodes { commit { statusCheckRollup { %s } } } }
   }
 }`
 
+type prQuery struct {
+	state, after, checks string
+	limit                int
+}
+
 type gqlCheck struct {
-	Typename    string     `json:"__typename"`
-	DatabaseID  int64      `json:"databaseId"`
-	Name        string     `json:"name"`
-	Status      string     `json:"status"`
-	Conclusion  string     `json:"conclusion"`
-	StartedAt   *time.Time `json:"startedAt"`
-	CompletedAt *time.Time `json:"completedAt"`
-	DetailsURL  string     `json:"detailsUrl"`
-	Permalink   string     `json:"permalink"`
-	CheckSuite  struct {
-		App struct {
-			Name string `json:"name"`
-			Slug string `json:"slug"`
-		} `json:"app"`
-	} `json:"checkSuite"`
-	Annotations struct {
-		TotalCount int `json:"totalCount"`
-	} `json:"annotations"`
+	Typename   string `json:"__typename"`
+	Name       string `json:"name"`
+	Status     string `json:"status"`
+	Conclusion string `json:"conclusion"`
+}
+
+type gqlCount struct {
+	State string `json:"state"`
+	Count int    `json:"count"`
+}
+
+type gqlContexts struct {
+	PageInfo struct {
+		HasNextPage bool `json:"hasNextPage"`
+	} `json:"pageInfo"`
+	Nodes  []gqlCheck `json:"nodes"`
+	Counts []gqlCount `json:"checkRunCountsByState"`
 }
 
 type gqlPR struct {
-	Number    int        `json:"number"`
-	Title     string     `json:"title"`
-	State     string     `json:"state"`
-	IsDraft   bool       `json:"isDraft"`
-	MergedAt  *time.Time `json:"mergedAt"`
-	URL       string     `json:"url"`
-	UpdatedAt time.Time  `json:"updatedAt"`
-	Author    *struct {
+	Number         int        `json:"number"`
+	Title          string     `json:"title"`
+	State          string     `json:"state"`
+	IsDraft        bool       `json:"isDraft"`
+	MergedAt       *time.Time `json:"mergedAt"`
+	URL            string     `json:"url"`
+	CreatedAt      *time.Time `json:"createdAt"`
+	UpdatedAt      time.Time  `json:"updatedAt"`
+	ReviewDecision string     `json:"reviewDecision"`
+	Mergeable      string     `json:"mergeable"`
+	Author         *struct {
 		Login string `json:"login"`
 	} `json:"author"`
 	HeadRefName string `json:"headRefName"`
@@ -83,12 +92,7 @@ type gqlPR struct {
 		Nodes []struct {
 			Commit struct {
 				StatusCheckRollup *struct {
-					Contexts struct {
-						PageInfo struct {
-							HasNextPage bool `json:"hasNextPage"`
-						} `json:"pageInfo"`
-						Nodes []gqlCheck `json:"nodes"`
-					} `json:"contexts"`
+					Contexts gqlContexts `json:"contexts"`
 				} `json:"statusCheckRollup"`
 			} `json:"commit"`
 		} `json:"nodes"`
@@ -115,10 +119,10 @@ func graphQLStates(state string) []string {
 	return []string{"OPEN"}
 }
 
-func buildPRQuery(repos []string, state string, limit int, after string) (string, map[string]any) {
-	vars := map[string]any{"limit": limit, "states": graphQLStates(state)}
-	if after != "" {
-		vars["after"] = after
+func buildPRQuery(repos []string, ask prQuery) (string, map[string]any) {
+	vars := map[string]any{"limit": ask.limit, "states": graphQLStates(ask.state)}
+	if ask.after != "" {
+		vars["after"] = ask.after
 	}
 	var decl, body strings.Builder
 	for i, repo := range repos {
@@ -128,27 +132,14 @@ func buildPRQuery(repos []string, state string, limit int, after string) (string
 		vars[fmt.Sprintf("o%d", i)] = owner
 		vars[fmt.Sprintf("n%d", i)] = name
 	}
-	q := "query(" + decl.String() + "$limit: Int!, $after: String, $states: [PullRequestState!]) {\nrateLimit { cost remaining resetAt }\n" + body.String() + "}\n" + prFragment
+	q := "query(" + decl.String() + "$limit: Int!, $after: String, $states: [PullRequestState!]) {\nrateLimit { cost remaining resetAt }\n" + body.String() + "}\n" + fmt.Sprintf(prFragment, ask.checks)
 	return q, vars
-}
-
-func (g gqlCheck) wire() wireCheck {
-	w := wireCheck{
-		ID: g.DatabaseID, Name: g.Name, Status: strings.ToLower(g.Status), Conclusion: strings.ToLower(g.Conclusion),
-		StartedAt: g.StartedAt, CompletedAt: g.CompletedAt, HTMLURL: g.Permalink, DetailsURL: g.DetailsURL,
-	}
-	if jobURL.MatchString(g.DetailsURL) {
-		w.HTMLURL = g.DetailsURL
-	}
-	w.App.Name, w.App.Slug = g.CheckSuite.App.Name, g.CheckSuite.App.Slug
-	w.Output.AnnotationsCount = g.Annotations.TotalCount
-	return w
 }
 
 func (g gqlPR) wire() wirePR {
 	w := wirePR{
 		Number: g.Number, Title: g.Title, State: strings.ToLower(g.State), Draft: g.IsDraft, MergedAt: g.MergedAt,
-		HTMLURL: g.URL, UpdatedAt: g.UpdatedAt,
+		HTMLURL: g.URL, CreatedAt: g.CreatedAt, UpdatedAt: g.UpdatedAt,
 	}
 	if g.Author != nil {
 		w.User.Login = g.Author.Login
@@ -222,7 +213,7 @@ func (p *prSource) graphQLChunk(ctx context.Context, owner string, repos []strin
 		p.restChunk(ctx, repos, state, limit, after, out)
 		return
 	}
-	query, vars := buildPRQuery(repos, state, limit, after)
+	query, vars := buildPRQuery(repos, prQuery{state: state, limit: limit, after: after, checks: p.checksOf(repos, state)})
 	var data map[string]json.RawMessage
 	_, err := p.c.GraphQL(withOwner(ctx, owner), query, vars, &data)
 	if err != nil {
@@ -253,6 +244,16 @@ func (p *prSource) graphQLChunk(ctx context.Context, owner string, repos []strin
 	}
 }
 
+func (p *prSource) checksOf(repos []string, state string) string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	hasSampler := func(repo string) bool { return p.sampled[strings.ToLower(repo)] }
+	if state != model.PRStateClosed || slices.ContainsFunc(repos, hasSampler) {
+		return namedChecks
+	}
+	return countedChecks
+}
+
 func (p *prSource) restChunk(ctx context.Context, repos []string, state string, limit int, after string, out map[string]model.PRBatchResult) {
 	page := 1
 	if after != "" {
@@ -279,7 +280,13 @@ func (p *prSource) convertGraphQL(ctx context.Context, repo string, nodes []gqlP
 	out := make([]model.PRSummary, len(nodes))
 	for i, n := range nodes {
 		pr := convertPR(repo, n.wire())
-		checks, complete := graphQLChecks(n, p.now())
+		pr.ReviewDecision, pr.Mergeable = cmp.Or(n.ReviewDecision, model.ReviewNone), n.Mergeable
+		if slices.ContainsFunc(n.contexts().Nodes, gqlCheck.isSampler) {
+			p.mu.Lock()
+			p.sampled[strings.ToLower(repo)] = true
+			p.mu.Unlock()
+		}
+		checks, complete := graphQLChecks(n)
 		if !complete {
 			if err := p.withRollup(ctx, &pr); err != nil {
 				return nil, err
@@ -287,27 +294,46 @@ func (p *prSource) convertGraphQL(ctx context.Context, repo string, nodes []gqlP
 			out[i] = pr
 			continue
 		}
-		model.MarkRequired(checks, p.required(ctx, repo, pr.Base))
+		if pr.State == model.PRStateOpen {
+			model.MarkRequired(checks, p.required(ctx, repo, pr.Base))
+		}
 		pr.Checks = model.Rollup(checks)
 		out[i] = pr
 	}
 	return out, nil
 }
 
-func graphQLChecks(n gqlPR, now time.Time) ([]model.Check, bool) {
-	checks := []model.Check{}
-	if len(n.Commits.Nodes) == 0 || n.Commits.Nodes[0].Commit.StatusCheckRollup == nil {
-		return checks, true
+func (g gqlPR) contexts() gqlContexts {
+	if len(g.Commits.Nodes) == 0 || g.Commits.Nodes[0].Commit.StatusCheckRollup == nil {
+		return gqlContexts{}
 	}
-	ctxs := n.Commits.Nodes[0].Commit.StatusCheckRollup.Contexts
+	return g.Commits.Nodes[0].Commit.StatusCheckRollup.Contexts
+}
+
+func (g gqlCheck) isSampler() bool { return strings.HasPrefix(g.Name, samplerPrefix) }
+
+func checkIn(state string) model.Check {
+	switch state = strings.ToLower(state); state {
+	case "in_progress", "queued", "waiting", "pending":
+		return model.Check{Status: normalizeCheckStatus(state)}
+	}
+	return model.Check{Status: model.StatusCompleted, Conclusion: model.Conclusion(state)}
+}
+
+func graphQLChecks(n gqlPR) ([]model.Check, bool) {
+	ctxs := n.contexts()
 	if ctxs.PageInfo.HasNextPage {
 		return nil, false
 	}
+	checks := []model.Check{}
+	for _, c := range ctxs.Counts {
+		checks = append(checks, slices.Repeat([]model.Check{checkIn(c.State)}, c.Count)...)
+	}
 	for _, g := range ctxs.Nodes {
-		if g.Typename != "CheckRun" || strings.HasPrefix(g.Name, samplerPrefix) {
+		if g.Typename != "CheckRun" || g.isSampler() {
 			continue
 		}
-		checks = append(checks, convertCheck(g.wire(), now))
+		checks = append(checks, model.Check{Name: g.Name, Status: normalizeCheckStatus(strings.ToLower(g.Status)), Conclusion: model.Conclusion(strings.ToLower(g.Conclusion))})
 	}
 	return checks, true
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { colorsOf } from './colors'
-import { partialLine, readReads, readSampled, readsLine, sampledLine, untilRead } from './reads'
+import { toProblem } from '../../lib/problem'
+import { askAgainIn, partialLine, readReads, readSampled, readsLine, sampledLine, untilRead } from './reads'
 
 describe('readsLine', () => {
   it('says nothing when every repository was read', () => {
@@ -26,7 +27,16 @@ describe('sampledLine', () => {
     expect(
       sampledLine(readSampled({ runs_considered: 9, runs_analysed: 5, runs_failed: 1, pending: 3 })),
     ).toBe(
-      'The jobs of 5 of 9 runs were read, 3 still loading, 1 could not be read; the others count as the runs of their workflow that were read.',
+      'The jobs of 5 of 9 runs were read, 3 still loading, 1 could not be read. The others count like the read runs of their workflow.',
+    )
+  })
+
+  it('says it plainly when none was read', () => {
+    expect(sampledLine(readSampled({ runs_considered: 9, runs_failed: 9 }))).toBe(
+      'None of the 9 runs could be read.',
+    )
+    expect(sampledLine(readSampled({ runs_considered: 9, runs_failed: 2, pending: 7 }))).toBe(
+      'None of the 9 runs was read yet, 7 still loading, 2 could not be read.',
     )
   })
 })
@@ -52,6 +62,59 @@ describe('untilRead', () => {
     const failed = { data: undefined, isLoading: false, error: 'no' }
     expect(untilRead(full, empty)).toBe(full)
     expect(untilRead(failed, empty)).toBe(failed)
+  })
+
+  describe('with an answer that holds nothing because a part could not be read', () => {
+    const reason = 'GitHub did not answer in time.'
+    const answer = (rows: number[], unavailable: number, retry_after_s?: number) => ({
+      rows,
+      reads: readReads({ repositories: 1, unavailable, reason, retry_after_s }),
+    })
+    const seen = (data: ReturnType<typeof answer>) =>
+      untilRead(
+        { data, isLoading: false, isError: false, error: undefined },
+        () => false,
+        (d) => (empty(d) ? d.reads : null),
+      )
+
+    it('is a failure that says why, not a page without rows', () => {
+      const late = seen(answer([], 1, 40))
+      expect(late).toMatchObject({ data: undefined, isError: true, isLoading: false })
+      expect(toProblem(late.error)).toMatchObject({
+        code: 'unread',
+        title: '1 repository could not be read',
+        detail: reason,
+        status: 0,
+        retryAfterS: 40,
+      })
+    })
+    it('names no time where another try would end the same', () => {
+      expect(toProblem(seen(answer([], 1)).error).retryAfterS).toBeNull()
+    })
+    it('stays the same failure until another answer comes', () => {
+      const data = answer([], 1, 40)
+      expect(seen(data).error).toBe(seen(data).error)
+      expect(seen(answer([], 1, 40)).error).not.toBe(seen(data).error)
+    })
+    it('shows the rows there are, and an empty answer where everything was read', () => {
+      for (const data of [answer([1], 1, 40), answer([], 0)])
+        expect(seen(data)).toMatchObject({ data, isError: false })
+    })
+  })
+})
+
+const again = (retry_after_s?: number) => readReads({ unavailable: 1, retry_after_s })
+
+describe('askAgainIn', () => {
+  it('asks shortly while something is on its way', () => {
+    expect(askAgainIn(1, [again(40)])).toBe(2000)
+  })
+  it('asks when the first of what could not be read is tried again', () => {
+    expect(askAgainIn(0, [again(40), undefined, again(15), again()])).toBe(15_000)
+  })
+  it('never asks where nothing would change', () => {
+    expect(askAgainIn(0, [again(), undefined])).toBe(0)
+    expect(askAgainIn(0, [])).toBe(0)
   })
 })
 

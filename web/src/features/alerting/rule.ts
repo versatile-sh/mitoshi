@@ -13,14 +13,18 @@ export const compareLabel: Record<string, string> = {
 }
 
 export const numberLabel: Record<RuleNumber, { label: string; unit: string; help: string }> = {
-  duration_s: { label: 'Time it takes', unit: 'seconds', help: 'From its start to its end.' },
-  queue_s: { label: 'Wait for a runner', unit: 'seconds', help: 'Of the job, before it starts.' },
+  duration_s: { label: 'Duration', unit: 'seconds', help: 'From its start to its end.' },
+  queue_s: { label: 'Waiting time', unit: 'seconds', help: 'Of the job, before a machine takes it.' },
   pct_of_job: {
     label: 'Share of its job',
     unit: '%',
     help: 'Of the time the whole job takes. With it the rule looks at steps.',
   },
-  cpu_p95: { label: 'CPU', unit: '%', help: 'The 95th percentile. The sampler has to record it.' },
+  cpu_p95: {
+    label: 'CPU',
+    unit: '%',
+    help: 'At its busiest: the level it stays under for 95% of the time. The sampler has to record it.',
+  },
   mem_peak_pct: { label: 'Memory', unit: '%', help: 'The most in use. The sampler has to record it.' },
 }
 

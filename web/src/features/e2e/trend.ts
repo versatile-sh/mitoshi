@@ -52,17 +52,17 @@ export const runSeries = (frame: TrendFrame): Series[] => [
   {
     key: 'clean',
     label: 'Clean',
-    color: 'var(--result-passed)',
+    color: 'var(--chart-passed)',
     values: valuesOf(frame, (d) => d.runs - d.failed_runs),
   },
 ]
 
 const results: readonly { outcome: Outcome; label: string; color: string }[] = [
   { outcome: 'failed', label: 'Failed', color: 'var(--danger)' },
-  { outcome: 'flaky', label: 'Flaky', color: 'var(--warn)' },
+  { outcome: 'flaky', label: 'Flaky', color: 'var(--warn-fill)' },
   { outcome: 'not_run', label: 'Not run', color: 'var(--result-not-run)' },
   { outcome: 'skipped', label: 'Skipped', color: 'var(--result-skipped)' },
-  { outcome: 'passed', label: 'Passed', color: 'var(--result-passed)' },
+  { outcome: 'passed', label: 'Passed', color: 'var(--chart-passed)' },
 ]
 
 const always: ReadonlySet<Outcome> = new Set(['failed', 'passed'])
@@ -78,12 +78,17 @@ export const testSeries = (frame: TrendFrame): Series[] =>
     }))
     .filter((s, i) => always.has(results[i]?.outcome ?? 'passed') || s.values.some((v) => (v ?? 0) > 0))
 
-/** How long the runs of every bucket took: the middle one as the line, up to the slowest of twenty as the band. */
+/** How long the runs of every bucket took: the usual time as the line, up to the slowest 5% as the band. */
 export const timeSeries = (frame: TrendFrame) => {
   const middle = valuesOf(frame, (d) => seconds(d.p50_ms))
   return {
-    series: [{ key: 'p50', label: 'Median', color: 'var(--viz-1)', values: middle }] satisfies Series[],
-    band: { label: 'Up to p95', top: 'p95', low: middle, high: valuesOf(frame, (d) => seconds(d.p95_ms)) },
+    series: [{ key: 'p50', label: 'Usual', color: 'var(--viz-1)', values: middle }] satisfies Series[],
+    band: {
+      label: 'Up to the slowest 5%',
+      top: 'Slowest 5%',
+      low: middle,
+      high: valuesOf(frame, (d) => seconds(d.p95_ms)),
+    },
   }
 }
 
@@ -99,7 +104,7 @@ export const rateSeries = (frame: TrendFrame): Series[] => {
   return [
     { key: 'failing', label: 'Failing', color: 'var(--danger)', values: failing },
     ...(flaky.some((v) => v !== null)
-      ? [{ key: 'flaky', label: 'Flaky', color: 'var(--warn)', values: flaky }]
+      ? [{ key: 'flaky', label: 'Flaky', color: 'var(--warn-fill)', values: flaky }]
       : []),
   ]
 }

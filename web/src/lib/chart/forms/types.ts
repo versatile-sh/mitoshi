@@ -3,14 +3,16 @@ import type { TimeBucket } from '../buckets'
 import type { Axis, AxisKind } from '../chartKit'
 
 /** One named line, area, bar or stack segment: a value per bucket, null where nothing was measured; `color` is a CSS value.
- * `total` is its figure over the whole range, said in the legend. `before` is for the values of an earlier period: a thin dotted line over the rest, put last. */
+ * `total` is its figure over the whole range, said in a legend, and `tip` what its name says on hover. `before` is for the values of an earlier period: a thin dotted line over the rest, put last, that leaves with the series it is `of`. */
 export type Series = {
   key: string
   label: string
   color: string
   values: (number | null)[]
   total?: string | undefined
+  tip?: string | undefined
   before?: boolean | undefined
+  of?: string | undefined
 }
 
 export type SeriesForm = 'line' | 'area' | 'bars' | 'stack'
@@ -27,7 +29,8 @@ export type SeriesLimit = { value: number; label: string }
 
 export type SeriesMark = { t: number; label: string }
 
-/** `floor` is the least top of the value axis, so a tiny value does not fill the plot; `note` is what the tooltip adds about a bucket. */
+/** `floor` is the least top of the value axis, so a tiny value does not fill the plot; `note` is what the tooltip adds about a bucket.
+ * `named` writes the name of each line and the value it ends with beside its end, in place of a legend above. */
 export type TimeSeriesProps = {
   label: string
   axis: Axis
@@ -38,18 +41,21 @@ export type TimeSeriesProps = {
   band?: SeriesBand | undefined
   limit?: SeriesLimit | undefined
   marks?: SeriesMark[] | undefined
+  named?: boolean | undefined
   floor?: number | undefined
   note?: ((index: number) => string | null | undefined) | undefined
   picked?: TimeBucket | undefined
   onPick?: ((bucket: TimeBucket) => void) | undefined
 }
 
+/** `bounds` are the limits of the shades, for times with a long tail; without them the hue grows with the value. */
 export type HeatGridProps = {
   label: string
   rows: string[]
   cols: string[]
   values: (number | null)[][]
   kind: AxisKind
+  bounds?: readonly number[] | undefined
   onPick?: ((row: number, col: number) => void) | undefined
 }
 
@@ -75,18 +81,22 @@ export type ScatterProps = {
   legend?: ReactNode
 }
 
+/** `short` is the part of a name that tells it apart, for a box without room for the whole name. */
 export type TreemapNode = {
   id: string
   label: string
+  short?: string
   value: number
   color: string
   to?: string
   children?: TreemapNode[]
 }
 
+/** `say` writes a value; without it the value is written as its kind asks. */
 export type TreemapProps = {
   label: string
   kind: AxisKind
+  say?: ((v: number) => string) | undefined
   nodes: TreemapNode[]
   onPick?: ((id: string) => void) | undefined
 }

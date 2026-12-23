@@ -5,6 +5,7 @@ import { Icon } from '../Icon'
 import type { OpenOnMount } from '../lazy'
 import type { PopoverPlacement, PopoverProps } from '../Popover'
 import { Tooltip } from '../Tooltip'
+import { usePressed } from './pressed'
 import './sdk.css'
 
 export type { PopoverPlacement, PopoverProps }
@@ -28,6 +29,7 @@ export const Popover = ({
   title,
   tip,
   tipPlacement = 'right',
+  tipWhenCut = false,
   placement = 'start',
   caret = true,
   openOnMount = false,
@@ -35,10 +37,16 @@ export const Popover = ({
 }: PopoverProps & OpenOnMount) => {
   const [open, setOpen] = useState(openOnMount)
   const { side, align } = spots[placement]
+  const [shut] = useState(() => () => setOpen(false))
+  const pressed = usePressed(shut)
+  const change = (next: boolean): void => {
+    pressed.onOpenChange(next)
+    setOpen(next)
+  }
   return (
     <div className="popover" data-slot="popover-host">
-      <Root open={open} onOpenChange={setOpen}>
-        <Tooltip title={tip ?? ''} placement={tipPlacement} disabled={!tip || open}>
+      <Root open={open} onOpenChange={change}>
+        <Tooltip title={tip ?? ''} placement={tipPlacement} disabled={!tip || open} whenCut={tipWhenCut}>
           {(bind) => (
             <PopoverTrigger
               {...bind}
@@ -51,8 +59,8 @@ export const Popover = ({
             </PopoverTrigger>
           )}
         </Tooltip>
-        <PopoverContent aria-label={label} side={side} align={align} sideOffset={4}>
-          <AutoHeight>{children(() => setOpen(false))}</AutoHeight>
+        <PopoverContent aria-label={label} side={side} align={align} sideOffset={4} {...pressed.place}>
+          <AutoHeight>{children(pressed.close)}</AutoHeight>
         </PopoverContent>
       </Root>
     </div>

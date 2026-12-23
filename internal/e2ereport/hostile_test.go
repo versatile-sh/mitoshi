@@ -14,6 +14,8 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/zipfetch"
 )
 
+const eighth = 8
+
 const blobHead = `{"method":"onBlobReportMetadata","params":{"version":2}}` + "\n"
 
 type hostile struct{ name, head, unit, tail string }
@@ -193,18 +195,28 @@ func allocated(fn func()) uint64 {
 	return after.TotalAlloc - before.TotalAlloc
 }
 
+// TestARepeatedArrayNeverGrowsPastTheBudget gives one document room for what its patterns take a second time: under the race detector a
+// sync.Pool loses a part of what it gets back.
 func TestARepeatedArrayNeverGrowsPastTheBudget(t *testing.T) {
-	const size, budget = 1 << 20, 64 << 20
+	const size, budget = 1 << 20 / eighth, 64 << 20 / eighth
+	pooled := map[string]uint64{"tap placed": budget}
 	for name, h := range hostileReports() {
 		raw := h.archive(t, size)
-		a := &Artifact{ID: 1, Name: "a"}
-		var err error
-		used := allocated(func() { err = Collect(zipfetch.Bytes(raw), a) })
-		if err != nil || (used > budget && !strings.HasSuffix(h.name, ".xml") && !strings.HasSuffix(h.name, ".trx")) {
-			t.Errorf("%s: %d MB allocated for a document of %d MB in an archive of %d KB, err = %v", name, used>>20, size>>20, len(raw)>>10, err)
-		}
-		if n := weigh(a); n > maxUnitsKept*5/4 || n > maxKept*5/4 && !slices.ContainsFunc(a.Reports, unitReport) {
-			t.Errorf("%s: %d MB kept", name, n>>20)
+		for _, part := range []int{eighth, eighth * eighth} {
+			a := &Artifact{ID: 1, Name: "a"}
+			c := newCollector(a)
+			c.room = roomOf(part)
+			var err error
+			used := allocated(func() { err = c.read(zipfetch.Bytes(raw)) })
+			if err != nil || (used > budget+pooled[name] && !strings.HasSuffix(h.name, ".xml") && !strings.HasSuffix(h.name, ".trx")) {
+				t.Errorf("%s: %d KB allocated for a document of %d KB in an archive of %d KB, err = %v", name, used>>10, size>>10, len(raw)>>10, err)
+			}
+			if n := weigh(a); n > maxUnitsKept*5/4/part || n > maxKept*5/4/part && !slices.ContainsFunc(a.Reports, unitReport) {
+				t.Errorf("%s: %d KB kept with a limit of %d KB", name, n>>10, c.room.limit>>10)
+			}
+			if c.room.kept > int64(maxUnitsKept/part) {
+				t.Errorf("%s: %d KB counted with a limit of %d KB", name, c.room.kept>>10, c.room.limit>>10)
+			}
 		}
 	}
 }
@@ -225,14 +237,14 @@ func heap() uint64 {
 func (m *meter) Read(p []byte) (int, error) {
 	n, err := m.Reader.Read(p)
 	if m.unread -= n; m.unread <= 0 {
-		m.unread = 128 << 10
+		m.unread = 128 << 10 / eighth
 		m.live = max(m.live, heap())
 	}
 	return n, err
 }
 
 func TestARepeatedElementIsNotHeldWhileItIsRead(t *testing.T) {
-	const size, budget = 1 << 20, 24 << 20
+	const size, budget = 1 << 20 / eighth, 24 << 20 / eighth
 	for name, h := range hostileReports() {
 		if !strings.HasSuffix(h.name, ".xml") && !strings.HasSuffix(h.name, ".trx") {
 			continue
@@ -244,12 +256,12 @@ func TestARepeatedElementIsNotHeldWhileItIsRead(t *testing.T) {
 		before := heap()
 		m := &meter{Reader: bytes.NewReader(doc.Bytes())}
 		if strings.HasSuffix(h.name, ".trx") {
-			_, _ = decodeTRX(m, newRoom())
+			_, _ = decodeTRX(m, roomOf(eighth))
 		} else {
-			_, _ = decodeJUnit(m, newRoom())
+			_, _ = decodeJUnit(m, roomOf(eighth))
 		}
 		if m.live > before+budget {
-			t.Errorf("%s: %d MB held for a document of %d MB", name, (m.live-before)>>20, size>>20)
+			t.Errorf("%s: %d KB held for a document of %d KB", name, (m.live-before)>>10, size>>10)
 		}
 	}
 }
@@ -267,6 +279,21 @@ func weigh(a *Artifact) int {
 		n += 1<<40 - left.left
 	}
 	return n
+}
+
+func collectPart(t testing.TB, part int, id int64, name string, raw []byte) *Artifact {
+	t.Helper()
+	a := &Artifact{ID: id, Name: name, Size: int64(len(raw))}
+	c := newCollector(a)
+	c.room = roomOf(part)
+	if err := c.read(zipfetch.Bytes(raw)); err != nil {
+		t.Fatal(err)
+	}
+	return a
+}
+
+func runPart(part int) *Run {
+	return &Run{results: budget{maxRunResults / part}, details: budget{maxRunDetails / part}, light: budget{maxRunLight / part}}
 }
 
 func within(t testing.TB, limit int64, files map[string]string) *Artifact {
@@ -356,9 +383,10 @@ func TestTheReportsOfAnArtifactShareOneCountOfValues(t *testing.T) {
 }
 
 func TestOneArtifactNeverPushesTheOthersOut(t *testing.T) {
-	const results, details = 2 << 20, 3 << 20
-	fine := collect(t, 1, "a", archive(t, map[string]string{"a.json": bigReport(40, 20, "why")}))
-	huge := collect(t, 1, "a", archive(t, map[string]string{"a.json": bigReport(3000, 6, strings.Repeat("why ", 256))}))
+	t.Parallel()
+	const results, details, many, few = 2 << 20 / eighth, 3 << 20 / eighth, 3000 / eighth, 6
+	fine := collect(t, 1, "a", archive(t, map[string]string{"a.json": bigReport(few, 20, "why")}))
+	huge := collect(t, 1, "a", archive(t, map[string]string{"a.json": bigReport(many, 6, strings.Repeat("why ", 256))}))
 	run := &Run{results: budget{results}, details: budget{details}}
 	for range 4 {
 		run.Add(throughCache(t, huge), true)
@@ -367,7 +395,7 @@ func TestOneArtifactNeverPushesTheOthersOut(t *testing.T) {
 	total := 0
 	for i, a := range run.Artifacts {
 		total += weigh(a)
-		if n, _ := detailed(a); i < 4 && (n < 100 || n == 3000 || len(a.Notes) == 0) {
+		if n, _ := detailed(a); i < 4 && (n < 100/eighth || n == many || len(a.Notes) == 0) {
 			t.Errorf("artifact %d keeps %d tests, notes %+v", i, n, a.Notes)
 		}
 	}
@@ -380,7 +408,7 @@ func TestOneArtifactNeverPushesTheOthersOut(t *testing.T) {
 		t.Errorf("a single artifact keeps %d KB", n>>10)
 	}
 	last := run.Artifacts[len(run.Artifacts)-1]
-	if n, details := detailed(last); n != 40 || details["failed"] != 20 || details["passed"] != 20 || len(last.Notes) != 0 {
+	if n, details := detailed(last); n != few || details["failed"] != few/2 || details["passed"] != few/2 || len(last.Notes) != 0 {
 		t.Errorf("the last artifact lost something: %d tests, details %v, notes %+v", n, details, last.Notes)
 	}
 	runs, _ := Build("", run.Artifacts)

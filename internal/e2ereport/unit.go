@@ -73,7 +73,7 @@ func newUnit(out *Report, m *room) *unit {
 }
 
 func (u *unit) within(use func(*room)) {
-	own := room{limit: maxUnitsKept, kept: u.room.kept}
+	own := room{limit: int64(maxUnitsKept / u.room.part), kept: u.room.kept, part: u.room.part}
 	use(&own)
 	u.room.kept = own.kept
 }
@@ -87,8 +87,8 @@ func quiet(status string) bool {
 	return status == model.E2EAttemptPassed || status == model.E2EAttemptSkipped
 }
 
-func (r *Report) admits(status string, held int) bool {
-	if held < maxUnits || !quiet(status) && held < maxUnits+moreFailed {
+func (r *Report) admits(m *room, status string, held int) bool {
+	if held < m.units() || !quiet(status) && held < m.units()+moreFailed/m.part {
 		return true
 	}
 	r.note(model.SkipTruncated, 1)
@@ -133,7 +133,7 @@ func (u *unit) add(c unitCase) {
 		key = digestOf(append([]string{project, spec}, titles...)...)
 		at, seen = u.index[key]
 	}
-	if !seen && !u.out.admits(c.status, len(u.out.Tests)) {
+	if !seen && !u.out.admits(u.room, c.status, len(u.out.Tests)) {
 		return
 	}
 	size, reserve := 0, int64(forFailed)
@@ -250,7 +250,7 @@ func (u *unit) ran(project, spec string, start time.Time, took time.Duration) {
 	}
 	key := SpecKey(line(project), spec)
 	if u.clocks[key] == nil {
-		if len(u.clocks) >= maxUnits {
+		if len(u.clocks) >= u.room.units() {
 			return
 		}
 		u.clocks[key] = &clock{}

@@ -1,7 +1,9 @@
-import { useMemo } from 'react'
+import { useDeferredValue, useMemo, useSyncExternalStore } from 'react'
 import { refClassOf } from '../lib/refClass'
 import type { RunSummary } from '../model/types'
-import { useScopeRepo } from './route'
+import { filterKey, onShared, saying, shared } from './address'
+import { heldAlone, showsOne } from './narrow'
+import { routeOf, useScopeRepo, type Route } from './route'
 import { replaceSearch, useSearch } from './urlState'
 
 export const variableKeys = ['repo', 'workflow', 'branch', 'event', 'actor', 'ref'] as const
@@ -17,11 +19,9 @@ export const variableLabel: Record<VarKey, string> = {
   ref: 'Branch type',
 }
 
-const param = (k: VarKey): string => `var-${k}`
-
 export const readVariables = (search: string): Variables => {
   const q = new URLSearchParams(search)
-  const get = (k: VarKey) => q.getAll(param(k)).filter(Boolean)
+  const get = (k: VarKey) => q.getAll(filterKey(k)).filter(Boolean)
   return {
     repo: get('repo'),
     workflow: get('workflow'),
@@ -33,8 +33,8 @@ export const readVariables = (search: string): Variables => {
 }
 
 export const writeVariable = (q: URLSearchParams, key: VarKey, values: string[]): void => {
-  q.delete(param(key))
-  for (const v of values) q.append(param(key), v)
+  q.delete(filterKey(key))
+  for (const v of values) q.append(filterKey(key), v)
 }
 
 export const setVariable = (key: VarKey, values: string[]): void =>
@@ -42,7 +42,7 @@ export const setVariable = (key: VarKey, values: string[]): void =>
 
 export const clearVariables = (): void =>
   replaceSearch((q) => {
-    for (const k of variableKeys) q.delete(param(k))
+    for (const k of variableKeys) q.delete(filterKey(k))
   })
 
 /** The variables as written in the URL, for the controls that edit them. */
@@ -56,6 +56,22 @@ export const useVariables = (): Variables => {
   const url = useUrlVariables()
   const scope = useScopeRepo()
   return useMemo(() => (scope ? { ...url, repo: [scope] } : url), [url, scope])
+}
+
+const firstRepo = (): string => new URLSearchParams(shared()).get(filterKey('repo')) ?? ''
+
+/** The first repository in the filter of every page, also where the page on screen does not obey it. */
+export const useFilterRepo = (): string => useSyncExternalStore(onShared, firstRepo, () => '')
+
+const alone = (): string => heldAlone(shared())
+
+/** The route of a place, narrowed by the filters that hold one value alone where its page shows one or all. It follows them in the background, as the page follows its place. */
+export const useNarrowed = (at: string): Route => {
+  const held = useDeferredValue(useSyncExternalStore(onShared, alone))
+  return useMemo(() => {
+    const route = routeOf(at)
+    return held && showsOne(route) ? routeOf(saying(at, held)) : route
+  }, [at, held])
 }
 
 export const activeCount = (v: Variables): number => variableKeys.filter((k) => v[k].length > 0).length

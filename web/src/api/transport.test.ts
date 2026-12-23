@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import demoProfile from '../../public/demo/tests/profile.json'
 import { readProfile } from '../features/livetests/types'
@@ -30,7 +31,13 @@ describe('the demo transport', () => {
     const shop = { repo: 'versatile-sh/web-shop' }
     expect(t.url({ path: 'runs', params: shop })).toBe('/demo/fleet/web-shop/runs.json')
     expect(t.url({ path: 'prs/page', params: { ...shop, state: 'open' } })).toBe(
+      '/demo/fleet/web-shop/prs/page-open.json',
+    )
+    expect(t.url({ path: 'prs/page', params: { ...shop, state: 'all' } })).toBe(
       '/demo/fleet/web-shop/prs/page.json',
+    )
+    expect(t.url({ path: 'prs/page', params: { repo: 'versatile-sh/vtc', state: 'closed' } })).toBe(
+      '/demo/prs/page-closed.json',
     )
     expect(t.url({ path: 'run/graph', params: { ...shop, id: 1 } })).toBe(
       '/demo/fleet/web-shop/run/graph.json',
@@ -51,6 +58,35 @@ describe('the demo transport', () => {
     expect(t.url({ path: 'run/cache', params: { ...shop, repo: 'versatile-sh/vxc' } })).toBe(
       '/demo/run/cache.json',
     )
+  })
+
+  it('serves the test results of the shop from its own folder, every test in one file for two orders', () => {
+    stubLocation('?demo')
+    const t = createTransport('demo')
+    const own = '/demo/fleet/web-shop'
+    const at = (path: string, params = {}) =>
+      t.url({ path, params: { repo: 'versatile-sh/web-shop', ...params } })
+    expect(at('e2e')).toBe(`${own}/e2e.json`)
+    expect(at('e2e/tests', { sort: 'all' })).toBe(`${own}/e2e/tests.json`)
+    expect(at('e2e/tests', { sort: 'failing' })).toBe(`${own}/e2e/tests-failing.json`)
+    expect(at('e2e/tests', { sort: 'slowest' })).toBe(`${own}/e2e/tests.json`)
+    expect(at('e2e/tests', { sort: 'flaky' })).toBe(`${own}/e2e/tests-flaky.json`)
+    expect(at('e2e/errors/tests', { error: '../x' })).toBe(`${own}/e2e/errors/..%2Fx.json`)
+    expect(at('e2e/history', { test: '../x' })).toBe(`${own}/e2e/history/..%2Fx.json`)
+    expect(at('e2e', { repo: 'versatile-sh/vxc' })).toBe('/demo/e2e.json')
+  })
+
+  it('serves a CSV file of the shop where it has one', () => {
+    stubLocation('?demo')
+    const t = createTransport('demo')
+    const csv = (path: string) =>
+      t.url({ path, params: { repo: 'versatile-sh/web-shop', sort: 'flaky', format: 'csv' } })
+    const own = ['run/e2e', 'e2e', 'e2e/suites', 'e2e/specs', 'e2e/tests', 'e2e/errors']
+    for (const path of [...own, 'e2e/errors/tests', 'e2e/history']) {
+      expect(csv(path)).toBe(`/demo/fleet/web-shop/${path}.csv`)
+      expect(existsSync(new URL(`../../public${csv(path)}`, import.meta.url))).toBe(true)
+    }
+    expect(csv('cost')).toBe('/demo/cost.csv')
   })
 
   it('serves the interface of the demo run, a view by a name that every file system takes', () => {
@@ -127,6 +163,9 @@ describe('the demo transport', () => {
     const t = createTransport('demo')
     expect(t.url({ path: 'e2e', params: { repo: '' } })).toBe('/demo/e2e.json')
     expect(t.url({ path: 'e2e/specs', params: { repo: '' } })).toBe('/demo/e2e/specs.json')
+    expect(t.url({ path: 'e2e/tests', params: { sort: 'all' } })).toBe('/demo/e2e/tests.json')
+    expect(t.url({ path: 'e2e/tests', params: {} })).toBe('/demo/e2e/tests.json')
+    expect(t.url({ path: 'e2e/tests', params: { sort: 'failing' } })).toBe('/demo/e2e/tests-failing.json')
     expect(t.url({ path: 'e2e/tests', params: { sort: 'flaky' } })).toBe('/demo/e2e/tests-flaky.json')
     expect(t.url({ path: 'e2e/history', params: { test: 'ab12' } })).toBe('/demo/e2e/history/ab12.json')
     expect(t.url({ path: 'e2e/history', params: { test: '../../x' } })).toBe(

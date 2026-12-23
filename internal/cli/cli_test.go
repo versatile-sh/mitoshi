@@ -54,6 +54,30 @@ Other flags:
 	}
 }
 
+func TestTheHelpBeginsWithWhatPeopleType(t *testing.T) {
+	t.Parallel()
+	c := New("analyze", "[<run>]", "Says why a run failed, where its time went and what to change, for a person or a script.").
+		Example("mitoshi analyze", "the newest run of the branch you are on").
+		Example("mitoshi analyze owner/name#12", "the newest run of a pull request")
+	c.Bool("quiet", false, "print less")
+	const want = `usage: mitoshi analyze [<run>] [flags]
+
+Says why a run failed, where its time went and what to change, for a person or a
+script.
+
+Examples:
+  mitoshi analyze         the newest run of the branch you are on
+  mitoshi analyze owner/name#12
+                          the newest run of a pull request
+
+Flags:
+  --quiet                 print less
+`
+	if _, _, _, out, _ := read(c, "--help"); out != want {
+		t.Errorf("%s", out)
+	}
+}
+
 func TestACommandWithoutFlagsHasNone(t *testing.T) {
 	t.Parallel()
 	if _, _, _, out, _ := read(New("version", "", "Prints the version."), "--help"); out != "usage: mitoshi version\n\nPrints the version.\n" {
@@ -112,10 +136,24 @@ func TestClosestFindsATypoAndNothingFarther(t *testing.T) {
 	known := []string{"serve", "server", "watch", "analyze", "tui", "mcp", "run"}
 	for word, want := range map[string]string{
 		"srve": "serve", "sevrer": "server", "analyse": "analyze", "wacth": "watch", "ru": "run", "serve": "serve",
-		"start": "", "x": "", "": "", "dashboard": "",
+		"start": "", "x": "", "": "", "dashboard": "", "tab": "", "jsno": "",
 	} {
 		if got := Closest(word, known); got != want {
 			t.Errorf("%q: %q, want %q", word, got, want)
+		}
+	}
+}
+
+func TestAWrongChoiceNamesTheRightOnes(t *testing.T) {
+	t.Parallel()
+	known := []string{"text", "json", "md"}
+	for got, want := range map[string]string{
+		"JSON": `--format takes text, json or md, not "JSON"; did you mean json?`,
+		"xml":  `--format takes text, json or md, not "xml"`,
+		"yaml": `--format takes text, json or md, not "yaml"`,
+	} {
+		if err := Choice("--format", got, known); err.Error() != want {
+			t.Errorf("%s: %v", got, err)
 		}
 	}
 }

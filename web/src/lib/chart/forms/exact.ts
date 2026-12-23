@@ -1,4 +1,4 @@
-import { duration, pct, usd } from '../../format'
+import { pct, span, usd } from '../../format'
 import { fixed, getPrefs, localeOf } from '../../prefs'
 import type { AxisKind } from '../chartKit'
 
@@ -7,7 +7,7 @@ const count = (v: number): string =>
 
 const seconds = (v: number): string => {
   if (v > 0 && v < 0.1) return `${fixed(v * 1000, v < 0.001 ? 1 : 0)}ms`
-  return v > 0 && v < 10 && !Number.isInteger(v) ? `${fixed(v, 1)}s` : duration(v)
+  return v > 0 && v < 10 && !Number.isInteger(v) ? `${fixed(v, 1)}s` : span(v)
 }
 
 /** A value in full, as a tooltip, a readout and a table write it. */

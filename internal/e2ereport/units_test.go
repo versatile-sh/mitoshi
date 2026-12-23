@@ -350,22 +350,25 @@ func bigUnits(tests int, failed func(i int) bool) string {
 	return b.String()
 }
 
+// TestFiftyThousandTestsAreKeptAndEveryFailureAfterThem reads one report as large as a real one may be. What is cut after that is a rule
+// about the limit, whatever it is, so an eighth of it shows the same.
 func TestFiftyThousandTestsAreKeptAndEveryFailureAfterThem(t *testing.T) {
-	const more = 1000
+	t.Parallel()
+	const units, more, most = maxUnits / eighth, 500 / eighth, moreFailed / eighth
 	for name, c := range map[string]struct {
-		tests, kept, failed int
-		fails               func(i int) bool
+		part, tests, kept, failed int
+		fails                     func(i int) bool
 	}{
-		"some of them failed": {maxUnits, maxUnits, 50, func(i int) bool { return i%1000 == 7 }},
-		"the last failed":     {maxUnits + more, maxUnits + more/2, more / 2, func(i int) bool { return i >= maxUnits+more/2 }},
-		"all of them failed":  {maxUnits + 2*moreFailed, maxUnits + moreFailed, maxUnits + moreFailed, func(int) bool { return true }},
+		"some of them failed": {1, maxUnits, maxUnits, 50, func(i int) bool { return i%1000 == 7 }},
+		"the last failed":     {eighth, units + 2*more, units + more, more, func(i int) bool { return i >= units+more }},
+		"all of them failed":  {eighth, units + 2*most, units + most, units + most, func(int) bool { return true }},
 	} {
-		a := collect(t, 1, "junit", archive(t, map[string]string{"junit.xml": bigUnits(c.tests, c.fails)}))
-		held := NewRun()
+		a := collectPart(t, c.part, 1, "junit", archive(t, map[string]string{"junit.xml": bigUnits(c.tests, c.fails)}))
+		held := runPart(c.part)
 		held.Add(throughCache(t, a), false)
 		runs, _ := Build("run", held.Artifacts)
 		if name == "all of them failed" {
-			if n := runs[0].Run.Totals.Failed; n < 15_000 || n > c.kept || !hasNote(held.Artifacts[0].Notes, model.SkipTruncated, 0) {
+			if n := runs[0].Run.Totals.Failed; n < 15_000/eighth || n > c.kept || !hasNote(held.Artifacts[0].Notes, model.SkipTruncated, 0) {
 				t.Errorf("%s: %d kept, notes %+v", name, n, held.Artifacts[0].Notes)
 			}
 			continue
@@ -387,13 +390,15 @@ func TestFiftyThousandTestsAreKeptAndEveryFailureAfterThem(t *testing.T) {
 }
 
 func TestThreeMachinesOfALargeSuiteFitInOneRun(t *testing.T) {
-	held := NewRun()
+	t.Parallel()
+	const units = maxUnits / eighth
+	held := runPart(eighth)
 	for i, os := range []string{"linux", "macos", "windows"} {
-		doc := bigUnits(maxUnits, func(n int) bool { return i == 2 && n == maxUnits-1 })
-		held.Add(collect(t, int64(i+1), "junit-"+os, archive(t, map[string]string{"junit.xml": strings.ReplaceAll(doc, "10:00:00", "10:00:0"+strconv.Itoa(i))})), i < 2)
+		doc := bigUnits(units, func(n int) bool { return i == 2 && n == units-1 })
+		held.Add(collectPart(t, eighth, int64(i+1), "junit-"+os, archive(t, map[string]string{"junit.xml": strings.ReplaceAll(doc, "10:00:00", "10:00:0"+strconv.Itoa(i))})), i < 2)
 	}
 	runs, _ := Build("run", held.Artifacts)
-	if got := runs[0].Run.Totals; got.Tests != maxUnits || got.Failed != 1 {
+	if got := runs[0].Run.Totals; got.Tests != units || got.Failed != 1 {
 		t.Errorf("totals = %+v", got)
 	}
 	if last := runs[0].Tests[slices.IndexFunc(runs[0].Tests, func(r model.E2ETestRecord) bool { return r.Test.Outcome == model.E2EFailed })]; len(last.Attempts) != 3 {

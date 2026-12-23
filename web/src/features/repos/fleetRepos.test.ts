@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vite-plus/test'
 import type { RepoCardData } from '../overview/types'
 import {
   changeText,
+  countedRuns,
   isRepoFiltered,
   judgedOn,
   listedRepos,
   noRepoFilter,
+  passedShare,
   readRepoFilter,
   reasonText,
   reposCsv,
@@ -89,7 +91,7 @@ describe('listedRepos', () => {
     expect(names({ health: ['failing', 'warn'] })).toEqual(['web-shop', 'orders'])
     expect(names({ slower: true })).toEqual(['orders'])
     expect(names({ search: ' SHOP ' })).toEqual(['web-shop'])
-    expect(names({ health: ['ok'], slower: true })).toEqual([])
+    expect(names({ health: ['ok'], slower: true })).toEqual(['orders', 'docs'])
     expect(isRepoFiltered({ ...all, search: ' ' })).toBe(false)
     expect(isRepoFiltered({ ...all, health: ['ok'] })).toBe(true)
   })
@@ -97,8 +99,15 @@ describe('listedRepos', () => {
 
 const said = (over: Partial<RepoCardData>): string => reasonText(card('acme/web', over), NOW)
 
-const passing = (runs: number, of: number): string =>
-  said({ health: 'ok', reason: { rule: 'passing', runs, of } })
+const passing = (runs: number, of: number, branch = 'main'): string =>
+  said({ health: 'ok', reason: { rule: 'passing', runs, of, branch } })
+
+const ran = (finished: number, failed: number, over: Partial<RepoCardData> = {}): RepoCardData =>
+  card('acme/web', {
+    runs: finished,
+    history: { ...slower, finished: [finished, 0], failed: [failed, 0] },
+    ...over,
+  })
 
 const on = (branch?: string): string =>
   judgedOn(card('acme/web', { reason: { rule: 'passing', runs: 1, ...(branch ? { branch } : {}) } }))
@@ -108,28 +117,35 @@ describe('reasonText', () => {
     const since = '2026-12-18T09:00:00Z'
     expect(
       said({ health: 'failing', reason: { rule: 'red', workflow: 'ci', runs: 1, since, branch: 'main' } }),
-    ).toBe('ci broke 3 h ago')
+    ).toBe('ci broke 3 h ago on main')
     expect(
       said({
         health: 'failing',
         reason: { rule: 'red', workflow: 'ci', runs: 2, since, more: 1, branch: 'main' },
       }),
-    ).toBe('ci broke 3 h ago, 2 red runs, 1 more workflow red')
+    ).toBe('ci broke 3 h ago on main, 2 red runs, 1 more workflow red')
   })
 
   it('counts what failed lately on a branch that is green now', () => {
-    expect(said({ health: 'warn', reason: { rule: 'failed_24h', runs: 1 } })).toBe(
-      '1 run failed in the last 24 h',
+    const branch = 'main'
+    expect(said({ health: 'warn', reason: { rule: 'failed_24h', runs: 1, branch } })).toBe(
+      '1 run on main failed in the last 24 h',
     )
-    expect(said({ health: 'warn', reason: { rule: 'success_rate', runs: 2, of: 9 } })).toBe(
-      '2 of 9 runs failed in 7 days',
+    expect(said({ health: 'warn', reason: { rule: 'success_rate', runs: 2, of: 9, branch } })).toBe(
+      '2 of 9 runs on main failed in 7 days',
     )
   })
 
   it('counts the green runs without claiming more than was seen', () => {
-    expect(passing(1, 1)).toBe('The last run passed')
-    expect(passing(4, 4)).toBe('All 4 runs passed')
-    expect(passing(4, 9)).toBe('The last 4 runs passed')
+    expect(passing(1, 1)).toBe('The last run on main passed')
+    expect(passing(2, 2)).toBe('Both runs on main passed')
+    expect(passing(4, 4)).toBe('All 4 runs on main passed')
+    expect(passing(4, 9)).toBe('The last 4 runs on main passed')
+  })
+
+  it('names no branch when the runs of every branch were judged, and only the start of a long one', () => {
+    expect(said({ health: 'ok', reason: { rule: 'passing', runs: 4, of: 9 } })).toBe('The last 4 runs passed')
+    expect(passing(1, 1, 'release/2026.12-platform')).toBe('The last run on release/2026.… passed')
   })
 
   it('says why there is nothing to judge', () => {
@@ -146,12 +162,57 @@ describe('reasonText', () => {
   })
 })
 
+describe('countedRuns', () => {
+  it('counts what passed or failed, as the bars do, and says of how many', () => {
+    expect(countedRuns(ran(28, 23, { runs: 82 }))).toEqual({
+      runs: '28',
+      ofAll: 'of 82',
+      unit: 'runs',
+      tip: '28 of 82 runs count here',
+    })
+  })
+
+  it('says one number when every run counts', () => {
+    expect(countedRuns(ran(1_204, 3))).toMatchObject({ runs: '1,204', ofAll: '', unit: 'runs' })
+    expect(countedRuns(ran(1, 0))).toMatchObject({ runs: '1', ofAll: '', unit: 'run' })
+  })
+
+  it('has no number for a repository that nobody has read', () => {
+    expect(countedRuns(card('acme/web', { runs: 0, unread: 'refused' }))).toMatchObject({
+      runs: '–',
+      ofAll: '',
+    })
+    expect(countedRuns(card('acme/web', { runs: 3 }))).toMatchObject({ runs: '0', ofAll: 'of 3' })
+  })
+})
+
+describe('passedShare', () => {
+  it('is of the runs that are counted, whatever the default branch did', () => {
+    expect(passedShare(ran(28, 23, { success_rate_7d: 100 }))).toEqual({ text: '18%', tone: 'is-bad' })
+  })
+
+  it('is a count without a colour while there are too few runs for a share', () => {
+    expect(passedShare(ran(1, 0))).toEqual({ text: '1 of 1', tone: '' })
+    expect(passedShare(ran(4, 3))).toEqual({ text: '1 of 4', tone: '' })
+    expect(passedShare(ran(5, 1)).text).toBe('80%')
+  })
+
+  it('is whole only when none failed', () => {
+    expect(passedShare(ran(400, 1)).text).toBe('99%')
+    expect(passedShare(ran(400, 0)).text).toBe('100%')
+    expect(passedShare(card('acme/web'))).toEqual({ text: '–', tone: 'muted' })
+  })
+})
+
 describe('someNames', () => {
-  it('names the first and counts the rest', () => {
+  it('names the first two and counts the rest', () => {
     const cards = ['a/one', 'a/two', 'a/three', 'a/four'].map((r) => card(r))
-    expect(someNames(cards.slice(0, 1))).toBe('one')
-    expect(someNames(cards.slice(0, 2))).toBe('one and two')
-    expect(someNames(cards)).toBe('one, two and 2 more')
+    expect(someNames(cards)).toEqual({ names: ['one', 'two'], rest: 2 })
+  })
+
+  it('names one alone when two are too long for a line, with its middle left out', () => {
+    const cards = ['104', '105', '106'].map((n) => card(`a/orders-api-platform-number-${n}`))
+    expect(someNames(cards)).toEqual({ names: ['orders-api-…-number-104'], rest: 2 })
   })
 })
 

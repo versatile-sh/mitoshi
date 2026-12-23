@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/flight"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/zipfetch"
@@ -322,6 +323,9 @@ func (c *mediaCache) fetch(ctx context.Context, key string, build func(context.C
 	for range 2 {
 		if f := c.held(key); f != nil {
 			return f, nil
+		}
+		if ahead.Miss(ctx) {
+			return nil, ahead.ErrNotHeld
 		}
 		_, err := c.flight.Do(ctx, key, func() (struct{}, error) {
 			own, cancel := context.WithTimeout(context.WithoutCancel(ctx), extractTimeout)

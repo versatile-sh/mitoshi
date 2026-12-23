@@ -1,0 +1,153 @@
+.cell-body:has(> .folds) {
+  padding: 0;
+  scrollbar-gutter: auto;
+}
+.folds {
+  --fold-text: calc(var(--pad-card) + 1.5rem + 14px + var(--space-2));
+}
+.folds,
+.fold-rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  grid-template-columns: minmax(0, 1fr);
+}
+.fold {
+  min-inline-size: 0;
+  border-block-end: 1px solid var(--line);
+}
+.fold:hover {
+  background: none;
+}
+.fold-head {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.75rem auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--space-2);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-1) var(--pad-card);
+}
+.fold-head.is-link:hover {
+  background: var(--wash);
+}
+.fold:hover .row-link {
+  text-decoration-color: var(--line-strong);
+}
+:is(.fold-head, .fold-row):hover .row-link {
+  text-decoration-color: currentcolor;
+}
+.fold-arrow {
+  position: relative;
+  z-index: var(--z-float);
+  display: grid;
+  grid-row: 1 / span 2;
+  align-content: start;
+  align-self: stretch;
+  justify-items: center;
+  padding: var(--space-0) 0;
+  border: 0;
+  border-radius: var(--radius-key);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.fold-arrow:hover {
+  color: var(--fg);
+}
+.fold-none {
+  color: var(--muted);
+}
+.fold-name,
+.fold-row-name {
+  color: var(--fg);
+  font-size: var(--text-label);
+}
+.fold-head:has(> .fold-none) > .fold-name {
+  color: var(--muted);
+}
+.fold-end,
+.fold-foot,
+.fold-why,
+.fold-row {
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+.fold-foot {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 3 / -1;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-inline-size: 0;
+  min-block-size: var(--chip-height);
+}
+.fold-why {
+  margin: 0;
+  padding: 0 var(--pad-card) var(--space-3) var(--fold-text);
+}
+.fold-rows {
+  padding-block-end: var(--space-2);
+}
+.fold-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(3.5rem, auto);
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  min-block-size: var(--control-height);
+  padding-inline: calc(var(--pad-card) + 1.5rem) var(--pad-card);
+}
+.fold-row.is-picked {
+  background: var(--accent-soft);
+}
+.fold-row-time {
+  text-align: end;
+}
+.fold .btn {
+  margin-block-end: var(--space-2);
+  margin-inline-start: calc(var(--pad-card) + 1.5rem);
+}
+.folds-more {
+  margin: 0;
+  padding: var(--space-3) var(--pad-card);
+}
+.fold-rest {
+  inline-size: 100%;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.fold-rest > .icon {
+  inline-size: 14px;
+  block-size: 14px;
+}
+.fold-rest > .fold-row-name {
+  color: inherit;
+}
+.fold-rest:hover,
+.fold-rest:hover > .fold-row-name {
+  color: var(--fg);
+}
+.fold-rest:hover {
+  background: var(--wash);
+}
+.fold-out {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-inline-size: max-content;
+}
+.fold-out > .icon {
+  flex: none;
+}
+.fold .note {
+  align-items: start;
+  margin: 0 var(--pad-card) var(--space-3) var(--fold-text);
+}
+.fold .note > .icon {
+  margin-block-start: 2px;
+}

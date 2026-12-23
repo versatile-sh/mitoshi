@@ -14,8 +14,8 @@ mitoshi works with no configuration. Add `mitoshi.yaml` (or `.json`) to the repo
 
 - A run that is open is analysed again at once, and an older one when its page is opened. Insights count a run that was analysed before the change as not read: the newest ones that had findings are analysed again when the page opens, the others when you ask that page for more. Until then the list of runs says how many findings a run had before. Why a run failed does not depend on this file, so the failures stay.
 - Everything is checked before anything changes. A file with a mistake changes nothing: the last good configuration stays in force, and the log and Settings name every line that is wrong.
-- What a key held before is let go of. A sink that is gone sends nothing more, an export that is gone stops, and a repository that is gone from `repos` is no longer followed, unless `--repo` names it.
-- A new sink hears only of runs that end after it appeared, so a change never replays history. An alert that a `pagerduty`, `opsgenie` or `incident_io` sink opened is still closed after the sink changed, as long as it keeps its `name`.
+- What a key held before is let go of. A destination of alerts that is gone from `sinks` sends nothing more, an export that is gone stops, and a repository that is gone from `repos` is no longer followed, unless `--repo` names it.
+- A new destination hears only of runs that end after it appeared, so a change never replays history. An alert that a `pagerduty`, `opsgenie` or `incident_io` destination opened is still closed after the destination changed, as long as it keeps its `name`.
 - A flag wins over the file: `--fast`, `--slow`, `--sync`, `--github-budget` and `--repo`. A change of a key that a flag overrides is named in the log and in Settings.
 - On a team server that keeps its settings in the database, the [stored sections](#mode-and-settings) win where they win at the start: a section the file does not set.
 - The variables of a process do not change while it runs. For a secret that is exchanged without a restart, name a file with the `*_file` form of the key: it is read again for every message.
@@ -71,17 +71,27 @@ polling: { fast_s: 3, slow_s: 15, reconcile_s: 600, idle_max_s: 300, hook_window
 
 | Detector | Keys | Default |
 | --- | --- | --- |
-| PAR001 shard imbalance | `ratio` (>= 1), `gap_s` (> 0) | 1.25, 30 |
-| PAR004 dominant step | `ratio` (0 to 1), `min_s` (>= 0) | 0.5, 120 |
-| PAR006 queue wait | `min_s` (> 0) | 60 |
-| QUE001 queue wait p95 | `p95_s` (> 0), `min_jobs` (whole, >= 1) | 120, 3 |
-| REL003 timeout proximity | `ratio` (0 to 1) | 0.85 |
-| REG001 regression | `pct`, `min_s`, `history_runs` (whole, 1 to 100) | 15, 20, 10 |
+| PAR001 uneven split | `ratio` (>= 1), `gap_s` (> 0) | 1.25, 30 |
+| PAR004 one long step | `ratio` (0 to 1), `min_s` (>= 0) | 0.5, 120 |
+| PAR006 waiting for a machine | `min_s` (> 0) | 60 |
+| QUE001 long waits, of the slowest 5% of the jobs | `p95_s` (> 0), `min_jobs` (whole, >= 1) | 120, 3 |
+| REL003 close to the time limit | `ratio` (0 to 1) | 0.85 |
+| REG001 slower than usual | `pct`, `min_s`, `history_runs` (whole, 1 to 100) | 15, 20, 10 |
+| REG001, severity high | `high_s`, `high_pct`, `high_pct_s` (> 0) | 300, 100, 60 |
+| REG001, severity medium | `medium_s`, `medium_pct`, `medium_pct_s` (> 0) | 120, 50, 20 |
 | CST001 cost | `budget_usd` (>= 0, 0 is off) | 0 |
 | CAC001 cache cost | `step_min_s`, `total_min_s` (>= 0) | 30, 60 |
-| RES001 idle runner | `min_job_s` (>= 0), `cpu_avg_pct` (0 to 100), `min_cores` (whole, >= 1) | 120, 25, 4 |
-| SET001 setup overhead | `share` (0 to 1), `min_job_s` (>= 0) | 0.25, 60 |
+| RES001 idle machine | `min_job_s` (>= 0), `cpu_avg_pct` (0 to 100), `min_cores` (whole, >= 1) | 120, 25, 4 |
+| SET001 getting ready | `share` (0 to 1), `min_job_s` (>= 0) | 0.25, 60 |
 | any detector | `min_saving_s`: drop findings that save fewer seconds (findings with unknown savings stay) | off |
+
+A job or step that is slower than usual gets its severity from the time it lost, now minus usual, and the percentage only helps:
+
+- `high` when it lost `high_s` seconds or more, or when it took at least `high_pct` percent longer than usual and lost `high_pct_s` seconds or more.
+- `medium` by the same two ways, with `medium_s`, or `medium_pct` and `medium_pct_s`.
+- `low` for the rest of what passes `pct` and `min_s`.
+
+So a step that went from 2 s to 47 s is `medium`, and a job that lost ten minutes at 40% is `high`.
 
 RES002, RES003 and RES004 (saturation) and PAR002, PAR005 have no tunable number yet: they accept only `min_saving_s`, and `disable` switches them off. An unknown detector or key is an error that lists the allowed keys. `disable` takes detector ids, including your own rules and external detectors.
 
@@ -155,6 +165,7 @@ detectors:
 ```
 
 - The program gets one JSON line on stdin: `{"schema":"mitoshi/external/1","run":...,"history":[...],"samples":{...},"now":...,"config":...}` (types of `internal/model`).
+- A job with `"kept":true` ran in [an earlier attempt](CONTRACT.md#the-jobs-of-a-run-that-was-started-again) of the run: leave it out of every sum.
 - It prints one finding JSON object per stdout line (`target`, `title` and `severity` are required; unknown fields are rejected).
 - Budget 5 s, stdout at most 1 MiB, at most 500 findings. No shell. The environment holds only `PATH`, `LANG`, `LC_ALL`, `TZ` and `MITOSHI_EXTERNAL=1`; no token reaches it.
 - Findings are tagged `"source": "external"`; links and action params are dropped, strings are clipped, ids are recomputed.
@@ -164,19 +175,21 @@ detectors:
 
 ## sinks
 
+The places that hear of a run. The interface calls them destinations.
+
 | Key | Meaning |
 | --- | --- |
-| `type` | `webhook` (signed JSON), `slack` (incoming webhook, `{"text": ...}`), `teams` (a card, see [Microsoft Teams](#microsoft-teams)), `generic` (unsigned JSON), or the incident sinks `incident_io`, `pagerduty` and `opsgenie` (see [EXPORT.md](EXPORT.md#alert-sinks)) |
+| `type` | `webhook` (signed JSON), `slack` (incoming webhook, `{"text": ...}`), `teams` (a card, see [Microsoft Teams](#microsoft-teams)), `generic` (unsigned JSON), or the incident tools `incident_io`, `pagerduty` and `opsgenie` (see [EXPORT.md](EXPORT.md#incident-tools)) |
 | `url_env` | name of the environment variable that holds the URL. The URL is a secret and cannot be written in the file. It must be `https` (`http` only for loopback). Optional for `pagerduty` and `opsgenie`, which have a default endpoint |
 | `url_file` | in place of `url_env`: the path of a file that holds the URL and nothing else, relative to the configuration file. It is read again for every message, so the address can be exchanged while the server runs. `token_file`, `routing_key_file` and `secret_file` do the same for the keys below |
 | `token_env` | `incident_io` and `opsgenie`: variable with the API token, required |
 | `routing_key_env` | `pagerduty`: variable with the Events v2 routing key, required |
 | `secret_env` | webhook only: variable with the signing secret, default `<url_env>_SECRET`. A webhook with `url_file` has no default: name `secret_env` or `secret_file`. Start-up fails when the secret is empty |
 | `on` | `failure` (conclusion failure or timed out), `regression` (a REG001 finding), `finding:<severity>` (a finding at or above it), `broken_test` and `flaky_rate:<0-99>` (see [Browser tests](#browser-tests)); default `failure` |
-| `repos` | the repositories the sink is told about, at most 200: `owner/name`, or `owner/*` for every repository of an owner. Without it the sink takes every repository the server follows, whichever organization owns it. An empty list is an error |
-| `name` | label in logs and in the interface; two sinks cannot have the same one |
+| `repos` | the repositories the destination is told about, at most 200: `owner/name`, or `owner/*` for every repository of an owner. Without it the destination takes every repository the server follows, whichever organization owns it. An empty list is an error |
+| `name` | label in logs and in the interface; two destinations cannot have the same one |
 
-A server that follows several organizations keeps them apart with `repos`: a run never reaches a sink that does not name its repository, and it does not count toward what that sink makes Mitoshi read.
+A server that follows several organizations keeps them apart with `repos`: a run never reaches a destination that does not name its repository, and it does not count toward what that destination makes Mitoshi read.
 
 ```yaml
 sinks:
@@ -187,12 +200,12 @@ sinks:
 Delivery:
 
 - A run notifies when it completes, whether or not somebody has it open. A local `serve` reads GitHub on demand by default, and there only the runs somebody opens notify; `--sync background` reports every run. How a [followed run](#followed-runs) ended is told in both modes.
-- Only runs that complete after the process started notify, each event once per sink and run attempt, so a restart does not replay history.
+- Only runs that complete after the process started notify, each event once per destination and run attempt, so a restart does not replay history.
 - While the [GitHub budget](#a-completed-run) is low, a failed run nobody opened still notifies, with what GitHub's listing says of it. Its findings are then not read: the body carries `"findings_unread": true`, and `regression` and `finding:<severity>` send nothing for it.
-- Analysis never waits for a sink: events go to a bounded queue per sink and are dropped when it is full.
+- Analysis never waits for a destination: events go to a bounded queue per destination and are dropped when it is full.
 - Up to 4 attempts, backoff 1 s, 2 s, 4 s (`Retry-After` honoured, capped at 30 s) on network errors, 408, 425, 429 and 5xx; other 4xx are final. Redirects are not followed. Each attempt has a 10 s timeout.
-- Logs name the sink, never the URL.
-- `analyze` does not send notifications.
+- Logs name the destination, never the URL.
+- [`analyze`](guide/10-cli-tui-mcp.md#analyze) tells the destinations about its run when it runs in a job of GitHub Actions; `--notify=false` stops it. Typed by hand it tells nobody, unless you add `--notify`.
 
 Webhook body (`mitoshi/notify/1`):
 
@@ -230,11 +243,11 @@ ok := notify.Verify(secret, r.Header.Get("X-Versatile-Timestamp"), body, r.Heade
 
 ### Browser tests
 
-`broken_test` and `flaky_rate:<0-99>` look at the [browser tests](guide/27-end-to-end-tests.md) of the default branch. They are sent when the results of a run are stored, so they come after the `failure` of the same run.
+`broken_test` and `flaky_rate:<0-99>` look at the [tests](guide/27-end-to-end-tests.md) of the default branch. They are sent when the results of a run are stored, so they come after the `failure` of the same run.
 
 - `broken_test` is sent when a test becomes broken: it failed in at least the last two runs of the default branch that ran it, after one that passed. The runs that fail after that send nothing; the next message about the same test needs a pass and two failures more.
 - `flaky_rate:20` is sent when more than 20% of the newest 50 runs had a flaky test. Only runs that can tell count (a JUnit file knows no retries), and there must be 20 of them. It is sent when the rate goes above the number and was not above it at any of the 20 runs before, so a rate that moves around the number sends one message. A rate that is already above the number when you add the event sends nothing until it has come down.
-- One run sends at most one message per event and sink. It names up to ten tests, for `flaky_rate` the ones that were flaky in most runs, and says how many more there are.
+- One run sends at most one message per event and destination. It names up to ten tests, for `flaky_rate` the ones that were flaky in most runs, and says how many more there are.
 - A test in [quarantine](CONTRACT.md#quarantine-of-tests) is never reported as broken, and a run in which only such tests were flaky counts as a run without one.
 - What was sent follows from the stored results, so a restart repeats nothing. The runs that a server catches up after it was off do count here, unlike for the other events. Without a store that lasts (`--store memory`), the runs that ended before the start are only the history of the next ones.
 - A run whose results are read more than 6 hours after it ended is stored and sends nothing. While the GitHub budget is low the results of a run are not read, and that run counts for nothing here.
@@ -242,12 +255,12 @@ ok := notify.Verify(secret, r.Header.Get("X-Versatile-Timestamp"), body, r.Heade
 
 ### Followed runs
 
-Somebody who [follows a run](CONTRACT.md#following-a-run) can choose sinks that hear how it ends. The message says the result, the workflow, how long the run took, which job failed first, and links to the run in Mitoshi and on GitHub.
+Somebody who [follows a run](CONTRACT.md#following-a-run) can choose destinations that hear how it ends. The message says the result, the workflow, how long the run took, which job failed first, and links to the run in Mitoshi and on GitHub.
 
-- It goes only to the chosen sinks, whatever their `on` says, and `on` cannot name it: following is a wish of one person for one run.
-- A sink can be chosen when it takes the repository of the run. The incident sinks (`incident_io`, `pagerduty`, `opsgenie`) cannot: the end of a run is no incident.
+- It goes only to the chosen destinations, whatever their `on` says, and `on` cannot name it: following is a wish of one person for one run.
+- A destination can be chosen when it takes the repository of the run. The incident tools (`incident_io`, `pagerduty`, `opsgenie`) cannot: the end of a run is no incident.
 - It is sent on a server that reads GitHub on demand too.
-- One message leaves for each sink and run attempt, whoever chose the sink, also after a restart and with several replicas. When it cannot be delivered it is tried again every five minutes for an hour, and the follow says so.
+- One message leaves for each destination and run attempt, whoever chose the destination, also after a restart and with several replicas. When it cannot be delivered it is tried again every five minutes for an hour, and the follow says so.
 
 ### Microsoft Teams
 
@@ -265,7 +278,7 @@ sinks:
 
 ## exports
 
-Opt-in export of CI data to Prometheus and OTLP collectors; off unless declared. Read by `serve` and `server`. Like external detectors, `exports` and the `token_env` and `routing_key_env` sinks are refused in a file found by name in the working directory; pass the file with `--config`. Setup, series and payloads are in [EXPORT.md](EXPORT.md).
+Opt-in export of CI data to Prometheus and OTLP collectors; off unless declared. Read by `serve` and `server`. Like external detectors, `exports` and the destinations with a `token_env` or a `routing_key_env` are refused in a file found by name in the working directory; pass the file with `--config`. Setup, series and payloads are in [EXPORT.md](EXPORT.md).
 
 | Key | Meaning |
 | --- | --- |
@@ -352,7 +365,7 @@ badges:
 - A private repository in this list shows its result to everybody who can reach the server, which is what a badge is for. It says `passed`, `unknown` or how many tests failed, and nothing else: no name, error, commit or date.
 - A name that is not in `workflows` or `branches` answers `unknown`, whether or not it exists, so that nobody finds out the names of a private repository by trying them.
 - Up to 200 repositories, with up to 20 workflows and 20 branches each.
-- The page of the browser tests of a listed repository gives the Markdown to paste. When it says what, and how to use it, is in [the guide](guide/27-end-to-end-tests.md#a-badge-for-a-readme); what it cannot do is in [Security](guide/12-security-and-verification.md#the-badge).
+- The page of the browser tests of a listed repository gives the Markdown to paste. When it says what, and how to use it, is in [Test results](guide/27-end-to-end-tests.md#a-badge-for-a-readme); what it cannot do is in [Security](guide/12-security-and-verification.md#the-badge).
 - Like `exports`, `badges` is refused in a file found by name in the working directory; pass the file with `--config`.
 
 ## delivery
@@ -400,13 +413,13 @@ github: { budget_percent: 20 }
 
 ### A completed run
 
-Every completed run of a repository that is read in the background is reported once: to the sinks, to the exports, and to the store of browser test results. What is configured decides how much of it is read. Billed requests for one run with one page of jobs:
+Every completed run of a repository that is read in the background is reported once: to the destinations, to the exports, and to the store of browser test results. What is configured decides how much of it is read. Billed requests for one run with one page of jobs:
 
 | Configured | Requests |
 | --- | --- |
-| Nothing, or a sink with `broken_test` or `flaky_rate` | 3: the run list, its jobs and its artifact list. One more per artifact that matches `tests.artifact_globs` or is named after the [interface or its accessibility](#tests) |
-| A sink with `failure` | The same 3 for a run that did not fail. 10 for a failed run, which is read in full: also the workflow file, the earlier green runs, the check runs, the newest attempt, and the log and the annotations of the failed job (2 per failed job, at most 12 jobs) |
-| A sink with `regression` or `finding:<severity>` that takes the run, or an export | 7 for a run that did not fail, 10 for a failed one |
+| Nothing, or a destination with `broken_test` or `flaky_rate` | 3: the run list, its jobs and its artifact list. One more per artifact that matches `tests.artifact_globs` or is named after the [interface or its accessibility](#tests) |
+| A destination with `failure` | The same 3 for a run that did not fail. 10 for a failed run, which is read in full: also the workflow file, the earlier green runs, the check runs, the newest attempt, and the log and the annotations of the failed job (2 per failed job, at most 12 jobs) |
+| A destination with `regression` or `finding:<severity>` that takes the run, or an export | 7 for a run that did not fail, 10 for a failed one |
 
 The first run read in full of a workflow and branch also reads the jobs of up to ten earlier green runs (`history_runs` of `thresholds.REG001`), which are kept from then on. It starts no other earlier run after 20 seconds, which only a workflow with hundreds of jobs reaches; the analysis then says how many it read. `logs.index` of a team server adds the logs it stores.
 
@@ -415,11 +428,11 @@ These requests are background work and use the same share. Runs are read one at 
 After a start, or when a repository is read again after a long pause, Mitoshi does not catch up on everything it missed. A run that ended before the process started, or more than 20 minutes before it was seen, is late: late runs are taken newest first, at most 20 an hour for the whole server, and only when they ended in the last 6 hours. The log says when runs are left out.
 
 - A run that ended more than 6 hours before the server came back gets no alert and no export, now or later. Its browser results are stored when somebody opens it.
-- After a restart the sinks and the exports take no run that ended before the start, however recent. Of a run that ended while the server was off, only the browser results are caught up, and with them `broken_test` and `flaky_rate`.
+- After a restart the destinations and the exports take no run that ended before the start, however recent. Of a run that ended while the server was off, only the browser results are caught up, and with them `broken_test` and `flaky_rate`.
 
 ## extensions
 
-An extension is a folder with a file `extension.yaml` that adds detectors, test readers, sinks, panels, runner prices or links; the schema of that file is [`extension.schema.json`](extension.schema.json). `mitoshi serve` and `mitoshi server` look at one directory once a second. A folder that is put there works about two seconds later, one that changed is exchanged as a whole, and one that is taken away leaves nothing behind. This section says where the directory is and what an extension may do:
+An extension is a folder with a file `extension.yaml` that adds detectors, test readers, destinations of alerts, panels, runner prices or links; the schema of that file is [`extension.schema.json`](extension.schema.json). `mitoshi serve` and `mitoshi server` look at one directory once a second. A folder that is put there works about two seconds later, one that changed is exchanged as a whole, and one that is taken away leaves nothing behind. This section says where the directory is and what an extension may do:
 
 ```yaml
 extensions:
@@ -474,11 +487,11 @@ The Settings page edits `repos`, `polling`, `thresholds` and `disable` of the fi
 - `GET /api/settings`: `{mode, writable, read_only_reason, file, file_exists, general{repos, can_follow, polling{fast_s,slow_s,max_s}, history_runs{value,default,min,max}}, detectors[{id,name,enabled,thresholds[{key,default,min,max,min_open,integer,value,custom}]}], data{store{kind,path}, retention|null, caches[{name,entries,ttl_s}]}, tokens{github{source,configured,scopes,scopes_known,rate_remaining,rate_limit,rate_reset_at,error}, ingest{configured,path,can_rotate}}, config{file,digest,loaded_at,changed,restart[{key,why}],flags[{key,flag}],errors[{line,message}],failed_at}}`. Token values are never returned. `config` is the last reading of the file: `digest` is the one in force, `changed` the keys that reading brought, `restart` the keys that wait for one, `flags` the keys a flag overrides, and `errors` with `failed_at` why a newer file is not in force.
 - `PATCH /api/settings` (JSON): `{general:{repos:{add,remove}, polling:{fast_s,slow_s}, history_runs}, detectors:{ID:{enabled, thresholds:{key:number|null}}}, rules:{ID:rule|null}, sinks:{name:sink|null}}`; `null` resets a threshold and removes a rule or a sink ([the form of both](CONTRACT.md#alerting)). Only what changed is written, and the comments around the other rules and sinks stay. A new repository is checked against GitHub access first. Errors are `422` problem+json with `errors[{field,message}]`; `409` when the file is read only or managed by the file, or when the file has an error that must be fixed first. A save reads the file before it writes, so a change made in an editor a moment ago is kept.
 - `POST /api/settings/ingest-token/rotate`, `POST /api/settings/cache/clear`: JSON content type required.
-- `POST /api/settings/sinks/{name}/test`, `GET /api/alerting/recent`: a test message, and what the sinks sent lately.
+- `POST /api/settings/sinks/{name}/test`, `GET /api/alerting/recent`: a test message, and what the destinations sent lately.
 - `GET` and `POST /api/alerting/effect`: what each detector says about the last 30 runs, and what a rule or a threshold would say before you save it.
 - `GET /api/extensions`, `PATCH /api/extensions/{name}` and `POST /api/extensions/reload`: the [extensions](#extensions) of this server, the switch of one, and a look at the folder now. See [CONTRACT.md](CONTRACT.md#extensions).
 - Team `server` mode: needs the `admin_settings` action (role `admin`), every change is audited, repository edits are refused and detector edits need an `actions_config` file.
-- `GET /api/integrations`: MCP status, connected clients, setup snippets, GitHub App and webhook status, sinks. `POST /api/mcp/report` takes session reports from `mitoshi mcp` with the ingest bearer token (`--no-report` or an unreachable server turns it off).
+- `GET /api/integrations`: MCP status, connected clients, setup snippets, GitHub App and webhook status, destinations. `POST /api/mcp/report` takes session reports from `mitoshi mcp` with the ingest bearer token (`--no-report` or an unreachable server turns it off).
 
 ## ai (server config only)
 
@@ -546,7 +559,48 @@ Anthropic requests never send `thinking`, `budget_tokens`, `temperature` or a fo
 
 `features.cards` is the [card of a link](guide/03-the-portal.md#the-card-of-a-link): the words and the picture that a chat shows for a link to this server. With `false` the pages stay as they are for robots too, and every address under `/card/` is a `404`. A change needs no restart.
 
-`dashboard.panels` is the board of the Dashboard tab of Home for everybody who has none of their own. A panel has `id` (lowercase, unique), `type` (`runs`, `trend`, `repos`, `prs`, `findings`, `stat`), optional `repo` (`owner/name`) and `span` (1 to 12, default 12). At most 50 panels; the board shows the first 24. The panels fill rows of 12 columns, and the rows share the height of the window.
+### dashboard.panels
+
+The board of the Dashboard tab of Home for everybody who has none of their own. **Lay it out in the browser**: arrange a dashboard on Home, open the list behind its name in the tab, and choose **Copy as configuration**.
+
+```yaml
+dashboard:
+  panels:
+    - { id: failure-rate, type: failure-rate, span: 6 }
+    - { id: cost, type: cost, span: 6 }
+    - { id: attention, type: attention, span: 8 }
+    - span: 4
+      stack:
+        - { id: slowest, type: slowest, height: 60 }
+        - { id: open-prs, type: open-prs, repo: acme/app, height: 40 }
+```
+
+| Key | Meaning |
+| --- | --- |
+| `id` | The name of the place: lowercase letters, digits, `-` and `_`, at most 40, and unique |
+| `type` | What stands there: a panel of the table below, or `extension:panel` for one that an [extension](guide/31-extensions.md) adds |
+| `repo` | `owner/name`, to hold the panel to one repository. Whoever may not see that repository gets the panel without its name and without data |
+| `span` | The width in twelfths of its row, 1 to 12, default 12 |
+| `height` | What its row takes of the board, or of the stack it stands in, in percent, 1 to 100. The largest one of a row counts. A row of figures without one is as high as its figures need, and the other rows without one share what is left |
+| `stack` | Rows of panels in the place of one. It has a `span` and a `height`, and no `id`, `type` or `repo` |
+
+The panels fill rows of 12 columns from left to right, and a row that is not full is stretched to the edge. The rows fill the window, whatever its height, so the page never scrolls. At most 50 panels, of which the board shows the first 24, and at most 6 rows and stacks inside each other.
+
+| Group | `type` |
+| --- | --- |
+| Results | `failure-rate` (Failure rate), `run-count` (Workflow runs), `branch-health` (Default branch success), `time-to-green` (Time to green), `failed-today` (Failed, 24 h), `success-week` (Success rate, 7 d), `trends-runs` (Finished runs), `trends-success` (Success rate), `runs-trend` (Runs by result), `failure-trend` (Failure rate over time), `trends-results` (Finished runs by result), `trends-success-rate` (Success rate over time), `attention` (Needs attention), `by-workflow` (Runs by workflow), `recent-runs` (Recent runs) |
+| Failures | `failures-count` (Failed runs), `failures-red` (Red now), `failures-flaky` (Flaky failures), `failures-over-time` (Failed runs over time), `failures-most` (What fails most), `failures-causes` (Causes of failures) |
+| Speed | `duration` (Usual duration), `trends-p50` (Usual duration, compared), `trends-p95` (Slowest 5%), `duration-trend` (Run duration), `trends-duration` (Duration over time), `duration-spread` (Run duration distribution), `slow-repos` (Slow and fragile), `slowest` (Slowest workflows), `trends-changes` (Slower or faster since), `trends-compared` (Against the period before) |
+| Waiting | `wait` (Usual waiting time), `in-flight` (In flight now), `wait-trend` (Waiting time), `busy-hours` (When runs start), `queue-hours` (When jobs wait), `queue-load` (Running and waiting), `queue-labels` (Wait by runner), `queue-repos` (Wait by repository) |
+| Cost | `cost` (Estimated cost), `cost-month` (Cost this month), `cost-total` (Cost in the range), `cost-per-pull` (Cost per pull request), `cost-lost` (Money lost), `cost-days` (Cost by day), `cost-forecast` (Cost forecast), `cost-budgets` (Budgets), `cost-repositories` (Cost by repository), `cost-workflows` (Cost by workflow), `cost-runners` (Cost by runner), `cost-why-lost` (Where money is lost), `cost-jobs` (Costliest jobs) |
+| Delivery | `delivery-frequency` (Deploys), `delivery-lead` (Lead time for changes), `delivery-failure` (Change failure rate), `delivery-restore` (Time to restore), `delivery-deploys` (Deploys by day), `delivery-lead-time` (Lead time over time), `delivery-repositories` (Delivery by repository), `delivery-list` (Deploys, changes and failures) |
+| Tests | `results-runs` (Test runs by result), `results-tests` (Tests by result), `results-time` (Duration of a test run), `results-rates` (Failing and flaky test runs), `results-size` (Tests in a run), `interface-trend` (Interface over time), `flaky` (Flaky tests), `flaky-quarantined` (Quarantined tests), `profile-slowest` (Slowest tests, 30 runs), `profile-variable` (Most variable tests), `profile-regressions` (Tests that got slower), `profile-failing` (Failing tests, 30 runs), `profile-packages` (Test time by package), `results-failing` (Failing tests), `results-flaky` (Flaky tests by run), `results-slowest` (Slowest tests), `results-suites` (Suites that fail most), `results-errors` (Most common errors), `interface-newest` (Interface in the newest runs), `interface-views` (Least covered views), `interface-rules` (Recurring accessibility problems) |
+| Insights | `insights-time` (Time to win back), `insights-money` (Money to win back), `insights-count` (Insights), `insights-repos` (Repositories with insights), `insights-by-detector` (Savings by detector), `insights-by-repository` (Savings by repository), `tuning-time` (Where the time goes), `insights` (Insights by impact), `tuning-next` (What to change next), `tuning-waste` (Machine time that bought nothing), `tuning-runners` (The runner of each job), `tuning-usage` (Cache storage by repository) |
+| Repositories | `pr-count` (Pull requests open now), `repo-health` (Health by repository), `repos` (Repositories), `open-prs` (Open pull requests) |
+
+The names of the first version keep working: `runs` is `recent-runs`, `trend` is `duration-trend`, `prs` is `open-prs`, `findings` is `insights`, `stat` is `success-week`, and `repos` is itself.
+
+On a server with accounts, `GET /api/config` also says `shared_dashboards: true`: whoever has the action [`share_dashboards`](AUTHZ.md) shares dashboards with everybody from the portal. They are kept in the store, not in this file, and stand beside the one of `dashboard.panels`.
 
 ## Server platform keys
 

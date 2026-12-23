@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useConfig } from '../../app/config'
+import { pageTime } from '../../lib/now'
 import { Button, Dialog, DialogActions, ErrorState, SelectField, TextField, Tip } from '../../ui'
 import { useQuarantineMutation, useUnquarantineMutation, type QuarantineArg } from './api'
 import { endOf, termText, terms, type Term } from './quarantine'
@@ -45,11 +47,11 @@ const isTerm = (value: string): value is Term => terms.some((t) => t === value)
 
 /** Asks why a test is set aside and until when, and does it. */
 export const QuarantineDialog = ({ target, onClose }: { target: QuarantineTarget; onClose: () => void }) => {
-  const [now] = useState(() => Date.now())
+  const [now] = useState(pageTime)
   const [reason, setReason] = useState('')
   const [term, setTerm] = useState<Term>('30')
   const [quarantine, { isLoading, isError, error }] = useQuarantineMutation()
-  return (
+  return createPortal(
     <Dialog open onClose={onClose} title="Quarantine this test">
       <form
         className="fk-form"
@@ -94,7 +96,8 @@ export const QuarantineDialog = ({ target, onClose }: { target: QuarantineTarget
           </Button>
         </DialogActions>
       </form>
-    </Dialog>
+    </Dialog>,
+    document.body,
   )
 }
 

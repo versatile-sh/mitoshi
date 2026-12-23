@@ -37,10 +37,6 @@ export const updateOf = (name: string | undefined): Update | null => {
 export const streamOf = (r: { workflow: string; title?: string | undefined }): string =>
   ((r.workflow === DEPENDABOT ? r.title : undefined) ?? r.workflow).replace(NUMBER, '')
 
-/** The one workflow to ask the server for. It knows the updates of Dependabot only one by one, so it is not asked for them all. */
-export const askedWorkflow = (picked: readonly string[]): string | undefined =>
-  picked.length === 1 && picked[0] !== DEPENDABOT ? picked[0] : undefined
-
 /** Puts what names a workflow under the one it belongs to; the same object when the name is right already. */
 export const underWorkflow = <T extends { workflow: string }>(item: T): T => {
   const workflow = workflowOf(item.workflow)

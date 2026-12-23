@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { beside, isWithin, MAX_PANES, panesOf, rectsOf, type Node, type Pane } from '../../lib/board'
 import { laidOut } from '../../lib/boardLayout'
-import { added, notched, reordered, steppedTo } from './steps'
+import { isFigure } from './known'
+import { added, notched, reordered, resized, steppedTo } from './steps'
 
-const pane = (id: string, size: number): Pane => ({ id, panel: 'cost', size })
+const pane = (id: string, size: number): Pane => ({ id, panel: 'attention', size })
+const figure = (id: string, size: number): Pane => ({ id, panel: 'cost', size })
 
 const board: Node = {
   dir: 'row',
@@ -14,7 +16,7 @@ const board: Node = {
 const ids = (n: Node): string[] => panesOf(n).map((p) => p.id)
 
 const seen = (n: Node) =>
-  laidOut(n, { w: 1200, h: 600 }, { floor: () => ({ w: 100, h: 60 }), gap: 1, bar: 40 })
+  laidOut(n, { w: 1200, h: 600 }, { narrowest: () => 100, lowest: () => 60, isFigure, gap: 1, bar: 40 })
 
 const widthOf = (n: Node, id: string): number => seen(n).boxes.get(id)?.w ?? 0
 const heightOf = (n: Node, id: string): number => seen(n).boxes.get(id)?.h ?? 0
@@ -55,6 +57,32 @@ describe('a notch with Shift and an arrow', () => {
     let next: Node = board
     for (let i = 0; i < 40; i += 1) next = notched(next, 'a', 'row', false, seen(next))
     expect(widthOf(next, 'a')).toBe(100)
+  })
+})
+
+describe('a pane that is made bigger or smaller', () => {
+  const figures: Node = { dir: 'row', size: 0.3, parts: [figure('x', 0.5), figure('y', 0.5)] }
+  const n: Node = { dir: 'column', size: 1, parts: [figures, pane('a', 0.7)] }
+
+  it('grows and shrinks in both directions from what is on the screen', () => {
+    const next = resized(board, 'b', 1.5, seen(board))
+    expect(widthOf(next, 'b')).toBe(719)
+    expect(heightOf(next, 'b')).toBe(360)
+  })
+
+  it('leaves room to other lists first, and to the figures when there is no other', () => {
+    const lists: Node = { ...n, parts: [figures, pane('a', 0.35), pane('b', 0.35)] }
+    const smaller = resized(lists, 'a', 0.5, seen(lists))
+    expect(heightOf(smaller, 'x')).toBe(60)
+    expect(heightOf(smaller, 'b')).toBeGreaterThan(300)
+    expect(heightOf(resized(n, 'a', 0.5, seen(n)), 'a')).toBeLessThan(500)
+  })
+
+  it('is higher than it needs from then on when it is a figure', () => {
+    const next = resized(n, 'x', 1.5, seen(n))
+    expect(widthOf(next, 'x')).toBe(720)
+    expect(heightOf(next, 'x')).toBeGreaterThan(80)
+    expect(heightOf(resized(n, 'x', 0.5, seen(n)), 'x')).toBe(60)
   })
 })
 

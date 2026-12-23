@@ -80,6 +80,57 @@ func TestWhatIsGatheredFromSeveralQuestionsIsAnsweredAtOnceAfterARestart(t *test
 	}
 }
 
+func TestWhatIsCutOffIsReadAgainAtTheNextQuestion(t *testing.T) {
+	t.Parallel()
+	for name := range reads(t, NewClient("tok", "")) {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			gh, clock := newTellingGitHub(t), newTestClock()
+			gathered(t, gh)
+			whole, err := reads(t, gh.client(&memCache{}, clock).Client)[name](WithStale(t.Context()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			read := reads(t, gh.client(&memCache{}, clock).Client)[name]
+			gh.hold()
+			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Millisecond)
+			defer cancel()
+			if cut, err := read(WithStale(ctx)); err == nil && asJSON(t, cut) == asJSON(t, whole) {
+				t.Fatalf("a read that was cut off gave %s", asJSON(t, cut))
+			}
+			gh.release()
+			if again, err := read(WithStale(t.Context())); err != nil || asJSON(t, again) != asJSON(t, whole) {
+				t.Errorf("the next question got %s, %v; want %s", asJSON(t, again), err, asJSON(t, whole))
+			}
+		})
+	}
+}
+
+func TestAnAnswerMadeWhileItsTimeRanOutIsNotKept(t *testing.T) {
+	t.Parallel()
+	c := newTellingGitHub(t).client(&memCache{}, newTestClock()).Client
+	asked := 0
+	read := func(ctx context.Context) (int, error) {
+		return keep(ctx, c, kept[int]{key: "parts", repo: "o/r", every: time.Hour, ask: func(ctx context.Context) (int, error) {
+			asked++
+			if asked == 1 {
+				<-ctx.Done()
+			}
+			return asked, nil
+		}})
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), time.Millisecond)
+	defer cancel()
+	if got, err := read(ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("an answer that was cut off is %d, %v", got, err)
+	}
+	for range 2 {
+		if got, err := read(WithStale(t.Context())); err != nil || got != 2 {
+			t.Fatalf("the next question got %d, %v; want the whole answer", got, err)
+		}
+	}
+}
+
 func TestTheContextOfAClosedPullRequestIsReadOnceAnHourUntilItIsOpenedAgain(t *testing.T) {
 	t.Parallel()
 	gh, clock := newTellingGitHub(t), newTestClock()

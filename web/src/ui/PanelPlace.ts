@@ -1,13 +1,14 @@
 import { createContext, useContext } from 'react'
 import type { PanelAction } from './PanelMenu'
 
-/** The place of a panel on a board: its id and its title there, the repository it is held to, which panel is meant when several are drawn together, what to say about a filter that it does not follow, and the actions its menu starts with. */
+/** The place of a panel on a board: its id and its title there, the repository it is held to, which panel is meant when several are drawn together, what to say about a filter that it does not follow, and the actions its menu starts with. In a `bare` place a panel is a picture of itself, without its head and what can be done there. */
 export type PanelPlace = {
   id: string
   only?: string | undefined
   title?: string | undefined
   about?: string | undefined
   leavesOut?: string | undefined
+  bare?: true
   actions: readonly PanelAction[]
 }
 

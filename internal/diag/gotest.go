@@ -105,7 +105,7 @@ func parseGoTest(seg Segment) []model.Failure {
 			if len(l)-len(strings.TrimLeft(l, " \t")) <= indent {
 				break
 			}
-			detail = append(detail, strings.TrimSpace(l))
+			detail = append(detail, l)
 		}
 		if len(detail) == 0 {
 			for j := t.idx - 1; j >= 0 && len(detail) < 40; j-- {
@@ -122,7 +122,7 @@ func parseGoTest(seg Segment) []model.Failure {
 					}
 					continue
 				}
-				detail = append([]string{strings.TrimSpace(l)}, detail...)
+				detail = append([]string{l}, detail...)
 			}
 		}
 		pkg := pkgAfter(t.idx)
@@ -143,7 +143,7 @@ func parseGoTest(seg Segment) []model.Failure {
 			}
 		}
 		if f.Message == "" && len(detail) > 0 {
-			f.Message = detail[0]
+			f.Message = strings.TrimSpace(detail[0])
 		}
 		if f.Message == "" {
 			f.Message = "test failed without output"
@@ -282,7 +282,7 @@ func parseGoJSON(seg Segment) []model.Failure {
 			if strings.HasPrefix(t, "=== ") || strings.HasPrefix(t, "--- FAIL") || strings.HasPrefix(t, "--- PASS") {
 				continue
 			}
-			outputs[k] = append(outputs[k], strings.TrimSpace(t))
+			outputs[k] = append(outputs[k], t)
 		case "fail":
 			if _, ok := failIdx[k]; !ok {
 				failIdx[k] = i
@@ -319,7 +319,7 @@ func parseGoJSON(seg Segment) []model.Failure {
 			}
 		}
 		if f.Message == "" && len(detail) > 0 {
-			f.Message = detail[0]
+			f.Message = strings.TrimSpace(detail[0])
 		}
 		if f.Message == "" {
 			f.Message = "test failed without output"
@@ -342,7 +342,7 @@ func parseGoJSON(seg Segment) []model.Failure {
 		}
 		msg := "package failed"
 		if len(detail) > 0 {
-			msg = detail[0]
+			msg = strings.TrimSpace(detail[0])
 		}
 		out = append(out, model.Failure{
 			Kind: kind, Tool: "go test", Title: title, Message: msg, Excerpt: tail(detail, maxExcerpt), LogLine: seg.First + failIdx[k],

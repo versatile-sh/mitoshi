@@ -2,27 +2,32 @@ import { whenIdle } from './idle'
 
 type Soon = (run: () => void) => () => void
 
-/** Waits this long and then until the browser has nothing else to do; the answer cancels it. */
-export const afterPause =
+/** Waits until the browser has nothing else to do, but no longer than this; the answer cancels it. */
+export const idleWithin =
   (ms: number): Soon =>
+  (run) =>
+    whenIdle(run, ms)
+
+/** Waits this long and then for `soon`; the answer cancels it. */
+export const afterPause =
+  (ms: number, soon: Soon = whenIdle): Soon =>
   (run) => {
     let stop = (): void => window.clearTimeout(id)
     const id = window.setTimeout(() => {
-      stop = whenIdle(run)
+      stop = soon(run)
     }, ms)
     return () => stop()
   }
 
-/** Gives one piece of work after another its turn, each when the browser has nothing else to do; the answer of a turn gives it back. The first one after nobody waited comes when `first` says so, which can take longer: what is given back before then costs nothing. */
-export const createTurns = (soon: Soon = whenIdle, first: Soon = soon): Soon => {
+type Turns = { soon?: Soon; first?: Soon; atOnce?: number }
+
+/** Gives pieces of work their turn, `atOnce` of them each time `soon` says so, by default when the browser has nothing else to do; the answer of a turn gives it back. The first ones after nobody waited come when `first` says so, which can take longer: what is given back before then costs nothing. */
+export const createTurns = ({ soon = whenIdle, first = soon, atOnce = 1 }: Turns = {}): Soon => {
   const waiting = new Set<() => void>()
   let stop: (() => void) | null = null
   const next = (): void => {
     stop = null
-    const [run] = waiting
-    if (!run) return
-    waiting.delete(run)
-    run()
+    for (const run of [...waiting].slice(0, atOnce)) if (waiting.delete(run)) run()
     if (waiting.size > 0) stop ??= soon(next)
   }
   return (run) => {

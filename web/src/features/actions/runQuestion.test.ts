@@ -36,6 +36,13 @@ describe('the question before all jobs run again', () => {
     expect(runQuestion('rerun', run, took(641, null)).stays).toContain('The last one took 10m\u00a041s.')
     expect(runQuestion('rerun', run).stays).toBe('Earlier attempts keep their logs and results.')
   })
+
+  it('counts every job and names no time after an attempt that ran only some of them', () => {
+    const second = took(72, 0.01)
+    const again = runQuestion('rerun', run, { ...second, jobs: [passed(1), { ...passed(2), kept: true }] })
+    expect(again.happens).toBe('All 2 jobs of ci #1118 start again as a new attempt.')
+    expect(again.stays).toBe('Earlier attempts keep their logs and results.')
+  })
 })
 
 describe('the question before the failed jobs run again', () => {

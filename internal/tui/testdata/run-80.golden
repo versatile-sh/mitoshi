@@ -20,21 +20,21 @@ elapsed 31m27s  eta done  █████████████ 100%  jobs 28/
  ✔  test-shard (2)        ██████████                                       5m41s
  ✔  test-shard (3)        ···████████                                      4m40s
  ✔  test-shard (0)        ·····████████                                    4m34s
- ✔  race (2)              ·······█████████                                 5m17s
- ✔  race (1)              ·············███████                             4m08s
                         0s          7m52s       15m44s      23m35s 31m27s
-── diagnosis (0) ───────────────────────────────────────────────────────────────
-  diagnosis unavailable until the job logs are read
+── why it failed (0) ───────────────────────────────────────────────────────────
+  the log of the red job could not be read, open the job on GitHub
 ── steps · changes ─────────────────────────────────────────────────────────────
   #  step                          took  %job  progress      trend    sat   
-  … 5 more steps
+ ✔1  Set up job                      1s   14%  done          ·              
+ ✔2  Run actions/checkout@3d3c…      2s   29%  done          ·              
+ ✔3  Run e2e=true portability=…      0s    0%  done          ·              
+ ✔6  Post Run actions/checkout…      1s   14%  done          ·              
+ ✔7  Complete job                    0s    0%  done          ·              
 ── footprint · cpu % and memory % per step ─────────────────────────────────────
-  no runner samples for this job: add the sampler to see cpu and memory
-── shard sets ──────────────────────────────────────────────────────────────────
-  portability (macos-15-int…  3 jobs  ratio 2.16x  max 30m29s  mean 14m05s  imb…
-── findings (14) ───────────────────────────────────────────────────────────────
-> HIGH Shard imbalance: slowest job is 2.16x… siblings mean 845 s  save 16m2…
-  HIGH Shard imbalance: slowest job is 2.70x… siblings mean 305 s  save 8m37s
-
-
+  nothing was measured on the machine of this job: add the two steps of Mitoshi…
+── split jobs ──────────────────────────────────────────────────────────────────
+  portability (macos-15-int…  3 jobs  longest 30m29s  average 14m05s  uneven
+── findings (13) ───────────────────────────────────────────────────────────────
+> HIGH One of 3 jobs runs 5.2 times as long … portability (macos-… save 16m2…
+  HIGH One of 4 jobs runs 6.2 times as long … portability (window… save 8m37s
 tab pane  j/k move  c copy json  q back  ? help

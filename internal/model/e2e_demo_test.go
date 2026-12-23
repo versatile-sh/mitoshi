@@ -30,6 +30,16 @@ func TestE2EDemoFilesFollowTheContract(t *testing.T) {
 		"e2e/errors.json":        func() any { return new(E2EErrors) },
 		"e2e/errors/*.json":      func() any { return new(E2EErrorTests) },
 
+		"fleet/*/run/e2e.json":        func() any { return new(E2ERunReport) },
+		"fleet/*/run/e2e/test/*.json": func() any { return new(E2ETestDetail) },
+		"fleet/*/e2e.json":            func() any { return new(E2EFleet) },
+		"fleet/*/e2e/suites.json":     func() any { return new(E2ESuites) },
+		"fleet/*/e2e/specs.json":      func() any { return new(E2ESpecs) },
+		"fleet/*/e2e/tests*.json":     func() any { return new(E2ETests) },
+		"fleet/*/e2e/history/*.json":  func() any { return new(E2EHistory) },
+		"fleet/*/e2e/errors.json":     func() any { return new(E2EErrors) },
+		"fleet/*/e2e/errors/*.json":   func() any { return new(E2EErrorTests) },
+
 		"interface.json":            func() any { return new(UIFleet) },
 		"run/interface.json":        func() any { return new(UIRunCoverage) },
 		"run/interface/view/*.json": func() any { return new(UIViewMap) },

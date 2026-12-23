@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { parseAnsi } from '../../lib/ansi'
-import { plural } from '../../lib/format'
+import { plural, count as countText } from '../../lib/format'
 import { ClipText } from '../fleet/ClipText'
 import { quarantineText } from '../flaky/quarantine'
 import type { Quarantine } from '../flaky/types'
@@ -23,6 +23,7 @@ import {
 } from '../../ui'
 import { causeParts } from './causeText'
 import {
+  fileOf,
   isAside,
   ms,
   notableText,
@@ -78,9 +79,27 @@ type RowNameProps = {
   path?: boolean
   trail?: string
   repo?: string | undefined
-  sub: string
+  sub: ReactNode
   children: ReactNode
 }
+
+const unsplit = (text: string): string => text.replaceAll(' · ', '\u00a0· ')
+
+const LONG_WORD = /\S{20,}/g
+const INSIDE_A_WORD = /(?<=[_/.:-])(?=[\p{L}\d])|(?<=\p{Ll})(?=\p{Lu})/u
+const HERE = '\u200b'
+
+/** A name whose long words break after a sign or before a capital letter, and not at any letter. */
+export const LongName = ({ children }: { children: string }) =>
+  children
+    .replaceAll(LONG_WORD, (word) => word.split(INSIDE_A_WORD).join(HERE))
+    .split(HERE)
+    .map((piece, i) => (
+      <Fragment key={i}>
+        {i > 0 ? <wbr /> : null}
+        {piece}
+      </Fragment>
+    ))
 
 /** The name of a row, which opens it unless `to` is null: `lead`, the name and `trail` on one line, where the lead is cut before the name, and on a narrow page the name alone with `sub` under it, for all that does not fit there. With `path` the lead and the name are one path. A fleet row names its `repo` under it while the Repository column is hidden. */
 export const RowName = ({ to, tip, lead, path = false, trail, repo, sub, children }: RowNameProps) => {
@@ -88,7 +107,9 @@ export const RowName = ({ to, tip, lead, path = false, trail, repo, sub, childre
     <>
       {lead ? <span className={`e2e-name-lead${path ? ' is-path' : ''}`}>{lead}</span> : null}
       {lead && !path ? <span className="e2e-name-sep"> › </span> : null}
-      <span className="e2e-name-own">{children}</span>
+      <span className="e2e-name-own">
+        {typeof children === 'string' ? <LongName>{children}</LongName> : children}
+      </span>
       {trail ? <span className="e2e-name-trail ln-quiet"> {trail}</span> : null}
     </>
   )
@@ -113,8 +134,8 @@ export const RowName = ({ to, tip, lead, path = false, trail, repo, sub, childre
             <RepoName repo={repo} />
           </span>
         ) : null}
-        {repo && sub ? <span className="e2e-name-dot">{' · '}</span> : null}
-        <span className="e2e-name-rest clip">{sub}</span>
+        {repo && sub ? <span className="e2e-name-dot">{unsplit(' · ')}</span> : null}
+        <span className="e2e-name-rest clip">{typeof sub === 'string' ? unsplit(sub) : sub}</span>
       </span>
     </span>
   )
@@ -143,7 +164,7 @@ export const Waiting = ({
 type Named = Pick<E2ETest, 'title_path' | 'project'>
 
 type TestNameProps = {
-  test: Named
+  test: Named & Pick<E2ETest, 'spec'>
   to: string
   meta: string
   signs?: string
@@ -151,9 +172,18 @@ type TestNameProps = {
   repo?: string | undefined
 }
 
-/** The name of a test in a row, after the suites it is in; `meta` closes its tooltip, and `signs` starts and `place` ends the line under it on a phone. */
+/** The name of a row with its marks beside it, which take a line of their own only where the whole name leaves them no room. */
+export const Marked = ({ marks, children }: { marks: ReactNode; children: ReactNode }) => (
+  <span className="e2e-marked">
+    {children}
+    <span className="e2e-signs">{marks}</span>
+  </span>
+)
+
+/** The name of a test in a row, after the suites it is in; `meta` closes its tooltip, and `signs` starts and `place` ends the line under it, with its file when no suite holds it. */
 export const TestName = ({ test, to, meta, signs = '', place = test.project, repo }: TestNameProps) => {
   const suite = suiteOf(test)
+  const file = test.spec === titleOf(test) ? '' : fileOf(test.spec)
   return (
     <RowName
       to={to}
@@ -165,7 +195,7 @@ export const TestName = ({ test, to, meta, signs = '', place = test.project, rep
       }
       {...(suite ? { lead: suite } : {})}
       repo={repo}
-      sub={[signs, suite, place].filter(Boolean).join(' · ')}
+      sub={[signs, suite || file, place].filter(Boolean).join(' · ')}
     >
       {titleOf(test)}
     </RowName>
@@ -453,9 +483,9 @@ export const TestMarks = ({
 }
 
 /** The mark of a test whose report has screenshots or videos of it. */
-export const PicturesMark = ({ count }: { count: number }) =>
-  count > 0 ? (
-    <Tip tip={plural(count, 'screenshot or video', 'screenshots and videos')}>
+export const PicturesMark = ({ count: pictures }: { count: number }) =>
+  pictures > 0 ? (
+    <Tip tip={plural(pictures, 'screenshot or video', 'screenshots and videos')}>
       <Icon name="image" size={14} className="e2e-pictures" />
       <span className="visually-hidden">Has pictures</span>
     </Tip>
@@ -496,30 +526,34 @@ const PAGE = 100
 /** The most rows a list puts in the page, so that a list of thousands never makes it slow. */
 export const MOST_ROWS = 300
 
-/** How many of the `total` rows of a list are in the page. `more` ends the list: a button for the next ones, or from `MOST_ROWS` on what is not shown, with `rest` for where to find it. */
-export const useRowLimit = (total: number, rest = ''): { limit: number; more: ReactNode } => {
+/** How many of the `total` rows of a list are in the page. `more` ends the list: a button for the next ones, or from `MOST_ROWS` on what is not shown, with `rest` for where to find it. A list of which the server sent only the first rows has `all` of them there. */
+export const useRowLimit = (total: number, rest = '', all = total): { limit: number; more: ReactNode } => {
   const [limit, setLimit] = useState(PAGE)
   const left = total - limit
-  if (left <= 0) return { limit, more: null }
+  if (left <= 0 && all <= total) return { limit, more: null }
   return {
     limit,
     more:
-      limit >= MOST_ROWS ? (
+      left <= 0 || limit >= MOST_ROWS ? (
         <p className="e2e-more muted">
-          The first {limit} of {total} rows are shown. {rest}
+          The first {countText(Math.min(limit, total))} of {plural(all, 'row')} are shown. {rest}
         </p>
       ) : (
         <p className="e2e-more">
           <Button variant="ghost" onClick={() => setLimit(limit + PAGE)}>
-            Show {Math.min(PAGE, left)} more of {left}
+            Show {Math.min(PAGE, left)} more of {countText(left)}
           </Button>
         </p>
       ),
   }
 }
 
-/** Shows a long list a page at a time; `more` ends it, or is null when every row is there. */
-export const usePaged = <T,>(rows: readonly T[], rest = ''): { shown: readonly T[]; more: ReactNode } => {
-  const { limit, more } = useRowLimit(rows.length, rest)
+/** Shows a long list a page at a time; `more` ends it, or is null when every row is there. `all` counts the rows of a list of which `rows` are only the first. */
+export const usePaged = <T,>(
+  rows: readonly T[],
+  rest = '',
+  all = rows.length,
+): { shown: readonly T[]; more: ReactNode } => {
+  const { limit, more } = useRowLimit(rows.length, rest, all)
   return { shown: rows.slice(0, limit), more }
 }

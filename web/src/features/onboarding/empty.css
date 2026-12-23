@@ -22,6 +22,23 @@
 .ge-action .codeblock {
   inline-size: 100%;
 }
+.ways {
+  display: grid;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.ways p {
+  max-inline-size: var(--measure);
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-label);
+}
+.ways-do {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
 .ge-how {
   color: var(--fg-soft);
   font-size: var(--text-label);

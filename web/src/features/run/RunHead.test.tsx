@@ -6,11 +6,8 @@ import type { Attempt } from './attempts'
 import { RunHead } from './RunHead'
 import { job, view } from './testViews'
 
-const screen = vi.hoisted(() => ({ phone: false }))
+const added = vi.hoisted(() => ({ links: false }))
 
-vi.mock('../../lib/media', () => ({
-  useMedia: (query: string) => screen.phone && query.includes('max-width'),
-}))
 vi.mock('../actions/RunActions', () => ({
   RunActions: ({ view: counted, more }: RunActionsProps) => (
     <>
@@ -23,8 +20,7 @@ vi.mock('../actions/RunActions', () => ({
 }))
 vi.mock('../follow/FollowButton', () => ({ FollowButton: () => <button type="button">Follow</button> }))
 vi.mock('../extensions/ExtensionLinks', () => ({
-  ExtensionLinks: () => <a>Service logs</a>,
-  ExtensionItems: () => <li>Service logs</li>,
+  useExtensionItems: () => (added.links ? () => <li>Service logs</li> : undefined),
 }))
 vi.mock('./CopyForAI', () => ({ CopyForAI: () => null }))
 
@@ -63,15 +59,14 @@ const attempt = (n: number): Attempt => ({
 })
 
 beforeEach(() => {
-  screen.phone = false
+  added.links = false
 })
 
 describe('RunHead', () => {
-  it('has the links of extensions beside its buttons, and in the menu on a phone', () => {
-    expect(render()).toContain('<menu></menu><a>Service logs</a>')
-    screen.phone = true
-    expect(render()).toContain('<menu><li>Service logs</li></menu>')
-    expect(render()).not.toContain('<a>Service logs</a>')
+  it('has the links of extensions in the menu it has already, so its buttons are the same for every run', () => {
+    const plain = render()
+    added.links = true
+    expect(render()).toBe(plain.replace('<menu></menu>', '<menu><li>Service logs</li></menu>'))
   })
 
   it('has the whole title once, for a phone to show in lines of its own', () => {

@@ -135,7 +135,7 @@ func (p *IDP) VerifyIDToken(ctx context.Context, token, nonce string) (Identity,
 		return Identity{}, refused(auth.ReasonNoAuthTime, "the ID token has no auth_time; turn the claim on at the provider")
 	}
 	id := Identity{
-		Subject: sub, Claims: map[string]string{}, AuthTime: time.Unix(int64(at), 0), Token: token,
+		Issuer: p.Issuer, Subject: sub, Claims: map[string]string{}, AuthTime: time.Unix(int64(at), 0), Token: token,
 		ACR: clip(raw.str("acr")), AMR: capped(raw.list("amr"), maxStringClaims), SID: clip(raw.str("sid")),
 	}
 	if p.now().Sub(id.AuthTime) > idpMaxAge+oidcSkew {

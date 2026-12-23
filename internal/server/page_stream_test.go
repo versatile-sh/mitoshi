@@ -71,7 +71,7 @@ func TestAPersonIsToldOnlyOfTheirOwnAnswersAndOfWhatTheyMayRead(t *testing.T) {
 	f, c := govViewer(t)
 	ts := httptest.NewServer(f.h)
 	t.Cleanup(ts.Close)
-	cookie := auth.SessionCookie + "=" + c.Value
+	cookie := c.Name + "=" + c.Value
 	alice, page := f.srv.readerOf(&http.Request{Header: http.Header{"Cookie": {cookie}}})
 	if !page {
 		t.Fatal("a signed-in person has no page")
@@ -107,7 +107,7 @@ func TestTheStreamOfAPageNeedsASessionAndEndsWithIt(t *testing.T) {
 	if _, page := f.srv.readerOf(r.WithContext(auth.WithTokenIdentity(r.Context(), auth.TokenIdentity{}))); page {
 		t.Error("a caller with a token counts as a page")
 	}
-	rd, _, resp := openStream(t, ts, "/api/stream?answers=true", map[string]string{"Cookie": auth.SessionCookie + "=" + c.Value})
+	rd, _, resp := openStream(t, ts, "/api/stream?answers=true", map[string]string{"Cookie": c.Name + "=" + c.Value})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("stream: %d", resp.StatusCode)
 	}

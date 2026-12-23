@@ -1,0 +1,4 @@
+repo,framework,runs,failed,flaky,failure_rate,flaky_rate,p50_ms,p95_ms,tests,last_outcome,last_at
+versatile-sh/web-shop,playwright,48,8,10,0.1667,0.2083,584000,697000,148,failed,2026-12-18T15:38:20Z
+versatile-sh/web-shop,jest,48,0,0,0,0,146200,166200,612,passed,2026-12-18T15:38:20Z
+versatile-sh/web-shop,node,48,0,,0,,,,84,passed,2026-12-18T15:38:20Z

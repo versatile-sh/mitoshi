@@ -1,106 +1,123 @@
 import { useState } from 'react'
 import { useRunQuery } from '../../api/api'
-import { duration, signedDuration } from '../../lib/format'
+import { duration, plural, signedDuration } from '../../lib/format'
 import { useNow } from '../../lib/now'
+import { stepLabel } from '../../model/read'
 import type { RunView } from '../../model/types'
 import {
-  Button,
+  Badge,
   Cell,
   Empty,
   Note,
+  RetryButton,
   Segmented,
   Skeleton,
   StatusIcon,
-  statusLook,
   Table,
   Td,
   Th,
+  Tip,
 } from '../../ui'
+import { BarAxis, share, ticksOf } from './bars'
 import { Caret } from './Caret'
-import { compareRuns, orderedJobs, type Order, type JobDiff, type StepDiff } from './compare'
+import { compareRuns, isClear, orderedJobs, type JobDiff, type Order, type StepDiff } from './compare'
+import { compareWords } from './compareWords'
 import './compare.css'
 
 type Row = JobDiff | StepDiff
 
+const TITLE = 'What changed'
+
+const INFO =
+  'Every "Run again" makes a new attempt of the same run, with the same code. Each job has one bar for each of the two attempts, on one scale. Open a job to compare its steps; their bars show how much of the job each one took. A change in grey is too small to mean something.'
+
 const orderOptions: { value: Order; label: string }[] = [
+  { value: 'change', label: 'Biggest change' },
   { value: 'run', label: 'Run order' },
-  { value: 'slower', label: 'Slower first' },
-  { value: 'faster', label: 'Faster first' },
 ]
 
-const outcome = (item: Row['a']) => {
-  if (!item) return undefined
-  if (item.conclusion === 'neutral') return 'Neutral'
-  return statusLook(item.status, item.conclusion).label
-}
+type Shown = { a: number; b: number; span: number }
 
-const Time = ({ item, seconds }: { item: Row['a']; seconds: number | undefined }) =>
-  item ? (
-    <span className="cmp-time">
-      <StatusIcon status={item.status} conclusion={item.conclusion} size={14} />
-      {duration(seconds)}
-    </span>
-  ) : (
-    <>–</>
-  )
+type TimeProps = { of: 'was' | 'is'; item: Row['a']; seconds: number | undefined; kept: boolean }
 
-type Labels = { from: string; to: string; span: number }
-
-const Measures = ({ row, labels }: { row: Row; labels: Labels }) => {
-  const { from, to, span } = labels
-  const { a, b, secondsA, secondsB, delta } = row
-  const finished = a?.status === 'completed' && b?.status === 'completed'
+const Took = ({ item, seconds, kept }: Omit<TimeProps, 'of'>) => {
+  if (kept) return <span className="cmp-kept">not run again</span>
+  if (!item) return '–'
   return (
     <>
-      <Td className="col-num mono" label={from}>
-        <Time item={a} seconds={secondsA} />
-      </Td>
-      <Td className="col-num mono" label={to}>
-        <Time item={b} seconds={secondsB} />
-      </Td>
-      <Td className="cmp-plot col-main">
-        <span className="cmp-bars" aria-hidden="true">
-          <span style={{ transform: `scaleX(${Math.min(1, (secondsA ?? 0) / span)})` }} />
-          <span style={{ transform: `scaleX(${Math.min(1, (secondsB ?? 0) / span)})` }} />
-        </span>
-      </Td>
-      <Td className="col-num mono" label="Change">
-        <span className={finished && delta ? (delta > 0 ? 'delta is-worse' : 'delta is-better') : undefined}>
-          {delta === undefined ? '–' : signedDuration(delta)}
-        </span>
-      </Td>
-      <Td className="col-num mono muted" label="Queue">
-        {'steps' in row ? `${duration(row.queueA)} → ${duration(row.queueB)}` : null}
-      </Td>
+      <StatusIcon status={item.status} conclusion={item.conclusion} size={14} />
+      {duration(seconds)}
     </>
   )
 }
 
-const Name = ({ row, labels }: { row: Row; labels: Labels }) => {
-  const before = outcome(row.a)
-  const after = outcome(row.b)
-  const change = !row.a
-    ? `Only ${labels.to}`
-    : !row.b
-      ? `Only ${labels.from}`
-      : before === after
-        ? null
-        : `${before} → ${after}`
+const Time = ({ of, ...took }: TimeProps) => (
+  <Td className={`col-num mono cmp-${of}`}>
+    <span className={`swatch cmp-fill-${of}`} aria-hidden />
+    <Took {...took} />
+  </Td>
+)
+
+const Waited = ({ row }: { row: JobDiff }) => {
+  const waits = [row.queueA, row.queueB].filter((s) => s !== undefined)
+  if (waits.length === 0) return null
   return (
-    <span className="cmp-name">
-      {row.name}
-      {change ? <span className="row-meta">{change}</span> : null}
-    </span>
+    <>
+      <span className="cmp-word">waited </span>
+      {waits.map((s) => duration(s)).join(' → ')}
+    </>
   )
 }
 
-const JobRows = ({ job, labels }: { job: JobDiff; labels: Labels }) => {
+const changeText = ({ delta }: Row): string => {
+  if (delta === undefined) return '–'
+  return delta === 0 ? 'same' : signedDuration(delta)
+}
+
+const changeClass = (row: Row): string => {
+  if (row.delta === undefined || !isClear(row)) return 'muted'
+  return row.delta > 0 ? 'is-slower' : 'is-faster'
+}
+
+const Measures = ({ row, span }: { row: Row; span: number }) => (
+  <>
+    <Time of="was" item={row.a} seconds={row.secondsA} kept={'keptA' in row && row.keptA} />
+    <Time of="is" item={row.b} seconds={row.secondsB} kept={'keptB' in row && row.keptB} />
+    <Td className="cmp-bars">
+      <span className="cmp-track bar-track" aria-hidden>
+        {row.secondsA ? (
+          <span className="cmp-bar cmp-fill-was" style={{ inlineSize: share(row.secondsA, span) }} />
+        ) : null}
+        {row.secondsB ? (
+          <span className="cmp-bar cmp-fill-is" style={{ inlineSize: share(row.secondsB, span) }} />
+        ) : null}
+      </span>
+    </Td>
+    <Td className="col-num mono cmp-change">
+      <span className={changeClass(row)}>{changeText(row)}</span>
+    </Td>
+    <Td className="col-num mono muted cmp-waited">{'steps' in row ? <Waited row={row} /> : null}</Td>
+  </>
+)
+
+const Remark = ({ row, shown }: { row: Row; shown: Shown }) => {
+  if (!row.a || !row.b) return <Badge tone="neutral">{`Only in attempt ${row.a ? shown.a : shown.b}`}</Badge>
+  if (!('passedOnly' in row) || !row.passedOnly || !row.flaky) return null
+  return (
+    <Tip tip={`The code was the same, and it passed only in attempt ${shown[row.passedOnly]}.`}>
+      <Badge tone="warn">Flaky</Badge>
+    </Tip>
+  )
+}
+
+const JobRows = ({ job, shown }: { job: JobDiff; shown: Shown }) => {
   const [open, setOpen] = useState(false)
+  const span = Math.max(job.secondsA ?? 0, job.secondsB ?? 0)
   return (
     <tbody className="cmp-group">
       <tr className={open ? 'cmp-job is-open' : 'cmp-job'}>
-        <Td className="col-main">
-          {job.steps.length ? (
+        <Td className="cmp-name">
+          {job.steps.length > 0 ? (
             <button
               type="button"
               className="cmp-toggle row-link"
@@ -108,26 +125,24 @@ const JobRows = ({ job, labels }: { job: JobDiff; labels: Labels }) => {
               onClick={() => setOpen(!open)}
             >
               <Caret open={open} />
-              <Name row={job} labels={labels} />
-              <span className="count-pill">
-                {job.steps.length}
-                <span className="visually-hidden"> steps</span>
-              </span>
+              <span className="cmp-title">{job.name}</span>
             </button>
           ) : (
-            <Name row={job} labels={labels} />
+            <span className="cmp-title">{job.name}</span>
           )}
+          <Remark row={job} shown={shown} />
         </Td>
-        <Measures row={job} labels={labels} />
+        <Measures row={job} span={shown.span} />
       </tr>
       {open
         ? job.steps.map((step) => (
             <tr className="cmp-step" key={step.key}>
-              <Td className="col-main">
-                <span className="visually-hidden">{job.name} step </span>
-                <Name row={step} labels={labels} />
+              <Td className="cmp-name">
+                <span className="visually-hidden">{job.name}, step </span>
+                <span className="cmp-title">{stepLabel(step.name).text}</span>
+                <Remark row={step} shown={shown} />
               </Td>
-              <Measures row={step} labels={labels} />
+              <Measures row={step} span={span} />
             </tr>
           ))
         : null}
@@ -135,83 +150,69 @@ const JobRows = ({ job, labels }: { job: JobDiff; labels: Labels }) => {
   )
 }
 
-/** A shared duration scale keeps each job and its steps aligned across attempts. */
+/** What a second attempt of a run changed: the answer in words, then every job with a bar for each attempt on one scale, the biggest change first. */
 export const Comparison = ({ a, b, now }: { a: RunView; b: RunView; now: number }) => {
-  const [order, setOrder] = useState<Order>('run')
+  const [order, setOrder] = useState<Order>('change')
   const diff = compareRuns(a, b, now)
-  const labels = {
-    from: `#${a.run.attempt}`,
-    to: `#${b.run.attempt}`,
-    span: diff.jobs.reduce((max, j) => Math.max(max, j.secondsA ?? 0, j.secondsB ?? 0), 1),
-  }
   const rows = orderedJobs(diff.jobs, order)
-  const live = a.run.status !== 'completed' || b.run.status !== 'completed'
+  const span = Math.max(0, ...rows.flatMap((j) => [j.secondsA ?? 0, j.secondsB ?? 0]))
+  const shown = { a: a.run.attempt, b: b.run.attempt, span }
   return (
-    <>
-      <div className="cmp-summary">
-        <span>
-          Wall time{' '}
-          <strong className="mono">
-            {duration(diff.wallA)} → {duration(diff.wallB)}
-          </strong>{' '}
-          <span className="mono muted">
-            ({signedDuration(Math.round(diff.wallB) - Math.round(diff.wallA))})
-          </span>
-        </span>
-        <span>
-          <strong>{diff.faster}</strong> faster
-        </span>
-        <span>
-          <strong>{diff.slower}</strong> slower
-        </span>
-        <span>
-          <strong>{diff.fixed}</strong> fixed
-        </span>
-        <span>
-          <strong>{diff.broken}</strong> broken
-        </span>
-        {live ? <span className="muted">Counts include finished jobs only</span> : null}
-      </div>
-      <Cell
-        actions={
-          rows.length > 1 ? (
-            <Segmented label="Sort jobs" options={orderOptions} value={order} onChange={setOrder} />
-          ) : null
-        }
-        size="fill"
-        title="Job changes"
-        meta={`${labels.from} → ${labels.to}`}
-        info={`The upper bar is ${labels.from}, the lower bar is ${labels.to}. All bars share a duration scale. Change is the second duration minus the first. Open a job to compare steps.`}
-      >
-        {rows.length ? (
-          <Table label="Job and step changes" stack sticky className="cmp-table">
+    <Cell
+      size="fill"
+      title={TITLE}
+      meta={plural(rows.length, 'job')}
+      info={INFO}
+      actions={
+        rows.length > 1 ? (
+          <Segmented label="Sort jobs" options={orderOptions} value={order} onChange={setOrder} />
+        ) : null
+      }
+    >
+      <p className="cmp-words">{compareWords(a, b, diff)}</p>
+      {rows.length > 0 ? (
+        <div className="cmp-scale" style={ticksOf(span)}>
+          <p className="cmp-legend" aria-hidden>
+            <span className="swatch cmp-fill-was" /> Attempt {shown.a}
+            <span className="swatch cmp-fill-is" /> Attempt {shown.b}
+          </p>
+          <Table label="Jobs and steps in both attempts" stack sticky className="cmp-table">
             <thead>
               <tr>
-                <Th>Job / step</Th>
-                <Th num>{labels.from}</Th>
-                <Th num>{labels.to}</Th>
-                <Th>Duration</Th>
+                <Th>Job</Th>
+                <Th num>
+                  <span className="swatch cmp-fill-was" aria-hidden />
+                  Attempt {shown.a}
+                </Th>
+                <Th num>
+                  <span className="swatch cmp-fill-is" aria-hidden />
+                  Attempt {shown.b}
+                </Th>
+                <Th>
+                  <span className="visually-hidden">Duration</span>
+                  <BarAxis span={span} />
+                </Th>
                 <Th num>Change</Th>
-                <Th num>Queue</Th>
+                <Th num tip="How long the job waited for a machine in each attempt.">
+                  Waited
+                </Th>
               </tr>
             </thead>
             {rows.map((job) => (
-              <JobRows key={job.key} job={job} labels={labels} />
+              <JobRows key={job.key} job={job} shown={shown} />
             ))}
           </Table>
-        ) : (
-          <Empty title="No jobs in either attempt" />
-        )}
-      </Cell>
-    </>
+        </div>
+      ) : null}
+    </Cell>
   )
 }
 
-/** Loads the baseline independently so changing it never shows the previous pair under new labels. */
-export const Compare = ({ view, baseline }: { view: RunView; baseline: number }) => {
+const Loaded = ({ view, baseline }: { view: RunView; baseline: number }) => {
   const {
     currentData: a,
     isError,
+    error,
     refetch,
   } = useRunQuery(
     { repo: view.run.repo, id: view.run.id, attempt: baseline },
@@ -220,15 +221,35 @@ export const Compare = ({ view, baseline }: { view: RunView; baseline: number })
   const now = useNow(a?.run.status === 'completed' && view.run.status === 'completed' ? null : 1000)
   if ((!a && isError) || (a && a.run.attempt !== baseline))
     return (
-      <Note tone="warn" action={<Button onClick={() => void refetch()}>Retry</Button>}>
-        Could not load attempt #{baseline}.
-      </Note>
-    )
-  if (!a)
-    return (
-      <Cell title="Job changes" size="fill">
-        <Skeleton lines={6} />
+      <Cell title={TITLE} size="fill">
+        <Note tone="warn" action={<RetryButton error={error} onRetry={() => void refetch()} />}>
+          Attempt {baseline} could not be read.
+        </Note>
       </Cell>
     )
+  if (!a) return <Reading />
   return <Comparison key={baseline} a={a} b={view} now={now} />
+}
+
+const Reading = () => (
+  <Cell title={TITLE} size="fill">
+    <Skeleton lines={6} />
+  </Cell>
+)
+
+type CompareProps = { view: RunView; baseline: number | undefined; reading: boolean }
+
+/** The run against another attempt of it, `baseline`; without one it says what a second attempt would show. */
+export const Compare = ({ view, baseline, reading }: CompareProps) => {
+  if (baseline) return <Loaded view={view} baseline={baseline} />
+  return reading ? (
+    <Reading />
+  ) : (
+    <Cell title={TITLE} size="fill">
+      <Empty title="This run has one attempt">
+        When it runs again, this view shows which jobs passed only once and how much longer or shorter each
+        one took.
+      </Empty>
+    </Cell>
+  )
 }

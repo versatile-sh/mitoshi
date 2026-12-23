@@ -1,0 +1,8 @@
+{
+ "branch": "feat/open-order",
+ "commits": [
+  {"sha":"ced03687c5d0b15d25feaa858b8296208388c55d","subject":"Fix what the review found","head":true,"runs":[{"provider":"github","repo":"versatile-sh/mobile-app","id":50322521169,"attempt":1,"number":947,"workflow":"ci","branch":"feat/open-order","sha":"ced03687c5d0b15d25feaa858b8296208388c55d","event":"pull_request","ref_class":"pr","title":"Open an order from a notification","actor":"kim","url":"https://github.com/versatile-sh/mobile-app/actions/runs/50322521169","status":"completed","conclusion":"success","created_at":"2026-12-18T14:33:40Z","duration_s":1853,"queue_s":9,"max_queue_s":232,"jobs_done":6,"jobs_total":6,"findings":12,"top_severity":"medium","trend":{"n":1,"p50_s":1477,"p90_s":1477,"delta_s":376,"delta_pct":25.457007447528774,"verdict":"unknown"},"cost_usd":3.716}]},
+  {"sha":"88212f57db846ebfaa7420f329d49adfa5e000dd","subject":"Open an order from a notification","head":false,"runs":[{"provider":"github","repo":"versatile-sh/mobile-app","id":50322109082,"attempt":1,"number":946,"workflow":"ci","branch":"feat/open-order","sha":"88212f57db846ebfaa7420f329d49adfa5e000dd","event":"pull_request","ref_class":"pr","title":"Open an order from a notification","actor":"kim","url":"https://github.com/versatile-sh/mobile-app/actions/runs/50322109082","status":"completed","conclusion":"success","created_at":"2026-12-18T07:49:39Z","duration_s":1477,"queue_s":10,"max_queue_s":32,"jobs_done":6,"jobs_total":6,"findings":10,"top_severity":"medium","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":3.32}]}
+ ],
+ "more": false
+}

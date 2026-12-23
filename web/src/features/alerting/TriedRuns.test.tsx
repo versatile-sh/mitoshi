@@ -33,17 +33,11 @@ const tried: Tried = {
   note: '',
 }
 
-const band = (plain?: boolean): string =>
-  renderToStaticMarkup(<TriedBand tried={tried} asking={false} errors={{}} {...(plain ? { plain } : {})} />)
+const band = renderToStaticMarkup(<TriedBand tried={tried} asking={false} errors={{}} />)
 
 describe('TriedBand', () => {
   it('has a mark for each of the last runs beside its sentence', () => {
-    expect(band()).toContain(tried.text)
-    expect(band().match(/class="fx-mark"/g)).toHaveLength(2)
-  })
-
-  it('has the sentence alone for what never flags a run', () => {
-    expect(band(true)).toContain(tried.text)
-    expect(band(true)).not.toContain('fx-mark')
+    expect(band).toContain(tried.text)
+    expect(band.match(/class="fx-mark"/g)).toHaveLength(2)
   })
 })

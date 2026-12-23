@@ -106,7 +106,7 @@ func userService(t *testing.T) (*Service, *pgLike, *state.Stores, conv.Store) {
 		}
 	}
 	for _, l := range [][2]string{{"idp-1", "alice"}, {"idp-2", "bob"}} {
-		if err := ss.Links.Bind(ctx, l[0], l[1]); err != nil {
+		if err := ss.Links.Bind(ctx, state.Link{Issuer: "company", Subject: l[0], Login: l[1]}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -211,10 +211,10 @@ func TestUserErasureRemovesThePersonAndNobodyElse(t *testing.T) {
 	if len(all) != 1 || all[0].Login != "bob" {
 		t.Fatalf("sessions left = %+v", all)
 	}
-	if err := ss.Links.Bind(ctx, "idp-1", "someone-else"); err != nil {
+	if err := ss.Links.Bind(ctx, state.Link{Issuer: "company", Subject: "idp-1", Login: "someone-else"}); err != nil {
 		t.Fatalf("alice's identity link survived: %v", err)
 	}
-	if err := ss.Links.Bind(ctx, "idp-2", "mallory"); !errors.Is(err, state.ErrLinkConflict) {
+	if err := ss.Links.Bind(ctx, state.Link{Issuer: "company", Subject: "idp-2", Login: "mallory"}); !errors.Is(err, state.ErrLinkConflict) {
 		t.Fatalf("bob's link was removed: %v", err)
 	}
 	if _, found, _ := st.GetPreferences(ctx, "github\x00alice"); found {

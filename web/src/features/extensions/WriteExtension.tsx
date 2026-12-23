@@ -34,7 +34,7 @@ export const WriteExtension = ({ templates, none }: { templates: ExtensionTempla
           onSelect={setPicked}
         />
       </Setting>
-      <Fact label="Command" help="It writes the folder with the files below.">
+      <Fact wide label="Command" help="It writes the folder with the files below.">
         <CodeBlock
           code={`mitoshi extension new ${kind} my-${kind}${program ? ' --program' : ''}`}
           label="the command that writes this folder"
@@ -42,6 +42,7 @@ export const WriteExtension = ({ templates, none }: { templates: ExtensionTempla
       </Fact>
       {template.files.map((f) => (
         <Fact
+          wide
           key={f.name}
           label={<span className="mono">{f.name}</span>}
           help={f.exec ? 'It has to be executable.' : undefined}

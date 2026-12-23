@@ -33,6 +33,12 @@
           "pct": { "type": "number", "exclusiveMinimum": 0, "maximum": 100000, "default": 15 },
           "min_s": { "type": "number", "exclusiveMinimum": 0, "maximum": 86400, "default": 20 },
           "history_runs": { "type": "integer", "minimum": 1, "maximum": 100, "default": 10 },
+          "high_s": { "type": "number", "exclusiveMinimum": 0, "maximum": 86400, "default": 300 },
+          "high_pct": { "type": "number", "exclusiveMinimum": 0, "maximum": 100000, "default": 100 },
+          "high_pct_s": { "type": "number", "exclusiveMinimum": 0, "maximum": 86400, "default": 60 },
+          "medium_s": { "type": "number", "exclusiveMinimum": 0, "maximum": 86400, "default": 120 },
+          "medium_pct": { "type": "number", "exclusiveMinimum": 0, "maximum": 100000, "default": 50 },
+          "medium_pct_s": { "type": "number", "exclusiveMinimum": 0, "maximum": 86400, "default": 20 },
           "min_saving_s": { "$ref": "#/$defs/minSaving" } } },
         "CST001": { "type": "object", "additionalProperties": false, "properties": {
           "budget_usd": { "type": "number", "minimum": 0, "maximum": 1000000000, "default": 0 },
@@ -368,17 +374,7 @@
         "panels": {
           "type": "array",
           "maxItems": 50,
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["id", "type"],
-            "properties": {
-              "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$" },
-              "type": { "enum": ["runs", "trend", "repos", "prs", "findings", "stat"] },
-              "repo": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" },
-              "span": { "type": "integer", "minimum": 1, "maximum": 12, "default": 12 }
-            }
-          }
+          "items": { "$ref": "#/$defs/panel" }
         }
       }
     },
@@ -395,6 +391,58 @@
     }
   },
   "$defs": {
+    "panel": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A panel, or with stack rows of panels in the place of one.",
+      "oneOf": [
+        { "required": ["id", "type"], "not": { "required": ["stack"] } },
+        {
+          "required": ["stack"],
+          "not": { "anyOf": [{ "required": ["id"] }, { "required": ["type"] }, { "required": ["repo"] }] }
+        }
+      ],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$" },
+        "type": {
+          "description": "A panel of the gallery, or extension:panel for one that an extension adds.",
+          "anyOf": [
+            {
+              "enum": [
+                "runs", "trend", "repos", "prs", "findings", "stat", "failure-rate", "run-count", "branch-health",
+                "time-to-green", "failed-today", "success-week", "trends-runs", "trends-success", "runs-trend",
+                "failure-trend", "trends-results", "trends-success-rate", "attention", "by-workflow",
+                "recent-runs", "failures-count", "failures-red", "failures-flaky", "failures-over-time",
+                "failures-most", "failures-causes", "duration", "trends-p50", "trends-p95", "duration-trend",
+                "trends-duration", "duration-spread", "slow-repos", "slowest", "trends-changes", "trends-compared",
+                "wait", "in-flight", "wait-trend", "busy-hours", "queue-hours", "queue-load", "queue-labels",
+                "queue-repos", "cost", "cost-month", "cost-total", "cost-per-pull", "cost-lost", "cost-days",
+                "cost-forecast", "cost-budgets", "cost-repositories", "cost-workflows", "cost-runners",
+                "cost-why-lost", "cost-jobs", "delivery-frequency", "delivery-lead", "delivery-failure",
+                "delivery-restore", "delivery-deploys", "delivery-lead-time", "delivery-repositories",
+                "delivery-list", "results-runs", "results-tests", "results-time", "results-rates", "results-size",
+                "interface-trend", "flaky", "flaky-quarantined", "profile-slowest", "profile-variable",
+                "profile-regressions", "profile-failing", "profile-packages", "results-failing", "results-flaky",
+                "results-slowest", "results-suites", "results-errors", "interface-newest", "interface-views",
+                "interface-rules", "insights-time", "insights-money", "insights-count", "insights-repos",
+                "insights-by-detector", "insights-by-repository", "tuning-time", "insights", "tuning-next",
+                "tuning-waste", "tuning-runners", "tuning-usage", "pr-count", "repo-health", "open-prs"
+              ]
+            },
+            { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,40}:[a-z0-9][a-z0-9_-]{0,63}$" }
+          ]
+        },
+        "repo": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" },
+        "span": { "type": "integer", "minimum": 1, "maximum": 12, "default": 12, "description": "Twelfths of its row." },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "What its row takes of the dashboard, or of the stack it stands in, in percent."
+        },
+        "stack": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/panel" } }
+      }
+    },
     "minSaving": { "type": "number", "minimum": 0 },
     "secretFile": { "type": "string", "minLength": 1, "maxLength": 1024, "description": "Path of a file that holds only the value, relative to this file. It is read again at each use." },
     "comparison": {

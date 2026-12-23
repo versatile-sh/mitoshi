@@ -1,6 +1,6 @@
 import { useRunQuery } from '../../api/api'
 import type { TestsFocus } from '../../app/route'
-import { plural } from '../../lib/format'
+import { count, plural } from '../../lib/format'
 import { Stat, StatGrid } from '../../ui'
 import { Beside, useBeside } from '../e2e/Beside'
 import { CopyItem, ListBar, SaveItem } from '../e2e/ListBar'
@@ -75,7 +75,14 @@ const Figures = ({ data, link }: { data: Known; link: SurfaceProps['link'] }) =>
           value={shareText(shareOf(data.total))}
           sub={`${countText(data.total)}${going ? ' so far' : ''}`}
           {...(move
-            ? { delta: { text: move.text, dir: move.way, tone: move.way === 'up' ? 'ok' : 'warn' } }
+            ? {
+                delta: {
+                  text: move.by,
+                  unit: 'points',
+                  dir: move.way,
+                  tone: move.way === 'up' ? 'ok' : 'warn',
+                },
+              }
             : {})}
         />
         <Stat
@@ -85,7 +92,7 @@ const Figures = ({ data, link }: { data: Known; link: SurfaceProps['link'] }) =>
           {...(change === null
             ? { off: `Not available. ${noBaseText(data.no_base)}` }
             : {
-                value: String(change.untested),
+                value: count(change.untested),
                 tone: change.untested > 0 ? ('warn' as const) : ('neutral' as const),
                 sub: `of ${plural(change.fresh, 'new control')} ${against}`,
                 ...(change.untested > 0
@@ -105,7 +112,7 @@ const Figures = ({ data, link }: { data: Known; link: SurfaceProps['link'] }) =>
           {...(change === null
             ? { off: 'Not available without a base run.' }
             : {
-                value: String(change.lost),
+                value: count(change.lost),
                 tone: change.lost > 0 ? ('warn' as const) : ('neutral' as const),
                 sub: change.lost > 0 ? 'used in the base run, not here' : 'every used control kept a test',
                 ...(change.lost > 0
@@ -122,10 +129,10 @@ const Figures = ({ data, link }: { data: Known; link: SurfaceProps['link'] }) =>
           id="interface-views"
           title="Views opened"
           info="Views of the application that at least one test opened. A view that no test opened is known by the links that lead there."
-          value={String(views.length)}
+          value={count(views.length)}
           sub={
             unopened.length > 0
-              ? `${unopened.length} more linked, never opened`
+              ? `${count(unopened.length)} more linked, never opened`
               : 'every view with a link to it was opened'
           }
         />
@@ -179,7 +186,7 @@ const Lists = ({ data, run, report, focus, onFocus, link }: SurfaceProps & { dat
   }
   const rest =
     data.controls.length < total.controls
-      ? `The first ${data.controls.length} of ${plural(total.controls, 'control')} are in this page. The CSV file has all of them.`
+      ? `The first ${count(data.controls.length)} of ${plural(total.controls, 'control')} are in this page. The CSV file has all of them.`
       : null
   const body = {
     views: () =>
@@ -225,8 +232,8 @@ const Lists = ({ data, run, report, focus, onFocus, link }: SurfaceProps & { dat
         onFilter={(key, value) => onFocus({ ...focus, [key]: value })}
         left={
           list === 'views'
-            ? `${views.length} of ${plural(data.views.length, 'view')}`
-            : `${controls.length} of ${plural(data.controls.length, 'control')}`
+            ? `${count(views.length)} of ${plural(data.views.length, 'view')}`
+            : `${count(controls.length)} of ${plural(data.controls.length, 'control')}`
         }
         narrowed={isNarrowed(focus)}
         onClear={() => onFocus(cleared(focus))}

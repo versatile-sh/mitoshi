@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Provider } from 'react-redux'
-import { describe, expect, it, vi } from 'vite-plus/test'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 import { ConfigProvider } from '../../app/config'
 import { ShownPlaceProvider } from '../../app/route'
 import { createStore } from '../../app/store'
@@ -9,12 +9,8 @@ import type { Threshold } from '../settings/model'
 import { AddRule, RulesTab } from './RulesTab'
 import type { AlertDetector, AlertingEdit, AlertingView, AlertRule } from './types'
 
-vi.mock('../../app/urlState', async (original) => ({
-  ...(await original<typeof import('../../app/urlState')>()),
-  useSearch: () => '',
-}))
-
-vi.stubGlobal('location', { pathname: '/', search: '' })
+beforeAll(() => vi.stubGlobal('location', { pathname: '/', search: '' }))
+afterAll(() => vi.unstubAllGlobals())
 
 const ratio: Threshold = {
   key: 'ratio',
@@ -36,7 +32,7 @@ const ratio: Threshold = {
 const detector = (over: Partial<AlertDetector>): AlertDetector => ({
   id: 'PAR001',
   category: 'sharding',
-  title: 'Shard imbalance',
+  title: 'Uneven split',
   summary: 'Flags parallel shards where one job runs far longer.',
   describes: false,
   fixed: '',

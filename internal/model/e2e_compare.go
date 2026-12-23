@@ -25,7 +25,7 @@ const (
 )
 
 // E2EComparedTest is one test of a comparison: Outcome is empty when only the base has it, BaseOutcome when the base has no result of it.
-// Added means that the base lacks it for certain, and Error is the first line of its error, untrusted, empty when the caller may not read errors.
+// Added means that the base lacks it for certain, and Error is the text of its failure group, untrusted, empty when the caller may not read errors.
 type E2EComparedTest struct {
 	ID             string     `json:"id"`
 	Spec           string     `json:"spec"`

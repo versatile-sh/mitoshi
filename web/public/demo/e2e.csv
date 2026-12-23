@@ -1,10 +1,10 @@
 repo,run_id,run_attempt,run_number,workflow,branch,sha,ref_class,at,framework,version,source,limited,partial,duration_ms,projects,shards,missing_shards,specs,tests,carried,passed,failed,flaky,skipped,not_run,actor,os,tags
-versatile-sh/vtc,50322554217,1,1117,e2e,main,b6589fc6ab0dc82cf12099d1c2d40ab994e8410c,default,2026-12-18T15:08:00Z,playwright,1.66.1,playwright-blob,false,true,33870,"chromium, firefox",3,3,5,26,0,21,2,1,1,1,maria,linux,"'@checkout, @smoke"
-acme/api-gateway,50322550099,1,316,build,main,b365ac13e72ca26628f10a06398a88c4570416e7,default,2026-12-18T13:40:00Z,java,,junit,true,false,7000,,,,3,7,0,5,2,,0,,dev,linux,
-versatile-sh/vtc,50322550471,1,1113,ci,feat/vtc-shards,1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5,pr,2026-12-18T13:40:00Z,go,,go-test-json,false,false,10801,,,,5,14,0,9,3,1,1,,maria,linux,
-versatile-sh/vtc,50322550471,1,1113,ci,feat/vtc-shards,1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5,pr,2026-12-18T13:40:00Z,playwright,1.66.1,playwright-blob,false,true,33870,"chromium, firefox",3,3,5,26,0,21,2,1,1,1,maria,linux,"payments, smoke, visual"
-versatile-sh/vtc,50322550471,1,1113,ci,feat/vtc-shards,1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5,pr,2026-12-18T13:40:00Z,pytest,,junit,true,false,,,,,3,8,0,6,1,,1,,maria,linux,
-versatile-sh/vtc,50322550471,1,1113,ci,feat/vtc-shards,1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5,pr,2026-12-18T13:40:00Z,vitest,,jest-json,true,false,828,,,,4,9,0,7,1,,1,,maria,linux,
+versatile-sh/vtc,50322554217,1,1117,ci,fix/674-playwright-jest-batch,86271be4e0bd239209735b83766360d287082791,pr,2026-12-18T15:06:04Z,playwright,1.66.1,playwright-blob,false,true,33870,"chromium, firefox",3,3,5,26,0,21,2,1,1,1,dev,linux,"'@checkout, @smoke"
+acme/api-gateway,50322550099,1,316,build,main,b365ac13e72ca26628f10a06398a88c4570416e7,default,2026-12-18T13:55:16Z,java,,junit,true,false,7000,,,,3,7,0,5,2,,0,,dev,linux,
+versatile-sh/vtc,50322550471,1,1116,ci,feat/vtc-shards,1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5,pr,2026-12-18T13:55:16Z,go,,go-test-json,false,false,10801,,,,5,14,0,9,3,1,1,,maria,linux,
+versatile-sh/vtc,50322550471,1,1116,ci,feat/vtc-shards,1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5,pr,2026-12-18T13:55:16Z,playwright,1.66.1,playwright-blob,false,true,33870,"chromium, firefox",3,3,5,26,0,21,2,1,1,1,maria,linux,"payments, smoke, visual"
+versatile-sh/vtc,50322550471,1,1116,ci,feat/vtc-shards,1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5,pr,2026-12-18T13:55:16Z,pytest,,junit,true,false,,,,,3,8,0,6,1,,1,,maria,linux,
+versatile-sh/vtc,50322550471,1,1116,ci,feat/vtc-shards,1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5,pr,2026-12-18T13:55:16Z,vitest,,jest-json,true,false,828,,,,4,9,0,7,1,,1,,maria,linux,
 versatile-sh/vtc,50322554219,1,1116,e2e,main,da4b9237bacccdf19c0760cab7aec4a8359010b0,default,2026-12-18T10:08:00Z,playwright,,junit,true,false,,"chromium, firefox",,,5,26,0,22,2,,2,,dev,linux,"'@checkout, @smoke"
 versatile-sh/shinsoku,50322554218,1,412,browser tests,feat/profile,84a516841ba77a5b4648de2cd0dfcb30ea46dbb4,pr,2026-12-17T20:08:00Z,cypress,16.6.0,cypress-results,false,false,36950,chrome,,,3,7,0,2,3,1,1,0,maria,linux,
 versatile-sh/vtc,50322551217,1,1115,e2e,fix/checkout,77de68daecd823babbb58edb1c8e14d7106e83bb,pr,2026-12-17T18:08:00Z,playwright,1.66.1,playwright-blob,false,false,46455,"chromium, firefox",3,,5,26,0,23,2,0,1,0,sam,linux,"'@checkout, @smoke"

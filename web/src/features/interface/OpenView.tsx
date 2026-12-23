@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { RunKey } from '../../api/api'
 import type { TestsFocus } from '../../app/route'
-import { plural } from '../../lib/format'
+import { count, plural } from '../../lib/format'
 import { scrollBehavior } from '../../lib/motion'
 import { isNotFound } from '../../lib/problem'
 import { Empty, Icon, Picker, Popover, RouteLink, Segmented, Tip } from '../../ui'
@@ -21,7 +21,7 @@ import {
 import { controlName, ControlSigns, NewView } from './InterfaceLists'
 import { useRunAccess, useViewMap } from './interfaceApi'
 import { MOST_BOXES, OTHER, sceneOf, sizeText, type Scene } from './mapMath'
-import { Fold, MarkKey, SeverityMark, StateMark, Unread, type SurfaceProps } from './parts'
+import { Fold, MarkKey, SeverityMark, StateMark, Unread, ViewAddress, type SurfaceProps } from './parts'
 import { ACCESSIBILITY } from './sources'
 import type { AccessProblem, MapControl, SurfaceTest, ViewMap as Answer, ViewRow } from './types'
 import { MapKey, ViewMap } from './ViewMap'
@@ -107,7 +107,7 @@ const factsOf = (c: MapControl): [string, string][] => [
   ['Leads to', c.to],
   ['Test id', c.test_id],
   ['Selector', c.selector],
-  ['Times on the view', c.count > 1 ? `up to ${c.count}` : ''],
+  ['Times on the view', c.count > 1 ? `up to ${count(c.count)}` : ''],
   ['State', c.off ? 'never enabled in front of a test' : ''],
 ]
 
@@ -340,7 +340,7 @@ const Body = ({ run, map, picked, onPick, link, toTest }: BodyProps) => {
           )}
           {scene && scene.left > 0 ? (
             <p className="e2e-more muted">
-              The map draws the first {MOST_BOXES} controls. The list has every one.
+              The map draws the first {count(MOST_BOXES)} controls. The list has every one.
             </p>
           ) : null}
         </div>
@@ -359,7 +359,9 @@ const Body = ({ run, map, picked, onPick, link, toTest }: BodyProps) => {
             />
           ) : null}
           <span className="ui-view-count muted">
-            {pick === 'all' ? plural(rows.length, 'control') : `${strong.length} of ${rows.length}`}
+            {pick === 'all'
+              ? plural(rows.length, 'control')
+              : `${count(strong.length)} of ${count(rows.length)}`}
           </span>
         </div>
         <div className="ui-view-scroll">
@@ -394,8 +396,8 @@ const factsOfView = (row: ViewRow | undefined, shared: number): string =>
     ? [
         `${row.used} of ${plural(row.controls, 'control')} in use, ${shareText(shareOf(row))}`,
         row.fresh ? `${row.fresh} new, ${row.untested ?? 0} without a test` : '',
+        shared > 0 ? `${plural(shared, 'more control')} that other views have too` : '',
         row.problems === null ? 'no accessibility check' : plural(row.problems, 'accessibility problem'),
-        shared > 0 ? `${shared} more that other views have too` : '',
       ]
         .filter(Boolean)
         .join(' · ')
@@ -407,10 +409,11 @@ type OpenViewProps = Pick<SurfaceProps, 'run' | 'report' | 'link'> & {
   picked: Picked
   onPick: (next: Picked) => void
   onClose?: (() => void) | undefined
+  from?: ReactNode
 }
 
-/** One view of the application, beside the list it is in: the map of its controls and the list of them, where a control opens the tests that used it. */
-export const OpenView = ({ view, row, picked, onPick, onClose, run, report, link }: OpenViewProps) => {
+/** One view of the application, beside the list it is in: the map of its controls and the list of them, where a control opens the tests that used it. A list over many runs says `from` which one it is. */
+export const OpenView = ({ view, row, picked, onPick, onClose, run, report, link, from }: OpenViewProps) => {
   const asked = useViewMap({ ...run, view })
   const map = asked.currentData
   const missing = asked.isError && !asked.reading && isNotFound(asked.error)
@@ -427,7 +430,9 @@ export const OpenView = ({ view, row, picked, onPick, onClose, run, report, link
         marks={known?.state === 'new' ? <NewView view={known} /> : undefined}
         place={
           <span className="ui-place">
-            <span className="mono">{view}</span>
+            <span className="mono">
+              <ViewAddress view={view} />
+            </span>
             <span>{factsOfView(known, map?.controls.filter((c) => c.shared).length ?? 0) || '\u00a0'}</span>
           </span>
         }
@@ -449,7 +454,9 @@ export const OpenView = ({ view, row, picked, onPick, onClose, run, report, link
         }
         closeLabel="Close the view"
         onClose={onClose}
-      />
+      >
+        {from}
+      </OpenHead>
       {missing ? (
         <Empty title="No test of this run opened this view">
           Choose one of the list. A view gets its place there when a test opens it.

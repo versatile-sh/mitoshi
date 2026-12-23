@@ -359,6 +359,9 @@ func (t e2eTx) E2EFacts(ctx context.Context, repo string, w model.E2EWindow) ([]
 		if len(runs) == 0 || runs[len(runs)-1].rec.Ref != rec.Ref {
 			runs = append(runs, e2eRunTests{rec: rec})
 		}
+		if len(w.Tests) > 0 {
+			n = min(n, len(w.Tests))
+		}
 		runs[len(runs)-1].tests += n
 		return nil
 	}, &n)

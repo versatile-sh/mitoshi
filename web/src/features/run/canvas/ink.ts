@@ -1,8 +1,8 @@
-import { stepLabel } from '../../../model/read'
 import type { JobView } from '../../../model/types'
 import type { JobRow } from '../chart'
 import { foldedLines, type Entry, type Stop } from '../timeline'
 import type { Piece, Strip, Tone } from './strip'
+import { areaOf, linePast, wordAt, wordsOfRow, type Word } from './words'
 
 /** What is drawn on a timeline, each with a colour of its own, from the back to the front. */
 export const INKS = [
@@ -23,7 +23,7 @@ export const INKS = [
 
 export type InkTone = (typeof INKS)[number]
 
-/** Everything a timeline has to draw, whatever the reader zoomed to: its rows, the strips of their jobs, the longest path. */
+/** Everything a timeline has to draw, whatever the reader zoomed to: its rows, the strips of their jobs, the longest path, and `why` some jobs did not do their work. */
 export type Scene = {
   entries: readonly Entry[]
   atFirst: readonly number[]
@@ -32,7 +32,10 @@ export type Scene = {
   span: number
   now: number | null
   waits: boolean
+  why: ReadonlyMap<number, string>
   picked: number | null
+  /** How often a font arrived: words are measured again after each. */
+  fonts: number
 }
 
 /** The scale of a drawing: pixels to a second, the second at the left edge, its width, the height of a plain row, what is free above the bars for a name, and one point of the screen. */
@@ -45,9 +48,6 @@ export type Plot = {
   dot: number
 }
 
-/** The name of a step on its piece. */
-export type Word = { x: number; y: number; width: number; tone: Tone; text: string }
-
 /** A box of the drawing, in its pixels. */
 export type Area = { x: number; y: number; width: number; height: number }
 
@@ -59,17 +59,14 @@ export type Hit = Area &
     | { on: 'group' }
   )
 
-type Mark = Exclude<Hit, { on: 'group' }> | (Area & { on: 'line'; tone: InkTone })
+/** One thing drawn in a row: what a pointer can be on, or a line. */
+export type Mark = Exclude<Hit, { on: 'group' }> | (Area & { on: 'line'; tone: InkTone })
 
 const LEAST_WAIT_PX = 3
 
 const REACH_PX = 4
 
-const WORD_ROOM = 44
-
-const WORD_PAD = 6
-
-const WORD_BAR = 16
+const WORD_BAR = 15
 
 const LEAST_LINE = 3
 
@@ -77,12 +74,26 @@ const least: Partial<Record<Tone, number>> = { miss: 5, fail: 5 }
 
 const isLoud = (tone: Tone): boolean => tone === 'miss' || tone === 'fail'
 
-/** How high the bar of a job is in a row: all but a gap in a low one, about a third in a usual one, and enough for a name in a tall one. */
-export const barHeight = (row: number): number =>
-  Math.max(2, Math.min(Math.floor(row) - 1, row <= 40 ? 4 + row / 5 : 12 + (row - 40) / 2))
+/** Where the line of the longest path is in a row of a height: at its foot. */
+export const pathIn = (height: number): number => height - 1.5 - Math.min(2.5, height * 0.1)
 
-const loudHeight = (row: number): number =>
-  Math.max(2, Math.min(Math.floor(row) - 1, barHeight(row) + 6 * Math.min(1, row / 40)))
+type Bars = { middle: number; bar: number; loud: number }
+
+const barsUnder = (row: number, above: number): Bars => {
+  const room = Math.max(2, pathIn(row) - (row < 40 ? 1 : 2) - above)
+  const bar = Math.max(2, Math.min(room - 1, 6 + row / 3))
+  return { middle: above + room / 2, bar, loud: Math.max(bar, Math.min(room, bar + 5)) }
+}
+
+/** Where the bars of a job are in a row and how high: about half of a usual one, so that the name of a step has room on them, under the name of the job where that takes `above`, and clear of the line of the longest path. */
+export const barsIn = (row: number, above = 0): Bars => {
+  if (above > 0) return barsUnder(row, above)
+  const middle = (row - 1) / 2
+  const all = Math.floor(row) - 1
+  const bar = Math.max(2, Math.min(all, row <= 30 ? Math.max(4 + row / 5, (row * 8) / 15) : 6 + row / 3))
+  const most = row < 16 ? all : (pathIn(row) - 1 - middle) * 2
+  return { middle, bar, loud: Math.max(bar, Math.min(most, bar + 5 * Math.min(1, row / 40))) }
+}
 
 const trim = (n: number): number => Math.round(n * 100) / 100
 
@@ -100,7 +111,8 @@ export const boxPath = (x: number, y: number, width: number, height: number): st
 export const waitShows = (row: JobRow, px: number): boolean =>
   (row.kind === 'ran' || row.kind === 'waiting') && (row.queueTo - row.queueFrom) * px >= LEAST_WAIT_PX
 
-type PiecesOf = (job: number) => readonly Piece[]
+/** The pieces of a job at the scale of a drawing. */
+export type PiecesOf = (job: number) => readonly Piece[]
 
 type Tops = readonly number[]
 
@@ -164,12 +176,12 @@ const marksIn = (scene: Scene, tops: Tops, i: number, plot: Plot, piecesOf: Piec
     if (left) marks.push({ on: 'line', tone: 'left', ...left })
   }
   if (entry.type === 'job') {
-    const free = row - above
-    job(entry.row, middle, { bar: barHeight(free), loud: loudHeight(free), wait: row < 12 ? 1 : 2 })
+    const { middle: at, ...size } = barsIn(row, above)
+    job(entry.row, (tops[i] ?? 0) * row + at, { ...size, wait: row < 12 ? 1 : 2 })
   } else if (entry.type === 'step') {
     const piece = scene.strips.get(entry.job.id)?.pieces.find((p) => p.key === entry.bar.number)
     const tone = piece?.tone ?? 'work'
-    const box = boxIn(plot, entry.bar, middle, barHeight(band.height), least[tone])
+    const box = boxIn(plot, entry.bar, middle, barsIn(band.height).bar, least[tone])
     if (box)
       marks.push(piece ? { on: 'piece', tone, job: entry.job, piece, ...box } : { on: 'line', tone, ...box })
   } else if (!entry.open) {
@@ -184,7 +196,7 @@ const marksIn = (scene: Scene, tops: Tops, i: number, plot: Plot, piecesOf: Piec
   return marks
 }
 
-/** Some rows of a timeline as one path for each colour, so that hundreds of jobs cost as much to put on the screen as one, and the names that fit on their pieces. */
+/** Some rows of a timeline as one path for each colour, so that hundreds of jobs cost as much to put on the screen as one, and the words that have the room. */
 export const inkOf = (
   scene: Scene,
   tops: Tops,
@@ -199,23 +211,30 @@ export const inkOf = (
   const put = (tone: InkTone, x: number, y: number, w: number, h: number): void => {
     paths.set(tone, `${paths.get(tone) ?? ''}${boxPath(x, y, w, h)}`)
   }
-  const named = barHeight(row - above) >= WORD_BAR
-  for (let i = rows.first; i < rows.last; i++)
-    for (const m of marksIn(scene, tops, i, plot, piecesOf)) {
-      put(m.tone, m.x, m.y, m.width, m.height)
-      if (!named || m.on !== 'piece' || scene.entries[i]?.type !== 'job') continue
-      const [step] = m.piece.steps
-      const left = Math.max(0, m.x)
-      const room = Math.min(width, m.x + m.width) - left - WORD_PAD * 2
-      if (!step || m.piece.steps.length > 1 || room < WORD_ROOM) continue
-      const { text } = stepLabel(step.name)
-      words.push({ x: left + WORD_PAD, y: snap(m.y + m.height / 2), width: room, tone: m.tone, text })
+  const { middle, bar } = barsIn(row, above)
+  const named = bar >= WORD_BAR
+  for (let i = rows.first; i < rows.last; i++) {
+    const marks = marksIn(scene, tops, i, plot, piecesOf)
+    const entry = scene.entries[i]
+    const place = { width, y: snap((tops[i] ?? 0) * row + middle), snap }
+    const said =
+      named && entry?.type === 'job'
+        ? wordsOfRow(entry.row, marks, scene.why.get(entry.job.id), place)
+        : { words: [], gap: null }
+    words.push(...said.words)
+    for (const m of marks) {
+      const end = m.x + m.width
+      if (m.on === 'wait' && said.gap) {
+        put('wait', m.x, m.y, said.gap.from - m.x, m.height)
+        put('wait', said.gap.to, m.y, end - said.gap.to, m.height)
+      } else put(m.tone, m.x, m.y, m.width, m.height)
     }
+  }
 
   const xOf = (at: number): number => (at - from) * px
   const under = (i: number): number => {
-    const height = ((tops[i + 1] ?? 0) - (tops[i] ?? 0)) * row
-    return snap((tops[i + 1] ?? 0) * row - 1.5 - Math.min(4, height * 0.15))
+    const top = tops[i] ?? 0
+    return snap(top * row + pathIn(((tops[i + 1] ?? 0) - top) * row))
   }
   scene.path.forEach((stop, i) => {
     const y = under(stop.row)
@@ -225,14 +244,16 @@ export const inkOf = (
     const before = scene.path[i - 1]
     if (!before || before.row === stop.row || above > 0) return
     const other = under(before.row)
-    put('crit', snap(xOf(before.to)), Math.min(y, other), 1, Math.abs(y - other) + 1)
+    const x = snap(xOf(before.to))
+    for (const part of linePast(x, { from: Math.min(y, other), to: Math.max(y, other) + 1 }, words))
+      put('crit', x, part.from, 1, part.to - part.from)
   })
   return { paths, words }
 }
 
 const isThing = (m: Mark): m is Exclude<Mark, { on: 'line' }> => m.on !== 'line'
 
-/** What is under a point of row `i`: the nearest piece, a failure or a miss before the others. In a folded matrix it is one of the job whose line is there, while the lines are far enough apart to tell. */
+/** What is under a point of row `i`: the nearest piece, a failure or a miss before the others, or what the words there tell of. In a folded matrix it is one of the job whose line is there, while the lines are far enough apart to tell. */
 export const hitIn = (
   scene: Scene,
   tops: Tops,
@@ -240,6 +261,7 @@ export const hitIn = (
   at: { x: number; y: number },
   plot: Plot,
   piecesOf: PiecesOf,
+  words: readonly Word[] = [],
 ): Hit | null => {
   const entry = scene.entries[i]
   const band = bandOf(tops, i, plot)
@@ -251,7 +273,11 @@ export const hitIn = (
     const best = hits.reduce<Hit | null>((a, b) => (a && weigh(a) <= weigh(b) ? a : b), null)
     return best && far(best) <= REACH_PX ? best : null
   }
-  if (entry.type !== 'group') return nearest(things)
+  if (entry.type !== 'group') {
+    const word = wordAt(words, at)
+    const told = word && things.find((h) => h.tone === (word.tone === 'broken' ? 'fail' : word.tone))
+    return nearest(things) ?? (told ? { ...told, ...areaOf(word) } : null)
+  }
   if (entry.open || !entry.span) return null
   const lines = linesIn(band, entry.rows.length)
   const leg = lines.pitch < LEAST_LINE ? undefined : entry.rows[lines.at(at.y)]?.job

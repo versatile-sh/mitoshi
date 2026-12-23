@@ -1,4 +1,5 @@
 import { createElement, lazy, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react'
+import { bring } from '../lib/bring'
 import { isE2EErrorsResult } from './e2eErrorsGuard'
 import {
   isAnalysisResult,
@@ -29,7 +30,7 @@ const kind = <T>(
   guard: (v: unknown) => v is T,
   load: () => Promise<{ default: ComponentType<ViewProps<T>> }>,
 ): ResultKind => {
-  const View: LazyExoticComponent<ComponentType<ViewProps<T>>> = lazy(load)
+  const View: LazyExoticComponent<ComponentType<ViewProps<T>>> = lazy(() => bring(load))
   return {
     accepts: guard,
     render: (data) => (guard(data) ? createElement(View, { data }) : null),

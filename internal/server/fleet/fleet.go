@@ -214,12 +214,57 @@ func (f *Fleet) List(ctx context.Context, repo string) []model.RunSummary {
 	return h.Runs(repo)
 }
 
+// Lend forwards the runs that the poller of repo holds for the answer under ctx, without a copy where that hub lends them.
+func (f *Fleet) Lend(ctx context.Context, repo string) (rows []model.RunSummary, full bool) {
+	if l, ok := f.hubFor(repo).(core.Lender); ok {
+		return l.Lend(ctx, repo)
+	}
+	return f.List(ctx, repo), false
+}
+
+// Covers forwards whether the list of repo holds every run created since that time, false when the poller that follows it does not say.
+func (f *Fleet) Covers(repo string, since time.Time) bool {
+	h, ok := f.hubFor(repo).(core.Coverer)
+	return ok && h.Covers(repo, since)
+}
+
 // RefreshRun asks the poller that follows repo to read one run again for a person, and reports ErrUnsupported when that hub cannot.
 func (f *Fleet) RefreshRun(ctx context.Context, repo string, id int64, attempt int) (model.RunView, error) {
 	if h, ok := f.hubFor(repo).(core.RunRefresher); ok {
 		return h.RefreshRun(ctx, repo, id, attempt)
 	}
 	return model.RunView{}, errors.ErrUnsupported
+}
+
+// NextLook forwards in how long a page that shows one run should ask for it again, zero when the poller that follows repo does not say.
+func (f *Fleet) NextLook(repo string, id int64, attempt int) time.Duration {
+	if h, ok := f.hubFor(repo).(core.Pacer); ok {
+		return h.NextLook(repo, id, attempt)
+	}
+	return 0
+}
+
+// LookAtPull forwards the look of a page at one pull request to the poller that follows repo, and asks at once when that hub has no pace.
+func (f *Fleet) LookAtPull(ctx context.Context, repo string, number int, ask func(ctx context.Context) (model.PRLook, error)) (time.Duration, error) {
+	if h, ok := f.hubFor(repo).(core.PullWatcher); ok {
+		return h.LookAtPull(ctx, repo, number, ask)
+	}
+	_, err := ask(ctx)
+	return 0, err
+}
+
+// GoesOn reports whether a listed run of repo goes on.
+func (f *Fleet) GoesOn(repo string) bool {
+	h, ok := f.hubFor(repo).(core.ListWatcher)
+	return ok && h.GoesOn(repo)
+}
+
+// LookAtList forwards the look of a page at the runs of repo, one of shown lists, to the poller that follows it.
+func (f *Fleet) LookAtList(repo string, shown int) time.Duration {
+	if h, ok := f.hubFor(repo).(core.ListWatcher); ok {
+		return h.LookAtList(repo, shown)
+	}
+	return 0
 }
 
 // Sync forwards the freshness of the stored runs of repo from the poller that follows it.
@@ -310,6 +355,27 @@ func (f *Fleet) ApplyHook(h github.Hook) {
 	if a, ok := f.hubFor(h.Repo).(intake.HookApplier); ok {
 		a.ApplyHook(h)
 	}
+}
+
+type hinter interface{ Hint(repo string) }
+
+// Hint forwards that runs of repo may have started, as an event about a pull request tells.
+func (f *Fleet) Hint(repo string) {
+	if h, ok := f.hubFor(repo).(hinter); ok {
+		h.Hint(repo)
+	}
+}
+
+type commitKnower interface {
+	CommitRuns(ctx context.Context, repo, sha string) []model.Run
+}
+
+// CommitRuns returns what the poller that follows repo knows of the runs of one commit, without asking GitHub.
+func (f *Fleet) CommitRuns(ctx context.Context, repo, sha string) []model.Run {
+	if h, ok := f.hubFor(repo).(commitKnower); ok {
+		return h.CommitRuns(ctx, repo, sha)
+	}
+	return nil
 }
 
 type pushNoter interface {

@@ -83,16 +83,27 @@ func convertCheck(w wireCheck, now time.Time) model.Check {
 		c.RunID, _ = strconv.ParseInt(m[1], 10, 64)
 		c.JobID, _ = strconv.ParseInt(m[2], 10, 64)
 	}
-	if w.StartedAt != nil {
-		end := now
-		if w.CompletedAt != nil {
-			end = *w.CompletedAt
-		}
-		if end.After(*w.StartedAt) {
-			c.DurationS = end.Sub(*w.StartedAt).Seconds()
-		}
-	}
+	c.DurationS = tookS(c.Status, w.StartedAt, w.CompletedAt, now)
 	return c
+}
+
+func tookS(status model.Status, from, to *time.Time, now time.Time) float64 {
+	if from == nil || status.Stage() == 0 {
+		return 0
+	}
+	end := now
+	if to != nil {
+		end = *to
+	}
+	return max(end.Sub(*from).Seconds(), 0)
+}
+
+func checksPath(repo, sha string) (string, error) {
+	if !shaPattern.MatchString(sha) {
+		return "", errors.New("github: invalid commit sha")
+	}
+	root, err := repoPath(repo)
+	return root + "/commits/" + url.PathEscape(sha) + "/check-runs?per_page=100", err
 }
 
 func (p *prSource) required(ctx context.Context, repo, branch string) []string {
@@ -108,7 +119,9 @@ func (p *prSource) required(ctx context.Context, repo, branch string) []string {
 		return p.readRequired(ctx, root, branch)
 	}})
 	if err != nil {
-		p.rememberFailure(key)
+		if ctx.Err() == nil {
+			p.rememberFailure(key)
+		}
 		return nil
 	}
 	return names
@@ -152,17 +165,14 @@ func (p *prSource) rememberFailure(key string) {
 	p.noAnswer[key] = now.Add(requiredFail)
 }
 
-func (p *prSource) Checks(ctx context.Context, repo, sha, base string) ([]model.Check, error) {
-	if !shaPattern.MatchString(sha) {
-		return nil, errors.New("github: invalid commit sha")
-	}
-	root, err := repoPath(repo)
+func (p *prSource) checkRuns(ctx context.Context, repo, sha string) ([]model.Check, error) {
+	path, err := checksPath(repo, sha)
 	if err != nil {
 		return nil, err
 	}
 	out := []model.Check{}
 	now := p.now()
-	err = p.c.GetPages(ctx, root+"/commits/"+url.PathEscape(sha)+"/check-runs?per_page=100", func(body []byte) error {
+	err = p.c.GetPages(ctx, path, func(body []byte) error {
 		var page struct {
 			CheckRuns []wireCheck `json:"check_runs"`
 		}
@@ -172,9 +182,15 @@ func (p *prSource) Checks(ctx context.Context, repo, sha, base string) ([]model.
 		out = append(out, convertChecks(page.CheckRuns, now)...)
 		return nil
 	})
+	return out, err
+}
+
+func (p *prSource) Checks(ctx context.Context, repo, sha, base string) ([]model.Check, error) {
+	out, err := p.checkRuns(ctx, repo, sha)
 	if err != nil {
 		return nil, err
 	}
+	out = checksWith(out, p.c.known(ctx, repo, sha), p.now())
 	model.MarkRequired(out, p.required(ctx, repo, base))
 	return out, nil
 }

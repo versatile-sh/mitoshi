@@ -1,0 +1,7 @@
+{
+ "branch": "docs/queue-chart",
+ "commits": [
+  {"sha":"7dc0f1ca3045c079ed8af18b2c20bd4ad6eac518","subject":"How to read a queue chart","head":true,"runs":[{"provider":"github","repo":"versatile-sh/docs-site","id":50319433359,"attempt":1,"number":287,"workflow":"pages","branch":"docs/queue-chart","sha":"7dc0f1ca3045c079ed8af18b2c20bd4ad6eac518","event":"pull_request","ref_class":"pr","title":"How to read a queue chart","actor":"ana","url":"https://github.com/versatile-sh/docs-site/actions/runs/50319433359","status":"completed","conclusion":"success","created_at":"2026-12-16T12:06:24Z","duration_s":177,"queue_s":7,"max_queue_s":5,"jobs_done":2,"jobs_total":2,"findings":2,"top_severity":"info","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":0.024}]}
+ ],
+ "more": false
+}

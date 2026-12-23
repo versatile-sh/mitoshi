@@ -23,7 +23,7 @@ func TestRenderRunDiagnosisPane(t *testing.T) {
 	s.pane = paneDiagnosis
 	out := renderRun(s, 140, 80)
 	checkBox(t, out, 140, 80)
-	for _, want := range []string{"diagnosis (2)", "test", "TestBatch fails", "sched/batch_test.go:42", "in 3 jobs", "hint: pin the seed"} {
+	for _, want := range []string{"why it failed (2)", "test", "TestBatch fails", "sched/batch_test.go:42", "in 3 jobs", "hint: pin the seed"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("diagnosis lacks %q", want)
 		}
@@ -36,13 +36,16 @@ func TestRenderRunDiagnosisPane(t *testing.T) {
 
 func TestRenderRunDiagnosisEmptyStates(t *testing.T) {
 	t.Parallel()
-	s := runState(t)
-	if out := renderRun(s, 100, 80); !strings.Contains(out, "diagnosis unavailable") {
-		t.Errorf("nil diagnosis: %s", out)
-	}
-	s.view.Diagnosis = &model.Diagnosis{}
-	if out := renderRun(s, 100, 80); !strings.Contains(out, "no failures diagnosed") {
-		t.Errorf("empty diagnosis: %s", out)
+	red := runState(t)
+	green := runState(t)
+	green.view.Jobs = green.view.Jobs[:3]
+	for want, s := range map[string]state{"the log of the red job could not be read": red, "no job of this run failed": green} {
+		for name, d := range map[string]*model.Diagnosis{"nil": nil, "empty": {}} {
+			s.view.Diagnosis = d
+			if out := renderRun(s, 100, 80); !strings.Contains(out, want) {
+				t.Errorf("%s diagnosis does not say %q:\n%s", name, want, out)
+			}
+		}
 	}
 }
 

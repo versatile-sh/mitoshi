@@ -4,9 +4,12 @@ import (
 	"context"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
 	"github.com/versatile-sh/mitoshi/internal/store"
@@ -157,4 +160,78 @@ func TestPostgresSealsTheHintAndFollowsTheKeyRing(t *testing.T) {
 	read(true, "sealed again under the new key")
 	ring = [][]byte{[]byte(strings.Repeat("x", 32))}
 	read(false, "without its key")
+}
+
+func TestAChangedKeyTakesOverWhatNobodyUsed(t *testing.T) {
+	dsn := os.Getenv("MITOSHI_TEST_POSTGRES_DSN")
+	if dsn == "" {
+		t.Skip("MITOSHI_TEST_POSTGRES_DSN not set")
+	}
+	st, err := store.Open(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	pool, _ := store.PostgresPool(st)
+	key := func(c string) []byte { return []byte(strings.Repeat(c, 32)) }
+	ring := [][]byte{key("o")}
+	seal, err := state.NewRingSealer(func() [][]byte { return ring })
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := state.NewPostgres(pool, seal, state.NewLocalNotifier())
+	const many = 205
+	base := uid("unused")
+	name := func(i int) string { return base + "-" + strconv.Itoa(i) }
+	for i := range many {
+		if err := s.Sessions.Put(t.Context(), providerSession(name(i), "okta", "sid", "sub", epoch)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bare := uid("without")
+	if err := s.Sessions.Put(t.Context(), state.Session{ID: bare, Login: "bare", Exp: epoch.Add(time.Hour), Seen: epoch}); err != nil {
+		t.Fatal(err)
+	}
+	broken := uid("broken")
+	if err := s.Sessions.Put(t.Context(), providerSession(broken, "okta", "sid", "sub", epoch)); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.InTx(t.Context(), "_system", func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), "UPDATE sessions SET token_enc = set_byte(token_enc, 30, get_byte(token_enc, 30) # 1) WHERE id = $1", state.HashID(broken))
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	found := func(id string) (state.Session, bool) {
+		got, ok, err := s.Sessions.Get(t.Context(), id, epoch)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got, ok
+	}
+
+	ring = [][]byte{key("n"), key("o")}
+	for range 2 {
+		if _, err := s.Sessions.Sweep(t.Context(), epoch); err != nil {
+			t.Fatal(err)
+		}
+	}
+	left := -1
+	if err := pool.InTx(t.Context(), "_system", func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), "SELECT count(*) FROM sessions WHERE id = $1", state.HashID(broken)).Scan(&left)
+	}); err != nil || left != 0 {
+		t.Errorf("a session whose token cannot be read stays in the way of the others: %d rows, %v", left, err)
+	}
+	ring = [][]byte{key("n")}
+	for i := range many {
+		if got, ok := found(name(i)); !ok || got.Token != "gho_"+name(i) || got.Hint != "id-token-"+name(i) {
+			t.Fatalf("the access %d of %d went with the old key: found=%v", i, many, ok)
+		}
+	}
+	if got, ok := found(bare); !ok || got.Token != "" {
+		t.Errorf("a session without a token: found=%v", ok)
+	}
+	if _, ok := found(broken); ok {
+		t.Error("a session whose token was changed in the database is served")
+	}
 }

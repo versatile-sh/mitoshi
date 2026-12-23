@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { instantAt, zoneOffset } from '../lib/chart/chartKit'
 import { getPrefs } from '../lib/prefs'
 import { replaceSearch, useSearch } from './urlState'
 
@@ -72,6 +73,16 @@ const edgeLabel = (iso: string): string =>
     minute: '2-digit',
     ...(getPrefs().timezone === 'local' ? {} : { timeZone: getPrefs().timezone }),
   })
+
+/** An instant as a date field shows it, by the clock of a time zone. */
+export const fieldOf = (ms: number, zone: string): string =>
+  new Date(ms + zoneOffset(ms, zone)).toISOString().slice(0, 16)
+
+/** The instant that a date field names by the clock of a time zone; not a number while the field is not filled in. */
+export const instantOf = (field: string, zone: string): number => {
+  const wall = Date.parse(`${field}Z`)
+  return Number.isNaN(wall) ? wall : instantAt(wall, zone)
+}
 
 export const timeLabel = (t: TimeRange): string =>
   t.kind === 'preset' ? rangeLabel[t.preset] : `${edgeLabel(t.from)} to ${edgeLabel(t.to)}`

@@ -1,6 +1,7 @@
 import { href, type RepoTab } from '../../app/route'
 import { repoWeb } from '../../lib/githubWeb'
 import { safeHref } from '../../lib/safeHref'
+import { sha256 } from '../../lib/sha256'
 import { workflowFile } from '../actions/derive'
 import { isLocalRepo } from '../fleet/derive'
 import { withPane, type RunRoute } from '../run/tabs'
@@ -32,6 +33,8 @@ export const githubOf = (thing: Thing, { url, provider = 'github' }: Origin = {}
       return `${web}/actions/runs/${thing.run.id}/job/${thing.job}${thing.step ? `#step:${thing.step}:1` : ''}`
     case 'pr':
       return `${web}/pull/${thing.number}`
+    case 'file':
+      return `${web}/pull/${thing.number}/files#diff-${sha256(thing.file)}`
     case 'workflow': {
       const file = workflowFile(thing.workflow)
       return file && `${web}/actions/workflows/${file}`

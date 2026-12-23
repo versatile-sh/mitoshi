@@ -6,14 +6,17 @@ import {
   axisLabel,
   bucketAt,
   bucketTitle,
+  DAY,
   innerHeight,
   innerWidth,
   PAD_X,
   placeTicks,
   SPARSE_POINTS,
+  slotTicks,
   timeTicks,
   xScale,
   yScale,
+  type AxisKind,
   type Plot,
 } from '../chartKit'
 import { axisKey, pointAt, readingOn, release, useReading } from '../crosshair'
@@ -34,6 +37,8 @@ import { useMorph } from '../useMorph'
 import { ChartTip, type Swatch, type TipRow } from './ChartTip'
 import { exact, measured } from './exact'
 import { Legend, useSwitched, type LegendEntry } from './Legend'
+import { lineEnds, PITCH } from './lineEnds'
+import { LineNames } from './LineNames'
 import { LimitLine, TimeMarks } from './Reference'
 import { BAND, bucketsOf, scaleOf, sceneOf, slotOf, zeroBuckets } from './seriesScene'
 import { marksIn, seriesSource } from './sources'
@@ -55,14 +60,27 @@ const usual: Record<SeriesForm, Swatch> = { line: 'line', area: 'line', bars: 'b
 
 const swatchOf = (s: Series, form: SeriesForm): Swatch => (s.before ? 'before' : usual[form])
 
-const sparse = (i: number, n: number): boolean => n <= SPARSE_POINTS || i === n - 1
+/** The value a line ends with. */
+const endOf = (kind: AxisKind, { values }: Series): string | undefined => {
+  const last = values.findLast(measured)
+  return measured(last) ? exact(kind, last) : undefined
+}
 
-const draw = (part: Part, l: Layer, w: number): string => {
+/** What is off the plot: what the reader switched off, and the earlier period of it. */
+const goneOf = (series: readonly Series[], off: ReadonlySet<string>): ReadonlySet<string> =>
+  off.size === 0
+    ? off
+    : new Set([...off, ...series.filter((s) => s.of !== undefined && off.has(s.of)).map((s) => s.key)])
+
+/** The most points of a line of the scene: every point has its mark when none has many, and only the last one otherwise. */
+const mostPoints = (scene: Scene): number => Math.max(0, ...scene.layers.map((l) => l.x.length))
+
+const draw = (part: Part, l: Layer, w: number, most: number): string => {
   switch (part) {
     case 'bars':
       return columnsPath(l, w)
     case 'dots':
-      return dotsPath(l, sparse)
+      return dotsPath(l, (i, n) => most <= SPARSE_POINTS || i === n - 1)
     case 'line':
       return linePath(l)
     case 'before':
@@ -173,29 +191,34 @@ const Reading = ({ axis, owner, scene, reader, size, zone }: LayerProps) => {
   )
 }
 
-/** Values over time as lines, areas, bars or a stack, with an optional band, limit and events: one legend to switch series, one crosshair shared by the charts of a page on the same axis, and a move from the old shape to the new one when the data changes. */
+/** Values over time as lines, areas, bars or a stack, with an optional band, limit and events: one legend, or the names of the lines at their ends, to switch series, one crosshair shared by the charts of a page on the same axis, and a move from the old shape to the new one when the data changes. */
 export const TimeSeries = (props: TimeSeriesProps) => {
-  const { label, axis, size, series, form, kind, band, limit, marks, floor, note, picked, onPick } = props
+  const { label, axis, size, series, form, kind, band, limit, marks, named, floor, note, picked, onPick } =
+    props
   const { timezone: zone } = usePrefs()
   const owner = useId()
   const [plot, plotRef] = useElementSize()
   const paths = useRef(new Map<string, SVGPathElement>())
   const entries = useMemo<LegendEntry[]>(
     () => [
-      ...series.map((s) => ({
-        key: s.key,
-        label: s.label,
-        color: s.color,
-        as: swatchOf(s, form),
-        total: s.total,
-      })),
+      ...series
+        .filter((s) => !named || !s.before)
+        .map((s) => ({
+          key: s.key,
+          label: s.label,
+          color: s.color,
+          as: swatchOf(s, form),
+          total: named ? endOf(kind, s) : s.total,
+          tip: s.tip,
+        })),
       ...(band
         ? [{ key: BAND, label: band.label, color: series[0]?.color ?? 'var(--accent)', as: 'band' as const }]
         : []),
     ],
-    [series, band, form],
+    [series, band, form, named, kind],
   )
-  const { off, toggle } = useSwitched(entries.map((e) => e.key))
+  const switched = useSwitched(entries.map((e) => e.key))
+  const off = useMemo(() => goneOf(series, switched.off), [series, switched.off])
   const { buckets, scale, scene, slot } = useMemo(() => {
     const input = { axis, size, series, form, kind, band, limit, floor, off }
     const cut = bucketsOf(axis, size, series)
@@ -209,10 +232,11 @@ export const TimeSeries = (props: TimeSeriesProps) => {
     }
   }, [axis, size, series, form, kind, band, limit, floor, off, plot])
   const figure = useChartSource(() => seriesSource(props, buckets))
-  const ticks = useMemo(
-    () => placeTicks(timeTicks(axis.from, axis.to, innerWidth(plot), zone), xScale(axis, plot), plot.w),
-    [axis, plot, zone],
-  )
+  const ticks = useMemo(() => {
+    const wide = innerWidth(plot)
+    const at = size >= DAY ? slotTicks(axis, size, wide, zone) : timeTicks(axis.from, axis.to, wide, zone)
+    return placeTicks(at, xScale(axis, plot), plot.w)
+  }, [axis, size, plot, zone])
   const ready = plot.w > 0 && plot.h > 0 && buckets.length > 0
   const earlier = new Set(series.filter((s) => s.before).map((s) => s.key))
   const partsOf = (l: Layer): Part[] =>
@@ -222,9 +246,10 @@ export const TimeSeries = (props: TimeSeriesProps) => {
     origin: (shown, next) => (ready && shown?.plot.w ? sceneOrigin(shown, next) : null),
     mix: mixScene,
     paint: (now) => {
+      const most = mostPoints(now)
       for (const l of now.layers)
         for (const part of partsOf(l))
-          paths.current.get(`${part}/${l.key}`)?.setAttribute('d', draw(part, l, now.w))
+          paths.current.get(`${part}/${l.key}`)?.setAttribute('d', draw(part, l, now.w, most))
     },
   })
 
@@ -291,23 +316,32 @@ export const TimeSeries = (props: TimeSeriesProps) => {
     bars: usual[form] === 'bar',
     tops: new Map(scene.layers.map((l) => [l.key, l])),
   }
-  const colors = new Map(entries.map((e) => [e.key, e.color]))
+  const colors = new Map([...entries, ...series].map((e) => [e.key, e.color]))
+  const lines = named ? series.filter((s) => !s.before) : []
+  const ends = ready ? lineEnds(lines, { axis, size, plot, scale }) : []
+  const most = mostPoints(scene)
   const keep = (id: string) => (el: SVGPathElement | null) => {
     if (el) paths.current.set(id, el)
     else paths.current.delete(id)
   }
   return (
-    <figure className="ch" data-form={form} ref={figure}>
-      {entries.length > 1 ? <Legend label={label} entries={entries} off={off} toggle={toggle} /> : null}
+    <figure
+      className={`ch${named ? ' is-named' : ''}`}
+      data-form={form}
+      ref={figure}
+      {...(named ? { style: { ['--names' as string]: `${lines.length * PITCH}px` } } : {})}
+    >
+      {entries.length > 1 && !named ? <Legend label={label} entries={entries} {...switched} /> : null}
       <ChartFrame
         size={plot}
         plotRef={plotRef}
         ready={ready}
         scale={scale}
         y={yScale(scale.top, plot)}
-        yLabel={(t) => axisLabel(kind, t)}
+        yLabel={(t) => axisLabel(kind, t, scale.ticks[1])}
         ticks={ticks}
         plotProps={plotProps}
+        names={named ? <LineNames label={label} entries={entries} ends={ends} {...switched} /> : null}
         overlay={
           <>
             <Vacant when={!series.some((s) => s.values.some(measured))}>No data in this range</Vacant>
@@ -317,6 +351,16 @@ export const TimeSeries = (props: TimeSeriesProps) => {
       >
         {picked ? <Picked scene={scene} picked={picked} plot={plot} /> : null}
         <Under {...layer} />
+        {ends.map((e) =>
+          off.has(e.key) ? null : (
+            <path
+              key={`${e.key}/${e.lead}`}
+              className="ch-lead"
+              d={e.lead}
+              style={{ ['--c' as string]: e.color }}
+            />
+          ),
+        )}
         <svg className="ch-marks" width={plot.w} height={plot.h}>
           <g className="ch-rise" style={{ transformOrigin: `0 ${scene.base}px` }}>
             {scene.layers.map((l) => (
@@ -330,7 +374,7 @@ export const TimeSeries = (props: TimeSeriesProps) => {
                     key={part}
                     ref={keep(`${part}/${l.key}`)}
                     className={`ch-${part}`}
-                    d={draw(part, l, scene.w)}
+                    d={draw(part, l, scene.w, most)}
                   />
                 ))}
               </g>

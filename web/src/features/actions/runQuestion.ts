@@ -1,6 +1,7 @@
 import { duration, plural, usd } from '../../lib/format'
 import { isFailedItem } from '../../model/conclusion'
 import type { JobView, Run, RunView } from '../../model/types'
+import { isKept } from '../run/derive'
 import type { ActionPath } from './types'
 
 /** A change of a run that is asked about before it is sent. */
@@ -27,7 +28,7 @@ const SOON = 'The new attempt appears here in a moment.'
 
 const lastTook = (view: RunView | undefined): string => {
   const took = view ? view.analysis.totals.wall_s || view.elapsed_s : 0
-  if (!view || took <= 0) return ''
+  if (!view || took <= 0 || view.jobs?.some(isKept)) return ''
   const cost = view.analysis.totals.cost_usd ?? 0
   return ` The last one took ${duration(took).replaceAll(' ', '\u00a0')}${cost >= 0.01 ? ` and cost about ${usd(cost)}` : ''}.`
 }

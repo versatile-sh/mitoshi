@@ -1,7 +1,7 @@
 import { useAppDispatch } from '../../app/hooks'
 import { runHref } from '../../app/route'
 import { useNow } from '../../lib/now'
-import { toProblem } from '../../lib/problem'
+import { toProblem, wordsOf } from '../../lib/problem'
 import { Badge, CopyButton, Note, RelativeTime, RouteLink, Switch } from '../../ui'
 import { refreshAlerting } from '../alerting/api'
 import { openHref } from '../alerting/openAt'
@@ -157,7 +157,7 @@ export const ExtensionRow = ({ x, open, onToggle }: ExtensionRowProps) => {
           onChange={(enabled) => void flip(enabled)}
         />
       }
-      aside={<State x={x} refused={problem ? problem.detail || problem.title : ''} />}
+      aside={<State x={x} refused={problem ? wordsOf(problem) : ''} />}
     >
       <Problems x={x} />
       <Fact label="What it adds">

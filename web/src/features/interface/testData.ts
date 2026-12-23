@@ -2,8 +2,11 @@ import type {
   AccessProblem,
   AccessRule,
   ControlRow,
+  FleetInterface,
   FleetPoint,
   FleetRepo,
+  FleetRule,
+  FleetView,
   MapControl,
   PullRunInterface,
   RunAccess,
@@ -166,7 +169,7 @@ export const fleetRepo = (over: Partial<FleetRepo> = {}): FleetRepo => ({
     total: { controls: 10, used: 5 },
     unopened: 0,
     checked: 2,
-    problems: 1,
+    problems: [{ severity: 'serious', count: 1 }],
   },
   first: { controls: 10, used: 4 },
   ...over,
@@ -181,5 +184,43 @@ export const fleetPoint = (over: Partial<FleetPoint> = {}): FleetPoint => ({
   share: 0.5,
   problems: 1,
   partial: false,
+  ...over,
+})
+
+const newest = {
+  repo: 'o/shop',
+  workflow: 'e2e',
+  run_id: 9,
+  run_attempt: 1,
+  run_number: 3,
+  at: '2026-12-18T09:00:00Z',
+}
+
+export const fleetView = (over: Partial<FleetView> = {}): FleetView => ({
+  ...newest,
+  view: '/cart?step=2',
+  controls: 8,
+  used: 1,
+  ...over,
+})
+
+export const fleetRule = (over: Partial<FleetRule> = {}): FleetRule => ({
+  ...newest,
+  ...rule(),
+  runs: 3,
+  checked: 4,
+  ...over,
+})
+
+export const fleetInterface = (over: Partial<FleetInterface> = {}): FleetInterface => ({
+  repos: [fleetRepo(), fleetRepo({ repo: 'o/bank' })],
+  trend: [fleetPoint(), fleetPoint({ repo: 'o/bank' })],
+  views: [fleetView()],
+  rules: [fleetRule({ repo: 'o/bank', run_id: 11, run_attempt: 2 })],
+  counts: { views: 1, untouched: 0, rules: 1 },
+  runs: 7,
+  runs_partial: 1,
+  truncated: false,
+  stored_history: true,
   ...over,
 })

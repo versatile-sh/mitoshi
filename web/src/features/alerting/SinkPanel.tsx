@@ -41,7 +41,8 @@ const drafts = draftStore<Record<string, SinkDraft>>({})
 
 const incidents: ReadonlySet<OwnSinkKind> = new Set(['incident_io', 'pagerduty', 'opsgenie'])
 
-const followed = 'A run that somebody follows is told here too, when they choose this sink under Following.'
+const followed =
+  'A run that somebody follows is told here too, when they choose this destination under Following.'
 
 const kinds = sinkKinds.map((k) => ({ value: k, text: sinkLabel[k], mark: <SinkMark kind={k} /> }))
 
@@ -166,7 +167,7 @@ const Where = (p: RowsProps & { test: ReactNode; onType: (type: OwnSinkKind) => 
         }
       >
         <Choice
-          label="Kind of sink"
+          label="Kind of destination"
           value={d.type}
           options={kinds}
           onSelect={(v) => onType(sinkKinds.find((k) => k === v) ?? 'slack')}
@@ -242,8 +243,8 @@ const When = ({ d, was, sink, errors, set }: RowsProps) => {
       </Setting>
       <Setting
         id="sink-flaky"
-        label="Flaky browser tests go above"
-        help="How many of the newest 50 runs had one. Empty does not send."
+        label="Runs with a flaky test go above"
+        help="The part of the newest 50 runs. Empty does not send."
         htmlFor="sink-flaky-box"
         aside={
           <Standing
@@ -344,10 +345,10 @@ export const SinkPanel = (props: SinkPanelProps) => {
     if (!sink) onClose()
   }
   const rows = { d, was, sink, edit, errors, set }
-  const problem = saver.problem ? saver.problem.detail || saver.problem.title : errors['sink']
+  const problem = saver.problem || errors['sink']
   return (
     <Side
-      title={sink ? sink.id : 'New sink'}
+      title={sink ? sink.id : 'New destination'}
       picked={picked}
       locked={locked}
       first={asked ? firstRow(d.type) : saved === 'made' ? 'sink-test' : undefined}
@@ -366,7 +367,7 @@ export const SinkPanel = (props: SinkPanelProps) => {
             rest={sink ? 'No changes' : 'Ready to save'}
             fresh={sink === undefined && (asked || changes > 0)}
             {...(problem ? { problem } : {})}
-            {...(sink ? {} : { labels: { save: 'Save sink', drop: asked ? 'Cancel' : 'Clear' } })}
+            {...(sink ? {} : { labels: { save: 'Save destination', drop: asked ? 'Cancel' : 'Clear' } })}
             onDiscard={drop}
           />
         )
@@ -384,13 +385,13 @@ export const SinkPanel = (props: SinkPanelProps) => {
       />
       <When {...rows} />
       {sink ? (
-        <Group title="This sink">
+        <Group title="This destination">
           <AsYaml code={sink.yaml} label={`${sink.id} as YAML`} />
           <Remove
-            what="sink"
+            what="destination"
             effect="Nothing is sent to it any more."
             busy={saver.saving}
-            onRemove={() => void send(null)}
+            onRemove={() => send(null)}
           />
         </Group>
       ) : null}

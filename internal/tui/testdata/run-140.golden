@@ -31,8 +31,8 @@ elapsed 31m27s  eta done  ██████████████████
  ✘ ◆portability-check (darwin)                                                                                                      █     7s
  ✘  portability-check (windows)                                                                                                     █     6s
                                       0s                     7m52s                   15m44s                  23m35s            31m27s
-── diagnosis (0) ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-  diagnosis unavailable until the job logs are read
+── why it failed (0) ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  the log of the red job could not be read, open the job on GitHub
 ── steps · changes ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   #  step                                                           took  %job  progress      basis                      trend    sat   
  ✔1  Set up job                                                       1s   14%  done          completed                  ·              
@@ -41,16 +41,16 @@ elapsed 31m27s  eta done  ██████████████████
  ✔6  Post Run actions/checkout@3d3c42e5aac5ba805825da76410c1812…      1s   14%  done          completed                  ·              
  ✔7  Complete job                                                     0s    0%  done          completed                  ·              
 ── footprint · cpu % and memory % per step ─────────────────────────────────────────────────────────────────────────────────────────────────
-  no runner samples for this job: add the sampler to see cpu and memory
-── shard sets ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-  portability (macos-15-intel)      3 jobs  ratio 2.16x  max 30m29s  mean 14m05s  imbalanced
-  portability (windows-latest)      4 jobs  ratio 2.70x  max 13m42s  mean 5m05s  imbalanced
-  race                              6 jobs  ratio 1.20x  max 5m17s  mean 4m23s  balanced
-  test-shard                        4 jobs  ratio 1.14x  max 5m55s  mean 5m13s  balanced
-── findings (14) ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-> HIGH Shard imbalance: slowest job is 2.16x the group mean                                siblings mean 845 s                 save 16m2…
-  HIGH Shard imbalance: slowest job is 2.70x the group mean                                siblings mean 305 s                 save 8m37s
-
-
-
+  nothing was measured on the machine of this job: add the two steps of Mitoshi to see cpu and memory
+── split jobs ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  portability (macos-15-intel)      3 jobs  longest 30m29s  average 14m05s  uneven
+  portability (windows-latest)      4 jobs  longest 13m42s  average 5m05s  uneven
+  race                              6 jobs  longest 5m17s  average 4m23s  even
+  test-shard                        4 jobs  longest 5m55s  average 5m13s  even
+── findings (13) ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+> HIGH One of 3 jobs runs 5.2 times as long as the others                                  portability (macos-15-intel, darwi… save 16m2…
+  HIGH One of 4 jobs runs 6.2 times as long as the others                                  portability (windows-latest, windo… save 8m37s
+  HIGH A job ran into its time limit                                                       portability (macos-15-intel, darwi…           
+  MED  10 jobs waited for a free machine                                                   race (3)                            save 10m2…
+  fix: Split the work by how long it takes, not by the number of files. Evenly split, all 3 would end after about 14m 05s.
 tab pane  j/k move  c copy json  q back  ? help

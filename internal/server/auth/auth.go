@@ -20,7 +20,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/github"
+	"github.com/versatile-sh/mitoshi/internal/outbound"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
 	"github.com/versatile-sh/mitoshi/internal/server/auditlog"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
@@ -114,6 +116,7 @@ type Session struct {
 	retryAt   time.Time
 	api       *TokenIdentity
 
+	issuer   string
 	acr      string
 	amr      []string
 	authAt   time.Time
@@ -133,7 +136,9 @@ type IdentityProvider interface {
 }
 
 // Identity is the verified result of an identity provider sign-in; SID is the session at the provider and Token the ID token itself.
+// Issuer and Subject together name one person; a subject alone is unique only at its issuer.
 type Identity struct {
+	Issuer   string
 	Subject  string
 	Email    string
 	Groups   []string
@@ -283,48 +288,75 @@ func (a *Auth) ttl() time.Duration {
 	return SessionTTL
 }
 
-func (a *Auth) cookie(name, value string, ttl time.Duration) *http.Cookie {
+func (a *Auth) cookie(base, value string, ttl time.Duration) *http.Cookie {
 	return &http.Cookie{
-		Name: name, Value: value, Path: "/", HttpOnly: true, Secure: a.Secure,
+		Name: httpx.CookieName(base, a.Secure), Value: value, Path: "/", HttpOnly: true, Secure: a.Secure,
 		SameSite: http.SameSiteLaxMode, MaxAge: int(ttl.Seconds()),
 	}
 }
 
-func sessionValue(r *http.Request) string {
-	if c, err := r.Cookie(SessionCookie); err == nil {
-		return c.Value
+func (a *Auth) expired(base string) *http.Cookie { return a.cookie(base, "", -time.Second) }
+
+func (a *Auth) clearSession(w http.ResponseWriter, r *http.Request) {
+	gone := a.expired(SessionCookie)
+	http.SetCookie(w, gone)
+	if a.Secure && len(r.CookiesNamed(SessionCookie)) > 0 {
+		gone.Name = SessionCookie
+		http.SetCookie(w, gone)
 	}
-	return httpx.Bearer(r)
+}
+
+// HasSessionCookie reports whether the request carries a session cookie under a name that can count, valid or not.
+func (a *Auth) HasSessionCookie(r *http.Request) bool {
+	_, err := r.Cookie(httpx.CookieName(SessionCookie, a.Secure))
+	return err == nil || len(r.CookiesNamed(SessionCookie)) > 0
+}
+
+func (a *Auth) shown(r *http.Request) httpx.ShownCookie {
+	if c, ok := httpx.CookieOf(r, SessionCookie, a.Secure); ok {
+		return c
+	}
+	return httpx.ShownCookie{Value: httpx.Bearer(r)}
+}
+
+// SessionValue is what the request shows for its session: the cookie, else the bearer token.
+func (a *Auth) SessionValue(r *http.Request) string { return a.shown(r).Value }
+
+type ticket struct {
+	sid   string
+	until time.Time
+	plain bool
+}
+
+func (a *Auth) ticketOf(r *http.Request) (ticket, bool) {
+	c := a.shown(r)
+	payload, ok := a.Unsign(c.Value)
+	if !ok {
+		return ticket{}, false
+	}
+	sid, until, ok := strings.Cut(payload, "|")
+	exp, err := strconv.ParseInt(until, 10, 64)
+	if !ok || err != nil || !c.Covers(sid) {
+		return ticket{}, false
+	}
+	return ticket{sid, time.Unix(exp, 0), c.Plain}, true
 }
 
 func (a *Auth) requestSID(r *http.Request) string {
-	payload, ok := a.Unsign(sessionValue(r))
-	if !ok {
-		return ""
-	}
-	sid, _, _ := strings.Cut(payload, "|")
-	return sid
+	t, _ := a.ticketOf(r)
+	return t.sid
 }
 
 func (a *Auth) session(r *http.Request) (*Session, bool) {
-	value := sessionValue(r)
-	if value == "" {
-		return nil, false
-	}
-	payload, ok := a.Unsign(value)
-	if !ok {
-		return nil, false
-	}
-	sid, expStr, ok := strings.Cut(payload, "|")
-	exp, err := strconv.ParseInt(expStr, 10, 64)
-	if !ok || err != nil || !a.now().Before(time.Unix(exp, 0)) {
+	t, ok := a.ticketOf(r)
+	if !ok || !a.now().Before(t.until) {
 		return nil, false
 	}
 	a.Init()
 	ctx, cancel := a.stateCtx(r.Context())
 	defer cancel()
 	now := a.now()
-	s, ok := a.load(ctx, sid)
+	s, ok := a.load(ctx, t.sid)
 	if !ok {
 		return nil, false
 	}
@@ -380,7 +412,7 @@ func (a *Auth) outgrown(s *Session) string {
 }
 
 func (a *Auth) putSession(ctx context.Context, s *Session) (string, time.Time, error) {
-	s.sid = httpx.RandomToken(24)
+	s.sid = httpx.CookieToken(24, a.Secure)
 	return a.persist(ctx, s)
 }
 
@@ -474,6 +506,9 @@ func (a *Auth) repoInfo(ctx context.Context, key, repo string, sameName bool, re
 		return e.meta, e.ok
 	}
 	a.mu.Unlock()
+	if ahead.Miss(ctx) {
+		return RepoMeta{}, false
+	}
 	var out struct {
 		FullName   string    `json:"full_name"`
 		Private    *bool     `json:"private"`
@@ -607,15 +642,13 @@ func (a *Auth) beginIDP(ctx context.Context, w http.ResponseWriter, idp Identity
 }
 
 var (
-	errNoAccess   = errors.New("no access binding matches")
-	errOAuth      = errors.New("oauth failed")
-	errLinkNeeded = errors.New("account link required")
-	errLinkDenied = errors.New("account link refused")
+	errNoAccess = errors.New("no access binding matches")
+	errOAuth    = errors.New("oauth failed")
 )
 
 func (a *Auth) takePending(w http.ResponseWriter, r *http.Request, kind string) (pendingAuth, url.Values, error) {
 	gone := &Refusal{Code: ReasonState}
-	c, err := r.Cookie(OAuthCookie)
+	c, err := r.Cookie(httpx.CookieName(OAuthCookie, a.Secure))
 	if err != nil {
 		return pendingAuth{}, nil, gone
 	}
@@ -644,9 +677,9 @@ func (a *Auth) takePending(w http.ResponseWriter, r *http.Request, kind string) 
 	if !ok || p.kind != kind {
 		return pendingAuth{}, nil, gone
 	}
-	http.SetCookie(w, &http.Cookie{Name: OAuthCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: a.Secure})
+	http.SetCookie(w, a.expired(OAuthCookie))
 	if q.Get("code") == "" {
-		return pendingAuth{}, nil, denial(q.Get("error"), q.Get("error_description"))
+		return pendingAuth{}, nil, denial(kind, q.Get("error"), q.Get("error_description"))
 	}
 	return p, q, nil
 }
@@ -731,7 +764,7 @@ func (a *Auth) finishIDP(ctx context.Context, w http.ResponseWriter, r *http.Req
 	in := arrival{who: ident.Subject, next: pathLink}
 	s := &Session{
 		sub: ident.Subject, email: ident.Email, groups: ident.Groups, claims: ident.Claims, provider: id,
-		cap: minTime(now.Add(a.ttl()), ident.AuthTime.Add(level.Life())), exp: now.Add(oauthTTL),
+		cap: minTime(now.Add(a.ttl()), ident.AuthTime.Add(level.Life())), exp: now.Add(oauthTTL), issuer: ident.Issuer,
 		acr: ident.ACR, amr: ident.AMR, authAt: ident.AuthTime, idpSID: ident.SID, hint: hintOf(ident.Token), attached: true,
 	}
 	if a.Bindings != nil {
@@ -768,73 +801,101 @@ func (a *Auth) isRevoked(ctx context.Context, subjects ...string) bool {
 	return hit
 }
 
+func noSignInToLink() error {
+	return &Refusal{Code: ReasonState, Detail: "no sign-in of this browser waits for a GitHub account"}
+}
+
 func (a *Auth) beginLink(ctx context.Context, w http.ResponseWriter, r *http.Request) (string, error) {
 	sess, ok := a.session(r)
-	if !ok || sess.sub == "" || sess.linked {
-		return "", errLinkNeeded
+	if !ok || !sess.waitsForLink() {
+		return "", noSignInToLink()
 	}
 	st, p, err := a.startFlow(ctx, w, pendingAuth{kind: kindLink, sid: sess.sid})
 	if err != nil {
-		return "", err
+		a.logger().Warn("login state not stored", "err", err.Error())
+		return "", &Refusal{Code: ReasonStore}
 	}
-	return a.githubURL(st, p.verifier, "/auth/link/callback"), nil
+	target := a.githubURL(st, p.verifier, "/auth/link/callback")
+	if r.URL.Query().Get("account") == "choose" {
+		target += "&prompt=select_account"
+	}
+	return target, nil
 }
 
-func (a *Auth) finishLink(ctx context.Context, w http.ResponseWriter, r *http.Request) (sub, login string, err error) {
+func (s *Session) waitsForLink() bool { return s.sub != "" && s.issuer != "" && !s.linked }
+
+type linking struct{ sub, login, provider string }
+
+func (a *Auth) finishLink(ctx context.Context, w http.ResponseWriter, r *http.Request) (linking, error) {
 	sess, ok := a.session(r)
-	if !ok || sess.sub == "" || sess.linked {
-		return "", "", errOAuth
+	if !ok || !sess.waitsForLink() {
+		return linking{}, noSignInToLink()
 	}
+	who := linking{sub: sess.sub, provider: sess.provider}
 	p, q, err := a.takePending(w, r, kindLink)
-	if err != nil || p.sid != sess.sid {
-		return "", "", errOAuth
+	if err != nil {
+		return who, err
+	}
+	if p.sid != sess.sid {
+		return who, &Refusal{Code: ReasonState, Detail: "the GitHub account was asked for by another sign-in"}
 	}
 	login, token, err := a.githubLogin(ctx, q.Get("code"), p.verifier, "/auth/link/callback")
 	if err != nil {
-		return "", "", err
+		return who, err
 	}
-	if err := a.bindLink(ctx, sess, login); err != nil {
-		return sess.sub, login, err
+	who.login = login
+	if err := a.mayLink(ctx, sess, login); err != nil {
+		return who, err
 	}
 	linked := &Session{
 		login: login, token: token, sub: sess.sub, email: sess.email, groups: sess.groups,
-		claims: sess.claims, linked: true, cap: sess.cap, exp: sess.cap, provider: sess.provider,
+		claims: sess.claims, linked: true, cap: sess.cap, exp: sess.cap, provider: sess.provider, issuer: sess.issuer,
 		acr: sess.acr, amr: sess.amr, authAt: sess.authAt, idpSID: sess.idpSID, hint: sess.hint, attached: sess.attached,
 	}
 	if err := a.admit(ctx, linked); err != nil {
-		return sess.sub, login, err
+		return who, err
+	}
+	if err := a.bindLink(ctx, state.Link{Issuer: sess.issuer, Subject: sess.sub, Login: login, Since: a.now()}); err != nil {
+		return who, err
 	}
 	value, exp, err := a.putSession(ctx, linked)
 	if err != nil {
 		a.logger().Warn("session not stored", "err", err.Error())
-		return sess.sub, login, errOAuth
+		return who, &Refusal{Code: ReasonStore}
 	}
 	sctx, cancel := a.stateCtx(ctx)
 	defer cancel()
 	_, _, _ = a.State.Sessions.Delete(sctx, sess.sid)
 	a.setSessionCookie(w, value, exp)
-	return sess.sub, login, nil
+	return who, nil
 }
 
-func (a *Auth) bindLink(ctx context.Context, sess *Session, login string) error {
-	lower := strings.ToLower(login)
+func (a *Auth) mayLink(ctx context.Context, sess *Session, login string) error {
 	if a.isRevoked(ctx, sess.sub, sess.email) {
-		return errLinkDenied
+		return &Refusal{Code: ReasonBlocked}
 	}
 	for _, key := range []string{strings.ToLower(sess.sub), sess.email} {
-		if want, ok := a.StaticLinks[key]; ok && key != "" && want != lower {
-			return errLinkDenied
+		if want, ok := a.StaticLinks[key]; ok && key != "" && want != strings.ToLower(login) {
+			return &Refusal{Code: ReasonPinned, Detail: "the policy file names another GitHub account for this person"}
 		}
-	}
-	sctx, cancel := a.stateCtx(ctx)
-	defer cancel()
-	if err := a.State.Links.Bind(sctx, sess.sub, lower); err != nil {
-		if !errors.Is(err, state.ErrLinkConflict) {
-			a.logger().Warn("identity link not stored", "err", err.Error())
-		}
-		return errLinkDenied
 	}
 	return nil
+}
+
+func (a *Auth) bindLink(ctx context.Context, l state.Link) error {
+	sctx, cancel := a.stateCtx(ctx)
+	defer cancel()
+	err := a.State.Links.Bind(sctx, l)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, state.ErrLoginTaken):
+		return &Refusal{Code: ReasonTaken, Detail: "another identity is linked to this GitHub account"}
+	case errors.Is(err, state.ErrSubjectLinked):
+		return &Refusal{Code: ReasonOther, Detail: "this identity is linked to another GitHub account"}
+	}
+	a.logger().Warn("identity link not stored", "err", err.Error())
+	return &Refusal{Code: ReasonStore}
 }
 
 // RevokeSubject drops every session of an IDP user (by subject or email), blocks their sign-in for ten minutes and forgets their cached permissions.
@@ -913,7 +974,7 @@ func (a *Auth) exchange(ctx context.Context, code, verifier, callback string) (s
 	req.Header.Set("Accept", "application/json")
 	hc := a.HTTP
 	if hc == nil {
-		hc = &http.Client{Timeout: 10 * time.Second}
+		hc = &http.Client{Timeout: 10 * time.Second, CheckRedirect: outbound.NoRedirect}
 	}
 	resp, err := hc.Do(req)
 	if err != nil {
@@ -1020,7 +1081,7 @@ func (h *Handlers) loginFailed(w http.ResponseWriter, r *http.Request, who, prov
 	h.Log.Warn("sign-in refused", "provider", provider, "err", err.Error(), "request_id", w.Header().Get(httpx.RequestIDHeader))
 	h.Audit.Audit(r.Context(), who, action, "", signInDetail(provider, why))
 	if wantsHTML(r) {
-		h.toLogin(w, r, code, why, "")
+		h.toLogin(w, r, code, why, provider)
 		return
 	}
 	httpx.WriteProblem(w, r, status, detail)
@@ -1076,25 +1137,42 @@ func (h *Handlers) Callback(w http.ResponseWriter, r *http.Request) {
 func (h *Handlers) Link(w http.ResponseWriter, r *http.Request) {
 	target, err := h.Auth.beginLink(r.Context(), w, r)
 	if err != nil {
+		h.Log.Warn("account link not started", "err", err.Error(), "request_id", w.Header().Get(httpx.RequestIDHeader))
+		if wantsHTML(r) {
+			h.toLogin(w, r, "link_refused", ReasonOf(err), "")
+			return
+		}
 		httpx.WriteProblem(w, r, http.StatusUnauthorized, "sign in with the identity provider first")
 		return
 	}
 	http.Redirect(w, r, target, http.StatusFound)
 }
 
-// LinkCallback finishes linking a GitHub account.
-func (h *Handlers) LinkCallback(w http.ResponseWriter, r *http.Request) {
-	sub, login, err := h.Auth.finishLink(r.Context(), w, r)
-	if err != nil {
-		h.Audit.Audit(r.Context(), sub, "link.refused", login, "")
-		if wantsHTML(r) {
-			h.toLogin(w, r, "link_refused", "", "")
-			return
-		}
-		httpx.WriteProblem(w, r, http.StatusForbidden, "account link refused")
+func (h *Handlers) linkRefused(w http.ResponseWriter, r *http.Request, who linking, err error) {
+	code, detail, why := "link_refused", "account link refused", ReasonOf(err)
+	if errors.Is(err, errNoAccess) {
+		code, detail, why = "no_access", "no access binding matches this account", reasonNoAccess
+	}
+	if who.sub == "" {
+		who.sub = "anonymous"
+	}
+	h.Log.Warn("account link refused", "provider", who.provider, "err", err.Error(), "request_id", w.Header().Get(httpx.RequestIDHeader))
+	h.Audit.Audit(r.Context(), who.sub, "link.refused", who.login, signInDetail(who.provider, why))
+	if wantsHTML(r) {
+		h.toLogin(w, r, code, why, who.provider)
 		return
 	}
-	h.Audit.Audit(r.Context(), sub, "link", login, "")
+	httpx.WriteProblem(w, r, http.StatusForbidden, detail)
+}
+
+// LinkCallback finishes linking a GitHub account.
+func (h *Handlers) LinkCallback(w http.ResponseWriter, r *http.Request) {
+	who, err := h.Auth.finishLink(r.Context(), w, r)
+	if err != nil {
+		h.linkRefused(w, r, who, err)
+		return
+	}
+	h.Audit.Audit(r.Context(), who.sub, "link", who.login, signInDetail(who.provider, ""))
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 

@@ -20,6 +20,7 @@ var outsideReach = map[string]string{
 	"GetCache": "answers of GitHub, named by their address and read behind the source that asks the reach", "PutCache": "the same", "PruneCache": "the same",
 	"GetPreferences": "bound to one person by a policy of its own", "PutPreferences": "the same", "ErasePreferences": "the same",
 	"Follows": "bound to one person by a policy of its own", "DropFollow": "the same", "EraseFollows": "the same",
+	"Dashboards": "names that everybody on the server sees", "Dashboard": "a layout that everybody sees; its route names a repository only to who may read it",
 	"AuditMarks": "positions of a stream, no rows", "MarkAudit": "the same",
 	"PutToken": "tokens are the server's, and their routes check the person", "GetToken": "the same", "TokenByHash": "the same", "ListTokens": "the same", "RevokeToken": "the same",
 	"RevokeTokensOf": "the same", "TouchToken": "the same", "PutServiceAccount": "the same", "GetServiceAccount": "the same", "ListServiceAccounts": "the same", "DeleteServiceAccount": "the same",

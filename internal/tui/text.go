@@ -69,6 +69,13 @@ func ago(now, then time.Time) string {
 	return fmtDur(now.Sub(then).Seconds())
 }
 
+func counted(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
+}
+
 func bar(frac float64, n int) string {
 	if n <= 0 {
 		return ""

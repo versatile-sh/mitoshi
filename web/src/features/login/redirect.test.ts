@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
-import { openBrowser } from '../../app/address.fixture'
+import { openBrowser, openTab } from '../../app/address.fixture'
 import type { Mode } from '../../model/types'
 import { loginTarget, redirectToLogin, returnToAsked } from './redirect'
 
@@ -19,14 +19,7 @@ describe('loginTarget', () => {
 describe('a link that is opened before the sign-in', () => {
   const ASKED = '/run/acme/web/12/1?tab=jobs&range=7d'
 
-  beforeEach(() => {
-    const kept = new Map<string, string>()
-    vi.stubGlobal('sessionStorage', {
-      getItem: (key: string) => kept.get(key) ?? null,
-      setItem: (key: string, value: string) => void kept.set(key, value),
-      removeItem: (key: string) => void kept.delete(key),
-    })
-  })
+  beforeEach(openTab)
   afterEach(() => vi.unstubAllGlobals())
 
   it('shows its page after it', () => {

@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { poll } from '../../api/api'
 import { replacePlace } from '../../app/address'
 import { useConfig } from '../../app/config'
 import { href } from '../../app/route'
 import { plural } from '../../lib/format'
 import { useMedia } from '../../lib/media'
-import { Badge, Cell, CodeBlock, Empty, Note } from '../../ui'
+import { Badge, Cell, CodeBlock, Empty, Note, useOpenRow } from '../../ui'
 import { SinkMark } from '../integrations/Brand'
 import { STACKED } from '../run/Detail'
 import { Fact } from '../settings/Setting'
@@ -15,7 +15,7 @@ import { useRecentAlertsQuery } from './api'
 import { AsYaml } from './AsYaml'
 import { sinkLine } from './derive'
 import { ListRow } from './ListRow'
-import { newHref, openHref, useOpenAt, useRowInView } from './openAt'
+import { newHref, openHref, useOpenAt } from './openAt'
 import { Side } from './Side'
 import { SinkFacts } from './SinkFacts'
 import { firstRow, SinkPanel, useNewKind, useUnsavedSinks } from './SinkPanel'
@@ -75,7 +75,7 @@ const Reader = ({ s, last, why, may, picked, onClose, onSent }: ReaderProps) => 
       }
     />
     {s.yaml && !s.extension ? (
-      <Group title="This sink">
+      <Group title="This destination">
         <AsYaml code={s.yaml} label={`${s.id} as YAML`} />
       </Group>
     ) : null}
@@ -90,7 +90,7 @@ export const AddSink = ({ view }: { view: AlertingView }) => {
   return (
     <AddButton
       id={ADD}
-      label="New sink"
+      label="New destination"
       to={newHref(TAB)}
       first={firstRow(kind)}
       open={at.fresh || (view.sinks.length === 0 && !stacked)}
@@ -109,7 +109,8 @@ export const SinksTab = ({ view }: { view: AlertingView }) => {
   const unsaved = useUnsavedSinks(view.sinks)
   const reason = useReason(view, TAB)
   const { sinks, edit } = view
-  useRowInView(at.id)
+  const list = useRef<HTMLUListElement>(null)
+  useOpenRow(list, at.id)
   const editable = edit !== undefined && reason === ''
   const none = sinks.length === 0
   const picked = sinks.find((s) => s.id === at.id)
@@ -133,8 +134,8 @@ export const SinksTab = ({ view }: { view: AlertingView }) => {
           {reason ? <Note icon="info">{reason}</Note> : null}
           {seldom ? (
             <Note icon="info">
-              This server reads GitHub only when you ask: a sink hears only of the runs that somebody opens or
-              follows. <code>mitoshi serve --sync background</code> reports every run.
+              This server reads GitHub only when you ask: a destination hears only of the runs that somebody
+              opens or follows. <code>mitoshi serve --sync background</code> reports every run.
             </Note>
           ) : null}
         </div>
@@ -144,7 +145,7 @@ export const SinksTab = ({ view }: { view: AlertingView }) => {
           id="alerting-sinks"
           size="fill"
           title="Where messages go"
-          info="A sink sends what happens in a run to a chat, an on-call tool or an endpoint of your own."
+          info="A destination hears what happens in a run: a chat, an on-call tool or an address of your own."
           data={sinks}
         >
           {none ? (
@@ -152,10 +153,10 @@ export const SinksTab = ({ view }: { view: AlertingView }) => {
               <Empty title="Nothing is sent yet">
                 {slackWay[!edit ? 'ask' : !editable ? 'file' : edit.paste ? 'paste' : 'variable']}
               </Empty>
-              {edit && !editable ? <CodeBlock code={example} label="a sink in YAML" /> : null}
+              {edit && !editable ? <CodeBlock code={example} label="a destination in YAML" /> : null}
             </div>
           ) : (
-            <ul className="al-rows" aria-label="Sinks">
+            <ul className="al-rows" aria-label="Destinations" ref={list}>
               {sinks.map((s) => (
                 <ListRow
                   key={s.id}

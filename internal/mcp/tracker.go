@@ -90,7 +90,7 @@ func clip(s string) string {
 }
 
 func (t *tracker) push(s Session) {
-	if t.ch == nil {
+	if t.ch == nil || s.Closed {
 		return
 	}
 	select {
@@ -101,20 +101,18 @@ func (t *tracker) push(s Session) {
 
 func (t *tracker) initialized(name, version, protocol string) {
 	t.mu.Lock()
+	defer t.mu.Unlock()
 	t.s.ClientName, t.s.ClientVersion, t.s.Protocol = clip(name), clip(version), clip(protocol)
-	snap := t.s
-	t.mu.Unlock()
-	t.push(snap)
+	t.push(t.s)
 }
 
 func (t *tracker) called(tool string) {
 	at := t.now().UTC()
 	t.mu.Lock()
+	defer t.mu.Unlock()
 	t.s.Calls++
 	t.s.LastTool, t.s.LastCallAt = clip(tool), &at
-	snap := t.s
-	t.mu.Unlock()
-	t.push(snap)
+	t.push(t.s)
 }
 
 func (t *tracker) snapshot() Session {

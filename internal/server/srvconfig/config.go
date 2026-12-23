@@ -313,7 +313,7 @@ func (c Config) withDefaults() (Config, error) {
 	}
 	c.Retention = c.Retention.WithDefaults(c.RetentionDays.Analyses, c.RetentionDays.Samples)
 	if c.OIDC.Issuer == "" {
-		c.OIDC.Issuer = oidc.DefaultIssuer
+		c.OIDC.Issuer = JobIssuer(c.GitHub.APIURL)
 	}
 	if c.OIDC.Audience == "" {
 		c.OIDC.Audience = oidc.DefaultAudience
@@ -441,8 +441,8 @@ func (c Config) validate() error {
 	if err := c.Access.validate(); err != nil {
 		return err
 	}
-	if iu, err := url.Parse(c.OIDC.Issuer); err != nil || iu.Scheme != "https" || iu.Host == "" {
-		return errors.New("config: oidc.issuer must be an https URL")
+	if err := c.validateJobIssuer(); err != nil {
+		return err
 	}
 	policySource, err := c.policySource()
 	if err != nil {
@@ -604,14 +604,4 @@ func (c Config) sessionKeys(getenv func(string) string) (*secrets.Ring, error) {
 		previous = append(previous, prev)
 	}
 	return secrets.NewRing(key, previous...), nil
-}
-
-// WebBase returns the browser origin that matches a GitHub API URL.
-func WebBase(apiURL string) string {
-	if apiURL == "" || strings.Contains(apiURL, "api.github.com") {
-		return "https://github.com"
-	}
-	u := strings.TrimRight(apiURL, "/")
-	u = strings.TrimSuffix(u, "/api/v3")
-	return u
 }

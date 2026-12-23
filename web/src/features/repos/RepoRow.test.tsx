@@ -2,7 +2,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { Provider } from 'react-redux'
 import { describe, expect, it } from 'vite-plus/test'
 import { createStore } from '../../app/store'
+import { relative } from '../../lib/format'
 import type { RepoCardData } from '../overview/types'
+import { reasonParts } from './fleetRepos'
 import { runAt } from './runAt.fixture'
 import type { HistoryWindow } from './history'
 import { RepoRow } from './RepoRow'
@@ -50,7 +52,13 @@ const row = (card: RepoCardData): string =>
     <Provider store={createStore()}>
       <table>
         <tbody>
-          <RepoRow card={card} window={days} per="By day" now={NOW} />
+          <RepoRow
+            card={card}
+            window={days}
+            per="By day"
+            {...reasonParts(card, NOW)}
+            started={card.last_run ? relative(card.last_run.created_at, NOW) : ''}
+          />
         </tbody>
       </table>
     </Provider>,
@@ -65,8 +73,11 @@ const text = (html: string): string =>
   html
     .slice(html.indexOf('>') + 1)
     .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
+    .replace(/\s+(,|\s)/g, '$1')
     .trim()
+
+const links = (html: string): string[] =>
+  [...html.matchAll(/<a [^>]*class="([^"]*)"/g)].map((m) => m[1] ?? '')
 
 describe('a repository in the list', () => {
   it('links the whole row to the repository and never uses a native title', () => {
@@ -75,26 +86,67 @@ describe('a repository in the list', () => {
     expect(html).not.toContain('title="')
   })
 
+  it('keeps the end of a long name, and says the whole of it to a screen reader', () => {
+    const html = row({ ...busy, repo: 'acme/orders-api-platform-number-104' })
+    expect(html).toContain('orders-api-platform</span><span>-number-104</span>')
+    expect(html).toContain('aria-label="orders-api-platform-number-104"')
+  })
+
   it('says its health with the reason in words', () => {
-    expect(text(cell(row(busy), 'Health'))).toBe('Failing ci broke 2 h ago, 2 red runs')
+    expect(text(cell(row(busy), 'Health'))).toBe('Failing ci broke 2 h ago on main, 2 red runs')
   })
 
   it('keeps what is running apart from the number of runs', () => {
     const html = row(busy)
-    expect(text(cell(html, 'Runs'))).toBe('42')
+    expect(text(cell(html, 'Runs'))).toBe('6 of 42 runs')
     expect(text(cell(html, 'By day'))).toBe('1 running, 2 queued')
   })
 
   it('names the workflow of the duration and how much slower it got', () => {
     const html = cell(row(busy), 'Duration')
     expect(text(html)).toBe('9m 10s ci +20%')
-    expect(described(html)).toMatch(/^Median of 6 runs of ci.* newer half 10m 00s, was 8m 20s$/)
+    expect(described(html)).toMatch(/^Usual time of 6 runs of ci.* newer half 10m 00s, was 8m 20s$/)
     expect(html).toContain('is-slower')
   })
 
   it('leaves out a change that is noise', () => {
     const steady = { ...history, main: { ...history.main, after_s: 510 } }
     expect(text(cell(row({ ...busy, history: steady }), 'Duration'))).toBe('9m 10s ci')
+  })
+
+  it('says of what each figure is, for a phone that has no head over them', () => {
+    const html = row({ ...busy, runs: 6 })
+    expect(text(cell(html, 'Runs'))).toBe('6 runs')
+    expect(text(cell(html, 'Success'))).toBe('67% passed')
+  })
+
+  it('counts the same runs in the bars, the number and the share, and names the branch of its health', () => {
+    const html = row({
+      ...busy,
+      health: 'ok',
+      reason: { rule: 'passing', branch: 'main', runs: 1, of: 1 },
+      success_rate_7d: 100,
+      runs: 82,
+      history: { ...history, finished: [0, 0, 0, 28], failed: [0, 0, 0, 23] },
+    })
+    expect(html).toContain('aria-label="28 finished runs, 23 failed"')
+    expect(text(cell(html, 'Runs'))).toBe('28 of 82 runs')
+    expect(text(cell(html, 'Success'))).toBe('18% passed')
+    expect(text(cell(html, 'Health'))).toBe('Healthy The last run on main passed')
+  })
+
+  it('says on which branch the last run was, and its workflow only when the name does not', () => {
+    const at = '2026-12-18T11:00:00Z'
+    const last = (over: object) =>
+      text(cell(row({ ...busy, last_run: { ...runAt(at), branch: 'feat/cart', ...over } }), 'Last run'))
+    expect(last({ title: 'Keep the cart' })).toBe('Keep the cart 1 h ago · ci · feat/cart')
+    expect(last({ title: '', number: 169 })).toBe('ci #169 1 h ago · feat/cart')
+  })
+
+  it('underlines what leads somewhere, and a count of nothing is a plain fact', () => {
+    expect(links(row(busy)).every((c) => /\b(goes|row-link)\b/.test(c))).toBe(true)
+    expect(links(row({ ...busy, open_prs: 0 }))).toHaveLength(2)
+    expect(row({ ...busy, open_prs: 0 })).toContain('No open PR')
   })
 
   it('shows a title from a commit as text', () => {
@@ -117,6 +169,7 @@ describe('a repository without runs', () => {
   it('shows no zero that nobody counted', () => {
     const html = row({ ...blank, runs: 0, unread: 'refused' })
     expect(html).not.toMatch(/>0</)
+    expect(html.split('is-none')).toHaveLength(4)
     expect(html).not.toContain('open PR')
   })
 })

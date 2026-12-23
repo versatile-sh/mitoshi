@@ -65,6 +65,26 @@ describe('what the rows say', () => {
     expect(other?.words).toBe('mark')
   })
 
+  it('says all of a folded matrix only where the rows around it say all', () => {
+    const run = [...legs(7), ...single(1, () => ({ id: 900 }))]
+    expect(said(run, 30).map((s) => s.words)).toEqual(['all', 'all'])
+    expect(said(run, 29).map((s) => s.words)).toEqual(['line', 'line'])
+  })
+
+  it('puts the notes on a line of their own in every row or in none, however high a folded matrix is', () => {
+    const run = [...legs(7), ...single(1, () => ({ id: 900 }))]
+    expect(said(run, 43).map((s) => s.two)).toEqual([false, false])
+    expect(said(run, 44).map((s) => s.two)).toEqual([true, true])
+  })
+
+  it('says as much of a folded matrix as of the others where the names stand above the bars', () => {
+    const entries = entriesFor([...legs(100), ...single(1, () => ({ id: 900 }))])
+    const words = (row: number) => saidOf(entries, topsOf(entries, USUAL), row, true).map((s) => s.words)
+    expect(words(44)).toEqual(['all', 'all'])
+    expect(words(30)).toEqual(['line', 'line'])
+    expect(words(8)).toEqual(['mark', 'mark'])
+  })
+
   it('is the name of an open matrix once, beside its low rows', () => {
     const entries = entriesFor(legs(20))
     const [group] = entries

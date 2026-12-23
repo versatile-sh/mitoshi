@@ -1,12 +1,14 @@
 package memo
 
 import (
+	"cmp"
 	"context"
 	"maps"
 	"slices"
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/trail"
 )
@@ -82,14 +84,18 @@ func (c *Cache[V]) Note(ctx context.Context, key string) {
 	made.Note(ctx)
 }
 
-// Of returns the value that Held returns, or else what read makes, which is kept unless it failed.
+// Of returns the value that Held returns, or else what read makes, which is kept unless it failed, ctx ended meanwhile or it belongs to a read ahead:
+// the click after that one looks whether what is held is current.
 func (c *Cache[V]) Of(ctx context.Context, key string, read func(ctx context.Context) (V, error)) (V, error) {
 	if v, ok := c.Held(ctx, key); ok {
 		return v, nil
 	}
+	if ahead.Is(ctx) {
+		return read(ctx)
+	}
 	inner, made := trail.Making(ctx)
 	v, err := read(inner)
-	if err == nil {
+	if err = cmp.Or(err, ctx.Err()); err == nil {
 		c.put(key, v, made())
 	}
 	return v, err

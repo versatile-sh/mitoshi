@@ -40,6 +40,13 @@ const FAINT = 0.14
 export const shade = (v: number, peak: number): number =>
   v <= 0 || peak <= 0 ? 0 : FAINT + (1 - FAINT) * Math.min(1, v / peak)
 
+/** How strong a cell is painted by the first of `bounds` it stays within, the full hue being past the last one: for times, where one very long wait would leave all the others in the same shade. */
+export const shadeWithin = (v: number, bounds: readonly number[]): number => {
+  const at = bounds.findIndex((b) => v <= b)
+  const step = ((at === -1 ? bounds.length : at) + 1) / (bounds.length + 1)
+  return v <= 0 ? 0 : shade(step ** 1.7, 1)
+}
+
 export type Cell = { row: number; col: number }
 
 /** The cell a key moves to: arrows to a neighbour, Home and End along the row; null for any other key. */

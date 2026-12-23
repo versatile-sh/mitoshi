@@ -37,8 +37,13 @@ describe('thingAt', () => {
     })
   })
 
-  it('reads a pull request, a workflow and a repository with its tab', () => {
+  it('reads a pull request and one of its files, a workflow and a repository with its tab', () => {
     expect(thingAt('/pr/acme/shop/41')).toMatchObject({ kind: 'pr', repo: 'acme/shop', number: 41 })
+    expect(thingAt('/pr/acme/shop/41?tab=files&file=web%2Fsrc%2Fmain.ts')).toMatchObject({
+      kind: 'file',
+      number: 41,
+      file: 'web/src/main.ts',
+    })
     expect(
       thingAt(
         href({ name: 'repo', repo: 'acme/shop', tab: 'workflows', workflow: '.github/workflows/ci.yml' }),
@@ -46,19 +51,17 @@ describe('thingAt', () => {
     ).toMatchObject({ kind: 'workflow', workflow: '.github/workflows/ci.yml' })
     expect(thingAt('/r/acme/shop')).toMatchObject({ kind: 'repo', repo: 'acme/shop', tab: 'overview' })
     expect(thingAt('/r/acme/shop/runs')).toMatchObject({ kind: 'repo', tab: 'runs' })
-    expect(thingAt('/tests/flaky/acme/shop')).toMatchObject({ kind: 'repo', repo: 'acme/shop' })
+  })
+
+  it('reads the only repository a page is narrowed to, and keeps the filter in its link', () => {
+    for (const to of ['/tests/flaky?var-repo=acme/shop', '/tuning?tab=storage&var-repo=acme/shop'])
+      expect(thingAt(to)).toEqual({ kind: 'repo', repo: 'acme/shop', tab: 'overview', href: to })
+    expect(thingAt('/queue?var-repo=acme/shop&var-repo=acme/api')).toMatchObject({ kind: 'page' })
   })
 
   it('takes every other address of the app as a page', () => {
     expect(thingAt('/runs?status=failed')).toEqual({ kind: 'page', href: '/runs?status=failed' })
     expect(thingAt('/')).toMatchObject({ kind: 'page' })
-  })
-
-  it('leaves out what every page has in common, which a link takes along when someone reaches for it', () => {
-    expect(thingAt('/runs?status=failed&range=7d&demo')).toEqual({
-      kind: 'page',
-      href: '/runs?status=failed',
-    })
   })
 
   it('completes an address that names only a job of the run on screen', () => {
@@ -207,6 +210,17 @@ describe('findThing', () => {
     expect(shown(branch)).toEqual({ kind: 'repo', at: 'repo', mark: 'repo' })
   })
 
+  it('leaves out what every page has in common, which a link takes along when someone reaches for it', () => {
+    const link = el('a', { href: '/runs?status=failed&range=7d&demo&var-repo=acme/web' })
+    expect(findThing(link)?.thing).toEqual({ kind: 'page', href: '/runs?status=failed' })
+  })
+
+  it('takes the words of a link that says a filter itself, not what it mixed them with', () => {
+    const said = '/queue?var-repo=acme/shop'
+    const link = el('a', { href: `${said}&range=7d`, 'data-context': said })
+    expect(findThing(link)?.thing.href).toBe(said)
+  })
+
   it('takes a row that is no link from its attribute, and nothing from an empty one', () => {
     const label = el('span')
     el('button', { id: 'job', 'data-context': '/run/acme/shop/512/2?tab=jobs&job=7' }, [label])
@@ -223,6 +237,26 @@ describe('findThing', () => {
     ])
     for (const here of ['/pr/acme/shop/41', '/run/acme/shop/9/1'])
       expect(findThing(label, here)?.thing).toMatchObject({ kind: 'job', run, job: 7 })
+  })
+
+  it('takes the name of a page for what the page is about, whatever is open in it', () => {
+    const [name, words] = [el('h1'), el('span')]
+    el('span', { id: 'crumb', 'aria-current': 'page' }, [words])
+    const about = (here: string) => findThing(name, here)?.thing
+    expect(about('/run/acme/shop/512/2?tab=jobs&job=7')).toEqual({
+      kind: 'run',
+      run,
+      href: '/run/acme/shop/512/2',
+    })
+    expect(about('/pr/acme/shop/41?tab=files')).toMatchObject({ kind: 'pr', href: '/pr/acme/shop/41' })
+    expect(about('/r/acme/shop/runs')).toMatchObject({ kind: 'repo', tab: 'overview' })
+    expect(about(href({ name: 'e2e', repo: 'acme/shop', test: 'ab12' }))).toMatchObject({ kind: 'test' })
+    expect(findThing(words, '/pr/acme/shop/41')?.mark.name).toBe('crumb')
+  })
+
+  it('leaves the browser its menu on the name of a page that only lists things', () => {
+    for (const here of ['/', '/runs?status=failed', '/tests/flaky', '/settings/display'])
+      expect(findThing(el('h1'), here)).toBeNull()
   })
 
   it('leaves the browser its menu in fields, on links that leave the app and on the page', () => {

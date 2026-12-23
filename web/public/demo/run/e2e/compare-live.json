@@ -11,11 +11,11 @@
   {
    "framework": "playwright",
    "base": {
-    "run_id": 50322552217,
+    "run_id": 50322349809,
     "run_attempt": 1,
-    "run_number": 1116,
-    "sha": "5d41402abc4b2a76b9719d911017c592ae1f3c08",
-    "at": "2026-12-18T09:40:12Z",
+    "run_number": 1115,
+    "sha": "ab4430cb1d82a782b7389b0976e318f0b5de3d5b",
+    "at": "2026-12-18T11:45:40Z",
     "duration_ms": 31240,
     "totals": {
      "tests": 24,
@@ -58,7 +58,7 @@
        "duration_ms": 7020,
        "base_duration_ms": 2380,
        "failure": "new",
-       "error": "Error: expect(page).toHaveScreenshot(expected) failed"
+       "error": "Error: expect(page).toHaveScreenshot(expected) failed\nSnapshot: home.png"
       }
      ]
     },
@@ -80,7 +80,7 @@
        "base_duration_ms": 22104,
        "failure": "known",
        "broken": true,
-       "error": "Error: expect(locator).toHaveText(expected) failed"
+       "error": "Error: expect(locator).toHaveText(expected) failed\nLocator: getByRole('status')\nExpected: \"Payment accepted\""
       }
      ]
     },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { bps, money, reportUsd, totalMicros } from './derive'
+import { bps, listsOf, reportUsd, totalMicros } from './derive'
 import demoCost from '../../../public/demo/cost.json'
 import { readCost, type CostReport, type CostRow } from './types'
 
@@ -17,21 +17,25 @@ const row = (over: Partial<CostRow> = {}): CostRow => ({
   ...over,
 })
 
-describe('money', () => {
-  it('formats micro-dollars once: cents from a dollar up, up to four decimals below it', () => {
-    expect(money(12000)).toBe('$0.012')
-    expect(money(6000)).toBe('$0.006')
-    expect(money(1500)).toBe('$0.0015')
-    expect(money(500000)).toBe('$0.50')
-    expect(money(106000)).toBe('$0.106')
-    expect(money(1_250_000)).toBe('$1.25')
-    expect(money(0)).toBe('$0.00')
-  })
-})
-
 describe('totalMicros', () => {
   it('adds hosted and self-hosted cost', () => {
     expect(totalMicros(row({ costMicros: 30000, selfHostedCostMicros: 10000 }))).toBe(40000)
+  })
+})
+
+describe('the lists of a page that is narrowed', () => {
+  it('are all of them while it shows every repository', () => {
+    expect(listsOf({})).toEqual(['repositories', 'workflows', 'runners', 'jobs', 'budgets'])
+  })
+
+  it('start with the workflows of one repository, which is not compared with others', () => {
+    expect(listsOf({ only: 'o/r' })).toEqual(['workflows', 'runners', 'jobs', 'budgets'])
+  })
+
+  it('leave out the budgets of one workflow or one branch type, which has none', () => {
+    expect(listsOf({ workflow: 'ci' })).toEqual(['repositories', 'runners', 'jobs'])
+    expect(listsOf({ ref: 'pr' })).toEqual(['repositories', 'workflows', 'runners', 'jobs'])
+    expect(listsOf({ only: 'o/r', workflow: 'ci', ref: 'pr' })).toEqual(['runners', 'jobs'])
   })
 })
 

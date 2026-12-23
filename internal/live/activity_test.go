@@ -43,9 +43,6 @@ func (c *clock) advance(d time.Duration) { c.t.Add(int64(d.Seconds())) }
 func probePoller(src model.Source, c *clock, repos ...string) *Poller {
 	p := New(Options{Repos: repos, Source: src})
 	p.now = c.now
-	for _, r := range p.repos {
-		r.calls, r.cond, r.hits = newHourCounter(c.now()), newHourCounter(c.now()), newHourCounter(c.now())
-	}
 	return p
 }
 

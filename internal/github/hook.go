@@ -8,8 +8,8 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
-// Hook is what one verified webhook delivery says about a repository: a run, or one job of a run.
-// Run is set for workflow_run; Job and Ref are set for workflow_job and check_run, where Ref.Attempt is 0 when the payload does not say.
+// Hook is what one verified delivery says: Run for workflow_run; Job and Ref for workflow_job and check_run, where Ref.Attempt is 0 when the payload has none;
+// SHA for the commit of a check_run that is no job; Pull for pull_request and pull_request_review.
 type Hook struct {
 	Event  string
 	Action string
@@ -17,6 +17,8 @@ type Hook struct {
 	Ref    model.RunRef
 	Run    *model.Run
 	Job    *model.Job
+	SHA    string
+	Pull   *PullHook
 }
 
 type hookRepo struct {
@@ -41,6 +43,7 @@ type hookCheck struct {
 	CompletedAt *time.Time `json:"completed_at"`
 	DetailsURL  string     `json:"details_url"`
 	HTMLURL     string     `json:"html_url"`
+	HeadSHA     string     `json:"head_sha"`
 	App         struct {
 		Slug string `json:"slug"`
 	} `json:"app"`
@@ -82,17 +85,27 @@ func ParseHook(event string, body []byte, observed time.Time) (Hook, bool) {
 		var p struct {
 			CheckRun *hookCheck `json:"check_run"`
 		}
-		if json.Unmarshal(body, &p) == nil && p.CheckRun != nil && p.CheckRun.ID != 0 && p.CheckRun.App.Slug == "github-actions" {
-			repo, id, attempt, err := ParseRunURL(p.CheckRun.DetailsURL)
-			if err == nil && strings.EqualFold(repo, h.Repo) {
-				c := p.CheckRun
+		if json.Unmarshal(body, &p) == nil && p.CheckRun != nil && p.CheckRun.ID != 0 {
+			c := p.CheckRun
+			repo, id, attempt, err := ParseRunURL(c.DetailsURL)
+			switch {
+			case c.App.Slug == "github-actions" && err == nil && strings.EqualFold(repo, h.Repo):
 				job := model.Job{
 					ID: c.ID, Name: c.Name, Status: model.Status(c.Status), Conclusion: model.Conclusion(c.Conclusion),
 					StartedAt: c.StartedAt, CompletedAt: c.CompletedAt, URL: c.HTMLURL,
 				}
-				job.Group, job.Index = groupIndex(c.Name)
+				job.Group, job.Index = model.PartOf(c.Name)
 				h.Job, h.Ref.ID, h.Ref.Attempt = &job, id, attempt
+			case !strings.HasPrefix(c.Name, samplerPrefix):
+				h.SHA = c.HeadSHA
 			}
+		}
+	case "pull_request", "pull_request_review":
+		var p struct {
+			PullRequest json.RawMessage `json:"pull_request"`
+		}
+		if json.Unmarshal(body, &p) == nil && len(p.PullRequest) > 0 {
+			h.Pull = pullOf(p.PullRequest, event == "pull_request")
 		}
 	}
 	return h, true

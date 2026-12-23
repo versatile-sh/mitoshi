@@ -1,8 +1,9 @@
 import type { Page, Route } from '@playwright/test'
 
-export type Reading = 'waiting' | 'listed' | 'read' | 'refused'
+/** How far one repository is: `idle` is one that was read and has no run. */
+export type Reading = 'waiting' | 'listed' | 'read' | 'refused' | 'idle'
 
-/** A local server with a scripted GitHub behind it, for what no sample data shows: a repository answers when the test says so, and `slowMs` is how long the overview and each list of runs take. */
+/** A local server with a scripted GitHub behind it, for what no sample data shows: a repository answers when the test says so, and `slowMs` is how long the overview and each list of runs take. `refreshed` is what a person asked for with the button, without the look that a page takes by itself when it opens. */
 export type GithubServer = {
   repos: Map<string, Reading>
   refreshed: string[][]
@@ -40,6 +41,27 @@ const hasRuns = (state: Reading) => state === 'listed' || state === 'read'
 
 const runsOf = (repo: string, state: Reading | undefined) =>
   state && hasRuns(state) ? Array.from({ length: RUNS }, (_, i) => runOf(repo, i, state === 'read')) : []
+
+const everyRunOf = (server: GithubServer, picked: readonly string[]) => {
+  const asked = [...server.repos].filter(([repo]) => picked.length === 0 || picked.includes(repo))
+  const runs = asked
+    .flatMap(([repo, state]) => runsOf(repo, state))
+    .toSorted((a, b) => b.created_at.localeCompare(a.created_at))
+  const n = runs.length
+  return {
+    runs,
+    total: n,
+    found: n,
+    in_range: n,
+    running: 0,
+    failed: 0,
+    passed: n,
+    repos: asked.length,
+    newest: runs[0]?.created_at ?? null,
+  }
+}
+
+const NO_OPTIONS = { options: [], total: 0 }
 
 const cardOf = (repo: string, state: Reading) => {
   const runs = runsOf(repo, state)
@@ -133,6 +155,10 @@ const answer = (server: GithubServer, route: Route): unknown => {
       return overviewOf(server)
     case 'GET runs':
       return runsOf(repo, server.repos.get(repo))
+    case 'GET fleet/runs':
+      return everyRunOf(server, url.searchParams.getAll('repo'))
+    case 'GET fleet/options':
+      return { workflow: NO_OPTIONS, branch: NO_OPTIONS, event: NO_OPTIONS, actor: NO_OPTIONS }
     case 'GET settings':
       return settingsOf(server)
     case 'GET github/status':
@@ -146,7 +172,7 @@ const answer = (server: GithubServer, route: Route): unknown => {
       return settingsOf(server)
     }
     case 'POST refresh': {
-      server.refreshed.push(repo === '' ? [] : repo.split(','))
+      if (!url.searchParams.has('look')) server.refreshed.push(repo === '' ? [] : repo.split(','))
       return [...server.repos].map(([name, state]) => syncOf(name, state))
     }
     default:
@@ -171,7 +197,8 @@ export const startGithubServer = async (
     const json = answer(server, route)
     const { overview, runs } = server.slowMs
     const { pathname } = new URL(route.request().url())
-    const wait = pathname === '/api/overview' ? overview : pathname === '/api/runs' ? runs : 0
+    const isList = pathname === '/api/runs' || pathname === '/api/fleet/runs'
+    const wait = pathname === '/api/overview' ? overview : isList ? runs : 0
     if (wait > 0) await new Promise((done) => setTimeout(done, wait))
     return json === undefined
       ? route.fulfill({ status: 404, json: { title: 'Not Found', status: 404 } })

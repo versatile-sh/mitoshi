@@ -25,7 +25,8 @@ const (
 	GapLabel  = "Between steps"
 )
 
-// Node is a workflow, a job or a step in the map of runner time. N is how many runs, jobs or steps ran, MedianS the median of one, and Kind the kind of a step.
+// Node is a workflow, a job or a step in the map of machine time. N is how many runs, jobs or steps ran, MedianS the median of one, and Kind the kind of a step.
+// Kinds is the time of a workflow by kind of step, those of its small steps included.
 type Node struct {
 	Label      string  `json:"label"`
 	Repo       string  `json:"repo,omitempty"`
@@ -35,17 +36,18 @@ type Node struct {
 	N          int     `json:"n"`
 	MedianS    float64 `json:"median_s"`
 	Rest       bool    `json:"rest,omitempty"`
+	Kinds      []Share `json:"kinds,omitempty"`
 	Children   []Node  `json:"children,omitempty"`
 }
 
-// Share is the runner time of one kind of step.
+// Share is the machine time of one kind of step.
 type Share struct {
 	Kind    string  `json:"kind"`
 	RunnerS float64 `json:"runner_s"`
 	Pct     float64 `json:"pct"`
 }
 
-// TimeMap is where the runner time of the window went: by workflow, job and step, and by kind of step.
+// TimeMap is where the machine time of the window went: by workflow, job and step, and by kind of step.
 // Only the Analysed of its Runs were read; each workflow is as large as if the others had been like them.
 type TimeMap struct {
 	RunnerS    float64 `json:"runner_s"`
@@ -106,29 +108,44 @@ func capNodes(nodes []Node, most int) []Node {
 	if len(nodes) <= most {
 		return nodes
 	}
-	rest := Node{Label: RestLabel, Kind: detect.KindOther, Rest: true}
+	rest, kinds := Node{Label: RestLabel, Kind: detect.KindOther, Rest: true}, map[string]float64{}
 	for _, n := range nodes[most-1:] {
 		rest.RunnerS += n.RunnerS
 		rest.CostMicros += n.CostMicros
 		rest.N += n.N
+		for _, k := range n.Kinds {
+			kinds[k.Kind] += k.RunnerS
+		}
 	}
+	rest.Kinds = shares(kinds, rest.RunnerS)
 	return append(nodes[:most-1:most-1], rest)
 }
 
-func finished(j model.Job) bool {
-	return j.StartedAt != nil && j.CompletedAt != nil && !j.CompletedAt.Before(*j.StartedAt) && j.Conclusion != model.ConclusionSkipped
+func shares(kinds map[string]float64, whole float64) []Share {
+	var out []Share
+	for k, s := range kinds {
+		out = append(out, Share{Kind: k, RunnerS: s, Pct: round1(100 * s / math.Max(1, whole))})
+	}
+	slices.SortFunc(out, func(a, b Share) int {
+		return cmp.Or(cmp.Compare(b.RunnerS, a.RunnerS), strings.Compare(a.Kind, b.Kind))
+	})
+	return out
 }
 
-// MapTime adds up the runner time of the jobs of the workflows, matrix expansions merged, and prices it at p.
+func finished(j model.Job) bool {
+	return !j.Kept && j.StartedAt != nil && j.CompletedAt != nil && !j.CompletedAt.Before(*j.StartedAt) && j.Conclusion != model.ConclusionSkipped
+}
+
+// MapTime adds up the machine time of the jobs of the workflows, matrix expansions merged, and prices it at p.
 func MapTime(flows []Flow, p cost.Prices) TimeMap {
 	kinds := map[string]float64{}
 	out := TimeMap{Workflows: []Node{}, Kinds: []Share{}}
 	var nodes []Node
 	for _, f := range flows {
 		tree := &branch{node: Node{Label: f.Workflow, Repo: f.Repo}}
-		scale := f.scale()
+		scale, own := f.scale(), map[string]float64{}
 		for _, r := range f.Runs {
-			tree.run(r, p, scale, kinds)
+			tree.run(r, p, scale, own)
 		}
 		out.Runs += max(f.Rate.Runs, len(f.Runs))
 		out.Analysed += len(f.Runs)
@@ -136,6 +153,10 @@ func MapTime(flows []Flow, p cost.Prices) TimeMap {
 			continue
 		}
 		n := tree.build(scale, treeJobs, treeSteps)
+		n.Kinds = shares(own, n.RunnerS)
+		for k, s := range own {
+			kinds[k] += s
+		}
 		out.RunnerS += n.RunnerS
 		out.CostMicros += n.CostMicros
 		for _, j := range n.Children {
@@ -146,19 +167,13 @@ func MapTime(flows []Flow, p cost.Prices) TimeMap {
 	if len(nodes) == 0 {
 		return out
 	}
-	out.Workflows = capNodes(nodes, treeFlows)
-	for k, s := range kinds {
-		out.Kinds = append(out.Kinds, Share{Kind: k, RunnerS: s, Pct: round1(100 * s / math.Max(1, out.RunnerS))})
-	}
-	slices.SortFunc(out.Kinds, func(a, b Share) int {
-		return cmp.Or(cmp.Compare(b.RunnerS, a.RunnerS), strings.Compare(a.Kind, b.Kind))
-	})
+	out.Workflows, out.Kinds = capNodes(nodes, treeFlows), shares(kinds, out.RunnerS)
 	return out
 }
 
 func (b *branch) run(r model.Run, p cost.Prices, scale float64, kinds map[string]float64) {
 	total, micros := 0.0, int64(0)
-	for _, j := range r.Jobs {
+	for _, j := range r.Executions() {
 		if !finished(j) {
 			continue
 		}

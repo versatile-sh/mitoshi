@@ -52,7 +52,7 @@ func (h *Handlers) Logout(w http.ResponseWriter, r *http.Request) {
 		}
 		h.Audit.Audit(r.Context(), actor, "logout", "", "")
 	}
-	http.SetCookie(w, &http.Cookie{Name: SessionCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: a.Secure})
+	a.clearSession(w, r)
 	httpx.WriteJSON(w, http.StatusOK, logoutAnswer{Status: "ok", Redirect: next})
 }
 

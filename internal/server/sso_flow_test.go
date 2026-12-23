@@ -12,6 +12,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/governance"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 func TestOIDCLoginRejectsBadIDTokens(t *testing.T) {
@@ -189,7 +190,7 @@ func TestAppTokenAndForeignCredentialsNeverServeData(t *testing.T) {
 			t.Errorf("%q: %d %s", hdr, rec.Code, rec.Body.String())
 		}
 	}
-	forged := &http.Cookie{Name: auth.SessionCookie, Value: "AAAA.BBBB"}
+	forged := &http.Cookie{Name: httpx.CookieName(auth.SessionCookie, true), Value: "AAAA.BBBB"}
 	if got := f.get("/api/runs?repo=o/web", forged).Code; got != http.StatusUnauthorized {
 		t.Fatalf("forged cookie: %d", got)
 	}

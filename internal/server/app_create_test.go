@@ -9,11 +9,11 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -43,7 +43,7 @@ func newFlow(t *testing.T, ex appExchange) *appCreateFlow {
 	}
 }
 
-func TestLocalManifestMatchesDeployPermissions(t *testing.T) {
+func TestTheLocalAppAsksForTheRightsOfTheTeamAppButTheMembers(t *testing.T) {
 	t.Parallel()
 	raw, err := os.ReadFile("../../deploy/github-app/manifest.json")
 	if err != nil {
@@ -55,8 +55,15 @@ func TestLocalManifestMatchesDeployPermissions(t *testing.T) {
 	if err := json.Unmarshal(raw, &deploy); err != nil {
 		t.Fatal(err)
 	}
-	if got := localManifest("n", "http://127.0.0.1:1/callback").Permissions; !reflect.DeepEqual(got, deploy.Permissions) {
-		t.Fatalf("permissions drifted from deploy/github-app/manifest.json: %v vs %v", got, deploy.Permissions)
+	want := maps.Clone(deploy.Permissions)
+	delete(want, "members")
+	if got := localManifest("n", "http://127.0.0.1:1/callback").Permissions; !maps.Equal(got, want) {
+		t.Errorf("the App of one machine asks for %v, want what deploy/github-app/manifest.json asks for without the members: %v", got, want)
+	}
+	for name, right := range want {
+		if right != "read" {
+			t.Errorf("%s asks for %s", name, right)
+		}
 	}
 }
 
@@ -68,6 +75,30 @@ func TestAppCreateFormPostsManifestToGitHub(t *testing.T) {
 	body := rec.Body.String()
 	if rec.Code != http.StatusOK || !strings.Contains(body, `action="https://github.com/settings/apps/new?state=state-123"`) || !strings.Contains(body, "redirect_url") {
 		t.Fatalf("code=%d body=%s", rec.Code, body)
+	}
+	if strings.Contains(body, "<script") || strings.Contains(body, "onload") || !strings.Contains(body, `<button class="button">Continue to GitHub</button>`) {
+		t.Errorf("the page goes to GitHub before anybody read what it asks for: %s", body)
+	}
+}
+
+func TestAppCreateSaysWhatEachRightIsForBeforeGitHubAsks(t *testing.T) {
+	t.Parallel()
+	f := newFlow(t, nil)
+	rec := httptest.NewRecorder()
+	f.handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	body := rec.Body.String()
+	if !strings.Contains(body, "all of them read only") || !strings.Contains(body, "<dt>Contents</dt><dd>The workflow file, for the lines between jobs.") {
+		t.Errorf("the page does not say that Contents is the workflow file, read only: %s", body)
+	}
+	if n := strings.Count(body, "<dt>"); n != len(f.manifest.Permissions) {
+		t.Errorf("the page explains %d rights, the App asks for %d", n, len(f.manifest.Permissions))
+	}
+	guide, err := os.ReadFile("../../docs/guide/06-team-server.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(body, "docs/guide/06-team-server.md#the-rights-of-the-app") || !strings.Contains(string(guide), "\n### The rights of the App\n") {
+		t.Error("the page does not lead to the table of the rights")
 	}
 }
 
@@ -128,8 +159,8 @@ func TestAppCreateExchangeFailureLeavesNothingStored(t *testing.T) {
 	})
 	rec := httptest.NewRecorder()
 	f.handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/callback?code=abc&state=state-123", nil))
-	if rec.Code != http.StatusBadGateway {
-		t.Fatalf("code=%d", rec.Code)
+	if body := rec.Body.String(); rec.Code != http.StatusBadGateway || !strings.Contains(body, "The App was not created") || strings.Contains(body, "422") {
+		t.Fatalf("code=%d body=%s", rec.Code, body)
 	}
 	if res := <-f.done; res.err == nil {
 		t.Fatal("want the error reported")

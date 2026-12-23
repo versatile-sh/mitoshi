@@ -84,6 +84,32 @@ func TestOverviewCountComesFromTheSourceAndIsCached(t *testing.T) {
 	}
 }
 
+type coveringHub struct {
+	*fakeHub
+	from time.Time
+}
+
+func (h coveringHub) Covers(_ string, since time.Time) bool { return !since.Before(h.from) }
+
+func TestRunsThatAreAllListedAreCountedHere(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	src := &countingSource{count: model.RunCount{Total: 412, Failed: 9}}
+	hub := coveringHub{newFakeHub(), now.Add(-48 * time.Hour)}
+	hub.runs["o/r"] = []model.RunSummary{
+		{RunRef: model.RunRef{ID: 2}, CreatedAt: now.Add(-time.Hour), Status: model.StatusCompleted, Conclusion: model.ConclusionFailure},
+		{RunRef: model.RunRef{ID: 1}, CreatedAt: now.Add(-2 * time.Hour), Status: model.StatusCompleted, Conclusion: model.ConclusionSuccess},
+	}
+	s := New(Deps{Hub: hub, UI: testUI, Source: src, Now: func() time.Time { return now }}, Options{Repos: []string{"o/r"}})
+	for since, want := range map[string]struct{ runs, failed, asked int }{"24h": {2, 1, 0}, "7d": {412, 9, 1}} {
+		before := int(src.calls.Load())
+		card := overviewOf(t, s, "?since="+since).Repos[0]
+		if asked := int(src.calls.Load()) - before; card.Runs != want.runs || card.FailedRuns != want.failed || asked != want.asked {
+			t.Errorf("since %s: %d runs, %d failed after %d counts of GitHub, want %+v", since, card.Runs, card.FailedRuns, asked, want)
+		}
+	}
+}
+
 type failingCounter struct{ model.Source }
 
 func (failingCounter) CountRuns(context.Context, string, time.Time) (model.RunCount, error) {

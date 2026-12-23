@@ -44,15 +44,15 @@ A step that finds no parser match gets a generic failure. Its message and excerp
 
 A failed step that has no line in the log is named by a failure without an excerpt; the steps that passed are never blamed for it.
 
-`diag.Refine` runs over the failures of a whole run: it collapses identical failures (same step number, kind, tool, test or location and title) of sibling jobs into one with `job_ids` and `count`; turns the generic failure of a gate job (step or job name such as "...succeeded", "gate", "ci-ok", "all checks"; restricted to the failed jobs it `needs`, seen through the jobs that were skipped between, when they are known) into kind `gate` "Gate failed because <jobs> failed" with `upstream` failure ids; and explains a cancelled job when the history shows a newer run of the same workflow and branch created within 90 seconds of the cancel (concurrency cancel-in-progress) or a failed sibling of the same matrix that finished just before it (fail-fast). The API does not say who cancelled a run by hand, so that case keeps the generic text.
+`diag.Refine` runs over the failures of a whole run: it collapses identical failures (same step number, kind, tool, test or location and title) of sibling jobs into one with `job_ids` and `count`; turns the generic failure of a gate job (step or job name such as "...succeeded", "gate", "ci-ok", "all checks"; restricted to the failed jobs it `needs`, seen through the jobs that were skipped between, when they are known) into kind `gate` "Red only because <jobs> failed" with `upstream` failure ids; and explains a cancelled job when the history shows a newer run of the same workflow and branch created within 90 seconds of the cancel (concurrency cancel-in-progress) or a failed sibling of the same matrix that finished just before it (fail-fast). The API does not say who cancelled a run by hand, so that case keeps the generic text.
 
 `diag.Order` ranks the failures of a run, the best place to start first, and every reader keeps that order: the Failures tab, the run as JSON for an assistant, the prompt and MCP. A failure of a job comes after those of the failed jobs that job needs, a failure of a later step after the step that broke first, and gates come last. Among the rest, what broke by itself leads flaky failures and cancelled jobs, and a known cause leads an unknown one. The needs come from the workflow file of the run (`Job.Needs`, the names of jobs or matrix groups of the run); without them a job that GitHub created after a failed job had ended comes after it. `upstream` names the failures that came before: those a gate reports, those of an earlier step of the job, or those of the failed jobs it needs. It is empty for a failure that stands by itself, and for one that is only placed by time.
 
-A failure carries `id` (stable for the same job, step, kind, tool, test or location, and title), `kind`, `tool`, `title`, `test`, `file`, `line`, `message`, an `excerpt` of at most 30 lines of at most 400 bytes, `log_line` (1-based in the whole job log), and a `hint`. Lint, TypeScript and golangci-lint output is capped at 25 failures per tool with one summary failure for the rest.
+A failure carries `id` (stable for the same job, step, kind, tool, test or location, and title), `kind`, `tool`, `rule` (the check of a linter that found it, when its line names one), `title`, `test`, `file`, `line`, `message`, an `excerpt` of at most 30 lines of at most 400 bytes, `log_line` (1-based in the whole job log), and a `hint`. Lint, TypeScript and golangci-lint output is capped at 25 failures per tool with one summary failure for the rest.
 
 Annotations of failed jobs add failures that have no log, such as `The runner ... lost communication with the server` and `exceeded the maximum execution time` (kind `timeout`, at the step that was cut, also for a job that GitHub calls cancelled); they are not repeated when the log already produced the same failure.
 
-Everything that comes from CI (titles, tests, files, messages, excerpts) is untrusted text, bounded and stripped of control characters. `Failure.Hint` names the test, package or file in its commands for the reader; the findings never copy it: `Finding.Action.Text` is fixed text per kind and the failure text is in `Finding.Untrusted`.
+Everything that comes from CI (titles, tests, files, messages, excerpts) is untrusted text, bounded and stripped of control characters. `Failure.Hint` names the test, package or file in its commands for the reader; the findings never copy it: `Finding.Happened` and `Finding.Action.Text` are fixed text per kind and the failure text is in `Finding.Untrusted`.
 
 ## Quarantine
 
@@ -60,7 +60,7 @@ Everything that comes from CI (titles, tests, files, messages, excerpts) is untr
 
 ## Flaky
 
-`diag.MarkFlaky` sets `flaky` when the same job (by name) passed in a later attempt of the same run, or passed on the same commit and workflow in the history. A later attempt that failed counts as a pass only when its own diagnosed failures are given and do not contain this failure. The server reads later attempts with `GetRun` (at most four) and the history with `History`. Cancelled failures are never flaky. `first_seen_run` is set when diagnosed earlier runs are supplied through `FlakyInput.KnownRuns`; the server does not supply them yet.
+`diag.MarkFlaky` sets `flaky` when the same job (by name) passed in a later attempt of the same run, or passed on the same commit and workflow in the history. A later attempt that failed counts as a pass only when its own diagnosed failures are given and do not contain this failure. The server reads later attempts with `GetRun` (at most four) and the history with `History`. Cancelled failures are never flaky. `first_seen_run` names the oldest run of the workflow that already had this failure. The server looks through the ten runs before this one, at those whose diagnosis is still in its cache (`FlakyInput.KnownRuns`), so the failure can be older than the run it names.
 
 ## Delivery
 
@@ -75,7 +75,7 @@ Without an App, `diag.Inferred` marks what timing shows, with `inferred: true`: 
 | Detector | From |
 | --- | --- |
 | FAIL001 to FAIL006 | failures of kind test, lint, build, infra, dependency, permission that are not flaky and not quarantined |
-| FAIL007 | failures with `flaky` that are not quarantined |
+| FAIL007 | failures with `flaky` that are not quarantined and not of kind `gate` |
 | OPS001 | `webhook_failed` and `webhook_missing` |
 | OPS002 | `queued_too_long` and `runner_offline` |
 

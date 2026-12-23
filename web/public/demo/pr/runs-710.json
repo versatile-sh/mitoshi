@@ -1,0 +1,7 @@
+{
+ "branch": "feat/print-plan",
+ "commits": [
+  {"sha":"a826634e60d1bb24e2fdb2ae8a2cc6da248cbf2c","subject":"Print the plan before the first shard starts","head":true,"runs":[{"provider":"github","repo":"versatile-sh/vtc","id":50322298809,"attempt":1,"number":1114,"workflow":"ci","branch":"feat/print-plan","sha":"a826634e60d1bb24e2fdb2ae8a2cc6da248cbf2c","event":"pull_request","ref_class":"pr","title":"Print the plan before the first shard starts","actor":"maria","url":"https://github.com/versatile-sh/vtc/actions/runs/50322298809","status":"completed","conclusion":"success","created_at":"2026-12-18T10:55:40Z","duration_s":1271,"queue_s":4,"max_queue_s":14,"jobs_done":28,"jobs_total":28,"findings":11,"top_severity":"high","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":2.726},{"provider":"github","repo":"versatile-sh/vtc","id":50322298758,"attempt":1,"number":1288,"workflow":"lint","branch":"feat/print-plan","sha":"a826634e60d1bb24e2fdb2ae8a2cc6da248cbf2c","event":"pull_request","ref_class":"pr","title":"Print the plan before the first shard starts","actor":"maria","url":"https://github.com/versatile-sh/vtc/actions/runs/50322298758","status":"completed","conclusion":"success","created_at":"2026-12-18T10:55:37Z","duration_s":122,"queue_s":6,"max_queue_s":9,"jobs_done":3,"jobs_total":3,"findings":3,"top_severity":"low","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":0.03}]}
+ ],
+ "more": false
+}

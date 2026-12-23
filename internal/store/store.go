@@ -3,6 +3,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -206,6 +207,13 @@ func splitRepo(repo string) (owner, name string, err error) {
 		return "", "", ErrInvalidRef
 	}
 	return strings.ToLower(owner), name, nil
+}
+
+func runOf(raw []byte) (model.Run, error) {
+	var r model.Run
+	err := json.Unmarshal(raw, &r)
+	r.MarkJobs()
+	return r, err
 }
 
 func validRef(ref model.RunRef) error {

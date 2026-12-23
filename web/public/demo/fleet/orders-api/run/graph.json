@@ -1,11 +1,11 @@
 {
  "nodes": [
   {"id":"build","label":"build","job_ids":[5032244160900],"status":"completed","conclusion":"success","pct":100,"duration_s":84,"queue_s":7,"cpu_avg":null,"mem_peak_pct":null,"findings":1,"top_severity":"low","lane":"stage-1"},
-  {"id":"unit","label":"unit","job_ids":[5032244160901],"status":"completed","conclusion":"success","pct":100,"duration_s":172,"queue_s":5,"cpu_avg":null,"mem_peak_pct":null,"findings":1,"top_severity":"info","lane":"stage-1"},
-  {"id":"integration#0","label":"integration (postgres-16)","job_ids":[5032244160902],"status":"completed","conclusion":"failure","pct":100,"duration_s":242,"queue_s":6,"cpu_avg":48.4097870992135,"mem_peak_pct":97.83419804298319,"findings":2,"top_severity":"high","lane":"stage-2","matrix":{"group":"integration","index":0,"total":2}},
-  {"id":"integration#1","label":"integration (postgres-17)","job_ids":[5032244160903],"status":"completed","conclusion":"success","pct":100,"duration_s":508,"queue_s":4,"cpu_avg":57.507304788643566,"mem_peak_pct":96.03421645588242,"findings":4,"top_severity":"medium","lane":"stage-2","matrix":{"group":"integration","index":1,"total":2}},
-  {"id":"contract","label":"contract","job_ids":[5032244160904],"status":"completed","conclusion":"success","pct":100,"duration_s":128,"queue_s":11,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-2"},
-  {"id":"image","label":"image","job_ids":[5032244160905],"status":"completed","conclusion":"success","pct":100,"duration_s":190,"queue_s":6,"cpu_avg":null,"mem_peak_pct":null,"findings":1,"top_severity":"info","lane":"stage-2"}
+  {"id":"unit","label":"unit","job_ids":[5032244160901],"status":"completed","conclusion":"success","pct":100,"duration_s":189,"queue_s":5,"cpu_avg":null,"mem_peak_pct":null,"findings":1,"top_severity":"info","lane":"stage-1"},
+  {"id":"integration#0","label":"integration (postgres-16)","job_ids":[5032244160902],"status":"completed","conclusion":"failure","pct":100,"duration_s":263,"queue_s":6,"cpu_avg":49.41167336371417,"mem_peak_pct":97.83419804298319,"findings":2,"top_severity":"high","lane":"stage-2","matrix":{"group":"integration","index":0,"total":2}},
+  {"id":"integration#1","label":"integration (postgres-17)","job_ids":[5032244160903],"status":"completed","conclusion":"success","pct":100,"duration_s":560,"queue_s":4,"cpu_avg":56.282739944455244,"mem_peak_pct":96.03421645588242,"findings":2,"top_severity":"info","lane":"stage-2","matrix":{"group":"integration","index":1,"total":2}},
+  {"id":"contract","label":"contract","job_ids":[5032244160904],"status":"completed","conclusion":"success","pct":100,"duration_s":140,"queue_s":11,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-2"},
+  {"id":"image","label":"image","job_ids":[5032244160905],"status":"completed","conclusion":"success","pct":100,"duration_s":211,"queue_s":6,"cpu_avg":null,"mem_peak_pct":null,"findings":1,"top_severity":"info","lane":"stage-2"}
  ],
  "edges": [
   {"from":"build","to":"contract"},

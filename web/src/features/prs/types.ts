@@ -1,10 +1,13 @@
-import type { Conclusion, Finding, Freshness, RunSummary, Status } from '../../model/types'
+import type { Conclusion, Freshness, RunSummary, Status } from '../../model/types'
 
 /** Most pull requests the server returns for one repository in one call. */
 export const OPEN_PRS_LIMIT = 100
 
+/** How many closed pull requests one page holds: GitHub answers for these within about a second. */
+export const CLOSED_PRS_LIMIT = 50
+
 export type PrState = 'open' | 'closed' | 'merged'
-export type RollupState = 'success' | 'failure' | 'running' | 'pending' | 'neutral'
+export type RollupState = 'success' | 'failure' | 'running' | 'pending' | 'neutral' | 'unknown'
 
 export type CheckRollup = {
   total: number
@@ -31,9 +34,14 @@ export type PrSummary = {
   state: PrState
   draft: boolean
   url: string
+  created_at?: string
   updated_at: string
   head_sha: string
   checks: CheckRollup
+  /** What GitHub says of its reviews: `NONE` when no rule asks for one, absent when nobody asked GitHub. */
+  review_decision?: string
+  /** `CONFLICTING` when it cannot merge as it is; absent when nobody asked GitHub. */
+  mergeable?: string
 }
 
 /** One page of pull requests, newest updated first; `next` is the opaque cursor of the following page. */
@@ -58,37 +66,11 @@ export type Check = {
   annotations_count: number
 }
 
-export type PrJob = {
-  job_id: number
-  name: string
-  status: Status
-  conclusion?: Conclusion
-  duration_s: number
-  progress_pct?: number
-}
-
-export type PrWorkflow = {
-  run_id: number
-  attempt: number
-  workflow: string
-  status: Status
-  conclusion?: Conclusion
-  duration_s: number
-  jobs_done: number
-  jobs_total: number
-  progress_pct?: number
-  jobs: PrJob[]
-}
-
-export type PrFinding = Finding & { run_id: number; attempt: number }
-
-/** Pull request dashboard payload; every field after `checks` is optional so older servers still render. */
+/** A pull request with the runs and the checks of its latest commit. */
 export type PrDetail = Freshness & {
   pr: PrSummary
   runs: RunSummary[]
   checks: Check[]
-  workflows?: PrWorkflow[]
-  findings?: PrFinding[]
 }
 
 /** One commit of the branch of a pull request with the runs it started, newest first; `head` marks the latest commit. */

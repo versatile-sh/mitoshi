@@ -1,4 +1,4 @@
-import { focusIndex } from '../diagnosis/derive'
+import { excerptOf, hintOf, type Excerpt } from '../diagnosis/derive'
 import type { Failure } from '../diagnosis/types'
 import type { Cause } from './report'
 
@@ -11,6 +11,7 @@ export const causeOf = (f: Failure, repo: string): Cause => ({
   kind: f.kind,
   repo,
   tool: f.tool ?? '',
+  rule: f.rule ?? '',
   title: f.title,
   test: f.test ?? '',
   file: f.file ?? '',
@@ -18,11 +19,13 @@ export const causeOf = (f: Failure, repo: string): Cause => ({
   hint: f.hint,
 })
 
-export type LogLines = { lines: string[]; focus: number }
+const MOST_LINES = 20
 
-/** The log lines to show for a cause: the ones around the failure, else the line the cause was read from. */
-export const logLinesOf = (cause: Cause, failure: Failure | undefined): LogLines => {
-  const around = failure?.excerpt ?? []
-  if (failure && around.length > 0) return { lines: around, focus: focusIndex(failure, around) }
-  return { lines: (cause.message || cause.title).split('\n'), focus: 0 }
+/** The log lines to show for a cause: the ones around the failure without the marks of the runner, else the line the cause was read from. */
+export const logLinesOf = (cause: Cause, failure: Failure | undefined): Excerpt => {
+  const around = failure ? excerptOf(failure, MOST_LINES) : undefined
+  return around?.lines.length ? around : { lines: (cause.message || cause.title).split('\n'), focus: 0 }
 }
+
+/** What to do about a cause; its log lines stand above the advice. */
+export const nextOf = (cause: Cause): string => hintOf(cause, 'the lines above')

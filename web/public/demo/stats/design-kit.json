@@ -1,0 +1,14 @@
+{
+ "jobs": [
+  {"repo":"versatile-sh/design-kit","workflow":"ci","job":"visual","runs":16,"failed":0,"cancelled":1,"p50_s":278,"p95_s":297,"queue_p50_s":6,"billed_min":79},
+  {"repo":"versatile-sh/design-kit","workflow":"ci","job":"test","runs":17,"failed":1,"cancelled":0,"p50_s":123,"p95_s":134,"queue_p50_s":5,"billed_min":46},
+  {"repo":"versatile-sh/design-kit","workflow":"ci","job":"lint","runs":17,"failed":4,"cancelled":0,"p50_s":82,"p95_s":95,"queue_p50_s":4,"billed_min":32},
+  {"repo":"versatile-sh/design-kit","workflow":"ci","job":"typecheck","runs":17,"failed":0,"cancelled":0,"p50_s":81,"p95_s":89,"queue_p50_s":5,"billed_min":34},
+  {"repo":"versatile-sh/design-kit","workflow":"ci","job":"bundle-size","runs":16,"failed":0,"cancelled":0,"p50_s":80,"p95_s":89,"queue_p50_s":8,"billed_min":32},
+  {"repo":"versatile-sh/design-kit","workflow":"release","job":"publish","runs":3,"failed":1,"cancelled":0,"p50_s":67,"p95_s":70,"queue_p50_s":9,"billed_min":6}
+ ],
+ "runners": [
+  {"runner":"linux","os":"linux","jobs":86,"runner_s":10633,"billed_min":229,"cost_usd":1.374,"queue_p50_s":6}
+ ],
+ "coverage": {"runs_considered":20,"runs_analysed":20,"runs_failed":0,"truncated":false}
+}

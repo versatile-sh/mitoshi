@@ -222,7 +222,7 @@ func conclusionLabel(c model.Conclusion) string {
 
 func queueSeconds(v model.RunView) (float64, bool) {
 	best, ok := 0.0, false
-	for _, j := range v.Jobs {
+	for _, j := range v.Ran() {
 		if j.StartedAt == nil {
 			continue
 		}
@@ -313,7 +313,7 @@ func (c *CI) Observe(v model.RunView, costUSD *float64) {
 
 func (c *CI) observeJobs(wf wfKey, v model.RunView) {
 	base := wf.base()
-	for _, jv := range v.Jobs {
+	for _, jv := range v.Ran() {
 		if jv.Status != model.StatusCompleted {
 			continue
 		}
@@ -332,7 +332,7 @@ func (c *CI) observeJobs(wf wfKey, v model.RunView) {
 
 func (c *CI) observeWaste(base baseKey, v model.RunView) {
 	var all, cancelled float64
-	for _, jv := range v.Jobs {
+	for _, jv := range v.Ran() {
 		if jv.StartedAt == nil {
 			continue
 		}
@@ -359,7 +359,7 @@ func (c *CI) addWaste(base baseKey, reason string, secs float64) {
 }
 
 func (c *CI) observeRunners(org, repo string, v model.RunView) {
-	for _, jv := range v.Jobs {
+	for _, jv := range v.Ran() {
 		if jv.StartedAt == nil || jv.Conclusion == model.ConclusionSkipped {
 			continue
 		}

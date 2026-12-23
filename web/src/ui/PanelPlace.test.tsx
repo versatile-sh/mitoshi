@@ -40,6 +40,16 @@ describe('a panel on a board', () => {
     expect(onBoard({ only: 'home-runs' })).not.toContain('panel-about')
   })
 
+  it('is a picture of itself in a bare place: no head, no name to point at, nothing to press', () => {
+    for (const only of ['tile-cost', 'home-runs']) {
+      const html = onBoard({ only, bare: true })
+      expect(html).toContain('id="pane-a"')
+      expect(html).not.toMatch(/<header|<button|panel-menu|aria-labelledby/)
+    }
+    expect(onBoard({ only: 'tile-cost', bare: true })).toContain('$')
+    expect(onBoard({ only: 'home-runs', bare: true })).toContain('rows')
+  })
+
   it('has a menu even when it has none on its page', () => {
     expect(onBoard({ only: 'tile-wait' })).toContain('panel-menu')
     expect(

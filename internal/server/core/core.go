@@ -46,9 +46,36 @@ type Lister interface {
 	List(ctx context.Context, repo string) []model.RunSummary
 }
 
+// Lender is the optional part of a Hub that lends the runs it holds: List without a copy, for a reader over many repositories that changes nothing in them.
+// With full the list is as long as it may get, so that older runs may be missing.
+type Lender interface {
+	Lend(ctx context.Context, repo string) (rows []model.RunSummary, full bool)
+}
+
+// Coverer is the optional part of a Hub that says whether its list of a repository holds every run created since a time, so nobody has to ask how many there were.
+type Coverer interface {
+	Covers(repo string, since time.Time) bool
+}
+
 // RunRefresher is the optional part of a Hub that reads one run again because a person asked.
 type RunRefresher interface {
 	RefreshRun(ctx context.Context, repo string, id int64, attempt int) (model.RunView, error)
+}
+
+// Pacer is the optional part of a Hub that says in how long a page that shows one run should ask for it again.
+type Pacer interface {
+	NextLook(repo string, id int64, attempt int) time.Duration
+}
+
+// PullWatcher is the optional part of a Hub that paces the looks of a page at one pull request and takes in the runs they read.
+type PullWatcher interface {
+	LookAtPull(ctx context.Context, repo string, number int, ask func(ctx context.Context) (model.PRLook, error)) (time.Duration, error)
+}
+
+// ListWatcher is the optional part of a Hub that lists the runs of a repository again while a page shows them, one of shown lists; GoesOn says whether one of them goes on.
+type ListWatcher interface {
+	GoesOn(repo string) bool
+	LookAtList(repo string, shown int) time.Duration
 }
 
 // Glancer is the optional part of a Hub that looks at one run for those who follow it, asking GitHub only when what is known is older than fresh.

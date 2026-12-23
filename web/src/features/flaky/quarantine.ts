@@ -34,11 +34,8 @@ export const termText = (term: Term, now: number): string => {
   return end ? `${dayText(end)}, in ${term} days` : 'No end'
 }
 
-/** Until when a test is set aside, in the few words of a row. */
-export const endText = ({ until, expired }: Pick<Quarantine, 'until' | 'expired'>): string => {
-  if (!until) return 'no end'
-  return `${expired ? 'ended' : 'until'} ${dayText(until)}`
-}
+/** The day on which a set aside test counts again, for a column that says Until. */
+export const endText = ({ until }: Pick<Quarantine, 'until'>): string => (until ? dayText(until) : 'No end')
 
 const oneLine = (text: string): string => text.replaceAll(/\s+/g, ' ').trim()
 

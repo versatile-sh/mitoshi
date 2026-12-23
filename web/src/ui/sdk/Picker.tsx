@@ -40,9 +40,11 @@ const List = ({
   takesFocus = false,
 }: ListProps) => {
   const reserve = options.some((o) => o.hint)
+  const chosen = options.find((o) => o.value === value)
   return (
     <Command
       filter="contains"
+      {...(chosen ? { defaultValue: chosen.value } : {})}
       onAction={(picked) => {
         onSelect(picked)
         close()

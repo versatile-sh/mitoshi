@@ -15,7 +15,7 @@ type Timing struct {
 	Invalid    bool
 }
 
-// Split separates queue wait from execution; a job that started with no creation time, or before it was created, is Invalid, and an unstarted one has neither.
+// Split separates waiting time from execution; a job that started with no creation time, or before it was created, is Invalid, and an unstarted one has neither.
 func Split(j model.Job) Timing {
 	started := j.StartedAt != nil && !j.StartedAt.IsZero()
 	if !started {

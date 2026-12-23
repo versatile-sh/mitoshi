@@ -1,6 +1,15 @@
 import { Button, CopyButton } from '../../ui'
+import { showAnswer } from '../settings/settingAnchor'
 
-/** The secret of a token just created: shown once with a copy button, gone when dismissed or when the page reloads. */
+const focusIn = (row: Element | null | undefined): void =>
+  row?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true })
+
+const showSecret = (row: HTMLElement | null): void => {
+  showAnswer(row)
+  focusIn(row)
+}
+
+/** The secret of a token just created: shown once with a copy button, which has the focus, and gone when dismissed or when the page reloads. The focus then goes back to the row above, whose button made it. */
 export const SecretNotice = ({
   name,
   secret,
@@ -10,7 +19,7 @@ export const SecretNotice = ({
   secret: string
   onDone: () => void
 }) => (
-  <div className="st-row tk-secret" role="status">
+  <div ref={showSecret} className="st-row tk-secret" role="status">
     <div className="st-text">
       <span className="st-name">
         Copy the token <strong>{name}</strong> now
@@ -21,7 +30,13 @@ export const SecretNotice = ({
       <code className="mono tk-secret-value">{secret}</code>
       <span className="tk-secret-acts">
         <CopyButton text={secret} subject="token" variant="primary" />
-        <Button variant="ghost" onClick={onDone}>
+        <Button
+          variant="ghost"
+          onClick={(e) => {
+            focusIn(e.currentTarget.closest('.tk-secret')?.previousElementSibling)
+            onDone()
+          }}
+        >
           Done
         </Button>
       </span>

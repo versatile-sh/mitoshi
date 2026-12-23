@@ -1,0 +1,7 @@
+{
+ "branch": "fix/tax-of-order",
+ "commits": [
+  {"sha":"d957c4d0f3fd1b0837e823a012988548d63bca0c","subject":"Read the tax from the order","head":true,"runs":[{"provider":"github","repo":"versatile-sh/web-shop","id":50322362596,"attempt":1,"number":3404,"workflow":"ci","branch":"fix/tax-of-order","sha":"d957c4d0f3fd1b0837e823a012988548d63bca0c","event":"pull_request","ref_class":"pr","title":"Read the tax from the order","actor":"ines","url":"https://github.com/versatile-sh/web-shop/actions/runs/50322362596","status":"completed","conclusion":"success","created_at":"2026-12-18T11:58:12Z","duration_s":1140,"queue_s":8,"max_queue_s":8,"jobs_done":10,"jobs_total":10,"findings":9,"top_severity":"low","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":0.198}]}
+ ],
+ "more": false
+}

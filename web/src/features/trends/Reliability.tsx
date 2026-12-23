@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { dateTime, duration, pct, plural } from '../../lib/format'
 import { useNow } from '../../lib/now'
+import { outOf } from '../../lib/rates'
 import type { RunSummary } from '../../model/types'
 import { Cell, Empty, Meter, RelativeTime, Table, Th } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
@@ -30,15 +31,19 @@ const stateOf = (red: boolean | null, since: number | null): Fact => {
   return { label, value: 'Failing', tone: 'danger', sub: since === null ? '' : `since ${dateTime(since)}` }
 }
 
-const recoveryOf = ({ closed, medianS, enough }: ReturnType<typeof timeToGreen>): Fact => {
+const recoveryOf = ({ runs, closed, open, medianS, enough }: ReturnType<typeof timeToGreen>): Fact => {
   const label = 'Time to green'
-  if (enough)
-    return { label, value: duration(medianS), sub: `median of ${plural(closed, 'recovery', 'recoveries')}` }
-  if (closed === 0) return { label, value: '–', sub: 'no recovery yet' }
+  if (enough) return { label, value: duration(medianS), sub: `the middle one of ${closed} recoveries` }
+  if (closed === 0)
+    return {
+      label,
+      value: '–',
+      sub: open > 0 ? 'no recovery yet' : runs > 0 ? 'never red in this range' : 'no finished run',
+    }
   return {
     label,
     value: '–',
-    sub: `${plural(closed, 'recovery', 'recoveries')} so far, a median needs ${MIN_EPISODES}`,
+    sub: `${plural(closed, 'recovery', 'recoveries')} so far, it needs ${MIN_EPISODES}`,
   }
 }
 
@@ -52,8 +57,8 @@ const DefaultBranch = ({ runs }: { runs: RunSummary[] }) => {
       id="trends-health"
       size="fill"
       title="Default branch"
-      info="How the default branch did in the range: how many of its finished runs passed, whether it passes now, and how long it stayed red before the next success. A median needs two recoveries."
-      meta={plural(health.finished, 'finished run')}
+      info="How the default branch did in the range: how many of its runs passed, out of those that passed or failed, whether it passes now, and how long it stayed red before the next success. The time to green needs two recoveries."
+      meta={plural(health.finished, 'run')}
       data={{ health, green, periods }}
     >
       <div className="tr-panel">
@@ -61,8 +66,8 @@ const DefaultBranch = ({ runs }: { runs: RunSummary[] }) => {
           items={[
             {
               label: 'Success rate',
-              value: pct(health.ratePct, 0),
-              sub: health.finished === 0 ? 'no finished run' : `${health.green} of ${health.finished} passed`,
+              value: pct(health.ratePct, 1),
+              sub: outOf(health.green, { of: health.finished }),
             },
             stateOf(health.red, health.redSince),
             recoveryOf(green),
@@ -74,7 +79,13 @@ const DefaultBranch = ({ runs }: { runs: RunSummary[] }) => {
           ]}
         />
         {periods.length === 0 ? (
-          <Empty title="The default branch was never red in this range" />
+          <Empty
+            title={
+              health.finished > 0
+                ? 'The default branch was never red in this range'
+                : 'No run of the default branch passed or failed in this range'
+            }
+          />
         ) : (
           <Table label="When the default branch was red">
             <thead>
@@ -111,13 +122,14 @@ const DefaultBranch = ({ runs }: { runs: RunSummary[] }) => {
 const Flaky = ({ runs }: { runs: RunSummary[] }) => {
   const flaky = useMemo(() => flakyOf(runs), [runs])
   const few = flaky.finished > 0 && flaky.finished < MIN_FINISHED
+  const again = outOf(flaky.flaky, { of: flaky.finished })
   return (
     <Cell
       id="trends-flaky"
       size="fill"
       title="Flaky runs"
-      info="Finished runs that passed only when they were run again, as a share of all finished runs."
-      meta={plural(flaky.finished, 'finished run')}
+      info="Runs that passed only when they were run again, out of those that passed or failed."
+      meta={plural(flaky.finished, 'run')}
       data={flaky}
     >
       <div className="tr-panel">
@@ -126,9 +138,7 @@ const Flaky = ({ runs }: { runs: RunSummary[] }) => {
             {
               label: 'Flaky',
               value: pct(flaky.ratePct, 1),
-              sub: few
-                ? `${flaky.flaky} of ${flaky.finished}, too few to judge`
-                : `${flaky.flaky} of ${plural(flaky.finished, 'finished run')}`,
+              sub: few ? `${again}, too few to judge` : again,
             },
             { label: 'Pull requests hit', value: String(flaky.prsHit), sub: 'with a flaky run' },
           ]}

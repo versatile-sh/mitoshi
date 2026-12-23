@@ -1,7 +1,7 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useRef, type ReactNode } from 'react'
 import { TimeSeries } from '../../lib/chart'
 import { roomFor, useFirstRows } from '../../lib/firstRows'
-import { Cell, Segmented, Skeleton, type PanelAction } from '../../ui'
+import { Cell, Segmented, Skeleton, useOpenRow, type PanelAction } from '../../ui'
 import { barsOf, formatCount, linesLabel, loadedLabel } from './derive'
 import { entryId } from './entries'
 import { saveLines, toText } from './exportLines'
@@ -25,9 +25,11 @@ const about =
 type Pick = { open: string | undefined; onPick: RowPick['onPick'] }
 
 const Lines = ({ found, fleet, open, onPick }: Pick & { found: LogResults; fleet: boolean }) => {
-  const { rows, waiting } = useFirstRows(found.entries, entryId)
+  const list = useRef<HTMLUListElement>(null)
+  const { rows, waiting } = useFirstRows(found.entries, entryId, open)
+  useOpenRow(list, open)
   return (
-    <ul className="lg-list" aria-label="Log lines, newest first" style={roomFor(waiting)}>
+    <ul ref={list} className="lg-list" aria-label="Log lines, newest first" style={roomFor(waiting)}>
       {rows.map(({ id, line }) => (
         <LogRow
           key={id}
@@ -47,9 +49,16 @@ const Lines = ({ found, fleet, open, onPick }: Pick & { found: LogResults; fleet
 const repeatId = (r: Repeat): string => r.key
 
 const Repeats = ({ repeats, open, onPick }: Pick & { repeats: readonly Repeat[] }) => {
-  const { rows, waiting } = useFirstRows(repeats, repeatId)
+  const list = useRef<HTMLUListElement>(null)
+  const { rows, waiting } = useFirstRows(repeats, repeatId, open)
+  useOpenRow(list, open)
   return (
-    <ul className="lg-list" aria-label="Repeated lines, most frequent first" style={roomFor(waiting)}>
+    <ul
+      ref={list}
+      className="lg-list"
+      aria-label="Repeated lines, most frequent first"
+      style={roomFor(waiting)}
+    >
       {rows.map((r) => (
         <RepeatRow key={r.key} r={r} picked={r.key === open} onPick={onPick} />
       ))}

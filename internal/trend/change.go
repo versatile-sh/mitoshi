@@ -58,7 +58,7 @@ type series struct {
 type gates struct{ pct, seconds float64 }
 
 func (r Run) comparable() bool {
-	return r.Conclusion == model.ConclusionSuccess && r.Attempt <= 1 && r.DurationS > 0
+	return r.Conclusion == model.ConclusionSuccess && r.Attempt <= 1 && r.DurationS > 0 && r.Workflow != model.Dependabot
 }
 
 func seriesOf(runs []Run) []*series {
@@ -99,7 +99,7 @@ func durations(runs []Run) []float64 {
 	return out
 }
 
-// Changes finds the steps in the duration of each workflow, newest first. Only first attempts that succeeded are compared, apart by event and kind of branch.
+// Changes finds the steps in the duration of each workflow, newest first. Only first attempts that succeeded are compared, apart by event and kind of branch, and no updates of Dependabot: each of them does something else.
 // A step is named when a rank test that allows for the search and for runs that resemble the one before finds it, across everything looked at, and it is large enough.
 func Changes(runs []Run, cfg model.Config) []Change {
 	cfg = detect.Resolve(cfg)

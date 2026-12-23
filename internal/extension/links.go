@@ -28,9 +28,14 @@ var (
 	linkPlace = regexp.MustCompile(`\{([^{}]*)\}`)
 )
 
-func checkLink(on []string, address string) error {
+func linkMistakes(title string, on []string, address string) []string {
+	var found []string
+	wrong := func(format string, a ...any) { found = append(found, fmt.Sprintf(format, a...)) }
+	if len(title) > maxLinkTitle {
+		wrong("title is longer than %d characters", maxLinkTitle)
+	}
 	if len(address) > maxLinkURL {
-		return fmt.Errorf("url is longer than %d characters", maxLinkURL)
+		wrong("url is longer than %d characters", maxLinkURL)
 	}
 	scheme, rest, ok := strings.Cut(address, "://")
 	host := rest
@@ -38,40 +43,38 @@ func checkLink(on []string, address string) error {
 		host = rest[:i]
 	}
 	if !ok || scheme != "https" && scheme != "http" || host == "" || strings.ContainsAny(host, "{}@") {
-		return fmt.Errorf("url must start with https:// or http:// and the name of a host, which no place in braces may change")
+		wrong("url must start with https:// or http:// and the name of a host, which no place in braces may change")
 	}
 	left := linkPlace.ReplaceAllString(address, "x")
 	if strings.ContainsAny(left, "{}") {
-		return fmt.Errorf("url has a brace that no other closes")
-	}
-	if _, err := url.Parse(left); err != nil || strings.ContainsFunc(left, func(r rune) bool { return r <= ' ' || r == '"' || r == '<' || r == '>' || r == '\\' }) {
-		return fmt.Errorf("url is not a usable address")
+		wrong("url has a brace that no other closes")
+	} else if _, err := url.Parse(left); err != nil || strings.ContainsFunc(left, func(r rune) bool { return r <= ' ' || r == '"' || r == '<' || r == '>' || r == '\\' }) {
+		wrong("url is not a usable address")
 	}
 	for _, what := range on {
 		places, ok := linkPlaces[what]
 		if !ok {
-			return fmt.Errorf("on: %q must be one of %s", what, strings.Join(sortedKeys(linkPlaces), ", "))
+			wrong("on: %q must be one of %s", what, strings.Join(sortedKeys(linkPlaces), ", "))
+			continue
 		}
 		for _, m := range linkPlace.FindAllStringSubmatch(address, -1) {
 			if !slices.Contains(places, m[1]) {
-				return fmt.Errorf("url: a link on a %s does not know {%s}; it knows %s", strings.ReplaceAll(what, "_", " "), m[1], strings.Join(places, ", "))
+				wrong("url: a link on a %s does not know {%s}; it knows %s", strings.ReplaceAll(what, "_", " "), m[1], strings.Join(places, ", "))
 			}
 		}
 	}
-	return nil
+	return found
 }
 
 func (b *builder) links(v *version) {
 	for _, m := range v.manifest.Links {
-		err := checkLink(m.On, m.URL)
-		if len(m.Title) > maxLinkTitle {
-			err = fmt.Errorf("title is longer than %d characters", maxLinkTitle)
+		found := linkMistakes(m.Title, m.On, m.URL)
+		for _, mistake := range found {
+			b.wrong(m.Line, "link %s: %s", m.ID, mistake)
 		}
-		if err != nil {
-			b.wrong(m.Line, "link %s: %v", m.ID, err)
-			continue
+		if len(found) == 0 {
+			v.links = append(v.links, Link{ID: v.name + ":" + m.ID, Extension: v.name, Title: m.Title, On: m.On, URL: m.URL})
 		}
-		v.links = append(v.links, Link{ID: v.name + ":" + m.ID, Extension: v.name, Title: m.Title, On: m.On, URL: m.URL})
 	}
 }
 

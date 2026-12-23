@@ -17,12 +17,19 @@ import { useOrgsQuery, useSaveOrgsMutation } from './orgsApi'
 import { SaveBar } from './SaveBar'
 import { Setting } from './Setting'
 import { Group, Sheet } from './Sheet'
+import { refusedBar } from './stale'
 
 const SEARCH_FROM = 8
 
 const drafts = draftStore<string[] | null>(null)
 
-type Saver = { saving: boolean; saved: boolean; error: unknown; save: (put: OrgsPut) => void }
+type Saver = {
+  saving: boolean
+  saved: boolean
+  error: unknown
+  save: (put: OrgsPut) => void
+  reload: () => void
+}
 
 /** The choice of organizations for one loaded document: all of them, or the ticked ones; it waits for Save. */
 export const OrgsBody = ({ doc, saver }: { doc: OrgsDoc; saver: Saver }) => {
@@ -48,9 +55,8 @@ export const OrgsBody = ({ doc, saver }: { doc: OrgsDoc; saver: Saver }) => {
           changes={changes}
           saving={saver.saving}
           {...(saver.saved ? { saved: 'Saved. The server reads these organizations now.' } : {})}
-          {...(problem ? { problem: problem.detail || problem.title } : {})}
+          {...refusedBar(problem, { drop: drafts.clear, reload: saver.reload })}
           {...(doc.persisted ? {} : { rest: 'Kept in memory: lost when the server restarts' })}
-          onDiscard={drafts.clear}
         />
       }
     >
@@ -156,6 +162,11 @@ export const OrgsTab = () => {
           void save(put).then((res) => {
             if (!('error' in res)) drafts.clear()
           })
+        },
+        reload: () => {
+          state.reset()
+          drafts.clear()
+          void refetch()
         },
       }}
     />

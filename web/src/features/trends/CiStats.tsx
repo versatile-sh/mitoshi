@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
-import { duration, pct, plural } from '../../lib/format'
+import { duration, pct } from '../../lib/format'
 import { useNow } from '../../lib/now'
+import { outOf } from '../../lib/rates'
 import type { RunSummary } from '../../model/types'
 import { Stat, type SeeAll } from '../../ui'
 import { defaultHealth, greenReading, inFlightOf, timeToGreen } from './ci'
@@ -14,7 +15,7 @@ export type CiStatsProps = {
   flight?: SeeAll
 }
 
-const NO_DEFAULT_RUN = 'No finished default-branch run'
+const NO_DEFAULT_RUN = 'No run of it passed or failed'
 
 const Sub = ({ children }: { children: string }) => <span className="ci-sub">{children}</span>
 
@@ -29,19 +30,19 @@ export const CiStats = ({ runs, loading, idPrefix, stale = false, flight: flight
     health.finished === 0
       ? NO_DEFAULT_RUN
       : health.red
-        ? `Failing for ${redFor} · ${plural(health.finished, 'run')}`
-        : `${health.green} of ${health.finished} passed · healthy`
-  const greenSub = health.finished === 0 ? NO_DEFAULT_RUN : greenReading(green)
+        ? `${outOf(health.green, { of: health.finished })}, failing for ${redFor}`
+        : outOf(health.green, { of: health.finished })
+  const greenSub = greenReading(green)
   const inFlight = flight.queued + flight.running
   const flightSub = `${flight.running} running · ${flight.queued} queued`
-  const healthValue = health.ratePct === null ? '–' : pct(health.ratePct, 0)
+  const healthValue = health.ratePct === null ? '–' : pct(health.ratePct, 1)
   const greenValue = green.enough ? duration(green.medianS) : '–'
   return (
     <>
       <Stat
         id={`${idPrefix}-health`}
         title="Default branch success"
-        info="The share of finished default-branch runs that passed in the range, and whether the branch is green or red now. Scheduled runs count; pull requests do not."
+        info="Runs of the default branch that passed, out of those that passed or failed in the range, and since when it fails, if it fails now. Scheduled runs count; cancelled runs, skipped runs and pull requests do not."
         value={loading ? '–' : healthValue}
         {...(!loading && health.ratePct !== null ? { gauge: health.ratePct } : {})}
         tone={loading || health.red === null ? 'neutral' : health.red ? 'danger' : 'ok'}
@@ -52,7 +53,7 @@ export const CiStats = ({ runs, loading, idPrefix, stale = false, flight: flight
       <Stat
         id={`${idPrefix}-green`}
         title="Time to green"
-        info="How long the default branch stays red: from the first failed run of a workflow to the next successful one. The median of the red spells that closed in the range."
+        info="How long the default branch stays red: from the first failed run of a workflow to the next successful one. The middle one of the red times that ended in the range."
         value={loading ? '–' : greenValue}
         sub={loading ? '' : <Sub>{greenSub}</Sub>}
         stale={stale}

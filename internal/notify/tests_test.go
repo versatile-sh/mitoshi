@@ -78,7 +78,7 @@ func TestBrokenTestsAreOneMessageForEverySink(t *testing.T) {
 	}
 	lines := strings.Split(message.Text, "\n")
 	want := "- <" + testsPage + "/test/" + first.ID + "|tests/checkout.spec.ts › checkout › pays &lt;1&gt; &amp; leaves [chromium]>, failing since 2026-12-18 10:00 UTC, commit 0a1b2c3"
-	if len(lines) != 13 || !strings.HasPrefix(lines[0], "*broken_test* acme/app #7 ci (failure) <") || lines[1] != "12 browser tests broke on the default branch" || lines[2] != want || lines[12] != "and 2 more" {
+	if len(lines) != 13 || !strings.HasPrefix(lines[0], "*broken_test* acme/app #7 ci (failure) <") || lines[1] != "12 tests broke on the default branch" || lines[2] != want || lines[12] != "and 2 more" {
 		t.Errorf("text = %s", message.Text)
 	}
 	hook.none(t)
@@ -92,7 +92,7 @@ func TestWithoutAPublicAddressATestHasNoLink(t *testing.T) {
 	v := testsView(7, model.E2EChange{Broke: broke(1)})
 	v.Page = ""
 	n.ObserveTests(v)
-	if body := string(slack.next(t).body); !strings.Contains(body, `1 browser test broke on the default branch\n- tests/checkout.spec.ts`) || strings.Contains(body, "/test/") {
+	if body := string(slack.next(t).body); !strings.Contains(body, `1 test broke on the default branch\n- tests/checkout.spec.ts`) || strings.Contains(body, "/test/") {
 		t.Errorf("text = %s", body)
 	}
 }
@@ -140,7 +140,7 @@ func TestAnIncidentOfBrokenTestsClosesWhenAllOfThemPassAgain(t *testing.T) {
 	n.ObserveTests(testsView(3, model.E2EChange{Broke: broke(2)}))
 	opened := decode(t, rec.next(t))
 	details, _ := opened["payload"].(map[string]any)
-	if opened["event_action"] != "trigger" || opened["dedup_key"] != "mitoshi:acme/app:broken_test" || details["summary"] != "2 browser tests broke in acme/app" || details["severity"] != "error" {
+	if opened["event_action"] != "trigger" || opened["dedup_key"] != "mitoshi:acme/app:broken_test" || details["summary"] != "2 tests broke in acme/app" || details["severity"] != "error" {
 		t.Errorf("opened = %v", opened)
 	}
 	n.ObserveTests(testsView(4, model.E2EChange{Working: working(1)}))

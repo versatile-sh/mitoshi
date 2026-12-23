@@ -36,4 +36,11 @@ describe('Footprint', () => {
   it('reads the width from the figure and draws one unit as one pixel', () => {
     expect(html).toContain('<figure class="fp-chart">')
   })
+
+  it('names its lines in words, and the exact terms only to those who ask for them', () => {
+    const words = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+    expect(words).toContain('CPU memory waiting for the disk 90%, nearly full')
+    expect(html).toMatch(/aria-description="[^"]*\(I\/O wait\)"/)
+    expect(html).toMatch(/aria-description="[^"]*\(the saturation line\)"/)
+  })
 })

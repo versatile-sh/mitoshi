@@ -22,19 +22,23 @@ func (r reportSource) RunTests(_ context.Context, _ string, id int64, _ []string
 	return model.RunTests{Cases: r.cases[id], Artifacts: 1}, nil
 }
 
+var flakySince = time.Unix(1700000000, 0)
+
 func flakyServer(t *testing.T) (http.Handler, *fakeStore) {
 	t.Helper()
 	hub := newFakeHub()
 	hub.views = map[int64]model.RunView{}
 	cases := map[int64][]model.TestCase{}
-	at := time.Unix(1700000000, 0)
+	at := flakySince
 	for i, run := range []struct {
 		sha    string
 		status model.TestStatus
 	}{{"a", model.TestFailed}, {"a", model.TestPassed}, {"b", model.TestPassed}, {"c", model.TestFailed}, {"c", model.TestPassed}} {
 		id := int64(i + 1)
+		created := at.Add(time.Duration(i) * time.Minute)
+		ended := created.Add(10 * time.Minute)
 		hub.runs["o/r"] = append(hub.runs["o/r"], model.RunSummary{RunRef: model.RunRef{Provider: "github", Repo: "o/r", ID: id, Attempt: 1}, Workflow: "ci", Status: model.StatusCompleted, CreatedAt: at})
-		hub.views[id] = model.RunView{Run: model.Run{RunRef: model.RunRef{Provider: "github", Repo: "o/r", ID: id, Attempt: 1}, Workflow: "ci", SHA: run.sha, CreatedAt: at.Add(time.Duration(i) * time.Minute)}}
+		hub.views[id] = model.RunView{Run: model.Run{RunRef: model.RunRef{Provider: "github", Repo: "o/r", ID: id, Attempt: 1}, Workflow: "ci", SHA: run.sha, CreatedAt: created, CompletedAt: &ended}}
 		cases[id] = []model.TestCase{
 			{Suite: "pkg", Name: "TestWobbly", Status: run.status},
 			{Suite: "pkg", Name: "TestSteady", Status: model.TestPassed},
@@ -78,6 +82,9 @@ func TestFlakyRanksHistoryAndQuarantineEndToEnd(t *testing.T) {
 	hist := getJSON[model.FlakyHistory](t, h, "/api/flaky/history?repo=o/r&suite=pkg&name=TestWobbly")
 	if len(hist.Observations) != 5 || hist.Observations[0].RunID != 5 || !hist.Observations[0].Flip {
 		t.Fatalf("history = %+v", hist.Observations)
+	}
+	if created := flakySince.Add(4 * time.Minute); !hist.Observations[0].At.Equal(created) || !one.Tests[0].LastSeen.Equal(created) {
+		t.Errorf("the newest result is at %v and was last seen at %v, not when its run was created", hist.Observations[0].At, one.Tests[0].LastSeen)
 	}
 	if code := do(h, http.MethodGet, "/api/flaky/history?repo=o/r", nil).Code; code != http.StatusBadRequest {
 		t.Errorf("history without a name: %d", code)

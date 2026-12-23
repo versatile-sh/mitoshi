@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { Route } from '../../app/route'
-import { candidateKey, candidateOf, chipsOf, effectiveContext, startersOf } from './context'
+import { candidateKey, candidateOf, chipsOf, effectiveContext, startersOf, subjectOf } from './context'
 
 const run: Route = { name: 'run', repo: 'o/r', id: 42, attempt: 2, job: 7 }
 const pr: Route = { name: 'pr', repo: 'o/r', number: 9 }
@@ -56,6 +56,17 @@ describe('effectiveContext', () => {
 })
 
 describe('chipsOf', () => {
+  it('calls a run and a job by the names of the page, and by their ids where the page has none', () => {
+    const ctx = { repo: 'o/r', run_id: 42, attempt: 1, job: 7 }
+    const labels = (names = {}) => chipsOf(ctx, names).map((c) => c.label)
+    expect(labels({ run: 'Fix the cache key', job: 'e2e (4/8)' })).toEqual([
+      'o/r',
+      'Fix the cache key',
+      'e2e (4/8)',
+    ])
+    expect(labels()).toEqual(['o/r', 'Run id 42', 'Job id 7'])
+  })
+
   it('labels each identifier and has none without a context', () => {
     expect(chipsOf(null)).toEqual([])
     expect(chipsOf({ repo: 'o/r', run_id: 42, attempt: 2, job: 7, pr: 9 }).map((c) => c.id)).toEqual([
@@ -65,6 +76,23 @@ describe('chipsOf', () => {
       'pr',
     ])
     expect(chipsOf({ repo: 'o/r', run_id: 42, attempt: 2 })[1]?.label).toBe('Run id 42, attempt 2')
+  })
+})
+
+describe('subjectOf', () => {
+  it.each([
+    ['nothing without a context', null, {}, ''],
+    ['the repository alone', { repo: 'o/r' }, {}, 'o/r'],
+    ['a pull request', { repo: 'o/r', pr: 9 }, {}, 'pull request #9 of o/r'],
+    ['a run without a name', { repo: 'o/r', run_id: 42, attempt: 1 }, {}, 'run id 42 of o/r'],
+    [
+      'a job of a later attempt by the names of the page',
+      { repo: 'o/r', run_id: 42, attempt: 2, job: 7 },
+      { run: 'Fix the cache key', job: 'lint' },
+      'the job “lint” of attempt 2 of the run “Fix the cache key” of o/r',
+    ],
+  ])('says %s', (_, ctx, names, words) => {
+    expect(subjectOf(ctx, names)).toBe(words)
   })
 })
 

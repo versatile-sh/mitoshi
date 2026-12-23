@@ -1,9 +1,11 @@
 package memo
 
 import (
+	"cmp"
 	"context"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/flight"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/trail"
@@ -22,11 +24,14 @@ func NewAnswer[T any](ttl, limit time.Duration, now func() time.Time) *Answer[T]
 }
 
 // Get returns the value kept under key, or else that of ask; it stops waiting when ctx ends, and errors are not kept.
-// As in a Cache, a value made from something that changed since is asked for again, and so is every value by a person who refreshes.
+// As in a Cache, a value made from something that changed since is asked for again, and so is every value by a person who refreshes; what a read ahead asks is not kept.
 func (a *Answer[T]) Get(ctx context.Context, key string, ask func(context.Context) (T, error)) (T, error) {
 	v, ok := a.kept.Held(ctx, key)
 	if ok || ctx.Err() != nil {
 		return v, ctx.Err()
+	}
+	if ahead.Is(ctx) {
+		return ask(ctx)
 	}
 	type result struct {
 		e   cacheEntry[T]
@@ -46,7 +51,7 @@ func (a *Answer[T]) Get(ctx context.Context, key string, ask func(context.Contex
 			}
 			inner, made := trail.Making(own)
 			v, err := ask(inner)
-			if err != nil {
+			if err = cmp.Or(err, own.Err()); err != nil {
 				return cacheEntry[T]{v: v}, err
 			}
 			return a.kept.put(key, v, made()), nil

@@ -20,7 +20,7 @@ const (
 	defaultLimit    = 30
 	maxLimit        = 100
 	maxHistory      = 20
-	earlierAtOnce   = 4
+	earlierAtOnce   = 8
 	historyPatience = 20 * time.Second
 	countGap        = 5 * time.Minute
 )
@@ -237,7 +237,7 @@ func (s *source) GetRun(ctx context.Context, repo string, id int64, attempt int)
 }
 
 // History reads the jobs of up to n earlier green runs of the workflow of run on its branch, a few runs at a time.
-// It starts no other run after historyPatience: a PartialError then says how many it read.
+// It starts no other run after historyPatience, unless ctx is patient: a PartialError then says how many it read.
 func (s *source) History(ctx context.Context, run model.Run, n int) ([]model.Run, error) {
 	if n <= 0 {
 		return nil, nil
@@ -259,12 +259,15 @@ func (s *source) History(ctx context.Context, run model.Run, n int) ([]model.Run
 		return nil, err
 	}
 	raw = slices.DeleteFunc(raw, func(w wireRun) bool { return w.ID == run.ID || !w.CreatedAt.Before(run.CreatedAt) })
-	want, late := min(n, len(raw)), time.After(historyPatience)
+	want, late := min(n, len(raw)), (<-chan time.Time)(nil)
+	if !model.Patient(ctx) {
+		late = time.After(historyPatience)
+	}
 	out, skipped := make([]model.Run, 0, want), 0
 	for len(out) < n && len(raw) > 0 {
 		select {
 		case <-late:
-			return out, &model.PartialError{Reason: fmt.Sprintf("%d of %d earlier runs read in %d s", len(out), want, int(historyPatience.Seconds()))}
+			return out, &model.PartialError{Reason: fmt.Sprintf("%d of %d earlier runs read in %d s", len(out), want, int(historyPatience.Seconds())), Late: true}
 		default:
 		}
 		batch := raw[:min(s.earlierAtOnce(run), n-len(out), len(raw))]

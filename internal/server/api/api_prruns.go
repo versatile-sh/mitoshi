@@ -25,7 +25,7 @@ func (s *Handlers) PRRuns(w http.ResponseWriter, r *http.Request) {
 	}
 	branch, err := src.PullRequestBranch(r.Context(), repo, number)
 	if err != nil {
-		s.log.Warn("pull request runs failed", "repo", repo, "number", number, "err", err.Error())
+		s.log.WarnContext(r.Context(), "pull request runs failed", "repo", repo, "number", number, "err", err.Error())
 		httpx.UpstreamProblem(s.now, w, r, err, "pull request runs unavailable")
 		return
 	}
@@ -50,11 +50,15 @@ func (s *Handlers) byCommit(ctx context.Context, repo string, b model.PRBranch) 
 }
 
 func listedRow(run model.Run, now time.Time) model.RunSummary {
-	return model.RunSummary{
+	row := model.RunSummary{
 		RunRef: run.RunRef, Number: run.Number, Workflow: run.Workflow, Branch: run.Branch, SHA: run.SHA, Event: run.Event,
 		Title: run.Title, Actor: run.Actor, URL: run.URL, Status: run.Status, Conclusion: run.Conclusion, CreatedAt: run.CreatedAt,
 		DurationS: math.Max(0, detect.RunEnd(run, now).Sub(detect.RunStart(run)).Seconds()),
 	}
+	if run.Attempt > 1 {
+		row.StartedAt = detect.RunStart(run)
+	}
+	return row
 }
 
 // rowsOf turns listed runs into rows; a run that is already followed keeps its own row, with its jobs, unless the listing knows a later state.
@@ -94,7 +98,7 @@ func (s *Handlers) runsOfHead(ctx context.Context, src model.PRSource, pr model.
 	}
 	listed, err := reader.CommitRuns(ctx, pr.Repo, pr.HeadSHA)
 	if err != nil {
-		s.log.Warn("runs of a commit failed", "repo", pr.Repo, "number", pr.Number, "err", err.Error())
+		s.log.WarnContext(ctx, "runs of a commit failed", "repo", pr.Repo, "number", pr.Number, "err", err.Error())
 		return known
 	}
 	named := map[int64]struct{}{}

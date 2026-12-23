@@ -116,7 +116,7 @@ func prRow(s state, p model.PRSummary, sel bool, cp map[string]int, w int) strin
 func renderPRs(s state, w, h int) string {
 	t := s.th
 	rows := s.visiblePRs()
-	lines := []string{clip(brand(t)+t.dim("  "+clean(strings.Join(s.repos, ", ")))+t.dim(fmt.Sprintf("  %d open pull requests", len(rows))), w), ""}
+	lines := []string{clip(brand(t)+t.dim("  "+clean(strings.Join(s.repos, ", ")))+t.dim("  "+counted(len(rows), "open pull request")), w), ""}
 	if s.help {
 		return frame(append(lines, helpLines(t, screenPRs)...), w, h)
 	}

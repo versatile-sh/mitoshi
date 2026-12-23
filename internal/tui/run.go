@@ -3,10 +3,13 @@ package tui
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 
+	"github.com/versatile-sh/mitoshi/internal/detect"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/textx"
 )
 
 func elapsed(s state) float64 {
@@ -22,11 +25,8 @@ func overallPct(v model.RunView) float64 {
 	if v.Run.Status == model.StatusCompleted {
 		return 100
 	}
-	if len(v.Jobs) == 0 {
-		return 0
-	}
-	sum := 0.0
-	for _, j := range v.Jobs {
+	ran, sum := v.Ran(), 0.0
+	for _, j := range ran {
 		switch {
 		case j.Status == model.StatusCompleted:
 			sum += 100
@@ -34,7 +34,16 @@ func overallPct(v model.RunView) float64 {
 			sum += j.Progress.Pct
 		}
 	}
-	return sum / float64(len(v.Jobs))
+	return sum / float64(max(1, len(ran)))
+}
+
+func ended(jobs []model.JobView) (n int) {
+	for _, j := range jobs {
+		if j.Status == model.StatusCompleted {
+			n++
+		}
+	}
+	return n
 }
 
 func renderRun(s state, w, h int) string {
@@ -53,61 +62,11 @@ func renderRun(s state, w, h int) string {
 		}
 		return frame(append(lines, footer(s, "q back  ? help", w)), w, h)
 	}
-	v := s.view
 	head := runHead(s, w)
 	avail := h - len(head) - 1
 
 	job := selectedJob(s)
-	nSteps := 0
-	if job != nil {
-		nSteps = len(job.StepViews)
-	}
-	des := map[string]int{
-		"jobs":   3 + len(v.Jobs),
-		"steps":  2 + nSteps,
-		"fp":     4,
-		"shards": 0,
-		"finds":  2 + len(v.Analysis.Findings),
-		"diag":   2 + len(s.failures()),
-		"prof":   0,
-	}
-	floor := map[string]int{"jobs": 4, "steps": 3, "fp": 3, "shards": 2, "finds": 3, "diag": 3, "prof": 0}
-	if n := len(profiledSteps(job)); n > 0 {
-		des["prof"], floor["prof"] = 1+min(n, profileRows), 2
-	}
-	if len(s.failures()) > 0 {
-		des["diag"]++
-	}
-	if len(v.Shards) > 0 {
-		des["shards"] = 1 + len(v.Shards)
-	} else {
-		floor["shards"] = 0
-	}
-	if len(v.Analysis.Findings) > 0 {
-		des["finds"]++
-	}
-	order := []string{"finds", "shards", "prof", "steps", "jobs", "fp", "diag"}
-	switch s.pane {
-	case paneFindings:
-		order = []string{"jobs", "steps", "prof", "shards", "fp", "diag", "finds"}
-	case paneDiagnosis:
-		order = []string{"finds", "shards", "prof", "steps", "jobs", "fp", "diag"}
-	}
-	total := 0
-	for _, n := range des {
-		total += n
-	}
-	for _, k := range order {
-		if total <= avail {
-			break
-		}
-		cut := total - avail
-		if room := des[k] - floor[k]; cut > room {
-			cut = max(room, 0)
-		}
-		des[k] -= cut
-		total -= cut
-	}
+	des := heights(s, job, w, avail)
 
 	lines := append([]string{}, head...)
 	lines = append(lines, jobsSection(s, w, des["jobs"])...)
@@ -123,7 +82,54 @@ func renderRun(s state, w, h int) string {
 	if len(lines) > h-1 {
 		lines = lines[:h-1]
 	}
-	return frame(append(lines, footer(s, "tab pane  j/k move  c copy json  q back  ? help", w)), w, h)
+	keys := "tab pane  j/k move  c copy json  q back  ? help"
+	if len(s.failures()) > 0 && s.pane == paneJobs {
+		keys = "enter why it failed  " + keys
+	}
+	return frame(append(lines, footer(s, keys, w)), w, h)
+}
+
+type cut struct {
+	part  string
+	floor int
+}
+
+func heights(s state, job *model.JobView, w, avail int) map[string]int {
+	v := s.view
+	des := map[string]int{"jobs": 2 + len(v.Jobs), "steps": 2, "fp": 2, "shards": 0, "prof": 0, "finds": listHeight(len(v.Analysis.Findings), 2), "diag": listHeight(len(s.failures()), len(failureDetail(s, w)))}
+	if job != nil {
+		des["steps"] += len(job.StepViews)
+	}
+	if v.HasSample {
+		des["fp"] = 4
+	}
+	if n := len(profiledSteps(job)); n > 0 {
+		des["prof"] = 1 + min(n, profileRows)
+	}
+	if len(v.Shards) > 0 {
+		des["shards"] = 1 + len(v.Shards)
+	}
+	order := []cut{{"finds", 3}, {"shards", 2}, {"prof", 2}, {"jobs", max(6, avail/3)}, {"steps", 4}, {"jobs", 4}, {"fp", 0}, {"steps", 3}, {"diag", 3}}
+	if s.pane == paneFindings {
+		order = []cut{{"jobs", 6}, {"steps", 4}, {"prof", 2}, {"shards", 2}, {"jobs", 4}, {"fp", 0}, {"diag", 3}, {"steps", 3}, {"finds", 3}}
+	}
+	total := 0
+	for _, n := range des {
+		total += n
+	}
+	for _, c := range order {
+		less := max(min(total-avail, des[c.part]-c.floor), 0)
+		des[c.part] -= less
+		total -= less
+	}
+	return des
+}
+
+func listHeight(rows, detail int) int {
+	if rows == 0 {
+		return 2
+	}
+	return 1 + rows + detail
 }
 
 func selectedJob(s state) *model.JobView {
@@ -138,7 +144,7 @@ func runHead(s state, w int) []string {
 	v := s.view
 	r := v.Run
 	g := statusGlyph(r.Status, r.Conclusion)
-	title := clean(r.Title)
+	title := clean(model.TitleOf(r.Title))
 	if title == "" {
 		title = fmt.Sprintf("run %d", r.ID)
 	}
@@ -147,7 +153,7 @@ func runHead(s state, w int) []string {
 	if len(sha) > 7 {
 		sha = sha[:7]
 	}
-	meta := []string{clean(r.Workflow), clean(r.Branch), sha, clean(r.Event), clean(r.Actor)}
+	meta := []string{clean(model.WorkflowOf(r.Workflow)), clean(r.Branch), sha, clean(r.Event), clean(r.Actor)}
 	kept := meta[:0]
 	for _, m := range meta {
 		if m != "" {
@@ -159,16 +165,11 @@ func runHead(s state, w int) []string {
 	pct := overallPct(v)
 	l3 := fmt.Sprintf("%s %s  %s %s", t.dim("elapsed"), fmtDur(e), t.dim("eta"), etaText(s))
 	l3 += "  " + t.fg(colAccent, bar(pct/100, max(8, min(w/6, 30)))) + fmt.Sprintf(" %3.0f%%", pct)
-	done := 0
-	for _, j := range v.Jobs {
-		if j.Status == model.StatusCompleted {
-			done++
-		}
-	}
-	l3 += t.dim(fmt.Sprintf("  jobs %d/%d", done, len(v.Jobs)))
+	ran := v.Ran()
+	l3 += t.dim(fmt.Sprintf("  jobs %d/%d", ended(ran), len(ran)))
 	if tr := v.Trend; tr != nil && tr.Verdict != model.TrendUnknown {
 		arrow, color := trendArrow(tr)
-		l3 += "  " + t.fg(color, fmt.Sprintf("%s %+.0f%%", arrow, tr.DeltaPct)) + t.dim(fmt.Sprintf(" vs p50 %s (n=%d)", fmtDur(tr.P50S), tr.N))
+		l3 += "  " + t.fg(color, fmt.Sprintf("%s %+.0f%%", arrow, tr.DeltaPct)) + t.dim(fmt.Sprintf(" usually %s (%d runs)", fmtDur(tr.P50S), tr.N))
 	}
 	return []string{clip(l1, w), clip(l2, w), clip(l3, w)}
 }
@@ -283,7 +284,7 @@ func axis(t theme, total float64, bw int) string {
 
 func timelineTotal(v model.RunView, e float64) float64 {
 	total := math.Max(e, 1)
-	for _, j := range v.Jobs {
+	for _, j := range v.Ran() {
 		total = math.Max(total, j.OffsetS+j.DurationS)
 	}
 	return total
@@ -297,7 +298,12 @@ func jobsSection(s state, w, n int) []string {
 	v := s.view
 	nameW := min(max(w/4, 16), 34)
 	bw := max(10, w-nameW-11)
-	out := []string{rule(t, fmt.Sprintf("jobs (%d)", len(v.Jobs)), w, s.pane == paneJobs)}
+	ran := len(v.Ran())
+	head := fmt.Sprintf("jobs (%d)", ran)
+	if kept := len(v.Jobs) - ran; kept > 0 {
+		head = fmt.Sprintf("jobs (%d, and %d from an earlier attempt)", ran, kept)
+	}
+	out := []string{rule(t, head, w, s.pane == paneJobs)}
 	rows := n - 2
 	if n < 3 {
 		rows = n - 1
@@ -321,6 +327,10 @@ func jobsSection(s state, w, n int) []string {
 				name = t.bold(name)
 			}
 		}
+		if jv.Kept {
+			out = append(out, marker+t.fg(g.color, g.r)+" "+name+" "+t.dim(fit("ran in an earlier attempt", bw+7)))
+			continue
+		}
 		out = append(out, marker+t.fg(g.color, g.r)+" "+name+" "+jobBar(s, jv, total, bw)+" "+fitRight(fmtDur(jv.DurationS), 6))
 	}
 	if len(out) < n {
@@ -334,7 +344,11 @@ func stepsSection(s state, job *model.JobView, w, n int) []string {
 		return nil
 	}
 	t := s.th
-	out := []string{rule(t, "steps · "+clean(job.Name), w, false)}
+	head := "steps · " + clean(job.Name)
+	if job.Kept {
+		head += " · ran in an earlier attempt"
+	}
+	out := []string{rule(t, head, w, false)}
 	wide := w >= 120
 	basisW := 0
 	if wide {
@@ -355,16 +369,18 @@ func stepsSection(s state, job *model.JobView, w, n int) []string {
 	shown := job.StepViews
 	extra := 0
 	if len(shown) > rows {
-		if rows > 0 {
-			extra = len(shown) - (rows - 1)
-			shown = shown[:rows-1]
-		} else {
-			shown = nil
-		}
+		room := max(rows-1, min(rows, 1))
+		from, to := window(stepOfInterest(shown), len(shown), room)
+		extra = len(shown) - room
+		shown = shown[from:to]
 	}
 	for _, sv := range shown {
 		g := statusGlyph(sv.Status, sv.Conclusion)
-		line := " " + t.fg(g.color, g.r) + fit(fmt.Sprintf("%d", sv.Number), 3) + fit(clean(sv.Name), nameW) + " " + fitRight(fmtDur(sv.DurationS), 7) + fitRight(fmt.Sprintf("%.0f%%", sv.PctOfJob), 6) + "  "
+		took, share := sv.DurationS, fmt.Sprintf("%.0f%%", sv.PctOfJob)
+		if job.Kept {
+			took, share = model.Span(sv.StartedAt, sv.CompletedAt, s.now), ""
+		}
+		line := " " + t.fg(g.color, g.r) + fit(fmt.Sprintf("%d", sv.Number), 3) + fit(clean(sv.Name), nameW) + " " + fitRight(fmtDur(took), 7) + fitRight(share, 6) + "  "
 		prog, basis := progressCells(sv)
 		line += fit(prog, 14)
 		if wide {
@@ -374,10 +390,22 @@ func stepsSection(s state, job *model.JobView, w, n int) []string {
 		line += satCell(t, sv.Footprint)
 		out = append(out, clip(line, w))
 	}
-	if extra > 0 {
-		out = append(out, t.dim(fmt.Sprintf("  … %d more steps", extra)))
+	if extra > 0 && len(out) < n {
+		out = append(out, t.dim("  … "+counted(extra, "more step")))
 	}
 	return out
+}
+
+func stepOfInterest(steps []model.StepView) int {
+	for _, wanted := range []func(model.StepView) bool{
+		func(sv model.StepView) bool { return sv.Conclusion.Failed() },
+		func(sv model.StepView) bool { return sv.Status == model.StatusInProgress },
+	} {
+		if i := slices.IndexFunc(steps, wanted); i >= 0 {
+			return i
+		}
+	}
+	return 0
 }
 
 func progressCells(sv model.StepView) (string, string) {
@@ -430,7 +458,7 @@ func loadColor(pct float64) string {
 }
 
 func footprintSection(s state, job *model.JobView, w, n int) []string {
-	if n <= 0 {
+	if n < 2 {
 		return nil
 	}
 	t := s.th
@@ -445,7 +473,7 @@ func footprintSection(s state, job *model.JobView, w, n int) []string {
 		}
 	}
 	if !s.view.HasSample || len(steps) == 0 {
-		return append(out, t.dim("  no runner samples for this job: add the sampler to see cpu and memory"))
+		return append(out, t.dim("  nothing was measured on the machine of this job: add the two steps of Mitoshi to see cpu and memory"))
 	}
 	wc := max(w-5, 8)
 	for len(steps) > 1 && len(steps)*2-1 > wc {
@@ -528,17 +556,17 @@ func shardsSection(s state, w, n int) []string {
 		return nil
 	}
 	t := s.th
-	out := []string{rule(t, "shard sets", w, false)}
+	out := []string{rule(t, "split jobs", w, false)}
 	for _, sh := range s.view.Shards {
 		if len(out) >= n {
 			break
 		}
-		tag := t.fg(colGreen, "balanced")
+		tag := t.fg(colGreen, "even")
 		if !sh.Balanced {
-			tag = t.fg(colAmber, "imbalanced")
+			tag = t.fg(colAmber, "uneven")
 		}
-		line := fmt.Sprintf("  %s  %d jobs  ratio %.2fx  max %s  mean %s  ",
-			fit(clean(sh.Group), max(10, min(w/3, 32))), len(sh.JobIDs), sh.Ratio, fmtDur(sh.MaxS), fmtDur(sh.MeanS))
+		line := fmt.Sprintf("  %s  %d jobs  longest %s  average %s  ",
+			fit(clean(sh.Group), max(10, min(w/3, 32))), len(sh.JobIDs), fmtDur(sh.MaxS), fmtDur(sh.MeanS))
 		out = append(out, clip(line+tag, w))
 	}
 	return out
@@ -565,10 +593,8 @@ func findingsSection(s state, w, n int) []string {
 		return append(out, t.dim("  no findings"))
 	}
 	rows := n - 1
-	detail := rows >= 3
-	if detail {
-		rows--
-	}
+	detail := findingDetail(fs[s.finding], rows, len(fs))
+	rows -= len(detail)
 	from, to := window(s.finding, len(fs), rows)
 	for i := from; i < to; i++ {
 		f := fs[i]
@@ -580,19 +606,29 @@ func findingsSection(s state, w, n int) []string {
 		if f.Savings.Seconds != nil && *f.Savings.Seconds > 0 {
 			saving = "save " + fmtDur(*f.Savings.Seconds)
 		}
-		vsW := min(max(w/4, 12), 40)
-		titleW := max(10, w-8-vsW-11-3)
-		line := marker + " " + t.fg(severityColor(f.Severity), sevBadge(f.Severity)) + " " + fit(clean(f.Title), titleW) + " " + t.dim(fit(clean(f.Vs), vsW)) + " " + fitRight(saving, 10)
+		atW := min(max(w/4, 12), 40)
+		titleW := max(10, w-8-atW-11-3)
+		line := marker + " " + t.fg(severityColor(f.Severity), sevBadge(f.Severity)) + " " + fit(clean(f.Title), titleW) + " " + t.dim(fit(clean(detect.Place(f)), atW)) + " " + fitRight(saving, 10)
 		if i == s.finding && s.pane == paneFindings {
 			line = t.bold(line)
 		}
 		out = append(out, clip(line, w))
 	}
-	if detail {
-		f := fs[s.finding]
-		out = append(out, t.dim(clip("  fix: "+clean(f.Action.Text), w)))
+	for _, said := range detail {
+		out = append(out, t.dim(clip("  "+said, w)))
 	}
 	return out
+}
+
+func findingDetail(f model.Finding, rows, all int) []string {
+	var said []string
+	if f.Happened != "" && (rows >= 6 || rows > all+1) {
+		said = append(said, clean(f.Happened))
+	}
+	if rows >= 3 || rows > all {
+		said = append(said, "fix: "+clean(f.Action.Text))
+	}
+	return said
 }
 
 func failureLoc(f model.Failure) string {
@@ -605,24 +641,44 @@ func failureLoc(f model.Failure) string {
 	return clean(f.File)
 }
 
+const (
+	detailLines = 12
+	rowsOfALine = 3
+)
+
+func failureDetail(s state, w int) []string {
+	fs := s.failures()
+	if s.failure >= len(fs) {
+		return nil
+	}
+	f := fs[s.failure]
+	hint := "  hint: " + clean(f.Hint)
+	if s.pane != paneDiagnosis {
+		return []string{hint}
+	}
+	var out []string
+	for _, l := range f.Excerpt {
+		for _, row := range textx.Rows(clean(l), w-4, rowsOfALine) {
+			out = append(out, "    "+row)
+		}
+	}
+	return append(out[:min(len(out), detailLines)], hint)
+}
+
 func diagnosisSection(s state, w, n int) []string {
 	if n <= 0 {
 		return nil
 	}
 	t := s.th
 	fs := s.failures()
-	out := []string{rule(t, fmt.Sprintf("diagnosis (%d)", len(fs)), w, s.pane == paneDiagnosis)}
+	out := []string{rule(t, fmt.Sprintf("why it failed (%d)", len(fs)), w, s.pane == paneDiagnosis)}
 	if len(fs) == 0 {
-		msg := "no failures diagnosed"
-		if s.view.Diagnosis == nil {
-			msg = "diagnosis unavailable until the job logs are read"
-		}
-		return append(out, t.dim("  "+msg))
+		return append(out, t.dim("  "+noFailures(s.view)))
 	}
-	rows := n - 1
-	detail := rows >= 3
-	if detail {
-		rows--
+	detail := failureDetail(s, w)
+	rows := min(len(fs), max(n-1-len(detail), 1))
+	if left := n - 1 - rows; left < len(detail) {
+		detail = append(slices.Clone(detail[:max(left-1, 0)]), detail[len(detail)-1])[:max(left, 0)]
 	}
 	locW := min(max(w/3, 14), 44)
 	titleW := max(10, w-15-locW-10)
@@ -643,10 +699,17 @@ func diagnosisSection(s state, w, n int) []string {
 		}
 		out = append(out, clip(line, w))
 	}
-	if detail {
-		out = append(out, t.dim(clip("  hint: "+clean(fs[s.failure].Hint), w)))
+	for _, l := range detail {
+		out = append(out, t.dim(clip(l, w)))
 	}
 	return out
+}
+
+func noFailures(v model.RunView) string {
+	if slices.ContainsFunc(v.Jobs, func(j model.JobView) bool { return j.Conclusion.Failed() }) {
+		return "the log of the red job could not be read, open the job on GitHub"
+	}
+	return "no job of this run failed"
 }
 
 const profileRows = 4

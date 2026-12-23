@@ -9,7 +9,7 @@ import (
 
 var everyAction = []Action{
 	ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport, ActionAdminAudit, ActionAdminAccess, ActionAdminSettings,
-	ActionUseAI, ActionAdminAI, ActionAdminErasure, ActionActGitHub, "read_source", "",
+	ActionUseAI, ActionAdminAI, ActionAdminErasure, ActionActGitHub, ActionShareDashboards, "read_source", "",
 }
 
 func TestBindingWithoutGitHubIsNarrow(t *testing.T) {

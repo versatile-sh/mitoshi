@@ -3,6 +3,7 @@ import { usePrefs } from '../../lib/prefs'
 import { sum } from '../../lib/stats'
 import { SlotTip } from '../../ui'
 import { slotTitle, type HistoryWindow, type RepoHistory } from './history'
+import './runBars.css'
 
 const W = 100
 const H = 20

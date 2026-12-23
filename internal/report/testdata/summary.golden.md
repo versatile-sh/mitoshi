@@ -1,17 +1,17 @@
-### **CI** · failure · wall 12m03s · runner 41m00s · cost $1.20 · saved 3m00s ($0.40)
+### **CI** · failure · duration 12m 03s · machine time 41m 00s · cost $1.20 · could save 3m 00s ($0.40)
 
-| Severity | Detector | Target | Versus | Evidence | Saving |
+| Severity | What was found | Where | What to do | Could save | Check |
 | --- | --- | --- | --- | --- | --- |
-| high | PAR001 | portability (windows) | sibling mean | extra 1 count, max 822 s | 2m00s / $0.10 |
+| high | **One of 2 jobs runs 2.7 times as long as the other**<br>It ran 13m 42s, the other 5m 01s, and the run waits for the slowest one (shards of one matrix). | portability (windows, 1) | Split the work by how long it takes, not by the number of files. | 2m 00s / $0.10 | PAR001 |
 
-| Shard set | Durations | Max/mean | Ideal | Balanced |
+| Split jobs | Took | The longest | Evenly split | Even |
 | --- | --- | --- | --- | --- |
-| portability (windows) | 13m42s 5m01s | 2.70 | 5m05s | no |
+| portability (windows) | 13m 42s, 5m 01s | 2.7 times the average | 5m 05s | no |
 
-| Slowest steps | Job | Duration | % of job | Trend |
+| Slowest steps | Job | Duration | Of its job | Against usual |
 | --- | --- | --- | --- | --- |
-| Run tests | build | 3m20s | 80% | ▲ +30s |
+| Run tests | build | 3m 20s | 80% | ▲ +30s |
 | Lint | lint | 50s | 100% | ▼ -10s |
 | Checkout | build | 5s | 2% | - |
 
-Coverage: sources github, samples; skipped RES001 (no samples).
+Read from: github, what the machines measured. Not checked: Idle machine (no samples).

@@ -25,7 +25,7 @@ func (s *Handlers) weekBefore(ctx context.Context, repos []string, end time.Time
 	scan := s.scan.or(Scan{PerRepo: failedRunsPerRepo, Total: readableRunsTotal})
 	refs, _ := s.finishedRuns(repos, end.Add(-2*week), end.Add(-week), scan, func(scanRef) bool { return true })
 	for i, o := range s.heldFacts(ctx, refs) {
-		wf := workflowKey{refs[i].repo, refs[i].rs.Workflow}
+		wf := workflowKey{refs[i].repo, model.WorkflowOf(refs[i].rs.Workflow)}
 		if !o.val.current() {
 			b.open[wf]++
 			if o.pending {

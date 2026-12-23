@@ -116,6 +116,7 @@ func (c *Client) Inherit(old *Client) {
 			c.remember(key, e)
 		}
 	}
+	c.behind.inherit(&old.behind)
 }
 
 func (c *Client) store() model.Cache {
@@ -125,11 +126,12 @@ func (c *Client) store() model.Cache {
 }
 
 func (c *Client) remember(key string, e cacheEntry) {
-	if len(e.body) > maxEntryBytes {
-		return
-	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if len(e.body) > maxEntryBytes {
+		c.forgetLocked(key)
+		return
+	}
 	if old, ok := c.cache[key]; ok {
 		c.bytes -= len(old.body)
 	} else {
@@ -145,22 +147,31 @@ func (c *Client) remember(key string, e cacheEntry) {
 	}
 }
 
-func (c *Client) save(ctx context.Context, key string, e cacheEntry) {
-	e.at = c.now()
-	e.saved = e.at
+func (c *Client) forgetLocked(key string) {
+	old, ok := c.cache[key]
+	if !ok {
+		return
+	}
+	c.bytes -= len(old.body)
+	delete(c.cache, key)
+	c.order = slices.DeleteFunc(c.order, func(k string) bool { return k == key })
+}
+
+func (c *Client) save(ctx context.Context, key string, e cacheEntry, asked time.Time) {
+	e.at, e.saved = asked, asked
 	c.remember(key, e)
 	if p := c.store(); p != nil {
-		_ = p.PutCache(ctx, cacheKindHTTP, key, model.CacheEntry{ETag: e.etag, Next: e.next, Immutable: e.immutable, Body: e.body, At: c.now()})
+		_ = p.PutCache(ctx, cacheKindHTTP, key, model.CacheEntry{ETag: e.etag, Next: e.next, Immutable: e.immutable, Body: e.body, At: e.at})
 	}
 }
 
-func (c *Client) confirm(ctx context.Context, key string, e cacheEntry) cacheEntry {
-	now, settled := c.now(), c.final(ctx, key, e)
-	e.at = now
+func (c *Client) confirm(ctx context.Context, key string, e cacheEntry, asked time.Time) cacheEntry {
+	settled := c.final(ctx, key, e)
+	e.at = asked
 	p := c.store()
-	if p != nil && (now.Sub(e.saved) >= touchSavedEvery || !settled && c.final(ctx, key, e)) {
-		e.saved = now
-		_ = p.PutCache(ctx, cacheKindHTTP, key, model.CacheEntry{ETag: e.etag, Next: e.next, Immutable: e.immutable, Body: e.body, At: now})
+	if p != nil && (asked.Sub(e.saved) >= touchSavedEvery || !settled && c.final(ctx, key, e)) {
+		e.saved = asked
+		_ = p.PutCache(ctx, cacheKindHTTP, key, model.CacheEntry{ETag: e.etag, Next: e.next, Immutable: e.immutable, Body: e.body, At: asked})
 	}
 	c.remember(key, e)
 	return e

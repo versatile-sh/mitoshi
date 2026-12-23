@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import demoMonth from '../../../public/demo/cost/month.json'
+import demoShop from '../../../public/demo/cost/month/web-shop-all-all.json'
 import demoWindow from '../../../public/demo/cost/window.json'
 import {
   budgetsOf,
@@ -85,6 +86,9 @@ describe('the month', () => {
     const used = rest.map((r) => r.budget?.usedPct ?? 0)
     expect(used).toEqual(used.toSorted((a, b) => b - a))
     expect(budgetsOf({ ...month, budget: null })).toHaveLength(rest.length)
+  })
+  it('calls the budget of one repository by the repository it was asked for', () => {
+    expect(budgetsOf(readCostMonth(demoShop, 'o/shop')).map((b) => b.repo)).toEqual(['o/shop'])
   })
   it('keeps the forecast inside its range', () => {
     const f = month.forecast

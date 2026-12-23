@@ -12,7 +12,7 @@
    "p95_ms": 46528,
    "tests": 26,
    "last_outcome": "failed",
-   "last_at": "2026-12-18T15:08:00Z",
+   "last_at": "2026-12-18T15:06:04Z",
    "last_run_id": 50322554217,
    "last_run_attempt": 1
   },
@@ -28,7 +28,7 @@
    "p95_ms": null,
    "tests": 8,
    "last_outcome": "failed",
-   "last_at": "2026-12-18T13:40:00Z",
+   "last_at": "2026-12-18T13:55:16Z",
    "last_run_id": 50322550471,
    "last_run_attempt": 1
   },
@@ -44,7 +44,7 @@
    "p95_ms": 7000,
    "tests": 7,
    "last_outcome": "failed",
-   "last_at": "2026-12-18T13:40:00Z",
+   "last_at": "2026-12-18T13:55:16Z",
    "last_run_id": 50322550099,
    "last_run_attempt": 1
   },
@@ -60,7 +60,7 @@
    "p95_ms": 11506,
    "tests": 14,
    "last_outcome": "failed",
-   "last_at": "2026-12-18T13:40:00Z",
+   "last_at": "2026-12-18T13:55:16Z",
    "last_run_id": 50322550471,
    "last_run_attempt": 1
   },
@@ -76,7 +76,7 @@
    "p95_ms": 828,
    "tests": 9,
    "last_outcome": "failed",
-   "last_at": "2026-12-18T13:40:00Z",
+   "last_at": "2026-12-18T13:55:16Z",
    "last_run_id": 50322550471,
    "last_run_attempt": 1
   },

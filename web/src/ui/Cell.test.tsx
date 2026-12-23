@@ -25,6 +25,14 @@ describe('the head of a Cell', () => {
     expect(links.length).toBeGreaterThan(0)
     for (const link of links) expect(link).toContain(':is(a, .route-link):not(.btn)')
   })
+
+  it('has its menu on the line of its title, also on a narrow page that gives it more room', () => {
+    const head = '\\.cell-head:has\\(> \\.cell-meta\\)'
+    const room = new RegExp(`${head} \\{\\s*padding-block: ([^;]+);`).exec(parts)?.[1]
+    const menu = new RegExp(`${head} > \\.panel-menu \\{\\s*inset-block-start: ([^;]+);`).exec(kit)?.[1]
+    expect(room).toBeDefined()
+    expect(menu).toBe(room)
+  })
 })
 
 describe('Cell size', () => {

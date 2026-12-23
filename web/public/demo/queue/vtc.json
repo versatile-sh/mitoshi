@@ -1,0 +1,15 @@
+{
+ "labels": [
+  {"label":"windows","kind":"github-hosted","jobs":116,"wait_p50_s":11,"wait_p95_s":23,"wait_max_s":37,"exec_p50_s":131,"exec_p95_s":943},
+  {"label":"macos","kind":"github-hosted","jobs":87,"wait_p50_s":5,"wait_p95_s":13,"wait_max_s":27,"exec_p50_s":495,"exec_p95_s":1407},
+  {"label":"linux","kind":"github-hosted","jobs":662,"wait_p50_s":6,"wait_p95_s":12,"wait_max_s":628,"exec_p50_s":141,"exec_p95_s":364}
+ ],
+ "repos": [
+  {"repo":"versatile-sh/vtc","jobs":865,"wait_p50_s":6,"wait_p95_s":16,"wait_max_s":628}
+ ],
+ "saturation": {"since":"2026-12-04T15:57:40Z","until":"2026-12-18T15:57:40Z","bucket_s":25200,"series":[{"label":"linux","kind":"github-hosted","peak_running":15,"peak_waiting":10,"running":[0,0,0,0,0,0,0,14,0,15,0,0,15,0,0,0,15,14,0,0,0,0,15,15,0,0,0,14,0,0,0,0,0,0,15,0,0,15,0,0,15,14,0,15,15,15,15,15],"waiting":[0,0,0,0,0,0,0,8,0,8,0,0,10,0,0,0,9,6,0,0,0,0,10,10,0,0,0,7,0,0,0,0,0,0,10,0,0,10,0,0,10,7,0,10,10,9,8,10],"runners_online":null,"runners_busy":null},{"label":"windows","kind":"github-hosted","peak_running":4,"peak_waiting":4,"running":[0,0,0,0,0,0,0,4,0,4,0,0,4,0,0,0,4,4,0,0,0,0,4,4,0,0,0,4,0,0,0,0,0,0,4,0,0,4,0,0,4,4,0,4,4,4,4,4],"waiting":[0,0,0,0,0,0,0,4,0,4,0,0,4,0,0,0,4,4,0,0,0,0,4,4,0,0,0,4,0,0,0,0,0,0,4,0,0,4,0,0,4,4,0,4,4,4,4,4],"runners_online":null,"runners_busy":null},{"label":"macos","kind":"github-hosted","peak_running":3,"peak_waiting":3,"running":[0,0,0,0,0,0,0,3,0,3,0,0,3,0,0,0,3,3,0,0,0,0,3,3,0,0,0,3,0,0,0,0,0,0,3,0,0,3,0,0,3,3,0,3,3,3,3,3],"waiting":[0,0,0,0,0,0,0,3,0,3,0,0,3,0,0,0,3,3,0,0,0,0,3,3,0,0,0,3,0,0,0,0,0,0,3,0,0,3,0,0,3,3,0,3,3,3,3,3],"runners_online":null,"runners_busy":null}],"runners_online":0},
+ "skipped": {"unstarted":0,"invalid":0},
+ "runners": {"read":1,"unavailable":0},
+ "reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0},
+ "coverage": {"runs_considered":50,"runs_analysed":50,"runs_failed":0,"truncated":false}
+}

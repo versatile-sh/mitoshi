@@ -19,8 +19,8 @@ import {
 describe('the queue route', () => {
   it('opens the fleet with every repository, and keeps a chosen filter in the address', () => {
     expect(parseRoute('/queue')).toEqual({ name: 'queue' })
-    expect(parseRoute('/queue?repo=o/r')).toEqual({ name: 'queue', only: 'o/r' })
     expect(href({ name: 'queue' })).toBe('/queue')
+    expect(href({ name: 'queue', only: 'o/r' })).toBe('/queue?var-repo=o/r')
     expect(parseRoute(href({ name: 'queue', only: 'o/r' }))).toEqual({ name: 'queue', only: 'o/r' })
   })
   it('never counts as a repository scope', () => {
@@ -85,6 +85,17 @@ describe('parseRoute', () => {
     expect(href(files)).toBe('/pr/o/r/12?tab=files')
     expect(parseRoute(href(files))).toEqual(files)
     expect(parseRoute('/pr/o/r/12?tab=nope')).toEqual({ name: 'pr', repo: 'o/r', number: 12 })
+  })
+  it('round-trips a file of a pull request, which only the files tab has', () => {
+    const file: Route = { name: 'pr', repo: 'o/r', number: 12, tab: 'files', file: 'web/src/a b.ts' }
+    expect(href(file)).toBe('/pr/o/r/12?tab=files&file=web%2Fsrc%2Fa+b.ts')
+    expect(parseRoute(href(file))).toEqual(file)
+    expect(parseRoute('/pr/o/r/12?tab=tests&file=a.ts')).toEqual({
+      name: 'pr',
+      repo: 'o/r',
+      number: 12,
+      tab: 'tests',
+    })
   })
   it('round-trips the pipeline tab of a pull request with the run it shows', () => {
     const pipeline: Route = { name: 'pr', repo: 'o/r', number: 12, tab: 'pipeline', run: 501 }
@@ -214,18 +225,35 @@ describe('repository scope', () => {
   it('opens the pull requests of every repository for /prs with no repository', () => {
     expect(parseRoute('/prs')).toEqual({ name: 'prs' })
   })
-  it('opens the speed of the tests of every repository for /tests/speed and of one with its name', () => {
+  it('opens the speed of the tests of every repository, and of the only one in the filter', () => {
     expect(parseRoute('/tests/speed')).toEqual({ name: 'profile' })
-    expect(parseRoute('/tests/speed/o/r')).toEqual({ name: 'profile', repo: 'o/r' })
+    expect(parseRoute('/tests/speed?var-repo=o/r')).toEqual({ name: 'profile', only: 'o/r' })
     expect(href({ name: 'profile' })).toBe('/tests/speed')
-    expect(href({ name: 'profile', repo: 'o/r' })).toBe('/tests/speed/o/r')
+    expect(href({ name: 'profile', only: 'o/r' })).toBe('/tests/speed?var-repo=o/r')
   })
 
-  it('opens the flaky tests of every repository for /tests/flaky and of one with its name', () => {
+  it('keeps the list, the runs and the open test of the speed in the address, and nothing that is as usual', () => {
+    const at = { name: 'profile', tab: 'failing', runs: '100', open: 'o/r internal/plan TestLarge' } as const
+    expect(href(at)).toBe('/tests/speed?tab=failing&runs=100&open=o/r+internal/plan+TestLarge')
+    expect(parseRoute(href(at))).toEqual(at)
+    expect(href({ name: 'profile', tab: 'slowest', runs: '30' })).toBe('/tests/speed')
+    expect(parseRoute('/tests/speed?tab=else&runs=7')).toEqual({ name: 'profile' })
+  })
+
+  it('opens the flaky tests of every repository, and of the only one in the filter', () => {
     expect(parseRoute('/tests/flaky')).toEqual({ name: 'flaky' })
-    expect(parseRoute('/tests/flaky/o/r')).toEqual({ name: 'flaky', repo: 'o/r' })
+    expect(parseRoute('/tests/flaky?var-repo=o/r')).toEqual({ name: 'flaky', only: 'o/r' })
+    expect(parseRoute('/tests/flaky?var-repo=o/r&var-repo=o/s')).toEqual({ name: 'flaky' })
     expect(href({ name: 'flaky' })).toBe('/tests/flaky')
-    expect(href({ name: 'flaky', repo: 'o/r' })).toBe('/tests/flaky/o/r')
+    expect(href({ name: 'flaky', only: 'o/r' })).toBe('/tests/flaky?var-repo=o/r')
+  })
+
+  it('keeps the list and the open test of the flaky tests in the address', () => {
+    const at = { name: 'flaky', only: 'o/r', tab: 'quarantined', open: 'o/r pkg/net TestRetry' } as const
+    expect(href(at)).toBe('/tests/flaky?tab=quarantined&open=o/r+pkg/net+TestRetry&var-repo=o/r')
+    expect(parseRoute(href(at))).toEqual(at)
+    expect(href({ name: 'flaky', tab: 'flaky' })).toBe('/tests/flaky')
+    expect(parseRoute('/tests/flaky?tab=else')).toEqual({ name: 'flaky' })
   })
   it('opens the runs of every repository for /runs and the old /pipelines with no repository', () => {
     expect(parseRoute('/runs')).toEqual({ name: 'runs' })
@@ -270,9 +298,9 @@ describe('the results of the test suites', () => {
   })
 
   it('round-trip each section, for the fleet and for a repository, and write nothing for the overview', () => {
-    expect(href({ name: 'e2e', repo: 'o/r', tab: 'overview' })).toBe('/tests/results/o/r')
+    expect(href({ name: 'e2e', only: 'o/r', tab: 'overview' })).toBe('/tests?var-repo=o/r')
     for (const tab of e2eTabs.filter((t) => t !== 'overview'))
-      for (const scope of [{}, { repo: 'o/r' }]) {
+      for (const scope of [{}, { only: 'o/r' }]) {
         const route: Route = { name: 'e2e', ...scope, tab }
         expect(parseRoute(href(route))).toEqual(route)
       }
@@ -288,7 +316,7 @@ describe('the results of the test suites', () => {
       actor: 'ana',
     }
     for (const tab of e2eTabs) {
-      const route: Route = { name: 'e2e', repo: 'o/r', ...(tab === 'overview' ? {} : { tab }), ...filters }
+      const route: Route = { name: 'e2e', only: 'o/r', ...(tab === 'overview' ? {} : { tab }), ...filters }
       expect(parseRoute(href(route)), tab).toEqual(route)
     }
     expect(href({ name: 'e2e', framework: '', branch: 'main' })).toBe('/tests?branch=main')
@@ -296,8 +324,8 @@ describe('the results of the test suites', () => {
 
   it('keep a file and a text for the lists of tests only, and a band for the flaky ones', () => {
     const narrowed = { spec: 'tests/a b&c.spec.ts', q: 'pays by' }
-    for (const tab of ['tests', 'flaky', 'slowest'] as const) {
-      const route: Route = { name: 'e2e', repo: 'o/r', tab, ...narrowed }
+    for (const tab of ['tests', 'failing', 'flaky', 'slowest'] as const) {
+      const route: Route = { name: 'e2e', only: 'o/r', tab, ...narrowed }
       expect(parseRoute(href(route)), tab).toEqual(route)
     }
     expect(href({ name: 'e2e', tab: 'runs', ...narrowed, severity: 'often' })).toBe('/tests?tab=runs')
@@ -308,16 +336,28 @@ describe('the results of the test suites', () => {
     expect(parseRoute('/tests?tab=flaky&severity=always')).toEqual({ name: 'e2e', tab: 'flaky' })
   })
 
-  it('keep the open error of a repository only, because each repository has errors of its own', () => {
-    const route: Route = { name: 'e2e', repo: 'o/r', tab: 'errors', error: 'ab12' }
-    expect(href(route)).toBe('/tests/results/o/r?tab=errors&error=ab12')
+  it('keep the row that is open in a list of tests or of errors, with the name of its repository', () => {
+    for (const tab of ['tests', 'failing', 'flaky', 'slowest', 'errors'] as const) {
+      const route: Route = { name: 'e2e', tab, open: 'o/r/ab12' }
+      expect(parseRoute(href(route)), tab).toEqual(route)
+    }
+    expect(parseRoute('/tests?tab=runs&open=o/r/ab12')).toEqual({ name: 'e2e', tab: 'runs' })
+  })
+
+  it('keep what the panels of the overview show, and drop it in every list', () => {
+    const route: Route = { name: 'e2e', only: 'o/r', top: 'flaky', chart: 'size' }
+    expect(href(route)).toBe('/tests?top=flaky&chart=size&var-repo=o/r')
     expect(parseRoute(href(route))).toEqual(route)
+    expect(parseRoute('/tests?top=all&chart=pie')).toEqual({ name: 'e2e' })
+    expect(parseRoute('/tests?tab=runs&top=flaky&chart=size')).toEqual({ name: 'e2e', tab: 'runs' })
+  })
+
+  it('open what an address of one repository named without it', () => {
+    const errors = { name: 'e2e', only: 'o/r', tab: 'errors' }
+    expect(parseRoute('/tests/results/o/r?tab=errors&error=ab12')).toEqual({ ...errors, open: 'o/r/ab12' })
+    expect(parseRoute('/tests/results/o/r?tab=errors&open=ab12')).toEqual({ ...errors, open: 'o/r/ab12' })
     expect(parseRoute('/tests?tab=errors&error=ab12')).toEqual({ name: 'e2e', tab: 'errors' })
-    expect(parseRoute('/tests/results/o/r?tab=tests&error=ab12')).toEqual({
-      name: 'e2e',
-      repo: 'o/r',
-      tab: 'tests',
-    })
+    expect(parseRoute('/tests/results/o/r?tab=tests&error=ab12')).toEqual({ ...errors, tab: 'tests' })
   })
 
   it('round-trip the history of one test', () => {
@@ -341,21 +381,26 @@ describe('the results of the test suites', () => {
     }
   })
 
-  it('still open from the addresses written before every stack had results, and move to the new ones', () => {
+  it('still open from every address they had before, and move to the new one', () => {
     const moved: [string, string][] = [
       ['/e2e', '/tests'],
       ['/e2e?tab=flaky', '/tests?tab=flaky'],
-      ['/e2e/o/r', '/tests/results/o/r'],
-      ['/e2e/o/r?tab=tests&spec=a.spec.ts', '/tests/results/o/r?tab=tests&spec=a.spec.ts'],
-      ['/e2e/o/r?tab=errors&error=ab12', '/tests/results/o/r?tab=errors&error=ab12'],
+      ['/e2e/o/r', '/tests?var-repo=o/r'],
+      ['/e2e/o/r?tab=tests&spec=a.spec.ts', '/tests?tab=tests&spec=a.spec.ts&var-repo=o/r'],
+      ['/e2e/o/r?tab=errors&error=ab12', '/tests?tab=errors&open=o/r/ab12&var-repo=o/r'],
       ['/e2e/o/r/test/ab12', '/tests/results/o/r/test/ab12'],
       ['/flaky', '/tests/flaky'],
-      ['/flaky/o/r', '/tests/flaky/o/r'],
+      ['/flaky/o/r', '/tests/flaky?var-repo=o/r'],
       ['/profile', '/tests/speed'],
-      ['/profile/o/r', '/tests/speed/o/r'],
+      ['/profile/o/r', '/tests/speed?var-repo=o/r'],
       ['/interface', '/tests/interface'],
-      ['/interface/o/r', '/tests/interface/o/r'],
+      ['/interface/o/r', '/tests/interface?var-repo=o/r'],
       ['/tests/results', '/tests'],
+      ['/tests/results/o/r', '/tests?var-repo=o/r'],
+      ['/tests/results/o/r?tab=flaky&open=ab12', '/tests?tab=flaky&open=o/r/ab12&var-repo=o/r'],
+      ['/tests/flaky/o/r?tab=quarantined', '/tests/flaky?tab=quarantined&var-repo=o/r'],
+      ['/tests/speed/o/r?runs=100', '/tests/speed?runs=100&var-repo=o/r'],
+      ['/tests/interface/o/r', '/tests/interface?var-repo=o/r'],
     ]
     for (const [old, now] of moved) {
       expect(canonicalPlace(old), old).toBe(now)
@@ -544,6 +589,9 @@ describe('href', () => {
       { name: 'repo', repo: 'o/r', tab: 'prs', state: 'all' },
       { name: 'pr', repo: 'o/r', number: 3 },
       { name: 'overview' },
+      { name: 'overview', tab: 'health' },
+      { name: 'overview', tab: 'dashboard', board: 'release-week' },
+      { name: 'overview', tab: 'dashboard', layout: 'r2*500*cost*500*wait', title: 'Costs & waits' },
       { name: 'repos' },
       { name: 'local' },
       { name: 'cost' },
@@ -713,6 +761,7 @@ describe('canonicalPlace', () => {
     expect(canonicalPlace('/pipelines/o/r')).toBe('/r/o/r/runs')
     expect(canonicalPlace('/r/o/r/pipelines')).toBe('/r/o/r/runs')
     expect(canonicalPlace('/runs/o/r')).toBe('/r/o/r/runs')
+    expect(canonicalPlace('/trends/o/r')).toBe('/r/o/r/trends')
   })
   it('rewrites the Pipeline tab of a run to its canvas and keeps the rest of the focus', () => {
     expect(canonicalPlace('/run/o/r/9/1?tab=pipeline')).toBe('/run/o/r/9/1?tab=canvas')
@@ -730,11 +779,18 @@ describe('canonicalPlace', () => {
       '/run/o/r/9/1?tab=graph&job=5',
       '/run/o/r/9/1?tab=canvas&job=5&step=3',
       '/run/o/r/9/1?tab=jobs',
+      '/trends?chart=rate&list=workflows&var-repo=o/r',
     ])
       expect(canonicalPlace(at)).toBe(at)
   })
   it('is a fixed point: a rewritten link is current', () => {
-    for (const at of ['/pipelines', '/r/o/r/pipelines', '/run/o/r/9/1?tab=pipeline&job=5'])
+    for (const at of [
+      '/pipelines',
+      '/r/o/r/pipelines',
+      '/run/o/r/9/1?tab=pipeline&job=5',
+      '/queue?repo=o%2Fr&label=linux',
+      '/trends?repo=o%2Fr&chart=rate',
+    ])
       expect(canonicalPlace(canonicalPlace(at))).toBe(canonicalPlace(at))
   })
 })

@@ -45,6 +45,21 @@ func TestAroundStopsAtTheEndsOfTheLog(t *testing.T) {
 	}
 }
 
+func TestAroundCountsNoLineThatOnlyDraws(t *testing.T) {
+	t.Parallel()
+	text := strings.Join([]string{
+		"error[E0308]: mismatched types", "  --> src/main.rs:2:18", "   |", "2  | let x: i32 = \"a\";",
+		"   |              ^^^ expected `i32`", "   |", "==========", "┌────┬────┐", "**** ----", "help: change the type",
+	}, "\n")
+	got, ok := Around(model.JobLog{Text: text}, Place{N: 5}, 3)
+	if !ok || !slices.Equal(numbersOf(got), []int{1, 2, 4, 5, 10}) {
+		t.Fatalf("%+v, %v", got, ok)
+	}
+	if got, ok := Around(model.JobLog{Text: text}, Place{N: 7}, 1); !ok || !slices.Equal(numbersOf(got), []int{5, 7, 10}) {
+		t.Fatalf("an opened rule: %+v, %v", got, ok)
+	}
+}
+
 func TestAroundFindsNoLineElsewhere(t *testing.T) {
 	t.Parallel()
 	for name, text := range map[string]string{"another time": sampleLog, "no times": "compiling\n\ndone\n", "nothing": ""} {

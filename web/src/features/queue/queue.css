@@ -1,0 +1,142 @@
+.queue-frame {
+  --frame-cols: repeat(2, minmax(0, 1fr));
+}
+@container page (min-width: 52rem) {
+  .page .panel-frame.queue-frame:not(.is-whole) {
+    grid-template-rows: repeat(2, minmax(var(--panel-floor), 1fr));
+  }
+  .queue-frame > :nth-child(2) {
+    grid-row: span 2;
+  }
+}
+@container page (min-width: 52rem) and (max-width: 67rem) {
+  .queue-frame > :first-child .cell-meta {
+    display: none;
+  }
+}
+.cell-body:has(> .queue-slot) {
+  --pad-end: var(--pad-card);
+  scrollbar-gutter: auto;
+}
+.queue-slot {
+  container: waits / inline-size;
+}
+.queue-slot > .dt-wrap.is-sticky:not(:last-child) {
+  margin-block-end: 0;
+}
+.queue-waits :is(th, td) {
+  white-space: nowrap;
+}
+.queue-waits .queue-name {
+  inline-size: 100%;
+  max-inline-size: 0;
+}
+.queue-name > span {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.queue-name .dt-name {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
+.queue-name .queue-pick {
+  text-decoration: none;
+}
+.queue-kind {
+  flex: 1 2 0;
+  min-inline-size: 0;
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+.queue-waits tbody tr:has([aria-current='page']) {
+  background: var(--accent-soft);
+}
+.queue-wait {
+  display: grid;
+  grid-template-columns: 5rem 4rem;
+  align-items: center;
+  gap: var(--space-2);
+}
+.queue-wait > :last-child {
+  text-align: end;
+}
+.queue-wait > .is-late {
+  color: var(--warn);
+}
+.queue-print {
+  margin: 0;
+  padding-block-start: var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+.queue-label {
+  --chart-plot: 7rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-block-size: 100%;
+}
+.queue-label > .queue-part:has(> .ch > .chart-frame) {
+  flex: 1 0 auto;
+  max-block-size: 22rem;
+}
+.queue-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.queue-part > .ch:has(> .chart-frame) {
+  flex: 1 0 auto;
+  block-size: auto;
+}
+.queue-part-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+}
+.queue-part-head > h3 {
+  margin: 0;
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+.queue-answer {
+  max-inline-size: var(--measure);
+  margin: 0;
+  text-wrap: pretty;
+}
+.queue-hours {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100%;
+}
+.queue-hours > .ch {
+  flex: 1 0 auto;
+  block-size: auto;
+}
+@container waits (max-width: 40rem) {
+  .queue-waits .queue-opt {
+    display: none;
+  }
+}
+@container waits (max-width: 30rem) {
+  .queue-waits .queue-name .queue-kind {
+    display: none;
+  }
+  .queue-wait {
+    grid-template-columns: 4rem;
+  }
+  .queue-wait > .meter {
+    display: none;
+  }
+  .queue-waits .queue-p95 {
+    text-align: end;
+  }
+  .queue-waits td.queue-p95 > .queue-wait {
+    justify-content: end;
+  }
+}

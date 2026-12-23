@@ -9,7 +9,7 @@ import { Cell, CopyButton, Empty, LinkButton, RouteLink, Segmented, Skeleton } f
 import { NothingInRange } from '../onboarding/empty'
 import { useRunWorkflowQuery } from '../run/workflowApi'
 import { RunLines } from '../runs/RunLines'
-import type { WorkflowRow } from './derive'
+import { hasFile, type WorkflowRow } from './derive'
 import { TriggerLine } from './TriggerLine'
 import { useTriggers } from './useTriggers'
 
@@ -21,28 +21,45 @@ export type WorkflowDetailProps = {
   alone: boolean
 }
 
-const Runs = ({ row, now }: { row: WorkflowRow; now: number }) => {
-  const { triggers, known } = useTriggers(row.last, !row.disabled)
+/** What starts the workflow. Its line stands before the file was read, so the runs under it do not move. */
+const Starts = ({ row, now }: { row: WorkflowRow; now: number }) => {
+  const filed = hasFile(row)
+  const read = filed && !row.disabled && row.last !== null
+  const { triggers, known, failed } = useTriggers(row.last, read)
+  if (known) return <TriggerLine triggers={triggers} now={now} />
+  if (filed && !read) return null
   return (
-    <>
-      {known ? <TriggerLine triggers={triggers} now={now} /> : null}
-      {row.runs.length > 0 ? (
-        <RunLines runs={row.runs} label={`Runs of ${row.name}`} workflow={false} branch />
-      ) : (
-        <NothingInRange
-          title="No run in this range"
-          why="This workflow did not start inside the selected time range."
-        />
-      )}
-    </>
+    <p className="wf-starts muted">
+      {filed
+        ? failed
+          ? 'Its file could not be read, so what starts it is not known.'
+          : null
+        : 'GitHub runs it without a file in the repository.'}
+    </p>
   )
 }
 
-/** The selected workflow: its runs in the range with what starts it, or its file, as the URL says. */
+const Runs = ({ row, now }: { row: WorkflowRow; now: number }) => (
+  <>
+    <Starts row={row} now={now} />
+    {row.runs.length > 0 ? (
+      <RunLines runs={row.runs} label={`Runs of ${row.name}`} workflow={false} />
+    ) : (
+      <NothingInRange
+        title="No run in this range"
+        why="This workflow did not start inside the selected time range."
+      />
+    )}
+  </>
+)
+
+/** The selected workflow: its runs in the range with what starts it, or its file, as the URL says. A workflow without a file shows its runs. */
 export const WorkflowDetail = ({ repo, row, view, now, alone }: WorkflowDetailProps) => {
   const { last } = row
+  const filed = hasFile(row)
+  const reading = filed && view === 'file'
   const { data: file } = useRunWorkflowQuery(
-    last && view === 'file' ? { repo: last.repo, id: last.id, attempt: last.attempt } : skipToken,
+    last && reading ? { repo: last.repo, id: last.id, attempt: last.attempt } : skipToken,
   )
   const show = (next: WorkflowView): void =>
     replacePlace(
@@ -55,7 +72,6 @@ export const WorkflowDetail = ({ repo, row, view, now, alone }: WorkflowDetailPr
       }),
     )
   const link = safeHref(file?.url)
-  const reading = view === 'file'
   return (
     <Cell
       id="workflow"
@@ -67,7 +83,7 @@ export const WorkflowDetail = ({ repo, row, view, now, alone }: WorkflowDetailPr
           <span className="mono">
             {file.path} · {shortSha(file.sha)}
           </span>
-        ) : row.path ? (
+        ) : filed && row.path ? (
           <span className="mono">{row.path}</span>
         ) : undefined
       }
@@ -83,15 +99,17 @@ export const WorkflowDetail = ({ repo, row, view, now, alone }: WorkflowDetailPr
               Open on GitHub
             </LinkButton>
           ) : null}
-          <Segmented
-            label="What to show of the workflow"
-            value={view}
-            options={[
-              { value: 'runs', label: 'Runs' },
-              { value: 'file', label: 'File' },
-            ]}
-            onChange={show}
-          />
+          {filed ? (
+            <Segmented
+              label="What to show of the workflow"
+              value={view}
+              options={[
+                { value: 'runs', label: 'Runs' },
+                { value: 'file', label: 'File' },
+              ]}
+              onChange={show}
+            />
+          ) : null}
         </>
       }
     >
@@ -103,7 +121,7 @@ export const WorkflowDetail = ({ repo, row, view, now, alone }: WorkflowDetailPr
         </Suspense>
       ) : (
         <Empty title="No file to show yet">
-          The file is read at the commit of the last run, and this workflow never ran.
+          The file is read at the commit of the last run, and no run of this workflow was read yet.
         </Empty>
       )}
     </Cell>

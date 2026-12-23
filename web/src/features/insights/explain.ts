@@ -1,4 +1,4 @@
-import { duration, pct, ratio as ratioLabel, usd } from '../../lib/format'
+import { duration, usd } from '../../lib/format'
 import type { Finding } from '../../model/types'
 import { plainTitle } from '../run/insight'
 
@@ -23,145 +23,9 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
 
 const seconds = (v: number | null): string => (v === null ? '–' : duration(v))
 
-const share = (v: number | null): string => (v === null ? '–' : pct(v * 100, 0))
-
-/** A sentence of a detector in the words of the page: a duration instead of raw seconds, one job instead of 1 jobs, no word twice. */
-export const readable = (sentence: string): string =>
-  sentence
-    .replace(/^(\d+)x the same (.+?) step:/, 'The same $2 step $1 times,')
-    .replace(/\b(\d+) s\b/g, (_, s: string) => duration(Number(s)))
-    .replace(/\b1 (job|step|run|time|test)s\b/g, '1 $1')
-    .replace(/^(\w)(\w*) \1\2\b/, (_, first: string, rest: string) => first.toUpperCase() + rest)
-
 /** The title of an insight as a list shows it. */
 export const titleOf = ({ occurrence, title }: { occurrence: Finding | null; title: string }): string =>
-  readable(occurrence ? plainTitle(occurrence) : title).replace(/ of runner time$/, ' in all')
-
-/** One sentence that says what the detector saw, built only from the finding's own numbers; falls back to its title. */
-export const happenedOf = (f: Finding): string => {
-  const e = (k: string): number | null => num(f, k)
-  switch (f.detector) {
-    case 'PAR001': {
-      const max = e('max_s')
-      const mean = e('mean_s')
-      const ratio = e('ratio')
-      if (max === null || mean === null) break
-      const of = e('jobs') === null ? 'the jobs' : `${e('jobs')} jobs`
-      return `The slowest of ${of} in this matrix ran ${seconds(max)} against a mean of ${seconds(mean)}${ratio === null ? '' : `, ${ratioLabel(ratio)} the mean`}.`
-    }
-    case 'PAR002': {
-      const path = e('path_s')
-      const wall = e('wall_s')
-      const jobs = e('jobs')
-      if (wall === null || jobs === null) break
-      const sum = path !== null && path <= wall ? `, ${seconds(path)} of work in all` : ''
-      return `${jobs} jobs ran one after another up to the end of the ${seconds(wall)} run${sum}. Only these jobs decide when the run ends.`
-    }
-    case 'PAR004': {
-      const step = e('step_s')
-      const job = e('job_s')
-      if (step === null || job === null) break
-      const copies = e('jobs') ?? 1
-      return `One step takes ${share(e('share'))} of its job (${seconds(step)} of ${seconds(job)})${copies > 1 ? `, and the same step repeats in ${copies} jobs` : ''}.`
-    }
-    case 'PAR005': {
-      const total = e('total_s')
-      const jobs = e('jobs')
-      if (total === null || jobs === null) break
-      return `The same step ran in ${jobs} jobs: ${seconds(total)} of runner time in all, ${seconds(e('mean_s'))} each.`
-    }
-    case 'PAR006': {
-      const jobs = e('jobs')
-      const total = e('total_s')
-      const worst = e('worst_s')
-      if (jobs === null || total === null || worst === null) break
-      return `${jobs} ${jobs === 1 ? 'job' : 'jobs'} waited for a runner: ${seconds(total)} in total, the longest ${seconds(worst)}.`
-    }
-    case 'QUE001': {
-      const jobs = e('jobs')
-      const p95 = e('p95_s')
-      if (jobs === null || p95 === null) break
-      return `${jobs} jobs on one runner label waited for a runner: the p95 wait was ${seconds(p95)}, the median ${seconds(e('p50_s'))}.`
-    }
-    case 'SET001': {
-      const setup = e('setup_s')
-      const job = e('job_s')
-      if (setup === null || job === null) break
-      return `Setup steps took ${seconds(setup)} of a ${seconds(job)} job (${share(e('share'))}).`
-    }
-    case 'CAC001': {
-      const step = e('step_s')
-      if (step === null) break
-      return `A cache step took up to ${seconds(step)}, ${seconds(e('total_step_s'))} in total across ${e('jobs') ?? 1} ${e('jobs') === 1 ? 'job' : 'jobs'}.`
-    }
-    case 'RES001': {
-      const cpu = e('cpu_avg')
-      const cores = e('cores')
-      if (cpu === null || cores === null) break
-      return `The runner averaged ${pct(cpu, 0)} CPU on ${cores} cores over ${seconds(e('job_s'))}.`
-    }
-    case 'RES002':
-      return e('hot_samples') === null
-        ? f.title
-        : `CPU stayed saturated for ${e('hot_samples')} runner samples in a row; the busiest 5% of the step ran at ${pct(e('cpu_p95'), 0)}.`
-    case 'RES003': {
-      const oom = e('oom_kills') ?? 0
-      if (oom > 0)
-        return `The kernel killed a process for lack of memory ${oom} ${oom === 1 ? 'time' : 'times'} during this step.`
-      return e('hot_samples') === null
-        ? f.title
-        : `Memory stayed above its limit for ${e('hot_samples')} runner samples in a row and peaked at ${pct(e('mem_peak_pct'), 0)}.`
-    }
-    case 'RES004':
-      return e('hot_samples') === null
-        ? f.title
-        : `The step waited on the disk for ${e('hot_samples')} runner samples in a row; disk wait averaged ${pct(e('iowait_avg'), 0)}.`
-    case 'REL003': {
-      const run = e('duration_s')
-      const limit = e('timeout_s')
-      if (run === null || limit === null) break
-      return `The job ran ${seconds(run)} against a timeout of ${seconds(limit)}, ${share(run / limit)} of the limit.`
-    }
-    case 'REG001': {
-      const now = e('current_s')
-      const median = e('median_s')
-      if (now === null || median === null) break
-      const delta = e('delta_pct')
-      return `It took ${seconds(now)} against a median of ${seconds(median)} over ${e('history_runs') ?? 'earlier'} earlier runs${delta === null ? '' : `, ${pct(delta, 0)} slower`}.`
-    }
-    case 'CST001': {
-      const minutes = e('billed_min')
-      if (minutes === null) break
-      const cost = e('cost')
-      return `The run billed ${minutes} minutes${cost === null ? '' : `, about ${usd(cost)} at list price`}.`
-    }
-  }
-  return f.title
-}
-
-const MATTERS: Record<string, string> = {
-  PAR001: 'A matrix group ends only when its slowest job ends, so the faster jobs finish early and sit idle.',
-  PAR002: 'Making any job off this chain faster leaves the run time unchanged.',
-  PAR004: 'A job cannot finish faster than its longest step.',
-  PAR005: 'Every extra copy bills runner minutes and delays the jobs that wait on it.',
-  PAR006:
-    'Time spent waiting for a runner is time no work happens, and it hides how fast the jobs really are.',
-  QUE001:
-    'A pool that keeps jobs waiting at the p95 is short of runners, so every run on that label ends later than its jobs need.',
-  SET001: 'Setup repeats on every run and bills like real work.',
-  CAC001: 'A cache that restores slowly can cost more than the work it saves.',
-  RES001: 'The job holds cores it does not use, so the runner costs more than the work needs.',
-  RES002: 'A saturated CPU is the limit of the step: only more cores or less work per job shorten it.',
-  RES003: 'At the memory limit a step slows down or is killed, and the run fails without a result.',
-  RES004: 'Time spent waiting on the disk is time the CPU does nothing.',
-  REL003: 'A job that reaches its timeout is cancelled, and the run fails with no result.',
-  REG001:
-    'A slowdown that stays makes every later run slower, and the cause is easiest to find while it is recent.',
-  CST001: 'This is where the billed minutes of the run went.',
-}
-
-/** The one-line reason the detector's finding is worth fixing. */
-export const matterOf = (f: Finding): string => MATTERS[f.detector] ?? ''
+  occurrence ? plainTitle(occurrence) : title
 
 /** What each occurrence is estimated to cost, with the estimate's own method; null when the detector gives no estimate. */
 export const costOf = (f: Finding): { text: string; method: string } | null => {
@@ -169,7 +33,7 @@ export const costOf = (f: Finding): { text: string; method: string } | null => {
   const u = f.savings.usd
   if (!s && !u) return null
   const parts = [
-    s ? `${duration(s)} of ${f.detector === 'PAR005' ? 'runner time' : 'time'}` : '',
+    s ? `${duration(s)} of ${f.detector === 'PAR005' ? 'machine time' : 'time'}` : '',
     u ? usd(u) : '',
   ]
   return { text: parts.filter(Boolean).join(' and '), method: f.savings.method ?? '' }
@@ -182,7 +46,7 @@ const fixes: Record<string, (f: Finding, where: Where) => Fix | null> = {
     const n = clamp(Math.round(num(f, 'jobs') ?? 4), 2, 32)
     return {
       lang: 'yaml',
-      note: 'Hand each shard the same recorded time, not the same number of files.',
+      note: 'Give each part the same amount of time, as it was recorded, not the same number of files.',
       code: [
         'strategy:',
         '  fail-fast: false',
@@ -207,6 +71,22 @@ const fixes: Record<string, (f: Finding, where: Where) => Fix | null> = {
         'steps:',
         `  - name: ${quote(`${step || 'Long step'} (part ${expr('matrix.part')} of 3)`)}`,
         `    run: ./run-part.sh ${expr('matrix.part')} 3`,
+      ].join('\n'),
+    }
+  },
+  speed_up_step: (f) => {
+    const step = text(f, 'step')
+    return {
+      lang: 'yaml',
+      note: 'Keep what the step makes for the next run. More machines would shorten this job, not the run.',
+      code: [
+        'steps:',
+        '  - uses: actions/cache@v4',
+        '    with:',
+        '      path: <the folder the step fills>',
+        `      key: ${expr('runner.os')}-step-${expr("hashFiles('<the files the step reads>')")}`,
+        `  - name: ${quote(step || 'Long step')}`,
+        '    run: ./run-step.sh',
       ].join('\n'),
     }
   },
@@ -299,7 +179,7 @@ const fixes: Record<string, (f: Finding, where: Where) => Fix | null> = {
   }),
   add_cpu_or_shard: () => ({
     lang: 'yaml',
-    note: 'Move the step to a larger runner, or shard it across jobs.',
+    note: 'Take a machine with more cores, or split the step over several jobs.',
     code: ['jobs:', '  <job>:', '    runs-on: <a larger runner label of your organization>'].join('\n'),
   }),
   reduce_memory: () => ({

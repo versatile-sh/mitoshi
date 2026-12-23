@@ -40,8 +40,8 @@ type MainWorkflow struct {
 	AfterS   *float64 `json:"after_s,omitempty"`
 }
 
-// RepoHistory is what a repository did in each slot of the window, oldest first: finished and failed runs and
-// the median duration of its main workflow, null where that did not run; the runs before slot From are not held.
+// RepoHistory is what a repository did in each slot, oldest first: Finished counts the runs that passed or failed, P50S is the
+// median duration of its main workflow, null where that did not run; the runs before slot From are not held.
 type RepoHistory struct {
 	From     int          `json:"from,omitempty"`
 	Finished []int        `json:"finished"`

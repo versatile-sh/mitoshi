@@ -4,7 +4,9 @@ import sheet from './detail-sheet.css?raw'
 import findings from './findings.css?raw'
 import footprint from './Footprint.tsx?raw'
 import live from '../livetests/live.css?raw'
+import path from './longestPath.css?raw'
 import run from './run.css?raw'
+import splits from './shards.css?raw'
 import timeline from './timeline.css?raw'
 import shell from '../../shell/shell.css?raw'
 import kit from '../../ui/kit.css?raw'
@@ -50,6 +52,25 @@ describe('run panel css', () => {
       for (const rule of reaching)
         expect(rule).toContain('min(var(--space-2), var(--pad-end, var(--space-2)))')
     }
+  })
+
+  it('keeps the head of a list at the very top of its panel while the list scrolls under it', () => {
+    expect(parts).toMatch(/\.cell-body \{\s*--dt-sticky-top: calc\(var\(--pad-card\) \* -1\);/)
+    expect(run).toMatch(
+      /:has\(> :is\(\.jobs, \.brief, \.path, \.splits\)\) \{\s*--dt-sticky-top: 0px;\s*padding-block: 0;/,
+    )
+    for (const css of [run, path, splits])
+      expect(css).toMatch(/-head \{\s*position: sticky;\s*inset-block-start: var\(--dt-sticky-top, 0px\);/)
+  })
+
+  it('lays the head of a list over the icons of its rows, which stand above the link that covers a row', () => {
+    expect(parts).toMatch(/:where\(\[data-tip\][^{]*\{\s*position: relative;\s*z-index: var\(--z-float\);/)
+    for (const css of [path, splits])
+      expect(css).toMatch(/-head \{\s*position: sticky;[^}]*z-index: var\(--z-lift\);/)
+  })
+
+  it('draws the limit in the legend of the chart as a line without a height, as the picture for a file expects', () => {
+    expect(run).toMatch(/\.swatch\.swatch-limit \{[^}]*\n {2}block-size: 0;/)
   })
 
   it('has no scroller left on a list the kit body already scrolls', () => {

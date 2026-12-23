@@ -1,0 +1,82 @@
+{
+ "since": "2026-12-04T15:57:40Z",
+ "until": "2026-12-18T15:57:40Z",
+ "micros_per_unit": 1000000,
+ "prices_version": 0,
+ "days": [
+  "2026-12-04",
+  "2026-12-05",
+  "2026-12-06",
+  "2026-12-07",
+  "2026-12-08",
+  "2026-12-09",
+  "2026-12-10",
+  "2026-12-11",
+  "2026-12-12",
+  "2026-12-13",
+  "2026-12-14",
+  "2026-12-15",
+  "2026-12-16",
+  "2026-12-17",
+  "2026-12-18"
+ ],
+ "measured_micros": [
+  0,
+  0,
+  0,
+  0,
+  558000,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  558000,
+  0,
+  0
+ ],
+ "estimated_micros": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "runs": 2,
+ "estimated_runs": 0,
+ "total_micros": 1116000,
+ "estimated_total_micros": 0,
+ "billed_minutes": 180,
+ "repositories": [
+  {"repo":"versatile-sh/mobile-app","micros":[0,0,0,0,558000,0,0,0,0,0,0,0,558000,0,0],"total_micros":1116000}
+ ],
+ "workflows": [
+  {"repo":"versatile-sh/mobile-app","workflow":"release","micros":[0,0,0,0,558000,0,0,0,0,0,0,0,558000,0,0],"total_micros":1116000}
+ ],
+ "runners": [
+  {"runner":"macos","micros":[0,0,0,0,558000,0,0,0,0,0,0,0,558000,0,0],"total_micros":1116000}
+ ],
+ "tables": {"repositories":[{"repo":"versatile-sh/mobile-app","runs":2,"estimated_runs":0,"cost_micros":1116000,"estimated_micros":0,"billed_minutes":180}],"workflows":[{"repo":"versatile-sh/mobile-app","workflow":"release","runs":2,"estimated_runs":0,"cost_micros":1116000,"estimated_micros":0,"billed_minutes":180}],"runners":[{"runner":"macos","runs":2,"estimated_runs":0,"cost_micros":1116000,"estimated_micros":0,"billed_minutes":180}]},
+ "jobs": [
+  {"repo":"versatile-sh/mobile-app","workflow":"release","job":"sign","jobs":2,"cost_micros":1116000,"share_bps":10000}
+ ],
+ "lost": {"reruns":{"runs":0,"jobs":0,"cost_micros":0,"share_bps":0},"cancelled":{"runs":0,"jobs":0,"cost_micros":0,"share_bps":0},"rounding":{"runs":2,"jobs":2,"cost_micros":46501,"share_bps":416},"cost_micros":46501,"share_bps":416},
+ "pulls": {"merged":4,"cost_micros":1116000,"per_pull_micros":279000,"repositories":[{"repo":"versatile-sh/mobile-app","merged":4,"cost_micros":1116000,"per_pull_micros":279000}]},
+ "pull_reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0},
+ "unpriced": 0,
+ "partial_before": null,
+ "coverage": {"runs_considered":2,"runs_analysed":2,"runs_failed":0,"truncated":false},
+ "reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0}
+}

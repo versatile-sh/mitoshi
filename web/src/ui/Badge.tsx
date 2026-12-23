@@ -3,6 +3,7 @@ import type { Conclusion, Severity, Status } from '../model/types'
 import { Icon, type IconName } from './Icon'
 import { Tip } from './Tip'
 import { Tooltip } from './Tooltip'
+import { turnsInSight } from './turning'
 
 export type Tone = 'ok' | 'warn' | 'danger' | 'info' | 'neutral' | 'accent'
 
@@ -73,7 +74,15 @@ export const StatusIcon = ({
           onPointerLeave={onPointerLeave}
         >
           {look.icon === 'spin' ? (
-            <svg className="spin" width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden>
+            <svg
+              ref={turnsInSight}
+              className="spin"
+              width={size}
+              height={size}
+              viewBox="0 0 16 16"
+              fill="none"
+              aria-hidden
+            >
               <circle cx="8" cy="8" r="5.5" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.75" />
               <path
                 d="M8 2.5a5.5 5.5 0 015.5 5.5"

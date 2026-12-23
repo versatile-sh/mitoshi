@@ -30,7 +30,7 @@ func TestTestLimitsRefuseWhatIsNotACount(t *testing.T) {
 	for body, want := range map[string]string{
 		"{failed: -1}": "tests.limits.failed must be 0 or more", "{new_failed: 1.5}": "tests.limits.new_failed must be a whole number",
 		"{flaky: many}": "tests.limits.flaky must be a number", "{flaky: null}": "tests.limits.flaky must be a number",
-		"{known: 1}": `unknown key "known" in tests.limits`, "3": "tests.limits must be a mapping",
+		"{known: 1}": `unknown key "known" in tests.limits`, "3": `tests.limits must hold its settings (failed, new_failed, flaky), got "3"`,
 	} {
 		if _, err := config.Parse("x.yaml", []byte("tests:\n  limits: "+body+"\n"), nil); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("limits %s: %v, want %q", body, err, want)

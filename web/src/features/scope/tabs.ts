@@ -18,6 +18,10 @@ export const repoTabLabel: Record<RepoTab, string> = {
 export const tabsOf = (repo: string): RepoTab[] =>
   repoTabs.filter((t) => t !== 'prs' || !repo.startsWith('local/'))
 
+/** The tabs of a repository in the order in which its strip shows them, each view of its runs in its place. */
+export const inStrip = (repo: string): RepoTab[] =>
+  sectionsOf(repo).flatMap((s) => s.views?.map((v) => v.value) ?? [s.value])
+
 const plain = (value: RepoTab): TabSection<RepoTab> => ({ value, label: repoTabLabel[value] })
 
 /** The tabs of a repository, with how many pull requests are open; its workflows are a view of its runs. */

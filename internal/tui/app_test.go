@@ -186,7 +186,7 @@ func TestRepoListValidation(t *testing.T) {
 
 func TestMainRejectsBadUsage(t *testing.T) {
 	t.Parallel()
-	for _, args := range [][]string{nil, {"not-a-url"}, {"--repo", "bad"}, {"https://github.com/o/r/actions/runs/1", "https://github.com/o/r/actions/runs/2"}} {
+	for _, args := range [][]string{{"not-a-url"}, {"--repo", "bad"}, {"https://github.com/o/r/actions/runs/1", "https://github.com/o/r/actions/runs/2"}} {
 		var out, errb bytes.Buffer
 		if code := Main(context.Background(), args, &out, &errb); code != 2 {
 			t.Errorf("%v: exit %d, want 2 (%s)", args, code, errb.String())

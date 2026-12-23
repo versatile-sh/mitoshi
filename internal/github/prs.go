@@ -25,6 +25,7 @@ const (
 	graphQLRetry   = time.Minute
 	maxGQLOwners   = 256
 	prListGap      = 30 * time.Second
+	openCountGap   = 5 * time.Minute
 )
 
 type batchKey struct {
@@ -48,12 +49,13 @@ type prSource struct {
 	noAnswer map[string]time.Time
 	waiting  map[batchKey]*pendingBatch
 	noGQL    map[string]time.Time
+	sampled  map[string]bool
 	files    filesCache
 }
 
 // NewPRSource returns the model.PRSource for GitHub backed by c.
 func NewPRSource(c *Client) model.PRSource {
-	return &prSource{c: c, now: time.Now, window: batchWindow, noAnswer: map[string]time.Time{}, noGQL: map[string]time.Time{}, waiting: map[batchKey]*pendingBatch{}}
+	return &prSource{c: c, now: time.Now, window: batchWindow, noAnswer: map[string]time.Time{}, noGQL: map[string]time.Time{}, sampled: map[string]bool{}, waiting: map[batchKey]*pendingBatch{}}
 }
 
 type wirePR struct {
@@ -64,6 +66,7 @@ type wirePR struct {
 	MergedAt  *time.Time `json:"merged_at"`
 	ClosedAt  *time.Time `json:"closed_at"`
 	HTMLURL   string     `json:"html_url"`
+	CreatedAt *time.Time `json:"created_at"`
 	UpdatedAt time.Time  `json:"updated_at"`
 	User      struct {
 		Login string `json:"login"`
@@ -91,7 +94,7 @@ func convertPR(repo string, w wirePR) model.PRSummary {
 	}
 	return model.PRSummary{
 		Repo: repo, Number: w.Number, Title: w.Title, Author: w.User.Login, Branch: w.Head.Ref, Base: w.Base.Ref,
-		State: state, Draft: w.Draft, URL: w.HTMLURL, UpdatedAt: w.UpdatedAt.UTC(), HeadSHA: w.Head.SHA,
+		State: state, Draft: w.Draft, URL: w.HTMLURL, CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt.UTC(), HeadSHA: w.Head.SHA,
 		Checks: model.Rollup(nil),
 	}
 }
@@ -151,7 +154,7 @@ func (p *prSource) PullRequestsPage(ctx context.Context, repo, state string, lim
 }
 
 func pageKey(repo, state string, limit int, cursor string) string {
-	return strings.Join([]string{"pulls", strings.ToLower(repo), state, strconv.Itoa(limit), cursor}, "|")
+	return strings.Join([]string{pullsGroup(repo), state, strconv.Itoa(limit), cursor}, "|")
 }
 
 func (p *prSource) keptPage(ctx context.Context, repo, state string, limit int, cursor string, read func(ctx context.Context, state string, limit int) (model.PRBatchResult, error)) (model.PRPage, error) {
@@ -162,7 +165,7 @@ func (p *prSource) keptPage(ctx context.Context, repo, state string, limit int, 
 	if _, err := repoPath(repo); err != nil {
 		return model.PRPage{}, err
 	}
-	return keep(ctx, p.c, kept[model.PRPage]{key: pageKey(repo, state, limit, cursor), repo: repo, every: prListGap, ask: func(ctx context.Context) (model.PRPage, error) {
+	return keep(ctx, p.c, kept[model.PRPage]{key: pageKey(repo, state, limit, cursor), group: pullsGroup(repo), repo: repo, every: prListGap, ask: func(ctx context.Context) (model.PRPage, error) {
 		r, err := read(ctx, state, limit)
 		if err = cmp.Or(err, r.Err); err != nil {
 			return model.PRPage{}, err
@@ -311,7 +314,7 @@ func (p *prSource) OpenPRCount(ctx context.Context, repo string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	return keep(ctx, p.c, kept[int]{key: "open-pulls|" + strings.ToLower(repo), repo: repo, every: prListGap, ask: func(ctx context.Context) (int, error) {
+	return keep(ctx, p.c, kept[int]{key: openPullsKey(repo), repo: repo, every: openCountGap, ask: func(ctx context.Context) (int, error) {
 		return p.countOpen(ctx, repo, root)
 	}})
 }
@@ -362,7 +365,7 @@ func (p *prSource) PRCounts(ctx context.Context, repo string) (model.PRCounts, e
 	if _, err := repoPath(repo); err != nil {
 		return model.PRCounts{}, err
 	}
-	return keep(ctx, p.c, kept[model.PRCounts]{key: "pull-counts|" + strings.ToLower(repo), repo: repo, every: prListGap, ask: func(ctx context.Context) (model.PRCounts, error) {
+	return keep(ctx, p.c, kept[model.PRCounts]{key: pullCountsKey(repo), repo: repo, every: prListGap, ask: func(ctx context.Context) (model.PRCounts, error) {
 		return p.countAll(ctx, repo)
 	}})
 }

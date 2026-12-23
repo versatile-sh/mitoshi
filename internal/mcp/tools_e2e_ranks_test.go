@@ -43,6 +43,7 @@ func TestTheRankingOfTestsSaysItsBands(t *testing.T) {
 			LastRunID int64  `json:"last_run_id"`
 		} `json:"tests"`
 		Total     int                `json:"total"`
+		Sort      string             `json:"sort"`
 		Truncated bool               `json:"truncated"`
 		Severity  *model.E2ESeverity `json:"severity"`
 	}
@@ -50,7 +51,7 @@ func TestTheRankingOfTestsSaysItsBands(t *testing.T) {
 	if len(flaky.Tests) != 2 || flaky.Total != 120 || !flaky.Truncated || flaky.Severity == nil || flaky.Severity.Rarely != 119 || flaky.Tests[0].Severity != "often" || flaky.Tests[0].Framework != "pytest" || flaky.Tests[0].LastRunID != 7 {
 		t.Errorf("%+v", flaky)
 	}
-	if failing, _ := callE2E[answer](t, "list_e2e_tests", `{}`); len(failing.Tests) != defaultE2ERows || failing.Severity != nil {
+	if failing, _ := callE2E[answer](t, "list_e2e_tests", `{}`); len(failing.Tests) != defaultE2ERows || failing.Severity != nil || failing.Sort != "failing" {
 		t.Errorf("%+v", failing)
 	}
 }

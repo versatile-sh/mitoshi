@@ -1,8 +1,8 @@
-import { type AlertDetector, type AlertSink, type Category, type DetectorState, type SinkKind } from './types'
+import { type AlertDetector, type AlertSink, type Category, type SinkKind } from './types'
 
 export const categoryLabel: Record<Category, string> = {
   duration: 'Duration',
-  sharding: 'Sharding',
+  sharding: 'Split jobs',
   cache: 'Cache',
   resources: 'Resources',
   failures: 'Failures',
@@ -45,7 +45,7 @@ const events: Record<string, (limit: string) => string> = {
   followed: () => 'a followed run ends',
   regression: () => 'a run gets slower',
   finding: findingText,
-  broken_test: () => 'a browser test breaks',
+  broken_test: () => 'a test breaks',
   flaky_rate: (percent) => `the flaky rate goes above ${percent}%`,
 }
 
@@ -79,13 +79,10 @@ export const sinkLine = (s: Pick<AlertSink, 'kind' | 'on' | 'repos' | 'repos_hid
 export const inCategory = (detectors: AlertDetector[], category: Category): AlertDetector[] =>
   detectors.filter((d) => d.category === category)
 
-export const stateLabel: Record<DetectorState, { text: string; tip: string }> = {
-  active: { text: 'Active', tip: 'The detector runs on every analysed run.' },
-  disabled: { text: 'Disabled', tip: 'Switched off in the settings.' },
-  needs_samples: {
-    text: 'Needs sampler',
-    tip: 'This detector reads runner samples. It stays silent until the sampler step reports them.',
-  },
+/** The tag of a detector that has nothing to read yet. */
+export const needsSampler = {
+  text: 'Needs the sampler',
+  tip: 'It reads how busy the machine was. Only the sampler measures that, so it says nothing until a workflow runs the sampler.',
 }
 
 export const unitText = (value: number, unit: string): string => {

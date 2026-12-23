@@ -14,6 +14,7 @@ type BoardPaneProps = {
   id: string
   panel: string
   repo: string | undefined
+  isHidden: boolean
   stage: Stage
   isFolded: boolean
   isWhole: boolean
@@ -35,6 +36,7 @@ export const BoardPane = memo(function BoardPane({
   id,
   panel,
   repo,
+  isHidden,
   stage,
   isFolded,
   isWhole,
@@ -48,6 +50,7 @@ export const BoardPane = memo(function BoardPane({
   const info = usePanel(panel)
   const title = info?.title ?? panel
   const held = info?.everywhere ? undefined : repo
+  const hasTools = !oneColumn && (isWhole || info?.shape !== 'figure')
   const actions = useMemo<PanelAction[]>(() => {
     const whole: PanelAction = isWhole
       ? { label: 'Restore', icon: 'fit', run: () => setWhole(null) }
@@ -77,6 +80,7 @@ export const BoardPane = memo(function BoardPane({
       ref={keep}
       className="board-pane"
       data-shape={info?.shape}
+      data-tools={hasTools ? '' : undefined}
       data-folded={isFolded ? '' : undefined}
       data-whole={isWhole ? '' : undefined}
       data-alone={isAlone ? '' : undefined}
@@ -105,10 +109,10 @@ export const BoardPane = memo(function BoardPane({
       <Activity mode={isFolded || isCovered ? 'hidden' : 'visible'}>
         <div className="board-content" inert={isEdited}>
           <PanelPlaceProvider value={place}>
-            <PanelBody panel={panel} repo={repo} />
+            <PanelBody panel={panel} repo={repo} isHidden={isHidden} />
           </PanelPlaceProvider>
         </div>
-        {oneColumn || isEdited ? null : (
+        {hasTools && !isEdited ? (
           <span className="board-pane-tools">
             {actions.map((a, i) => (
               <Button
@@ -121,13 +125,14 @@ export const BoardPane = memo(function BoardPane({
               />
             ))}
           </span>
-        )}
+        ) : null}
       </Activity>
       {isEdited ? (
         <EditLayer
           id={id}
           title={title}
           repo={repo}
+          isHidden={isHidden}
           isEverywhere={info?.everywhere ?? false}
           stage={stage}
           isFolded={isFolded}

@@ -11,7 +11,7 @@ import type { FleetView } from './useFleetView'
 
 const LIMIT = 15
 
-/** The workflows with the longest median duration, each with its bar and a link to its runs. */
+/** The workflows that usually take longest, each with its bar and a link to its runs. */
 export const SlowestWorkflows = ({ fleet }: { fleet: FleetView }) => {
   const org = useContext(OrgScope)
   const slow = useMemo(() => slowestWorkflows(fleet.runs, LIMIT), [fleet.runs])
@@ -30,7 +30,7 @@ export const SlowestWorkflows = ({ fleet }: { fleet: FleetView }) => {
       size="fill"
       stale={fleet.stale}
       title="Slowest workflows"
-      info="Workflows ranked by the median duration of their finished runs in the selected range. A name opens the runs of its workflow."
+      info="The workflows that usually take longest, by their runs in the selected range that passed or failed. A name opens the runs of its workflow."
       seeAll={{ to: href({ name: 'runs' }), label: 'All runs' }}
       data={slow.map((p) => ({
         repo: p.repo,
@@ -43,11 +43,11 @@ export const SlowestWorkflows = ({ fleet }: { fleet: FleetView }) => {
       <Held fleet={fleet}>
         {slow.length === 0 ? (
           <NothingInRange
-            title="No finished runs in this range"
-            why="Workflows are ranked here once a run has finished."
+            title="No run passed or failed in this range"
+            why="Workflows are ranked here by the runs that did. Cancelled ones stop early and do not count."
           />
         ) : (
-          <RankBars label="Workflows by median duration" kind="seconds" rows={rows} />
+          <RankBars label="Workflows by usual duration" kind="seconds" rows={rows} />
         )}
       </Held>
     </Cell>

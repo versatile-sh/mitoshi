@@ -1,7 +1,7 @@
 import { inTimeRange, type TimeRange } from '../../app/range'
 import { matchesRun, type Variables } from '../../app/variables'
 import { median } from '../../lib/stats'
-import { isFailedItem } from '../../model/conclusion'
+import { hasResult, isFailedItem } from '../../model/conclusion'
 import type { RunSummary } from '../../model/types'
 import type { Facets, FleetData, WorkflowStat } from './types'
 
@@ -41,13 +41,10 @@ export const scopeRuns = (
 ): RunSummary[] =>
   runs.filter((r) => matchesRun(r, vars) && (time === null || inTimeRange(r.created_at, time, now)))
 
-export const recentFailures = (runs: RunSummary[], limit: number): RunSummary[] =>
-  newestFirst(runs.filter(isFailed)).slice(0, limit)
-
 export const slowestWorkflows = (runs: RunSummary[], limit: number): WorkflowStat[] => {
   const groups = new Map<string, RunSummary[]>()
   for (const r of runs) {
-    if (r.status !== 'completed') continue
+    if (!hasResult(r)) continue
     const key = `${r.repo}\u0000${r.workflow}`
     const group = groups.get(key)
     if (group) group.push(r)
@@ -73,25 +70,12 @@ export const slowestWorkflows = (runs: RunSummary[], limit: number): WorkflowSta
 const uniq = (xs: (string | undefined)[]): string[] =>
   [...new Set(xs.filter((x): x is string => Boolean(x)))].toSorted((a, b) => a.localeCompare(b))
 
-export const facets = (runs: RunSummary[]): Facets => ({
+export const facets = (runs: readonly RunSummary[]): Facets => ({
   workflow: uniq(runs.map((r) => r.workflow)),
   branch: uniq(runs.map((r) => r.branch)),
   event: uniq(runs.map((r) => r.event)),
   actor: uniq(runs.map((r) => r.actor)),
 })
-
-export type Totals = { runs: number; failed: number; failureRate: number | null; p50_s: number | null }
-
-export const totalsOf = (runs: RunSummary[]): Totals => {
-  const done = runs.filter((r) => r.status === 'completed')
-  const failed = done.filter(isFailed).length
-  return {
-    runs: runs.length,
-    failed,
-    failureRate: done.length ? (100 * failed) / done.length : null,
-    p50_s: done.length ? median(done.map((r) => r.duration_s)) : null,
-  }
-}
 
 /** The colour class for a success rate: green from 90, amber from 70, red below, muted when unknown. */
 export const rateTone = (v: number | null): string =>

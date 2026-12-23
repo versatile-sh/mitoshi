@@ -107,8 +107,8 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "issuer": { "type": "string", "format": "uri" },
-        "audience": { "type": "string" }
+        "issuer": { "type": "string", "format": "uri", "description": "Who signs the tokens of jobs. Leave it out: it follows from github.api_url." },
+        "audience": { "type": "string", "default": "mitoshi" }
       }
     },
     "identity": {

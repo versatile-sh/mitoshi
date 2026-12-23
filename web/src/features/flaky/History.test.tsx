@@ -7,6 +7,7 @@ import type { FlakyTest, Observation } from './types'
 const seen = (over: Partial<Observation>): Observation => ({
   run_id: 1,
   attempt: 1,
+  run_number: 0,
   sha: 'a1b2c3d4e5',
   workflow: 'ci',
   branch: 'main',
@@ -54,15 +55,31 @@ describe('commitsOf', () => {
 })
 
 describe('Commits', () => {
-  it('names a commit once and a run once, with both of its results', () => {
+  it('has one row for a run with both results, and says so once', () => {
     const out = draw([
-      seen({ run_id: 51, attempt: 2, flip: true }),
+      seen({ run_id: 51, run_number: 812, attempt: 2, flip: true }),
+      seen({ run_id: 51, run_number: 812, status: 'failed', flip: true }),
+    ])
+    expect(out.match(/data-label="Run"/g)).toHaveLength(1)
+    expect(out.match(/Failed and passed/g)).toHaveLength(1)
+    expect(out).toContain('main · attempt 2')
+  })
+
+  it('keeps the runs of a commit together, each with the commit and that it failed and passed', () => {
+    const out = draw([
+      seen({ run_id: 53, sha: 'ffff', branch: 'feat/x' }),
+      seen({ run_id: 52, flip: true }),
       seen({ run_id: 51, status: 'failed', flip: true }),
     ])
-    expect(out.match(/a1b2c3d/g)).toHaveLength(1)
-    expect(out).toContain('Failed and passed')
-    expect(out.match(/class="fk-run"/g)).toHaveLength(1)
-    expect(out).toContain('failed, then passed · attempt 2')
+    expect(out.match(/data-label="Run"/g)).toHaveLength(3)
+    expect(out.match(/Failed and passed/g)).toHaveLength(2)
+    expect(out.match(/data-label="Commit"[^>]*>a1b2c3d</g)).toHaveLength(2)
+  })
+
+  it('calls a run by its workflow and number, and by its id only when nobody knows the number', () => {
+    expect(draw([seen({ run_id: 51, run_number: 812 })])).toContain('ci #812')
+    expect(draw([seen({ run_id: 51, run_number: 812 })])).not.toContain('id 51')
+    expect(draw([seen({ run_id: 51 })])).toContain('ci id 51')
   })
 
   it('says of a test that passed on a retry inside one run just that', () => {

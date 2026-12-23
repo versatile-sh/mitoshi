@@ -11,6 +11,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/remote"
+	"github.com/versatile-sh/mitoshi/internal/runref"
 )
 
 var errNoTests = errors.New("the server does not answer for the tests of a run")
@@ -39,23 +40,23 @@ func (v remoteViewer) Tests(ctx context.Context, run model.Run) (testResults, er
 	return testResults{E2EComparison: c, Causes: why.Causes, CausesTotal: why.Total}, err
 }
 
-func remoteAnalyze(ctx context.Context, o options, server, repo string, id int64, attempt int, stdout, stderr io.Writer) int {
+func remoteAnalyze(ctx context.Context, o options, server string, target runref.Target, stdout io.Writer) int {
 	if o.comment || o.status {
-		_, _ = fmt.Fprintln(stderr, "mitoshi: analyze: --comment and --status need GitHub access and cannot be combined with --server")
+		o.say("--comment and --status need GitHub access and cannot be combined with --server.")
+		return 2
+	}
+	if o.notify.on && o.notify.asked {
+		o.say("--notify is for a run read from GitHub: a team server tells its own destinations.")
 		return 2
 	}
 	if o.minCoverage != nil || o.maxNewA11y != nil {
-		_, _ = fmt.Fprintln(stderr, "mitoshi: analyze: --min-interface-coverage and --max-new-a11y need GitHub access and cannot be combined with --server")
+		o.say("--min-interface-coverage and --max-new-a11y need GitHub access and cannot be combined with --server.")
 		return 2
 	}
 	c, err := remote.Open(server, os.Getenv, os.UserHomeDir, time.Now())
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %v\n", err)
+		o.say(err.Error())
 		return 1
 	}
-	if err := execute(ctx, o, repo, id, attempt, remoteViewer{c}, nil, os.Getenv("GITHUB_STEP_SUMMARY"), stdout); err != nil {
-		_, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %v\n", err)
-		return exitCode(err)
-	}
-	return 0
+	return o.run(ctx, target, c, remoteViewer{c}, nil, stdout)
 }

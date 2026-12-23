@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { fillLink, readParts, repoValues, runValues } from './read'
+import { fillLink, prValues, readParts, repoValues, runValues } from './read'
 
 describe('readParts', () => {
   it('reads the panels and links of the configuration', () => {
@@ -37,5 +37,13 @@ describe('fillLink', () => {
     expect(repoValues('acme/shop')).toEqual({ repo: 'acme/shop', owner: 'acme', name: 'shop' })
     const v = runValues({ repo: 'acme/shop', id: 7, attempt: 2, started_at: '1970-01-01T00:00:01Z' })
     expect([v['run_id'], v['attempt'], v['started_ms'], v['completed_ms']]).toEqual([7, 2, 1000, undefined])
+  })
+
+  it('knows all that the server lets a link on a pull request name', () => {
+    const pr = { repo: 'acme/shop', number: 12, branch: 'feat/cart', head_sha: 'c0ffee1' }
+    const url = 'https://l.example.com/{owner}/{name}/{number}?repo={repo}&branch={branch}&commit={sha}'
+    expect(fillLink(url, prValues(pr))).toBe(
+      'https://l.example.com/acme/shop/12?repo=acme%2Fshop&branch=feat%2Fcart&commit=c0ffee1',
+    )
   })
 })

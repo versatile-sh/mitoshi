@@ -1,0 +1,7 @@
+{
+ "branch": "perf/home-images",
+ "commits": [
+  {"sha":"8c9e1f6ad190ba805f028db0591cec77a241a29f","subject":"Faster images on the home page","head":true,"runs":[{"provider":"github","repo":"versatile-sh/web-shop","id":50320948701,"attempt":1,"number":3394,"workflow":"ci","branch":"perf/home-images","sha":"8c9e1f6ad190ba805f028db0591cec77a241a29f","event":"pull_request","ref_class":"pr","title":"Faster images on the home page","actor":"omar","url":"https://github.com/versatile-sh/web-shop/actions/runs/50320948701","status":"completed","conclusion":"success","created_at":"2026-12-17T12:52:01Z","duration_s":1051,"queue_s":13,"max_queue_s":13,"jobs_done":10,"jobs_total":10,"findings":7,"top_severity":"low","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":0.186}]}
+ ],
+ "more": false
+}

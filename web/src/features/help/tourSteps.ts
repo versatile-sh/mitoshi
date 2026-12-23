@@ -1,17 +1,20 @@
 import type { TourId } from './pageHelp'
 
-export type TourStop = { target: string; title: string; text: string }
+/** One stop. What it points at may stand in a `tab` of the page, which the tour then opens, and `when` names what the page has to show for the stop to be told at all. */
+export type TourStop = { target: string; title: string; text: string; tab?: string; when?: string }
 
 /** The tours. Stops of one tour that share a title are one stop in several forms: the first form whose target can be seen is shown. */
 export const TOURS: Record<TourId, TourStop[]> = {
   home: [
     {
       target: '.ci-metrics',
+      tab: 'overview',
       title: 'The numbers for your range',
-      text: 'Runs, failure rate, median duration, queue time and cost, for the time range in the top bar. Change the range and every number follows.',
+      text: 'Runs, failure rate, usual duration, waiting time and cost, for the time range in the top bar. Change the range and every number follows.',
     },
     {
       target: '#home-attention',
+      tab: 'overview',
       title: 'Start here when something broke',
       text: 'Each workflow and branch that is still failing, and for how long. A row opens its newest failed run.',
     },
@@ -35,22 +38,32 @@ export const TOURS: Record<TourId, TourStop[]> = {
     {
       target: '[aria-label="Run sections"]',
       title: 'Every view of one run',
-      text: 'Summary comes first. Pipeline draws the jobs as boxes or on a time axis. Jobs lists them with their steps, the shards and the workflow file. Then what failed, what to fix, the tests and the artifacts.',
+      text: 'A failed run opens on Failures, any other on Summary. Pipeline draws the jobs as boxes or on a time axis. Jobs lists them with their steps, the jobs split into parts and the workflow file. Then what to fix, the tests and the artifacts.',
+    },
+    {
+      target: '#failures',
+      tab: 'failures',
+      when: '#run-tab-failures .tab-count',
+      title: 'What broke the build',
+      text: 'Each cause once, the one to start with first, and the jobs it stopped. An open one says what happened and what to do, with the line of the log where it broke.',
     },
     {
       target: '#stat-wall',
-      title: 'Wall time is not runner time',
-      text: 'Wall time runs from the first start to the last end. Runner time adds every job, so it is larger when jobs run in parallel.',
+      tab: 'summary',
+      title: 'Duration is not machine time',
+      text: 'Duration is how long somebody waited for the run. Machine time adds every job, so it is larger when jobs run side by side, and it is what a bill counts.',
     },
     {
-      target: '#jobs-summary',
-      title: 'Every job of the run',
-      text: 'How long each one waited for a runner and how long it ran. The jobs on the critical path decide when the run ends. Open a job for its steps, resource use and logs.',
+      target: '#longest-path',
+      tab: 'summary',
+      title: 'What took the time',
+      text: 'The jobs that ran one after the other until the run ended, each with its wait for a machine and its longest step. Make one of them shorter and the run ends sooner. Open a job for its steps, resource use and logs.',
     },
     {
       target: '#top-insights',
+      tab: 'summary',
       title: 'What to fix, worst first',
-      text: 'Each row names what to fix and the time it could save. Open one for where the run is now, where it could be and what to do.',
+      text: 'What broke the run, then what would make it faster or cheaper, with the time it could save. Open a row for what happened and what to do.',
     },
     {
       target: '#run-tab-insights',

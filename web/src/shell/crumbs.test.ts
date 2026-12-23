@@ -19,6 +19,13 @@ describe('pageName', () => {
     expect(pageName(crumbsOf(route, run))).toBe('Fix the cache key · r')
   })
 
+  it('says which view is open, though the bar shows the name they share', () => {
+    const crumbs = crumbsOf({ name: 'queue', only: 'o/r' }, {})
+    expect(crumbs.map((c) => c.label)).toEqual(['Performance'])
+    expect(pageName(crumbs)).toBe('Queue · Performance')
+    expect(pageName(crumbsOf({ name: 'runs' }, {}))).toBe('Runs')
+  })
+
   it('is Settings on every section of it, because the tabs under it name the section', () => {
     const sections = ['general', 'integrations', 'audit'] as const
     for (const tab of sections) expect(pageName(crumbsOf({ name: 'settings', tab }, {}))).toBe('Settings')
@@ -83,7 +90,7 @@ describe('crumbsOf', () => {
       { name: 'settings', tab: 'general' },
       { name: 'runs', repo: 'o/r' },
       { name: 'e2e' },
-      { name: 'e2e', repo: 'o/r' },
+      { name: 'e2e', only: 'o/r' },
       { name: 'e2e', repo: 'o/r', test: 'ab12' },
     ]
     for (const route of routes) expect(linked(route)).not.toContain(href(route))
@@ -103,8 +110,8 @@ describe('crumbsOf', () => {
   })
 
   it('leads from the history of a test back to the tests of its repository', () => {
-    expect(linked({ name: 'e2e', repo: 'o/r', test: 'ab12' })).toContain('/tests/results/o/r?tab=tests')
-    expect(labels({ name: 'e2e' })).toEqual(['Test results'])
+    expect(linked({ name: 'e2e', repo: 'o/r', test: 'ab12' })).toContain('/tests?tab=tests&var-repo=o/r')
+    expect(labels({ name: 'e2e', only: 'o/r' })).toEqual(['Tests'])
   })
 
   it('keeps the repository crumb a link on its own overview tab when the repository page is not the current one', () => {

@@ -111,13 +111,19 @@
                     {
                       "key": "mitoshi.finding.title",
                       "value": {
-                        "stringValue": "Shards are unbalanced"
+                        "stringValue": "One of 4 jobs runs 2.1 times as long as the others"
                       }
                     },
                     {
                       "key": "mitoshi.finding.target",
                       "value": {
                         "stringValue": "build"
+                      }
+                    },
+                    {
+                      "key": "mitoshi.finding.happened",
+                      "value": {
+                        "stringValue": "It ran 6m 18s, the others 3m 00s on average."
                       }
                     }
                   ],

@@ -18,7 +18,7 @@ type PlanLeg struct {
 	Critical bool    `json:"critical"`
 }
 
-// Plan is one run of a model: its wall time, runner time, price and the jobs that set its end.
+// Plan is one run of a model: its duration, machine time, price and the jobs that set its end.
 type Plan struct {
 	WallS       float64   `json:"wall_s"`
 	RunnerS     float64   `json:"runner_s"`
@@ -118,7 +118,7 @@ func busiest(legs []PlanLeg) int {
 	return most
 }
 
-// CeilingS is the most the wall time could fall if the job took no time at all: past it another job sets the end.
+// CeilingS is the most the duration could fall if the job took no time at all: past it another job sets the end.
 func (m Model) CeilingS(id string) float64 {
 	free := m.clone()
 	j := free.job(id)

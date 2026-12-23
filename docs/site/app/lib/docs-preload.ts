@@ -1,22 +1,24 @@
-import { docs, source } from '@/lib/source';
+import { documentOf, sourceIn } from '@/lib/source';
 import { docsRoute } from '@/lib/shared';
+import { languageOf, plainPath, type Language } from '../../src/languages';
 
-function pageOf(href: string) {
+function linked(href: string) {
   const { pathname } = new URL(href, window.location.href);
-  if (pathname !== docsRoute && !pathname.startsWith(`${docsRoute}/`)) return undefined;
-  const slugs = pathname.slice(docsRoute.length).split('/').filter((s) => s.length > 0);
-  return source.getPage(slugs);
+  const path = plainPath(pathname);
+  if (path !== docsRoute && !path.startsWith(`${docsRoute}/`)) return undefined;
+  const language = languageOf(pathname);
+  const page = sourceIn(language).getPage(path.slice(docsRoute.length).split('/').filter((slug) => slug.length > 0));
+  return page && documentOf(language, page.path);
 }
 
 /** Loads the code of the docs page a link points to, so following it needs no network. */
 export function preloadDocsPage(href: string): void {
-  const page = pageOf(href);
-  if (page) void docs.getPage(page.path)?.preload().catch(() => {});
+  void linked(href)?.preload().catch(() => {});
 }
 
-/** Loads the code of every docs page, one after another, while the browser is idle. */
-export function preloadAllDocsPages(): () => void {
-  const pages = source.getPages();
+/** Loads the code of every docs page of a language, one after another, while the browser is idle. */
+export function preloadAllDocsPages(language: Language): () => void {
+  const pages = sourceIn(language).getPages();
   const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 200));
   const cancel = window.cancelIdleCallback ?? window.clearTimeout;
   let index = 0;
@@ -25,7 +27,7 @@ export function preloadAllDocsPages(): () => void {
   const step = () => {
     const page = pages[index++];
     if (!page || stopped) return;
-    void (docs.getPage(page.path)?.preload() ?? Promise.resolve())
+    void (documentOf(language, page.path)?.preload() ?? Promise.resolve())
       .catch(() => {})
       .then(() => {
         if (!stopped) id = idle(step);

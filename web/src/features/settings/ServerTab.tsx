@@ -1,14 +1,14 @@
 import { useState } from 'react'
-import { api } from '../../api/api'
 import { useConfig } from '../../app/config'
-import { useAppDispatch } from '../../app/hooks'
+import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { plural } from '../../lib/format'
 import { useNow } from '../../lib/now'
-import { toProblem } from '../../lib/problem'
+import { toProblem, wordsOf } from '../../lib/problem'
 import type { AppConfig } from '../../model/types'
 import { Badge, Button, CopyButton, RelativeTime, RouteLink } from '../../ui'
 import { useGithubActionsQuery } from '../actions/api'
 import { useClearServerCacheMutation, useRawConfigQuery } from './api'
+import { forgetAnswers, keptAnswers } from './browserCache'
 import { draftStore } from './drafts'
 import { parseNumber, type SettingsDoc, type SettingsPatch } from './model'
 import { readFeatures, readPanelRows } from './read'
@@ -167,10 +167,10 @@ const Kept = ({ doc }: { doc: SettingsDoc }) => {
   const days: [string, number][] = retention
     ? [
         ['Runs', retention.runsDays],
-        ['Runner measurements', retention.samplesDays],
+        ['CPU and memory', retention.samplesDays],
         ['Logs', retention.logsDays],
         ['Audit log', retention.auditDays],
-        ...(retention.e2eDays === 0 ? [] : [['Browser tests', retention.e2eDays] as [string, number]]),
+        ...(retention.e2eDays === 0 ? [] : [['Test results', retention.e2eDays] as [string, number]]),
       ]
     : []
   return (
@@ -208,10 +208,13 @@ const Caches = ({ doc }: { doc: SettingsDoc }) => {
   const dispatch = useAppDispatch()
   const [clearServer, server] = useClearServerCacheMutation()
   const [said, setSaid] = useState('')
+  const [forgot, setForgot] = useState(false)
+  const here = useAppSelector(keptAnswers)
   const { caches } = doc.data
+  const there = caches.reduce((n, c) => n + c.entries, 0)
   const clearLocal = () => {
-    dispatch(api.util.resetApiState())
-    setSaid('')
+    dispatch(forgetAnswers())
+    setForgot(true)
   }
   const clearRemote = async () => {
     setSaid('')
@@ -227,10 +230,10 @@ const Caches = ({ doc }: { doc: SettingsDoc }) => {
         aside={
           server.error ? (
             <span className="field-error" role="alert">
-              {toProblem(server.error).detail || 'The server did not clear its caches.'}
+              {wordsOf(toProblem(server.error))}
             </span>
           ) : (
-            <span role="status">{said}</span>
+            <span role="status">{said || `${plural(there, 'answer')} now`}</span>
           )
         }
       >
@@ -243,6 +246,7 @@ const Caches = ({ doc }: { doc: SettingsDoc }) => {
         mine
         label="Answers kept by this browser"
         help="Every page reads its data again. Your settings stay."
+        aside={<span role="status">{forgot ? 'Cleared' : `${plural(here, 'answer')} now`}</span>}
       >
         <Button onClick={clearLocal}>Clear browser cache</Button>
       </Setting>
@@ -463,7 +467,7 @@ const Running = () => {
           <span className="mono">{c.version}</span>
         </Fact>
       ) : null}
-      <Fact label="Runner measurements" help="CPU and memory of a job, sent by the sampler.">
+      <Fact label="CPU and memory" help="What the sampler measures while a job runs.">
         {c.sampler ? 'Accepted' : 'Not accepted'}
       </Fact>
     </Group>
@@ -491,7 +495,7 @@ export const ServerTab = ({ doc }: { doc: SettingsDoc }) => {
           wrong={wrong}
           saving={saver.saving}
           saved={saver.notice}
-          {...(saver.problem ? { problem: saver.problem.detail || saver.problem.title } : {})}
+          problem={saver.problem}
           onDiscard={() => {
             saver.touch(...Object.keys(saver.errors))
             drafts.clear()

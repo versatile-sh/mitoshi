@@ -60,6 +60,7 @@ const readFailure = (r: Json): Failure | null => {
     kind,
     gate: kind === 'gate',
     ...(str(r['tool']) ? { tool: str(r['tool']) } : {}),
+    ...(str(r['rule']) ? { rule: str(r['rule']) } : {}),
     title: str(r['title']),
     ...(str(r['test']) ? { test: str(r['test']) } : {}),
     ...(str(r['file']) ? { file: str(r['file']) } : {}),

@@ -3,8 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { Provider } from 'react-redux'
 import { vi } from 'vite-plus/test'
 import config from '../../public/demo/config.json'
-import { keepAhead, type Needed } from '../api/ahead'
-import { setTransport } from '../api/api'
+import { keepAhead, type Ahead, type Needed } from '../api/ahead'
+import { currentTransport, setTransport } from '../api/api'
 import { createTransport } from '../api/transport'
 import { ConfigProvider } from '../app/config'
 import { ShownPlaceProvider } from '../app/route'
@@ -29,31 +29,36 @@ export const stopSamples = (): void => {
   vi.unstubAllGlobals()
 }
 
-/** A store after what is `needed` was read ahead: what the server has by itself, and what the `tabs` that somebody is about to open show. */
-export const readAhead = async (needed: Needed, tabs: readonly string[]): Promise<AppStore> => {
+/** A store after all that is `needed` was read ahead from a server that has at hand what the demo has; nobody was about to open a tab. */
+export const readAhead = async (needed: Needed): Promise<AppStore> => {
   const { window, document } = globalThis
+  const demo = currentTransport()
+  setTransport({ ...demo, mode: 'server' })
   vi.stubGlobal('window', { requestIdleCallback: (run: () => void) => setTimeout(run) })
   vi.stubGlobal('document', { hidden: false, addEventListener: () => {}, removeEventListener: () => {} })
   const store = createStore()
-  const { aim, leave } = keepAhead(store, needed)
-  aim(tabs, true)
+  const from = new Map<string, number>()
+  const { leave } = keepAhead(store, needed, { from })
+  const isLeft = (a: Ahead): boolean => {
+    const { data, isUninitialized } = a.answer(store.getState())
+    return data === undefined && !(isUninitialized && from.has(a.id))
+  }
   await vi.waitFor(
     () => {
-      const state = store.getState()
-      const meant = needed(state).filter((a) => a.tab === null || tabs.includes(a.tab))
-      if (meant.some((a) => a.answer(state).data === undefined)) throw new Error('still reading')
+      if (needed(store.getState()).some(isLeft)) throw new Error('still reading')
     },
     { timeout: 20_000 },
   )
   leave()
+  setTransport(demo)
   vi.stubGlobal('window', window)
   vi.stubGlobal('document', document)
   return store
 }
 
-/** The names of the queries that were asked in `store`. */
-export const askedIn = (store: AppStore): string[] =>
-  Object.values(store.getState().api.queries).flatMap((q) => q?.endpointName ?? [])
+/** The names of the queries that cost GitHub nothing, whoever has read before. */
+export const freeOf = (needed: Needed, store: AppStore): string[] =>
+  needed(store.getState()).flatMap((a) => (a.tab === null ? (a.id.split(' ')[0] ?? []) : []))
 
 /** What stands in for an answer that is on its way. */
 export const placeholder = /class="[^"]*skeleton|aria-busy="true"/

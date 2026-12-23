@@ -1,0 +1,14 @@
+{
+ "jobs": [
+  {"repo":"versatile-sh/vxc","workflow":"ci","job":"test","runs":140,"failed":0,"cancelled":0,"p50_s":197,"p95_s":251,"queue_p50_s":5,"billed_min":524},
+  {"repo":"versatile-sh/vxc","workflow":"ci","job":"golden","runs":35,"failed":5,"cancelled":0,"p50_s":146,"p95_s":207,"queue_p50_s":6,"billed_min":110},
+  {"repo":"versatile-sh/vxc","workflow":"ci","job":"build","runs":117,"failed":4,"cancelled":0,"p50_s":72,"p95_s":110,"queue_p50_s":12,"billed_min":232},
+  {"repo":"versatile-sh/vxc","workflow":"ci","job":"lint","runs":39,"failed":0,"cancelled":0,"p50_s":59,"p95_s":64,"queue_p50_s":5,"billed_min":48}
+ ],
+ "runners": [
+  {"runner":"linux","os":"linux","jobs":253,"runner_s":38248,"billed_min":759,"cost_usd":4.554,"queue_p50_s":5},
+  {"runner":"windows","os":"windows","jobs":39,"runner_s":3804,"billed_min":81,"cost_usd":0.81,"queue_p50_s":13},
+  {"runner":"macos","os":"macos","jobs":39,"runner_s":2779,"billed_min":74,"cost_usd":4.588,"queue_p50_s":24}
+ ],
+ "coverage": {"runs_considered":39,"runs_analysed":39,"runs_failed":0,"truncated":false}
+}

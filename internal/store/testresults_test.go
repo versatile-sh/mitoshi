@@ -115,3 +115,30 @@ func TestTestResultsPrunedWithRuns(t *testing.T) {
 		})
 	}
 }
+
+func TestRunNamesOfTheStoredRunsOnly(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	for _, b := range backends() {
+		t.Run(b.name, func(t *testing.T) {
+			s := b.open(t)
+			rs := resultStore(t, s)
+			repo := freshOwner() + "/App"
+			run := mkRun(repo, 7, 2, base)
+			run.Number, run.Workflow, run.Branch, run.SHA = 812, "ci", "main", "a1b2c3d"
+			must(t, s.PutRun(ctx, run))
+			unknown := model.RunRef{Provider: "github", Repo: repo, ID: 8, Attempt: 1}
+			got, err := rs.RunNames(ctx, repo, []model.RunRef{unknown, run.RunRef})
+			must(t, err)
+			if want := (model.RunName{RunNumber: 812, Workflow: "ci", Branch: "main", SHA: "a1b2c3d"}); len(got) != 1 || got[run.RunRef] != want {
+				t.Fatalf("%+v", got)
+			}
+			if none, err := rs.RunNames(ctx, repo, nil); err != nil || len(none) != 0 {
+				t.Fatalf("%+v %v", none, err)
+			}
+			if _, err := rs.RunNames(WithTenant(ctx, freshOwner()), repo, []model.RunRef{run.RunRef}); !errors.Is(err, ErrTenantMismatch) {
+				t.Fatalf("names for another tenant: %v", err)
+			}
+		})
+	}
+}

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/github"
+	"github.com/versatile-sh/mitoshi/internal/outbound"
 	"github.com/versatile-sh/mitoshi/internal/progress"
 )
 
@@ -79,7 +80,7 @@ func buildRelay(ctx context.Context, cfg config, getenv func(string) string, api
 			warnf(warn, "--endpoint is required for the otlp relay; using the artifact only")
 			return noneRelay{}
 		}
-		client := &http.Client{Timeout: 10 * time.Second}
+		client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: outbound.NoRedirect}
 		tokens, err := NewTokenSource(getenv, client, now, cfg.audience)
 		if err != nil {
 			warnf(warn, "%v; using the artifact only", err)

@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { isEdited, isUnfinished, lineProblem, linesOf, noEdits, savedAs, savedText, withLine } from './lines'
+import {
+  clashText,
+  isEdited,
+  isUnfinished,
+  lineProblem,
+  linesOf,
+  noEdits,
+  onTopOf,
+  savedAs,
+  savedText,
+  withLine,
+} from './lines'
 import type { BindingRow } from './types'
 
 const row = (over: Partial<BindingRow> = {}): BindingRow => ({
@@ -68,6 +79,45 @@ describe('the lines of a draft', () => {
     const twice = [row(), row()]
     const draft = withLine(noEdits, nth(linesOf(twice, noEdits), 1), null)
     expect(linesOf(twice, draft).map((l) => l.now === null)).toEqual([false, true])
+  })
+})
+
+describe('the draft after somebody else saved', () => {
+  const changed = withLine(noEdits, nth(linesOf(saved, noEdits), 1), row({ value: 'acme/mine' }))
+  const mine = { ...changed, added: [row({ value: 'acme/new' })] }
+
+  it('stays on top of theirs while the line that was changed is still there', () => {
+    const theirs = [row({ value: 'acme/first' }), ...saved]
+    const { draft, lost } = onTopOf(saved, theirs, mine)
+    expect(lost).toBe(0)
+    expect(savedAs(linesOf(theirs, draft)).map((b) => b.value)).toEqual([
+      'acme/first',
+      'acme/platform',
+      'acme/mine',
+      'acme/new',
+    ])
+  })
+
+  it('counts a change to a line that they changed too, keeps the rest and forgets that one for good', () => {
+    const { draft, lost, at } = onTopOf(saved, [row()], mine)
+    expect([lost, at]).toEqual([1, 0])
+    expect(draft).toEqual({ edits: {}, added: mine.added })
+    expect(linesOf(saved, draft).filter((l) => l.at > 0 && isEdited(l))).toHaveLength(0)
+  })
+
+  it('finds what their line says now about the same people', () => {
+    const theirs = [
+      row(),
+      row({ value: 'acme/other' }),
+      row({ kind: 'github_org', value: 'acme', role: 'auditor' }),
+    ]
+    expect(onTopOf(saved, theirs, mine)).toMatchObject({ lost: 1, at: 3 })
+  })
+
+  it('is told to the person in words', () => {
+    expect(clashText(0)).toContain('Yours are kept')
+    expect(clashText(1)).toContain('changed a line that you changed too')
+    expect(clashText(2)).toContain('changed 2 lines that you changed too')
   })
 })
 

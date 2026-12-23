@@ -1,3 +1,4 @@
+import { plural } from '../../lib/format'
 import { asRecord, list, num, numOrNull, str, type Json } from '../../model/read'
 import { readReads, readSampled, type Reads, type Sampled } from '../performance/reads'
 
@@ -106,13 +107,15 @@ export const readRunners = (body: unknown): RunnerReport => {
 export const runnerFilters = ['all', 'change', 'sampled', 'unknown'] as const
 export type RunnerFilter = (typeof runnerFilters)[number]
 
-const sampled = (j: SizedJob): boolean => j.verdict !== 'no_samples'
+const sampled = (j: SizedJob): boolean => j.usage !== null
 
-/** The jobs of a filter: those to move to another runner, those with samples, or those without any. */
+const moves = ({ verdict }: SizedJob): boolean => verdict !== 'right' && verdict !== 'no_samples'
+
+/** The jobs of a filter: those to move to another runner, those that were measured, or those that never were. */
 export const pickJobs = (jobs: readonly SizedJob[], filter: RunnerFilter): SizedJob[] => {
   switch (filter) {
     case 'change':
-      return jobs.filter((j) => sampled(j) && j.verdict !== 'right')
+      return jobs.filter(moves)
     case 'sampled':
       return jobs.filter(sampled)
     case 'unknown':
@@ -122,36 +125,47 @@ export const pickJobs = (jobs: readonly SizedJob[], filter: RunnerFilter): Sized
   }
 }
 
-/** What to do about the runner of a job, as the runner to move to or in a few words, and why. */
+/** How the runner fits a job, the runner to move it to when another one does, and why. */
 export const verdictText = (
   j: SizedJob,
-): { text: string; why: string; tone: 'danger' | 'ok' | 'warn' | 'neutral' } => {
+): { fit: string; to: string; why: string; tone: 'danger' | 'warn' | 'neutral' } => {
   const need = `It needs ${j.needCores} ${j.needCores === 1 ? 'core' : 'cores'} and ${j.needMemGb} GB: a quarter more memory than it ever used.`
   switch (j.verdict) {
     case 'memory':
       return {
-        text: j.class || 'More memory',
+        fit: 'Memory full',
+        to: j.class || 'More memory',
         why: `Its memory was almost full, so it can be killed at any time. ${need}`,
         tone: 'danger',
       }
     case 'smaller':
       return {
-        text: j.class || 'A smaller one',
+        fit: 'Too large',
+        to: j.class || 'A smaller one',
         why: `${need} A smaller runner keeps its time within a tenth.`,
-        tone: 'ok',
+        tone: 'neutral',
       }
     case 'larger':
       return {
-        text: j.class || 'More cores',
+        fit: 'CPU full',
+        to: j.class || 'More cores',
         why: `Its processor was full for ${Math.round(j.usage?.cpuHotPct ?? 0)}% of the time, so more cores can make it faster. The time shown is the best case.`,
         tone: 'warn',
       }
     case 'right':
-      return { text: 'Keep it', why: `${need} No other size is clearly faster or cheaper.`, tone: 'neutral' }
+      return {
+        fit: 'Right size',
+        to: '',
+        why: `${need} No other size is clearly faster or cheaper.`,
+        tone: 'neutral',
+      }
     default:
       return {
-        text: 'No samples',
-        why: 'Nobody measured the processor and the memory of this job yet.',
+        fit: j.usage ? 'Too short to judge' : 'Not measured',
+        to: '',
+        why: j.usage
+          ? `It was measured only ${plural(j.usage.samples, 'time')}: too few to say which runner fits it.`
+          : 'The processor and the memory of this job were not measured yet.',
         tone: 'neutral',
       }
   }

@@ -9,7 +9,7 @@ This page is about who you are and which role you get. What a role may do, and t
 | `mitoshi serve` (local) | The GitHub token the binary already uses for the API (`MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` or `gh auth token`). The GitHub login behind it is read once at start and shown in the sidebar footer | None. The token never leaves the binary and the server listens on loopback |
 | `mitoshi server` (team) | GitHub OAuth in the browser (PKCE), GitHub device flow in the terminal, or any OIDC provider | A page at `/login` with one button per provider. Any `401` from the API sends the browser there, and the sign-in ends at the page that was asked for |
 
-Repository visibility always mirrors GitHub. Every endpoint that names a repository (`overview`, `runs`, `run`, `prs`, `pr`, `trends`, `run/logs`, `run/diagnosis`, `run/graph`, `run/analysis`, `run/samples`, `stream`) asks GitHub, with the person's own token, whether they can read it, and then asks the policy. `GET /api/config` lists only the repositories the caller may read, and none when signed out. With `discover` on, the list also holds the allowed repositories the caller's GitHub token can see ([guide](guide/06-team-server.md#repository-discovery)).
+Repository visibility always mirrors GitHub. Every endpoint that names a repository (`overview`, `runs`, `run`, `prs`, `pr`, `trends`, `run/logs`, `run/diagnosis`, `run/graph`, `run/analysis`, `run/samples`, `stream`) asks GitHub, with the person's own token, whether they can read it, and then asks the policy. `GET /api/config` lists only the repositories the caller may read, and none when signed out. With `discover` on, the list also holds the allowed repositories the caller's GitHub token can see ([Team server](guide/06-team-server.md#repository-discovery)).
 
 ## Simple mode (no bindings)
 
@@ -26,7 +26,7 @@ access:
 | `default_role` | Effect |
 | --- | --- |
 | `viewer` (default) | Read runs, samples and analyses |
-| `maintainer` | Also export and use the assistant |
+| `maintainer` | Also export, use the assistant, act on GitHub and change the shared dashboards |
 | `none` | Deny everyone except the admins; restores deny-all |
 
 GitHub read permission is the ceiling in every case. Simple mode turns itself off as soon as a policy, an inline policy, bindings, an OIDC provider or `identity.provider: oidc` is configured; those keep the deny-by-default rules below. The roles of simple mode are held on the session at sign-in; changing `access` needs a restart. `mitoshi access explain --config <file> --user <login> --repo <owner/name>` prints the verdict and the deciding rule.
@@ -71,7 +71,7 @@ Every OIDC provider needs two redirect URIs registered: `<public_url>/auth/callb
 
 ### The check
 
-`mitoshi auth check --config server.yaml` reads the configuration as the server does and tests every provider: the secret, discovery and its issuer, the clock, the keys, the client, the redirect address, the scopes, the claims, the level, the sign-out and the roles. It says what to fix, prints the addresses to register, and never signs anybody in or prints a secret. It exits 0 when everything is ready, 1 when something is to fix and 2 when the configuration does not load; `--provider <id>` tests one and `--json` prints the result as data.
+`mitoshi auth check --config server.yaml` reads the configuration as the server does and tests every provider: the secret, discovery and its issuer, the clock, the keys, the client, the redirect address, the scopes, the claims, the level, the sign-out and the roles, and at the end the keys of the tokens with which jobs send their measurements. It says what to fix, prints the addresses to register, and never signs anybody in or prints a secret. It exits 0 when everything is ready, 1 when something is to fix and 2 when the configuration does not load; `--provider <id>` tests one and `--json` prints the result as data.
 
 To test the client it sends one made-up code to the token endpoint. A provider that answers `invalid_grant` knows the client and its secret; one that answers `invalid_client` does not.
 
@@ -116,6 +116,31 @@ The browser returns to `/login?error=<error>&reason=<reason>&provider=<id>&reque
 | `provider_denied` | The provider refused the person, usually because the app is not assigned to them |
 | `sign_in_expired` | The person took more than 10 minutes, or came back in another browser |
 | `account_blocked` | SCIM or an administrator removed the person |
+| `github_refused` | GitHub did not finish: the person cancelled there, or GitHub did not take the code or did not answer |
+| `session_not_stored` | The database did not take the sign-in, the link or the session |
+| `github_account_taken` | The GitHub account is linked to another person, or to the same one before the provider gave them a new id |
+| `another_github_account` | The person is linked to another GitHub account |
+| `github_account_pinned` | `links` in the [policy file](AUTHZ.md#policy-file) names another GitHub account for the person |
+
+The step at GitHub that follows a company sign-in is refused with `error=link_refused` and one of these reasons, or with `error=no_access` when no binding matches the GitHub account; an account without access is not linked. The audit log has it as `link.refused`, with the subject, the GitHub account as the target and the reason. After a refusal the sign-in page offers to choose another account, and GitHub then asks which one.
+
+The three reasons about an account come from the [link](AUTHZ.md#sign-in-and-link) between a person and a GitHub account, which is one to one. A person is the address of the issuer together with the subject there. Everybody gets a new subject when a realm is imported again, and a new issuer when the provider moves to another address or the company to another provider. They are then refused with `github_account_taken` until the old link is released.
+
+### Release a GitHub account
+
+**Settings, Access, Linked GitHub accounts** shows who has which account, and **Release** takes one link away. In a shell it goes for a whole provider at once:
+
+```sh
+mitoshi access release --config server.yaml --user ada
+mitoshi access release --config server.yaml --provider okta --apply
+mitoshi access release --config server.yaml --provider https://old.example.com/realms/acme --apply
+```
+
+`--provider` takes the id of a provider or the address of an issuer, so the links of a provider that is no longer in the configuration are found as well. Without `--apply` the command lists the links and changes nothing.
+
+A release ends the sessions and the personal API tokens of the account, and the next sign-in asks for a GitHub account again. Nobody gets an account by it that is not theirs: linking still takes the sign-in of that account at GitHub. Each one is in the audit log as `access.release`, with the issuer and the subject; the actor of the command is `operator`.
+
+The command needs `platform.mode: ha`, and running servers drop the sessions within 5 seconds. With `platform.mode: single` the links are in the memory of the server: release them in the page, or restart it, which releases all.
 
 ## Bindings
 
@@ -181,6 +206,10 @@ Group changes at an OIDC provider only take effect at the next provider sign-in 
 
 A sign-in always creates a new session id and destroys the session the browser presented. When a refresh changes the person's roles (a binding edit, a team change), the session id is replaced and the new cookie is sent with that response; the old cookie keeps working for 2 minutes so requests already in flight finish, then it is dead. Sessions used as a bearer value (the terminal) keep their id. `POST /auth/logout`, an admin revoke, a sign-out at the provider, SCIM deprovisioning and a lost membership delete the session on the server; open event streams end at their next ping.
 
+Over HTTPS (`public_url` with `https`, or `tls_cert`) the cookies are named `__Host-mitoshi_session` and `__Host-mitoshi_oauth`. A browser takes a cookie with this prefix only from the host itself, so another site under the same domain, `wiki.example.com` next to `mitoshi.example.com`, can neither plant a session nor begin a sign-in in the browser of a colleague. Without HTTPS the names are `mitoshi_session` and `mitoshi_oauth`, because a browser refuses the prefix there.
+
+The update that brought the prefix signs nobody out. A session from before it still counts under the plain name, and the first answer gives the browser the same session under the new name. Nothing else counts there: the id of a session that began behind the prefix carries a mark and is refused under the plain name, and so are two cookies with that name, because this server sets one. The plain name ends with the last session from before the update, after `session.ttl_minutes` at the latest. Until then another site of the domain could still plant a session that somebody began here before the update; who cannot wait for that puts a new key alone into `session_key_file`, which ends every session at once, and in `platform.mode: ha` the personal API tokens too.
+
 ### Sign-out
 
 | Who signs out | What happens |
@@ -209,7 +238,7 @@ Every unsafe request that carries the session cookie must come from the server's
 
 | Key | How to change it |
 | --- | --- |
-| Session key, `session_key_file` | One key on each line, 32 bytes or more. The **first** signs cookies and seals tokens; every one still verifies and opens. Put the new key on the first line, keep the old one under it for a day, then remove it. The file is read again within seconds, on every replica that mounts it: nobody is signed out and nothing restarts |
+| Session key, `session_key_file` | One key on each line, 32 bytes or more. The **first** signs cookies and seals tokens; every one still verifies and opens. Put the new key on the first line, keep the old one under it for a day, or for `session.ttl_minutes` when that is longer, then remove it. The file is read again within seconds, on every replica that mounts it: nobody is signed out and nothing restarts. With Postgres the server moves everything that the old key sealed to the new one within minutes, so a personal API token that nobody used in that time goes on too |
 | Session key, `session_key_env` | The old key goes into the variable that `platform.session_key_previous_env` names. It needs a restart |
 | Client secret, `client_secret_file`, `github.client_secret_file` | Write the new secret to the file. It is used from the next sign-in |
 | SCIM token, `scim_token_file` or `auth.scim.token_file` | One token on each line. Add the new one, change the provider, then remove the old one |

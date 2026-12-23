@@ -40,7 +40,7 @@ const Choices = ({ follow, sinks, onStop }: ChoicesProps) => {
       </div>
       {browser === 'blocked' ? <p>Your browser blocks the notifications of this page.</p> : null}
       {sinks.length === 0 ? (
-        <RouteLink to={newHref('sinks')}>Connect Slack or another channel</RouteLink>
+        <RouteLink to={newHref('sinks')}>Connect Slack or another destination</RouteLink>
       ) : null}
       <Button onClick={onStop}>Stop following</Button>
     </div>

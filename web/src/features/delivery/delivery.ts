@@ -1,4 +1,4 @@
-import { duration, pct, plural } from '../../lib/format'
+import { pct, plural, span } from '../../lib/format'
 import { asRecord, list, num, numOrNull, str, type Json } from '../../model/read'
 import type { RunRef } from '../../model/types'
 import { readReads, type Reads } from '../performance/reads'
@@ -191,6 +191,10 @@ export const readDelivery = (body: unknown): Delivery => {
   }
 }
 
+/** How many repositories GitHub has not answered for yet, neither with their runs nor with their deployments. */
+export const pendingOf = (d: Pick<Delivery, 'reads' | 'pullReads'>): number =>
+  Math.max(d.reads.pending, d.pullReads.pending)
+
 /** A definition as the address and the server write it: `workflow:Deploy`. */
 export const deployText = (d: { kind: DeployKind; name: string }): string => `${d.kind}:${d.name}`
 
@@ -250,13 +254,6 @@ export const pace = (perDay: number): { value: string; per: string } => {
   const [n, per] =
     perDay >= 1 ? [perDay, 'a day'] : perDay * 7 >= 1 ? [perDay * 7, 'a week'] : [perDay * 30, 'a month']
   return { value: n >= 10 ? String(Math.round(n)) : String(Number(n.toFixed(1))), per }
-}
-
-/** A span that can last days: `3d 8h` from two days on, else as every duration. */
-export const span = (s: number): string => {
-  if (s < 2 * 86_400) return duration(s)
-  const hours = Math.round(s / 3600)
-  return `${Math.floor(hours / 24)}d ${hours % 24}h`
 }
 
 export type Reading = { value: string | null; sub: string }

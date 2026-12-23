@@ -6,7 +6,7 @@ import type { Stage } from './stage'
 
 type BoardLineProps = { seam: Seam; stage: Stage; root: Node; onDone: (root: Node) => void }
 
-/** The line between two panels: pulled it shares their room anew, and a double click gives both the same. Where lines meet the pointer takes all of them. */
+/** The line between two panels: pulled it shares their room anew, and a double click gives both the same, or figures what they need. Where lines meet the pointer takes all of them. */
 export const BoardLine = ({ seam, stage, root, onDone }: BoardLineProps) => {
   const [keep] = useState(() => stage.keep(seam.id))
   return (

@@ -1,10 +1,57 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import shopFleetFile from '../../../public/demo/fleet/web-shop/e2e.json'
 import { setTransport } from '../../api/api'
 import { createTransport } from '../../api/transport'
-import { isReading, mediaUrl } from './e2eApi'
+import { inDemo, isGone, isReading, mediaUrl, PAGE_ROWS } from './e2eApi'
 import { media } from './testData'
 
 const problem = (code: string, status: number) => ({ status, data: { code, title: 't', status } })
+
+afterEach(() => {
+  setTransport(createTransport('demo'))
+  vi.unstubAllGlobals()
+})
+
+describe('isGone', () => {
+  it('knows a missing thing from the server and from a plain file host', () => {
+    expect(isGone(problem('not_found', 404))).toBe(true)
+    expect(isGone({ status: 'PARSING_ERROR', originalStatus: 404, data: 'not found' })).toBe(true)
+    expect(isGone(problem('unavailable', 503))).toBe(false)
+  })
+})
+
+describe('inDemo', () => {
+  const page = {
+    queryArg: { repo: 'versatile-sh/web-shop', org: '', since: '14d' },
+    pageParam: '50',
+  }
+
+  it('narrows a list of the sample by the runs of the same repository, one page at a time', async () => {
+    const fetched = vi.fn<(url: string) => Promise<Response>>(() =>
+      Promise.resolve(Response.json(shopFleetFile)),
+    )
+    vi.stubGlobal('location', { search: '?demo' })
+    vi.stubGlobal('fetch', fetched)
+    setTransport(createTransport('demo'))
+    const narrow = vi.fn((answer: string) => `${answer}, narrowed`)
+    expect(await inDemo('the list', page, () => narrow)).toBe('the list, narrowed')
+    expect(fetched.mock.calls).toEqual([['/demo/fleet/web-shop/e2e.json']])
+    expect(narrow.mock.calls).toMatchObject([
+      [
+        'the list',
+        { ...page.queryArg, limit: PAGE_ROWS, cursor: '50' },
+        { run_count: shopFleetFile.run_count },
+      ],
+    ])
+  })
+
+  it('leaves the answer of a server as it is', async () => {
+    setTransport(createTransport('server'))
+    const narrow = vi.fn((answer: string) => answer)
+    expect(await inDemo('the list', page, () => narrow)).toBe('the list')
+    expect(narrow).not.toHaveBeenCalled()
+  })
+})
 
 describe('isReading', () => {
   it('is a wait while the server still reads the artifacts of the run', () => {
@@ -21,11 +68,6 @@ describe('isReading', () => {
 
 describe('mediaUrl', () => {
   const run = { repo: 'o/r', id: 9, attempt: 1 }
-
-  afterEach(() => {
-    setTransport(createTransport('demo'))
-    vi.unstubAllGlobals()
-  })
 
   it('asks the server for the bytes by the id of the item, never by its name', () => {
     setTransport(createTransport('server'))

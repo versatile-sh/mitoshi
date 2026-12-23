@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { LiveSpec, LiveTrouble } from './liveResults'
-import { cutRows, isSameSpec, MAX_ROWS, rowsIn, sizeOf, STEP } from './liveRows'
+import { cutRows, FEW, isSameSpec, MAX_ROWS, rowsIn, sizeOf, STEP } from './liveRows'
 
 const test = (key: string): LiveTrouble => ({
   key,
@@ -64,6 +64,11 @@ describe('sizeOf', () => {
 
   it('grows with the rows that arrive, so that none of those in view leaves', () => {
     expect(sizeOf(307, 300 - STEP)).toBe(STEP + 7)
+  })
+
+  it('starts with a few where the page scrolls past the list, and adds a step to them', () => {
+    expect(sizeOf(300, 300 - FEW, FEW)).toBe(FEW)
+    expect(sizeOf(300, 300 - FEW - STEP, FEW)).toBe(FEW + STEP)
   })
 
   it('stops at the most rows a page may hold', () => {

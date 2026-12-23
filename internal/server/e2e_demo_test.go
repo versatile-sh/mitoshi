@@ -57,9 +57,9 @@ func demoRun(repo string, nth int) model.Run {
 		run.Event, run.Branch = "pull_request", "feat/vtc-shards"
 	}
 	if nth == demoLast {
-		at = time.Date(2026, 12, 18, 13, 40, 0, 0, time.UTC)
+		at = time.Date(2026, 12, 18, 13, 55, 16, 0, time.UTC)
 		if repo == demoRepo {
-			run.Number, run.Event, run.Branch, run.Actor = 1113, "pull_request", "feat/vtc-shards", "maria"
+			run.Number, run.Event, run.Branch, run.Actor = 1116, "pull_request", "feat/vtc-shards", "maria"
 		}
 	}
 	sum := sha1.Sum(fmt.Append(nil, repo, nth))
@@ -224,7 +224,10 @@ func (d demoFiles) lists(h http.Handler) {
 		if mine[fmt.Sprint(r.Repo, r.RunID)] {
 			continue
 		}
-		r.Actor, r.OS = []string{"dev", "maria", "sam"}[r.RunNumber%3], []string{"linux"}
+		r.OS = []string{"linux"}
+		if r.Actor == "" {
+			r.Actor = []string{"dev", "maria", "sam"}[r.RunNumber%3]
+		}
 		if r.Framework == "playwright" {
 			r.Tags = []string{"@checkout", "@smoke"}
 		}
@@ -249,26 +252,27 @@ func (d demoFiles) lists(h http.Handler) {
 	specs.Total, specs.Coverage = len(specs.Specs), cover
 	d.write("e2e/specs.json", specs)
 
-	for _, sort := range []string{e2estats.SortFailing, e2estats.SortFlaky, e2estats.SortSlowest} {
+	for _, list := range []struct{ sort, file, kept string }{
+		{e2estats.SortAll, "tests", "tests"}, {e2estats.SortFailing, "tests-failing", "tests"},
+		{e2estats.SortFlaky, "tests-flaky", "tests-flaky"}, {e2estats.SortSlowest, "tests-slowest", "tests"},
+	} {
 		var tests model.E2ETests
-		d.read("e2e/tests-"+sort+".json", &tests)
+		sort := list.sort
+		d.read("e2e/"+list.kept+".json", &tests)
 		found := browserJSON[model.E2ETests](d.t, h, "/api/e2e/tests?sort="+sort+"&"+window).Tests
-		if sort == e2estats.SortFailing {
-			found = slices.DeleteFunc(found, func(x model.E2ETestStat) bool { return x.Failed == 0 })
-		}
-		tests.Tests = keepBrowser(tests.Tests, found, func(x model.E2ETestStat) string { return x.Framework })
+		tests.Tests = slices.DeleteFunc(keepBrowser(tests.Tests, found, func(x model.E2ETestStat) string { return x.Framework }), func(x model.E2ETestStat) bool { return !e2estats.Ranks(x, sort) })
 		for i := range tests.Tests {
 			demoSeverity(&tests.Tests[i])
 		}
 		e2estats.SortTests(tests.Tests, sort)
 		tests.Total, tests.Coverage, tests.Sort = len(tests.Tests), cover, sort
-		if sort == e2estats.SortFlaky {
+		switch sort {
+		case e2estats.SortFlaky:
 			tests.Severity = e2estats.Severity(tests.Tests)
+		case e2estats.SortFailing:
+			tests.Failing = e2estats.Failing(tests.Tests)
 		}
-		d.write("e2e/tests-"+sort+".json", tests)
-		if sort == e2estats.SortFailing {
-			d.write("e2e/tests.json", tests)
-		}
+		d.write("e2e/"+list.file+".json", tests)
 	}
 	d.errors(h, window, cover)
 }
@@ -350,7 +354,7 @@ func TestTheDemoShowsWhatTheServerSaysOfEveryStack(t *testing.T) {
 		tools[c.Framework] = c
 	}
 	delete(tools, "playwright")
-	pull.Runs[0].Runs = pull.Runs[0].Runs[:1]
+	pull.Runs[0].RunNumber, pull.Runs[0].Runs = demoRun(demoRepo, demoLast).Number, pull.Runs[0].Runs[:1]
 	for _, tool := range slices.Sorted(maps.Keys(tools)) {
 		pull.Runs[0].Runs = append(pull.Runs[0].Runs, tools[tool])
 	}

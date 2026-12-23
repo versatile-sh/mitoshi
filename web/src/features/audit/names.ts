@@ -5,7 +5,9 @@ const BARE_ID = /^[^/@]*\d[^/@]*$/
 
 const LONGEST_ID = 14
 
-const shortId = (id: string): string => (id.length > LONGEST_ID ? `${id.slice(0, LONGEST_ID - 4)}…` : id)
+/** An id that fits a sentence: a long one loses its end. */
+export const shortId = (id: string): string =>
+  id.length > LONGEST_ID ? `${id.slice(0, LONGEST_ID - 4)}…` : id
 
 /** The login behind the id of the provider, as the person writes it, or what stands before the `@` of an address. An id alone is called an account. */
 export const loginIn = (id: string): string => {

@@ -5,11 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -108,15 +111,13 @@ func graphQLReply(t *testing.T, repos map[string]string) string {
 	data := map[string]any{"rateLimit": map[string]any{"cost": 1, "remaining": 4999, "resetAt": "2026-12-18T10:00:00Z"}}
 	for alias, sha := range repos {
 		data[alias] = map[string]any{"pullRequests": map[string]any{"nodes": []any{map[string]any{
-			"number": 7, "title": "t", "state": "OPEN", "isDraft": false, "url": "https://x/7", "updatedAt": "2026-12-18T09:00:00Z",
+			"number": 7, "title": "t", "state": "OPEN", "isDraft": false, "url": "https://x/7", "createdAt": "2026-12-16T09:00:00Z", "updatedAt": "2026-12-18T09:00:00Z",
+			"reviewDecision": nil, "mergeable": "CONFLICTING",
 			"author": map[string]any{"login": "a"}, "headRefName": "f", "headRefOid": sha, "baseRefName": "main",
 			"commits": map[string]any{"nodes": []any{map[string]any{"commit": map[string]any{"statusCheckRollup": map[string]any{"contexts": map[string]any{
 				"pageInfo": map[string]any{"hasNextPage": false},
 				"nodes": []any{
-					map[string]any{"__typename": "CheckRun", "databaseId": 1, "name": "build", "status": "COMPLETED", "conclusion": "FAILURE",
-						"detailsUrl": "https://github.com/o/r/actions/runs/5/job/6", "permalink": "https://github.com/o/r/runs/1",
-						"checkSuite":  map[string]any{"app": map[string]any{"name": "GitHub Actions", "slug": "github-actions"}},
-						"annotations": map[string]any{"totalCount": 2}},
+					map[string]any{"__typename": "CheckRun", "name": "build", "status": "COMPLETED", "conclusion": "FAILURE"},
 					map[string]any{"__typename": "StatusContext"},
 				},
 			}}}}}},
@@ -129,31 +130,34 @@ func graphQLReply(t *testing.T, repos map[string]string) string {
 	return string(raw)
 }
 
+type repliesWith func(r *http.Request) (status int, body string)
+
+func (f repliesWith) RoundTrip(r *http.Request) (*http.Response, error) {
+	status, body := f(r)
+	return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+}
+
 func TestPullRequestsOfTwoReposShareOneGraphQLRequest(t *testing.T) {
 	t.Parallel()
-	var gql, rest atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	synctest.Test(t, pullRequestsShareOneRequest)
+}
+
+func pullRequestsShareOneRequest(t *testing.T) {
+	var gql atomic.Int32
+	c := NewClient("t", "https://github.test")
+	c.hc.Transport = repliesWith(func(r *http.Request) (int, string) {
 		if r.URL.Path != "/graphql" {
-			rest.Add(1)
-			w.Header().Set("Content-Type", "application/json")
-			http.Error(w, `{"message":"Not Found"}`, http.StatusNotFound)
-			return
+			return http.StatusNotFound, `{"message":"Not Found"}`
 		}
 		gql.Add(1)
-		_, _ = fmt.Fprint(w, graphQLReply(t, map[string]string{"r0": "aaaaaaa", "r1": "bbbbbbb"}))
-	}))
-	defer srv.Close()
-	p := NewPRSource(NewClient("t", srv.URL)).(*prSource)
-	p.window = 50 * time.Millisecond
+		return http.StatusOK, graphQLReply(t, map[string]string{"r0": "aaaaaaa", "r1": "bbbbbbb"})
+	})
+	p := NewPRSource(c).(*prSource)
 	var wg sync.WaitGroup
 	got := make([][]model.PRSummary, 2)
 	errs := make([]error, 2)
 	for i, repo := range []string{"o/a", "o/b"} {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			got[i], errs[i] = p.PullRequests(context.Background(), repo, "open", 30)
-		}()
+		wg.Go(func() { got[i], errs[i] = p.PullRequests(t.Context(), repo, "open", 30) })
 	}
 	wg.Wait()
 	for i := range got {
@@ -170,6 +174,34 @@ func TestPullRequestsOfTwoReposShareOneGraphQLRequest(t *testing.T) {
 	r := got[0][0].Checks
 	if r.Total != 1 || r.Failure != 1 {
 		t.Fatalf("rollup = %+v", r)
+	}
+}
+
+func TestPullRequestsSayWhatTheyWaitFor(t *testing.T) {
+	t.Parallel()
+	for name, decision := range map[string]string{"REVIEW_REQUIRED": "REVIEW_REQUIRED", "APPROVED": "APPROVED", model.ReviewNone: ""} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/graphql" {
+				http.Error(w, `{"message":"Not Found"}`, http.StatusNotFound)
+				return
+			}
+			reply := graphQLReply(t, map[string]string{"r0": "aaaaaaa"})
+			if decision != "" {
+				reply = strings.Replace(reply, `"reviewDecision":null`, `"reviewDecision":"`+decision+`"`, 1)
+			}
+			_, _ = fmt.Fprint(w, reply)
+		}))
+		list, err := NewPRSource(NewClient("t", srv.URL)).PullRequests(context.Background(), "o/a", "open", 30)
+		srv.Close()
+		if err != nil || len(list) != 1 {
+			t.Fatalf("%s: list = %v, err = %v", name, list, err)
+		}
+		if got := list[0]; got.ReviewDecision != name || got.Mergeable != "CONFLICTING" {
+			t.Errorf("%s: decision = %q, mergeable = %q", name, got.ReviewDecision, got.Mergeable)
+		}
+		if at := list[0].CreatedAt; at == nil || !at.Equal(time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)) {
+			t.Errorf("%s: created at %v", name, at)
+		}
 	}
 }
 
@@ -209,11 +241,14 @@ func TestPullRequestsBatchRateLimitedGraphQL(t *testing.T) {
 
 func TestBuildPRQueryAliasesEveryRepo(t *testing.T) {
 	t.Parallel()
-	q, vars := buildPRQuery([]string{"o/a", "p/b"}, "closed", 20, "")
-	for _, want := range []string{"r0: repository(owner: $o0, name: $n0)", "r1: repository(owner: $o1, name: $n1)", "rateLimit { cost remaining resetAt }"} {
+	q, vars := buildPRQuery([]string{"o/a", "p/b"}, prQuery{state: "all", limit: 20, checks: namedChecks})
+	for _, want := range []string{"r0: repository(owner: $o0, name: $n0)", "r1: repository(owner: $o1, name: $n1)", "rateLimit { cost remaining resetAt }", "createdAt updatedAt reviewDecision mergeable"} {
 		if !contains(q, want) {
 			t.Errorf("query lacks %q", want)
 		}
+	}
+	if contains(q, "annotations") {
+		t.Error("the annotations of a check make the question fifty times as dear, and no list shows them")
 	}
 	if vars["o1"] != "p" || vars["n1"] != "b" || vars["limit"] != 20 {
 		t.Fatalf("vars = %v", vars)

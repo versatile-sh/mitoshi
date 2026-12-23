@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/textx"
 )
 
 const minTitle = 14
@@ -101,7 +102,13 @@ func renderRuns(s state, w, h int) string {
 		if total > 0 {
 			msg = "no runs match the filter"
 		}
-		lines = append(lines, "  "+t.dim(msg))
+		if why := s.problem(); why != "" && total == 0 {
+			for _, row := range textx.Rows(clean(why), w-2, body) {
+				lines = append(lines, "  "+t.fg(colRed, row))
+			}
+		} else {
+			lines = append(lines, "  "+t.dim(msg))
+		}
 	}
 	from, to := window(s.cursor, len(rows), body)
 	for i := from; i < to; i++ {
@@ -174,9 +181,9 @@ func runRow(s state, r model.RunSummary, sel bool, cp map[string]int, w int) str
 	var b strings.Builder
 	b.WriteString(marker + t.fg(g.color, g.r) + " ")
 	if n, ok := cp["workflow"]; ok {
-		b.WriteString(fit(clean(r.Workflow), n) + " ")
+		b.WriteString(fit(clean(model.WorkflowOf(r.Workflow)), n) + " ")
 	}
-	title := clean(r.Title)
+	title := clean(model.TitleOf(r.Title))
 	if title == "" {
 		title = fmt.Sprintf("run %d", r.ID)
 	}
@@ -237,6 +244,8 @@ func footer(s state, keys string, w int) string {
 		msg = t.fg(colRed, clean(s.err))
 	case s.note != "":
 		msg = t.fg(colGreen, clean(s.note))
+	case s.screen == screenRuns && len(s.visible()) > 0 && s.problem() != "":
+		msg = t.fg(colRed, clean(s.problem()))
 	}
 	if msg == "" {
 		return t.dim(clip(keys, w))
@@ -268,7 +277,8 @@ func helpLines(t theme, sc screen) []string {
 		)
 	} else {
 		rows = append(rows,
-			[2]string{"tab / shift+tab", "cycle panes: jobs, findings, diagnosis"},
+			[2]string{"tab / shift+tab", "cycle panes: jobs, findings, why it failed"},
+			[2]string{"enter", "on a red job: why it failed, with the lines of its log"},
 			[2]string{"c", "copy the analysis JSON to the clipboard (OSC 52)"},
 			[2]string{"q, esc", "back to the runs list"},
 		)

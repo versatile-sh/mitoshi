@@ -17,7 +17,8 @@ const logoutTimeout = 10 * time.Second
 
 // MainLogout asks the team server to drop the session, then deletes the saved credential.
 func MainLogout(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	fs := cli.New("logout", "", "Signs you out of a team server and deletes the session saved on this machine.")
+	fs := cli.New("logout", "", "Signs you out of a team server and deletes the session saved on this machine.").
+		Example("mitoshi logout --server https://mitoshi.example.com", "end the session of this machine")
 	server := fs.String("server", os.Getenv("MITOSHI_SERVER"), "`URL` of the team server (default $MITOSHI_SERVER)")
 	if _, code, ok := fs.Read(args, stdout, stderr); !ok {
 		return code
@@ -54,7 +55,9 @@ func MainLogout(ctx context.Context, args []string, stdout, stderr io.Writer) in
 
 // MainToken prints the token of the local server on the port of --server, or the session of a team server.
 func MainToken(_ context.Context, args []string, stdout, stderr io.Writer) int {
-	fs := cli.New("token", "", "Prints the token that lets a sampler or a script send data to the server on this machine, or your session on a team server.")
+	fs := cli.New("token", "", "Prints the token that lets a sampler or a script send data to the server on this machine, or your session on a team server.").
+		Example("mitoshi token", "the token of the server on this machine").
+		Example(`curl -H "Authorization: Bearer $(mitoshi token)" 127.0.0.1:7788/api/config`, "read the API with it")
 	server := fs.String("server", "", "`URL` of the server (default "+local.DefaultServer+")")
 	if _, code, ok := fs.Read(args, stdout, stderr); !ok {
 		return code

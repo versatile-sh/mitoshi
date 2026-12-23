@@ -1,4 +1,4 @@
-import { Badge, CodeBlock, Tip } from '../../ui'
+import { CodeBlock, Tip } from '../../ui'
 import { CONFIDENCE_MEANING, type Fix } from './explain'
 import './insights.css'
 
@@ -35,11 +35,3 @@ const Told = ({ rule, vs }: Pick<ConfidenceProps, 'rule' | 'vs'>) => (
 /** How sure a finding is, in one word, with the rule that raised it and what it was compared with on hover and focus. */
 export const Confidence = ({ confidence, ...told }: ConfidenceProps) =>
   level[confidence] ? <Tip tip={<Told {...told} />}>{level[confidence]}</Tip> : <>Not told</>
-
-/** The same as a badge. */
-export const ConfidenceBadge = ({ confidence, ...told }: ConfidenceProps) =>
-  level[confidence] ? (
-    <Tip placement="below" align="start" tip={<Told {...told} />}>
-      <Badge tone="neutral">{`${level[confidence]} confidence`}</Badge>
-    </Tip>
-  ) : null

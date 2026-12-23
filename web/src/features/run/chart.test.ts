@@ -238,7 +238,7 @@ describe('readout', () => {
     )
     v.at = '2026-12-18T00:01:00Z'
     const row = buildChart(v, 0, false).rows.get(1)
-    expect(row && readout(row, 0, 60)).toBe('ran 30s · queued 8s · 50% of run')
+    expect(row && readout(row, 0, 60)).toBe('ran 30s · waited 8s · 50% of run')
   })
 
   it('names the reason when a job drew no bar', () => {

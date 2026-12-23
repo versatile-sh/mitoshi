@@ -75,7 +75,7 @@ func (p *prSource) PullRequestContext(ctx context.Context, repo string, number i
 		return model.PRContext{}, err
 	}
 	v, err := keep(ctx, p.c, kept[model.PRContext]{
-		key: "pull-context|" + strings.ToLower(repo) + "#" + strconv.Itoa(number), repo: repo, every: contextTTL, young: true,
+		key: contextKey(repo, number), group: contextsGroup(repo), repo: repo, every: contextTTL, young: true,
 		slower: func(at time.Time) time.Duration { return p.holdsFor(ctx, root, number, at) },
 		ask:    func(ctx context.Context) (model.PRContext, error) { return p.readContext(ctx, repo, number) },
 	})

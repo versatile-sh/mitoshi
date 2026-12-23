@@ -1,3 +1,5 @@
+import { projectFile } from '../../lib/docs'
+
 export type Inline =
   | { t: 'text'; v: string }
   | { t: 'code'; v: string }
@@ -10,7 +12,7 @@ export type Block =
   | { t: 'para'; c: Inline[] }
   | { t: 'code'; lang: string; v: string }
   | { t: 'list'; ordered: boolean; items: Inline[][] }
-  | { t: 'table'; head: Inline[][]; rows: Inline[][][] }
+  | { t: 'table'; head: Inline[][]; rows: Inline[][][]; ids: string[] }
   | { t: 'quote'; c: Inline[] }
   | { t: 'rule' }
 
@@ -24,14 +26,31 @@ const ESCAPABLE = /[\\`*_{}[\]()#+\-.!|<>]/
 const LINK = /^\[([^\]]*)\]\(([^)\s]*)\)/
 const IMAGE = /^!\[([^\]]*)\]\(([^)\s]*)\)/
 
-/** Decides what a Markdown link may do: only http(s), another guide, or an anchor; anything else stays text. */
+const RELATIVE = /^[\w.-][\w./-]*(?:#[\w-]+)?$/
+const GUIDE = /^docs\/guide\/(\d\d-[a-z0-9-]+)\.md(?:#([\w-]+))?$/
+
+/** Where a link of a guide leads, from the root of the project; null when it leaves the project. */
+const pathInProject = (href: string): string | null => {
+  const path = ['docs', 'guide']
+  for (const part of href.split('/')) {
+    if (part === '..') {
+      if (path.pop() === undefined) return null
+    } else if (part !== '.' && part !== '') path.push(part)
+  }
+  return path.join('/')
+}
+
+/** Decides what a link of a guide may do: open a page by http(s), another guide, a chapter, or a file of the project on GitHub; anything else stays text. */
 export const linkTarget = (href: string): LinkTarget => {
   if (/^https?:\/\//i.test(href)) return { kind: 'external', href }
-  const guide = /^(\d\d-[a-z0-9-]+)\.md(?:#([\w-]+))?$/.exec(href)
-  if (guide?.[1]) return { kind: 'guide', slug: guide[1], anchor: guide[2] ?? null }
   const anchor = /^#([\w-]+)$/.exec(href)
   if (anchor?.[1]) return { kind: 'anchor', id: anchor[1] }
-  return { kind: 'none' }
+  const path = RELATIVE.test(href) ? pathInProject(href) : null
+  if (path === null) return { kind: 'none' }
+  const guide = GUIDE.exec(path)
+  return guide?.[1]
+    ? { kind: 'guide', slug: guide[1], anchor: guide[2] ?? null }
+    : { kind: 'external', href: projectFile(path) }
 }
 
 export const slugify = (text: string): string =>
@@ -41,16 +60,37 @@ export const slugify = (text: string): string =>
     .trim()
     .replace(/\s+/g, '-')
 
-const plain = (nodes: Inline[]): string =>
-  nodes
-    .map((n) =>
-      n.t === 'text' || n.t === 'code'
-        ? n.v
-        : n.t === 'strong' || n.t === 'em' || n.t === 'link'
-          ? plain(n.c)
-          : '',
-    )
-    .join('')
+/** The words of a line without their marks. */
+export const textOf = (nodes: readonly Inline[]): string =>
+  nodes.map((n) => (n.t === 'text' || n.t === 'code' ? n.v : textOf(n.c))).join('')
+
+/** The places of a guide that a link can name: each heading, and each row of a table as `heading/first-cell`. */
+export const placesOf = (blocks: readonly Block[]): string[] =>
+  blocks.flatMap((b) => (b.t === 'heading' ? [b.id] : b.t === 'table' ? b.ids : []))
+
+/** The place that a link means: the one of that name, else the first whose name goes on after it, so that a chapter may get a longer name. */
+export const placeNamed = (blocks: readonly Block[], at: string): string | null => {
+  const all = placesOf(blocks)
+  return all.find((id) => id === at) ?? all.find((id) => id.startsWith(`${at}-`)) ?? null
+}
+
+/** The lines of a block: its text, each item of a list, each cell of a table. */
+export const linesOf = (block: Block): Inline[][] => {
+  switch (block.t) {
+    case 'heading':
+    case 'para':
+    case 'quote':
+      return [block.c]
+    case 'list':
+      return block.items
+    case 'table':
+      return [...block.head, ...block.rows.flat()]
+    case 'code':
+      return [[{ t: 'code', v: block.v }]]
+    default:
+      return []
+  }
+}
 
 export const parseInline = (src: string): Inline[] => {
   const out: Inline[] = []
@@ -158,8 +198,8 @@ export const parseMarkdown = (src: string): Block[] => {
   const lines = src.replace(/\r\n?/g, '\n').split('\n')
   const blocks: Block[] = []
   const seen = new Map<string, number>()
-  const uniqueId = (text: string): string => {
-    const base = slugify(text)
+  let chapter = ''
+  const unique = (base: string): string => {
     const n = seen.get(base) ?? 0
     seen.set(base, n + 1)
     return n === 0 ? base : `${base}-${n}`
@@ -187,7 +227,8 @@ export const parseMarkdown = (src: string): Block[] => {
     const heading = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line)
     if (heading) {
       const c = parseInline(heading[2] ?? '')
-      blocks.push({ t: 'heading', level: (heading[1] ?? '#').length, id: uniqueId(plain(c)), c })
+      chapter = unique(slugify(textOf(c)))
+      blocks.push({ t: 'heading', level: (heading[1] ?? '#').length, id: chapter, c })
       i++
       continue
     }
@@ -204,7 +245,8 @@ export const parseMarkdown = (src: string): Block[] => {
         rows.push(splitCells(lines[i] ?? '').map(parseInline))
         i++
       }
-      blocks.push({ t: 'table', head, rows })
+      const ids = rows.map(([first = []]) => unique(`${chapter}/${slugify(textOf(first))}`))
+      blocks.push({ t: 'table', head, rows, ids })
       continue
     }
     if (/^\s*>/.test(line)) {

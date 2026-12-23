@@ -27,7 +27,7 @@ const (
 var (
 	runAddress      = regexp.MustCompile(`/(?:actions/runs|check-runs)/\d+(?:/|$)`)
 	artifactsPath   = regexp.MustCompile(`/actions/runs/\d+/artifacts$`)
-	annotationsPath = regexp.MustCompile(`/check-runs/\d+/annotations$`)
+	annotationsPath = regexp.MustCompile(`/check-runs/\d+/annotations(?:\?|$)`)
 )
 
 type modeKey struct{}
@@ -39,7 +39,10 @@ const (
 	modeAsk
 	modeStale
 	modeHeld
+	modeLook
 )
+
+func (m readMode) held() bool { return m == modeHeld || m == modeLook }
 
 // WithStale lets reads under ctx be answered at once by what is held, however old, while GitHub is asked behind the answer.
 func WithStale(ctx context.Context) context.Context {
@@ -51,6 +54,18 @@ func WithHeld(ctx context.Context) context.Context {
 	return context.WithValue(ctx, modeKey{}, modeHeld)
 }
 
+// WithLook is WithHeld for one of many looks at something that goes on: what a reader marked with RenewAfter is asked for again once it is old enough.
+func WithLook(ctx context.Context) context.Context {
+	return context.WithValue(ctx, modeKey{}, modeLook)
+}
+
+type renewKey struct{}
+
+// RenewAfter says how old what is held may be for the reads of a look made with WithLook, given its body. Every other read ignores it.
+func RenewAfter(ctx context.Context, age func(held []byte) time.Duration) context.Context {
+	return context.WithValue(ctx, renewKey{}, age)
+}
+
 // WithAsk makes reads under ctx ask GitHub and wait for it, and forgets the refusals it remembers: what a person who presses refresh wants.
 func WithAsk(ctx context.Context) context.Context {
 	return context.WithValue(ctx, modeKey{}, modeAsk)
@@ -59,13 +74,15 @@ func WithAsk(ctx context.Context) context.Context {
 // Asked reports whether ctx was made with WithAsk.
 func Asked(ctx context.Context) bool { return ctx.Value(modeKey{}) == modeAsk }
 
-// HeldOnly reports whether ctx was made with WithHeld.
-func HeldOnly(ctx context.Context) bool { return ctx.Value(modeKey{}) == modeHeld }
-
-// HeldFirst reports whether ctx was made with WithStale or WithHeld, so that what is held may answer though it can be old.
-func HeldFirst(ctx context.Context) bool {
+// HeldOnly reports whether ctx was made with WithHeld or WithLook.
+func HeldOnly(ctx context.Context) bool {
 	mode, _ := ctx.Value(modeKey{}).(readMode)
-	return mode == modeStale || mode == modeHeld
+	return mode.held()
+}
+
+// HeldFirst reports whether ctx was made with WithStale, WithHeld or WithLook, so that what is held may answer though it can be old.
+func HeldFirst(ctx context.Context) bool {
+	return HeldOnly(ctx) || ctx.Value(modeKey{}) == modeStale
 }
 
 // Waiting returns ctx without the modes above and without a record: every read asks GitHub and waits, as a poller wants.
@@ -124,9 +141,13 @@ type refusal struct {
 	By      string `json:"by"`
 	Next    string `json:"next,omitempty"`
 	Body    []byte `json:"body,omitempty"`
+	sso     bool
+	allow   string
 }
 
-func (r *refusal) err() error { return &APIError{Status: r.Status, Message: r.Message} }
+func (r *refusal) err() error {
+	return &APIError{Status: r.Status, Message: r.Message, SSO: r.sso, AllowPage: r.allow}
+}
 
 func (r *refusal) lasts() time.Duration {
 	if r.Status == http.StatusForbidden {
@@ -158,13 +179,13 @@ func (c *Client) refuse(ctx context.Context, u string, held cacheEntry, err erro
 	if strict {
 		return trail.Changed
 	}
-	r := &refusal{Status: api.Status, Message: api.Message, By: c.asker()}
+	r := &refusal{Status: api.Status, Message: api.Message, By: c.asker(), sso: api.SSO, allow: api.AllowPage}
 	if api.Status == http.StatusForbidden || runAddress.MatchString(u) {
 		r.Body, r.Next = held.body, held.next
 	}
 	e := cacheEntry{body: r.Body, next: r.Next, refused: r, at: c.now()}
 	c.remember(u, e)
-	if p := c.store(); p != nil {
+	if p := c.store(); p != nil && !r.sso {
 		if raw, err := json.Marshal(r); err == nil {
 			_ = p.PutCache(ctx, cacheKindHTTP, u, model.CacheEntry{ETag: refusedTag, Body: raw, At: e.at})
 		}
@@ -189,7 +210,7 @@ func (c *Client) refusedEntry(got model.CacheEntry) (cacheEntry, bool) {
 }
 
 func (c *Client) stillRefused(ctx context.Context, u string, e cacheEntry, mode readMode) bool {
-	return e.refused != nil && mode != modeAsk && c.now().Sub(e.at) < e.refused.lasts() && !c.behind.outdated(repoOf(ctx, u), e.at)
+	return e.refused != nil && mode != modeAsk && c.now().Sub(e.at) < e.refused.lasts() && !c.behind.outdated(repoOf(ctx, u), u, groupOf(ctx), e.at)
 }
 
 func (c *Client) refusedLog(ctx context.Context, u string) error {
@@ -213,16 +234,16 @@ func (c *Client) refuseLog(ctx context.Context, u string, err error) {
 }
 
 func (c *Client) fromHeld(ctx context.Context, u string, mode readMode) (res readResult, ok bool, err error) {
-	if mode != modeStale && mode != modeHeld {
+	if mode != modeStale && !mode.held() {
 		return readResult{}, false, nil
 	}
 	repo, checks := repoOf(ctx, u), c.behind.ended.Load()
 	e, hit := c.lookup(ctx, u)
-	if !hit || mode == modeHeld && c.behind.outdated(repo, e.at) {
+	if !hit || mode.held() && (c.behind.outdated(repo, u, groupOf(ctx), e.at) || unfinished(ctx, u, e)) || mode == modeLook && c.due(ctx, u, e) {
 		return readResult{}, false, nil
 	}
 	if mode == modeStale && !c.final(ctx, u, e) {
-		c.check(ctx, question{key: u, repo: repo, at: e.at, gap: gapOf(ctx, e), ask: c.askAgain(ctx, u)})
+		c.check(ctx, question{key: u, group: groupOf(ctx), repo: repo, at: e.at, gap: gapOf(ctx, e), ask: c.askAgain(ctx, u)})
 		if c.behind.ended.Load() != checks {
 			if newer, held := c.lookup(ctx, u); held {
 				e = newer
@@ -233,6 +254,15 @@ func (c *Client) fromHeld(ctx context.Context, u string, mode readMode) (res rea
 	res, err = c.answer(ctx, u, e)
 	trail.Used(ctx, u, res.at)
 	return res, true, err
+}
+
+func unfinished(ctx context.Context, raw string, e cacheEntry) bool {
+	return e.refused == nil && e.at.Before(model.EndedAt(ctx)) && annotationsPath.MatchString(raw)
+}
+
+func (c *Client) due(ctx context.Context, u string, e cacheEntry) bool {
+	age, ok := ctx.Value(renewKey{}).(func(held []byte) time.Duration)
+	return ok && e.refused == nil && !c.final(ctx, u, e) && c.now().Sub(e.at) >= age(e.body)
 }
 
 type quietKey struct{}
@@ -281,7 +311,10 @@ func (c *Client) askAgain(ctx context.Context, u string) func(context.Context) t
 	}
 }
 
-type repoKey struct{}
+type (
+	repoKey  struct{}
+	groupKey struct{}
+)
 
 func repoOf(ctx context.Context, raw string) string {
 	if repo := repoOfURL(raw); repo != "" {
@@ -289,4 +322,9 @@ func repoOf(ctx context.Context, raw string) string {
 	}
 	repo, _ := ctx.Value(repoKey{}).(string)
 	return repo
+}
+
+func groupOf(ctx context.Context) string {
+	group, _ := ctx.Value(groupKey{}).(string)
+	return group
 }

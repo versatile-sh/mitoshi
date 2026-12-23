@@ -125,7 +125,7 @@ func CompileRule(spec RuleSpec) (model.Detector, error) {
 	}
 	r := &rule{id: spec.ID, title: spec.Title, severity: spec.Severity, action: spec.Action, conds: map[string]Cond{}}
 	if r.action == "" {
-		r.action = "Review this against your own rule " + spec.ID + "."
+		r.action = "Look at what your own rule " + spec.ID + " is there for."
 	}
 	var err error
 	if spec.StepName != "" {
@@ -272,7 +272,8 @@ func (r *rule) match(in model.Input, j model.Job, s *model.Step, vals map[string
 	f := newFinding(in, r.id, target, r.title, r.severity, "medium")
 	f.JobID = j.ID
 	f.Source = "rule"
-	f.Vs = "user rule " + r.id
+	f.Happened = r.story(vals)
+	f.Vs = "your own rule " + r.id
 	for _, field := range r.fields {
 		f.Evidence[field] = metric(vals[field], ruleFieldUnit[field])
 	}
@@ -283,4 +284,26 @@ func (r *rule) match(in model.Input, j model.Job, s *model.Step, vals map[string
 		f.Untrusted["step"] = s.Name
 	}
 	return f, true
+}
+
+func (r *rule) story(vals map[string]float64) string {
+	said := make([]string, 0, len(r.fields))
+	for _, field := range r.fields {
+		switch v := vals[field]; field {
+		case "duration_s":
+			said = append(said, "it took "+dur(v))
+		case "queue_s":
+			said = append(said, "its job waited "+dur(v)+" for a machine")
+		case "pct_of_job":
+			said = append(said, "it took "+f0(v)+"% of its job")
+		case "cpu_p95":
+			said = append(said, "the processor was up to "+f0(v)+"% busy")
+		case "mem_peak_pct":
+			said = append(said, "memory was up to "+f0(v)+"% full")
+		}
+	}
+	if len(said) == 0 {
+		return "Your own rule " + r.id + " fits here."
+	}
+	return "Your own rule " + r.id + " fits here: " + strings.Join(said, ", ") + "."
 }

@@ -48,7 +48,7 @@ export const dragPane = (press: Press<HTMLElement>, { stage, id, onDrop }: Drag)
     drop = seen
     const made = seen && moved(root, id, seen)
     next = made && made !== root && isWithin(made) ? made : null
-    stage.mark(next && seen ? markOf(laid, room, seen) : null)
+    stage.mark(next && seen ? markOf(laid, room, seen, stage.would(next).boxes.get(id)?.h) : null)
   }
   const follow = (now: number): void => {
     frame = 0

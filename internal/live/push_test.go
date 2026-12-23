@@ -2,8 +2,11 @@ package live
 
 import (
 	"context"
+	"reflect"
+	"slices"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/github"
@@ -133,6 +136,54 @@ func TestHookCompletedRunWithOpenJobsReconciles(t *testing.T) {
 	src.setRun(mkRun(9, model.StatusCompleted, 1))
 	p.ApplyHook(hookRun(run))
 	waitFor(t, func() bool { return src.getN.Load() > gets })
+}
+
+type latchedSource struct {
+	*fakeSource
+	latch atomic.Pointer[chan struct{}]
+}
+
+func (s *latchedSource) GetRun(ctx context.Context, repoName string, id int64, attempt int) (model.Run, error) {
+	run, err := s.fakeSource.GetRun(ctx, repoName, id, attempt)
+	if latch := s.latch.Load(); latch != nil {
+		<-*latch
+	}
+	return run, err
+}
+
+func TestADeliveryWhileTheRunIsReadLeavesNoJobOpen(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		src := &latchedSource{fakeSource: newFakeSource()}
+		src.setRun(mkRun(9, model.StatusInProgress, 1))
+		p := New(Options{Repos: []string{repo}, Source: src, Fast: time.Hour, Slow: time.Hour})
+		p.v = fakeViewer{}
+		startPoller(t, p)
+		ch, cancel := p.Subscribe(repo, 9)
+		defer cancel()
+		next(t, ch)
+		synctest.Wait()
+
+		src.setRun(mkRun(9, model.StatusCompleted, 1))
+		latch := make(chan struct{})
+		src.latch.Store(&latch)
+		p.wantList(p.repo(repo))
+		synctest.Wait()
+		late := mkRun(9, model.StatusCompleted, 1)
+		late.Jobs[0].Status = model.StatusInProgress
+		p.ApplyHook(hookRun(late))
+		src.latch.Store(nil)
+		close(latch)
+		synctest.Wait()
+
+		v, err := p.View(context.Background(), repo, 9, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := v.Run.Jobs[0].Status; got != model.StatusCompleted {
+			t.Errorf("the run ended and GitHub said that its job did too, and the page still says %q", got)
+		}
+	})
 }
 
 func TestHookJobOfUnknownRunAsksForListRefresh(t *testing.T) {
@@ -317,22 +368,36 @@ func TestCallsPerHourCountsSourceCalls(t *testing.T) {
 	for i := 0; i < 6; i++ {
 		_, _ = p.opt.Source.ListRuns(context.Background(), repo, model.ListOptions{})
 	}
-	if got := p.Sources()[0].CallsPerHour; got != 360 {
-		t.Fatalf("calls/h = %d", got)
+	if got := p.Sources()[0].CallsPerHour; got != 6 {
+		t.Fatalf("calls in the last hour = %d, 6 were made", got)
+	}
+}
+
+func TestAMinuteAfterTheStartTheRequestsOfTheLastHourAreTheOnesThatWereSent(t *testing.T) {
+	t.Parallel()
+	start := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+	var c hourCounter
+	for i := range 33 {
+		c.add(start.Add(time.Duration(i) * 2 * time.Second))
+	}
+	for after, want := range map[time.Duration]int{90 * time.Second: 33, 10 * time.Minute: 33, 59 * time.Minute: 33, 62 * time.Minute: 0} {
+		if got := c.lastHour(start.Add(after)); got != want {
+			t.Errorf("%s after the start %d requests in the last hour, want %d", after, got, want)
+		}
 	}
 }
 
 func TestHourCounterForgetsOldBuckets(t *testing.T) {
 	t.Parallel()
 	start := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
-	c := newHourCounter(start)
+	var c hourCounter
 	c.add(start)
 	c.add(start.Add(time.Minute))
-	if got := c.perHour(start.Add(2 * time.Hour)); got != 0 {
-		t.Fatalf("perHour = %d", got)
+	if got := c.lastHour(start.Add(2 * time.Hour)); got != 0 {
+		t.Fatalf("lastHour = %d", got)
 	}
-	if got := c.perHour(start.Add(time.Hour)); got != 1 {
-		t.Fatalf("perHour = %d", got)
+	if got := c.lastHour(start.Add(time.Hour)); got != 1 {
+		t.Fatalf("lastHour = %d", got)
 	}
 }
 
@@ -421,4 +486,34 @@ type countingSamples struct{ n atomic.Int32 }
 func (c *countingSamples) Samples(context.Context, model.Run) (map[int64][]model.Sample, error) {
 	c.n.Add(1)
 	return nil, nil
+}
+
+func TestTheRowsALendGaveStayAsTheyWere(t *testing.T) {
+	t.Parallel()
+	clock, src := newFakeClock(), newAttemptSource()
+	for id := range int64(defaultLimit) {
+		src.list = append(src.list, withoutJobs(attemptOf(id+1, 1, model.StatusInProgress, clock.Now())))
+	}
+	p := newBehindPoller(t, src, clock, &memCache{})
+	p.Refresh(context.Background(), repo)
+	lent, full := p.Lend(context.Background(), repo)
+	before := slices.Clone(lent)
+	if len(lent) != defaultLimit || !full {
+		t.Fatalf("%d rows, full %v; want all that are kept", len(lent), full)
+	}
+	done := withoutJobs(attemptOf(3, 1, model.StatusCompleted, clock.Now()))
+	p.ApplyHook(hookRun(done))
+	p.ApplyHook(hookRun(withoutJobs(attemptOf(99, 1, model.StatusQueued, clock.Now().Add(time.Minute)))))
+	now, _ := p.Lend(context.Background(), repo)
+	if !reflect.DeepEqual(lent, before) || reflect.DeepEqual(now, before) || len(now) != defaultLimit {
+		t.Fatal("the rows a reader holds have to stay while the poller goes on")
+	}
+	listed := p.List(context.Background(), repo)
+	listed[0].Title = "changed by its reader"
+	if again, _ := p.Lend(context.Background(), repo); again[0].Title == listed[0].Title {
+		t.Fatal("a list has to be a copy")
+	}
+	if rows, full := p.Lend(context.Background(), "o/unknown"); rows != nil || full {
+		t.Fatalf("a repository nobody follows: %v, %v", rows, full)
+	}
 }

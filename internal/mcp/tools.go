@@ -32,19 +32,27 @@ type RunViewer interface {
 func init() {
 	Register(Spec{
 		Name:        "list_runs",
-		Description: "List recent GitHub Actions runs of a repository, newest first, with status, duration, finding count and top severity.",
+		Description: "List recent GitHub Actions runs of a repository, newest first, with status, duration and url. Jobs and findings stand only in the rows of runs that were read already.",
 		Schema: objectSchema([]string{"repo"}, map[string]any{
 			"repo":     prop("string", "Repository as owner/name."),
 			"limit":    prop("integer", "Maximum runs to return, 1 to 100. Default 20."),
 			"branch":   prop("string", "Only runs on this branch."),
-			"workflow": prop("string", "Only runs of this workflow file name or id."),
+			"workflow": prop("string", "Only runs of this workflow, by its name."),
+			"status": map[string]any{
+				"type":        "string",
+				"description": "Only runs that ended this way, or that are in this state.",
+				"enum":        runStates,
+			},
 		}),
 		Annotations: Annotations{ReadOnly: true, DataClass: ClassRunMetadata, UIKind: "run_summary"},
 	}, listRuns)
 	Register(Spec{
 		Name:        "get_run",
-		Description: "Get the full view of one run: jobs, steps, durations, percent of job, trends, shard sets, footprint and analysis.",
-		Schema:      urlSchema("url", "GitHub Actions run URL."),
+		Description: "Get one run: its jobs with times, waiting, trend, CPU and memory, the steps that take time, groups of sibling jobs, totals, and one line for each finding. Short steps are counted in steps_left_out; with job you get one job and all its steps. get_findings has the evidence of the findings, get_diagnosis says why a job failed.",
+		Schema: objectSchema([]string{"url"}, map[string]any{
+			"url": prop("string", "GitHub Actions run URL."),
+			"job": prop("string", "Only this job, by its name or id, with every step."),
+		}),
 		Annotations: Annotations{ReadOnly: true, DataClass: ClassDiagnostics},
 	}, getRun)
 	Register(Spec{
@@ -82,6 +90,8 @@ func init() {
 		Annotations: Annotations{ReadOnly: true, DataClass: ClassRunMetadata, UIKind: "compare"},
 	}, compareRuns)
 }
+
+var runStates = []string{"failure", "success", "cancelled", "timed_out", "in_progress", "queued", "completed"}
 
 func prop(typ, desc string) map[string]any {
 	return map[string]any{"type": typ, "description": desc}
@@ -148,9 +158,9 @@ type runRow struct {
 	Conclusion  model.Conclusion  `json:"conclusion,omitempty"`
 	CreatedAt   time.Time         `json:"created_at"`
 	DurationS   float64           `json:"duration_s"`
-	JobsDone    int               `json:"jobs_done"`
-	JobsTotal   int               `json:"jobs_total"`
-	Findings    int               `json:"findings"`
+	JobsDone    *int              `json:"jobs_done,omitempty"`
+	JobsTotal   int               `json:"jobs_total,omitempty"`
+	Findings    *int              `json:"findings,omitempty"`
 	TopSeverity string            `json:"top_severity,omitempty"`
 	Trend       *model.Trend      `json:"trend,omitempty"`
 	URL         string            `json:"url,omitempty"`
@@ -163,6 +173,7 @@ func listRuns(ctx context.Context, b RunLister, args json.RawMessage) (any, erro
 		Limit    int    `json:"limit"`
 		Branch   string `json:"branch"`
 		Workflow string `json:"workflow"`
+		Status   string `json:"status"`
 	}
 	if err := decode(args, &a); err != nil {
 		return nil, err
@@ -176,7 +187,7 @@ func listRuns(ctx context.Context, b RunLister, args json.RawMessage) (any, erro
 	if a.Limit == 0 {
 		a.Limit = defaultLimit
 	}
-	sums, err := b.ListRuns(ctx, a.Repo, model.ListOptions{Workflow: a.Workflow, Branch: a.Branch, Limit: a.Limit})
+	sums, err := b.ListRuns(ctx, a.Repo, model.ListOptions{Workflow: a.Workflow, Branch: a.Branch, Status: a.Status, Limit: a.Limit})
 	if err != nil {
 		return nil, err
 	}
@@ -184,9 +195,11 @@ func listRuns(ctx context.Context, b RunLister, args json.RawMessage) (any, erro
 	for i, s := range sums {
 		rows[i] = runRow{
 			RunRef: s.RunRef, Status: s.Status, Conclusion: s.Conclusion, CreatedAt: s.CreatedAt,
-			DurationS: s.DurationS, JobsDone: s.JobsDone, JobsTotal: s.JobsTotal, Findings: s.Findings,
-			TopSeverity: s.TopSeverity, Trend: s.Trend, URL: s.URL,
-			Untrusted: map[string]string{"workflow": s.Workflow, "branch": s.Branch, "event": s.Event, "title": s.Title, "actor": s.Actor},
+			DurationS: tenth(s.DurationS), TopSeverity: s.TopSeverity, Trend: tidyTrend(s.Trend), URL: s.URL,
+			Untrusted: map[string]string{"workflow": model.WorkflowOf(s.Workflow), "branch": s.Branch, "event": s.Event, "title": model.TitleOf(s.Title), "actor": s.Actor},
+		}
+		if s.JobsTotal > 0 {
+			rows[i].JobsDone, rows[i].JobsTotal, rows[i].Findings = &s.JobsDone, s.JobsTotal, &s.Findings
 		}
 	}
 	return map[string]any{"repo": a.Repo, "runs": rows, "notice": UntrustedNotice}, nil
@@ -201,17 +214,6 @@ func view(ctx context.Context, b RunViewer, args json.RawMessage, field string) 
 		return model.RunView{}, err
 	}
 	return b.RunView(ctx, a[field])
-}
-
-func getRun(ctx context.Context, b RunViewer, args json.RawMessage) (any, error) {
-	v, err := view(ctx, b, args, "url")
-	if err != nil {
-		return nil, err
-	}
-	untrusted := map[string]string{"title": v.Run.Title, "actor": v.Run.Actor, "branch": v.Run.Branch}
-	v.Run.Title, v.Run.Actor, v.Run.Branch = "", "", ""
-	v.Analysis = normalize(v.Analysis)
-	return map[string]any{"run_view": v, "untrusted": untrusted, "notice": UntrustedNotice}, nil
 }
 
 func analyzeRun(ctx context.Context, b RunViewer, args json.RawMessage) (any, error) {
@@ -316,7 +318,7 @@ func (d *durations) add(key string, names map[string]string, s float64) {
 
 func collect(v model.RunView) (jobs, steps *durations) {
 	jobs, steps = newDurations(), newDurations()
-	for _, j := range v.Jobs {
+	for _, j := range v.Ran() {
 		jobs.add(j.Name, map[string]string{"job": j.Name}, j.DurationS)
 		for _, s := range j.StepViews {
 			steps.add(j.Name+"\x00"+s.Name, map[string]string{"job": j.Name, "step": s.Name}, s.DurationS)

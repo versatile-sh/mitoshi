@@ -117,7 +117,7 @@ func (d *goDecoder) event(e goEvent) {
 	}
 	p := d.packages[e.Package]
 	if p == nil {
-		if len(d.packages) >= maxUnits {
+		if len(d.packages) >= d.unit.room.units() {
 			return
 		}
 		p = &goPackage{start: e.Time.UTC(), tests: map[string]*goTest{}}
@@ -129,7 +129,7 @@ func (d *goDecoder) event(e goEvent) {
 	}
 	t := p.tests[e.Test]
 	if t == nil {
-		if len(p.tests) >= maxUnits {
+		if len(p.tests) >= d.unit.room.units() {
 			return
 		}
 		t = &goTest{}

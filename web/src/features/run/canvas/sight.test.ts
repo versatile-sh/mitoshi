@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import {
   fitSight,
   heldSight,
+  namesOfTicks,
   nextZoom,
   pivotOf,
   pointAt,
@@ -186,8 +187,17 @@ describe('what a row says', () => {
     ])
   })
 
-  it('is all or a mark where the name stands above the bars', () => {
-    expect([44, 40, 39, 12].map((h) => wordsAt(h, true))).toEqual(['all', 'all', 'mark', 'mark'])
+  it('takes a higher row where the name stands above the bars', () => {
+    expect([44, 40, 39, 22, 21, 16, 15, 3].map((h) => wordsAt(h, true))).toEqual([
+      'all',
+      'all',
+      'line',
+      'line',
+      'name',
+      'name',
+      'mark',
+      'mark',
+    ])
   })
 })
 
@@ -199,5 +209,19 @@ describe('the moments on the axis', () => {
 
   it('go on for a run of many days', () => {
     expect(ticksIn(0, 5_000_000, 0.0002).length).toBeLessThan(20)
+  })
+
+  it('all have a name, the last one left of its line where the run ends soon after', () => {
+    const names = namesOfTicks([0, 600, 1200], (s) => s / 5, 250)
+    expect(names).toEqual([
+      { text: '0s', x: 6, anchor: 'start' },
+      { text: '10m', x: 126, anchor: 'start' },
+      { text: '20m', x: 234, anchor: 'end' },
+    ])
+  })
+
+  it('have no name where it would lie on the one before', () => {
+    const names = namesOfTicks([0, 5400, 7200], (s) => s / 27, 280)
+    expect(names.map((n) => n.text)).toEqual(['0s', '1h 30m'])
   })
 })

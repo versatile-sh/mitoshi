@@ -45,10 +45,12 @@ describe('a share in words', () => {
 
   it('tells how far it moved, and nothing when nobody would see it', () => {
     expect(moveOf({ controls: 100, used: 40 }, { controls: 100, used: 32 })).toEqual({
+      by: '8.0',
       text: '8.0 points',
       way: 'up',
     })
     expect(moveOf({ controls: 100, used: 10 }, { controls: 100, used: 40 })).toEqual({
+      by: '30',
       text: '30 points',
       way: 'down',
     })

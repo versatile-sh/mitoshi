@@ -78,9 +78,9 @@ func TestRenderRunShardSetsAndRatios(t *testing.T) {
 	t.Parallel()
 	s := runState(t)
 	out := renderRun(s, 140, 120)
-	for _, want := range []string{"shard sets", "portability (windows-latest)", "ratio 2.70x", "ratio 2.16x", "ratio 1.14x", "ratio 1.20x", "imbalanced", "balanced"} {
+	for _, want := range []string{"split jobs", "portability (windows-latest)", "4 jobs  longest 13m42s  average 5m05s  uneven", "even"} {
 		if !strings.Contains(out, want) {
-			t.Errorf("shard section lacks %q", want)
+			t.Errorf("the split jobs lack %q", want)
 		}
 	}
 }
@@ -88,7 +88,7 @@ func TestRenderRunShardSetsAndRatios(t *testing.T) {
 func TestRenderRunWithoutSamplesSaysSo(t *testing.T) {
 	t.Parallel()
 	out := renderRun(runState(t), 100, 100)
-	if !strings.Contains(out, "no runner samples") {
+	if !strings.Contains(out, "nothing was measured on the machine of this job") {
 		t.Errorf("fixture has no samples; the footprint should say so")
 	}
 }
@@ -233,5 +233,21 @@ func TestLevelGlyphBounds(t *testing.T) {
 	t.Parallel()
 	if levelGlyph(-5) != "▁" || levelGlyph(0) != "▁" || levelGlyph(100) != "█" || levelGlyph(400) != "█" {
 		t.Error("level glyph out of range")
+	}
+}
+
+func TestAnUpdateOfDependabotReadsAsOne(t *testing.T) {
+	t.Parallel()
+	const update = "npm_and_yarn in /web for vite - Update #12"
+	s := listState()
+	s.setRuns("versatile-sh/vtc", []model.RunSummary{{RunRef: model.RunRef{Repo: "versatile-sh/vtc", ID: 7}, Workflow: update, Title: update, Status: model.StatusCompleted, Conclusion: model.ConclusionSuccess, CreatedAt: fixedNow}})
+	if out := renderRuns(s, 100, 12); !strings.Contains(out, "npm in /web for vite") || !strings.Contains(out, "Dependabot") || strings.Contains(out, "npm_and_yarn") {
+		t.Errorf("the list of runs:\n%s", out)
+	}
+	for _, words := range []string{"dependabot", "npm in /web"} {
+		s.query = words
+		if len(s.visible()) != 1 {
+			t.Errorf("a search for %q finds %d runs", words, len(s.visible()))
+		}
 	}
 }

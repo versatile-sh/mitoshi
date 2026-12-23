@@ -6,8 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -122,6 +126,90 @@ func TestVerifyReportsMissingEventsInactiveAndLastResponse(t *testing.T) {
 	none, err := a.Verify(context.Background(), "o/r", "https://other.example/h")
 	if err != nil || none.Found || len(none.MissingEvents) != len(HookEvents) {
 		t.Fatalf("report = %+v, %v", none, err)
+	}
+}
+
+func fromRoot(t *testing.T, path string) string {
+	t.Helper()
+	raw, err := os.ReadFile("../../" + path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
+
+func TestTheTableOfRightsIsThatOfTheApp(t *testing.T) {
+	t.Parallel()
+	var app struct {
+		Rights map[string]string `json:"default_permissions"`
+		Events []string          `json:"default_events"`
+	}
+	if err := json.Unmarshal([]byte(fromRoot(t, "deploy/github-app/manifest.json")), &app); err != nil {
+		t.Fatal(err)
+	}
+	asked := slices.Sorted(maps.Keys(app.Rights))
+	slices.Sort(app.Events)
+	right, event := regexp.MustCompile(`^\| \*\*([^*]+)\*\*`), regexp.MustCompile("`([a-z_]+)`")
+	tables := map[string]string{}
+	for _, path := range []string{"docs/guide/06-team-server.md", "docs/SECURITY-HOMOLOGATION.md"} {
+		_, table, found := strings.Cut(fromRoot(t, path), "| Right | What it is for | Its events | Without it |\n")
+		if !found {
+			t.Fatalf("%s has no table of the rights of the App", path)
+		}
+		table, _, _ = strings.Cut(table, "\n\n")
+		tables[path] = table
+		var rights, events []string
+		for row := range strings.Lines(table) {
+			name := right.FindStringSubmatch(row)
+			if name == nil {
+				continue
+			}
+			rights = append(rights, strings.ReplaceAll(strings.ToLower(name[1]), " ", "_"))
+			cells := strings.Split(strings.TrimSpace(row), " | ")
+			if len(cells) != 4 || strings.TrimSpace(cells[1]) == "" || strings.TrimSpace(strings.Trim(cells[3], "|")) == "" {
+				t.Errorf("%s does not say what %s is for and what stops without it", path, name[1])
+				continue
+			}
+			for _, e := range event.FindAllStringSubmatch(cells[2], -1) {
+				events = append(events, e[1])
+			}
+		}
+		slices.Sort(rights)
+		slices.Sort(events)
+		if !slices.Equal(rights, asked) || !slices.Equal(events, app.Events) {
+			t.Errorf("%s explains the rights %v and the events %v, the App asks for %v and %v", path, rights, events, asked, app.Events)
+		}
+	}
+	if tables["docs/guide/06-team-server.md"] != tables["docs/SECURITY-HOMOLOGATION.md"] {
+		t.Error("the guide and the checklist of the security review do not say the same about the rights")
+	}
+}
+
+func TestTheAppAndTheGuidesNameTheEventsOfTheServer(t *testing.T) {
+	t.Parallel()
+	read := func(path string) string { return fromRoot(t, path) }
+	var app struct {
+		Events []string `json:"default_events"`
+	}
+	if err := json.Unmarshal([]byte(read("deploy/github-app/manifest.json")), &app); err != nil || !slices.Equal(app.Events, OrgHookEvents) {
+		t.Errorf("deploy/github-app/manifest.json subscribes to %v, the server to %v (%v)", app.Events, OrgHookEvents, err)
+	}
+	last := len(OrgHookEvents) - 1
+	sentence := "`" + strings.Join(OrgHookEvents[:last], "`, `") + "` and `" + OrgHookEvents[last] + "`"
+	for _, path := range []string{"docs/CONTRACT.md", "docs/DEPLOY.md", "docs/guide/06-team-server.md", "docs/guide/22-data-sources.md"} {
+		if !strings.Contains(read(path), sentence) {
+			t.Errorf("%s does not name the events as %s", path, sentence)
+		}
+	}
+	deploy, start := read("docs/DEPLOY.md"), "`"+OrgHookEvents[0]+"`, "
+	if all, whole := strings.Count(deploy, start), strings.Count(deploy, sentence); all != whole || whole < 2 {
+		t.Errorf("docs/DEPLOY.md lists events in %d places, %d of them in full; want the whole list where the App is described and in the step for a form filled by hand", all, whole)
+	}
+	forward := "--events=" + strings.Join(pageEvents, ",") + " "
+	for _, path := range []string{"docs/DEPLOY.md", "docs/guide/22-data-sources.md"} {
+		if !strings.Contains(read(path), forward) {
+			t.Errorf("%s does not forward %s", path, forward)
+		}
 	}
 }
 

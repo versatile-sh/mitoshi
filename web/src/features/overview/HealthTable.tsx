@@ -1,31 +1,28 @@
 import { href } from '../../app/route'
 import { runLink } from '../../app/runLink'
-import { duration, pct } from '../../lib/format'
+import { count, duration } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { runName } from '../../lib/runName'
-import { isFailedConclusion } from '../../model/conclusion'
-import { ClipLink, RepoName, RouteLink, Sparkline, Table, Td, Th, Tooltip } from '../../ui'
-import { rateTone } from '../fleet/derive'
+import { ClipLink, RepoName, RouteLink, Table, Td, Th, Tooltip } from '../../ui'
 import { RepoMark } from '../fleet/RepoMark'
-import { judgedOn, reasonParts, reasonText } from '../repos/fleetRepos'
+import { COUNTED, countedRuns, judgedOn, passedShare, reasonParts, reasonText } from '../repos/fleetRepos'
+import { ratesIn, slotLabel, type HistoryWindow } from '../repos/history'
 import { HealthDot, noRuns } from '../repos/RepoHealth'
+import { RunBars } from '../repos/RunBars'
 import { Age } from './Age'
-import { sparkLabel, sparkTone } from './derive'
 import type { RepoCardData } from './types'
 
-const LastRuns = ({ card: { sparkline } }: { card: RepoCardData }) => {
-  if (sparkline.length === 0) return <span className="muted">–</span>
-  const passed = sparkline.filter((p) => p.conclusion === 'success').length
-  const failed = sparkline.filter((p) => isFailedConclusion(p.conclusion)).length
+const Runs = ({ card }: { card: RepoCardData }) => {
+  const { runs, ofAll, tip } = countedRuns(card)
+  if (!ofAll) return runs
   return (
-    <Sparkline
-      label={`Last ${sparkline.length} runs: ${passed} passed, ${failed} failed`}
-      points={sparkline.map((p) => ({
-        value: p.duration_s,
-        tone: sparkTone(p.conclusion),
-        label: sparkLabel(p),
-      }))}
-    />
+    <Tooltip title={tip} description={COUNTED}>
+      {(bind) => (
+        <span {...bind}>
+          {runs} <span className="muted">{ofAll}</span>
+        </span>
+      )}
+    </Tooltip>
   )
 }
 
@@ -44,84 +41,112 @@ const LastRun = ({ card }: { card: RepoCardData }) => {
 }
 
 const Why = ({ card, now }: { card: RepoCardData; now: number }) => {
-  const { who, what } = reasonParts(card, now)
+  const { who, what, where, more } = reasonParts(card, now)
   return (
     <Tooltip title={reasonText(card, now)} description={judgedOn(card)}>
       {(bind) => (
         <span {...bind} className="hm-reason">
           {who ? <span className="clip">{who}</span> : null}
-          <span className="hm-reason-what">{what}</span>
+          <span className="hm-reason-what">
+            {what}
+            {where}
+            {more}
+          </span>
         </span>
       )}
     </Tooltip>
   )
 }
 
-const HealthRow = ({ card, now }: { card: RepoCardData; now: number }) => (
-  <tr>
-    <Td label="Repository">
-      <span className="dt-cell">
-        <RepoMark repo={card.repo} size="sm" />
-        <HealthDot health={card.health} />
-        <ClipLink
-          className="hm-name hm-strong row-link"
-          tip={card.repo}
-          to={href({ name: 'repo', repo: card.repo, tab: 'overview' })}
-        >
-          <RepoName repo={card.repo} />
-        </ClipLink>
-      </span>
-    </Td>
-    <Td label="Health" className="hm-why">
-      <Why card={card} now={now} />
-    </Td>
-    <Td label="Runs" className="col-num mono hm-runs">
-      {card.unread ? '–' : (card.runs ?? '–')}
-    </Td>
-    <Td label="Failed 24 h" className={`hm-fail col-num mono ${card.failed_24h > 0 ? 'is-bad' : 'muted'}`}>
-      {card.unread ? '–' : card.failed_24h}
-    </Td>
-    <Td label="Success 7 d" className={`col-num mono ${rateTone(card.success_rate_7d)}`}>
-      {pct(card.success_rate_7d)}
-    </Td>
-    <Td label="Median 7 d" className="col-num mono hm-opt">
-      {duration(card.p50_duration_s)}
-    </Td>
-    <Td label="Last 20 runs" className="hm-opt">
-      <LastRuns card={card} />
-    </Td>
-    <Td label="Last run" className="col-num mono hm-last">
-      <LastRun card={card} />
-    </Td>
-  </tr>
-)
+type RowProps = { card: RepoCardData; window: HistoryWindow | undefined; per: string; now: number }
 
-/** Repositories one line each: their health and why, what failed, how long a run takes and when the last one was. The panel says which columns fit. */
-export const HealthTable = ({ repos }: { repos: readonly RepoCardData[] }) => {
+const HealthRow = ({ card, window, per, now }: RowProps) => {
+  const { failed } = ratesIn(card.history)
+  const share = passedShare(card)
+  return (
+    <tr>
+      <Td label="Repository">
+        <span className="dt-cell">
+          <RepoMark repo={card.repo} size="sm" />
+          <HealthDot health={card.health} />
+          <ClipLink
+            className="hm-name hm-strong row-link"
+            tip={card.repo}
+            to={href({ name: 'repo', repo: card.repo, tab: 'overview' })}
+          >
+            <RepoName repo={card.repo} />
+          </ClipLink>
+        </span>
+        <span className="hm-under">
+          <Why card={card} now={now} />
+        </span>
+      </Td>
+      <Td label="Health" className="hm-why">
+        <Why card={card} now={now} />
+      </Td>
+      <Td label="Runs" className="col-num mono hm-runs">
+        <Runs card={card} />
+      </Td>
+      <Td label={per} className="hm-opt">
+        {card.history && window ? <RunBars history={card.history} window={window} /> : null}
+      </Td>
+      <Td label="Failed" className={`hm-fail col-num mono ${failed > 0 ? 'is-bad' : 'muted'}`}>
+        {card.unread ? '–' : count(failed)}
+      </Td>
+      <Td label="Success" className={`col-num mono ${share.tone}`.trim()}>
+        {share.text}
+      </Td>
+      <Td label="Duration" className="col-num mono hm-opt">
+        {duration(card.history?.main.p50_s)}
+      </Td>
+      <Td label="Last run" className="col-num mono hm-last">
+        <LastRun card={card} />
+      </Td>
+    </tr>
+  )
+}
+
+export type HealthTableProps = { repos: readonly RepoCardData[]; window: HistoryWindow | undefined }
+
+/** Repositories one line each: their health and why, what their runs of the range did, how long they take and when the last one was. The panel says which columns fit. */
+export const HealthTable = ({ repos, window }: HealthTableProps) => {
   const now = useNow(RELATIVE_TICK_MS)
+  const per = slotLabel(window)
   return (
     <Table className="hm-table" label="Repositories by health">
       <thead>
         <tr>
           <Th className="hm-w-repo">Repository</Th>
           <Th className="hm-why">Health</Th>
-          <Th num className="hm-w-count hm-runs" tip="Runs created in the selected time range">
+          <Th
+            num
+            className="hm-w-runs hm-runs"
+            tip="Runs of every branch that passed or failed, and of how many when the range had more: those that were cancelled or skipped, have not finished, or are older and were not read."
+          >
             Runs
           </Th>
-          <Th num className="hm-w-fail hm-fail" tip="Runs that failed or timed out in the last 24 hours">
-            Failed 24h
+          <Th
+            className="hm-w-bars hm-opt"
+            tip="When these runs started, the failed ones in red at the foot. Each row is scaled to its own busiest slot."
+          >
+            {per}
           </Th>
-          <Th num className="hm-w-rate" tip="Share of finished runs that passed in the last 7 days">
-            Pass 7d
-          </Th>
-          <Th num className="hm-w-time hm-opt" tip="Median run duration over the last 7 days">
-            Median 7d
+          <Th num className="hm-w-fail hm-fail" tip="How many of these runs failed or timed out">
+            Failed
           </Th>
           <Th
-            className="hm-w-spark hm-opt"
-            tip="One bar per run, oldest to newest. Height is duration, colour is the outcome."
+            num
+            className="hm-w-rate"
+            tip="How many of these runs passed. Under 5 runs it is a count, not a share."
           >
-            Last 20
+            Success
+          </Th>
+          <Th
+            num
+            className="hm-w-time hm-opt"
+            tip="How long the workflow that takes most of the run time usually takes"
+          >
+            Duration
           </Th>
           <Th num className="hm-w-age hm-last" tip="How long ago the latest run started">
             Last run
@@ -130,7 +155,7 @@ export const HealthTable = ({ repos }: { repos: readonly RepoCardData[] }) => {
       </thead>
       <tbody>
         {repos.map((r) => (
-          <HealthRow key={r.repo} card={r} now={now} />
+          <HealthRow key={r.repo} card={r} window={window} per={per} now={now} />
         ))}
       </tbody>
     </Table>

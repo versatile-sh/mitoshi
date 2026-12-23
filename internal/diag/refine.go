@@ -15,7 +15,6 @@ const (
 	maxUpstream    = 12
 	cancelWindow   = 90 * time.Second
 	failFastWindow = 120 * time.Second
-	gateTitle      = "Gate failed"
 )
 
 var reGate = regexp.MustCompile(`(?i)(\bsucceeded\b|\bgate\b|\bci[- ]ok\b|\ball (?:checks|jobs|tests)\b|\brequired (?:checks|jobs)\b|\baggregate\b)`)
@@ -168,9 +167,9 @@ func markGates(g needGraph, fs []model.Failure) []model.Failure {
 			continue
 		}
 		f.Kind = model.FailGate
-		f.Title = cleanText(gateTitle+" because "+gateNames(up)+" failed", maxTitle)
+		f.Title = cleanText("Red only because "+gateNames(up)+" failed", maxTitle)
 		f.Message = "this job only reports the result of the jobs it waits for; its own log holds no cause"
-		f.Hint = "Fix the failures listed in upstream: this job turns red only because they failed, and rerunning it alone changes nothing."
+		f.Hint = "Fix the jobs that failed before this one: it is red only because of them, and running it again alone changes nothing."
 		f.Upstream = ids
 		f.ID = failureID(f.JobID, f)
 		out[i] = f
@@ -305,13 +304,13 @@ func explainCancelled(in RefineInput, fs []model.Failure) []model.Failure {
 		}
 		if h, ok := supersededBy(in, *j.CompletedAt); ok {
 			f.Message = cleanText("cancelled when run "+strconv.FormatInt(h.ID, 10)+" started on branch "+h.Branch+" (a concurrency group with cancel-in-progress)", 600)
-			f.Hint = "Nothing to fix here: a newer run of this workflow on the same branch superseded this one, so read run " + strconv.FormatInt(h.ID, 10) + " for the result; remove cancel-in-progress from the concurrency group only if runs must not cancel each other."
+			f.Hint = "Nothing to fix here: a newer run of this workflow on the same branch took its place, so read run " + strconv.FormatInt(h.ID, 10) + " for the result; remove cancel-in-progress from the concurrency group only if runs must not cancel each other."
 			out[i] = f
 			continue
 		}
 		if s, ok := failedSibling(in, j, *j.CompletedAt); ok {
-			f.Message = cleanText("cancelled after the sibling job "+s.Name+" failed (matrix fail-fast)", 600)
-			f.Hint = "Fix the failed sibling job first: the matrix stops the others when one fails. Set strategy.fail-fast to false to see every job finish."
+			f.Message = cleanText("cancelled after "+s.Name+" failed (fail-fast of a matrix)", 600)
+			f.Hint = "Fix the job that failed first: when one job of its group fails, GitHub stops the others. Set strategy.fail-fast to false to let every one finish."
 			out[i] = f
 		}
 	}

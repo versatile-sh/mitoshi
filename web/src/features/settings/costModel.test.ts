@@ -1,14 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import {
-  changedPrices,
-  dollarsOf,
-  draftOf,
-  isStale,
-  microsOf,
-  readCostDoc,
-  toPut,
-  type CostPrices,
-} from './costModel'
+import { changedPrices, dollarsOf, draftOf, microsOf, readCostDoc, toPut, type CostPrices } from './costModel'
 
 const prices: CostPrices = {
   currency: 'USD',
@@ -101,12 +92,5 @@ describe('readCostDoc', () => {
     expect(doc?.prices.classes['linux']?.rateMicros).toBe(6000)
     expect(doc?.versions[0]?.actor).toBe('ana')
     expect(readCostDoc(null)).toBeNull()
-  })
-})
-
-describe('isStale', () => {
-  it('recognises the version conflict', () => {
-    expect(isStale(409, 'the price table changed since you loaded it; reload and retry')).toBe(true)
-    expect(isStale(500, 'changed since')).toBe(false)
   })
 })

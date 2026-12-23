@@ -22,6 +22,7 @@ export type Failure = {
   kind: FailureKind
   gate?: boolean
   tool?: string
+  rule?: string
   title: string
   test?: string
   file?: string

@@ -348,8 +348,11 @@ func TestBrowserHistoryPages(t *testing.T) {
 		t.Errorf("pages = %+v\n%+v", first, second)
 	}
 	tests := browserJSON[model.E2ETests](t, h, "/api/e2e/tests?limit=1")
-	if tests.Total != 2 || tests.Tests[0].ID != payID || !tests.Tests[0].Broken || tests.Tests[0].MixedCommits != 1 || tests.Sort != "failing" {
+	if tests.Total != 2 || tests.Tests[0].ID != payID || !tests.Tests[0].Broken || tests.Tests[0].MixedCommits != 1 || tests.Sort != "all" || tests.Failing != nil {
 		t.Errorf("tests = %+v", tests)
+	}
+	if failing := browserJSON[model.E2ETests](t, h, "/api/e2e/tests?sort=failing"); failing.Total != 1 || failing.Tests[0].ID != payID || failing.Failing == nil || *failing.Failing != (model.E2EFailing{Still: 1}) {
+		t.Errorf("a test that never failed is not one that fails most: %+v", failing)
 	}
 	if next := browserJSON[model.E2ETests](t, h, "/api/e2e/tests?limit=1&cursor="+tests.Next); next.Tests[0].Project != "firefox" || next.Next != "" {
 		t.Errorf("next = %+v", next)
@@ -371,7 +374,7 @@ func TestBrowserHistoryPages(t *testing.T) {
 	if c := rep.Runs[0].Tests[0]; c.Failure != model.E2EFailureKnown || !c.Broken || !slices.Equal(c.FlakyReasons, []string{model.E2EFlakyCommit}) {
 		t.Errorf("annotated = %+v", c)
 	}
-	for _, bad := range []string{"/api/e2e?cursor=!!", "/api/e2e?cursor=eA", "/api/e2e/tests?cursor=eA", "/api/e2e/tests?sort=x", "/api/e2e?ref=x"} {
+	for _, bad := range []string{"/api/e2e?cursor=!!", "/api/e2e?cursor=eA", "/api/e2e/tests?cursor=eA", "/api/e2e/tests?sort=x", "/api/e2e/specs?sort=all", "/api/e2e?ref=x"} {
 		if code := do(h, http.MethodGet, bad, nil).Code; code != http.StatusBadRequest {
 			t.Errorf("%s: %d", bad, code)
 		}

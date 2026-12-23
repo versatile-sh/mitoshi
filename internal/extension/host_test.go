@@ -383,6 +383,35 @@ func TestWhatIsWrongWithEachKind(t *testing.T) {
 	}
 }
 
+func TestEveryMistakeOfALinkIsNamedAtOnce(t *testing.T) {
+	t.Parallel()
+	h, p := hostOf(t, nil), Policy{Dir: t.TempDir(), Programs: true}
+	drop(t, p.Dir, "x", map[string]string{"extension.yaml": `schema: mitoshi.extension/1
+name: x
+version: "1"
+description: x
+links:
+  - {id: a, title: a, on: [run, moon, repository], url: "htp://a.test/{job}/{run_id}?at={x"}
+`})
+	h.Look(p, false).Keep()
+	var got []string
+	for _, q := range h.View().List[0].Problems {
+		said, _, _ := strings.Cut(q.Error(), "; it knows")
+		got = append(got, said)
+	}
+	want := []string{
+		"extension.yaml:6: link a: url must start with https:// or http:// and the name of a host, which no place in braces may change",
+		"extension.yaml:6: link a: url has a brace that no other closes",
+		"extension.yaml:6: link a: url: a link on a run does not know {job}",
+		`extension.yaml:6: link a: on: "moon" must be one of job, pull_request, repository, run, test`,
+		"extension.yaml:6: link a: url: a link on a repository does not know {job}",
+		"extension.yaml:6: link a: url: a link on a repository does not know {run_id}",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("problems:\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
 func TestLinksEscapeWhatTheyAreGiven(t *testing.T) {
 	t.Parallel()
 	l := Link{URL: "https://logs.test/{owner}/{name}?q={branch}&at={started_at}#{unknown}"}
@@ -405,9 +434,25 @@ func TestAHostThatIsNotThere(t *testing.T) {
 func rowsFor(p Panel) []Row {
 	at := sampleTime()
 	row := func(h int, workflow, branch string, failed bool, took float64) Row {
-		return Row{At: at.Add(-time.Duration(h) * time.Hour), Text: map[string]string{"workflow": workflow, "branch": branch}, Number: map[string]float64{"duration": took}, Failed: failed}
+		return Row{At: at.Add(-time.Duration(h) * time.Hour), Text: map[string]string{"workflow": workflow, "branch": branch}, Number: map[string]float64{"duration": took}, Passed: !failed, Failed: failed}
 	}
 	return []Row{row(1, "CI", "main", true, 100), row(2, "CI", "main", false, 200), row(26, "CI", "fix/a", false, 300), row(27, "Docs", "main", false, 10), row(50, "Docs", "", false, 20)}
+}
+
+func TestAFailureRateIsOfWhatPassedOrFailed(t *testing.T) {
+	t.Parallel()
+	p := Panel{ManifestPanel: config.ManifestPanel{ID: "p", Title: "p", From: FromRuns, Chart: "stat", Measure: "failure_rate"}}
+	if err := checkPanel(&p.ManifestPanel); err != nil {
+		t.Fatal(err)
+	}
+	cancelled := Row{At: sampleTime().Add(-time.Hour), Text: map[string]string{"conclusion": "cancelled"}}
+	a := p.Answer(slices.Values(append(rowsFor(p), cancelled, cancelled)), sampleTime(), 0)
+	if a.Values[0][0] == nil || *a.Values[0][0] != 20 {
+		t.Errorf("rate = %+v, want 1 of the 5 runs that passed or failed", a.Values)
+	}
+	if none := p.Answer(slices.Values([]Row{cancelled}), sampleTime(), 0); none.Values[0][0] != nil {
+		t.Errorf("rate = %v without a run that passed or failed", *none.Values[0][0])
+	}
 }
 
 func TestPanelsCount(t *testing.T) {

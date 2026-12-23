@@ -54,12 +54,18 @@ func (p *Poller) later(work func(ctx context.Context)) bool {
 
 func (p *Poller) redraw(ctx context.Context, r *repoState, w *watch, over bool) {
 	defer w.fetch.give()
+	_ = p.paint(ctx, r, w, over)
+}
+
+func (p *Poller) paint(ctx context.Context, r *repoState, w *watch, asks bool) error {
 	ctx, cancel := context.WithTimeout(github.Waiting(ctx), lookPatience)
 	defer cancel()
-	if !over {
+	if !asks {
 		ctx = github.WithHeld(ctx)
 	}
-	p.noteError(r, p.fetchWatch(ctx, r, w, modeLight))
+	err := p.fetchWatch(ctx, r, w, modeLight)
+	p.noteError(r, err)
+	return err
 }
 
 func (p *Poller) recent(g model.Glimpse, fresh time.Duration) bool {
@@ -115,6 +121,9 @@ func (p *Poller) look(ctx context.Context, r *repoState, w *watch, held model.Gl
 	seen, before := w.has, r.attemptsLocked(w.key.id)
 	r.mu.Unlock()
 	got, news, err := p.ask(github.Waiting(ctx), r, watchKey{id: w.key.id}, known, seen)
+	if news && err == nil {
+		p.hear(r, known.Run, got.Run)
+	}
 	if isRateLimit(err) {
 		p.noteError(r, err)
 	}
@@ -198,11 +207,13 @@ func (p *Poller) show(r *repoState, w *watch, got *model.Glimpse, before map[int
 	got.Run = p.settle(r, got.Run)
 	r.mu.Lock()
 	var rows []model.RunSummary
+	turned := false
 	open := w.has && (w.key.attempt == 0 || w.key.attempt == got.Run.Attempt) && p.openLocked(r, w)
 	switch now, known := r.known[got.Run.RunRef]; {
 	case known && !sameJobs(now, before[got.Run.Attempt]):
 		got.Run = now
 	case !known || !sameJobs(now, got.Run) || open && !sameJobs(w.run, got.Run):
+		turned = !known || !sameHalts(now, got.Run)
 		rows = p.applyLocked(r, got.Run)
 	}
 	if open {
@@ -211,7 +222,12 @@ func (p *Poller) show(r *repoState, w *watch, got *model.Glimpse, before map[int
 	redraw := open && w.dirty
 	r.mu.Unlock()
 	if rows != nil {
-		p.storeRows(r, rows)
+		if p.storeRows(r, rows) {
+			p.tellList(r)
+		}
+	}
+	if turned {
+		p.tellCommit(r, got.Run.SHA)
 	}
 	return redraw
 }

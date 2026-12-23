@@ -38,7 +38,7 @@ const body = {
   detectors: [
     {
       id: 'PAR001',
-      name: 'Shard imbalance',
+      name: 'Uneven split',
       enabled: true,
       thresholds: [threshold, { ...threshold, key: 'gap_s', value: 40, default: 30, custom: true }],
     },

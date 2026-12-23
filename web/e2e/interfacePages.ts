@@ -123,6 +123,14 @@ const crowdedFleet = (body: Json): Json => {
     }),
     views: spread(rows(body, 'views')),
     rules: spread(rows(body, 'rules')),
+    coverage: {
+      ...(body['coverage'] as Json),
+      repos: names.length,
+      runs: 412,
+      views: 2160,
+      views_untouched: 960,
+      rules: 60,
+    },
   }
 }
 
@@ -190,13 +198,24 @@ const openLayer = async (page: Page) => {
 }
 
 const openTests = async (page: Page) => {
-  await page.getByRole('button', { name: /^opened by/ }).click()
+  await page.getByRole('button', { name: /^Opened by \d+ tests?$/ }).click()
   await page.locator('.ui-pop').waitFor()
 }
 
 const openProblem = async (page: Page) => {
-  await page.locator('#access-view .ui-fold-head').first().click()
-  await page.locator('.ui-fold.is-open').waitFor()
+  await page.locator('#access-view a.row-link').first().click()
+  await page.getByRole('heading', { name: 'What the tool said' }).waitFor()
+}
+
+const openRow = async (page: Page) => {
+  await page.locator('#interface-fleet tbody a.row-link').nth(1).click()
+  await page.locator('.e2e-one-head').waitFor()
+}
+
+const openElement = async (page: Page) => {
+  await openRow(page)
+  await page.locator('#interface-rule-elements .ui-fold button').first().click()
+  await page.locator('#interface-rule-elements .ui-fold.is-open').waitFor()
 }
 
 const CONTROLS = 'run/interface'
@@ -255,8 +274,28 @@ export const interfacePages = (runTests: string, pull: string, repo: string): Pa
       mock: edited(ACCESS, with_({ total: null, change: null, rules: [], problems: [], fixed: [] })),
     },
     { id: 'fleet-interface', place: '/tests/interface' },
-    { id: 'repo-interface', place: `/tests/interface/${repo}` },
+    { id: 'repo-interface', place: '/tests/interface', query: `var-repo=${repo}` },
     { id: 'fleet-interface-crowded', place: '/tests/interface', mock: edited(FLEET, crowdedFleet) },
+    { id: 'fleet-interface-workflows', place: '/tests/interface?tab=workflows' },
+    { id: 'fleet-interface-views', place: '/tests/interface?tab=views' },
+    { id: 'fleet-interface-view', place: '/tests/interface?tab=views', prepare: openRow },
+    { id: 'fleet-interface-rules', place: '/tests/interface?tab=accessibility' },
+    { id: 'fleet-interface-rule', place: '/tests/interface?tab=accessibility', prepare: openElement },
+    {
+      id: 'fleet-interface-crowded-workflows',
+      place: '/tests/interface?tab=workflows',
+      mock: edited(FLEET, crowdedFleet),
+    },
+    {
+      id: 'fleet-interface-crowded-views',
+      place: '/tests/interface?tab=views',
+      mock: edited(FLEET, crowdedFleet),
+    },
+    {
+      id: 'fleet-interface-crowded-rules',
+      place: '/tests/interface?tab=accessibility',
+      mock: edited(FLEET, crowdedFleet),
+    },
     {
       id: 'fleet-interface-none',
       place: '/tests/interface',

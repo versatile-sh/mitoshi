@@ -87,17 +87,20 @@ Both Lighthouse jobs measure the machine with one trial run and set the CPU mult
 
 ## The sample data
 
-`/?demo` reads static files from `web/public/demo/`. Those of the repositories, runs, pull requests, findings, costs,
-queues and logs are written by a program, which simulates nine repositories over the two weeks before a fixed moment,
-reads them with the real engine and stores what the real API answers, so every total agrees with every other:
+`/?demo` reads static files from `web/public/demo/`. Those of the repositories, runs, pull requests, findings, logs and
+the pages of Performance are written by a program, which simulates nine repositories over the weeks before a fixed
+moment, reads them with the real engine and stores what the real API answers, so every total agrees with every other:
 
 ```sh
 go run ./tools/demo
 ```
 
 Run it again after a change of an answer it stores, and commit the files with the change. The repositories, their
-workflows and what went wrong in them are in `tools/demo/fleet.go`. It never touches the browser tests, the test
-profile, the settings or `run.json`, which are written by hand; two runs write the same bytes.
+workflows and what went wrong in them are in `tools/demo/fleet.go`. It never touches what is written by hand: the
+browser tests, the settings, `run.json` and `run-live.json`, the pull request files of four pull requests of vtc, and the
+flaky tests, the test times and the interface of all repositories (`flaky.json`, `tests/profile.json`,
+`interface.json`); it writes what each of these three says of one repository. Two runs write the same bytes. What-if
+answers are stored for the changes that the sample offers, since no server works them out there.
 
 One run is told in full, for a person who opens the sample data for the first time: "Pay with a saved card" of
 `web-shop`. Its jobs and their times are in `tools/demo/shop.go`; what they print, the names of the tests, the failures
@@ -109,24 +112,28 @@ of one repository and the ones that count every repository, and leaves the other
 go run ./tools/demo -only web-shop
 ```
 
+### A company of a thousand repositories
+
+A change that reads many repositories is looked at in an invented company: 1,000 repositories in three organizations with
+40 teams and 90 days of runs, most of them quiet and green, a tenth busy, a few broken for weeks, some that never ran.
+This simulates it, stands in for GitHub on this machine, fills a store and starts the real server on it:
+
+```sh
+go run ./tools/bigfleet --repos 1000 --addr 127.0.0.1:7788
+```
+
+`--repos` takes any size up to 8,192, `--at` a fixed moment, so that two runs write the same store, and `--serve=false`
+prints the command that starts another build on the same store. What follows `--` goes to `mitoshi serve`. The stand-in
+counts what it is asked: `GET /_asked` at its address says how many requests, by kind, and `?reset` starts again.
+
+`web/e2e/bigFleet.e2e.ts` opens the pages of that company and of one with nine repositories, and fails when a page asks
+more of the server for the big one, downloads more than its bound or draws more than 20,000 elements. A page that is right
+for a thousand repositories belongs in its list. It needs `go build -o built/bigfleet ./tools/bigfleet`.
+
 ## Layout
 
 [docs/CONTRACT.md](docs/CONTRACT.md) is binding: it lists every package, the signatures they share, the commands, the
 HTTP API and the rules every contributor follows. Change it in the same pull request as any signature it lists.
-
-### The sample data of Performance
-
-Trends, Queue, Cost, Delivery and Tuning have their own files in `web/public/demo/{trends,queue,cost,delivery,tuning}`.
-A second program writes them: it reads the runs of the sample repositories, gives each run its jobs and steps, adds the
-weeks before them, and stores what the real API answers.
-
-```sh
-go run ./tools/demotuning
-```
-
-Run it after the program that writes the runs, and again when one of these answers changes shape; a test fails when a
-stored file no longer fits. What-if answers are stored for the changes that the demo offers, since no server works them
-out there.
 
 ## Code rules
 

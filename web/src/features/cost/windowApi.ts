@@ -4,6 +4,8 @@ import { usePending, useWindowArg, type WindowArg } from '../performance/useWind
 import { useActiveOrg } from '../workspace/org'
 import { readCostMonth, readCostWindow, type CostMonth, type CostWindow } from './window'
 
+type MonthArg = Pick<WindowArg, 'org' | 'repo' | 'workflow' | 'ref'>
+
 const costWindowApi = api.injectEndpoints({
   endpoints: (b) => ({
     costWindow: b.query<CostWindow, WindowArg>({
@@ -11,9 +13,9 @@ const costWindowApi = api.injectEndpoints({
       transformResponse: readCostWindow,
       providesTags: ['Live'],
     }),
-    costMonth: b.query<CostMonth, { org: string; repo?: string }>({
+    costMonth: b.query<CostMonth, MonthArg>({
       query: (params) => ({ path: 'cost/month', params }),
-      transformResponse: readCostMonth,
+      transformResponse: (body: unknown, _, { repo }) => readCostMonth(body, repo),
       providesTags: ['Live'],
     }),
   }),
@@ -25,23 +27,28 @@ const noCostYet = (w: CostWindow): boolean => w.reads.pending + w.coverage.pendi
 
 const noMonthYet = (m: CostMonth): boolean => m.reads.pending + m.coverage.pending > 0 && m.soFar === 0
 
-/** What every run of the selected range cost, by day, or every run of one repository. */
-export const useCostWindow = (repo?: string) => {
-  const arg = useWindowArg(repo)
+/** What every run of the selected range cost, by day, or those of one repository, workflow and branch type. */
+export const useCostWindow = (repo?: string, workflow?: string, ref?: string) => {
+  const arg = useWindowArg(repo, workflow, ref)
   const { options, report } = usePending()
   const result = useCostWindowQuery(arg, options)
   const d = result.data
-  report((d?.reads.pending ?? 0) + (d?.coverage.pending ?? 0) + (d?.pullReads.pending ?? 0))
-  return { ...untilRead(result, noCostYet), arg }
+  report(
+    (d?.reads.pending ?? 0) + (d?.coverage.pending ?? 0) + (d?.pullReads.pending ?? 0),
+    d?.reads,
+    d?.pullReads,
+  )
+  return { ...untilRead(result, noCostYet, (w) => (w.runs === 0 ? w.reads : null)), arg }
 }
 
-/** The calendar month so far, its forecast and its budget, or those of one repository. */
-export const useCostMonth = (repo?: string) => {
+/** The calendar month so far, its forecast and its budget, or those of one repository. One workflow or branch type has a forecast and no budget. */
+export const useCostMonth = (repo?: string, workflow?: string, ref?: string) => {
   const org = useActiveOrg()
   const { options, report } = usePending()
-  const result = useCostMonthQuery({ org, ...(repo ? { repo } : {}) }, options)
-  report((result.data?.reads.pending ?? 0) + (result.data?.coverage.pending ?? 0))
-  return untilRead(result, noMonthYet)
+  const result = useCostMonthQuery({ org, repo, workflow, ref }, options)
+  const d = result.data
+  report((d?.reads.pending ?? 0) + (d?.coverage.pending ?? 0), d?.reads)
+  return untilRead(result, noMonthYet, (m) => (m.soFar === 0 ? m.reads : null))
 }
 
 /** URL of the CSV of the window: totals, tables and days. */

@@ -1,5 +1,10 @@
 {
- "failures": [],
+ "failures": [
+  {"id":"f:bfdb849de635","job_id":155260000012,"step_number":4,"kind":"test","tool":"playwright","title":"Checkout › pays with a saved card failed in chromium","test":"Checkout › pays with a saved card","file":"tests/checkout.spec.ts","line":14,"message":"expected \"Payment accepted\", received \"Payment pending\"","excerpt":["1) [chromium] › tests/checkout.spec.ts:14:3 › Checkout › pays with a saved card ──────────────────","","  Error: expect(locator).toHaveText(expected) failed","","  Locator:  getByRole('status')","  Expected: \"Payment accepted\"","  Received: \"Payment pending\"","  Timeout:  5000ms","","    25 |     await test.step('Check the payment status', async () =\u003e {","    26 |       await expect(page.getByRole('status')).toBeVisible()","  \u003e 27 |       await expect(page.getByRole('status')).toHaveText('Payment accepted')","       |                                              ^","    28 |     })","    29 |   })","","      at tests/checkout.spec.ts:27"],"log_line":38,"hint":"Run this test alone with `npx playwright test tests/checkout.spec.ts:14`; if it passes alone, look for data or a login that another test leaves behind."},
+  {"id":"f:5963d9b1f87f","job_id":155260000012,"step_number":4,"kind":"test","tool":"playwright","title":"Home page › matches the reference image failed in chromium","test":"Home page › matches the reference image","file":"tests/home.visual.spec.ts","line":8,"message":"expect(page).toHaveScreenshot(expected) failed: 1284 pixels (ratio 0.01 of all image pixels) are different.","excerpt":["2) [chromium] › tests/home.visual.spec.ts:8:3 › Home page › matches the reference image ──────────","","  Error: expect(page).toHaveScreenshot(expected) failed","","    1284 pixels (ratio 0.01 of all image pixels) are different.","","    Snapshot: home.png","","    10 |   await page.goto('/')","  \u003e 11 |   await expect(page).toHaveScreenshot('home.png')","       |                      ^","","      at tests/home.visual.spec.ts:11"],"log_line":92,"hint":"Run this test alone with `npx playwright test tests/home.visual.spec.ts:8`; if it passes alone, look for data or a login that another test leaves behind."}
+ ],
  "annotations": [],
- "delivery": []
+ "delivery": [
+  {"kind":"queued_too_long","detail":"a job has waited for 50m for a machine","at":"2026-12-18T15:07:23Z","inferred":true}
+ ]
 }

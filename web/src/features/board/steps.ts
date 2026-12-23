@@ -1,21 +1,25 @@
 import {
+  asSeen,
   atEdge,
   edgeOf,
   freeId,
+  heightened,
   isSplit,
   isWithin,
   moved,
   neighbour,
   panesOf,
+  partWith,
   placed,
   rectsOf,
+  scaled,
   swapped,
   type Dir,
   type Node,
   type Pane,
   type Side,
 } from '../../lib/board'
-import { pulled, type Laid } from '../../lib/boardLayout'
+import { pulled, type Laid, type Line } from '../../lib/boardLayout'
 import { isFigure } from './known'
 
 const NEAR = 0.001
@@ -45,6 +49,25 @@ export const notched = (root: Node, id: string, dir: Dir, larger: boolean, laid:
   if (!edge || !line) return root
   const by = (line.length / NOTCHES) * (larger === edge.after ? 1 : -1)
   return pulled(root, line, line.at + by)
+}
+
+const givenHeight = ({ seen, figures }: Line, part: number, larger: boolean): readonly number[] => {
+  if (figures.includes(part)) return larger ? [part] : []
+  const isOnlyOther = seen.length === figures.length + 1
+  return isOnlyOther && !larger ? figures : []
+}
+
+/** The board after a pane became `by` times as large in both directions, from the size it has on the screen. Figures have a height of their own from then on when they grow, or when they take what the only other panel gives up. */
+export const resized = (root: Node, id: string, by: number, laid: Laid): Node => {
+  const around = laid.lines
+    .map((line) => ({ line, part: partWith(root, line.path, id) }))
+    .filter(({ part }) => part >= 0)
+  const seen = around.reduce((board, { line }) => asSeen(board, line.path, line.seen), root)
+  return around.reduce(
+    (board, { line, part }) =>
+      heightened(board, line.path, new Map(givenHeight(line, part, by > 1).map((i) => [i, true]))),
+    scaled(seen, id, by),
+  )
 }
 
 /** The board after a pane took the place of the one before or after it, in the order of reading. */

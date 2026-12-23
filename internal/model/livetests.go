@@ -127,9 +127,10 @@ type TestHistoryRow struct {
 }
 
 // TestResultStore keeps the per-test results a sampler pushed; every adapter of the store provides it.
-// PutTestResults is idempotent on (run, job, Seq); TestHistory returns the rows of the latest runs of a repository, newest first.
+// PutTestResults is idempotent on (run, job, Seq); TestHistory returns the rows of the latest runs of a repository, newest first, and RunNames what the stored ones among some of its runs are called.
 type TestResultStore interface {
 	PutTestResults(ctx context.Context, ref RunRef, jobID int64, rs []TestResult) error
 	RunTestResults(ctx context.Context, ref RunRef) (map[int64][]TestResult, error)
 	TestHistory(ctx context.Context, repo string, runs int) ([]TestHistoryRow, error)
+	RunNames(ctx context.Context, repo string, refs []RunRef) (map[RunRef]RunName, error)
 }

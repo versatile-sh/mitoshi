@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/github/githubtest"
+	"github.com/versatile-sh/mitoshi/internal/runref"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 )
 
@@ -63,11 +65,28 @@ func TestServeSaysWhereItIsAndWhatItFollows(t *testing.T) {
   to stop       Ctrl+C
 `,
 		},
-		"no token": {
+		"no token and nothing to follow": {
 			greeting{base: base},
 			`mitoshi listening on http://127.0.0.1:7788
   repositories  only the runs of this machine, from mitoshi run
   github        not signed in
+  to stop       Ctrl+C
+`,
+		},
+		"no token yet": {
+			greeting{base: base, repos: []string{"a/a"}, most: 100},
+			`mitoshi listening on http://127.0.0.1:7788
+  repositories  a/a, and all that you can see, at most 100, as soon as you are signed in
+  github        not signed in
+  to stop       Ctrl+C
+`,
+		},
+		"in a container that lets nobody in": {
+			greeting{base: base, source: "GH_TOKEN", repos: []string{"a/a"}, boxed: true},
+			`mitoshi listening on http://127.0.0.1:7788
+  repositories  a/a
+  github        the token in GH_TOKEN
+  container     only this container can open that address; --addr 0.0.0.0:7788 --allow-remote lets your browser in
   to stop       Ctrl+C
 `,
 		},
@@ -124,7 +143,8 @@ func TestServeLogsRequestsOnlyWhenAsked(t *testing.T) {
 }
 
 func TestServeAndWatchSayWhatToTypeInstead(t *testing.T) {
-	t.Parallel()
+	t.Chdir(t.TempDir())
+	const forms = "give the address or the number of a run, a pull request (owner/name#12), owner/name for its newest run, or nothing in a clone of it."
 	const run = "https://github.com/acme/api/actions/runs/5"
 	for _, c := range []struct {
 		main func(context.Context, []string, *strings.Builder) int
@@ -132,15 +152,33 @@ func TestServeAndWatchSayWhatToTypeInstead(t *testing.T) {
 		want string
 	}{
 		{serveTo, []string{run}, "mitoshi serve: to open one run, use mitoshi watch " + run},
-		{serveTo, []string{"acme/api"}, "mitoshi serve: to follow one repository, use --repo owner/name."},
-		{watchTo, nil, "mitoshi watch: give it the address of one run, https://github.com/owner/name/actions/runs/123."},
-		{watchTo, []string{"acme/api"}, "mitoshi watch: that is not the address of a run, https://github.com/owner/name/actions/runs/123."},
+		{serveTo, []string{"acme/api"}, "mitoshi serve: to follow one repository, use --repo acme/api."},
+		{serveTo, []string{"acme/api#5"}, "mitoshi serve: to open one run, use mitoshi watch acme/api#5"},
+		{serveTo, []string{"acme"}, "mitoshi serve: to follow one repository, use --repo owner/name."},
+		{watchTo, nil, "mitoshi watch: this folder is no git repository; " + forms},
+		{watchTo, []string{"acme"}, `mitoshi watch: "acme" names no run; ` + forms},
 	} {
 		var errb strings.Builder
 		code := c.main(context.Background(), c.args, &errb)
 		if first, _, _ := strings.Cut(errb.String(), "\n"); code != 2 || first != c.want {
 			t.Errorf("%q: exit %d, %q", c.args, code, errb.String())
 		}
+	}
+}
+
+func TestWatchFindsTheRunOfAPullRequest(t *testing.T) {
+	t.Setenv("MITOSHI_TOKEN", "test-token")
+	api := githubtest.Serve(t).URL
+	var said strings.Builder
+	got, err := lookUp(t.Context(), api, runref.Target{Repo: githubtest.Repo, Pull: githubtest.Pull}, &said)
+	if want := (runref.Target{Repo: githubtest.Repo, ID: githubtest.RunID, Attempt: 1}); err != nil || got != want {
+		t.Errorf("watch opens %+v, %v, want %+v", got, err, want)
+	}
+	if said.String() != "mitoshi watch: CI of o/calc on main (027eb08), run 71.\n" {
+		t.Errorf("it says %q", said.String())
+	}
+	if _, err := lookUp(t.Context(), api, runref.Target{Repo: githubtest.Private}, &said); err == nil || !strings.HasPrefix(err.Error(), "GitHub knows no such run or repository") {
+		t.Errorf("a repository that cannot be read: %v", err)
 	}
 }
 

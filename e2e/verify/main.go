@@ -91,7 +91,7 @@ func parseFlags(args []string, getenv func(string) string, stderr io.Writer) (co
 	fs.BoolVar(&c.withConfig, "config", false, "the server runs with e2e/config/mitoshi.e2e.yaml")
 	fs.BoolVar(&c.live, "live", false, "first watch -run while it executes, then verify it once it completes")
 	fs.DurationVar(&c.liveTimeout, "live-timeout", 8*time.Minute, "longest wait for the run to complete in -live mode")
-	fs.Float64Var(&c.budgetPct, "overhead-budget-pct", 5, "largest sampler CPU share of the job wall time that passes")
+	fs.Float64Var(&c.budgetPct, "overhead-budget-pct", 5, "largest sampler CPU share of the job duration that passes")
 	fs.StringVar(&c.bearerEnv, "bearer-env", "MITOSHI_E2E_TOKEN", "environment variable with an optional bearer token for -base")
 	if err := fs.Parse(args); err != nil {
 		return c, err

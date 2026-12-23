@@ -1,25 +1,25 @@
-2026-12-18T10:23:00.1666666Z Current runner version: '2.335.1'
-2026-12-18T10:23:00.3333333Z Runner Image Provisioner
-2026-12-18T10:23:00.5000000Z Prepare all required actions
-2026-12-18T10:23:00.6666666Z Getting action download info
-2026-12-18T10:23:00.8333333Z Complete job name: ci
-2026-12-18T10:23:01.0000000Z ##[group]Run actions/checkout@v5
-2026-12-18T10:23:01.0000000Z ##[endgroup]
-2026-12-18T10:23:02.0000000Z Syncing repository: versatile-sh/vxc
-2026-12-18T10:23:03.0000000Z Fetching the repository
-2026-12-18T10:23:04.0000000Z HEAD is now at 44ced6a New rule for unused parameters
-2026-12-18T10:23:05.0000000Z ##[group]Run actions/setup-go@v6
-2026-12-18T10:23:05.0000000Z ##[endgroup]
-2026-12-18T10:23:08.7500000Z Setup go version spec 1.27.5
-2026-12-18T10:23:12.5000000Z Found in cache @ /opt/hostedtoolcache/go/1.27.5/x64
-2026-12-18T10:23:16.2500000Z Cache restored successfully
-2026-12-18T10:23:20.0000000Z ##[group]Run go test ./internal/golden
-2026-12-18T10:23:20.0000000Z ##[endgroup]
-2026-12-18T10:25:06.0000000Z === RUN   TestGolden/unused_params
-2026-12-18T10:25:06.0000000Z --- FAIL: TestGolden/unused_params (0.42s)
-2026-12-18T10:25:06.0000000Z     golden_test.go:58: report differs from testdata/unused_params.golden at line 14
-2026-12-18T10:25:06.0000000Z FAIL
-2026-12-18T10:25:06.0000000Z FAIL	github.com/versatile-sh/vxc/internal/golden	3.184s
-2026-12-18T10:25:06.0000000Z FAIL
-2026-12-18T10:25:07.0000000Z ##[error]Process completed with exit code 1.
-2026-12-18T10:25:07.0000000Z Post job cleanup.
+2026-12-18T10:23:28.1666666Z Current runner version: '2.335.1'
+2026-12-18T10:23:28.3333333Z Runner Image Provisioner
+2026-12-18T10:23:28.5000000Z Prepare all required actions
+2026-12-18T10:23:28.6666666Z Getting action download info
+2026-12-18T10:23:28.8333333Z Complete job name: ci
+2026-12-18T10:23:29.0000000Z ##[group]Run actions/checkout@v5
+2026-12-18T10:23:29.0000000Z ##[endgroup]
+2026-12-18T10:23:30.0000000Z Syncing repository: versatile-sh/vxc
+2026-12-18T10:23:31.0000000Z Fetching the repository
+2026-12-18T10:23:32.0000000Z HEAD is now at 44ced6a New rule for unused parameters
+2026-12-18T10:23:33.0000000Z ##[group]Run actions/setup-go@v6
+2026-12-18T10:23:33.0000000Z ##[endgroup]
+2026-12-18T10:23:36.7500000Z Setup go version spec 1.27.5
+2026-12-18T10:23:40.5000000Z Found in cache @ /opt/hostedtoolcache/go/1.27.5/x64
+2026-12-18T10:23:44.2500000Z Cache restored successfully
+2026-12-18T10:23:48.0000000Z ##[group]Run go test ./internal/golden
+2026-12-18T10:23:48.0000000Z ##[endgroup]
+2026-12-18T10:25:34.0000000Z === RUN   TestGolden/unused_params
+2026-12-18T10:25:34.0000000Z --- FAIL: TestGolden/unused_params (0.42s)
+2026-12-18T10:25:34.0000000Z     golden_test.go:58: report differs from testdata/unused_params.golden at line 14
+2026-12-18T10:25:34.0000000Z FAIL
+2026-12-18T10:25:34.0000000Z FAIL	github.com/versatile-sh/vxc/internal/golden	3.184s
+2026-12-18T10:25:34.0000000Z FAIL
+2026-12-18T10:25:35.0000000Z ##[error]Process completed with exit code 1.
+2026-12-18T10:25:35.0000000Z Post job cleanup.

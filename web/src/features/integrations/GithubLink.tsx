@@ -2,8 +2,8 @@ import { useConfig } from '../../app/config'
 import { isOnDemand } from '../../app/refresh'
 import { href } from '../../app/route'
 import { plural } from '../../lib/format'
-import { Button, CopyButton, Input, RouteLink } from '../../ui'
-import { openHelp } from '../help/helpStore'
+import { CopyButton, Input, RouteLink } from '../../ui'
+import { GuideLink } from '../help/GuideLink'
 import { Fact, Setting } from '../settings/Setting'
 import { Group } from '../settings/Sheet'
 import type { IntegrationsDoc } from './read'
@@ -52,13 +52,9 @@ const Events = ({ hooks }: { hooks: WebhooksDoc }) => {
           <>
             To turn them on, give the server a secret in <span className="mono">MITOSHI_WEBHOOK_SECRET</span>{' '}
             and start it again.{' '}
-            <Button
-              variant="ghost"
-              className="st-back"
-              onClick={() => openHelp({ view: 'guide', guide: '22-data-sources' })}
-            >
+            <GuideLink slug="22-data-sources" at="get-a-repository-onto-webhooks-by-hand">
               Read how
-            </Button>
+            </GuideLink>
           </>
         )
       }

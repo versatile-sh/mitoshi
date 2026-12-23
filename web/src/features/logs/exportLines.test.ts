@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { exportName, exportNote, querySlug, toNdjson, toText } from './exportLines'
+import { exportName, querySlug, toNdjson, toText } from './exportLines'
 import type { LogLine } from './types'
 
 const line = (over: Partial<LogLine>): LogLine => ({
@@ -46,13 +46,5 @@ describe('exportName', () => {
     const slug = querySlug(`${'a'.repeat(39)} tail`)
     expect(slug.length).toBeLessThanOrEqual(40)
     expect(slug.endsWith('-')).toBe(false)
-  })
-})
-
-describe('exportNote', () => {
-  it('says how many lines are exported out of how many match', () => {
-    expect(exportNote(50, 50)).toBe('Exports all 50 lines.')
-    expect(exportNote(1, 1)).toBe('Exports all 1 line.')
-    expect(exportNote(50, 80)).toContain('50 of 80 lines')
   })
 })

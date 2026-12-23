@@ -54,6 +54,19 @@ describe('a click on a tab or a page', () => {
     expect(browser.bar()).toBe('/logs?range=7d')
   })
 
+  it('is an entry of the history only when it changes something, a filter the link says included', () => {
+    go('/run/acme/web/7/1')
+    go('/run/acme/web/7/1?range=7d')
+    expect(history.length).toBe(1)
+    go('/queue?var-repo=acme%2Fweb')
+    go('/queue')
+    go('/queue?var-repo=acme/web')
+    expect(history.length).toBe(2)
+    go('/queue?var-repo=acme/api')
+    expect(browser.bar()).toBe('/queue?range=7d&var-repo=acme/api')
+    expect(history.length).toBe(3)
+  })
+
   it('keeps the tab on screen until the code of the next one is here', async () => {
     const tests = piece()
     code.of.set('tests', tests)

@@ -60,8 +60,11 @@ func (g needGraph) failedNeeds(j model.Job, past map[int64]bool) (failed []model
 }
 
 func (g needGraph) failedBefore(j model.Job) []model.Job {
+	if j.Kept {
+		return nil
+	}
 	var out []model.Job
-	for _, p := range g.run.Jobs {
+	for _, p := range g.run.Ran() {
 		if p.ID == j.ID || !failedJob(p) || p.CompletedAt == nil || j.CreatedAt.IsZero() {
 			continue
 		}

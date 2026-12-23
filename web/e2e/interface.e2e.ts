@@ -1,14 +1,14 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { demoAnswer } from './demoAnswer'
 import { interfacePages, VIEW } from './interfacePages'
 import { placeOf, open, seed } from './open'
-import { REPO, RUN } from './pages'
+import { choose, pickFilter, REPO, RUN } from './pages'
 
 type Json = Record<string, unknown>
 
 const TESTS = `/run/${RUN}?tab=tests`
-const PULL = `/pr/${REPO}/712`
+const PULL = `/pr/${REPO}/712?tab=tests`
 const USED = `${TESTS}&tool=interface`
 const ACCESS = `${TESTS}&tool=accessibility`
 const MAP = `${USED}&page=${encodeURIComponent(VIEW)}`
@@ -26,7 +26,7 @@ const queryOf = async (page: Page) =>
 const placesOf = (page: Page) =>
   page.evaluate(() =>
     Object.fromEntries(
-      [...document.querySelectorAll('.e2e-head, #interface-map, #interface-list')].map((e) => {
+      [...document.querySelectorAll('.e2e-one-head, #interface-map, #interface-list')].map((e) => {
         const { x, y, width, height } = e.getBoundingClientRect()
         return [e.id || 'head', [x, y, width, height].map(Math.round).join(' ')]
       }),
@@ -35,23 +35,28 @@ const placesOf = (page: Page) =>
 
 const nodesOf = (page: Page) => page.evaluate(() => document.querySelectorAll('*').length)
 
-const pick = async (page: Page, filter: RegExp, option: RegExp) => {
-  await page.locator('.e2e-filters').getByRole('button', { name: filter }).click()
-  await page.getByRole('option', { name: option }).click()
-  await page.keyboard.press('Escape')
+const fromMenu = async (page: Page, menu: string, item: string) => {
+  await page.getByRole('button', { name: menu, exact: true }).click()
+  await page.getByRole('menuitem', { name: item, exact: true }).click()
 }
 
-const copied = async (page: Page, button: string) => {
+const copied = async (page: Page, menu: string, item: string) => {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
-  await page.getByRole('button', { name: button, exact: true }).click()
-  return page.evaluate(() => navigator.clipboard.readText())
+  await fromMenu(page, menu, item)
+  await expect(page.getByRole('menuitem', { name: 'Copied' })).toBeVisible()
+  const text = await page.evaluate(() => navigator.clipboard.readText())
+  await page.keyboard.press('Escape')
+  return text
 }
 
-const saved = async (page: Page, link: string) => {
+const saved = async (page: Page, menu: string, item: string) => {
   const file = page.waitForEvent('download')
-  await page.getByRole('link', { name: link }).click()
+  await fromMenu(page, menu, item)
   return readFile(await (await file).path(), 'utf8')
 }
+
+const viewIn = async (link: Locator) =>
+  new URL((await link.getAttribute('href')) ?? '', 'http://demo').searchParams.get('page')
 
 test.describe('the interface that the tests use', () => {
   test.beforeEach(async ({ page }, info) => {
@@ -59,17 +64,26 @@ test.describe('the interface that the tests use', () => {
     await seed(page, 'light')
   })
 
-  test('open a view from the list and come back to the list as it was', async ({ page }) => {
+  test('open a view beside the list, which stays as it was, and close it with Back', async ({ page }) => {
     await open(page, `${USED}&q=attempt`)
-    const row = page.locator('#interface-view tbody a.row-link').first()
-    const name = (await row.textContent()) ?? ''
+    const rows = page.locator('#interface-view tbody a.row-link')
+    const row = rows.nth(1)
+    await expect(row).toBeVisible()
+    const found = await rows.allTextContents()
+    const name = found[1] ?? ''
+    const view = await viewIn(row)
     await row.click()
+    await expect(page.locator('.e2e-one-head').getByRole('heading', { name })).toBeVisible()
     await expect(page.locator('#interface-map .ui-box').first()).toBeVisible()
-    expect((await queryOf(page))['page']).toBe(name.trim())
-    await page.getByRole('link', { name: 'All views' }).click()
+    expect((await queryOf(page))['page']).toBe(view)
     await expect(page.getByRole('searchbox', { name: 'Search views' })).toHaveValue('attempt')
+    await expect(rows).toHaveText(found)
     await page.goBack()
-    await expect(page.locator('#interface-map .ui-box').first()).toBeVisible()
+    await expect.poll(async () => (await queryOf(page))['page']).toBeUndefined()
+    await expect(page.getByRole('searchbox', { name: 'Search views' })).toHaveValue('attempt')
+    await expect(rows).toHaveText(found)
+    await page.goForward()
+    await expect(page.locator('.e2e-one-head').getByRole('heading', { name })).toBeVisible()
   })
 
   test('walk over the map with the keyboard and open a control beside it', async ({ page }) => {
@@ -105,6 +119,7 @@ test.describe('the interface that the tests use', () => {
   test('reach every box of the map with one arrow', async ({ page }) => {
     await open(page, MAP)
     const boxes = page.locator('#interface-map').getByRole('option')
+    await expect(boxes.first()).toBeVisible()
     const all = await boxes.count()
     await page.locator('#interface-map [role="option"][tabindex="0"]').focus()
     await page.keyboard.press('Home')
@@ -146,7 +161,7 @@ test.describe('the interface that the tests use', () => {
     await page.locator('[data-slot="popover-content"]').getByRole('option').last().click()
     await expect(page.locator('.ui-box.is-behind').first()).toBeAttached()
     expect(await placesOf(page)).toEqual(before)
-    await page.locator('#interface-list .segmented-item', { hasText: 'Not used' }).click()
+    await choose('Controls to show', 'Not used')(page)
     await expect(page.locator('.ui-box.is-dim, .ui-box.is-unused').first()).toBeAttached()
     expect(await placesOf(page)).toEqual(before)
   })
@@ -176,15 +191,17 @@ test.describe('the interface that the tests use', () => {
 
   test('narrow the controls, and keep the filters in the address', async ({ page }) => {
     await open(page, USED)
-    await page.locator('#interface-view .segmented-item', { hasText: 'Controls' }).click()
-    const count = page.locator('#interface-view .cell-meta')
-    await expect(count).toHaveText(/^\d+ controls$/)
-    const all = (await count.textContent()) ?? ''
+    await choose('Lists about the interface', 'Controls')(page)
+    const count = page.locator('.e2e-left > span')
+    await expect(page.locator('#interface-view tbody tr')).toHaveCount(100)
+    await expect(count).toHaveCount(0)
     const shown = async () => Number.parseInt((await count.textContent()) ?? '')
-    await pick(page, /^State/, /^Not used/)
-    await expect(count).toHaveText(/^\d+ of \d+$/)
+    await pickFilter(page, 'State', /^Not used/)
+    await expect(count).toHaveText(/^\d+ of \d+ controls$/)
     const unused = await shown()
-    await pick(page, /^Kind/, /^Button/)
+    const all = Number(/of (\d+)/.exec((await count.textContent()) ?? '')?.[1])
+    expect(unused).toBeLessThan(all)
+    await pickFilter(page, 'Kind', /^Button/)
     await expect.poll(shown).toBeLessThan(unused)
     const both = await shown()
     const search = page.getByRole('searchbox', { name: 'Search controls' })
@@ -197,7 +214,9 @@ test.describe('the interface that the tests use', () => {
     await expect(search).toHaveValue('menu')
     await expect(count).toHaveText(few)
     await page.getByRole('button', { name: 'Clear', exact: true }).click()
-    await expect(count).toHaveText(all)
+    await expect(count).toHaveCount(0)
+    await expect(page.locator('#interface-view tbody tr')).toHaveCount(100)
+    await expect(page.getByRole('button', { name: `Show 100 more of ${all - 100}` })).toBeVisible()
   })
 
   test('show the rest of a long list where it is', async ({ page }) => {
@@ -210,11 +229,12 @@ test.describe('the interface that the tests use', () => {
 
   test('hand the controls without a test to an agent, and all of them to a spreadsheet', async ({ page }) => {
     await open(page, USED)
-    const prompt = await copied(page, 'Copy controls for AI')
+    const menu = 'More about the interface of this run'
+    const prompt = await copied(page, menu, 'Copy controls for AI')
     expect(prompt).toMatch(/^# \d+ controls without a test\n/)
     expect(prompt).toContain(`- Repository: ${REPO}`)
     expect(prompt).toContain('## New in this run')
-    const [columns, ...lines] = (await saved(page, 'Save the controls of this run as CSV')).trim().split('\n')
+    const [columns, ...lines] = (await saved(page, menu, 'Save the controls as CSV')).trim().split('\n')
     expect(columns).toMatch(/^repo,run_id,run_attempt,view,.*,tests,state/)
     expect(lines.length).toBeGreaterThan(100)
   })
@@ -228,10 +248,10 @@ test.describe('the interface that the tests use', () => {
     expect(await nodesOf(page)).toBeLessThan(MOST_NODES)
     await open(page, MAP)
     await expect(page.locator('#interface-map .ui-box')).toHaveCount(1000)
-    await expect(page.getByText('The map draws the first 1000 controls.')).toBeVisible()
+    await expect(page.getByText('The map draws the first 1,000 controls.')).toBeVisible()
     expect(await nodesOf(page)).toBeLessThan(MOST_NODES)
     await open(page, ACCESS)
-    await expect(page.locator('#access-view .ui-fold')).toHaveCount(100)
+    await expect(page.locator('#access-view a.row-link')).toHaveCount(100)
     expect(await nodesOf(page)).toBeLessThan(MOST_NODES)
   })
 
@@ -253,43 +273,55 @@ test.describe('the accessibility of the tested pages', () => {
     page,
   }) => {
     await open(page, `${ACCESS}&q=${encodeURIComponent(VIEW.split('?')[0] ?? '')}`)
-    await page.locator('#access-view .ui-fold-head').first().click()
-    const problem = (await queryOf(page))['problem']
-    const at = page.locator('.ui-fold.is-open .ui-tests a[href*="control"]').first()
-    await at.click()
+    await page.locator('#access-view a.row-link').first().click()
+    await expect.poll(async () => (await queryOf(page))['problem']).toBeTruthy()
+    await page.locator('#access-view-open .ui-tests a[href*="control"]').first().click()
     await expect(page.locator('#interface-map .ui-box[aria-selected="true"]')).toHaveCount(1)
     await page.locator('.ui-fold.is-open .ui-tests a[href*="problem="]').first().click()
-    await expect(page.locator('#access-view .ui-fold.is-open')).toBeInViewport()
-    expect(problem).toBeTruthy()
+    await expect(page.locator('#access-view tr.is-open')).toBeInViewport()
+    await expect(
+      page.locator('#access-view-open').getByRole('heading', { name: 'What the tool said' }),
+    ).toBeVisible()
   })
 
-  test('narrow the problems to one rule from the list of rules', async ({ page }) => {
-    await open(page, `${ACCESS}&list=rules`)
-    const row = page.locator('#access-view tbody tr').first()
-    const count = Number(await row.locator('td').last().textContent())
-    await row.locator('a.row-link').click()
-    await expect(page.locator('#access-view .cell-meta')).toHaveText(new RegExp(`^${count} of`))
+  test('narrow the problems to one of the rules they stand under', async ({ page }) => {
+    await open(page, ACCESS)
+    const rules = page.locator('#access-view tr.dt-group')
+    await expect(rules.nth(1)).toBeVisible()
+    const before = await rules.count()
+    const rule = (await rules.first().locator('.ui-rule').textContent()) ?? ''
+    const count = Number(await rules.first().locator('.mono').textContent())
+    await pickFilter(page, 'Rule', rule)
+    await expect(rules).toHaveCount(1)
+    await expect(rules).toContainText(rule)
+    await expect(page.locator('.e2e-left')).toContainText(new RegExp(`^${count} of \\d+ problems`))
     await page.getByRole('button', { name: 'Clear', exact: true }).click()
-    await expect(page.locator('#access-view .cell-meta')).not.toContainText(' of ')
+    await expect(rules).toHaveCount(before)
+    await expect(page.locator('.e2e-left')).toHaveCount(0)
   })
 
   test('narrow the problems by severity and hand them to an agent', async ({ page }) => {
     await open(page, ACCESS)
-    await pick(page, /^Severity/, /^Serious/)
+    const menu = 'More about the accessibility of this run'
+    await pickFilter(page, 'Severity', /^Serious/)
     await page.getByRole('searchbox', { name: 'Search problems' }).fill('visible text')
-    await expect(page.locator('#access-view .cell-meta')).toHaveText(/^\d+ of \d+$/)
-    const prompt = await copied(page, 'Copy problems for AI')
+    await expect(page.locator('.e2e-left > span')).toHaveText(/^\d+ of \d+ problems$/)
+    const prompt = await copied(page, menu, 'Copy problems for AI')
     expect(prompt).toMatch(/^# \d+ accessibility problems? to fix\n/)
     expect(prompt).toContain('- Success criteria: 2.5.3')
-    const csv = await saved(page, 'Save the problems of this run as CSV')
+    const csv = await saved(page, menu, 'Save the problems as CSV')
     expect(csv).toMatch(/^repo,run_id,run_attempt,rule,tool,title,severity,wcag,/)
   })
 
   test('list what a person has to judge apart from the problems', async ({ page }) => {
     await open(page, ACCESS)
-    await page.locator('#access-view .segmented-item', { hasText: 'To review' }).click()
-    await expect(page.getByRole('heading', { name: 'For a person to judge' })).toBeVisible()
-    await expect(page.locator('#access-view .ui-fold').first()).toBeVisible()
+    const rows = page.locator('#access-view a.row-link')
+    await expect(rows.first()).toBeVisible()
+    const problems = await rows.allTextContents()
+    await choose('Lists about accessibility', 'To review')(page)
+    const list = page.getByRole('region', { name: 'For a person to judge' })
+    await expect(list.locator('a.row-link').first()).toBeVisible()
+    expect(problems).not.toContain(await list.locator('a.row-link').first().textContent())
     expect((await queryOf(page))['list']).toBe('review')
   })
 })
@@ -303,30 +335,69 @@ test.describe('the interface over time', () => {
   test('draw the problems in the place of the share, and open nothing by itself', async ({ page }) => {
     await open(page, '/tests/interface')
     const trend = page.locator('#interface-trend')
-    await expect(trend.getByRole('heading', { name: 'Controls in use' })).toBeVisible()
+    await expect(trend.getByRole('group', { name: 'Controls in use by day' })).toBeVisible()
     const at = await trend.boundingBox()
     await trend.locator('.segmented-item', { hasText: 'Problems' }).click()
-    await expect(trend.getByRole('heading', { name: 'Accessibility problems' })).toBeVisible()
+    await expect(trend.getByRole('group', { name: 'Accessibility problems by day' })).toBeVisible()
+    await expect(trend.getByRole('group', { name: 'Controls in use by day' })).toHaveCount(0)
     expect(await trend.boundingBox()).toEqual(at)
-    expect(await placeOf(page)).toBe('/tests/interface')
+    await expect.poll(() => placeOf(page)).toBe('/tests/interface?chart=problems')
+    await expect(page.locator('.e2e-one-head')).toHaveCount(0)
   })
 
-  test('narrow to a repository and lead from a view to its map', async ({ page }) => {
+  test('narrow to a repository and open the map of a view beside the list of views', async ({ page }) => {
     await open(page, '/tests/interface')
     await page.getByRole('button', { name: /^Repository/ }).click()
-    await page.locator('[data-slot="popover-content"]').getByRole('option', { name: REPO }).click()
-    await expect.poll(() => placeOf(page)).toBe(`/tests/interface/${REPO}`)
-    const row = page.locator('#interface-views tbody a.row-link').first()
+    await page.getByRole('option', { name: 'vtc', exact: true }).click()
+    await expect.poll(() => new URL(page.url()).searchParams.getAll('var-repo')).toEqual([REPO])
+    await expect(page.locator('#interface-top thead')).not.toContainText('Repository')
+    const row = page.locator('#interface-top tbody a.row-link').first()
+    const name = (await row.locator('.e2e-name-own').textContent()) ?? ''
+    const opens = new URL((await row.getAttribute('href')) ?? '', 'http://demo').searchParams.get('open')
+    await row.click()
+    await expect(page.locator('.e2e-one-head').getByRole('heading', { name })).toBeVisible()
+    await expect(page.locator('#interface-map .ui-box').first()).toBeVisible()
+    expect((await queryOf(page))['open']).toBe(opens)
+    expect(new URL(page.url()).searchParams.getAll('var-repo')).toEqual([REPO])
+    await expect(page.locator('#interface-fleet tr.is-open .e2e-name-own')).toHaveText(name)
+    await page.locator('#interface-map .ui-box').first().click()
+    await expect(page.locator('.ui-fold.is-open')).toBeVisible()
+    expect((await queryOf(page))['open']).toBe(opens)
+    await page.locator('.e2e-one-head .e2e-past').getByRole('link').click()
+    await expect(page.locator('#interface-view tr.is-open .ln-name')).toHaveText(name)
+  })
+
+  test('open a rule beside its list, and an element of it where it stands', async ({ page }) => {
+    await open(page, '/tests/interface')
+    const row = page.locator('#interface-rules tbody a.row-link').first()
     const name = (await row.textContent()) ?? ''
     await row.click()
-    await expect(page.locator('#interface-map .ui-box').first()).toBeVisible()
-    expect((await queryOf(page))['page']).toBe(name.trim())
+    const head = page.locator('.e2e-one-head')
+    await expect(head.getByRole('heading', { name })).toBeVisible()
+    const list = page.locator('#interface-fleet tbody a.row-link')
+    await expect(list.first()).toBeVisible()
+    const found = await list.allTextContents()
+    const element = page.locator('#interface-rule-elements .ui-fold').first()
+    const top = (await element.boundingBox())?.y
+    await element.getByRole('button').first().click()
+    await expect(element.getByRole('heading', { name: /^On \d+ views?$/ })).toBeVisible()
+    expect((await element.boundingBox())?.y).toBe(top)
+    await list.nth(1).click()
+    await expect(head.getByRole('heading', { name: found[1] ?? '' })).toBeVisible()
+    await expect(list).toHaveText(found)
+    await page.goBack()
+    await expect(head.getByRole('heading', { name })).toBeVisible()
   })
 
   test('save its lists for a spreadsheet', async ({ page }) => {
-    await open(page, '/tests/interface')
-    expect(await saved(page, 'Save the views as CSV')).toMatch(/^repo,workflow,run_id,run_attempt,view,/)
-    expect(await saved(page, 'Save the rules as CSV')).toMatch(/^repo,workflow,rule,tool,title,severity,/)
+    await open(page, '/tests/interface?tab=views')
+    expect(await saved(page, 'More about this list', 'Save the views as CSV')).toMatch(
+      /^repo,workflow,run_id,run_attempt,view,/,
+    )
+    await page.getByRole('tab', { name: /^Accessibility/ }).click()
+    expect(await saved(page, 'More about this list', 'Save the rules as CSV')).toMatch(
+      /^repo,workflow,rule,tool,title,severity,/,
+    )
   })
 })
 

@@ -156,7 +156,7 @@ func (d *junitDecoder) element(t xml.StartElement) {
 }
 
 func (d *junitDecoder) testcase(t xml.StartElement) {
-	if d.unit == nil && d.out.full() {
+	if d.unit == nil && d.out.full(d.room) {
 		d.skip(t)
 		return
 	}

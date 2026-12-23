@@ -2,14 +2,16 @@ import { isAlike } from '../../lib/board'
 import { Button, Icon, Menu, MenuItem, Popover, Tooltip } from '../../ui'
 import type { PanelSpec } from '../overview/types'
 import { Gallery } from './Gallery'
-import { useHomeBoard } from './home'
-import { replaceDraft, showGallery, undoDraft, useDraft } from './session'
+import { useHomeBoards } from './home'
+import { isFigure } from './known'
+import { STANDARD } from './open'
+import { replaceDraft, showGallery, undoDraft } from './session'
 
-/** What changes a dashboard while it is edited: a gallery to add from, one step back, and a menu with the way back to the dashboard that everybody gets and with how to edit. */
+/** What changes a dashboard while it is edited: a gallery to add from, one step back, and a menu with the dashboard that everybody gets and with how to edit. */
 export const EditTools = ({ panels }: { panels: readonly PanelSpec[] }) => {
-  const { standard } = useHomeBoard(panels)
-  const draft = useDraft()
+  const { id, standard, draft } = useHomeBoards(panels)
   if (!draft) return null
+  const isStandard = id === STANDARD
   return (
     <div
       className="toolbar board-tools"
@@ -39,32 +41,32 @@ export const EditTools = ({ panels }: { panels: readonly PanelSpec[] }) => {
         caret={false}
       >
         {(close) => (
-          <div className="board-menu-list">
+          <>
             <Menu label="Change the whole dashboard">
               <MenuItem
                 icon="grid"
-                disabled={draft.root !== null && isAlike(draft.root, standard)}
+                disabled={draft.root !== null && isAlike(draft.root, standard, isFigure)}
                 onSelect={() => {
                   close()
                   replaceDraft(
                     () => standard,
-                    () => 'Back to the default dashboard',
+                    () => (isStandard ? 'Back to the default dashboard' : 'Filled with the default panels'),
                   )
                 }}
               >
-                Back to the default
+                {isStandard ? 'Back to the default' : 'Fill with the default panels'}
               </MenuItem>
             </Menu>
-            <div className="board-menu-note board-how">
-              <p>
+            <div className="board-form board-notes board-how">
+              <p className="board-form-note">
                 Drag a panel to the side of another one or to an edge, and a line to share the room of two.
               </p>
-              <p>
+              <p className="board-form-note">
                 With the keyboard, arrows move a panel, Shift and an arrow resize it, Delete removes it and
                 Ctrl Z undoes.
               </p>
             </div>
-          </div>
+          </>
         )}
       </Popover>
       <Gallery open={draft.isAdding} onClose={() => showGallery(false)} root={draft.root} said={draft.said} />

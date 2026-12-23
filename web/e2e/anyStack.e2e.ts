@@ -13,8 +13,19 @@ const open = async (page: Page, place: string) => {
 const SOURCE = 'Source of the tests'
 const VIEW = 'View of the tests'
 
-const chosen = (page: Page, label: string) =>
-  page.getByRole('radiogroup', { name: label }).getByRole('radio', { checked: true })
+/** What is chosen in a switch, which is one button with the choice on it where its bar has no room. */
+const chosen = async (page: Page, label: string) => {
+  const host = page.locator('.segmented-host').filter({ has: page.locator(`[aria-label="${label}"]`) })
+  await host.waitFor()
+  return host.evaluate((el) =>
+    (el.classList.contains('is-compact')
+      ? el.querySelector('button')
+      : el.querySelector('input:checked')?.closest('label')
+    )?.textContent?.trim(),
+  )
+}
+
+const rowOf = (page: Page, test: string) => page.locator('#e2e-view tbody tr', { hasText: test })
 
 const packages = 400
 const kept = 5000
@@ -69,22 +80,24 @@ test.describe('the tests of any stack', () => {
 
   test('open on every stack together, and one alone speaks its own words', async ({ page }) => {
     await open(page, TESTS)
-    await expect(chosen(page, SOURCE)).toHaveAccessibleName('All')
+    await expect.poll(() => chosen(page, SOURCE)).toBe('All')
     await expect(page.getByRole('radiogroup', { name: VIEW })).toContainText('Groups')
-    await expect(page.locator('#e2e-view thead')).toContainText('Stack')
-    await expect(page.locator('#e2e-flaky')).toContainText('not told by pytest and Vitest')
+    await expect(rowOf(page, 'TestRestoreAfterCrash')).toContainText('Go · cache')
+    await expect(rowOf(page, 'counts a retried test once')).toContainText('Vitest')
+    await expect(page.locator('#e2e-flaky')).toContainText('pytest and Vitest cannot tell')
 
     await choose(SOURCE, 'Go')(page)
     await choose(VIEW, 'Packages')(page)
     await expect(page.locator('#e2e-view thead')).toContainText('Package')
     await expect(page.locator('#e2e-view')).toContainText('internal/cache')
+    await expect(page.locator('#e2e-view')).not.toContainText('Go ·')
 
     await choose(SOURCE, 'pytest')(page)
     await expect(page.locator('#e2e-flaky')).toContainText('Not available')
     await expect(page.locator('#e2e-flaky')).not.toContainText(/\b0\b/)
   })
 
-  test('step through the failures of all of them, and go back to all', async ({ page }) => {
+  test('step through the failures of all of them, with the list of all beside them', async ({ page }) => {
     await open(page, TESTS)
     await page.getByRole('link', { name: 'TestRestoreAfterCrash' }).click()
     const group = page.getByRole('group', { name: 'Failures of this run' })
@@ -94,8 +107,9 @@ test.describe('the tests of any stack', () => {
     await page.keyboard.press('j')
     await expect(group).toContainText('Failure 3 of 7')
     await expect(page.getByRole('heading', { name: 'matches the reference image' })).toBeVisible()
-    await page.getByRole('link', { name: 'All tests' }).click()
-    await expect(chosen(page, SOURCE)).toHaveAccessibleName('All')
+    await expect(page.locator('#e2e-view .is-open')).toContainText('matches the reference image')
+    await expect(rowOf(page, 'TestRestoreAfterCrash')).toBeVisible()
+    expect(await chosen(page, SOURCE)).toBe('All')
   })
 
   test('mark a quarantined failure without its red', async ({ page }) => {
@@ -123,19 +137,19 @@ test.describe('the tests of any stack', () => {
     })
     await open(page, TESTS)
     await expect(page.locator('#e2e-failed')).toContainText('40')
-    await expect(page.locator('#e2e-passed')).toContainText('of 50000 tests')
+    await expect(page.locator('#e2e-passed')).toContainText('of 50,000 tests')
     expect(asked).toHaveLength(0)
     await choose(VIEW, 'Tests')(page)
-    await expect(page.locator('#e2e-view')).toContainText('50000 tests')
+    await expect(page.locator('#e2e-view')).toContainText('Show 100 more of 49,900')
     expect(asked).toHaveLength(1)
     const rows = page.locator('#e2e-view tbody tr')
     await expect(rows).toHaveCount(100)
     await page.getByRole('button', { name: /^Show 100 more/ }).click()
     await page.getByRole('button', { name: /^Show 100 more/ }).click()
-    await expect(page.locator('#e2e-view')).toContainText('The first 300 of 50000 rows are shown.')
+    await expect(page.locator('#e2e-view')).toContainText('The first 300 of 50,000 rows are shown.')
     expect(await page.evaluate(() => document.querySelectorAll('*').length)).toBeLessThan(20_000)
     await choose(VIEW, 'Packages')(page)
-    await expect(page.locator('#e2e-view')).toContainText('400 packages')
+    await expect(page.locator('#e2e-view')).toContainText('Show 100 more of 300')
     expect(await page.evaluate(() => document.querySelectorAll('*').length)).toBeLessThan(20_000)
   })
 })

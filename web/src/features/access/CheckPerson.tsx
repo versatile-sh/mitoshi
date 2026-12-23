@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { toProblem } from '../../lib/problem'
+import { toProblem, wordsOf } from '../../lib/problem'
 import { Badge, Input } from '../../ui'
 import { Choice } from '../settings/Choice'
 import { InlineForm } from '../settings/InlineForm'
@@ -92,7 +92,7 @@ export const CheckPerson = ({ providers }: { providers: ProviderRow[] }) => {
         busyLabel="Checking"
         busy={waiting}
         missing={locked || (saysWho(form) ? '' : 'Fill in at least one of them.')}
-        problem={error ? toProblem(error).detail || toProblem(error).title : ''}
+        problem={error ? wordsOf(toProblem(error)) : ''}
         onSubmit={() => setAsked({ ...form })}
         onCancel={() => setOpen(false)}
       >

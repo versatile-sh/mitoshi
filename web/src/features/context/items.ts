@@ -1,10 +1,10 @@
-import { href } from '../../app/route'
+import { href, parseRoute } from '../../app/route'
 import { isFailedItem } from '../../model/conclusion'
 import type { IconName } from '../../ui'
 import type { Gate } from '../actions/derive'
 import type { RunAsk } from '../actions/runQuestion'
 import { isSilentJob, isSilentStep } from '../joblog/api'
-import { isPipelineView, paneOf, resolveTab, type RunRoute } from '../run/tabs'
+import { isPipelineView, paneOf, resolveTab, runTabLabel, type RunRoute } from '../run/tabs'
 import { githubOf, jobHref, logHref } from './addresses'
 import type { Held } from './held'
 import { mayHaveScript } from './stepCommand'
@@ -134,13 +134,25 @@ const runChanges = (thing: Of<'run'>, { run, origin, gate }: Facts): Group => {
   return { entries, note: gate?.mode === 'locked' ? gate.reason : null }
 }
 
+/** A link to a part of a run says which part it opens. */
+const runPart = (to: string): string => {
+  const at = parseRoute(to)
+  const tab = (at.name === 'run' && at.tab) || 'summary'
+  if (tab === 'summary') return 'Open run'
+  return tab === 'compare' ? 'Open comparison' : `Open ${runTabLabel[tab].toLowerCase()}`
+}
+
 const runMenu = (thing: Of<'run'>, facts: Facts): Group[] => [
-  group(opens('Open run', thing.href), newTab(thing.href), ...onGithub(thing, facts)),
+  group(opens(runPart(thing.href), thing.href), newTab(thing.href), ...onGithub(thing, facts)),
   following(facts),
   group(link, copies('results', 'Copy for AI', 'spark')),
   relatedRuns(thing, facts),
   runChanges(thing, facts),
 ]
+
+/** A job that nobody has read may have failed, unless its whole run passed. */
+const mayHaveFailed = ({ job, run }: Facts): boolean =>
+  job ? isFailedItem(job) : run?.conclusion !== 'success'
 
 const jobMenu = (thing: Of<'job'>, facts: Facts): Group[] => [
   group(
@@ -151,7 +163,7 @@ const jobMenu = (thing: Of<'job'>, facts: Facts): Group[] => [
     newTab(thing.href),
     ...onGithub(thing, facts),
   ),
-  group(link, ...(facts.job && !isFailedItem(facts.job) ? [] : [copies('failing', 'Copy failing lines')])),
+  group(link, ...(mayHaveFailed(facts) ? [copies('failing', 'Copy failing lines')] : [])),
 ]
 
 const silentStepMenu = (thing: Of<'step'>, facts: Facts, skipped: boolean): Group[] => {
@@ -272,6 +284,11 @@ const groupsOf = (thing: Thing, facts: Facts): Group[] => {
       return [
         group(opens('Open pull request', thing.href), newTab(thing.href), ...onGithub(thing, facts)),
         group(link, ...(facts.pr?.branch ? [copies('branch', 'Copy branch name', 'branch')] : [])),
+      ]
+    case 'file':
+      return [
+        group(opens('Open changes', thing.href), newTab(thing.href), ...onGithub(thing, facts)),
+        group(link, copies('name', 'Copy path')),
       ]
     case 'workflow':
       return [

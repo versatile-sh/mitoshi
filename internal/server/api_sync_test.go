@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
 )
 
 type syncHub struct {
@@ -37,6 +38,36 @@ func TestSyncEndpointReportsFreshnessPerRepositoryWithoutCallingASource(t *testi
 	}
 	if len(got) != 2 || got[0].Repo != "o/a" || got[0].Syncing || got[0].Stored != 30 || got[0].SyncedAt == nil || !got[1].Syncing || got[1].SyncedAt != nil {
 		t.Fatalf("sync = %+v", got)
+	}
+}
+
+func TestOnlyALocalServerSaysHowToLetItsTokenIn(t *testing.T) {
+	t.Parallel()
+	const page = "https://github.com/orgs/o/sso?authorization_request=once"
+	state := map[string]model.RepoSync{
+		"o/a": {Repo: "o/a", Problem: "sso_required", AllowURL: page},
+		"o/b": {Repo: "o/b", Problem: "http_403", Words: "not from here"},
+	}
+	for mode, want := range map[string]map[string]model.RepoSync{
+		core.ModeLocal: state,
+		core.ModeServer: {
+			"o/a": {Repo: "o/a", Problem: "sso_required"},
+			"o/b": {Repo: "o/b", Problem: "http_403"},
+		},
+	} {
+		s := New(Deps{Hub: syncHub{fakeHub: newFakeHub(), state: state}, UI: testUI}, Options{Mode: mode, Repos: []string{"o/a", "o/b"}})
+		var got []model.RepoSync
+		if err := json.Unmarshal(do(s.Handler(), http.MethodGet, "/api/sync", nil).Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != len(want) {
+			t.Fatalf("%s: %+v", mode, got)
+		}
+		for _, row := range got {
+			if row != want[row.Repo] {
+				t.Errorf("%s: %+v, want %+v", mode, row, want[row.Repo])
+			}
+		}
 	}
 }
 

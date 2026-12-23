@@ -31,7 +31,7 @@
   {"at":"2026-12-10T18:00:00Z","runs":0,"success":0,"failure":0,"cancelled":0,"other":0,"p50_s":null,"p95_s":null,"success_pct":null},
   {"at":"2026-12-11T00:00:00Z","runs":0,"success":0,"failure":0,"cancelled":0,"other":0,"p50_s":null,"p95_s":null,"success_pct":null},
   {"at":"2026-12-11T06:00:00Z","runs":0,"success":0,"failure":0,"cancelled":0,"other":0,"p50_s":null,"p95_s":null,"success_pct":null},
-  {"at":"2026-12-11T12:00:00Z","runs":1,"success":1,"failure":0,"cancelled":0,"other":0,"p50_s":202.9,"p95_s":202.9,"success_pct":100},
+  {"at":"2026-12-11T12:00:00Z","runs":1,"success":1,"failure":0,"cancelled":0,"other":0,"p50_s":202,"p95_s":202,"success_pct":100},
   {"at":"2026-12-11T18:00:00Z","runs":0,"success":0,"failure":0,"cancelled":0,"other":0,"p50_s":null,"p95_s":null,"success_pct":null},
   {"at":"2026-12-12T00:00:00Z","runs":0,"success":0,"failure":0,"cancelled":0,"other":0,"p50_s":null,"p95_s":null,"success_pct":null},
   {"at":"2026-12-12T06:00:00Z","runs":0,"success":0,"failure":0,"cancelled":0,"other":0,"p50_s":null,"p95_s":null,"success_pct":null},
@@ -55,18 +55,18 @@
   {"at":"2026-12-16T18:00:00Z","runs":0,"success":0,"failure":0,"cancelled":0,"other":0,"p50_s":null,"p95_s":null,"success_pct":null},
   {"at":"2026-12-17T00:00:00Z","runs":0,"success":0,"failure":0,"cancelled":0,"other":0,"p50_s":null,"p95_s":null,"success_pct":null},
   {"at":"2026-12-17T06:00:00Z","runs":0,"success":0,"failure":0,"cancelled":0,"other":0,"p50_s":null,"p95_s":null,"success_pct":null},
-  {"at":"2026-12-17T12:00:00Z","runs":1,"success":1,"failure":0,"cancelled":0,"other":0,"p50_s":206.8,"p95_s":206.8,"success_pct":100},
+  {"at":"2026-12-17T12:00:00Z","runs":1,"success":1,"failure":0,"cancelled":0,"other":0,"p50_s":207,"p95_s":207,"success_pct":100},
   {"at":"2026-12-17T18:00:00Z","runs":0,"success":0,"failure":0,"cancelled":0,"other":0,"p50_s":null,"p95_s":null,"success_pct":null},
   {"at":"2026-12-18T00:00:00Z","runs":0,"success":0,"failure":0,"cancelled":0,"other":0,"p50_s":null,"p95_s":null,"success_pct":null},
   {"at":"2026-12-18T06:00:00Z","runs":0,"success":0,"failure":0,"cancelled":0,"other":0,"p50_s":null,"p95_s":null,"success_pct":null},
   {"at":"2026-12-18T12:00:00Z","runs":0,"success":0,"failure":0,"cancelled":0,"other":0,"p50_s":null,"p95_s":null,"success_pct":null}
  ],
- "totals": {"repo":"","now":{"runs":3,"success":2,"failure":1,"cancelled":0,"other":0,"p50_s":204.8,"p95_s":206.8,"success_pct":66.7},"before":{"runs":3,"success":2,"failure":1,"cancelled":0,"other":0,"p50_s":209.5,"p95_s":216.3,"success_pct":66.7},"delta_s":null,"delta_pct":null,"success_delta_pt":null},
+ "totals": {"repo":"","now":{"runs":3,"success":2,"failure":1,"cancelled":0,"other":0,"p50_s":204.5,"p95_s":207,"success_pct":66.7},"before":{"runs":3,"success":2,"failure":1,"cancelled":0,"other":0,"p50_s":186.5,"p95_s":195,"success_pct":66.7},"delta_s":null,"delta_pct":null,"success_delta_pt":null},
  "repositories": [
-  {"repo":"versatile-sh/orders-api","now":{"runs":3,"success":2,"failure":1,"cancelled":0,"other":0,"p50_s":204.8,"p95_s":206.8,"success_pct":66.7},"before":{"runs":3,"success":2,"failure":1,"cancelled":0,"other":0,"p50_s":209.5,"p95_s":216.3,"success_pct":66.7},"delta_s":null,"delta_pct":null,"success_delta_pt":null}
+  {"repo":"versatile-sh/orders-api","now":{"runs":3,"success":2,"failure":1,"cancelled":0,"other":0,"p50_s":204.5,"p95_s":207,"success_pct":66.7},"before":{"runs":3,"success":2,"failure":1,"cancelled":0,"other":0,"p50_s":186.5,"p95_s":195,"success_pct":66.7},"delta_s":null,"delta_pct":null,"success_delta_pt":null}
  ],
  "workflows": [
-  {"repo":"versatile-sh/orders-api","workflow":"release","now":{"runs":3,"success":2,"failure":1,"cancelled":0,"other":0,"p50_s":204.8,"p95_s":206.8,"success_pct":66.7},"before":{"runs":3,"success":2,"failure":1,"cancelled":0,"other":0,"p50_s":209.5,"p95_s":216.3,"success_pct":66.7},"delta_s":null,"delta_pct":null,"success_delta_pt":null}
+  {"repo":"versatile-sh/orders-api","workflow":"release","now":{"runs":3,"success":2,"failure":1,"cancelled":0,"other":0,"p50_s":204.5,"p95_s":207,"success_pct":66.7},"before":{"runs":3,"success":2,"failure":1,"cancelled":0,"other":0,"p50_s":186.5,"p95_s":195,"success_pct":66.7},"delta_s":null,"delta_pct":null,"success_delta_pt":null}
  ],
  "changes": [],
  "partial_before": null,

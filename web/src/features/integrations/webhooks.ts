@@ -12,6 +12,8 @@ export type RepoHook = {
   mismatches: number
   lastMismatchAt: string | null
   pollIntervalS: number | null
+  /** What its webhook does not send; empty while nobody knows. */
+  missingEvents: string[]
 }
 
 export type WebhooksDoc = {
@@ -60,6 +62,7 @@ export const readWebhooks = (raw: unknown): WebhooksDoc | null => {
       mismatches: num(r['signature_mismatches']),
       lastMismatchAt: str(r['last_mismatch_at']) || null,
       pollIntervalS: numOrNull(r['poll_interval_s']),
+      missingEvents: texts(r['missing_events']),
     })),
   }
 }

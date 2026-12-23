@@ -1,9 +1,10 @@
 import { createContext, useContext } from 'react'
-import { plural } from '../../lib/format'
+import { count, plural } from '../../lib/format'
+import { ownerOf } from '../../lib/repo'
 import type { RepoSync } from '../../model/types'
 
-/** A repository GitHub did not let Mitoshi read, and the name the server gives the reason. */
-export type Refusal = { repo: string; problem: string }
+/** A repository GitHub did not let Mitoshi read, and the name the server gives the reason. `allow` is the page of GitHub on which a person lets the token in, `words` what GitHub itself said to a refusal without a name of its own. */
+export type Refusal = { repo: string; problem: string; allow?: string; words?: string }
 
 /** Where the first reading of the followed repositories is: asking GitHub which ones there are, reading them, or refused for every one. `done` of `total` have answered; `blank` says that nothing can be shown yet. */
 export type FirstRead = {
@@ -25,9 +26,26 @@ const neverRead = (s: RepoSync): boolean => s.stored === 0 && s.synced_at === nu
 
 const waits = (s: RepoSync): boolean => s.syncing && neverRead(s)
 
+/** The repositories when GitHub has no run of any of them; null as long as one has a run, is still being read or could not be read. */
+export const neverRan = (syncs: readonly RepoSync[] | undefined): string[] | null =>
+  syncs?.length && syncs.every((s) => s.stored === 0 && !s.syncing && !s.problem && !s.stale)
+    ? syncs.map((s) => s.repo)
+    : null
+
 /** The repositories whose last reading GitHub refused. */
 export const refusalsOf = (syncs: readonly RepoSync[] | undefined): Refusal[] =>
-  (syncs ?? []).flatMap((s) => (s.problem ? [{ repo: s.repo, problem: s.problem }] : []))
+  (syncs ?? []).flatMap((s) =>
+    s.problem
+      ? [
+          {
+            repo: s.repo,
+            problem: s.problem,
+            ...(s.allow_url ? { allow: s.allow_url } : {}),
+            ...(s.words ? { words: s.words } : {}),
+          },
+        ]
+      : [],
+  )
 
 /** How many repositories need no first reading any more, whatever its outcome. */
 export const answeredOf = (syncs: readonly RepoSync[]): number => syncs.filter((s) => !waits(s)).length
@@ -40,11 +58,14 @@ export const stepsOf = (syncs: readonly RepoSync[]): number =>
 const lostOf = (syncs: readonly RepoSync[]): number =>
   syncs.filter((s) => s.problem !== undefined && neverRead(s)).length
 
-/** When an answer on screen was asked for, and whether a newer one is on its way. */
-export type Answer = { started: number; fetching: boolean }
+/** When an answer on screen was asked for, whether a newer one is on its way, and whether it has something of a repository to show. */
+export type Answer = { started: number; fetching: boolean; holds: boolean }
 
-/** All the answers a page shows: when the oldest and the newest of them were asked for, and whether a newer one is on its way. */
-export type Answers = { oldest: number; newest: number; fetching: boolean }
+/** An answer that a page needs and nobody has asked for yet. */
+export const NOT_ASKED: Answer = { started: 0, fetching: false, holds: false }
+
+/** All the answers a page shows: when the oldest and the newest of them were asked for, whether a newer one is on its way, and whether each has something to show. */
+export type Answers = { oldest: number; newest: number; fetching: boolean; hold: boolean }
 
 export const answersOf = (answers: readonly Answer[]): Answers => {
   const starts = answers.map((a) => a.started)
@@ -52,6 +73,7 @@ export const answersOf = (answers: readonly Answer[]): Answers => {
     oldest: Math.min(...starts),
     newest: Math.max(...starts),
     fetching: answers.some((a) => a.fetching),
+    hold: answers.every((a) => a.holds),
   }
 }
 
@@ -81,15 +103,18 @@ export const toldNothing = (org: string): Told => ({
 const isBehind = (told: Told, page: Answers): boolean =>
   told.after !== null && (page.oldest <= told.after || page.fetching)
 
-/** What to tell the pages after the server's newest answer: the same object while neither it nor the answers on screen moved on, and nothing to ask again on the first answer for an organization. */
-export const toldNext = (told: Told | null, org: string, syncs: readonly RepoSync[], page: Answers): Told => {
+/** What to tell the pages after the server's newest answer: the same object while neither it nor the answers on screen moved on, and nothing to ask again on the first answer for an organization, unless the list of repositories has only just named it. */
+export const toldNext = (last: Told | null, org: string, syncs: readonly RepoSync[], page: Answers): Told => {
+  const told = last?.org === '' && org !== '' ? toldNothing(org) : last
   const answered = answeredOf(syncs)
   const shown = answered - lostOf(syncs)
   const steps = stepsOf(syncs)
   if (told === null || told.org !== org) return { ...toldNothing(org), answered, shown, steps }
   const behind = isBehind(told, page)
-  if (told.steps === steps)
-    return behind || told.after === null ? told : { ...told, again: false, after: null, blank: false }
+  if (told.steps === steps) {
+    if (behind) return told.blank && page.hold ? { ...told, again: false, blank: false } : told
+    return told.after === null ? told : { ...told, again: false, after: null, blank: false }
+  }
   return {
     org,
     answered,
@@ -97,7 +122,7 @@ export const toldNext = (told: Told | null, org: string, syncs: readonly RepoSyn
     steps,
     again: true,
     after: told.answered !== answered ? page.newest : behind ? told.after : null,
-    blank: behind ? told.blank : told.shown === 0 && shown > 0,
+    blank: !page.hold && (behind ? told.blank : told.shown === 0 && shown > 0),
   }
 }
 
@@ -143,17 +168,23 @@ const namesOf = (repos: readonly string[]): string => {
   return more > 0 ? `${shown.join(', ')} and ${more} more` : shown.join(' and ')
 }
 
-const reasonOf = (problem: string, repos: readonly string[]): string => {
+const ownersOf = (repos: readonly string[]): string => namesOf([...new Set(repos.map(ownerOf))])
+
+const reasonOf = (problem: string, repos: readonly string[], words: string): string => {
   const names = namesOf(repos)
   switch (problem) {
     case 'http_404':
       return `GitHub did not find ${names}, or your token cannot read ${repos.length === 1 ? 'it' : 'them'}.`
+    case 'no_permission':
+      return `The token is not allowed to read the Actions runs of ${names}. Give it the right to read Actions, then try again.`
+    case 'sso_required':
+      return `The single sign-on (SSO) of ${ownersOf(repos)} has not let the token in yet. Allow it on GitHub, then try again.`
     case 'http_403':
-      return `Your token is not allowed to read the Actions runs of ${names}.`
+      return `GitHub does not let the token read the Actions runs of ${names}.${words ? ` It says: ${words}` : ''}`
     case 'bad_credentials':
       return 'GitHub refused the token. It may have expired or been revoked.'
     case 'unreachable':
-      return 'GitHub could not be reached from this machine.'
+      return 'GitHub did not answer in time, or could not be reached from this server. Mitoshi keeps trying.'
     default:
       return `GitHub answered ${problem.replace(/^http_/, 'with error ')} for ${names}.`
   }
@@ -161,14 +192,54 @@ const reasonOf = (problem: string, repos: readonly string[]): string => {
 
 /** One sentence per reason GitHub gave, naming the repositories it is about. */
 export const refusalLines = (refusals: readonly Refusal[]): string[] => {
-  const by = new Map<string, string[]>()
-  for (const r of refusals) by.set(r.problem, [...(by.get(r.problem) ?? []), r.repo])
-  return [...by].map(([problem, repos]) => reasonOf(problem, repos))
+  const by = new Map<string, Refusal[]>()
+  for (const r of refusals) {
+    const key = `${r.problem} ${r.words ?? ''}`
+    by.set(key, [...(by.get(key) ?? []), r])
+  }
+  return [...by.values()].map((same) =>
+    reasonOf(
+      same[0]?.problem ?? '',
+      same.map((r) => r.repo),
+      same[0]?.words ?? '',
+    ),
+  )
 }
 
 /** Whether a refusal is about the token or the network, and not about one repository. */
 export const isConnectionProblem = (refusals: readonly Refusal[]): boolean =>
   refusals.some((r) => r.problem === 'bad_credentials' || r.problem === 'unreachable')
+
+/** The chapter of the guides about an organization whose single sign-on has to let the token in. */
+export const SIGN_ON_GUIDE = {
+  guide: '13-troubleshooting',
+  anchor: 'the-single-sign-on-of-an-organization',
+} as const
+
+/** Where the way out of a refusal leads: to a page of GitHub, to a chapter of the guides, or to a page of the settings. */
+export type WayOut =
+  | { kind: 'github'; to: string; label: string }
+  | { kind: 'guide'; guide: string; anchor: string; label: string }
+  | { kind: 'settings'; tab: 'tokens' | 'general'; label: string }
+
+/** The one thing to do about what GitHub refused. `tokens` is the page of GitHub that lists the tokens of a person, empty when it is not theirs to change. */
+export const wayOut = (refusals: readonly Refusal[], tokens: string): WayOut => {
+  if (isConnectionProblem(refusals))
+    return { kind: 'settings', tab: 'tokens', label: 'Check the GitHub connection' }
+  const signOn = refusals.filter((r) => r.problem === 'sso_required')
+  const allow = signOn.find((r) => r.allow)?.allow
+  if (allow) return { kind: 'github', to: allow, label: 'Allow the token on GitHub' }
+  if (signOn.length > 0) return { kind: 'guide', ...SIGN_ON_GUIDE, label: 'How to allow the token' }
+  if (tokens && refusals.some((r) => r.problem === 'no_permission'))
+    return { kind: 'github', to: tokens, label: 'Change the token on GitHub' }
+  return { kind: 'settings', tab: 'general', label: 'Change the followed repositories' }
+}
+
+/** The title of the panel in place of a page: a GitHub that gave no answer refused nothing. */
+export const firstReadPanel = ({ state, refusals }: FirstRead): string => {
+  if (state !== 'refused') return 'First reading'
+  return refusals.every((r) => r.problem === 'unreachable') ? 'No answer from GitHub' : 'GitHub refused'
+}
 
 /** The short line of the top bar. */
 export const firstReadShort = (read: FirstRead): string => {
@@ -176,7 +247,7 @@ export const firstReadShort = (read: FirstRead): string => {
     case 'listing':
       return 'Finding repos'
     case 'reading':
-      return `Reading ${read.done} of ${read.total}`
+      return `Reading ${count(read.done)} of ${count(read.total)}`
     default:
       return 'Not read yet'
   }
@@ -196,7 +267,7 @@ export const firstReadText = (read: FirstRead): { title: string; why: string } =
         why:
           read.total === 1
             ? 'Mitoshi is reading its runs from GitHub. This page fills in by itself.'
-            : `${read.done} of ${plural(read.total, 'repository', 'repositories')} read from GitHub so far. This page fills in by itself.`,
+            : `${count(read.done)} of ${plural(read.total, 'repository', 'repositories')} read from GitHub so far. This page fills in by itself.`,
       }
     default:
       return {
@@ -213,3 +284,11 @@ export const FirstReadScope = Scope.Provider
 
 /** The first reading, or null on a page that does not depend on it and once it is over. */
 export const useFirstReadScope = (): FirstRead | null => useContext(Scope)
+
+const Idle = createContext<readonly string[] | null>(null)
+
+/** Hands the repositories on the page to its panels when GitHub has no run of any of them. */
+export const IdleScope = Idle.Provider
+
+/** The repositories on the page when GitHub has no run of any of them, which no time range changes; null otherwise. */
+export const useIdleRepos = (): readonly string[] | null => useContext(Idle)

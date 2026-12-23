@@ -2,8 +2,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { setTransport } from '../../api/api'
 import { createTransport } from '../../api/transport'
-import { BadgeAction, BadgeClosed, BadgeSnippet } from './BadgeDialog'
+import { BadgeClosed, BadgeSnippet } from './BadgeDialog'
 import type { OpenBadge } from './badgeText'
+import { ResultsMenu } from './StatList'
 
 const stay = (address: string): void => {
   const u = new URL(address)
@@ -62,9 +63,18 @@ describe('a badge that is not open', () => {
   })
 })
 
-describe('the action on the page', () => {
-  it('is there for a repository of GitHub and not for one of this machine', () => {
-    expect(renderToStaticMarkup(<BadgeAction repo="acme/shop" />)).toContain('Badge')
-    expect(renderToStaticMarkup(<BadgeAction repo="local/app" />)).toBe('')
+describe('the menu of the results', () => {
+  const csv = { path: 'e2e', params: {}, name: 'the runs' }
+
+  it('is there for the badge of a repository of GitHub and not for one of this machine', () => {
+    expect(renderToStaticMarkup(<ResultsMenu repo="acme/shop" />)).toContain('More about these results')
+    expect(renderToStaticMarkup(<ResultsMenu repo="local/app" />)).toBe('')
+    expect(renderToStaticMarkup(<ResultsMenu repo="" />)).toBe('')
+  })
+
+  it('is there for the file of a list, and says when its rows are from an earlier answer', () => {
+    expect(renderToStaticMarkup(<ResultsMenu repo="" csv={csv} />)).toContain('More about these results')
+    expect(renderToStaticMarkup(<ResultsMenu repo="" csv={csv} />)).not.toContain('stale')
+    expect(renderToStaticMarkup(<ResultsMenu repo="" csv={csv} stale />)).toContain('stale')
   })
 })

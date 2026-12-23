@@ -71,6 +71,10 @@ func rowOf(ref model.RunRef, job int64, r model.TestResult) model.TestHistoryRow
 	return model.TestHistoryRow{RunID: ref.ID, Attempt: ref.Attempt, JobID: job, Pkg: r.Pkg, Name: r.Name, Outcome: r.Outcome, DurationS: r.DurationS, At: r.At}
 }
 
+func nameOf(r model.Run) model.RunName {
+	return model.RunName{RunNumber: r.Number, Workflow: r.Workflow, Branch: r.Branch, SHA: r.SHA}
+}
+
 type runIdent struct {
 	id      int64
 	attempt int
@@ -162,6 +166,27 @@ func (m *memory) TestHistory(ctx context.Context, repo string, runs int) ([]mode
 	}
 	m.mu.RUnlock()
 	return latestRuns(rows, runs), nil
+}
+
+func (m *memory) RunNames(ctx context.Context, repo string, refs []model.RunRef) (map[model.RunRef]model.RunName, error) {
+	if _, err := tenantForRepo(ctx, repo); err != nil {
+		return nil, err
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	out := map[model.RunRef]model.RunName{}
+	for _, ref := range refs {
+		held, ok := m.runs[ref]
+		if !ok || ref.Repo != repo {
+			continue
+		}
+		var r model.Run
+		if err := json.Unmarshal(held.raw, &r); err != nil {
+			return nil, err
+		}
+		out[ref] = nameOf(r)
+	}
+	return out, nil
 }
 
 func (m *memory) pruneTestResults(before time.Time) int {
@@ -262,6 +287,25 @@ func (f *fileStore) TestHistory(ctx context.Context, repo string, runs int) ([]m
 	return latestRuns(rows, runs), err
 }
 
+func (f *fileStore) RunNames(ctx context.Context, repo string, refs []model.RunRef) (map[model.RunRef]model.RunName, error) {
+	if _, err := tenantForRepo(ctx, repo); err != nil {
+		return nil, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	idx, err := f.index(repo)
+	if err != nil {
+		return nil, err
+	}
+	out := map[model.RunRef]model.RunName{}
+	for _, ref := range refs {
+		if r, ok := idx.runs[ref]; ok && ref.Repo == repo {
+			out[ref] = nameOf(r)
+		}
+	}
+	return out, nil
+}
+
 func (f *fileStore) pruneTestResults(dir string, before time.Time) (int, error) {
 	return filterLines(filepath.Join(dir, testResultsFile), func(line []byte) bool {
 		var s storedResult
@@ -360,6 +404,38 @@ func (p *postgres) TestHistory(ctx context.Context, repo string, runs int) ([]mo
 			}
 			r.DurationS = float64(ms) / 1000
 			out = append(out, r)
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
+func (p *postgres) RunNames(ctx context.Context, repo string, refs []model.RunRef) (map[model.RunRef]model.RunName, error) {
+	tenant, err := tenantForRepo(ctx, repo)
+	if err != nil {
+		return nil, err
+	}
+	providers, ids, attempts := make([]string, len(refs)), make([]int64, len(refs)), make([]int32, len(refs))
+	for i, ref := range refs {
+		providers[i], ids[i], attempts[i] = ref.Provider, ref.ID, int32(ref.Attempt)
+	}
+	out := map[model.RunRef]model.RunName{}
+	err = p.withTenant(ctx, tenant, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT r.provider, r.run_id, r.attempt, COALESCE((r.data->>'number')::integer, 0), r.workflow, r.branch, COALESCE(r.data->>'sha', '')
+			FROM unnest($2::text[], $3::bigint[], $4::integer[]) AS wanted(provider, run_id, attempt)
+			JOIN runs r ON r.provider = wanted.provider AND r.repo = $1 AND r.run_id = wanted.run_id AND r.attempt = wanted.attempt`,
+			repo, providers, ids, attempts)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			ref := model.RunRef{Repo: repo}
+			var name model.RunName
+			if err := rows.Scan(&ref.Provider, &ref.ID, &ref.Attempt, &name.RunNumber, &name.Workflow, &name.Branch, &name.SHA); err != nil {
+				return err
+			}
+			out[ref] = name
 		}
 		return rows.Err()
 	})

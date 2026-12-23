@@ -36,13 +36,21 @@ describe('what the app has read', () => {
         ['fleet', { runs: [listed({ id: 1, attempt: 2, status: 'in_progress' })], unreachable: [] }],
         ['overview', { repos: [{ repo: 'acme/web', health: 'ok', last_run: listed({ id: 3 }) }] }],
         ['prRuns', { commits: [{ runs: [listed({ id: 1, attempt: 2 })] }] }],
+        ['runsPage', { runs: [listed({ id: 4, created_at: '2026-12-20T00:00:00Z' })], total: 1 }],
       ),
     )
     expect(runs.map((r) => [r.id, r.attempt, r.status])).toEqual([
+      [4, 1, 'completed'],
       [2, 1, 'completed'],
       [1, 2, 'completed'],
       [3, 1, 'completed'],
     ])
+  })
+
+  it('has the paths that a pull request changes under its number', () => {
+    const data = { head_sha: 'a', files: [{ filename: 'go.mod' }, { filename: 7 }], truncated: false }
+    const { files } = knownIn(answers(['prFiles', data, { repo: 'acme/web', number: 4, head: 'a' }]))
+    expect([...files]).toEqual([['acme/web#4', ['go.mod']]])
   })
 
   it('has the pages of runs, the pull requests and the health of the repositories', () => {

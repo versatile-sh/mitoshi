@@ -1,0 +1,25 @@
+.rl-bars {
+  display: block;
+  block-size: 1.5rem;
+}
+.rl-bars > svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+.rl-passed {
+  fill: var(--chart-passed);
+}
+.rl-failed {
+  fill: var(--failure);
+}
+.rl-none {
+  fill: var(--line);
+}
+.rl-at {
+  fill: var(--sunken);
+  opacity: 0;
+}
+.rl-bars:hover .rl-at {
+  opacity: 1;
+}

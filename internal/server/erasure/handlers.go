@@ -19,10 +19,10 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
-const (
-	maxBody    = 1 << 12
-	runTimeout = 15 * time.Minute
-)
+// RunTimeout is how long one erasure may take.
+const RunTimeout = 15 * time.Minute
+
+const maxBody = 1 << 12
 
 // Config carries what the erasure handlers read from the composition root.
 type Config struct {
@@ -175,7 +175,7 @@ func (h *Handlers) execute(w http.ResponseWriter, r *http.Request, actor string,
 		return
 	}
 	defer h.running.Unlock()
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), runTimeout)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), RunTimeout)
 	defer cancel()
 	action, target := "erasure."+string(t.Scope), auditTarget(t)
 	if !h.g.Required(w, r, ctx, actor, action+".start", target, "") {

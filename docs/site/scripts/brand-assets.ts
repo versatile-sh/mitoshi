@@ -1,21 +1,12 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { meta, siteUrl } from '../src/site';
+import { messages } from '../app/messages';
+import { languages, suffixOf } from '../src/languages';
+import { siteUrl } from '../src/site';
+import { socialCard, type CardText } from './social-card';
 
-const paper = '#f5f5f2';
 const ink = '#0e1116';
-const violet = '#6234ce';
-const mist = '#e9e4fe';
 const iconViolet = '#8b5cf6';
-
-function wrap(text: string, limit: number): string[] {
-  return text.split(' ').reduce<string[]>((lines, word) => {
-    const last = lines.at(-1);
-    if (last && last.length + word.length + 1 <= limit) lines[lines.length - 1] = `${last} ${word}`;
-    else lines.push(word);
-    return lines;
-  }, []);
-}
 
 /** Generates the favicon family and section social cards with the site's bundled fonts. */
 export function generateBrandAssets(site: string) {
@@ -38,6 +29,7 @@ export function generateBrandAssets(site: string) {
     const input = png ? args.map((arg) => (arg === 'svg:-' ? 'png:-' : arg)) : args;
     const result = Bun.spawnSync([command, ...input], { stdin: png ?? (svg ? Buffer.from(svg) : undefined), stdout: 'pipe', stderr: 'pipe' });
     if (result.exitCode !== 0) throw new Error(`Brand asset generation failed: ${result.stderr.toString()}`);
+    return result.stdout.toString();
   };
   const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="512" height="512"><rect width="16" height="16" rx="3" fill="${ink}"/><g transform="translate(2.5 2.5) scale(.6875)"><path fill="${iconViolet}" d="${bars}"/></g></svg>`;
   writeFileSync(join(out, 'favicon.svg'), icon);
@@ -47,22 +39,31 @@ export function generateBrandAssets(site: string) {
   run(['-background', ink, 'svg:-', '-resize', '180x180', '-alpha', 'remove', '-depth', '8', '-strip', join(out, 'apple-touch-icon.png')], icon);
   run([join(out, 'favicon-16.png'), join(out, 'favicon-32.png'), join(out, 'favicon-48.png'), '-strip', join(out, 'favicon.ico')]);
 
-  const displayFont = join(site, 'node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-700-normal.woff');
-  const bodyFont = join(site, 'node_modules/@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff');
-  const cards = [
-    { name: 'home', label: 'GitHub Actions observability', title: meta.ogTitle, description: meta.ogDescription },
-    { name: 'docs', label: 'Documentation', title: 'What do you want to see first?', description: 'Pick a starting point and follow it to a result you can check on your own runs.' },
-    { name: 'blog', label: 'Blog', title: 'Notes from the Mitoshi team', description: 'CI observability, governance and audit, and using Mitoshi from a coding agent.' },
-  ];
-  const background = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="${paper}"/><path d="M910 0H1200V630H1110Z" fill="${mist}"/><path d="M1090 0H1200V630H1170Z" fill="#baa1ff"/><rect x="72" y="558" width="1056" height="2" fill="${mist}"/><g transform="translate(74 67) scale(3.5)"><path fill="${violet}" d="${bars}"/></g></svg>`;
-  for (const card of cards) {
-    const args = ['svg:-', '-font', displayFont, '-fill', ink, '-pointsize', '64', '-annotate', '+153+120', 'mitoshi', '-font', bodyFont, '-fill', violet, '-pointsize', '21', '-annotate', '+76+205', card.label, '-font', displayFont, '-fill', ink, '-pointsize', '58'];
-    for (const [index, line] of wrap(card.title, 30).entries()) args.push('-annotate', `+72+${288 + index * 68}`, line);
-    args.push('-font', bodyFont, '-fill', '#525a6c', '-pointsize', '25');
-    for (const [index, line] of wrap(card.description, 67).entries()) args.push('-annotate', `+76+${448 + index * 36}`, line);
-    args.push('-fill', violet, '-pointsize', '18', '-annotate', '+76+597', new URL(siteUrl).host, '-depth', '8', '-strip', join(out, `og-${card.name}.png`));
-    run(args, background);
+  const fonts = {
+    title: join(site, 'node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-500-normal.woff'),
+    body: join(site, 'node_modules/@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff'),
+  };
+  const word = /<path\b[^>]*\bd="([^"]+)"/.exec(readFileSync(join(site, '../assets/brand/wordmark.svg'), 'utf8'))?.[1];
+  if (!word) throw new Error('Wordmark has no path: docs/assets/brand/wordmark.svg');
+  const cards = languages.flatMap((language) => {
+    const said = messages[language.id];
+    const { docs, blog } = said.cards;
+    return [
+      { name: `home${suffixOf(language)}`, said, corner: new URL(siteUrl).host, title: said.hero.title, description: said.meta.card },
+      { name: `docs${suffixOf(language)}`, said, corner: docs.corner, title: docs.title, description: docs.text },
+      { name: `blog${suffixOf(language)}`, said, corner: blog.corner, title: blog.title, description: blog.text },
+    ];
+  });
+  const letters = ({ font, size }: CardText) => ['-font', fonts[font], '-kerning', font === 'title' ? String(size * -0.035) : '0', '-pointsize', String(size)];
+  for (const { name, said, ...card } of cards) {
+    const { ground, texts } = socialCard(site, { mark: bars, word }, card, said);
+    const widths = run([...texts.flatMap((text) => [...letters(text), `label:${text.words}`]), '-format', '%w\n', 'info:']).trim().split('\n').map(Number);
+    const wide = texts.find(({ room }, index) => !(widths[index]! <= room));
+    if (wide) throw new Error(`The share card ${name} has ${wide.room} pixels for “${wide.words}”, which needs more. Write it shorter in app/messages.`);
+    if (texts.some(({ font, size, y }) => font === 'title' && y - size * 0.72 < 100)) throw new Error(`The headline of the share card ${name} reaches the logo. Write it shorter in app/messages.`);
+    const written = texts.flatMap((text) => [...letters(text), '-fill', text.fill, '-annotate', `+${text.x}+${text.y}`, text.words]);
+    run(['svg:-', ...written, '-depth', '8', '-strip', join(out, `og-${name}.png`)], ground);
   }
   copyFileSync(join(out, 'og-home.png'), join(out, 'og.png'));
-  console.log('brand: SVG, ICO, 5 PNG sizes, apple-touch icon and 3 section Open Graph images');
+  console.log(`brand: SVG, ICO, 5 PNG sizes, apple-touch icon and ${cards.length} Open Graph images`);
 }

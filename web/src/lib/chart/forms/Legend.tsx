@@ -7,6 +7,7 @@ export type LegendEntry = {
   color: string
   as: Swatch
   total?: string | undefined
+  tip?: string | undefined
 }
 
 export type Switched = { off: ReadonlySet<string>; toggle: (key: string) => void }

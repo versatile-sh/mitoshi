@@ -1,17 +1,28 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useEffect, useId, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { onPlace } from '../../app/address'
 import { MOTION, scrollBehavior } from '../../lib/motion'
 import { Button, useLinger } from '../../ui'
 import { NARROW, placePopover, type Box } from './placement'
-import { canGoBack, isLastStop, stepTour, stopTour, useTour, type TourState } from './tour'
-import { findTarget, TOURS } from './tourSteps'
+import {
+  canGoBack,
+  formsOf,
+  isLastStop,
+  leaveTour,
+  skipStop,
+  stepTour,
+  stopTour,
+  useTour,
+  type Tour,
+} from './tour'
+import { findTarget, type TourStop } from './tourSteps'
 import './help.css'
 
 const GAP = 12
 const POP_WIDTH = 22 * 16
 const POP_HEIGHT = 190
 const RING = 4
+const WAIT_MS = 1_000
 
 const boxOf = (el: Element): Box => {
   const r = el.getBoundingClientRect()
@@ -46,28 +57,57 @@ const useTargetBox = (target: Element | null): Box | null => {
   return target ? box : null
 }
 
+/** A stop with the form of it that is told, and what that points at. */
+type Told = { tour: Tour; stop: TourStop; target: Element }
+
+const tellingOf = (tour: Tour): Told | null => {
+  for (const stop of formsOf(tour)) {
+    const target = findTarget(stop)
+    if (target) return { tour, stop, target }
+  }
+  return null
+}
+
+/** What is told at a stop. When the tour had to open another tab, the stop before stays until the new one has what it points at; a stop that finds nothing there is left out. */
+const useTold = (tour: Tour): Told | null => {
+  const [told, setTold] = useState<Told | null>(null)
+  useEffect(
+    function waitForTarget() {
+      const until = performance.now() + WAIT_MS
+      let frame = 0
+      const look = () => {
+        const next = tellingOf(tour)
+        if (next) setTold(next)
+        else if (performance.now() > until) skipStop()
+        else frame = requestAnimationFrame(look)
+      }
+      look()
+      return () => cancelAnimationFrame(frame)
+    },
+    [tour],
+  )
+  return told
+}
+
+const focusNext = (pop: HTMLDivElement | null): void =>
+  pop?.querySelector<HTMLElement>('[data-tour-next]')?.focus({ preventScroll: true })
+
 const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
   if (e.key === 'ArrowRight') stepTour(1)
   else if (e.key === 'ArrowLeft') stepTour(-1)
 }
 
-const Stop = ({ tour, closing }: { tour: NonNullable<TourState>; closing: boolean }) => {
-  const stop = TOURS[tour.id][tour.stops[tour.at] ?? 0]
+const Stop = ({ tour: asked, closing }: { tour: Tour; closing: boolean }) => {
+  const told = useTold(asked)
   const titleId = useId()
   const textId = useId()
-  const pop = useRef<HTMLDivElement>(null)
-  const target = stop ? findTarget(stop) : null
-  const box = useTargetBox(target)
-
-  useEffect(() => {
-    pop.current?.querySelector<HTMLElement>('[data-tour-next]')?.focus({ preventScroll: true })
-  }, [tour.at])
+  const box = useTargetBox(told?.target ?? null)
 
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape') stopTour()
     }
-    const unhear = onPlace(stopTour)
+    const unhear = onPlace(leaveTour)
     addEventListener('keydown', onKey)
     return () => {
       unhear()
@@ -75,7 +115,8 @@ const Stop = ({ tour, closing }: { tour: NonNullable<TourState>; closing: boolea
     }
   }, [])
 
-  if (!stop) return null
+  if (!told) return null
+  const { tour, stop } = told
   const place = box
     ? placePopover(
         box,
@@ -108,7 +149,7 @@ const Stop = ({ tour, closing }: { tour: NonNullable<TourState>; closing: boolea
       ) : null}
       <div
         key={tour.at}
-        ref={pop}
+        ref={focusNext}
         className={`tour-pop is-${place.kind}`}
         role="dialog"
         aria-modal="false"

@@ -4,6 +4,7 @@ package engine
 import (
 	"context"
 	"math"
+	"slices"
 	"sync"
 	"time"
 
@@ -14,8 +15,8 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/view"
 )
 
-// Engine computes run views; every field but Source may be nil or zero.
-// When Source also serves job logs and annotations, DiagTimeout (default 10 s) bounds the failure diagnosis of a view; DefaultBranch must not block.
+// Engine computes run views; every field but Source may be nil or zero. DefaultBranch must not block.
+// DiagTimeout (default 10 s) bounds the failure diagnosis of a view; with AllAttempts a view also reads the attempts before its run, for what the whole run cost.
 type Engine struct {
 	Source        model.Source
 	Samples       model.SampleSource
@@ -28,6 +29,7 @@ type Engine struct {
 	OnReconfigure func()
 	OnSourceError func(source string, err error)
 	DefaultBranch func(repo string) string
+	AllAttempts   bool
 
 	diags  diagCache
 	vtcs   vtcCache
@@ -41,6 +43,7 @@ type summaryOf struct {
 	findings int
 	top      string
 	cost     *float64
+	earlier  []model.Job
 }
 
 type latestSummaries struct {
@@ -49,7 +52,7 @@ type latestSummaries struct {
 	order []model.RunRef
 }
 
-func (l *latestSummaries) put(ref model.RunRef, a model.Analysis, usd *float64) {
+func (l *latestSummaries) put(ref model.RunRef, a model.Analysis, usd *float64, earlier []model.Job) {
 	top := ""
 	for _, f := range a.Findings {
 		if top == "" || model.SeverityRank(f.Severity) > model.SeverityRank(top) {
@@ -68,7 +71,7 @@ func (l *latestSummaries) put(ref model.RunRef, a model.Analysis, usd *float64) 
 		}
 		l.order = append(l.order, ref)
 	}
-	l.byRun[ref] = summaryOf{findings: len(a.Findings), top: top, cost: usd}
+	l.byRun[ref] = summaryOf{findings: len(a.Findings), top: top, cost: usd, earlier: earlier}
 }
 
 func (l *latestSummaries) get(ref model.RunRef) (summaryOf, bool) {
@@ -125,7 +128,7 @@ func (e *Engine) ConfigDigest() string {
 	return e.Config.Digest
 }
 
-// Price is what run cost with the prices of now, nil when it has none.
+// Price is what the jobs of this attempt of run cost with the prices of now, nil when it has none.
 func (e *Engine) Price(run model.Run, now time.Time) *float64 {
 	e.detMu.RLock()
 	t := e.Prices
@@ -134,14 +137,14 @@ func (e *Engine) Price(run model.Run, now time.Time) *float64 {
 }
 
 // View reads what it needs beside run at the same time, runs every detector and builds the RunView.
-// A failing source is recorded in Coverage.Skipped and passed to OnSourceError; View fails only when ctx ends.
+// A failing source is recorded in Coverage.Skipped and passed to OnSourceError, one whose time was over makes the view Late; View fails only when ctx ends.
 func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error) {
 	ds, raw := e.detection()
 	cfg := detect.Resolve(raw)
 	in := model.Input{Run: run, Now: e.now(), Config: cfg}
 	got := e.read(ctx, run, cfg.HistoryRuns)
 	in.History, in.Samples, in.VTC = got.history, got.samples, got.vtc
-	notes := e.missing(got)
+	notes, late := e.missing(got)
 	if err := ctx.Err(); err != nil {
 		return model.RunView{}, err
 	}
@@ -150,23 +153,31 @@ func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error)
 	ain.Diagnosis = withInferredDelivery(in.Diagnosis, run, in.Now)
 	analysis := detect.Analyze(ain, ds)
 	analysis.Config = cfg.Digest
+	known := run
+	known.Earlier = got.earlier
+	earlier := jobsBefore(known)
+	if run.Attempt > 1 && len(got.earlier) == run.Attempt-1 {
+		analysis.Totals.EarlierUSD = e.Price(model.Run{Jobs: earlier}, in.Now)
+	}
 	analysis.Coverage.Skipped = append(analysis.Coverage.Skipped, notes...)
 	if e.Store != nil {
 		if err := e.Store.PutAnalysis(ctx, analysis); err != nil {
-			analysis.Coverage.Skipped = append(analysis.Coverage.Skipped, model.Skipped{ID: "store", Reason: "analysis not persisted"})
+			analysis.Coverage.Skipped = append(analysis.Coverage.Skipped, model.Skipped{ID: "store", Reason: "what was found could not be saved"})
 			e.sourceError("store", err)
 		}
 	}
-	e.latest.put(run.RunRef, analysis, e.Price(run, e.now()))
+	e.latest.put(run.RunRef, analysis, e.Price(whole(run, earlier), e.now()), earlier)
 	rv := view.Build(in, analysis.Findings)
 	rv.Analysis = analysis
 	rv.Diagnosis = in.Diagnosis
+	rv.Late = late
 	return rv, nil
 }
 
-// Summary builds the runs-list row of run without fetching anything; CostUSD is priced from the jobs of run, else from the latest view.
-// Findings and TopSeverity come from the latest analysis View computed for the same run, and stay zero before that.
+// Summary builds the runs-list row of run without fetching anything: its times and jobs are those of the attempt, CostUSD is what all attempts cost that are known.
+// Findings, TopSeverity and the cost of a run without jobs come from the latest View of the same attempt.
 func (e *Engine) Summary(run model.Run) model.RunSummary {
+	ran := run.Ran()
 	s := model.RunSummary{
 		RunRef:     run.RunRef,
 		Number:     run.Number,
@@ -181,23 +192,48 @@ func (e *Engine) Summary(run model.Run) model.RunSummary {
 		Status:     run.Status,
 		Conclusion: run.Conclusion,
 		CreatedAt:  run.CreatedAt,
-		JobsTotal:  len(run.Jobs),
+		JobsTotal:  len(ran),
 	}
-	now := e.now()
-	s.DurationS = math.Max(0, detect.RunEnd(run, now).Sub(detect.RunStart(run)).Seconds())
-	for _, j := range run.Jobs {
+	now, start := e.now(), detect.RunStart(run)
+	s.DurationS = math.Max(0, detect.RunEnd(run, now).Sub(start).Seconds())
+	if run.Attempt > 1 {
+		s.StartedAt = start
+	}
+	for _, j := range ran {
 		if j.Status == model.StatusCompleted {
 			s.JobsDone++
 		}
 	}
 	s.QueueS = firstStartWait(run)
+	earlier := jobsBefore(run)
 	if v, ok := e.latest.get(run.RunRef); ok {
 		s.Findings, s.TopSeverity, s.CostUSD = v.findings, v.top, v.cost
+		if len(v.earlier) > len(earlier) {
+			earlier = v.earlier
+		}
 	}
 	if len(run.Jobs) > 0 {
-		s.CostUSD = e.Price(run, now)
+		s.CostUSD = e.Price(whole(run, earlier), now)
+		s.MaxQueueS = longestWait(run, now)
 	}
 	return s
+}
+
+func jobsBefore(run model.Run) []model.Job {
+	attempts := run.Attempts()
+	var out []model.Job
+	for _, a := range attempts[:len(attempts)-1] {
+		for _, j := range a.Jobs {
+			j.Steps = nil
+			out = append(out, j)
+		}
+	}
+	return out
+}
+
+func whole(run model.Run, earlier []model.Job) model.Run {
+	run.Jobs = slices.Concat(earlier, run.Ran())
+	return run
 }
 
 func (e *Engine) refClass(run model.Run) string {
@@ -216,7 +252,7 @@ func New(src model.Source, samples model.SampleSource) *Engine {
 func firstStartWait(run model.Run) float64 {
 	start := detect.RunStart(run)
 	var first time.Time
-	for _, j := range run.Jobs {
+	for _, j := range run.Ran() {
 		if j.StartedAt != nil && (first.IsZero() || j.StartedAt.Before(first)) {
 			first = *j.StartedAt
 		}
@@ -225,6 +261,14 @@ func firstStartWait(run model.Run) float64 {
 		return 0
 	}
 	return math.Max(0, first.Sub(start).Seconds())
+}
+
+func longestWait(run model.Run, now time.Time) *float64 {
+	longest := 0.0
+	for _, j := range run.Ran() {
+		longest = math.Max(longest, detect.QueueS(j, now))
+	}
+	return &longest
 }
 
 func withInferredDelivery(d *model.Diagnosis, run model.Run, now time.Time) *model.Diagnosis {

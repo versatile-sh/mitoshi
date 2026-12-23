@@ -95,7 +95,7 @@ func (s *Handlers) Logs(w http.ResponseWriter, r *http.Request) {
 			httpx.DiagProblem(w, r, http.StatusBadGateway, "upstream_unavailable", "Log unavailable", "GitHub did not return the log", 0)
 			return
 		}
-		s.deps.StoreLater(v.Run, job, jl)
+		s.storeLater(r.Context(), v.Run, job, jl)
 	}
 	body := diag.StripANSI(jl.Text)
 	if step > 0 {
@@ -201,7 +201,7 @@ func nonNilAnnotations(a []model.Annotation) []model.Annotation {
 
 // Diagnosis serves the failure diagnosis of a run.
 func (s *Handlers) Diagnosis(w http.ResponseWriter, r *http.Request) {
-	v, ok := s.viewWith(w, r, httpx.ProblemFail, rbac.ActionReadRuns)
+	v, ok := s.viewOfJobs(w, r, httpx.ProblemFail, rbac.ActionReadRuns)
 	if !ok {
 		return
 	}

@@ -74,7 +74,7 @@ func (s *Handlers) CostWindow(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()
 	for _, repo := range ask.repos[:min(len(ask.repos), historyRepos)] {
-		s.tuning.facts.start(ctx, repo, dayFloor(ask.since))
+		s.tuning.facts.early(ctx, repo, dayFloor(ask.since))
 	}
 	spent := s.spending(ctx, ask.repos, ask.filter, ask.since, ask.until, prices)
 	out := cost.Window{
@@ -110,7 +110,7 @@ func (s *Handlers) merged(ctx context.Context, repos []cost.Share, since, until 
 			}
 		}
 	}
-	return out, stateOf(names, got, factsWhat, factsNeeds)
+	return out, stateOf(s.now(), names, got, factsWhat, factsNeeds)
 }
 
 type costWindowRow struct {
@@ -157,6 +157,7 @@ func minutesCell(r costWindowRow) string {
 const learnDays = 28
 
 // CostMonth serves the spend of the calendar month so far, what it will be at the end and how sure that is, against the monthly budget.
+// The runs of one workflow or branch type have no budget: a budget is for all of them.
 func (s *Handlers) CostMonth(w http.ResponseWriter, r *http.Request) {
 	ask, ok := s.tuningAsk(w, r, false)
 	if !ok {
@@ -173,17 +174,23 @@ func (s *Handlers) CostMonth(w http.ResponseWriter, r *http.Request) {
 	if learn := dayFloor(now.Add(-learnDays * 24 * time.Hour)); learn.Before(from) {
 		from = learn
 	}
-	spent := s.spending(ctx, ask.repos, runFilter{}, from, now, prices)
+	spent := s.spending(ctx, ask.repos, ask.filter, from, now, prices)
 	if spent.reach.After(from) {
 		from = spent.reach
 	}
+	budgetOf := func(repo string) int64 {
+		if ask.filter != (runFilter{}) {
+			return 0
+		}
+		return s.budgetOf(prices, repo)
+	}
 	one := r.URL.Query().Get("repo")
 	out := cost.MonthReport{
-		Month: cost.MonthOf(spent.runs, from, now, s.budgetOf(prices, one)), MicrosPerUnit: cost.MicrosPerUnit, Unpriced: spent.unpriced,
+		Month: cost.MonthOf(spent.runs, from, now, budgetOf(one)), MicrosPerUnit: cost.MicrosPerUnit, Unpriced: spent.unpriced,
 		Repositories: []cost.RepoMonth{}, Coverage: spent.coverage, Reads: spent.state,
 	}
 	for _, repo := range ask.repos {
-		budget := s.budgetOf(prices, repo)
+		budget := budgetOf(repo)
 		if one != "" || budget == 0 {
 			continue
 		}

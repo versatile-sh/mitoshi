@@ -1,4 +1,4 @@
-import { isSettingsSection, type SettingsTab } from '../../app/route'
+import type { SettingsTab } from '../../app/route'
 import type { IconName, TabSection } from '../../ui'
 
 export type SettingsTabInfo = {
@@ -47,7 +47,7 @@ const groups: { label: string; tabs: SettingsTabInfo[] }[] = [
       {
         value: 'cost',
         label: 'CI prices',
-        lead: 'What one minute of each runner costs. Every cost in Mitoshi comes from this table.',
+        lead: 'What one minute of each machine (runner) costs. Every cost in Mitoshi comes from this table.',
         icon: 'dollar',
         admin: true,
         local: true,
@@ -80,7 +80,7 @@ const groups: { label: string; tabs: SettingsTabInfo[] }[] = [
       {
         value: 'extensions',
         label: 'Extensions',
-        lead: 'What was added to this server: a rule, a channel, a panel or a link, each from a folder of its own.',
+        lead: 'What was added to this server: a rule, a destination, a panel or a link, each from a folder of its own.',
         icon: 'command',
         admin: true,
         local: true,
@@ -131,18 +131,6 @@ const assistant: SettingsTabInfo = {
 
 /** Every section of Settings in the order of the page. */
 export const settingsTabInfos: readonly SettingsTabInfo[] = [...groups.flatMap((g) => g.tabs), assistant]
-
-/** The sections that were pages of their own, as the path line and the command palette read them. */
-export const settingsSectionInfos: readonly (SettingsTabInfo & { description: string })[] = settingsTabInfos
-  .filter((t) => isSettingsSection(t.value))
-  .map(({ value, label, lead, icon, admin = false }) => ({
-    value,
-    label,
-    lead,
-    icon,
-    admin,
-    description: lead,
-  }))
 
 /** The name, the line and the icon of one section. */
 export const settingsTabInfo = (tab: SettingsTab): SettingsTabInfo =>

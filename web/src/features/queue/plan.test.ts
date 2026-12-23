@@ -26,11 +26,14 @@ describe('needed', () => {
 })
 
 describe('verdictOf', () => {
-  it('says how many more, enough, or why there is no answer', () => {
-    expect(verdictOf(capacity(2, [600, 120, 60]), 60)).toEqual({ text: '1 more', tone: 'warn' })
-    expect(verdictOf(capacity(3, [600, 120, 60]), 60)).toEqual({ text: 'Enough', tone: 'ok' })
-    expect(verdictOf(capacity(null, [60]), 60).text).toBe('No limit seen')
-    expect(verdictOf(capacity(3, [600]), 60).text).toBe('Not reachable')
+  it('says that the need may be higher when some runs were not read', () => {
+    expect(verdictOf({ ...capacity(2, [600, 120, 60]), atLeast: true }, 60).text).toBe('1 or more')
+  })
+  it('says how many machines more are needed, none, or that they would not help', () => {
+    expect(verdictOf(capacity(2, [600, 120, 60]), 60)).toEqual({ text: '1', tone: 'warn' })
+    expect(verdictOf(capacity(3, [600, 120, 60]), 60)).toEqual({ text: 'none', tone: 'neutral' })
+    expect(verdictOf(capacity(null, [60]), 60).text).toBe('none')
+    expect(verdictOf(capacity(3, [600]), 60).text).toBe('would not help')
   })
 })
 

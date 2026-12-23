@@ -1,0 +1,15 @@
+{
+ "jobs": [
+  {"repo":"versatile-sh/mobile-app","workflow":"ci","job":"screens","runs":30,"failed":5,"cancelled":0,"p50_s":1191,"p95_s":1801,"queue_p50_s":35,"billed_min":631},
+  {"repo":"versatile-sh/mobile-app","workflow":"ci","job":"build-ios","runs":15,"failed":0,"cancelled":0,"p50_s":851,"p95_s":989,"queue_p50_s":43,"billed_min":223},
+  {"repo":"versatile-sh/mobile-app","workflow":"ci","job":"build-android","runs":15,"failed":1,"cancelled":0,"p50_s":704,"p95_s":901,"queue_p50_s":6,"billed_min":182},
+  {"repo":"versatile-sh/mobile-app","workflow":"release","job":"sign","runs":2,"failed":1,"cancelled":0,"p50_s":497,"p95_s":538,"queue_p50_s":15,"billed_min":18},
+  {"repo":"versatile-sh/mobile-app","workflow":"ci","job":"unit","runs":15,"failed":0,"cancelled":0,"p50_s":174,"p95_s":197,"queue_p50_s":6,"billed_min":50},
+  {"repo":"versatile-sh/mobile-app","workflow":"ci","job":"lint","runs":15,"failed":0,"cancelled":0,"p50_s":118,"p95_s":134,"queue_p50_s":7,"billed_min":35}
+ ],
+ "runners": [
+  {"runner":"macos","os":"macos","jobs":47,"runner_s":50844,"billed_min":872,"cost_usd":54.064,"queue_p50_s":43},
+  {"runner":"linux","os":"linux","jobs":45,"runner_s":14919,"billed_min":267,"cost_usd":1.602,"queue_p50_s":6}
+ ],
+ "coverage": {"runs_considered":17,"runs_analysed":17,"runs_failed":0,"truncated":false}
+}

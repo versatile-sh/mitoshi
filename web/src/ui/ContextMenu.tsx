@@ -1,9 +1,10 @@
 import type { IconName } from './Icon'
 import { lazyOverlay } from './lazy'
+import type { PressPoint } from './pressPoint'
 
 /** Where the menu opens: at the point of a press, or below the element `from`, which gets the focus back unless `back` is named. */
 export type ContextMenuPlace = {
-  at: { x: number; y: number; touch: boolean } | null
+  at: PressPoint | null
   from: Element
   back?: Element
 }

@@ -2,6 +2,7 @@ import type { TimeBucket } from '../buckets'
 import {
   BAR_GAP,
   barWidth,
+  DAY,
   innerWidth,
   niceScale,
   xScale,
@@ -69,11 +70,11 @@ export const scaleOf = ({ series, form, kind, band, limit, floor, off }: SceneIn
 export const slotOf = (axis: Axis, size: number, plot: Plot): number =>
   (innerWidth(plot) * size) / Math.max(1, axis.to - axis.from)
 
-/** The width of one column: a stack fills its slot, bars of several series share it. */
-export const columnWidth = (form: SeriesForm, slot: number, sharing: number): number =>
+/** The width of one column: a stack fills its slot, bars of several series share it; the column of a whole day is as wide as the day. */
+export const columnWidth = (form: SeriesForm, slot: number, sharing: number, whole = false): number =>
   form === 'bars' && sharing > 1
-    ? Math.max(2, Math.min(barWidth(slot), (slot - BAR_GAP * 2) / sharing - BAR_GAP))
-    : barWidth(slot)
+    ? Math.max(2, Math.min(barWidth(slot, whole), (slot - BAR_GAP * 2) / sharing - BAR_GAP))
+    : barWidth(slot, whole)
 
 const layerOf = (key: string, as: Layer['as']): Layer & { cap: boolean[] } => ({
   key,
@@ -98,7 +99,7 @@ export const sceneOf = (
   const base = y(0)
   const slot = slotOf(axis, size, plot)
   const on = series.filter((s) => !off.has(s.key) && !s.before)
-  const w = columnWidth(form, slot, on.length)
+  const w = columnWidth(form, slot, on.length, size >= DAY)
   const below = buckets.map(() => ({ value: 0, edge: base }))
   const layers = series.map((s): Layer => {
     const hidden = off.has(s.key)

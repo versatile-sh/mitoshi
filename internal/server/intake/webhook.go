@@ -108,16 +108,16 @@ func (s *Handlers) Webhook(w http.ResponseWriter, r *http.Request) {
 	s.metrics.Webhook("accepted")
 	s.health.Accepted(s.claimedRepo(body))
 	httpx.WriteJSON(w, http.StatusAccepted, map[string]string{"status": "accepted"})
+	ctx, done := httpx.Finish(r.Context())
+	defer done()
 	switch event {
 	case "member", "membership", "repository", "installation_repositories":
 		if s.opt.Auth != nil {
 			s.opt.Auth.PurgeAll()
 		}
-		s.G.Audit(context.WithoutCancel(r.Context()), "github", "webhook."+event, "", "permissions purged")
-	case "pull_request":
-		s.pullRequestHook(body)
-	case "workflow_run", "workflow_job", "check_run", "push":
-		s.applyHook(context.WithoutCancel(r.Context()), event, body)
+		s.G.Audit(ctx, "github", "webhook."+event, "", "permissions purged")
+	case "pull_request", "pull_request_review", "workflow_run", "workflow_job", "check_run", "push":
+		s.applyHook(ctx, event, body)
 	}
 }
 
@@ -144,24 +144,35 @@ func (s *Handlers) claimDelivery(ctx context.Context, id string) bool {
 	return fresh
 }
 
-func (s *Handlers) pullRequestHook(body []byte) {
-	h, ok := github.ParseHook("pull_request", body, s.now())
-	if !ok || !s.repos.Allows(h.Repo) {
-		return
-	}
-	s.cache.DropPR(h.Repo)
-	s.deps.Hub.Touch(h.Repo, 0)
-}
-
 // HookApplier is a hub that applies a parsed webhook directly instead of polling.
 type HookApplier interface {
 	ApplyHook(h github.Hook)
+}
+
+type hinter interface{ Hint(repo string) }
+
+func (s *Handlers) applyPull(repo string) {
+	if s.heard == nil {
+		s.cache.DropPR(repo)
+	}
+	if h, ok := s.deps.Hub.(hinter); ok {
+		h.Hint(repo)
+		return
+	}
+	s.deps.Hub.Touch(repo, 0)
 }
 
 func (s *Handlers) applyHook(ctx context.Context, event string, body []byte) {
 	h, ok := github.ParseHook(event, body, s.now())
 	if !ok || !s.repos.Allows(h.Repo) {
 		s.health.Rejected(s.claimedRepo(body))
+		return
+	}
+	if s.heard != nil {
+		s.heard(h)
+	}
+	if event == "pull_request" || event == "pull_request_review" {
+		s.applyPull(h.Repo)
 		return
 	}
 	if ap, ok := s.deps.Hub.(HookApplier); ok {

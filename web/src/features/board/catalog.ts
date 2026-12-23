@@ -1,3 +1,4 @@
+import { narrowKeysOf } from '../../app/narrow'
 import { variableKeys, type VarKey, type Variables } from '../../app/variables'
 import type { TabItem } from '../../ui'
 
@@ -31,7 +32,7 @@ export type GroupId =
   | 'repositories'
   | 'extensions'
 
-/** One panel a board can hold: its name and the question it answers. `draws` is the id its code draws it with when that is another one, `everywhere` marks a panel that compares all repositories, and `titled` one whose own title says more than its name, such as what it shows just now. */
+/** One panel a board can hold: its name, which is its title everywhere on Home, and the question it answers. `draws` is the id its code draws it with when that is another one, `everywhere` marks a panel that compares all repositories, `whole` one about all runs of a repository together, such as its budget, and `titled` one whose own title says more than its name, such as what it shows just now. */
 export type PanelInfo = {
   title: string
   asks: string
@@ -40,10 +41,11 @@ export type PanelInfo = {
   from: Source
   draws?: string
   everywhere?: true
+  whole?: true
   titled?: true
 }
 
-type More = Pick<PanelInfo, 'draws' | 'everywhere' | 'titled'>
+type More = Pick<PanelInfo, 'draws' | 'everywhere' | 'whole' | 'titled'>
 
 const of =
   (shape: Shape) =>
@@ -61,7 +63,7 @@ const chart = of('chart')
 const list = of('list')
 
 const results = {
-  'failure-rate': figure('home', 'results', 'Failure rate', 'What share of the finished runs failed?', {
+  'failure-rate': figure('home', 'results', 'Failure rate', 'What share of the runs failed?', {
     draws: 'tile-failure',
   }),
   'run-count': figure('home', 'results', 'Workflow runs', 'How many runs started in the time range?', {
@@ -79,7 +81,7 @@ const results = {
   'trends-success': figure(
     'trends',
     'results',
-    'Success rate, compared',
+    'Success rate',
     'Do more runs pass than in the period before?',
   ),
   'runs-trend': chart('home', 'results', 'Runs by result', 'How did the runs end, day by day?'),
@@ -89,8 +91,11 @@ const results = {
     'results',
     'Finished runs by result',
     'How many runs finished in each interval, and how?',
+    { draws: 'trends-time' },
   ),
-  'trends-success-rate': chart('trends', 'results', 'Success rate over time', 'Does the success rate hold?'),
+  'trends-success-rate': chart('trends', 'results', 'Success rate over time', 'Does the success rate hold?', {
+    draws: 'trends-time',
+  }),
   attention: list('home', 'results', 'Needs attention', 'What fails now, and since when?'),
   'by-workflow': list('home', 'results', 'Runs by workflow', 'Which workflows fail the most?'),
   'recent-runs': list('home', 'results', 'Recent runs', 'What ran last?'),
@@ -118,13 +123,13 @@ const failures = {
 } as const satisfies Record<string, PanelInfo>
 
 const speed = {
-  duration: figure('home', 'speed', 'Median duration', 'How long does a run usually take?', {
+  duration: figure('home', 'speed', 'Usual duration', 'How long does a run usually take?', {
     draws: 'tile-p50',
   }),
   'trends-p50': figure(
     'trends',
     'speed',
-    'Median duration, compared',
+    'Usual duration, compared',
     'Do runs take longer than in the period before?',
   ),
   'trends-p95': figure('trends', 'speed', 'Slowest 5%', 'How long do the slowest runs take?'),
@@ -134,6 +139,7 @@ const speed = {
     'speed',
     'Duration over time',
     'When did a workflow get slower or faster?',
+    { draws: 'trends-time' },
   ),
   'duration-spread': chart(
     'home',
@@ -156,49 +162,34 @@ const speed = {
     'speed',
     'Against the period before',
     'Which workflows gained or lost the most time?',
+    { draws: 'trends-changes' },
   ),
 } as const satisfies Record<string, PanelInfo>
 
 const waiting = {
-  wait: figure('home', 'waiting', 'Median queue wait', 'How long do runs wait for a runner?', {
+  wait: figure('home', 'waiting', 'Usual waiting time', 'How long do runs wait for a runner?', {
     draws: 'tile-queue',
   }),
   'in-flight': figure('home', 'waiting', 'In flight now', 'What is queued or running right now?', {
     draws: 'tile-flight',
   }),
-  'wait-trend': chart('home', 'waiting', 'Queue wait', 'When do runs wait for a runner?'),
+  'wait-trend': chart('home', 'waiting', 'Waiting time', 'When do runs wait for a runner?'),
   'busy-hours': chart('home', 'waiting', 'When runs start', 'In which hours of the week do most runs start?'),
-  'queue-hours': chart(
+  'queue-hours': chart('queue', 'waiting', 'When jobs wait', 'In which hours of the week do jobs wait?'),
+  'queue-load': chart(
     'queue',
     'waiting',
-    'Wait by weekday and hour',
-    'In which hours of the week do jobs wait?',
+    'Running and waiting',
+    'How busy are the runners that keep jobs waiting, and how many machines would be enough?',
+    { draws: 'queue-label', titled: true },
   ),
-  'queue-load': chart('queue', 'waiting', 'Running and waiting', 'How full are the runners?'),
-  'queue-mix': chart('queue', 'waiting', 'Jobs by runner label', 'Which runners do the jobs ask for?', {
-    draws: 'queue-job-mix',
-  }),
-  'queue-curve': chart(
-    'queue',
-    'waiting',
-    'Wait with other numbers of runners',
-    'What would one runner more or less change?',
-    { titled: true },
-  ),
-  'queue-labels': list('queue', 'waiting', 'Wait by runner label', 'Which runners keep jobs waiting?', {
-    draws: 'trends-queue',
+  'queue-labels': list('queue', 'waiting', 'Wait by runner', 'Which runners keep jobs waiting?', {
+    draws: 'queue-waits',
   }),
   'queue-repos': list('queue', 'waiting', 'Wait by repository', 'Which repositories wait the longest?', {
+    draws: 'queue-waits',
     everywhere: true,
   }),
-  'queue-capacity': list(
-    'queue',
-    'waiting',
-    'Runner capacity',
-    'Are there enough runners when most jobs run?',
-    { draws: 'trends-saturation' },
-  ),
-  'queue-needs': list('queue', 'waiting', 'Runners for a target', 'How many runners does a short wait need?'),
 } as const satisfies Record<string, PanelInfo>
 
 const cost = {
@@ -206,14 +197,19 @@ const cost = {
     draws: 'tile-cost',
   }),
   'cost-month': figure('cost', 'cost', 'Cost this month', 'What did this month cost so far?'),
-  'cost-total': figure('cost', 'cost', 'Cost of every run', 'What did all runs of the time range cost?'),
+  'cost-total': figure('cost', 'cost', 'Cost in the range', 'What did all runs of the time range cost?'),
   'cost-per-pull': figure('cost', 'cost', 'Cost per pull request', 'What does one merged pull request cost?'),
   'cost-lost': figure('cost', 'cost', 'Money lost', 'How much money bought nothing?'),
-  'cost-days': chart('cost', 'cost', 'Cost by day', 'On which days is the money spent?'),
-  'cost-forecast': chart('cost', 'cost', 'Cost forecast', 'Where will the month end?', {
-    draws: 'cost-month-line',
+  'cost-days': chart('cost', 'cost', 'Cost by day', 'On which days is the money spent?', {
+    draws: 'cost-time',
   }),
-  'cost-budgets': list('cost', 'cost', 'Budgets', 'Will the month stay inside its budget?'),
+  'cost-forecast': chart('cost', 'cost', 'Cost forecast', 'Where will the month end?', {
+    draws: 'cost-time',
+  }),
+  'cost-budgets': list('cost', 'cost', 'Budgets', 'Will the month stay inside its budget?', {
+    draws: 'cost-breakdown',
+    whole: true,
+  }),
   'cost-repositories': list('cost', 'cost', 'Cost by repository', 'Which repositories cost the most?', {
     draws: 'cost-breakdown',
   }),
@@ -226,7 +222,9 @@ const cost = {
   'cost-why-lost': list('cost', 'cost', 'Where money is lost', 'What bought nothing, and why?', {
     draws: 'cost-lost-rows',
   }),
-  'cost-jobs': list('cost', 'cost', 'Costliest jobs', 'Which jobs cost the most?'),
+  'cost-jobs': list('cost', 'cost', 'Costliest jobs', 'Which jobs cost the most?', {
+    draws: 'cost-breakdown',
+  }),
 } as const satisfies Record<string, PanelInfo>
 
 const delivery = {
@@ -252,7 +250,7 @@ const delivery = {
   'delivery-deploys': chart(
     'delivery',
     'delivery',
-    'Deploys over time',
+    'Deploys by day',
     'When were changes deployed, and which deploys failed?',
     { titled: true },
   ),
@@ -267,6 +265,7 @@ const delivery = {
     'delivery',
     'Delivery by repository',
     'How does each repository deliver?',
+    { draws: 'delivery-list' },
   ),
   'delivery-list': list(
     'delivery',
@@ -287,12 +286,6 @@ const tests = {
     'What share of the test runs fails or flakes?',
   ),
   'results-size': chart('results', 'tests', 'Tests in a run', 'Does the suite grow?'),
-  'flaky-shares': chart(
-    'tests',
-    'tests',
-    'Flaky tests by flip rate',
-    'How often do the flaky tests change their result?',
-  ),
   'interface-trend': chart(
     'interface',
     'tests',
@@ -302,7 +295,12 @@ const tests = {
   ),
   flaky: list('tests', 'tests', 'Flaky tests', 'Which tests both pass and fail on the same commit?'),
   'flaky-quarantined': list('tests', 'tests', 'Quarantined tests', 'Which tests are set aside for now?'),
-  'profile-slowest': list('tests', 'tests', 'Slowest tests', 'Which tests take the longest?'),
+  'profile-slowest': list(
+    'tests',
+    'tests',
+    'Slowest tests, 30 runs',
+    'Which tests took the longest in the newest 30 runs?',
+  ),
   'profile-variable': list(
     'tests',
     'tests',
@@ -310,28 +308,18 @@ const tests = {
     'Which tests take a different time in each run?',
   ),
   'profile-regressions': list('tests', 'tests', 'Tests that got slower', 'Which tests got slower lately?'),
-  'profile-failing': list('tests', 'tests', 'Most failing tests', 'Which tests fail the most?'),
+  'profile-failing': list(
+    'tests',
+    'tests',
+    'Failing tests, 30 runs',
+    'Which tests failed the most in the newest 30 runs?',
+  ),
   'profile-packages': list('tests', 'tests', 'Test time by package', 'Which packages take the test time?'),
-  'results-failing': list(
-    'results',
-    'tests',
-    'Failing browser tests',
-    'Which browser tests fail in the most runs?',
-  ),
-  'results-flaky': list(
-    'results',
-    'tests',
-    'Flaky browser tests',
-    'Which browser tests pass only on a retry?',
-  ),
-  'results-slowest': list(
-    'results',
-    'tests',
-    'Slowest browser tests',
-    'Which browser tests take the longest?',
-  ),
+  'results-failing': list('results', 'tests', 'Failing tests', 'Which tests fail in the most runs?'),
+  'results-flaky': list('results', 'tests', 'Flaky tests by run', 'Which tests are flaky in the most runs?'),
+  'results-slowest': list('results', 'tests', 'Slowest tests', 'Which tests take the longest?'),
   'results-suites': list('results', 'tests', 'Suites that fail most', 'Which test files fail the most?'),
-  'results-errors': list('results', 'tests', 'Most common errors', 'Which errors stop the browser tests?'),
+  'results-errors': list('results', 'tests', 'Most common errors', 'Which errors make the most tests fail?'),
   'interface-newest': list(
     'interface',
     'tests',
@@ -375,7 +363,7 @@ const insights = {
     'Which repository can save the most time?',
     { everywhere: true },
   ),
-  'tuning-time': chart('tuning', 'insights', 'Where the time goes', 'Which jobs take the runner time?'),
+  'tuning-time': chart('tuning', 'insights', 'Where the time goes', 'Which jobs take the machine time?'),
   insights: list('insights', 'insights', 'Insights by impact', 'What should be fixed first?', {
     draws: 'fleet-insights',
   }),
@@ -383,14 +371,19 @@ const insights = {
   'tuning-waste': list(
     'tuning',
     'insights',
-    'Runner time that bought nothing',
+    'Machine time that bought nothing',
     'Which minutes were spent for nothing?',
   ),
-  'tuning-runners': list('tuning', 'insights', 'Runner sizes', 'Which jobs would do with a smaller runner?'),
+  'tuning-runners': list(
+    'tuning',
+    'insights',
+    'The runner of each job',
+    'Which jobs would do with a smaller runner?',
+  ),
   'tuning-usage': list(
     'tuning',
     'insights',
-    'Caches and storage',
+    'Cache storage by repository',
     'What do caches and artifacts of each repository take?',
     { everywhere: true },
   ),
@@ -446,12 +439,11 @@ const follows: Partial<Record<Source, readonly VarKey[]>> = {
 }
 
 /** The filters that are set and that a panel cannot follow, so that nobody takes its figures for the filtered ones. */
-export const leftOutOf = ({ from, everywhere }: PanelInfo, v: Variables): VarKey[] => {
+export const leftOutOf = ({ from, everywhere, whole }: PanelInfo, v: Variables): VarKey[] => {
   const followed = follows[from]
+  const alone: readonly VarKey[] = everywhere ? [] : ['repo', ...(whole ? [] : narrowKeysOf(from))]
   return variableKeys.filter((key) => {
     if (v[key].length === 0 || (key === 'repo' && everywhere)) return false
-    if (followed) return !followed.includes(key)
-    if (key === 'repo') return v.repo.length > 1
-    return !(from === 'trends' && key === 'workflow' && v.repo.length === 1 && v.workflow.length === 1)
+    return !(followed ? followed.includes(key) : v[key].length === 1 && alone.includes(key))
   })
 }

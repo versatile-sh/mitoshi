@@ -6,7 +6,7 @@ import { useExtensionParts } from '../extensions/parts'
 import { isLocalRepo } from '../fleet/derive'
 import { QuarantineDialog, useAside } from '../flaky/Quarantining'
 import { quarantineTarget } from '../flaky/quarantine'
-import { isAside, titleOf } from './derive'
+import { isAside, testValues } from './derive'
 import { useE2eHistoryQuery } from './e2eApi'
 import { IssueChoices, type EvidenceState } from './IssueMenu'
 import { issueError, sharedPage } from './issueText'
@@ -24,7 +24,7 @@ type Asked = Pick<TestMenuProps, 'run' | 'test'>
 
 const useTestLinks = ({ run, test }: Asked): { id: string; title: string; to: string }[] => {
   const { links } = useExtensionParts()
-  const values = { ...runValues(run), test: titleOf(test), file: test.spec }
+  const values = { ...runValues(run), ...testValues(test) }
   return links
     .filter((l) => l.on.includes('test'))
     .flatMap((l) => {

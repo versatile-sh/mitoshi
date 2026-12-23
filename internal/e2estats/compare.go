@@ -129,12 +129,12 @@ func inRepo(spec string) string {
 	return spec
 }
 
-func firstErrors(run model.E2ERun) map[string]string {
+func errorsOf(run model.E2ERun) map[string]string {
 	out := map[string]string{}
 	for _, g := range run.FailureGroups {
 		for _, id := range g.Tests {
 			if out[id] == "" {
-				out[id], _, _ = strings.Cut(cmp.Or(g.Others[id], g.Message), "\n")
+				out[id] = cmp.Or(g.Others[id], g.Message)
 			}
 		}
 	}
@@ -249,7 +249,7 @@ func Compare(here Side, base *Side, changed *Changes) model.E2EToolComparison {
 	run, cut := here.Run, len(here.Gaps) > 0
 	c := comparison{
 		out:    model.E2EToolComparison{Framework: run.Framework, Gaps: here.Gaps, DurationMS: SuiteTime(run), Totals: run.Totals},
-		before: map[string]model.E2ETest{}, touched: changed.endings(), errs: firstErrors(run), failed: newSplit(cut), flaky: newSplit(cut),
+		before: map[string]model.E2ETest{}, touched: changed.endings(), errs: errorsOf(run), failed: newSplit(cut), flaky: newSplit(cut),
 	}
 	if changed != nil {
 		c.out.Changed = newDelta(cut || !changed.Whole)

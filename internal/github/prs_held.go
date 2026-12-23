@@ -9,7 +9,10 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
-const heldCheckPages = 10
+const (
+	heldCheckPages = 10
+	closedPRLimit  = 50
+)
 
 func (c *Client) heldJSON(ctx context.Context, path string, v any) (next string, ok bool) {
 	u, err := c.resolve(path)
@@ -38,7 +41,7 @@ func (p *prSource) heldPull(ctx context.Context, root, repo string, number int) 
 		pr = convertPR(repo, w)
 	}
 	for _, state := range []string{model.PRStateOpen, model.PRStateClosed, "all"} {
-		for _, limit := range []int{maxPRLimit, defaultPRLimit} {
+		for _, limit := range []int{maxPRLimit, closedPRLimit, defaultPRLimit} {
 			_, page, _ := heldValue[model.PRPage](ctx, p.c, keptPrefix+pageKey(repo, state, limit, ""))
 			for _, one := range page.PRs {
 				if one.Number == number && (!ok || one.UpdatedAt.After(pr.UpdatedAt)) {

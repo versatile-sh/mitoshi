@@ -3,8 +3,9 @@ import { replacePlace } from '../../app/address'
 import { useConfig } from '../../app/config'
 import type { PerformanceRoute } from '../../app/performance'
 import { href } from '../../app/route'
+import { setVariable } from '../../app/variables'
 import { exact } from '../../lib/chart/forms/exact'
-import { duration, pct, plural } from '../../lib/format'
+import { duration, microUsd, pct, plural } from '../../lib/format'
 import { useRoomForLists } from '../../lib/media'
 import { toProblem } from '../../lib/problem'
 import {
@@ -14,6 +15,7 @@ import {
   ClipLink,
   ErrorState,
   Icon,
+  RepoName,
   RouteLink,
   Segmented,
   SelectField,
@@ -26,11 +28,12 @@ import {
   Th,
   useFirstLoad,
 } from '../../ui'
-import { money } from '../cost/derive'
 import { ClipText } from '../fleet/ClipText'
-import { GuidedEmpty, NothingInRange, routeAction } from '../onboarding/empty'
+import { GuidedEmpty, NothingInRange } from '../onboarding/empty'
+import { Missing } from '../performance/Missing'
 import { JobControls, type Changes } from './JobControls'
-import { effectsOf, inScope, reasonBrief, reasonText, type Rate } from './report'
+import { isWithoutFile, NoFile } from './NoFile'
+import { byWaiting, effectsOf, inScope, placeOf, reasonBrief, reasonText, type Rate } from './report'
 import { Timeline } from './Timeline'
 import { useTuning, useWhatIf } from './tuningApi'
 import {
@@ -62,26 +65,17 @@ const modelRoute = (repo: string, workflow: string, edits: string[] = []): Tunin
   ...(edits.length ? { edits } : {}),
 })
 
-const listRoute = (only?: string): TuningRoute => ({
-  name: 'tuning',
-  tab: 'what-if',
-  ...(only ? { only } : {}),
-})
-
 /** The least height of the window, in rem, under which the panels are whole and the page scrolls: four figures, a dozen jobs and the ideas beside them. */
 const ROOM_ROWS = 54
 
 const perMonth = (r: Rate): string => (r.perMonth > 0 ? exact('count', Math.round(r.perMonth)) : 'n/a')
 
 const Models = ({ route }: { route: TuningRoute }) => {
-  const { data, isLoading, isError, error, refetch } = useTuning(route.only)
+  const { data, isLoading, isError, error, refetch } = useTuning(route.only, route.workflow)
   const first = useFirstLoad(isLoading, data !== undefined)
   const rows = useMemo(
-    () =>
-      (data?.workflows ?? [])
-        .filter(inScope({ repo: route.only }))
-        .toSorted((a, b) => Number(a.reason !== '') - Number(b.reason !== '')),
-    [data, route.only],
+    () => byWaiting((data?.workflows ?? []).filter(inScope({ repo: route.only, workflow: route.workflow }))),
+    [data, route.only, route.workflow],
   )
   return (
     <Cell
@@ -89,34 +83,42 @@ const Models = ({ route }: { route: TuningRoute }) => {
       title="Choose a workflow"
       span="full"
       size="fill"
-      info="A workflow can be tried once three of its runs in the range had the same jobs and those jobs explain the time the runs took within 10%."
+      info="A workflow can be tried once three of its runs in the range had the same jobs, and the times of those jobs add up to the duration of the runs within 10%."
       data={rows}
     >
       {isError && !data ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : first || !data ? (
         <Skeleton lines={8} />
+      ) : isWithoutFile(route.workflow) ? (
+        <NoFile />
       ) : rows.length === 0 ? (
         <NothingInRange
           title="No workflow ran in this range"
-          why="A model is made from the runs of the selected time range."
+          why="What a change would do is worked out from the runs of the selected time range."
         />
       ) : (
         <div className="pf-slot">
-          <Table label="Workflows that can be tried" className="tn-models" density="tight" sticky stack>
+          <Table
+            label="Workflows that can be tried"
+            className="tn-models"
+            density="tight"
+            sticky
+            stack="lines"
+          >
             <thead>
               <tr>
                 <th scope="col">Workflow</th>
                 <Th num tip="At the pace of the range.">
                   Runs in 30 days
                 </Th>
-                <Th num tip="The median of the runs the model is made from.">
-                  Wall time
+                <Th num tip="Half of its runs took this long or less.">
+                  Duration
                 </Th>
-                <Th num tip="How far the model is from the measured wall time.">
-                  Model error
+                <Th num tip="How far the duration that is worked out from the jobs is from the measured one.">
+                  Off by
                 </Th>
-                <th scope="col">What if</th>
+                <th scope="col">Made from</th>
               </tr>
             </thead>
             <tbody>
@@ -124,39 +126,43 @@ const Models = ({ route }: { route: TuningRoute }) => {
                 <tr key={`${w.repo}/${w.workflow}`}>
                   <Td className="col-main">
                     {w.reason ? (
-                      <span className="pf-name">
-                        <span className="dt-name clip">{w.workflow}</span>
-                        <span className="pf-sub clip">{w.repo}</span>
-                      </span>
+                      <ClipText className="dt-name" tip={placeOf(w)}>
+                        <RepoName repo={w.repo} /> · {w.workflow}
+                      </ClipText>
                     ) : (
-                      <span className="pf-name">
-                        <ClipLink
-                          className="dt-name row-link"
-                          to={href(modelRoute(w.repo, w.workflow))}
-                          tip={`Try changes to ${w.workflow} of ${w.repo}`}
-                        >
-                          {w.workflow}
-                        </ClipLink>
-                        <span className="pf-sub clip">{w.repo}</span>
-                      </span>
+                      <ClipLink
+                        className="dt-name row-link"
+                        to={href(modelRoute(w.repo, w.workflow))}
+                        tip={placeOf(w)}
+                      >
+                        <RepoName repo={w.repo} /> · {w.workflow}
+                      </ClipLink>
                     )}
                   </Td>
-                  <Td className="col-num mono" label="Runs in 30 days">
+                  <Td className="col-num mono" label="Runs in 30 days" unit="runs in 30 days">
                     {perMonth(w.rate)}
                   </Td>
-                  <Td className="col-num mono" label="Wall time">
-                    {w.check.wallS > 0 ? duration(w.check.wallS) : <span className="muted">n/a</span>}
+                  <Td
+                    className={w.check.wallS > 0 ? 'col-num col-lead mono' : 'col-num mono is-none'}
+                    label="Duration"
+                    unit="usually"
+                  >
+                    {w.check.wallS > 0 ? duration(w.check.wallS) : <Missing />}
                   </Td>
-                  <Td className="col-num mono" label="Model error">
-                    {w.reason ? <span className="muted">n/a</span> : pct(w.check.errorPct, 1)}
+                  <Td
+                    className={w.reason ? 'col-num mono is-none' : 'col-num mono'}
+                    label="Off by"
+                    unit="error"
+                  >
+                    {w.reason ? <Missing /> : pct(w.check.errorPct, 1)}
                   </Td>
-                  <Td className="col-text" label="What if">
+                  <Td className="col-text" label="Made from" unit={w.reason ? undefined : 'read'}>
                     {w.reason ? (
                       <ClipText className="muted" tip={reasonText(w.reason)}>
                         {reasonBrief(w.reason)}
                       </ClipText>
                     ) : (
-                      `Made from ${plural(w.check.runs, 'run')}`
+                      plural(w.check.runs, 'run')
                     )}
                   </Td>
                 </tr>
@@ -175,7 +181,7 @@ const deltaOf = (now: number, next: number, say: (v: number) => string, neutral 
   const share = now > 0 && !neutral ? `, ${pct((100 * Math.abs(d)) / now)}` : ''
   return {
     text: `${say(Math.abs(d))}${share} ${d < 0 ? 'less' : 'more'}`,
-    tone: neutral ? 'neutral' : d < 0 ? 'ok' : 'danger',
+    tone: neutral || d < 0 ? 'neutral' : 'warn',
   }
 }
 
@@ -201,9 +207,9 @@ const Figures = ({ data, after }: { data: WhatIf | null; after: Plan | null }) =
     <StatGrid>
       <Stat
         id="tuning-wall"
-        title="Wall time"
-        info="From the start of the run to the end of its last job, as the model plans it."
-        {...figure((p) => p.wallS, duration, data ? `The runs took ${duration(data.check.wallS)}` : '')}
+        title="Duration"
+        info="From the start of the run to the end of its last job, worked out from its jobs."
+        {...figure((p) => p.wallS, duration, data ? `Measured: ${duration(data.check.wallS)}` : '')}
       />
       <Stat
         id="tuning-cost"
@@ -211,14 +217,16 @@ const Figures = ({ data, after }: { data: WhatIf | null; after: Plan | null }) =
         info="Every job rounded up to a full minute, at the prices set in Mitoshi."
         {...figure(
           (p) => p.costMicros,
-          money,
-          today && month > 0 ? `${money(today.costMicros * month)} in 30 days` : 'Every job in full minutes',
+          microUsd,
+          today && month > 0
+            ? `${microUsd(today.costMicros * month)} in 30 days`
+            : 'Every job in full minutes',
         )}
       />
       <Stat
         id="tuning-runner-time"
-        title="Runner time"
-        info="The time of all machines of the run together."
+        title="Machine time"
+        info="The time of all runners added up. Jobs that run side by side make it larger than the duration."
         {...figure(
           (p) => p.runnerS,
           duration,
@@ -241,7 +249,7 @@ const monthLine = (today: Plan, after: Plan, rate: Rate): string => {
   const cost = (today.costMicros - after.costMicros) * rate.perMonth
   const parts = [
     ...(Math.abs(wall) >= 60 ? [`${duration(Math.abs(wall))} ${wall > 0 ? 'less' : 'more'} waiting`] : []),
-    ...(Math.abs(cost) >= 10_000 ? [`${money(Math.abs(cost))} ${cost > 0 ? 'less' : 'more'} to pay`] : []),
+    ...(Math.abs(cost) >= 10_000 ? [`${microUsd(Math.abs(cost))} ${cost > 0 ? 'less' : 'more'} to pay`] : []),
   ]
   return parts.length ? `In 30 days, at ${perMonth(rate)} runs: ${parts.join(' and ')}.` : ''
 }
@@ -275,7 +283,7 @@ const IdeaList = ({ ideas, changes }: { ideas: Idea[]; changes: Changes }) => (
             />
             <span className="wi-effects">
               {effectsOf(savingOf(i)).map((e) => (
-                <span key={e.key} className={`tn-effect tone-${e.tone}`}>
+                <span key={e.key} className={e.worse ? 'tn-effect is-worse' : 'tn-effect'}>
                   {e.text}
                 </span>
               ))}
@@ -341,7 +349,11 @@ const Model = ({ repo, workflow, edits: texts }: { repo: string; workflow: strin
         <GuidedEmpty
           title={`${workflow} cannot be tried in this range`}
           why={`${reasonText(data.reason)}. ${data.check.considered > 0 ? `${plural(data.check.considered, 'run')} that succeeded were looked at. ` : ''}A wider time range can give the model more runs.`}
-          action={routeAction(listRoute(repo), 'Choose another workflow')}
+          action={{
+            kind: 'button',
+            label: 'Choose another workflow',
+            onClick: () => setVariable('workflow', []),
+          }}
         />
       </Cell>
     )
@@ -363,13 +375,15 @@ const Model = ({ repo, workflow, edits: texts }: { repo: string; workflow: strin
           id="tuning-model"
           title="When each job works"
           size={size}
-          info="One bar for each job, from its first machine to its last. A job on the critical path delays the run when it takes longer."
+          info="One bar for each job, from its first machine to its last. A job on the longest path delays the run when it takes longer."
           busy={result.asking && result.currentData === undefined && !first}
           data={after?.legs ?? today?.legs}
           actions={
-            <Button variant="ghost" disabled={edits.length === 0} onClick={() => change([])}>
-              Clear the changes
-            </Button>
+            edits.length > 0 ? (
+              <Button variant="ghost" onClick={() => change([])}>
+                Clear the changes
+              </Button>
+            ) : null
           }
         >
           {first || !data || !today ? (
@@ -408,8 +422,8 @@ const Model = ({ repo, workflow, edits: texts }: { repo: string; workflow: strin
                 }}
               />
               <section className="wi-part" aria-labelledby="wi-critical">
-                <h4 id="wi-critical">Critical path</h4>
-                <Path label={after ? 'Today' : 'The jobs that set the wall time'} ids={today.critical} />
+                <h4 id="wi-critical">Longest path</h4>
+                <Path label={after ? 'Today' : 'The jobs that set the duration'} ids={today.critical} />
                 {after ? <Path label="With the changes" ids={after.critical} /> : null}
               </section>
               {answer && answer.assumptions.length > 0 ? (
@@ -423,7 +437,7 @@ const Model = ({ repo, workflow, edits: texts }: { repo: string; workflow: strin
                 </section>
               ) : null}
               <section className="wi-part" aria-labelledby="wi-error">
-                <h4 id="wi-error">How close the model is</h4>
+                <h4 id="wi-error">How exact this is</h4>
                 <p className="pf-note">{errorLine(data.check)}</p>
               </section>
             </div>
@@ -461,8 +475,8 @@ const Model = ({ repo, workflow, edits: texts }: { repo: string; workflow: strin
               )}
               <p className="pf-note">
                 The YAML of the changes worth making is under{' '}
-                <RouteLink className="goes" to={href({ name: 'tuning', only: repo, workflow })}>
-                  Next changes
+                <RouteLink className="goes" to={href({ name: 'tuning' })}>
+                  What to change
                 </RouteLink>
                 .
               </p>
@@ -474,7 +488,7 @@ const Model = ({ repo, workflow, edits: texts }: { repo: string; workflow: strin
                 value={job.id}
                 options={data.jobs.map((j) => ({
                   value: j.id,
-                  label: j.critical ? `${j.name} (on the critical path)` : j.name,
+                  label: j.critical ? `${j.name} (on the longest path)` : j.name,
                 }))}
                 onChange={setChosen}
               />
@@ -493,9 +507,9 @@ const Model = ({ repo, workflow, edits: texts }: { repo: string; workflow: strin
   )
 }
 
-/** What a change to a workflow would do to its wall time, its critical path and its cost, from a model that is checked against its runs. */
+/** What a change to a workflow would do to its duration, its longest path and its cost, from a model that is checked against its runs. */
 export const WhatIfView = ({ route }: { route: TuningRoute }) =>
-  route.only && route.workflow ? (
+  route.only && route.workflow && !isWithoutFile(route.workflow) ? (
     <Model
       key={`${route.only}/${route.workflow}`}
       repo={route.only}

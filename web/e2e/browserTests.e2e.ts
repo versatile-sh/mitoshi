@@ -201,6 +201,26 @@ test.describe('browser tests', () => {
     await expect(slider).toHaveAttribute('aria-valuetext', '100% expected, 0% actual')
   })
 
+  test('keep the choice of the comparison beside its menu, however narrow the window is', async ({
+    page,
+  }) => {
+    await open(page, VISUAL)
+    const head = page.locator('#e2e-compare > .cell-head')
+    const menu = head.locator('.panel-menu')
+    for (const width of [1280, 900, 768, 700, 620, 560, 480, 420, 360]) {
+      await page.setViewportSize({ width, height: 900 })
+      const choice = head.locator('.segmented-picker, .segmented-host:not(.is-compact) > .segmented')
+      await expect(choice).toHaveCount(1)
+      const gap = async () => {
+        const [left, right] = [await choice.boundingBox(), await menu.boundingBox()]
+        if (!left || !right) return 0
+        const above = left.y + left.height <= right.y || right.y + right.height <= left.y
+        return above ? 0 : right.x - (left.x + left.width)
+      }
+      await expect.poll(gap, { message: `${width} px wide` }).toBeGreaterThanOrEqual(0)
+    }
+  })
+
   test('wait for a run whose reports are still being read, then show it', async ({ page }) => {
     let asked = 0
     await page.route('**/demo/run/e2e.json', async (route) => {
@@ -220,9 +240,8 @@ test.describe('browser tests', () => {
 
   test('never open a repository by themselves, not even the last one seen', async ({ page }) => {
     const picker = page.getByRole('button', { name: /^Repository/ })
-    await open(page, `/tests/results/${REPO}?tab=flaky`)
-    await expect(picker).toContainText(REPO)
-    for (const place of ['/', '/tests']) await goTo(page, place)
+    await open(page, `/r/${REPO}`)
+    await goTo(page, '/tests')
     await expect(picker).toContainText('All')
     await page.reload()
     await expect(picker).toContainText('All')
@@ -230,13 +249,13 @@ test.describe('browser tests', () => {
   })
 })
 
-test('the repository list opens in place, whole on the screen, and only a choice opens a repository', async ({
+test('the repository list opens in place, whole on the screen, and only a choice narrows the page', async ({
   page,
 }) => {
   await open(page, '/tests')
   await page.getByRole('button', { name: /^Repository/ }).click()
   const list = page.locator('[data-slot="popover-content"]')
-  const choice = list.getByRole('option', { name: REPO })
+  const choice = list.getByRole('option', { name: 'vtc', exact: true })
   await expect(choice).toBeVisible()
   const box = await list.boundingBox()
   const size = page.viewportSize()
@@ -245,8 +264,8 @@ test('the repository list opens in place, whole on the screen, and only a choice
   expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(size?.width ?? 0)
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(size?.height ?? 0)
   expect(await list.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1)
-  expect(await placeOf(page)).toBe('/tests')
+  expect(new URL(page.url()).searchParams.has('var-repo')).toBe(false)
   await choice.click()
-  await expect.poll(() => placeOf(page)).toBe(`/tests/results/${REPO}`)
+  await expect.poll(() => new URL(page.url()).searchParams.getAll('var-repo')).toEqual([REPO])
   await expect(list).toHaveCount(0)
 })

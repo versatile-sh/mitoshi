@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"sync"
 
-	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
@@ -70,14 +69,11 @@ func giveBack(held map[string]int, key string) {
 	}
 }
 
-func callerOf(r *http.Request) string {
+func (g *Guard) callerOf(r *http.Request) string {
 	if tokenAuthPath(r.URL.Path) {
 		return ""
 	}
-	shown := httpx.Bearer(r)
-	if c, err := r.Cookie(auth.SessionCookie); err == nil {
-		shown = c.Value
-	}
+	shown := g.cfg.Auth.SessionValue(r)
 	if shown == "" {
 		return ""
 	}
@@ -102,7 +98,7 @@ func (g *Guard) LimitRequests(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		address, caller := httpx.ClientIP(r, g.cfg.TrustedProxies), callerOf(r)
+		address, caller := httpx.ClientIP(r, g.cfg.TrustedProxies), g.callerOf(r)
 		if !addresses.Allow(address) {
 			g.refuse(w, r, refusedAddress)
 			return

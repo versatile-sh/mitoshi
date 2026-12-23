@@ -44,11 +44,16 @@ export const readPreferences = (v: unknown): Preferences | null => {
 }
 
 /** What the server accepts: the document without the fields it sets itself. */
-export const bodyOf = ({ org, favourites, boards }: Preferences): Omit<Preferences, 'updated_at'> => ({
+export type PreferencesBody = Omit<Preferences, 'updated_at'>
+
+/** The document to send. Without `withBoards` it says nothing about the dashboards, and the server keeps the ones it has. */
+export const bodyOf = ({ org, favourites, boards }: Preferences, withBoards = true): PreferencesBody => ({
   org,
   favourites,
-  ...(boards ? { boards } : {}),
+  ...(boards && withBoards ? { boards } : {}),
 })
+
+export const isSameAs = (a: Preferences, b: Preferences): boolean => JSON.stringify(a) === JSON.stringify(b)
 
 export const isEmpty = (p: Preferences): boolean =>
   p.org === '' && p.favourites.length === 0 && p.boards === undefined
@@ -94,13 +99,14 @@ export const orgsOf = (repos: string[]): string[] => {
   )
 }
 
-/** The organization the screen is in: the open repository's, else the one the person chose, else the first, always spelled as the list spells it. */
-export const resolveOrg = (orgs: string[], routeRepo: string, saved: string): string => {
-  if (routeRepo !== '') {
-    const owner = ownerOf(routeRepo)
-    return orgs.find((o) => sameOrg(o, owner)) ?? owner
-  }
-  return orgs.find((o) => sameOrg(o, saved)) ?? orgs[0] ?? ''
+/** What decides which organization the screen is in: the open repository, the one in the filter of every page, the organization the person chose and the one the server puts first. */
+export type OrgFacts = { open?: string | null; held?: string; saved: string; first?: string | undefined }
+
+/** The organization the screen is in: the open repository's, else that of the one in the filter where the person has it, else the one they chose, else the one the server puts first, else the first of the alphabet; always spelled as the list spells it. */
+export const resolveOrg = (orgs: string[], { open, held = '', saved, first = '' }: OrgFacts): string => {
+  const listed = (org: string): string | undefined => orgs.find((o) => sameOrg(o, org))
+  if (open) return listed(ownerOf(open)) ?? ownerOf(open)
+  return listed(ownerOf(held)) ?? listed(saved) ?? listed(first) ?? orgs[0] ?? ''
 }
 
 export const orgLabel = (org: string): string => (sameOrg(org, LOCAL_ORG) ? 'Local' : org)

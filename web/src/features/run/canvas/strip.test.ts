@@ -100,6 +100,15 @@ describe('the strip of a job', () => {
     ])
   })
 
+  it('says the whole name of a step, however long, and no more of a short one than its label', () => {
+    const long = `go test ${'./internal/some/package '.repeat(6)}`.trim()
+    const titles = ['Run make', `Run ${long}`].map((name) => {
+      const [piece] = stripOf(job({ id: 1, step_views: [step({ name })] }), undefined, 0).pieces
+      return piece && pieceText(piece).title
+    })
+    expect(titles).toEqual(['make', `Run ${long}`])
+  })
+
   it('leaves room for what is still expected of a job that runs', () => {
     const live = job({
       id: 1,

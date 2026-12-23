@@ -16,8 +16,8 @@ describe('PickList', () => {
   })
 
   it('marks the open row only', () => {
-    expect(html.match(/is-picked/g)).toHaveLength(1)
-    expect(html).toMatch(/<li class="is-picked">.*Second/)
+    expect(html.match(/is-open/g)).toHaveLength(1)
+    expect(html).toMatch(/<li class="is-open">.*Second/)
     expect(html.match(/aria-current/g)).toHaveLength(1)
   })
 })

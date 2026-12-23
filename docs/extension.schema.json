@@ -163,7 +163,7 @@
             "required": ["from", "measure"],
             "properties": {
               "from": { "enum": ["runs", "jobs", "findings", "tests"] },
-              "measure": { "type": "string", "description": "count, failures, failure_rate or flaky; duration, queue or cost with _avg, _p50, _p95, _sum or _max; the bare name for a histogram." },
+              "measure": { "type": "string", "description": "count, failures, failure_rate (of those that passed or failed) or flaky; duration, queue or cost with _avg, _p50, _p95, _sum or _max; the bare name for a histogram." },
               "by": { "$ref": "#/$defs/words", "description": "One or two names: hour, day or week for a chart over time, and then repo, workflow, branch and the other names of what is counted." },
               "where": { "type": "object", "additionalProperties": { "$ref": "#/$defs/words" }, "description": "Names and the words they must have; a * at the end stands for any ending." },
               "since": { "type": "string", "pattern": "^[1-9][0-9]{0,3}[hd]$", "default": "7d" },

@@ -25,9 +25,9 @@ export const RepeatRow = memo(({ r, ...pick }: RowPick & { r: Repeat }) => {
         <span className="lg-times mono">{`${formatCount(lines.length)}×`}</span>
         <Badge tone={levelTone[sample.level]}>{sample.level}</Badge>
         <ClipText className="lg-place" tabbable={false}>
-          {only && !second ? nameOf(only) : `${repos.length} repositories`}
+          {only && !second ? nameOf(only) : `${formatCount(repos.length)} repositories`}
         </ClipText>
-        <span className="lg-text mono">
+        <span className="lg-words mono">
           <span className="clip">{firstLine(readable(sample.text)).head}</span>
         </span>
         <span className="lg-last">

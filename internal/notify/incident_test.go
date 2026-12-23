@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -73,6 +74,64 @@ func TestPagerDutyTriggersThenResolvesWhenTheWorkflowGoesGreen(t *testing.T) {
 
 	n.Observe(view(4, model.ConclusionSuccess))
 	rec.none(t)
+}
+
+func TestSendTellsAnIncidentToolOfARunThatEndedBefore(t *testing.T) {
+	t.Parallel()
+	rec := newRecorder(t)
+	spec := notify.Spec{Type: notify.TypePagerDuty, URLEnv: "PD_URL", RoutingKeyEnv: "PD_KEY"}
+	n, _ := start(t, []notify.Spec{spec}, map[string]string{"PD_URL": rec.srv.URL, "PD_KEY": "routing-key-1"}, notify.Options{})
+	before := now.Add(-time.Hour)
+	red := view(9, model.ConclusionFailure)
+	red.Run.CompletedAt = &before
+	n.Observe(red)
+	rec.none(t)
+	red.Run.ID = 10
+	n.Send(context.Background(), red)
+	if trig := decode(t, rec.next(t)); trig["event_action"] != "trigger" {
+		t.Errorf("an incident tool is told %v", trig)
+	}
+	rec.none(t)
+}
+
+func TestSendClosesAnAlertThatAnEarlierProcessOpened(t *testing.T) {
+	t.Parallel()
+	pager := func(on, repos []string) notify.Spec {
+		return notify.Spec{Type: notify.TypePagerDuty, URLEnv: "PD_URL", RoutingKeyEnv: "PD_KEY", On: on, Repos: repos}
+	}
+	red, green, stopped := view(1, model.ConclusionFailure), view(2, model.ConclusionSuccess), view(3, model.ConclusionCancelled)
+	for name, tc := range map[string]struct {
+		spec notify.Spec
+		runs []model.RunView
+		did  []string
+	}{
+		"a failure, then a success":   {pager(nil, nil), []model.RunView{red, green}, []string{"trigger", "resolve"}},
+		"a success alone":             {pager([]string{"failure", "finding:high"}, nil), []model.RunView{green}, []string{"resolve"}},
+		"a run that was cancelled":    {pager(nil, nil), []model.RunView{stopped}, nil},
+		"it hears of findings only":   {pager([]string{"finding:high"}, nil), []model.RunView{green}, nil},
+		"it takes another one":        {pager(nil, []string{"acme/other"}), []model.RunView{green}, nil},
+		"a chat has nothing to close": {notify.Spec{Type: notify.TypeSlack, URLEnv: "PD_URL"}, []model.RunView{green}, nil},
+	} {
+		rec := newRecorder(t)
+		var did []string
+		told := 0
+		for _, v := range tc.runs {
+			n, _ := start(t, []notify.Spec{tc.spec}, map[string]string{"PD_URL": rec.srv.URL, "PD_KEY": "k"}, notify.Options{})
+			n.Send(t.Context(), v)
+			told += notify.Raises([]notify.Spec{tc.spec}, v)
+		}
+		for range tc.did {
+			sent := decode(t, rec.next(t))
+			did = append(did, sent["event_action"].(string))
+			if sent["dedup_key"] != "mitoshi:acme/app:ci:failure" {
+				t.Errorf("%s: key %v", name, sent["dedup_key"])
+			}
+		}
+		rec.none(t)
+		if !slices.Equal(did, tc.did) || told != len(tc.did) {
+			t.Errorf("%s: the tool was told %q, want %q; counted %d", name, did, tc.did, told)
+		}
+	}
 }
 
 func TestIncidentIOSendsABearerTokenAndResolvesTheSameKey(t *testing.T) {
@@ -227,5 +286,28 @@ func TestIncidentSinkFailsAtStartWhenACredentialIsEmpty(t *testing.T) {
 	_, err := notify.New(context.Background(), []notify.Spec{spec}, notify.Options{Getenv: env(nil), Now: func() time.Time { return now }})
 	if err == nil || !strings.Contains(err.Error(), "PD_KEY") {
 		t.Fatalf("New error = %v", err)
+	}
+}
+
+func TestTheNextTryOfAnUpdateOfDependabotClosesItsAlert(t *testing.T) {
+	t.Parallel()
+	rec := newRecorder(t)
+	spec := notify.Spec{Type: notify.TypePagerDuty, URLEnv: "PD_URL", RoutingKeyEnv: "PD_KEY", On: []string{"failure"}}
+	n, _ := start(t, []notify.Spec{spec}, map[string]string{"PD_URL": rec.srv.URL, "PD_KEY": "k"}, notify.Options{})
+	update := func(id int64, name string, end model.Conclusion) {
+		v := view(id, end)
+		v.Run.Workflow, v.Run.Title = name, name
+		n.Observe(v)
+	}
+	update(1, "npm_and_yarn in /web for vite - Update #12", model.ConclusionFailure)
+	red := decode(t, rec.next(t))
+	if told := red["payload"].(map[string]any)["summary"]; told != "Dependabot: npm in /web for vite failed in acme/app" {
+		t.Errorf("the alert says %v", told)
+	}
+	update(2, "go_modules in /. - Update #13", model.ConclusionSuccess)
+	rec.none(t)
+	update(3, "npm_and_yarn in /web for vite - Update #14", model.ConclusionSuccess)
+	if green := decode(t, rec.next(t)); green["event_action"] != "resolve" || green["dedup_key"] != red["dedup_key"] {
+		t.Errorf("the next try that passes says %v, the alert was %v", green, red["dedup_key"])
 	}
 }

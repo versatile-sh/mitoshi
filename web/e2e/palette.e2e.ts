@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { at, placeOf } from './open'
+import { REPO, RUN_THAT_GOES_ON } from './pages'
 
 const LABEL = '[data-slot="palette-label"]'
 
@@ -26,6 +27,27 @@ const openPalette = async (page: Page, place = '/') => {
 }
 
 const marked = (page: Page) => page.locator('[role="option"][data-highlighted]')
+
+const fieldOf = (page: Page) => page.getByRole('combobox', { name: 'Command palette' })
+
+const opener = (page: Page) => page.getByRole('button', { name: 'Search or jump to' })
+
+/** The code of the search, which comes apart from the rest of the app. */
+const SEARCH = /\/assets\/(?:Search|Palette)-[^/]+\.js$/
+
+/** Types letter after letter without a look at the page, until the field has been there for some of them, and says what was typed. */
+const typeOnAndOn = async (page: Page): Promise<string> => {
+  let typed = ''
+  let there = 0
+  for (const letter of 'abcdefghijklmnopqrstuvwxyz'.repeat(8)) {
+    await page.keyboard.press(letter)
+    typed += letter
+    await page.waitForTimeout(30)
+    if (there > 0 || (await fieldOf(page).count()) > 0) there += 1
+    if (there > 10) break
+  }
+  return typed
+}
 
 /** Keeps a part of the code on its way until the returned function is called. */
 const holdCode = async (page: Page, file: RegExp): Promise<() => void> => {
@@ -139,7 +161,7 @@ test.describe('command palette', () => {
 
   for (const place of ['/', '/?tab=dashboard'])
     test(`gives a panel of ${place} the whole of it, and puts it back`, async ({ page }) => {
-      const large = page.locator('[data-large], [data-whole]')
+      const large = page.locator('.cell[data-large], [data-whole]')
       await page.goto(at(place))
       await page.locator('section.cell[id]').first().waitFor()
       await page.keyboard.press('Control+k')
@@ -153,6 +175,49 @@ test.describe('command palette', () => {
       await page.keyboard.press('Enter')
       await expect(large).toHaveCount(0)
     })
+
+  test('says in its row what an action has done, also when the action itself is gone by then', async ({
+    page,
+  }) => {
+    await openPalette(page, `/run/${RUN_THAT_GOES_ON}`)
+    await page.keyboard.type('stop following')
+    await expect.poll(() => labels(page).then((l) => l[0])).toBe('Stop following')
+    await page.keyboard.press('Enter')
+    await expect(fieldOf(page)).toHaveCount(0)
+    await page.keyboard.press('Control+k')
+    await page.keyboard.type('follow')
+    await expect.poll(() => labels(page).then((l) => l[0])).toBe('Follow')
+    const answer = marked(page).filter({ hasText: /^Following/ }).waitFor()
+    await page.keyboard.press('Enter')
+    await answer
+    await expect(fieldOf(page)).toHaveCount(0)
+  })
+
+  test('finds a changed file of the pull request on screen, and again after the reader has moved on', async ({
+    page,
+  }) => {
+    const head = page.locator('[data-file="testdata/timings.json"] .file-toggle')
+    const named = /[?&]file=testdata%2Ftimings\.json/
+    const jump = async () => {
+      await page.keyboard.press('Control+k')
+      await page.keyboard.type('timings')
+      await expect.poll(() => labels(page).then((l) => l[0])).toBe('timings.json')
+      await page.keyboard.press('Enter')
+      await expect(page).toHaveURL(named)
+      await expect(head).toHaveAttribute('aria-expanded', 'true')
+      await expect(head).toBeInViewport()
+    }
+    await page.goto(at(`/pr/${REPO}/709?tab=files`))
+    await page.locator('.file-toggle').first().waitFor()
+    await jump()
+    await page.locator('.files-diffs').hover()
+    await expect(async () => {
+      await page.mouse.wheel(0, -3_000)
+      await expect(page).not.toHaveURL(named, { timeout: 500 })
+    }).toPass()
+    await expect(head).not.toBeInViewport()
+    await jump()
+  })
 
   test('takes the keys in the search of Settings from its first opening on', async ({ page }) => {
     await page.goto(at('/settings/display'))
@@ -177,5 +242,61 @@ test.describe('command palette', () => {
     await page.keyboard.press('Escape')
     await expect(page.getByRole('menu')).toHaveCount(0)
     await expect(page.getByRole('combobox', { name: 'Command palette' })).toBeFocused()
+  })
+})
+
+test.describe('the keys of an opening search', () => {
+  test.beforeEach(({}, info) => {
+    test.skip(
+      !['1280x720', '390x844'].includes(info.project.name),
+      'one desktop and one phone size are enough for a behaviour check',
+    )
+  })
+
+  test('loses no letter that is typed before, while and after it is drawn', async ({ page }) => {
+    const bring = await holdCode(page, SEARCH)
+    await page.goto(at('/runs'))
+    await opener(page).waitFor()
+    const session = await page.context().newCDPSession(page)
+    await session.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+    await page.keyboard.press('Control+k')
+    await page.keyboard.type('vtcx', { delay: 30 })
+    await page.keyboard.press('Backspace')
+    bring()
+    const rest = await typeOnAndOn(page)
+    await expect(fieldOf(page)).toHaveValue(`vtc${rest}`)
+  })
+
+  test('takes every letter from the click on its button on', async ({ page }) => {
+    await page.goto(at('/runs'))
+    await opener(page).click()
+    const typed = await typeOnAndOn(page)
+    await expect(fieldOf(page)).toHaveValue(typed)
+  })
+
+  test('goes where Enter sends it, also when Enter came before its field', async ({ page }) => {
+    const bring = await holdCode(page, SEARCH)
+    await page.goto(at('/'))
+    await opener(page).waitFor()
+    await page.keyboard.press('Control+k')
+    await page.keyboard.type('failures')
+    await page.keyboard.press('Enter')
+    bring()
+    await expect.poll(() => placeOf(page)).toBe('/failures')
+    await expect(fieldOf(page)).toHaveCount(0)
+  })
+
+  test('stays closed when Escape came before its field, and forgets what was typed', async ({ page }) => {
+    const bring = await holdCode(page, SEARCH)
+    await page.goto(at('/'))
+    await opener(page).waitFor()
+    await page.keyboard.press('Control+k')
+    await page.keyboard.type('cost')
+    await page.keyboard.press('Escape')
+    bring()
+    await page.waitForLoadState('networkidle')
+    await expect(fieldOf(page)).toHaveCount(0)
+    await page.keyboard.press('Control+k')
+    await expect(fieldOf(page)).toHaveValue('')
   })
 })

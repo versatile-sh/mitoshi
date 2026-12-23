@@ -121,10 +121,6 @@ const usesOf = (r: RunCaches, jobId: number): CacheUse[] => r.jobs.find((j) => j
 export const cacheOfStep = (r: RunCaches, jobId: number, step: number): CacheUse | null =>
   worst(usesOf(r, jobId).filter((u) => u.step === step))
 
-/** The worst restore of a job, or null when it restored nothing; a save never speaks for a job. */
-export const cacheOfJob = (r: RunCaches, jobId: number): CacheUse | null =>
-  worst(usesOf(r, jobId).filter((u) => weight[u.result] < weight.not_saved))
-
 /** The size and the time of a use, as far as the log says them: `116 MB in 3.5s`. */
 export const cacheSizeAndTime = (u: CacheUse): string => {
   const size = u.sizeBytes === null ? '' : bytes(u.sizeBytes)

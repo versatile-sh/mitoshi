@@ -23,7 +23,6 @@ const held = vi.hoisted(() => ({ cards: [] as unknown[] }))
 
 vi.mock('../../app/config', () => ({ useConfig: () => ({ mode: 'server', repos: [], sampler: true }) }))
 vi.mock('../overview/api', () => ({ useOverviewData: () => ({ repos: held.cards, at: '' }) }))
-vi.mock('../extensions/ExtensionLinks', () => ({ ExtensionLinks: () => null }))
 
 const render = (repo = 'acme/web'): string => renderToStaticMarkup(<RepoHeader repo={repo} />)
 

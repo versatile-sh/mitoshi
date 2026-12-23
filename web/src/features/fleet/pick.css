@@ -12,7 +12,7 @@
   border-block-end: 1px solid var(--line);
 }
 .pick-list {
-  --row: 5.25rem;
+  --row: 5.1875rem;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   margin: 0;
@@ -27,9 +27,13 @@
   padding: var(--space-2) var(--pad-card);
   border-block-end: 1px solid var(--line);
   content-visibility: auto;
-  contain-intrinsic-block-size: auto var(--row);
+  contain-intrinsic-block-size: auto calc(var(--row) - 2 * var(--space-2) - 1px);
+  scroll-margin-block: var(--row);
 }
-.pick-list > li.is-picked {
+.pick-list:not(:has(> :first-child > .pick-note)) {
+  --row: 3.8125rem;
+}
+.pick-list > li.is-open {
   background: var(--accent-soft);
 }
 .pick-name {
@@ -57,8 +61,9 @@
   flex: none;
 }
 .pick-marks {
-  display: flex;
-  gap: var(--space-1);
+  display: grid;
+  grid-template-columns: 4.5rem auto;
+  justify-items: start;
 }
 .pick-figures {
   display: flex;

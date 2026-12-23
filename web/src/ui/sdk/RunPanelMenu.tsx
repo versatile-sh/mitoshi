@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/react/menu'
+import { createMenuController, Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/react/menu'
 import { useClipboard } from '../../lib/clipboard'
 import { shareLink, useLarge } from '../../lib/panelLink'
 import { Button } from '../Button'
@@ -10,6 +10,7 @@ import type { PanelTools, RunPanelMenuProps } from '../RunPanelMenu'
 import { SaveItems, TableItem, useChartTools, useNote } from './chartTools'
 import { Dialog } from './Dialog'
 import { actOnPlace, PlaceItems } from './PlaceItems'
+import { usePressed } from './pressed'
 import { actOnSize, SizeItem } from './SizeItem'
 import './sdk.css'
 
@@ -25,6 +26,9 @@ export const RunPanelMenu = ({
   openOnMount = false,
 }: RunPanelMenuProps & OpenOnMount) => {
   const place = usePanelPlace()
+  const [menu] = useState(() => createMenuController())
+  const [close] = useState(() => () => void menu.close())
+  const pressed = usePressed(close, target)
   const [inspecting, setInspecting] = useState(false)
   const [aiCopied, copyAi] = useClipboard()
   const [linkCopied, copyLink] = useClipboard()
@@ -45,11 +49,11 @@ export const RunPanelMenu = ({
 
   return (
     <span className="panel-menu">
-      <Menu onAction={act} defaultOpen={openOnMount}>
+      <Menu controller={menu} onAction={act} defaultOpen={openOnMount} onOpenChange={pressed.onOpenChange}>
         <MenuTrigger className="btn btn-ghost btn-icon" aria-label={`Panel menu: ${title}`}>
           <Icon name={note ? 'check' : 'more'} />
         </MenuTrigger>
-        <MenuContent aria-label={`${title} actions`} align="end">
+        <MenuContent aria-label={`${title} actions`} align="end" {...pressed.place}>
           <PlaceItems place={place} />
           {place ? null : <SizeItem id={id} panel={target} />}
           <TableItem panel={target} />

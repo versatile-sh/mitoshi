@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
@@ -21,6 +22,8 @@ func TestPublicMessageHidesBackendDetail(t *testing.T) {
 	}{
 		"validation": {badArgs("limit must be between 1 and %d", 5), "limit must be between 1 and 5"},
 		"wrapped":    {fmt.Errorf("url_a: %w", badArgs("bad")), "bad"},
+		"choices":    {fmt.Errorf("url_a: %w", Choices("no such job", []string{"a"})), "no such job"},
+		"github":     {fmt.Errorf("run: %w", github.Explain(&github.APIError{Status: 410, Message: "Gone"})), "GitHub has deleted it (Gone). It keeps logs and artifacts for a limited time."},
 		"internal":   {errors.New("pq: password authentication failed for user x"), "the backend could not complete the request"},
 		"deadline":   {context.DeadlineExceeded, "the request timed out"},
 		"log gone":   {model.ErrLogGone, model.ErrLogGone.Error()},

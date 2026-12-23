@@ -31,7 +31,9 @@ var extensionFlags = map[string][]string{"new": {"program", "dir"}, "check": {"s
 // MainExtension runs mitoshi extension: it writes an extension to start from, checks one and says what it would do, or lists the ones of a folder.
 func MainExtension(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	c := cli.New("extension", "new <kind> <name> | check <folder> | list",
-		"Writes an extension to start from, checks one and says what it would do, or lists the ones that serve loads. The kinds are "+strings.Join(extension.Kinds, ", ")+".")
+		"Writes an extension to start from, checks one and says what it would do, or lists the ones that serve loads. The kinds are "+strings.Join(extension.Kinds, ", ")+".").
+		Example("mitoshi extension new link coverage-report", "write one that puts a link on a page").
+		Example("mitoshi extension check coverage-report", "find its mistakes and see what it would do")
 	program := c.Bool("program", false, "new: write a program instead of data; for a detector or a test-reader")
 	dir := c.String("dir", "", "new: the `folder` to write it in, else the one you are in; list: the folder to read, else the one of serve")
 	sample := c.String("sample", "", "check: a report `file` for its test readers, else the files in its folder samples")
@@ -222,6 +224,9 @@ func (x extensionTool) check(ctx context.Context, dir, sample string) int {
 		x.say("\nIn a run that is made up it finds:")
 		for _, f := range r.Findings {
 			x.say("  %-8s %s", f.Severity, shown(f.Title))
+			if f.Happened != "" {
+				x.say("  %-8s %s", "", shown(f.Happened))
+			}
 		}
 	}
 	for _, s := range r.Results {

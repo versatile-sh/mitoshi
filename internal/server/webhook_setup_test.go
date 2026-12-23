@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -41,6 +44,9 @@ func (f *fakeGitHubHooks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.hooks = append(f.hooks, body)
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(map[string]any{"id": 31})
+	case r.Method == http.MethodPatch && len(f.hooks) == 1:
+		f.hooks[0]["events"] = body["events"]
+		_ = json.NewEncoder(w).Encode(f.hooks[0])
 	case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/pings"):
 		w.WriteHeader(http.StatusNoContent)
 	default:
@@ -90,6 +96,67 @@ func TestWebhookSetupRegistersVerifiesPingsAndAudits(t *testing.T) {
 	rec = send(s.Handler(), http.MethodPost, "/api/integrations/webhooks/verify", `{"scope":"o/r","callback_url":"https://m.example/api/webhook"}`)
 	if rec.Code != http.StatusOK || decode(t, rec)["report"].(map[string]any)["found"] != true {
 		t.Fatalf("verify: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestAWebhookSetUpBeforeSaysWhatItLacksUntilItIsAdded(t *testing.T) {
+	t.Parallel()
+	fake := &fakeGitHubHooks{hooks: []map[string]any{{
+		"id": 7, "active": true, "events": []string{"workflow_run", "workflow_job", "check_run", "pull_request", "member", "repository"},
+		"config": map[string]any{"url": "https://m.example/api/webhook"},
+	}}}
+	gh := httptest.NewServer(fake)
+	defer gh.Close()
+	hub := &hookHub{fakeHub: newFakeHub(), sources: []live.SourceInfo{{Repo: "o/polled", Source: live.SourcePolling}, {Repo: "o/r", Source: live.SourceWebhook}}}
+	h := New(Deps{
+		Hub: hub, Store: &fakeStore{}, UI: testUI, Now: func() time.Time { return time.Unix(1700000000, 0) },
+		HookClient: func(context.Context) (*github.Client, error) { return github.NewClient("tok", gh.URL), nil },
+	}, Options{Mode: core.ModeLocal, PublicURL: "https://m.example", Repos: []string{"o/*"}, WebhookSecret: []byte("0123456789abcdef-secret")}).Handler()
+	lacks := func() any {
+		rows := decode(t, send(h, http.MethodGet, "/api/integrations/webhooks", ""))["repos"].([]any)
+		if polled := rows[0].(map[string]any); polled["repo"] != "o/polled" || polled["missing_events"] != nil {
+			t.Fatalf("polled row = %v", polled)
+		}
+		return rows[1].(map[string]any)["missing_events"]
+	}
+	want := []any{"pull_request_review", "push"}
+	for range 2 {
+		if got := lacks(); !reflect.DeepEqual(got, want) {
+			t.Fatalf("missing events = %v, want %v", got, want)
+		}
+	}
+	if !slices.Equal(fake.calls, []string{"GET /repos/o/r/hooks"}) {
+		t.Fatalf("GitHub was asked %v", fake.calls)
+	}
+	if rec := send(h, http.MethodPost, "/api/integrations/webhooks/setup", `{"scope":"o/r"}`); rec.Code != http.StatusOK {
+		t.Fatalf("setup: %d %s", rec.Code, rec.Body.String())
+	}
+	if got := lacks(); got != nil {
+		t.Fatalf("missing events after the setup = %v", got)
+	}
+}
+
+func TestLooksAtWebhooksStopWhenGitHubRefuses(t *testing.T) {
+	t.Parallel()
+	var calls atomic.Int32
+	gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		http.Error(w, `{"message":"Not Found"}`, http.StatusNotFound)
+	}))
+	defer gh.Close()
+	hub := &hookHub{fakeHub: newFakeHub()}
+	for i := range 60 {
+		hub.sources = append(hub.sources, live.SourceInfo{Repo: "o/r" + strconv.Itoa(i), Source: live.SourceWebhook})
+	}
+	h := New(Deps{
+		Hub: hub, Store: &fakeStore{}, UI: testUI,
+		HookClient: func(context.Context) (*github.Client, error) { return github.NewClient("tok", gh.URL), nil },
+	}, Options{Mode: core.ModeLocal, PublicURL: "https://m.example", Repos: []string{"o/*"}, WebhookSecret: []byte("0123456789abcdef-secret")}).Handler()
+	if rec := send(h, http.MethodGet, "/api/integrations/webhooks", ""); rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "missing_events") {
+		t.Fatalf("health: %d %s", rec.Code, rec.Body.String())
+	}
+	if got := calls.Load(); got < 3 || got > 6 {
+		t.Fatalf("GitHub was asked %d times after it refused", got)
 	}
 }
 

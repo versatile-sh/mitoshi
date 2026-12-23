@@ -16,9 +16,9 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 
 | Endpoint | Returns |
 |---|---|
-| `GET /api/config` | Mode, followed repositories, signed-in user, features, dashboard panels, sinks, exports |
+| `GET /api/config` | Mode, followed repositories, signed-in user, features, dashboard panels, destinations (`sinks`), exports |
 | `GET /api/setup` | Where the GitHub token came from, its scopes and rate limit (never the token) |
-| `POST /api/refresh` | Local server: sync the named repositories from GitHub once (`?repo=o/a,o/b`), deduplicated and rate-limited to one sync per repository every 5 seconds; with one repository, `id` and `attempt` it asks for that run alone |
+| `POST /api/refresh` | Local server: sync the named repositories from GitHub once (`?repo=o/a,o/b`), deduplicated and rate-limited to one sync per repository every 5 seconds; with one repository, `id` and `attempt` it asks for that run alone, with `pull` for that pull request, and with `look` it lists again only the repositories whose time has come; `next_s` says after how many seconds it is worth asking again |
 | `POST /api/runs/read` | Local server: read a few finished runs of a window that nobody opened yet, at most 10 at a time, newest first; `failed=true` keeps to the failed ones. Answers how many it started and how many are left |
 | `GET /api/findings` | Findings grouped by detector, repository, workflow and target, with savings per week, trend and `new`; `coverage` says how many runs were analysed |
 | `GET /api/failures` | Why the runs of a window failed: the causes, grouped across repositories, and which runs, jobs and steps each hit; never calls GitHub, and `coverage` says how many failed runs were read |
@@ -28,9 +28,9 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/cost/window`, `/api/cost/month` | What every finished run of a window cost by day, with an estimate for the runs whose jobs were not read, what was lost, and the cost of a merged pull request; the calendar month with its forecast and budget |
 | `GET /api/trends/fleet` | Duration, success and results of every repository and workflow over time against the period before, and the runs at which a workflow got slower or faster |
 | `GET /api/delivery` | Deployment frequency, lead time, change failure rate and time to restore, with the definition of a deploy each of them used and the lists they were counted from |
-| `GET /api/tuning`, `/api/tuning/whatif`, `/api/tuning/runners`, `/api/tuning/storage` | Where the runner time went and what to change; the model of one workflow and what a change would do to it; the runner each job needs; caches and artifacts. See [Tuning](28-tuning.md) |
-| `GET /api/stats` | Jobs (p50, p95, failures) and runners (time, billed minutes, cost) of the recent runs of a window |
-| `GET /api/queue` | Queue wait (p50, p95, max) and run time per runner label and per repository, and concurrent running and waiting jobs per runner label over the window, with the self-hosted runners online and busy when the token can list them |
+| `GET /api/tuning`, `/api/tuning/whatif`, `/api/tuning/runners`, `/api/tuning/storage` | Where the machine time went and what to change; the model of one workflow and what a change would do to it; the runner each job needs; caches and artifacts. See [What to change](28-tuning.md) |
+| `GET /api/stats` | Jobs (usual time as `p50`, slowest 5% as `p95`, failures) and runners (time, billed minutes, cost) of the recent runs of a window |
+| `GET /api/queue` | Waiting time (usual as `p50`, slowest 5% as `p95`, longest) and run time per runner label and per repository, and concurrent running and waiting jobs per runner label over the window, with the self-hosted runners online and busy when the token can list them |
 | `GET /api/queue/plan` | The wait by weekday and hour, and the wait each runner label would have had with another number of runners |
 | `GET /api/tests` | Slowest, most failing and flakiest tests of the recent runs, read from JUnit artifacts and [vtc run records](26-vtc.md), with the vtc cache totals |
 | `GET /api/tests/timings` | The timing file [vtc](26-vtc.md) reads, built from the vtc run records of one repository and branch |
@@ -50,7 +50,9 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/trends` | Duration points per run, oldest first |
 | `GET /api/overview` | Repository cards and a summary; each card says its health with the rule behind it and what its runs did slot by slot; `org=` keeps one organization |
 | `GET /api/me/preferences`, `PUT /api/me/preferences` | The signed-in person's workspace: organization, favourites and dashboards |
-| `GET /api/follows`, `POST /api/follows`, `DELETE /api/follows` | The runs the signed-in person [follows](03-the-portal.md#follow-a-run): how far each one is and how it ended, and the sinks that can be told; `POST` takes `{"repo","id","sinks"}` |
+| `GET /api/dashboards`, `GET /api/dashboards/{id}` | Team server: the dashboards that everybody sees, and one of them with its panels |
+| `PUT` / `DELETE /api/dashboards/{id}` | Share, change or remove one; needs `share_dashboards`, and the version it was made from, so nobody overwrites the change of somebody else; audited |
+| `GET /api/follows`, `POST /api/follows`, `DELETE /api/follows` | The runs the signed-in person [follows](03-the-portal.md#follow-a-run): how far each one is and how it ended, and the destinations that can be told; `POST` takes `{"repo","id","sinks"}` |
 | `GET /api/prs`, `GET /api/pr` | Pull requests with check rollups |
 | `GET /api/pr/runs` | The workflow runs of the branch of a pull request, commit by commit |
 | `GET /api/pr/files`, `GET /api/pr/context` | Changed files with patches; closing issues and review state |
@@ -58,7 +60,7 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/run/interface`, `/api/run/interface/view` | Which controls of the [interface](30-interface-and-accessibility.md) the tests of a run used, the views no test opened and what the run changed; one view with the places of its controls. The first takes `format=csv` |
 | `GET /api/run/a11y` | The accessibility problems of the pages that the tests of a run checked: new, known and fixed. Takes `format=csv` |
 | `GET /api/pr/interface` | What the runs of a pull request changed: new controls without a test, new accessibility problems |
-| `GET /api/interface` | The share of controls in use over time, the views that tests use least and the rules that come back; `format=csv` with `list=runs`, `views` or `rules` |
+| `GET /api/interface` | The share of controls in use over time, the views that tests use least and the rules that come back, each row with the run it was read from; `format=csv` with `list=runs`, `views` or `rules` |
 | `GET /api/run/workflow` | Workflow file of a run at its commit |
 | `GET /api/run/artifacts` | Artifacts a run uploaded (metadata; downloads stay on GitHub) |
 | `GET /api/run/e2e` | The [tests](27-end-to-end-tests.md) of a run, of any stack: totals, shards, files, the first 5,000 tests and failure groups; `format=csv` gives all its tests |
@@ -69,7 +71,7 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/run/e2e/timeline` | One lane per machine and worker slot, and how long the run would take on another number of machines |
 | `GET /api/e2e` | Stored runs with tests, pass and flaky rate, trend by day or hour with the size of the suite. This and the next four rows take `format=csv` and the [same filters](../CONTRACT.md#filters-of-the-test-lists): workflow, branch, stack, project, tag, system and author |
 | `GET /api/e2e/suites` | Each stack of each repository: how many of its runs failed or were flaky, its time and its size |
-| `GET /api/e2e/specs`, `/api/e2e/tests` | Test files and tests, slowest, most failing or flakiest first |
+| `GET /api/e2e/specs`, `/api/e2e/tests` | Test files and tests, slowest, most failing or flakiest first; a list of tests in one of these orders holds only the tests that have a time, failed or are flaky |
 | `GET /api/e2e/errors`, `/api/e2e/errors/tests` | The most common errors with their counts, first and last time and newest run; the tests that had one of them. The text needs `export` |
 | `GET /api/e2e/history` | Past results of one test, newest first, and the same test under each project |
 | `GET /api/run/annotations` | Check-run annotations of the jobs of a run |
@@ -85,7 +87,7 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 
 ## How fresh an answer is
 
-A `GET` is answered at once from what the server has, also after a restart, and GitHub is asked behind the answer. Only what was never read is waited for. An answer about a run or a pull request says in `at` when GitHub last confirmed it, and in `reading` how many checks go on. A script that needs what GitHub says now sends the header `Mitoshi-Read: fresh`: the answer then comes after GitHub was asked.
+A `GET` is answered at once from what the server has, also after a restart, and GitHub is asked behind the answer. Only what was never read is waited for, and for 1.5 seconds at most a run that was still going when it was last read: `GET /api/run` never says that a run goes on when the server knows its end. An answer about a run or a pull request says in `at` when GitHub last confirmed it, and in `reading` how many checks go on. A script that needs what GitHub says now sends the header `Mitoshi-Read: fresh`: the answer then comes after GitHub was asked. With `Mitoshi-Read: ahead` GitHub is never asked: the answer is what the server has, or an empty `204` with the header `Mitoshi-Held: no` when a part of it is missing.
 
 ```sh
 curl -s -H 'Mitoshi-Read: fresh' "http://127.0.0.1:7788/api/pr?repo=owner/name&number=42"
@@ -99,7 +101,14 @@ Every error is `application/problem+json` (RFC 9457) and every response carries 
 {"type":"https://mitoshi.versatile.sh/problems/not_found","title":"Not Found","status":404,"detail":"not found","code":"not_found","instance":"/api/run","request_id":"..."}
 ```
 
-`code` is one of `not_found`, `forbidden`, `unauthenticated`, `rate_limited`, `upstream_unavailable`, `bad_request`, `not_linked`, `conflict`, `internal`. `rate_limited` is 429 and adds `retry_after_s`. A job log requested before the job completes is `409 not_ready` (log endpoint), described in [DIAGNOSIS.md](../DIAGNOSIS.md). The files of a browser test add `expired`, `disabled`, `too_large`, `unsupported`, `damaged` and `503 not_ready`, which says when to ask again ([CONTRACT.md](../CONTRACT.md)).
+`code` is one of `not_found`, `forbidden`, `unauthenticated`, `rate_limited`, `upstream_unavailable`, `timed_out`, `bad_request`, `too_many_values`, `not_linked`, `conflict`, `internal`. `rate_limited` is 429 and adds `retry_after_s`. `timed_out` is 504: the answer was not ready within 28 seconds. After a `GET`, `retry_after_s` says when to ask again, and that request goes on from what was read so far. After a change there is no `retry_after_s`: part of it may have happened, so look before you repeat it. A job log requested before the job completes is `409 not_ready` (log endpoint), described in [DIAGNOSIS.md](../DIAGNOSIS.md). The files of a browser test add `expired`, `disabled`, `too_large`, `unsupported`, `damaged` and `503 not_ready`, which says when to ask again ([CONTRACT.md](../CONTRACT.md)).
+
+A read refuses a parameter that it does not take, so that a mistyped name is never taken for an answer. The `detail` says which name was meant, or which ones there are:
+
+```text
+unknown parameter "limt", did you mean "limit"?
+limit must be a whole number from 1 to 200, not "100000"
+```
 
 ## Authentication
 

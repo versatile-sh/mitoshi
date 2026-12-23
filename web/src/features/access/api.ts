@@ -1,8 +1,8 @@
 import { api } from '../../api/api'
 import { isPlainRecord } from '../../lib/record'
 import { erasureCall, readErasure, type ErasureReport, type ErasureRequest } from './erasure'
-import { bindingToWire, readAccess, readResolution } from './read'
-import type { Access, BindingRow, Resolution, ResolveArgs } from './types'
+import { bindingToWire, readAccess, readLinks, readResolution } from './read'
+import type { Access, BindingRow, LinkRow, Links, Resolution, ResolveArgs } from './types'
 
 /** The whole list as it should be, and the version of the one it was made from: the server refuses it when somebody else changed the list meanwhile. */
 export type SaveLines = { rows: BindingRow[]; version: number }
@@ -55,6 +55,19 @@ const accessApi = api.injectEndpoints({
       },
       invalidatesTags: ['Access'],
     }),
+    links: b.query<Links | null, string>({
+      query: (q) => ({ path: 'admin/access/links', params: { q: q || undefined } }),
+      transformResponse: (body: unknown) => readLinks(body),
+      providesTags: ['Access'],
+    }),
+    release: b.mutation<unknown, LinkRow>({
+      query: ({ login, issuer, sub }) => ({
+        path: 'admin/access/release',
+        method: 'POST',
+        body: { login, issuer, sub },
+      }),
+      invalidatesTags: ['Access'],
+    }),
     erase: b.mutation<ErasureReport | null, ErasureRequest>({
       query: (r) => {
         const { path, body } = erasureCall(r)
@@ -71,5 +84,7 @@ export const {
   useResolveQuery,
   useSaveBindingsMutation,
   useRevokeSessionsMutation,
+  useLinksQuery,
+  useReleaseMutation,
   useEraseMutation,
 } = accessApi

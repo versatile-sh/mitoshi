@@ -33,9 +33,16 @@ const (
 	maxTime = 64
 )
 
-type room struct{ limit, kept, values int64 }
+type room struct {
+	limit, kept, values int64
+	part                int
+}
 
-func newRoom() *room { return &room{limit: maxKept} }
+func newRoom() *room { return roomOf(1) }
+
+func roomOf(part int) *room { return &room{limit: int64(maxKept / part), part: part} }
+
+func (m *room) units() int { return maxUnits / m.part }
 
 func (m *room) take(n int, reserve int64) bool {
 	if m.kept+int64(n)+m.limit*reserve/shares > m.limit {
@@ -114,7 +121,7 @@ func (r *Report) settle(m *room, a *model.E2EAttempt, got details) {
 }
 
 func (r *Report) admit(m *room, size int) bool {
-	if r.full() {
+	if r.full(m) {
 		return false
 	}
 	if !m.take(sizeTest+size, forTests) {

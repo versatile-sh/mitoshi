@@ -1,0 +1,91 @@
+{
+ "since": "2026-12-04T15:57:40Z",
+ "until": "2026-12-18T15:57:40Z",
+ "micros_per_unit": 1000000,
+ "prices_version": 0,
+ "days": [
+  "2026-12-04",
+  "2026-12-05",
+  "2026-12-06",
+  "2026-12-07",
+  "2026-12-08",
+  "2026-12-09",
+  "2026-12-10",
+  "2026-12-11",
+  "2026-12-12",
+  "2026-12-13",
+  "2026-12-14",
+  "2026-12-15",
+  "2026-12-16",
+  "2026-12-17",
+  "2026-12-18"
+ ],
+ "measured_micros": [
+  0,
+  0,
+  0,
+  0,
+  198000,
+  186000,
+  564000,
+  534000,
+  0,
+  174000,
+  390000,
+  588000,
+  510000,
+  1320000,
+  768000
+ ],
+ "estimated_micros": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "runs": 29,
+ "estimated_runs": 0,
+ "total_micros": 5232000,
+ "estimated_total_micros": 0,
+ "billed_minutes": 872,
+ "repositories": [
+  {"repo":"versatile-sh/web-shop","micros":[0,0,0,0,198000,186000,564000,534000,0,174000,390000,588000,510000,1320000,768000],"total_micros":5232000}
+ ],
+ "workflows": [
+  {"repo":"versatile-sh/web-shop","workflow":"ci","micros":[0,0,0,0,198000,186000,564000,534000,0,174000,390000,588000,510000,1320000,768000],"total_micros":5232000}
+ ],
+ "runners": [
+  {"runner":"linux","micros":[0,0,0,0,198000,186000,564000,534000,0,174000,390000,588000,510000,1320000,768000],"total_micros":5232000}
+ ],
+ "tables": {"repositories":[{"repo":"versatile-sh/web-shop","runs":29,"estimated_runs":0,"cost_micros":5232000,"estimated_micros":0,"billed_minutes":872}],"workflows":[{"repo":"versatile-sh/web-shop","workflow":"ci","runs":29,"estimated_runs":0,"cost_micros":5232000,"estimated_micros":0,"billed_minutes":872}],"runners":[{"runner":"linux","runs":29,"estimated_runs":0,"cost_micros":5232000,"estimated_micros":0,"billed_minutes":872}]},
+ "jobs": [
+  {"repo":"versatile-sh/web-shop","workflow":"ci","job":"Browser tests","jobs":28,"cost_micros":2016000,"share_bps":3853},
+  {"repo":"versatile-sh/web-shop","workflow":"ci","job":"API tests","jobs":28,"cost_micros":612000,"share_bps":1169},
+  {"repo":"versatile-sh/web-shop","workflow":"ci","job":"Unit tests","jobs":28,"cost_micros":528000,"share_bps":1009},
+  {"repo":"versatile-sh/web-shop","workflow":"ci","job":"Build","jobs":28,"cost_micros":504000,"share_bps":963},
+  {"repo":"versatile-sh/web-shop","workflow":"ci","job":"Docker image","jobs":28,"cost_micros":504000,"share_bps":963},
+  {"repo":"versatile-sh/web-shop","workflow":"ci","job":"Install","jobs":29,"cost_micros":336000,"share_bps":642},
+  {"repo":"versatile-sh/web-shop","workflow":"ci","job":"Type check","jobs":28,"cost_micros":240000,"share_bps":458},
+  {"repo":"versatile-sh/web-shop","workflow":"ci","job":"All checks","jobs":29,"cost_micros":174000,"share_bps":332},
+  {"repo":"versatile-sh/web-shop","workflow":"ci","job":"Lint","jobs":28,"cost_micros":168000,"share_bps":321},
+  {"repo":"versatile-sh/web-shop","workflow":"ci","job":"Deploy preview","jobs":23,"cost_micros":150000,"share_bps":286}
+ ],
+ "lost": {"reruns":{"runs":0,"jobs":0,"cost_micros":0,"share_bps":0},"cancelled":{"runs":0,"jobs":0,"cost_micros":0,"share_bps":0},"rounding":{"runs":29,"jobs":271,"cost_micros":857500,"share_bps":1638},"cost_micros":857500,"share_bps":1638},
+ "pulls": {"merged":9,"cost_micros":5232000,"per_pull_micros":581333,"repositories":[{"repo":"versatile-sh/web-shop","merged":9,"cost_micros":5232000,"per_pull_micros":581333}]},
+ "pull_reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0},
+ "unpriced": 0,
+ "partial_before": null,
+ "coverage": {"runs_considered":29,"runs_analysed":29,"runs_failed":0,"truncated":false},
+ "reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0}
+}

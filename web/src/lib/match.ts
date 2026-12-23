@@ -30,6 +30,9 @@ export type Prepared = {
   about: string
 }
 
+/** What a word costs that a result only spells: its letters are there, the word is not. */
+export const LETTERS = 10
+
 type Hit = { at: number; cost: number }
 
 const STARTS = 1
@@ -39,7 +42,6 @@ const WHOLE_NUMBER = 0.5
 const BESIDE = 3
 const FACT = 4
 const KIND = 5
-const LETTERS = 10
 const ABOUT = 11
 const SHORT_LABEL = 80
 const SCATTERED_WORD = 3

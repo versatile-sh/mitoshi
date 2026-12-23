@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
+import { setGitHubWeb } from '../lib/githubWeb'
 import { githubPlace } from './githubLink'
 
 const run = 'https://github.com/versatile-sh/mitoshi/actions/runs/50659250871'
@@ -49,5 +50,20 @@ describe('githubPlace', () => {
       '%%%',
     ])
       expect(githubPlace(text)).toBeNull()
+  })
+})
+
+describe('githubPlace on a server of another GitHub', () => {
+  afterEach(() => setGitHubWeb())
+
+  it('takes the links of that GitHub', () => {
+    setGitHubWeb('https://github.example.com:8443')
+    expect(githubPlace('https://github.example.com:8443/o/r/actions/runs/5')).toBe('/run/o/r/5/0')
+    expect(githubPlace('GitHub.example.com:8443/o/r/pull/7')).toBe('/pr/o/r/7')
+  })
+  it('takes no link of github.com, where the same name is another repository', () => {
+    setGitHubWeb('https://github.example.com')
+    expect(githubPlace(run)).toBeNull()
+    expect(githubPlace('https://www.github.com/o/r')).toBeNull()
   })
 })

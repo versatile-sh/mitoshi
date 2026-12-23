@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { readContext, readConversation, readConversationList } from './history'
+import { readContext, readConversation, readConversationList, whereOf } from './history'
 
 describe('readConversationList', () => {
   it('keeps the rows that have an id and reads their context', () => {
@@ -26,6 +26,17 @@ describe('readConversationList', () => {
   it('is empty for a body that is not a list', () => {
     expect(readConversationList(null)).toEqual([])
     expect(readConversationList({ conversations: 3 })).toEqual([])
+  })
+})
+
+describe('whereOf', () => {
+  it.each([
+    ['', null],
+    ['o/r', { repo: 'o/r' }],
+    ['A run of o/r', { repo: 'o/r', run_id: 50312025401 }],
+    ['Pull request #9 of o/r', { repo: 'o/r', pr: 9 }],
+  ])('says "%s"', (words, ctx) => {
+    expect(whereOf(ctx)).toBe(words)
   })
 })
 
@@ -71,6 +82,7 @@ describe('readConversation', () => {
     const chat = readConversation(stored)
     expect(chat?.conversationId).toBe('c1')
     expect(chat?.context).toEqual({ repo: 'o/r', run_id: 9, attempt: 1 })
+    expect(chat?.about).toBe('run id 9 of o/r')
     expect(chat?.busy).toBe(false)
     expect(chat?.messages.map((m) => m.role)).toEqual(['user', 'assistant'])
     const answer = chat?.messages[1]

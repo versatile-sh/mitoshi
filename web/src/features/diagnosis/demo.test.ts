@@ -25,14 +25,19 @@ const jobs = new Map(Object.values(views).flatMap((v) => (v.jobs ?? []).map((j) 
 const lineOf = (job: number, line: number): string | undefined =>
   logs[`../../../public/demo/logs/${job}.txt`]?.split('\n')[line - 1]?.replace(/^\S+Z /, '')
 
+/** What a line says, without its indent and without the name of the task that a task runner wrote in front of it. */
+const said = (line: string): string => line.replace(/^\[[^[\]\s]+\] /, '').trim()
+
 describe.each(Object.entries(runs))('the failures of the demo in %s', (_, body) => {
   const failures = readDiagnosis(body).failures ?? []
 
-  it('point at a line of their log that their excerpt shows', () => {
+  it('point at a line of their log that their excerpt shows, or that names their failed test', () => {
     for (const f of failures) {
       const log = logs[`../../../public/demo/logs/${f.job_id}.txt`]
       if (!log || !f.log_line) continue
-      expect(f.excerpt, f.id).toContain(lineOf(f.job_id, f.log_line))
+      const line = said(lineOf(f.job_id, f.log_line) ?? '')
+      const shown = f.excerpt?.some((l) => said(l) === line) || (f.test && line.includes(f.test))
+      expect(shown, `${f.id}: ${line}`).toBe(true)
     }
   })
 

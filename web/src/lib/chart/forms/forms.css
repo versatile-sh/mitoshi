@@ -102,6 +102,52 @@
   background: color-mix(in srgb, var(--c) 26%, transparent);
 }
 
+.ch.is-named > .chart-frame {
+  grid-template-columns: var(--chart-gutter, 3.25rem) minmax(0, 1fr) fit-content(44%);
+  grid-template-rows: minmax(max(var(--chart-plot, 11rem), var(--names)), 1fr) var(--chart-axis, 1.5rem);
+}
+.ch-names {
+  display: grid;
+  grid-row: 1;
+  grid-column: 3;
+  align-content: start;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ch-names.is-waiting {
+  visibility: hidden;
+}
+.ch-names > li {
+  display: grid;
+  grid-area: 1 / 1;
+  grid-template-columns: minmax(0, 1fr);
+  transition: transform var(--duration-morph) var(--ease-settle);
+}
+.ch-names .ch-key {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 0;
+  min-block-size: 28px;
+  line-height: 14px;
+  text-align: start;
+}
+.ch-names .ch-key > .clip {
+  max-inline-size: 100%;
+}
+.ch-names .ch-key-total {
+  font-size: var(--text-micro);
+}
+.ch-lead {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+  animation: chart-in var(--duration-settle) var(--ease-settle);
+}
+
 .ch-marks {
   overflow: hidden;
 }
@@ -314,7 +360,11 @@
 }
 .ch-scale-steps {
   display: inline-flex;
+  align-items: center;
   gap: 2px;
+}
+.ch-scale-steps > i:only-child {
+  margin-inline-end: var(--space-1);
 }
 .ch-scale-steps i {
   inline-size: 1rem;

@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/outbound"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/secrets"
 )
@@ -87,12 +88,12 @@ func (p *IDP) client() *http.Client {
 	if p.HTTP != nil {
 		return p.HTTP
 	}
-	return &http.Client{Timeout: providerTimeout}
+	return &http.Client{Timeout: providerTimeout, CheckRedirect: outbound.NoRedirect}
 }
 
 func (p *IDP) still() *http.Client {
 	c := *p.client()
-	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	c.CheckRedirect = outbound.NoRedirect
 	return &c
 }
 

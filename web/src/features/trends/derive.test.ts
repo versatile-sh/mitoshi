@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { RunSummary } from '../../model/types'
-import {
-  bucketRuns,
-  bucketSize,
-  bucketsFor,
-  directionOf,
-  percentile,
-  summarize,
-  workflowStats,
-} from './derive'
+import { bucketRuns, bucketSize, bucketsFor, percentile, summarize, workflowStats } from './derive'
 
 const run = (over: Partial<RunSummary> & { created_at: string }): RunSummary => ({
   provider: 'github',
@@ -177,18 +169,6 @@ describe('workflowStats', () => {
     expect(slower?.trendPct).toBe(100)
     const [few] = workflowStats([at(1, 10), at(2, 20)])
     expect(few?.trendPct).toBeNull()
-  })
-})
-
-describe('directionOf', () => {
-  it.each([
-    [null, 'flat'],
-    [4, 'flat'],
-    [-9.9, 'flat'],
-    [10, 'up'],
-    [-35, 'down'],
-  ] as const)('%j is %s', (pct, want) => {
-    expect(directionOf(pct)).toBe(want)
   })
 })
 

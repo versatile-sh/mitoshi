@@ -20,11 +20,11 @@
 2026-12-18T13:18:21.7500000Z #11 exporting layers done
 2026-12-18T13:18:32.0000000Z ##[group]Run go test -tags integration ./...
 2026-12-18T13:18:32.0000000Z ##[endgroup]
-2026-12-18T13:21:23.0000000Z === RUN   TestRefundClosesTheOrder
-2026-12-18T13:21:23.0000000Z --- FAIL: TestRefundClosesTheOrder (0.42s)
-2026-12-18T13:21:23.0000000Z     refund_test.go:131: the order is still open after 5s
-2026-12-18T13:21:23.0000000Z FAIL
-2026-12-18T13:21:23.0000000Z FAIL	github.com/versatile-sh/orders-api/internal/refund	3.184s
-2026-12-18T13:21:23.0000000Z FAIL
-2026-12-18T13:21:24.0000000Z ##[error]Process completed with exit code 1.
-2026-12-18T13:21:24.0000000Z Post job cleanup.
+2026-12-18T13:21:44.0000000Z === RUN   TestRefundClosesTheOrder
+2026-12-18T13:21:44.0000000Z --- FAIL: TestRefundClosesTheOrder (0.42s)
+2026-12-18T13:21:44.0000000Z     refund_test.go:131: the order is still open after 5s
+2026-12-18T13:21:44.0000000Z FAIL
+2026-12-18T13:21:44.0000000Z FAIL	github.com/versatile-sh/orders-api/internal/refund	3.184s
+2026-12-18T13:21:44.0000000Z FAIL
+2026-12-18T13:21:45.0000000Z ##[error]Process completed with exit code 1.
+2026-12-18T13:21:45.0000000Z Post job cleanup.

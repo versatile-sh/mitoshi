@@ -47,6 +47,10 @@ describe('resolveTab', () => {
     expect(resolveTab(run({ tab: 'shards' }), false)).toBe('summary')
     expect(resolveTab(run({ tab: 'shards' }), true)).toBe('shards')
   })
+  it('opens the list of jobs in place of a workflow file that the run does not have', () => {
+    expect(resolveTab(run({ tab: 'workflow' }), false, true, false)).toBe('jobs')
+    expect(resolveTab(run({ tab: 'workflow' }), false, true, true)).toBe('workflow')
+  })
 })
 
 describe('the Tests tab', () => {

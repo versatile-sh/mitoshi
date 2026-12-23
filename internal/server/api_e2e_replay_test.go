@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -99,6 +100,7 @@ func TestAPageOfAReplayIsServedAsAHostileDocument(t *testing.T) {
 		for k, want := range map[string]string{
 			"Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": framePolicy, "X-Frame-Options": "SAMEORIGIN", "X-Content-Type-Options": "nosniff",
 			"Referrer-Policy": "no-referrer", "Cross-Origin-Resource-Policy": "same-origin", "X-DNS-Prefetch-Control": "off", "Cache-Control": "private, max-age=300",
+			"Vary":                "Sec-Fetch-Dest, Accept-Encoding",
 			"Content-Disposition": "", "Set-Cookie": "", "Access-Control-Allow-Origin": "",
 		} {
 			if got := strings.Join(page.Header().Values(k), ", "); got != want {
@@ -270,6 +272,9 @@ func TestThePagesOfTheDemoHaveTheHeadersOfARealReplay(t *testing.T) {
 	page := do(h, http.MethodGet, "/demo/run/e2e/replay/a/page-1.html", within("iframe"))
 	if page.Code != http.StatusOK || page.Body.String() != "<p>still</p>" || page.Header().Get("Content-Security-Policy") != framePolicy || page.Header().Get("X-Frame-Options") != "SAMEORIGIN" {
 		t.Errorf("page: %d %v", page.Code, page.Header())
+	}
+	if got := page.Header().Values("Vary"); !slices.Contains(got, "Sec-Fetch-Dest") {
+		t.Errorf("a page kept for a frame opens as a page of its own: Vary %v", got)
 	}
 	if rec := do(h, http.MethodGet, "/demo/run/e2e/replay/a/page-1.html", within("document")); rec.Code != http.StatusForbidden {
 		t.Errorf("as a page of its own: %d", rec.Code)

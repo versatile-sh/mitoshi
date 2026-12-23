@@ -121,17 +121,17 @@ const NoMessage = ({ view }: { view: AlertingView }) => {
   return view.sinks.length > 0 ? (
     <GuidedEmpty
       title="No message was sent yet"
-      why="A sink sends when a run matches one of its events, or when you send a test message."
-      action={routeAction({ name: 'alerting', tab: 'sinks' }, 'Open the sinks')}
+      why="A destination gets a message when a run matches one of its events, or when you send a test."
+      action={routeAction({ name: 'alerting', tab: 'sinks' }, 'Open the destinations')}
     />
   ) : (
     <GuidedEmpty
       title="Nothing is sent anywhere"
-      why="A sink tells Slack or another channel what happens in a run."
+      why="A destination is a place that hears what happens in a run, such as Slack."
       action={
         reason
-          ? routeAction({ name: 'alerting', tab: 'sinks' }, 'Open the sinks')
-          : { kind: 'link', href: newHref('sinks'), label: 'Connect Slack or another channel' }
+          ? routeAction({ name: 'alerting', tab: 'sinks' }, 'Open the destinations')
+          : { kind: 'link', href: newHref('sinks'), label: 'Connect Slack or another destination' }
       }
     />
   )

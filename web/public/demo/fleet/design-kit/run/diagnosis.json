@@ -1,6 +1,6 @@
 {
  "failures": [
-  {"id":"f:290e8b36a601","job_id":5032228860900,"step_number":5,"kind":"lint","tool":"eslint","title":"jsx-a11y/label-has-associated-control: A form label must be associated with a control","file":"/home/runner/work/web/web/src/field/Field.tsx","line":27,"message":"A form label must be associated with a control","excerpt":["/home/runner/work/web/web/src/field/Field.tsx","27:7  error  A form label must be associated with a control  jsx-a11y/label-has-associated-control"],"log_line":24,"hint":"Run `npx eslint .` locally; fix the code for rule jsx-a11y/label-has-associated-control or turn the rule off in the config with a reason."}
+  {"id":"f:290e8b36a601","job_id":5032228860900,"step_number":5,"kind":"lint","tool":"eslint","rule":"jsx-a11y/label-has-associated-control","title":"jsx-a11y/label-has-associated-control: A form label must be associated with a control","file":"/home/runner/work/web/web/src/field/Field.tsx","line":27,"message":"A form label must be associated with a control","excerpt":["/home/runner/work/web/web/src/field/Field.tsx","  27:7  error  A form label must be associated with a control  jsx-a11y/label-has-associated-control"],"log_line":24,"hint":"Run `npx eslint .` locally; fix the code for rule jsx-a11y/label-has-associated-control or turn the rule off in the config with a reason."}
  ],
  "annotations": [
   {"job_id":5032228860900,"level":"failure","path":".github","start_line":12,"end_line":12,"message":"Process completed with exit code 1."}

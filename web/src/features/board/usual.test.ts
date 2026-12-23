@@ -64,11 +64,40 @@ describe('the board of an operator', () => {
     expect(board && isWithin(board)).toBe(true)
   })
 
-  it('takes the last of two panels with one id', () => {
+  it('takes the first of two panels with one id', () => {
     const board = boardOfConfig([
       { id: 'a', type: 'repos' },
       { id: 'a', type: 'runs' },
     ])
-    expect(board && panesOf(board).map((p) => p.panel)).toEqual(['recent-runs'])
+    expect(board && panesOf(board).map((p) => p.panel)).toEqual(['repos'])
+  })
+
+  it('may name every panel of the gallery, and keeps the place of one that this version does not have', () => {
+    const board = boardOfConfig([
+      { id: 'days', type: 'cost-days', span: 6 },
+      { id: 'team', type: 'acme:costs', span: 6 },
+      { id: 'later', type: 'from-a-later-version' },
+      { id: 'odd', type: '<b>' },
+    ])
+    expect(board && panesOf(board).map((p) => p.panel)).toEqual([
+      'cost-days',
+      'acme:costs',
+      'from-a-later-version',
+    ])
+  })
+
+  it('has the rows of a stack in the place of one panel', () => {
+    const board = boardOfConfig([
+      { id: 'runs', type: 'runs', span: 6 },
+      {
+        span: 6,
+        stack: [{ id: 'prs', type: 'prs', height: 70 }, { id: 'cost', type: 'cost' }, { stack: [] }],
+      },
+    ])
+    expect(board && panesOf(board).map((p) => [p.id, Math.round(p.size * 100)])).toEqual([
+      ['runs', 50],
+      ['prs', 70],
+      ['cost', 30],
+    ])
   })
 })

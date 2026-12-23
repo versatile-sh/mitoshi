@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/reach"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
@@ -79,12 +80,15 @@ func (p *PolicyAuthorizer) CanRead(ctx context.Context, u auth.User, repo string
 	return d.Allow, err
 }
 
-// AuditDecision records an authorization decision; denials are rate limited.
+// AuditDecision records an authorization decision; denials are rate limited, and a read ahead that ended because something is not held is none.
 func (g *Guard) AuditDecision(ctx context.Context, u auth.User, action rbac.Action, target string, d rbac.Decision) {
 	verdict := "deny"
-	if d.Allow {
+	switch {
+	case d.Allow:
 		verdict = "allow"
-	} else if !g.cfg.DenyLimit.Allow(auth.ActorOf(u) + "\x00" + string(action)) {
+	case ahead.Missed(ctx):
+		return
+	case !g.cfg.DenyLimit.Allow(auth.ActorOf(u) + "\x00" + string(action)):
 		g.cfg.Metrics.AuditDropped.Add(1)
 		return
 	}
@@ -120,6 +124,14 @@ func (g *Guard) CheckWith(r *http.Request, repo string, audit bool, actions ...r
 		}
 		return http.StatusNotFound, "not found"
 	}
+	return g.decide(r, sess, repo, actions, func(a rbac.Action, d rbac.Decision) {
+		if audit {
+			g.AuditDecision(r.Context(), g.UserOf(sess), a, repo, d)
+		}
+	})
+}
+
+func (g *Guard) decide(r *http.Request, sess *auth.Session, repo string, actions []rbac.Action, note func(rbac.Action, rbac.Decision)) (int, string) {
 	az := g.cfg.Authz
 	if az == nil {
 		az = g.cfg.Auth
@@ -145,9 +157,7 @@ func (g *Guard) CheckWith(r *http.Request, repo string, audit bool, actions ...r
 		if err != nil {
 			d = rbac.Decision{Rule: "authorizer-error", Reason: "authorizer failed"}
 		}
-		if audit {
-			g.AuditDecision(r.Context(), user, a, repo, d)
-		}
+		note(a, d)
 		if !d.Allow && a == ReadSource && sess.WithoutGitHub() {
 			return http.StatusForbidden, MsgLinkRequired
 		}

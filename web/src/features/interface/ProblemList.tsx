@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { plural } from '../../lib/format'
+import { count, plural } from '../../lib/format'
 import { Button, Table, Th } from '../../ui'
 import { ListRow } from '../e2e/ListRow'
 import { RowTip, usePaged } from '../e2e/parts'
@@ -74,7 +74,7 @@ const Group = ({ group, rule, few, open, to }: GroupProps) => {
             </RowTip>
             <span className="e2e-signs">
               <StateMark state={group.state} />
-              <span className="muted mono">{group.problems.length}</span>
+              <span className="muted mono">{count(group.problems.length)}</span>
             </span>
           </span>
         </td>
@@ -86,7 +86,7 @@ const Group = ({ group, rule, few, open, to }: GroupProps) => {
         <tr className="ui-rest">
           <td>
             <Button variant="ghost" onClick={() => setWhole(true)}>
-              Show {left} more of this rule
+              Show {count(left)} more of this rule
             </Button>
           </td>
         </tr>

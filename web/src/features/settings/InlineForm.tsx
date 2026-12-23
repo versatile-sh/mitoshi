@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Button } from '../../ui'
+import { showAnswer } from './settingAnchor'
 
 export type InlineFormProps = {
   label: string
@@ -18,7 +19,7 @@ export type InlineFormProps = {
 
 const FIELDS = 'input:not(:disabled), select:not(:disabled), textarea:not(:disabled)'
 
-/** A form that opens where its button is: the focus goes to its first field, Escape closes it, and its actions stand under the column of the controls. */
+/** A form that opens where its button is: the focus goes to its first field and, when it closes, back to where it was; Escape closes it, and its actions stand under the column of the controls. */
 export const InlineForm = ({
   label,
   submitLabel,
@@ -32,8 +33,13 @@ export const InlineForm = ({
   children,
 }: InlineFormProps) => {
   const form = useRef<HTMLFormElement>(null)
-  useEffect(function focusFirstField() {
+  useEffect(function borrowFocus() {
+    const opener = document.activeElement
     form.current?.querySelector<HTMLElement>(FIELDS)?.focus()
+    return () => {
+      if (document.activeElement === document.body && opener instanceof HTMLElement && opener.isConnected)
+        opener.focus({ preventScroll: true })
+    }
   }, [])
   return (
     <form
@@ -65,7 +71,7 @@ export const InlineForm = ({
         </div>
         <div className="st-aside">
           {problem ? (
-            <span className="field-error" role="alert">
+            <span ref={showAnswer} className="field-error" role="alert">
               {problem}
             </span>
           ) : (

@@ -53,6 +53,30 @@ func TestConfigSaysWhetherTheFirstReadingIsStillToCome(t *testing.T) {
 	}
 }
 
+func TestConfigSaysWhoseRepositoriesComeFirst(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		owner         string
+		leftOut, over int
+		want          map[string]any
+	}{
+		"known, and one organization is missing": {"beta", 1, 0, map[string]any{"first_owner": "beta", "left_out": 1.0, "not_followed": nil}},
+		"the limit leaves some out":              {"beta", 0, 100, map[string]any{"left_out": nil, "not_followed": 100.0}},
+		"not known yet":                          {"", 0, 0, map[string]any{"first_owner": nil, "left_out": nil, "not_followed": nil}},
+	} {
+		s := New(Deps{Hub: newFakeHub(), UI: testUI, FirstOwner: func() string { return c.owner }, LeftOut: func() int { return c.leftOut }, NotFollowed: func() int { return c.over }}, Options{Repos: []string{"acme/web", "beta/api"}})
+		var got map[string]any
+		if err := json.Unmarshal(do(s.Handler(), http.MethodGet, "/api/config", nil).Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		for key, want := range c.want {
+			if got[key] != want {
+				t.Errorf("%s: %s = %v, want %v", name, key, got[key], want)
+			}
+		}
+	}
+}
+
 func TestOverviewSaysWhyACardHasNoRun(t *testing.T) {
 	t.Parallel()
 	at := time.Unix(1700000000, 0).UTC()

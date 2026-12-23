@@ -8,34 +8,6 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
-func TestGroupIndex(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name  string
-		group string
-		index int
-	}{
-		{"portability (windows-latest, windows, 4, 1)", "portability (windows-latest)", 1},
-		{"portability (macos-15-intel, darwin, 3, 2)", "portability (macos-15-intel)", 2},
-		{"race (2)", "race", 2},
-		{"test-shard (3, 4)", "test-shard", 4},
-		{"deps (true)", "", 0},
-		{"deps (false)", "", 0},
-		{"changes", "", 0},
-		{"build (linux, node)", "", 0},
-		{"odd (", "", 0},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			g, i := groupIndex(tt.name)
-			if g != tt.group || i != tt.index {
-				t.Fatalf("groupIndex(%q) = %q, %d; want %q, %d", tt.name, g, i, tt.group, tt.index)
-			}
-		})
-	}
-}
-
 func TestOSFromLabels(t *testing.T) {
 	t.Parallel()
 	tests := map[string]string{"macos-15-intel": "macos", "windows-latest": "windows", "ubuntu-latest": "linux", "self-hosted": "", "linux-arm64": "linux"}
@@ -88,6 +60,27 @@ func TestConvertRunFixture(t *testing.T) {
 	}
 	if groups["portability (windows-latest)"] != 8 || groups["portability (macos-15-intel)"] != 6 {
 		t.Fatalf("groups = %v", groups)
+	}
+}
+
+func TestConvertRunTitleIsWhole(t *testing.T) {
+	t.Parallel()
+	tests := map[string]struct{ shown, message, want string }{
+		"cut by GitHub":          {"ci: prove the shorter walk, and meas…", "ci: prove the shorter walk, and measure it\n\nWhy.", "ci: prove the shorter walk, and measure it"},
+		"whole":                  {"fix: a title", "fix: a title\n\nWhy.", "fix: a title"},
+		"ends in dots by itself": {"wait for it…", "wait for it…", "wait for it…"},
+		"named by the workflow":  {"Nightly run of everything…", "fix: something else", "Nightly run of everything…"},
+		"without a commit":       {"ci: prove the shorter walk, and meas…", "", "ci: prove the shorter walk, and meas…"},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			run := wireRun{DisplayTitle: tt.shown}
+			run.HeadCommit.Message = tt.message
+			if got := convertRun(run, time.Time{}).Title; got != tt.want {
+				t.Fatalf("title = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }
 

@@ -1,0 +1,84 @@
+{
+ "since": "2026-12-04T15:57:40Z",
+ "until": "2026-12-18T15:57:40Z",
+ "micros_per_unit": 1000000,
+ "prices_version": 0,
+ "days": [
+  "2026-12-04",
+  "2026-12-05",
+  "2026-12-06",
+  "2026-12-07",
+  "2026-12-08",
+  "2026-12-09",
+  "2026-12-10",
+  "2026-12-11",
+  "2026-12-12",
+  "2026-12-13",
+  "2026-12-14",
+  "2026-12-15",
+  "2026-12-16",
+  "2026-12-17",
+  "2026-12-18"
+ ],
+ "measured_micros": [
+  0,
+  0,
+  0,
+  36000,
+  54000,
+  18000,
+  36000,
+  54000,
+  18000,
+  0,
+  42000,
+  72000,
+  54000,
+  54000,
+  18000
+ ],
+ "estimated_micros": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "runs": 25,
+ "estimated_runs": 0,
+ "total_micros": 456000,
+ "estimated_total_micros": 0,
+ "billed_minutes": 189,
+ "repositories": [
+  {"repo":"versatile-sh/shinsoku","micros":[0,0,0,36000,54000,18000,36000,54000,18000,0,42000,72000,54000,54000,18000],"total_micros":456000}
+ ],
+ "workflows": [
+  {"repo":"versatile-sh/shinsoku","workflow":"ci","micros":[0,0,0,36000,54000,18000,36000,54000,18000,0,42000,72000,54000,54000,18000],"total_micros":456000}
+ ],
+ "runners": [
+  {"runner":"linux","micros":[0,0,0,36000,54000,18000,36000,54000,18000,0,42000,72000,54000,54000,18000],"total_micros":456000},
+  {"runner":"self-hosted","micros":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"total_micros":0}
+ ],
+ "tables": {"repositories":[{"repo":"versatile-sh/shinsoku","runs":25,"estimated_runs":0,"cost_micros":456000,"estimated_micros":0,"billed_minutes":189}],"workflows":[{"repo":"versatile-sh/shinsoku","workflow":"ci","runs":25,"estimated_runs":0,"cost_micros":456000,"estimated_micros":0,"billed_minutes":189}],"runners":[{"runner":"linux","runs":25,"estimated_runs":0,"cost_micros":456000,"estimated_micros":0,"billed_minutes":76},{"runner":"self-hosted","runs":25,"estimated_runs":0,"cost_micros":0,"estimated_micros":0,"billed_minutes":113}]},
+ "jobs": [
+  {"repo":"versatile-sh/shinsoku","workflow":"ci","job":"test","jobs":25,"cost_micros":306000,"share_bps":6710},
+  {"repo":"versatile-sh/shinsoku","workflow":"ci","job":"check","jobs":25,"cost_micros":150000,"share_bps":3289}
+ ],
+ "lost": {"reruns":{"runs":0,"jobs":0,"cost_micros":0,"share_bps":0},"cancelled":{"runs":0,"jobs":0,"cost_micros":0,"share_bps":0},"rounding":{"runs":25,"jobs":50,"cost_micros":71400,"share_bps":1565},"cost_micros":71400,"share_bps":1565},
+ "pulls": {"merged":5,"cost_micros":456000,"per_pull_micros":91200,"repositories":[{"repo":"versatile-sh/shinsoku","merged":5,"cost_micros":456000,"per_pull_micros":91200}]},
+ "pull_reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0},
+ "unpriced": 0,
+ "partial_before": null,
+ "coverage": {"runs_considered":25,"runs_analysed":25,"runs_failed":0,"truncated":false},
+ "reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0}
+}

@@ -1,0 +1,8 @@
+{
+ "branch": "perf/early-workers",
+ "commits": [
+  {"sha":"a984fc7f087f8847df0eda83ead269a501b6ae9d","subject":"Name it as the rest of the code does","head":true,"runs":[{"provider":"github","repo":"versatile-sh/shinsoku","id":50321193129,"attempt":1,"number":511,"workflow":"ci","branch":"perf/early-workers","sha":"a984fc7f087f8847df0eda83ead269a501b6ae9d","event":"pull_request","ref_class":"pr","title":"Start two workers before the plan ends","actor":"kim","url":"https://github.com/versatile-sh/shinsoku/actions/runs/50321193129","status":"completed","conclusion":"success","created_at":"2026-12-17T16:51:40Z","duration_s":448,"queue_s":6,"max_queue_s":95,"jobs_done":3,"jobs_total":3,"findings":4,"top_severity":"low","trend":{"n":1,"p50_s":545,"p90_s":545,"delta_s":-97,"delta_pct":-17.79816513761468,"verdict":"unknown"},"cost_usd":0.018}]},
+  {"sha":"1106a9f028970afe8e1252fff3a9a5affc1fcbd2","subject":"Start two workers before the plan ends","head":false,"runs":[{"provider":"github","repo":"versatile-sh/shinsoku","id":50321059426,"attempt":1,"number":510,"workflow":"ci","branch":"perf/early-workers","sha":"1106a9f028970afe8e1252fff3a9a5affc1fcbd2","event":"pull_request","ref_class":"pr","title":"Start two workers before the plan ends","actor":"kim","url":"https://github.com/versatile-sh/shinsoku/actions/runs/50321059426","status":"completed","conclusion":"success","created_at":"2026-12-17T14:40:35Z","duration_s":545,"queue_s":4,"max_queue_s":182,"jobs_done":3,"jobs_total":3,"findings":4,"top_severity":"low","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":0.018}]}
+ ],
+ "more": false
+}

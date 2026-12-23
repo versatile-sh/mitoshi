@@ -2,15 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { setTransport } from '../../api/api'
 import { createTransport } from '../../api/transport'
 import { createStore } from '../../app/store'
+import { LocalRequest } from '../../testing/localRequest'
 import { extensionsApi } from './api'
 import { extension, extensionsDoc } from './testData'
 import type { ExtensionState } from './types'
-
-class LocalRequest extends Request {
-  public constructor(input: RequestInfo | URL, init?: RequestInit) {
-    super(input instanceof Request ? input : new URL(input, 'http://127.0.0.1/'), init)
-  }
-}
 
 const chat = (state: ExtensionState) => extension({ name: 'google-chat', state })
 

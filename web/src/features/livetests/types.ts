@@ -1,4 +1,5 @@
 import { isRecord } from '../../lib/record'
+import { pageTime } from '../../lib/now'
 import { readSuite, type Suite } from './suite'
 
 export type Outcome = 'pass' | 'fail' | 'skip'
@@ -72,9 +73,14 @@ export type TestProfile = {
   packages: PackageShare[]
 }
 
+/** One run of a test; without a `run_number` the server keeps the run no more, and its workflow, branch and commit are empty. */
 export type HistoryPoint = {
   run_id: number
   attempt: number
+  run_number: number
+  workflow: string
+  branch: string
+  sha: string
   duration_s: number
   outcome: Outcome
   at: string
@@ -132,7 +138,7 @@ export const readBatch = (v: unknown): TestBatch | null => {
 }
 
 /** Keeps the valid jobs of a `/api/run/tests` body, each stamped with the time its sampler was last heard. */
-export const readRunTests = (body: unknown, at: number = Date.now()): RunTests => ({
+export const readRunTests = (body: unknown, at: number = pageTime()): RunTests => ({
   run_attempt: num(isRecord(body) ? body['run_attempt'] : 0),
   jobs: keep(list(isRecord(body) ? body['jobs'] : []), (j) => {
     const b = readBatch(j)
@@ -189,6 +195,10 @@ export const readHistory = (body: unknown): HistoryPoint[] =>
       ? {
           run_id: num(v['run_id']),
           attempt: num(v['attempt']),
+          run_number: num(v['run_number']),
+          workflow: str(v['workflow']),
+          branch: str(v['branch']),
+          sha: str(v['sha']),
           duration_s: num(v['duration_s']),
           outcome: outcomeOf(v['outcome']),
           at: str(v['at']),

@@ -60,7 +60,7 @@ func parseDocker(seg Segment) []model.Failure {
 			out = append(out, model.Failure{
 				Kind: model.FailBuild, Tool: "docker", Title: "Docker daemon error", Message: m[1],
 				Excerpt: window(seg.Lines, i-3, i+4), LogLine: seg.First + i,
-				Hint: "Check the image name and tag, the registry login and that the daemon on the runner is running.",
+				Hint: "Check the image name and tag, the registry login, and that Docker is running on the machine.",
 			})
 			break
 		}

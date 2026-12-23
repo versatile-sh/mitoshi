@@ -1,6 +1,7 @@
 import { mean } from '../../lib/stats'
 import { isFailedConclusion } from '../../model/conclusion'
-import type { Conclusion, JobView, RunView, Status, StepView } from '../../model/types'
+import type { Conclusion, JobView, Run, RunView, ShardSet, Status, StepView } from '../../model/types'
+import { workflowFile } from '../actions/derive'
 
 export const STALE_CAP_S = 60
 
@@ -9,7 +10,21 @@ export const drift = (view: RunView, now: number): number => {
   return Math.min(STALE_CAP_S, Math.max(0, (now - Date.parse(view.at)) / 1000))
 }
 
-export const jobs = (view: RunView): JobView[] => view.jobs ?? []
+/** Whether an attempt only took a job over from an earlier one: after "Run failed jobs again" GitHub lists every other job once more. */
+export const isKept = (j: JobView): boolean => j.kept === true
+
+/** The jobs of this attempt, without those that only an earlier one ran. */
+export const jobs = (view: RunView): JobView[] => {
+  const all = view.jobs ?? []
+  return all.some(isKept) ? all.filter((j) => !isKept(j)) : all
+}
+
+/** The jobs an earlier attempt ran and this one did not run again. */
+export const keptJobs = (view: RunView): JobView[] => (view.jobs ?? []).filter(isKept)
+
+/** Whether a run has a workflow file to show: a run of this machine has none, nor has what GitHub starts by itself, such as Dependabot. */
+export const hasWorkflowFile = (run: Pick<Run, 'provider' | 'workflow_path'>): boolean =>
+  run.provider === 'github' && workflowFile(run.workflow_path) !== null
 
 export const jobDuration = (j: JobView, d: number): number =>
   j.status === 'in_progress' ? j.duration_s + d : j.duration_s
@@ -26,10 +41,11 @@ export const overallPct = (view: RunView): number => {
 
 export type Lane = { key: string; label: string; ratio?: number; balanced?: boolean; jobs: JobView[] }
 
-export const lanes = (view: RunView): Lane[] => {
+/** Jobs as a list shows them: those of one group together, a split one with how even its parts are. */
+export const lanesOf = (all: readonly JobView[], sets: readonly ShardSet[]): Lane[] => {
   const byGroup = new Map<string, JobView[]>()
   const order: string[] = []
-  for (const j of jobs(view)) {
+  for (const j of all) {
     const key = j.group || `job:${j.id}`
     if (!byGroup.has(key)) {
       byGroup.set(key, [])
@@ -37,7 +53,7 @@ export const lanes = (view: RunView): Lane[] => {
     }
     byGroup.get(key)?.push(j)
   }
-  const shards = new Map((view.shards ?? []).map((s) => [s.group, s]))
+  const shards = new Map(sets.map((s) => [s.group, s]))
   return order.map((key) => {
     const js = (byGroup.get(key) ?? []).toSorted((a, b) => (a.index ?? 0) - (b.index ?? 0))
     const set = shards.get(key)
@@ -46,7 +62,12 @@ export const lanes = (view: RunView): Lane[] => {
   })
 }
 
-export const didRun = (j: JobView): boolean => Boolean(j.started_at) && j.conclusion !== 'skipped'
+/** The jobs of this attempt, those of one group together. */
+export const lanes = (view: RunView): Lane[] => lanesOf(jobs(view), view.shards ?? [])
+
+/** Whether a job ran or runs in this attempt. */
+export const didRun = (j: JobView): boolean =>
+  Boolean(j.started_at) && j.conclusion !== 'skipped' && !isKept(j)
 
 export const isWaiting = (j: JobView): boolean => !j.started_at && j.status !== 'completed'
 
@@ -120,10 +141,15 @@ export const resources = (view: RunView): Resources | null => {
   }
 }
 
+/** A job of the run by its id, also one that this attempt did not run again. */
+export const jobOf = (view: RunView, id: number | null | undefined): JobView | undefined =>
+  view.jobs?.find((j) => j.id === id)
+
+/** The job that is open beside a list: the one asked for, else the one of this attempt that tells most. */
 export const pickJob = (view: RunView, id: number | null | undefined): JobView | undefined => {
   const all = jobs(view)
   return (
-    all.find((j) => j.id === id) ??
+    jobOf(view, id) ??
     all.find((j) => j.status === 'in_progress') ??
     all.find(isFailed) ??
     all.find((j) => j.critical) ??

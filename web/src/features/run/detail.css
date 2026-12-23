@@ -4,9 +4,6 @@
 .job-detail {
   container: job / inline-size;
 }
-.job-detail:empty {
-  display: none;
-}
 .job-detail .cell-head {
   flex-wrap: nowrap;
 }
@@ -70,6 +67,11 @@
   min-inline-size: 0;
   grid-template-columns: minmax(0, 1fr);
 }
+.job-before {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-label);
+}
 .job-facts {
   display: flex;
   flex-wrap: wrap;
@@ -89,6 +91,7 @@
   font-weight: 500;
 }
 .job-facts dd > .muted {
+  font-family: var(--font-body);
   font-size: var(--text-meta);
   font-weight: 400;
 }

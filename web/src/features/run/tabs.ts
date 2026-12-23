@@ -11,7 +11,7 @@ export const runTabLabel: Record<RunTab, string> = {
   insights: 'Insights',
   failures: 'Failures',
   tests: 'Tests',
-  shards: 'Shards',
+  shards: 'Split jobs',
   compare: 'Compare',
   workflow: 'Workflow file',
   artifacts: 'Artifacts',
@@ -38,9 +38,11 @@ type Parts = {
 
 const hasFocus = (f: RunFocus): boolean => Boolean(f.step || f.line)
 
-/** The tab a run route opens: an explicit tab first, then the job a link names, then the failures of a finished failed run, else the summary. */
-export const resolveTab = (r: RunFocus, hasShards: boolean, failed = false): RunTab => {
-  if (r.tab) return r.tab === 'shards' && !hasShards ? 'summary' : r.tab
+/** The tab a run route opens: an explicit tab first, when the run has it, then the job a link names, then the failures of a finished failed run, else the summary. */
+export const resolveTab = (r: RunFocus, hasShards: boolean, failed = false, hasFile = true): RunTab => {
+  if (r.tab === 'shards' && !hasShards) return 'summary'
+  if (r.tab === 'workflow' && !hasFile) return 'jobs'
+  if (r.tab) return r.tab
   if (r.job) return 'jobs'
   return failed ? 'failures' : 'summary'
 }

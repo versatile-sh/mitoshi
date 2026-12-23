@@ -1,9 +1,8 @@
-import { ExtensionItems, ExtensionLinks } from '../extensions/ExtensionLinks'
+import { useExtensionItems } from '../extensions/ExtensionLinks'
 import { runValues } from '../extensions/read'
 import { baselineOf, type Attempt } from './attempts'
 import { shortSha } from '../../lib/format'
 import { branchWeb, commitWeb } from '../../lib/githubWeb'
-import { useMedia } from '../../lib/media'
 import { runName, runWorkflowLine } from '../../lib/runName'
 import type { RunView } from '../../model/types'
 import { Button, Chip, HeadBar, Picker } from '../../ui'
@@ -39,14 +38,14 @@ const Attempts = ({ view, attempts, baseline, onCompare, onAttempt }: RunHeadPro
     <span className="attempt-trigger">
       <Picker
         label="Baseline attempt"
-        trigger={`From #${baseline}`}
+        trigger={`From attempt ${baseline}`}
         options={attemptOptions(attempts, latest)}
         value={String(baseline)}
         onSelect={(v) => onCompare(Number(v), Number(v) === attempt ? baseline : attempt)}
       />
       <Picker
         label="Target attempt"
-        trigger={`To #${attempt}`}
+        trigger={`To attempt ${attempt}`}
         options={attemptOptions(attempts, latest)}
         value={String(attempt)}
         onSelect={(v) => onCompare(Number(v) === baseline ? attempt : baseline, Number(v))}
@@ -54,8 +53,6 @@ const Attempts = ({ view, attempts, baseline, onCompare, onAttempt }: RunHeadPro
     </span>
   )
 }
-
-const PHONE = '(max-width: 40rem)'
 
 const OUT = { className: 'goes', target: '_blank', rel: 'noreferrer' } as const
 
@@ -65,8 +62,7 @@ export const RunHead = (props: RunHeadProps) => {
   const isNewest = (props.attempts[0]?.attempt ?? run.attempt) <= run.attempt
   const pct = Math.round(overallPct(props.view))
   const line = runWorkflowLine(run)
-  const added = { on: 'run', values: runValues(run) } as const
-  const phone = useMedia(PHONE)
+  const added = useExtensionItems({ on: 'run', values: runValues(run) })
   return (
     <HeadBar
       title={runName(run)}
@@ -108,12 +104,7 @@ export const RunHead = (props: RunHeadProps) => {
       actions={
         <>
           <FollowButton view={props.view} />
-          <RunActions
-            run={run}
-            view={isNewest ? props.view : undefined}
-            more={phone ? (close) => <ExtensionItems {...added} onSelect={close} /> : undefined}
-          />
-          {phone ? null : <ExtensionLinks {...added} />}
+          <RunActions run={run} view={isNewest ? props.view : undefined} more={added} />
           <CopyForAI analysis={analysis} />
         </>
       }

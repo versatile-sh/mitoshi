@@ -1,13 +1,13 @@
 import type { RunKey } from '../../api/api'
 import { href, runHref } from '../../app/route'
-import { plural, relative, shortSha } from '../../lib/format'
+import { count, plural, relative, shortSha } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { RouteLink } from '../../ui'
 import { outcomeLabel } from './derive'
-import { useE2eHistoryQuery } from './e2eApi'
+import { isGone, useE2eHistoryQuery } from './e2eApi'
 import type { E2EHistory, E2ETest, PastResult } from './types'
 
-const SHOWN = 24
+const SHOWN = 20
 
 const newest = (results: readonly PastResult[]): PastResult[] => results.slice(0, SHOWN).toReversed()
 
@@ -34,9 +34,9 @@ export const PastMarks = ({ results }: { results: readonly PastResult[] }) => {
 const often = ({ test: t }: E2EHistory): string =>
   [
     t.failed > 0
-      ? `failed in ${t.failed} of ${plural(t.runs, 'run')}`
+      ? `failed in ${count(t.failed)} of ${plural(t.runs, 'run')}`
       : `never failed in ${plural(t.runs, 'run')}`,
-    t.flaky ? `flaky in ${t.flaky}` : '',
+    t.flaky ? `flaky in ${count(t.flaky)}` : '',
   ]
     .filter(Boolean)
     .join(', ')
@@ -61,15 +61,20 @@ const Since = ({ run, test, past }: { run: RunKey; test: E2ETest; past: E2EHisto
   )
 }
 
+/** In place of the history of a test: that nothing is stored, or that it could not be read. */
+export const NoPast = ({ error }: { error: unknown }) => (
+  <span>{isGone(error) ? 'No earlier result is stored.' : 'The earlier results could not be read.'}</span>
+)
+
 /** When a test began to fail and how often it does, beside its newest results, with the way to all of them. */
 export const TestPast = ({ run, test }: { run: RunKey; test: E2ETest }) => {
-  const { currentData: past, isError } = useE2eHistoryQuery({ repo: run.repo, test: test.id })
+  const { currentData: past, isError, error } = useE2eHistoryQuery({ repo: run.repo, test: test.id })
   const all = (
     <RouteLink to={href({ name: 'e2e', repo: run.repo, test: test.id })} className="e2e-last">
       History
     </RouteLink>
   )
-  if (!past) return <p className="e2e-past">{isError ? <span>No earlier result is stored.</span> : null}</p>
+  if (!past) return <p className="e2e-past">{isError ? <NoPast error={error} /> : null}</p>
   return (
     <p className="e2e-past">
       <PastMarks results={past.results} />

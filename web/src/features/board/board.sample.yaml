@@ -1,0 +1,11 @@
+dashboard:
+  panels:
+    - { id: failure-rate, type: failure-rate, span: 3, height: 16 }
+    - { id: wait, type: wait, span: 3 }
+    - { id: cost, type: cost, repo: acme/web, span: 6 }
+    - { id: attention, type: attention, span: 6, height: 84 }
+    - span: 6
+      stack:
+        - { id: slowest, type: slowest, height: 40 }
+        - { id: "on", type: open-prs, repo: "7-seas/shop", span: 6, height: 60 }
+        - { id: costs, type: "acme:costs", span: 6 }

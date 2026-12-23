@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
+import { closeHelp, readHelp } from '../help/helpStore'
 import { docsAction, routeAction } from './empty'
 
 describe('docsAction', () => {
@@ -9,6 +10,19 @@ describe('docsAction', () => {
       label: 'Read the cost settings',
       external: true,
     })
+  })
+
+  it('opens a guide in Help at its chapter', () => {
+    const action = docsAction('guide/25-ci-cost.md', 'How a budget is set', '#the-budget-of-a-month')
+    if (action.kind === 'button') action.onClick()
+    expect(action.kind).toBe('button')
+    expect(readHelp()).toMatchObject({
+      open: true,
+      view: 'guide',
+      guide: '25-ci-cost',
+      anchor: 'the-budget-of-a-month',
+    })
+    closeHelp()
   })
 })
 

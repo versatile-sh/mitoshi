@@ -2,11 +2,14 @@ package provider
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -88,7 +91,7 @@ func check(path string, schema, v any) error {
 		return fmt.Errorf("%s must be of type %v", path, t)
 	}
 	if enum, ok := sm["enum"].([]any); ok && !slices.ContainsFunc(enum, func(e any) bool { return jsonEqual(e, v) }) {
-		return fmt.Errorf("%s is not one of the allowed values", path)
+		return fmt.Errorf("%s is not one of the allowed values: %s", path, listed(enum))
 	}
 	switch x := v.(type) {
 	case map[string]any:
@@ -114,6 +117,14 @@ func check(path string, schema, v any) error {
 	return nil
 }
 
+func listed(enum []any) string {
+	out := make([]string, len(enum))
+	for i, v := range enum {
+		out[i] = fmt.Sprint(v)
+	}
+	return strings.Join(out, ", ")
+}
+
 func checkObject(path string, sm map[string]any, obj map[string]any) error {
 	props, _ := sm["properties"].(map[string]any)
 	if req, ok := sm["required"].([]any); ok {
@@ -134,7 +145,7 @@ func checkObject(path string, sm map[string]any, obj map[string]any) error {
 		if !known {
 			if ap, ok := sm["additionalProperties"]; ok {
 				if b, isBool := ap.(bool); isBool && !b {
-					return fmt.Errorf("%s.%s is not allowed", path, k)
+					return fmt.Errorf("%s.%s is not allowed; %s takes %s", path, k, path, cmp.Or(strings.Join(slices.Sorted(maps.Keys(props)), ", "), "nothing"))
 				}
 				if _, isMap := ap.(map[string]any); isMap {
 					sub = ap

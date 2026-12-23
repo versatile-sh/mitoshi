@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import type { PerformanceRoute } from '../../app/performance'
 import { href } from '../../app/route'
-import { bytes, duration, pct, plural } from '../../lib/format'
-import { useNow } from '../../lib/now'
+import { bytes, count, duration, pct, plural } from '../../lib/format'
+import { roomFor, useFirstRows } from '../../lib/firstRows'
+import { useRoomForLists } from '../../lib/media'
+import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import {
   Badge,
   Cell,
@@ -10,6 +12,8 @@ import {
   ErrorState,
   Meter,
   RelativeTime,
+  RepoName,
+  Segmented,
   Skeleton,
   Stat,
   StatGrid,
@@ -20,11 +24,23 @@ import {
   useFirstLoad,
 } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
+import { ROOM_ROWS } from '../fleet/room'
 import { GuidedEmpty, docsAction } from '../onboarding/empty'
 import { CsvLink } from '../performance/CsvLink'
 import { Evidence } from '../performance/Evidence'
-import { readsLine } from '../performance/reads'
-import { fullness, payText, type StorageReport } from './storage'
+import { Missing } from '../performance/Missing'
+import { readsLine, seenJobs, verdict } from '../performance/reads'
+import {
+  fullness,
+  isWithoutStorage,
+  nothingToFree,
+  paysFirst,
+  payText,
+  placeOfPay,
+  type Artifacts,
+  type Caches,
+  type StorageReport,
+} from './storage'
 import { SuggestionItem } from './SuggestionItem'
 import { storageCsv, useStorage } from './tuningApi'
 
@@ -32,13 +48,13 @@ type TuningRoute = Extract<PerformanceRoute, { name: 'tuning' }>
 type Read = ReturnType<typeof useStorage>
 
 const ROWS = 12
-const NONE = <span className="muted">n/a</span>
+const NONE = <Missing />
 
 const days = (n: number): string =>
   `${n >= 10 ? Math.round(n) : Number(n.toFixed(1))} ${n === 1 ? 'day' : 'days'}`
 
 const UsageTable = ({ data }: { data: StorageReport }) => (
-  <Table label="Cache storage by repository" className="tn-usage" density="tight" sticky stack>
+  <Table label="Cache storage by repository" className="tn-usage" density="tight" sticky stack="lines">
     <thead>
       <tr>
         <th scope="col">Repository</th>
@@ -61,16 +77,16 @@ const UsageTable = ({ data }: { data: StorageReport }) => (
                 to={href({ name: 'tuning', tab: 'storage', only: u.repo })}
                 tip={`The caches and artifacts of ${u.repo}`}
               >
-                {u.repo}
+                <RepoName repo={u.repo} />
               </ClipLink>
             </Td>
-            <Td className="col-num mono" label="Caches">
-              {u.count}
+            <Td className="col-num mono" label="Caches" unit={u.count === 1 ? 'cache' : 'caches'}>
+              {count(u.count)}
             </Td>
             <Td className="col-num mono" label="Size">
               {bytes(u.sizeBytes)}
             </Td>
-            <Td label="Of the limit">
+            <Td label="Of the limit" unit="of the limit">
               <span className="tn-used">
                 <Meter
                   value={u.usedPct}
@@ -80,7 +96,7 @@ const UsageTable = ({ data }: { data: StorageReport }) => (
                 <span className="mono">{pct(u.usedPct)}</span>
               </span>
             </Td>
-            <Td className="col-text" label="State">
+            <Td className={state.tone === 'ok' ? 'col-text is-none' : 'col-text'} label="State">
               {state.tone === 'ok' ? (
                 <span className="muted">{state.text}</span>
               ) : (
@@ -116,7 +132,7 @@ export const Everyone = ({ storage }: { storage: Read }) => {
         <GuidedEmpty
           title="No cache storage could be read"
           why={readsLine(data.usageReads) || 'No repository is followed yet.'}
-          action={docsAction('guide/28-tuning.md', 'What the token must read', '#caches-and-storage')}
+          action={docsAction('guide/28-tuning.md', 'What the token must read', '#caches')}
         />
       ) : (
         <div className="pf-slot">
@@ -170,7 +186,7 @@ const Figures = ({ data }: { data: StorageReport | undefined }) => {
         title="Artifacts"
         info="The artifacts that have not expired, as far as they were listed."
         value={value(a && bytes(a.sizeBytes))}
-        sub={a ? `${plural(a.listed, 'artifact')}${a.whole ? '' : ` of ${a.count}, the newest`}` : ' '}
+        sub={a ? `${plural(a.listed, 'artifact')}${a.whole ? '' : ` of ${count(a.count)}, the newest`}` : ' '}
       />
     </StatGrid>
   )
@@ -180,174 +196,199 @@ const Unread = ({ what, reason }: { what: string; reason: string }) => (
   <GuidedEmpty
     title={`The ${what} could not be read`}
     why={reason}
-    action={docsAction('guide/28-tuning.md', 'What the token must read', '#caches-and-storage')}
+    action={docsAction('guide/28-tuning.md', 'What the token must read', '#caches')}
   />
 )
 
-const CachesPanel = ({ data, storage }: { data: StorageReport; storage: Read }) => {
-  const now = useNow(60_000)
-  const c = data.caches
-  const { rows, hidden } = capped(c?.families ?? [], ROWS)
+type Kept = 'caches' | 'artifacts'
+
+const abouts: Record<Kept, string> = {
+  caches:
+    'Keys that differ only in their hash are one row. Never restored counts the caches older than a day that no run has used since they were saved.',
+  artifacts:
+    'Names that differ only in a number or a hash are one row. Settles at is what they take in the end, when every day adds as much as the days that were listed.',
+}
+
+const nameOfRow = (f: { name: string }): string => f.name
+
+const CacheRows = ({ caches: c }: { caches: Caches }) => {
+  const now = useNow(RELATIVE_TICK_MS)
+  const { rows, waiting } = useFirstRows(c.families, nameOfRow)
+  if (rows.length === 0)
+    return (
+      <GuidedEmpty
+        title="This repository keeps no cache"
+        why="A cache appears here once a job has saved one."
+      />
+    )
+  return (
+    <div className="pf-slot">
+      <Table label="Caches by key" className="tn-caches pf-snug" density="tight" sticky stack="lines">
+        <thead>
+          <tr>
+            <th scope="col">Key</th>
+            <Th num>Caches</Th>
+            <Th num>Size</Th>
+            <Th num>Never restored</Th>
+            <Th num>Last used</Th>
+          </tr>
+        </thead>
+        <tbody style={roomFor(waiting)}>
+          {rows.map((f) => (
+            <tr key={f.name}>
+              <Td className="col-main">
+                <ClipText
+                  className="dt-name mono"
+                  tip={`${f.name}, on ${plural(f.refs, 'branch', 'branches')}`}
+                >
+                  {f.name}
+                </ClipText>
+              </Td>
+              <Td className="col-num mono" label="Caches" unit={f.entries === 1 ? 'cache' : 'caches'}>
+                {count(f.entries)}
+              </Td>
+              <Td className="col-num col-lead mono" label="Size">
+                {bytes(f.sizeBytes)}
+              </Td>
+              <Td
+                className={f.neverUsed > 0 ? 'col-num mono' : 'col-num mono is-none'}
+                label="Never restored"
+                unit="never restored"
+              >
+                {f.neverUsed > 0 ? `${count(f.neverUsed)}, ${bytes(f.neverUsedBytes)}` : '0'}
+              </Td>
+              <Td className="col-num" label="Last used" unit="since the last use">
+                <RelativeTime at={f.lastUsedAt} now={now} short />
+              </Td>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
+      {c.copies > 0 ? (
+        <p className="pf-note">
+          {plural(c.copies, 'cache holds', 'caches hold')} a key that another branch saved too:{' '}
+          {bytes(c.copiesBytes)}.
+        </p>
+      ) : null}
+      {c.whole ? null : (
+        <p className="pf-note">
+          The {count(c.listed)} caches that were used last, of {count(c.count)}.
+        </p>
+      )}
+    </div>
+  )
+}
+
+const ArtifactRows = ({ artifacts: a }: { artifacts: Artifacts }) => {
+  const { rows, waiting } = useFirstRows(a.families, nameOfRow)
+  if (rows.length === 0)
+    return (
+      <GuidedEmpty
+        title="This repository keeps no artifact"
+        why="An artifact appears here once a job has uploaded one, until it expires."
+      />
+    )
+  return (
+    <div className="pf-slot">
+      <Table label="Artifacts by name" className="tn-artifacts pf-snug" density="tight" sticky stack="lines">
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <Th num>Files</Th>
+            <Th num>Size</Th>
+            <Th num>Kept for</Th>
+            <Th num>Settles at</Th>
+          </tr>
+        </thead>
+        <tbody style={roomFor(waiting)}>
+          {rows.map((f) => (
+            <tr key={f.name}>
+              <Td className="col-main">
+                <ClipText
+                  className="dt-name mono"
+                  tip={`${f.name}, the largest ${bytes(f.largestBytes)}, ${bytes(f.perDayBytes)} a day`}
+                >
+                  {f.name}
+                </ClipText>
+              </Td>
+              <Td className="col-num mono" label="Files" unit={f.entries === 1 ? 'file' : 'files'}>
+                {count(f.entries)}
+              </Td>
+              <Td className="col-num col-lead mono" label="Size">
+                {bytes(f.sizeBytes)}
+              </Td>
+              <Td className="col-num mono" label="Kept for" unit="kept">
+                {days(f.retentionDays)}
+              </Td>
+              <Td className="col-num mono" label="Settles at" unit="in the end">
+                {bytes(f.keptBytes)}
+              </Td>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
+      {a.whole ? null : (
+        <p className="pf-note">
+          The newest {count(a.listed)} artifacts, of {count(a.count)}.
+        </p>
+      )}
+    </div>
+  )
+}
+
+type PanelProps = { data: StorageReport; size: 'fill' | 'grow' }
+
+const KeptPanel = ({ data, size, storage }: PanelProps & { storage: Read }) => {
+  const [kind, setKind] = useState<Kept>('caches')
+  const { caches, artifacts } = data
+  const reason = kind === 'caches' ? data.cachesReason : data.artifactsReason
   return (
     <Cell
-      id="tuning-caches"
-      title="Caches by key"
-      size="flow"
-      reason="The keys are capped at 12 rows, so the panel is as tall as its rows and none is cut off."
-      info="Keys that differ only in their hash are one row. Never restored counts the caches older than a day that no run has used since they were saved."
-      data={c?.families}
-      actions={<CsvLink to={storageCsv(storage.arg)} part />}
+      id="tuning-kept"
+      title="What is kept"
+      size={size}
+      info={abouts[kind]}
+      data={kind === 'caches' ? caches?.families : artifacts?.families}
+      actions={
+        <>
+          <Segmented
+            label="What is kept"
+            value={kind}
+            options={[
+              { value: 'caches' as const, label: caches ? `Caches ${count(caches.count)}` : 'Caches' },
+              {
+                value: 'artifacts' as const,
+                label: artifacts ? `Artifacts ${count(artifacts.count)}` : 'Artifacts',
+              },
+            ]}
+            onChange={setKind}
+          />
+          <CsvLink to={storageCsv(storage.arg, kind === 'artifacts' ? kind : undefined)} part />
+        </>
+      }
     >
-      {!c ? (
-        data.cachesReason ? (
-          <Unread what="caches" reason={data.cachesReason} />
-        ) : (
-          <Skeleton lines={5} />
-        )
-      ) : rows.length === 0 ? (
-        <GuidedEmpty
-          title="This repository keeps no cache"
-          why="A cache appears here once a job has saved one."
-        />
+      {kind === 'caches' && caches ? (
+        <CacheRows caches={caches} />
+      ) : kind === 'artifacts' && artifacts ? (
+        <ArtifactRows artifacts={artifacts} />
+      ) : reason ? (
+        <Unread what={kind} reason={reason} />
       ) : (
-        <div className="pf-slot">
-          <Table label="Caches by key" className="tn-caches pf-snug" density="tight" sticky stack>
-            <thead>
-              <tr>
-                <th scope="col">Key</th>
-                <Th num>Caches</Th>
-                <Th num>Size</Th>
-                <Th num>Never restored</Th>
-                <Th num>Last used</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((f) => (
-                <tr key={f.name}>
-                  <Td className="col-main">
-                    <ClipText
-                      className="dt-name mono"
-                      tip={`${f.name}, on ${plural(f.refs, 'branch', 'branches')}`}
-                    >
-                      {f.name}
-                    </ClipText>
-                  </Td>
-                  <Td className="col-num mono" label="Caches">
-                    {f.entries}
-                  </Td>
-                  <Td className="col-num mono" label="Size">
-                    {bytes(f.sizeBytes)}
-                  </Td>
-                  <Td className="col-num mono" label="Never restored">
-                    {f.neverUsed > 0 ? `${f.neverUsed}, ${bytes(f.neverUsedBytes)}` : '0'}
-                  </Td>
-                  <Td className="col-num" label="Last used">
-                    <RelativeTime at={f.lastUsedAt} now={now} short />
-                  </Td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-          {c.copies > 0 ? (
-            <p className="pf-note">
-              {plural(c.copies, 'cache holds', 'caches hold')} a key that another branch saved too:{' '}
-              {bytes(c.copiesBytes)}.
-            </p>
-          ) : null}
-          {hidden > 0 || !c.whole ? (
-            <p className="pf-note">
-              {hidden > 0 ? `The first ${ROWS} of ${plural(c.families.length, 'key')}. ` : ''}
-              {c.whole ? '' : `The ${c.listed} caches that were used last, of ${c.count}.`}
-            </p>
-          ) : null}
-        </div>
+        <Skeleton lines={8} />
       )}
     </Cell>
   )
 }
 
-const ArtifactsPanel = ({ data, storage }: { data: StorageReport; storage: Read }) => {
-  const a = data.artifacts
-  const { rows, hidden } = capped(a?.families ?? [], ROWS)
-  return (
-    <Cell
-      id="tuning-artifacts"
-      title="Artifacts by name"
-      size="flow"
-      reason="The names are capped at 12 rows, so the panel is as tall as its rows and none is cut off."
-      info="Names that differ only in a number or a hash are one row. Settles at is what they take in the end, when every day adds as much as the days that were listed."
-      data={a?.families}
-      actions={<CsvLink to={storageCsv(storage.arg, 'artifacts')} part />}
-    >
-      {!a ? (
-        data.artifactsReason ? (
-          <Unread what="artifacts" reason={data.artifactsReason} />
-        ) : (
-          <Skeleton lines={5} />
-        )
-      ) : rows.length === 0 ? (
-        <GuidedEmpty
-          title="This repository keeps no artifact"
-          why="An artifact appears here once a job has uploaded one, until it expires."
-        />
-      ) : (
-        <div className="pf-slot">
-          <Table label="Artifacts by name" className="tn-artifacts pf-snug" density="tight" sticky stack>
-            <thead>
-              <tr>
-                <th scope="col">Name</th>
-                <Th num>Files</Th>
-                <Th num>Size</Th>
-                <Th num>Kept for</Th>
-                <Th num>Settles at</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((f) => (
-                <tr key={f.name}>
-                  <Td className="col-main">
-                    <ClipText
-                      className="dt-name mono"
-                      tip={`${f.name}, the largest ${bytes(f.largestBytes)}, ${bytes(f.perDayBytes)} a day`}
-                    >
-                      {f.name}
-                    </ClipText>
-                  </Td>
-                  <Td className="col-num mono" label="Files">
-                    {f.entries}
-                  </Td>
-                  <Td className="col-num mono" label="Size">
-                    {bytes(f.sizeBytes)}
-                  </Td>
-                  <Td className="col-num mono" label="Kept for">
-                    {days(f.retentionDays)}
-                  </Td>
-                  <Td className="col-num mono" label="Settles at">
-                    {bytes(f.keptBytes)}
-                  </Td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-          {hidden > 0 || !a.whole ? (
-            <p className="pf-note">
-              {hidden > 0 ? `The first ${ROWS} of ${plural(a.families.length, 'name')}. ` : ''}
-              {a.whole ? '' : `The newest ${a.listed} artifacts, of ${a.count}.`}
-            </p>
-          ) : null}
-        </div>
-      )}
-    </Cell>
-  )
-}
-
-const PaysPanel = ({ data }: { data: StorageReport }) => {
-  const { rows, hidden } = capped(data.pays, ROWS)
+/** Whether the caches of the jobs give back more time than they take. */
+export const PaysPanel = ({ data, size }: PanelProps) => {
+  const { rows, hidden } = capped(paysFirst(data.pays), ROWS)
+  const untold = data.pays.filter((p) => p.netS === null).length
   return (
     <Cell
       id="tuning-cache-pays"
       title="Does the cache pay"
-      size="grow"
+      size={size}
       info="What a job spends to restore and save its caches, against how much faster its installs are when the cache was there. Only the steps that do nothing else but restore or save are timed."
       data={data.pays}
     >
@@ -355,8 +396,11 @@ const PaysPanel = ({ data }: { data: StorageReport }) => {
         <Skeleton lines={5} />
       ) : rows.length === 0 ? (
         <GuidedEmpty
-          title="No job restores a cache in a step of its own"
-          why="The cache of a setup action works inside its step, so its time cannot be told apart. A step with actions/cache is measured here."
+          {...verdict(
+            'No job restores a cache in a step of its own',
+            'The cache of a setup action works inside its step, so its time cannot be told apart. A step with actions/cache is measured here.',
+            seenJobs(data.coverage),
+          )}
         />
       ) : (
         <div className="pf-slot">
@@ -365,7 +409,7 @@ const PaysPanel = ({ data }: { data: StorageReport }) => {
             className="tn-pays pf-snug"
             density="tight"
             sticky
-            stack
+            stack="lines"
           >
             <thead>
               <tr>
@@ -385,41 +429,44 @@ const PaysPanel = ({ data }: { data: StorageReport }) => {
               {rows.map((p) => {
                 const v = payText(p)
                 return (
-                  <tr key={`${p.workflow}/${p.job}`}>
+                  <tr key={`${p.workflow}/${p.job}/${p.runner}`}>
                     <Td className="col-main">
-                      <span className="pf-name">
+                      <span className="pf-pair">
                         <ClipText className="dt-name">{p.job}</ClipText>
-                        <span className="pf-sub clip">{p.workflow}</span>
+                        <span className="pf-sub clip">{placeOfPay(p, data.pays)}</span>
                       </span>
                     </Td>
-                    <Td className="col-num mono" label="Restore">
+                    <Td className="col-num mono" label="Restore" unit="to restore">
                       {duration(p.restoreS)}
                     </Td>
-                    <Td className="col-num mono" label="Save">
+                    <Td className="col-num mono" label="Save" unit="to save">
                       {duration(p.saveS)}
                     </Td>
-                    <Td className="col-num mono" label="Hits">
+                    <Td
+                      className={p.hitPct === null ? 'col-num mono is-none' : 'col-num mono'}
+                      label="Hits"
+                      unit="hits"
+                    >
                       {p.hitPct === null ? NONE : pct(p.hitPct)}
                     </Td>
-                    <Td className="col-num mono" label="Net">
+                    <Td
+                      className={p.netS === null ? 'col-num mono is-none' : 'col-num mono'}
+                      label="Net"
+                      unit="net"
+                    >
                       {p.netS === null ? NONE : `${p.netS < 0 ? '−' : ''}${duration(Math.abs(p.netS))}`}
                     </Td>
-                    <Td label="Verdict">
-                      <Badge
-                        tone={v.tone}
-                        {...(p.netS === null
-                          ? {
-                              title:
-                                'Its runs do not show both a hit and a miss, so what it saves cannot be told.',
-                            }
-                          : p.withS !== null && p.withoutS !== null
-                            ? {
-                                title: `Installs take ${duration(p.withS)} with the cache and ${duration(p.withoutS)} without it, over ${plural(p.jobs, 'job')}.`,
-                              }
-                            : {})}
-                      >
-                        {v.text}
-                      </Badge>
+                    <Td className="col-lead" label="Verdict">
+                      {p.withS === null || p.withoutS === null ? (
+                        <span className="muted">{v.text}</span>
+                      ) : (
+                        <Badge
+                          tone={v.tone}
+                          title={`Installs take ${duration(p.withS)} with the cache and ${duration(p.withoutS)} without it, over ${plural(p.jobs, 'job')}.`}
+                        >
+                          {v.text}
+                        </Badge>
+                      )}
                     </Td>
                   </tr>
                 )
@@ -431,74 +478,70 @@ const PaysPanel = ({ data }: { data: StorageReport }) => {
               The first {ROWS} of {plural(data.pays.length, 'job')}.
             </p>
           ) : null}
+          {untold > 0 ? (
+            <p className="pf-note">
+              {untold === 1 ? 'One job is' : `${count(untold)} jobs are`} not known:{' '}
+              {untold === 1 ? 'its' : 'their'} runs do not show both a hit and a miss, so nobody can tell what
+              the cache saves.
+            </p>
+          ) : null}
         </div>
       )}
     </Cell>
   )
 }
 
-const StorageChanges = ({ data }: { data: StorageReport }) => {
-  const [open, setOpen] = useState<string | null>(null)
-  return (
-    <Cell
-      id="tuning-storage-next"
-      title="What to change"
-      size="grow"
-      info="Changes to the workflow files that free storage. Nothing is changed for you."
-      data={data.suggestions}
-    >
-      {data.suggestions.length === 0 && data.pending > 0 ? (
-        <Skeleton lines={5} />
-      ) : data.suggestions.length === 0 ? (
-        <GuidedEmpty
-          title="No storage is worth freeing"
-          why="A change is listed when it frees at least 100 MB of artifacts, or 200 MB of caches that no run restored."
-        />
-      ) : (
-        <ol className="tn-list">
+/** The changes that free storage, or why none is listed. */
+export const StorageChanges = ({ data, size }: PanelProps) => (
+  <Cell
+    id="tuning-storage-next"
+    title="What to change"
+    size={size}
+    info="Changes to the workflow files that free storage. Nothing is changed for you."
+    data={data.suggestions}
+  >
+    {data.suggestions.length === 0 && data.pending > 0 ? (
+      <Skeleton lines={5} />
+    ) : data.suggestions.length === 0 ? (
+      <GuidedEmpty {...nothingToFree(data)} />
+    ) : (
+      <div className="tn-changes">
+        <ol className="open-list">
           {data.suggestions.map((s) => (
-            <SuggestionItem
-              key={s.id}
-              s={s}
-              open={open === s.id}
-              onToggle={() => setOpen(open === s.id ? null : s.id)}
-            />
+            <SuggestionItem key={s.id} s={s} within={s} />
           ))}
         </ol>
-      )}
-    </Cell>
-  )
-}
+      </div>
+    )}
+  </Cell>
+)
 
 const One = ({ repo, storage }: { repo: string; storage: Read }) => {
   const { isError, error, refetch } = storage
+  const room = useRoomForLists(ROOM_ROWS)
+  const size = room ? 'fill' : 'grow'
   const data = storage.data?.repo === repo ? storage.data : undefined
   if (isError && !data)
     return (
-      <Cell id="tuning-caches" title="Caches by key" span="full" size="fill">
-        <ErrorState error={error} onRetry={() => void refetch()} />
+      <Cell id="tuning-kept" title="What is kept" span="full" size="fill">
+        <ErrorState error={error} repo={repo} onRetry={() => void refetch()} />
       </Cell>
     )
   return (
-    <>
+    <div className="fill-host">
       <Figures data={data} />
       {data ? (
-        <>
-          <div className="pf-grid is-tables">
-            <CachesPanel data={data} storage={storage} />
-            <ArtifactsPanel data={data} storage={storage} />
-          </div>
-          <div className="pf-grid is-tables fill-last">
-            <PaysPanel data={data} />
-            <StorageChanges data={data} />
-          </div>
-        </>
+        <div className={`panel-frame tn-storage${room ? '' : ' is-whole'}`}>
+          <KeptPanel data={data} size={size} storage={storage} />
+          {isWithoutStorage(data) ? null : <StorageChanges data={data} size={size} />}
+          <PaysPanel data={data} size={size} />
+        </div>
       ) : (
-        <Cell id="tuning-caches" title="Caches by key" span="full" size="fill">
+        <Cell id="tuning-kept" title="What is kept" span="full" size="fill">
           <Skeleton lines={8} />
         </Cell>
       )}
-    </>
+    </div>
   )
 }
 

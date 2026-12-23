@@ -519,7 +519,7 @@ func TestABadgeNeedsNoLoginAndOpensNothingElse(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for name, cookie := range map[string]*http.Cookie{"nobody": nil, "a made up session": {Name: auth.SessionCookie, Value: "made-up"}} {
+	for name, cookie := range map[string]*http.Cookie{"nobody": nil, "a made up session": {Name: httpx.CookieName(auth.SessionCookie, true), Value: "made-up"}} {
 		rec := f.get("/badge/o/web.svg", cookie)
 		if rec.Code != http.StatusOK || rec.Body.String() != string(badge.SVG(false, 1)) || rec.Header().Get("Set-Cookie") != "" {
 			t.Errorf("%s: %d %v %s", name, rec.Code, rec.Header(), rec.Body.String())

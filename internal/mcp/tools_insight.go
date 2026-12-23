@@ -27,9 +27,9 @@ const (
 	defaultWindow   = "7d"
 )
 
-// DiagnosisReader loads the failures of one run's failed jobs.
+// DiagnosisReader loads one run with the failures of its failed jobs in Diagnosis.
 type DiagnosisReader interface {
-	RunDiagnosis(ctx context.Context, url string) (model.RunRef, model.Diagnosis, error)
+	RunDiagnosis(ctx context.Context, url string) (model.RunView, error)
 }
 
 // InsightsReader aggregates findings over a window, for one repository or every readable one when repo is empty.
@@ -42,7 +42,7 @@ type TrendReader interface {
 	Trend(ctx context.Context, repo, workflow string, limit int, since, until string) ([]model.TrendPoint, error)
 }
 
-// QueueReader reads queue wait and saturation over a window, for one repository or every readable one when repo is empty.
+// QueueReader reads waiting time and saturation over a window, for one repository or every readable one when repo is empty.
 type QueueReader interface {
 	Queue(ctx context.Context, repo, since, until string) (model.QueueReport, error)
 }
@@ -98,7 +98,7 @@ func init() {
 	}, getTrend)
 	Register(Spec{
 		Name:        "get_queue",
-		Description: "Get how long jobs waited for a runner and how long they ran, p50 and p95 per runner label and per repository, plus concurrent running and waiting jobs over the window. Optional repository; default window 7d. Runner labels come from workflow files and are under the untrusted key.",
+		Description: "Get how long jobs waited for a runner and how long they ran, per runner label and per repository: the usual time (p50) and what the slowest 5% reach (p95), plus concurrent running and waiting jobs from saturation.since on, when no run of the window is missing any more. Optional repository; default window 7d. Runner labels come from workflow files and are under the untrusted key.",
 		Schema: objectSchema(nil, withWindow(map[string]any{
 			"repo": prop("string", "Repository as owner/name. Default: every repository you can read."),
 		})),
@@ -169,6 +169,7 @@ func checkLimit(n, def, max int) (int, error) {
 type failureRow struct {
 	ID           string         `json:"id"`
 	JobID        int64          `json:"job_id"`
+	JobURL       string         `json:"job_url,omitempty"`
 	StepNumber   int            `json:"step_number,omitempty"`
 	Kind         string         `json:"kind"`
 	Line         int            `json:"line,omitempty"`
@@ -190,33 +191,63 @@ func getDiagnosis(ctx context.Context, b DiagnosisReader, args json.RawMessage) 
 	if err := requireURL("url", a.URL); err != nil {
 		return nil, err
 	}
-	ref, d, err := b.RunDiagnosis(ctx, a.URL)
+	v, err := b.RunDiagnosis(ctx, a.URL)
 	if err != nil {
 		return nil, err
+	}
+	d := model.Diagnosis{}
+	if v.Diagnosis != nil {
+		d = *v.Diagnosis
+	}
+	jobs := make(map[int64]model.JobView, len(v.Jobs))
+	for _, j := range v.Jobs {
+		jobs[j.ID] = j
 	}
 	rows := make([]failureRow, 0, min(len(d.Failures), maxFailures))
 	for _, f := range d.Failures {
 		if len(rows) == maxFailures {
 			break
 		}
+		job := jobs[f.JobID]
 		rows = append(rows, failureRow{
-			ID: f.ID, JobID: f.JobID, StepNumber: f.StepNumber, Kind: f.Kind, Line: f.Line, LogLine: f.LogLine,
+			ID: f.ID, JobID: f.JobID, JobURL: job.URL, StepNumber: f.StepNumber, Kind: f.Kind, Line: f.Line, LogLine: f.LogLine,
 			FirstSeenRun: f.FirstSeenRun, Flaky: f.Flaky, Quarantined: f.Quarantined, Count: f.Count,
 			Untrusted: map[string]any{
+				"job": clipText(job.Name, clipLine), "step": clipText(stepName(job, f.StepNumber), clipLine),
 				"title": clipText(f.Title, clipLine), "tool": clipText(f.Tool, clipLine), "test": clipText(f.Test, clipLine), "file": clipText(f.File, clipLine),
 				"message": clipText(f.Message, clipMessage), "hint": clipText(f.Hint, clipMessage), "excerpt": clipAll(f.Excerpt, maxExcerpt, clipLine),
 				"upstream": clipAll(f.Upstream, maxExcerpt, clipLine),
 			},
 		})
 	}
-	return map[string]any{
-		"run":            map[string]any{"repo": ref.Repo, "id": ref.ID, "attempt": ref.Attempt},
+	out := map[string]any{
+		"run":            diagnosedRun{RunRef: v.Run.RunRef, Status: v.Run.Status, Conclusion: v.Run.Conclusion, URL: v.Run.URL},
 		"failures":       rows,
 		"failures_total": len(d.Failures),
 		"truncated":      len(d.Failures) > len(rows),
 		"annotations":    len(d.Annotations),
 		"notice":         UntrustedNotice,
-	}, nil
+	}
+	if v.Late || d.Partial {
+		out["incomplete"] = "The log of a failed job is not ready yet or was not read in time, so a failure may be missing here. Ask again in half a minute."
+	}
+	return out, nil
+}
+
+type diagnosedRun struct {
+	model.RunRef
+	Status     model.Status     `json:"status,omitempty"`
+	Conclusion model.Conclusion `json:"conclusion,omitempty"`
+	URL        string           `json:"url,omitempty"`
+}
+
+func stepName(j model.JobView, number int) string {
+	for _, s := range j.StepViews {
+		if s.Number == number {
+			return s.Name
+		}
+	}
+	return ""
 }
 
 type groupRow struct {
@@ -342,9 +373,10 @@ func getQueue(ctx context.Context, b QueueReader, args json.RawMessage) (any, er
 	return map[string]any{
 		"labels":       labels,
 		"repos":        repos,
-		"saturation":   map[string]any{"bucket_s": rep.Saturation.BucketS, "series": series, "runners_online": rep.Saturation.RunnersOnline},
+		"saturation":   map[string]any{"since": rep.Saturation.Since, "until": rep.Saturation.Until, "bucket_s": rep.Saturation.BucketS, "series": series, "runners_online": rep.Saturation.RunnersOnline},
 		"skipped":      rep.Skipped,
 		"runners":      rep.Runners,
+		"reads":        rep.Reads,
 		"coverage":     rep.Coverage,
 		"labels_total": len(rep.Labels),
 		"repos_total":  len(rep.Repos),

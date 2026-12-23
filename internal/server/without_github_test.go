@@ -20,7 +20,9 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/fleet"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
+	"github.com/versatile-sh/mitoshi/internal/server/oidc"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
+	"github.com/versatile-sh/mitoshi/internal/server/secrets"
 )
 
 var testersOpenWeb = rbac.Binding{Provider: auth.LegacyIDPID, Group: "testers", Role: "viewer", Repos: rbac.GlobList{"o/web"}, WithoutGitHub: true}
@@ -62,15 +64,24 @@ func (f *openFixture) GetJSON(ctx context.Context, path string, v any) error {
 
 func (f *openFixture) arrive(t *testing.T, sub string, groups ...string) (*http.Cookie, string) {
 	t.Helper()
-	rec := do(f.h, http.MethodGet, "/auth/login", nil)
+	return f.arriveAt(t, auth.LegacyIDPID, sub, groups...)
+}
+
+func (f *openFixture) arriveAt(t *testing.T, provider, sub string, groups ...string) (*http.Cookie, string) {
+	t.Helper()
+	rec := do(f.h, http.MethodGet, "/auth/login/"+provider, nil)
 	to, err := url.Parse(rec.Header().Get("Location"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	q := to.Query()
-	code := f.idp.register(q.Get("nonce"), q.Get("code_challenge"), f.idToken(sub, groups, nil)(q.Get("nonce")))
+	back, err := url.Parse(q.Get("redirect_uri"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := f.idp.registerFor(back.String(), q.Get("nonce"), q.Get("code_challenge"), f.idToken(sub, groups, nil)(q.Get("nonce")))
 	oauth := cookieNamed(rec, auth.OAuthCookie)
-	cb := do(f.h, http.MethodGet, "/auth/callback?code="+code+"&state="+q.Get("state"), func(r *http.Request) { r.AddCookie(oauth) })
+	cb := do(f.h, http.MethodGet, back.Path+"?code="+code+"&state="+q.Get("state"), func(r *http.Request) { r.AddCookie(oauth) })
 	c := cookieNamed(cb, auth.SessionCookie)
 	if cb.Code != http.StatusSeeOther || c == nil {
 		t.Fatalf("sign-in of %s: %d %s", sub, cb.Code, cb.Body)
@@ -512,5 +523,38 @@ func TestPreferencesOfSomebodyWithoutGitHubAreTheirOwn(t *testing.T) {
 	}
 	if got := preferencesOf(t, f.get(preferencesURL, vera)); len(got.Favourites) != 0 {
 		t.Errorf("somebody else reads them: %+v", got)
+	}
+}
+
+func TestTheSameNameAtTwoProvidersIsTwoPeople(t *testing.T) {
+	t.Parallel()
+	const other = "other"
+	there := testersOpenWeb
+	there.Provider = other
+	f := newOpenFixture(t, testersOpenWeb, there)
+	f.auth.IDPs = map[string]auth.IdentityProvider{other: &oidc.IDP{
+		Issuer: f.idp.URL, ClientID: ssoClientID, ClientSecret: secrets.Fixed(ssoClientSecret), PublicURL: ssoPublicURL, CallbackPath: "/auth/callback/" + other,
+		GroupsClaim: "groups", Scopes: []string{"openid"}, Now: func() time.Time { return f.now },
+	}}
+	here, _ := f.arrive(t, "42", "testers")
+	away, _ := f.arriveAt(t, other, "42", "testers")
+	readers := map[string]bool{}
+	for _, c := range []*http.Cookie{here, away, here} {
+		r := httptest.NewRequest(http.MethodGet, "/api/runs", nil)
+		r.AddCookie(c)
+		name, page := f.srv.readerOf(r)
+		if !page {
+			t.Fatal("a signed-in person has no page")
+		}
+		readers[name] = true
+	}
+	if len(readers) != 2 {
+		t.Errorf("the pages of two people belong to %d readers", len(readers))
+	}
+	if rec := f.putPreferences(here, sampleDoc); rec.Code != http.StatusOK {
+		t.Fatalf("save = %d %s", rec.Code, rec.Body)
+	}
+	if got := preferencesOf(t, f.get(preferencesURL, away)); len(got.Favourites) != 0 {
+		t.Errorf("the other person reads the preferences: %+v", got)
 	}
 }

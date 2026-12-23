@@ -1,6 +1,7 @@
 package detect
 
 import (
+	"slices"
 	"sort"
 	"strings"
 
@@ -18,9 +19,10 @@ func (shardImbalance) Detect(in model.Input) []model.Finding {
 	now := Clock(in)
 	cfg := Resolve(in.Config)
 	byID := map[int64]model.Job{}
-	for _, j := range in.Run.Jobs {
+	for _, j := range in.Run.Ran() {
 		byID[j.ID] = j
 	}
+	path := CriticalPath(in.Run)
 	var out []model.Finding
 	for _, g := range ShardSets(in.Run, now, cfg) {
 		if g.Balanced {
@@ -44,9 +46,12 @@ func (shardImbalance) Detect(in model.Input) []model.Finding {
 		if g.Ratio >= 2 && saved >= 120 {
 			sev = model.SeverityHigh
 		}
-		f := newFinding(in, "PAR001", g.Group, "Shard imbalance: slowest job is "+f2(g.Ratio)+"x the group mean", sev, "high")
+		n := len(g.JobIDs)
+		others := (g.MeanS*float64(n) - g.MaxS) / float64(n-1)
+		f := newFinding(in, "PAR001", g.Group, unevenTitle(n, g.MaxS, others), sev, "high")
 		f.JobID = slowJob.ID
-		f.Vs = "siblings mean " + f0(g.MeanS) + " s"
+		f.Happened = unevenStory(slowJob, n, g.MaxS, others, slices.Contains(path, slowJob.ID))
+		f.Vs = "the " + itoa(n) + " jobs took " + dur(g.MeanS) + " on average"
 		f.Evidence["ratio"] = metric(g.Ratio, "ratio")
 		f.Evidence["max_s"] = metric(g.MaxS, "s")
 		f.Evidence["mean_s"] = metric(g.MeanS, "s")
@@ -54,8 +59,8 @@ func (shardImbalance) Detect(in model.Input) []model.Finding {
 		f.Evidence["jobs"] = metric(float64(len(g.JobIDs)), "count")
 		f.Evidence["cv"] = metric(g.CV, "ratio")
 		f.Baseline = &model.Baseline{Metric: "job_duration", Statistic: "mean", Value: round2(g.MeanS), Unit: "s", N: len(g.JobIDs), Cohort: "siblings"}
-		f.Savings = model.Savings{Seconds: ptr(round2(saved)), Method: "slowest job reduced to the group mean with perfect balancing; wall clock gain is bounded by the critical path"}
-		f.Action = model.Action{Kind: "rebalance_shards", Text: "Rebalance the " + itoa(len(g.JobIDs)) + " sibling jobs so they finish together: the slowest ran " + f0(g.MaxS) + " s against a mean of " + f0(g.MeanS) + " s. Split the work by measured duration, not by file count."}
+		f.Savings = model.Savings{Seconds: ptr(round2(saved)), Method: "what the slowest job would lose with an even split; the run gains no more than its longest path allows"}
+		f.Action = model.Action{Kind: "rebalance_shards", Text: "Split the work by how long it takes, not by the number of files. Evenly split, " + allOf(n) + " would end after about " + dur(g.IdealS) + "."}
 		f.Untrusted = map[string]string{"group": g.Group, "slowest_job": slowJob.Name}
 		out = append(out, f)
 	}
@@ -75,39 +80,28 @@ func (criticalPath) Detect(in model.Input) []model.Finding {
 	}
 	now := Clock(in)
 	byID := map[int64]model.Job{}
-	for _, j := range in.Run.Jobs {
+	for _, j := range in.Run.Ran() {
 		byID[j.ID] = j
 	}
-	var pathS float64
+	var pathS, longest float64
 	var names []string
 	for _, id := range ids {
-		pathS += JobDurationS(byID[id], now)
+		d := JobDurationS(byID[id], now)
+		pathS, longest = pathS+d, max(longest, d)
 		names = append(names, byID[id].Name)
 	}
 	wall := RunEnd(in.Run, now).Sub(RunStart(in.Run)).Seconds()
-	f := newFinding(in, "PAR002", "run", criticalPathTitle(len(ids)), model.SeverityInfo, "medium")
+	done := in.Run.Status == model.StatusCompleted
+	f := newFinding(in, "PAR002", "run", pathTitle(len(ids)), model.SeverityInfo, "medium")
 	f.JobID = ids[len(ids)-1]
-	f.Vs = "wall clock " + f0(wall) + " s"
+	f.Happened = pathStory(len(ids), pathS, wall, done)
+	f.Vs = "the run took " + dur(wall)
 	f.Evidence["jobs"] = metric(float64(len(ids)), "count")
 	f.Evidence["path_s"] = metric(pathS, "s")
 	f.Evidence["wall_s"] = metric(wall, "s")
-	f.Action = model.Action{Kind: "shorten_critical_path", Text: criticalPathAdvice(len(ids), wall)}
+	f.Action = model.Action{Kind: "shorten_critical_path", Text: pathAdvice(len(ids), longest, done)}
 	f.Untrusted = map[string]string{"path": strings.Join(names, " > ")}
 	return []model.Finding{f}
-}
-
-func criticalPathTitle(jobs int) string {
-	if jobs == 1 {
-		return "Critical path: 1 job sets the run end"
-	}
-	return "Critical path: " + nJobs(jobs) + " set the run end"
-}
-
-func criticalPathAdvice(jobs int, wall float64) string {
-	if jobs == 1 {
-		return "Shorten or split this job: it alone sets the end of the " + f0(wall) + " s run. Speeding up any other job does not shorten the run."
-	}
-	return "Shorten or parallelize the " + nJobs(jobs) + " on this chain: they ran one after another up to the end of the " + f0(wall) + " s run, so only they set when it ends. Speeding up any other job does not shorten the run."
 }
 
 // DominantStepMinS is the shortest step PAR004 reports: a step under it is too small to be worth splitting.
@@ -128,12 +122,48 @@ type domEntry struct {
 	maxS   float64
 	maxJob float64
 	totalS float64
+	onPath int
+	runs   bool
+}
+
+func (e *domEntry) title(ratio float64) string {
+	switch {
+	case len(e.jobs) == 1:
+		return "One step takes " + percentOf(e.maxS, e.maxJob) + " of its job"
+	case ratio >= 0.5:
+		return itoa(len(e.jobs)) + " jobs spend most of their time in the same step"
+	}
+	return itoa(len(e.jobs)) + " jobs spend much of their time in the same step"
+}
+
+func (e *domEntry) story() string {
+	said, off := "It", "this job is not"
+	if len(e.jobs) > 1 {
+		said, off = "The longest one", "none of these jobs is"
+	}
+	if e.runs {
+		said += " has been running for " + dur(e.maxS) + ", and its job for " + dur(e.maxJob) + "."
+	} else {
+		said += " ran " + dur(e.maxS) + " of " + dur(e.maxJob) + "."
+	}
+	if e.onPath > 0 {
+		return said + " A job cannot end before its longest step."
+	}
+	return said + " Even with a faster step" + sameEnd + off + offTheir + "."
+}
+
+func (e *domEntry) advice() model.Action {
+	if e.onPath > 0 {
+		return model.Action{Kind: "split_step", Text: "Split the step over several machines, or make it faster."}
+	}
+	return model.Action{Kind: "speed_up_step", Text: "Make it faster to save machine time."}
 }
 
 func (dominantStep) Detect(in model.Input) []model.Finding {
 	now := Clock(in)
 	cfg := Resolve(in.Config)
 	domMin := Param(cfg, "PAR004", "min_s", DominantStepMinS)
+	path := CriticalPath(in.Run)
 	entries := map[string]*domEntry{}
 	for _, j := range CurrentJobs(in.Run) {
 		jd := JobDurationS(j, now)
@@ -150,8 +180,11 @@ func (dominantStep) Detect(in model.Input) []model.Finding {
 			}
 			e.jobs = append(e.jobs, j.Name)
 			e.totalS += sd
+			if slices.Contains(path, j.ID) {
+				e.onPath++
+			}
 			if sd > e.maxS {
-				e.maxS, e.maxJob, e.worst, e.number = sd, jd, j, s.Number
+				e.maxS, e.maxJob, e.worst, e.number, e.runs = sd, jd, j, s.Number, s.CompletedAt == nil
 			}
 		}
 	}
@@ -164,24 +197,27 @@ func (dominantStep) Detect(in model.Input) []model.Finding {
 	for _, k := range keys {
 		e := entries[k]
 		n := len(e.jobs)
-		title := "One step takes " + f0(e.maxS/e.maxJob*100) + "% of its job"
-		if n > 1 {
-			title = "The same step takes up to " + f0(e.maxS/e.maxJob*100) + "% of its job in " + itoa(n) + " jobs"
-		}
-		f := newFinding(in, "PAR004", k, title, model.SeverityInfo, "medium")
+		f := newFinding(in, "PAR004", k, e.title(cfg.DominantStepRatio), model.SeverityInfo, "medium")
 		f.JobID, f.Step = e.worst.ID, e.number
-		f.Vs = "worst job duration " + f0(e.maxJob) + " s; rule: more than " + f0(cfg.DominantStepRatio*100) + "% of the job and at least " + f0(domMin) + " s, one finding per step name and job group"
+		f.Happened = e.story()
+		f.Vs = "its job took " + dur(e.maxJob)
 		f.Evidence["jobs"] = metric(float64(n), "count")
 		f.Evidence["step_s"] = metric(e.maxS, "s")
 		f.Evidence["total_step_s"] = metric(e.totalS, "s")
 		f.Evidence["job_s"] = metric(e.maxJob, "s")
 		f.Evidence["share"] = metric(e.maxS/e.maxJob, "ratio")
-		f.Action = model.Action{Kind: "split_step", Text: "Split or speed up the step: it takes " + f0(e.maxS) + " s of a " + f0(e.maxJob) + " s job, so the job cannot finish faster than that step does."}
+		f.Evidence["path_jobs"] = metric(float64(e.onPath), "count")
+		f.Action = e.advice()
 		f.Untrusted = map[string]string{"job": e.worst.Name, "jobs": listJobs(e.jobs), "step": e.step}
 		out = append(out, f)
 	}
 	return out
 }
+
+const (
+	repeatedJobs = 3
+	repeatedS    = 120
+)
 
 type duplicateWork struct{}
 
@@ -205,7 +241,7 @@ func (duplicateWork) Detect(in model.Input) []model.Finding {
 	for _, j := range CurrentJobs(in.Run) {
 		for _, s := range j.Steps {
 			kind := StepKind(s.Name)
-			if (kind != KindBuild && kind != KindInstall && kind != KindSetup) || s.StartedAt == nil || s.Conclusion == model.ConclusionSkipped {
+			if (kind != KindBuild && kind != KindInstall) || s.StartedAt == nil || s.Conclusion == model.ConclusionSkipped {
 				continue
 			}
 			key := kind + "|" + normalizeName(s.Name)
@@ -232,7 +268,7 @@ func (duplicateWork) Detect(in model.Input) []model.Finding {
 	for _, k := range keys {
 		e := entries[k]
 		n := len(e.jobs)
-		if n < 3 || e.total < 120 {
+		if n < repeatedJobs || e.total < repeatedS {
 			continue
 		}
 		saved := e.total - e.total/float64(n)
@@ -240,16 +276,17 @@ func (duplicateWork) Detect(in model.Input) []model.Finding {
 		if saved >= 600 {
 			sev = model.SeverityMedium
 		}
-		f := newFinding(in, "PAR005", k, itoa(n)+"x the same "+e.kind+" step: "+f0(e.total)+" s of runner time", sev, "medium")
-		f.Vs = "rule: same normalized step in at least 3 jobs and at least 120 s in total"
+		f := newFinding(in, "PAR005", k, itoa(n)+" jobs repeat the same "+e.kind+" step", sev, "medium")
+		f.Happened = "It ran about " + dur(e.total/float64(n)) + " in each, " + dur(e.total) + " of machine time in all."
+		f.Vs = "running it once"
 		f.Evidence["jobs"] = metric(float64(n), "count")
 		f.Evidence["total_s"] = metric(e.total, "s")
 		f.Evidence["mean_s"] = metric(e.total/float64(n), "s")
-		f.Savings = model.Savings{Seconds: ptr(round2(saved)), Method: "runner seconds saved by doing the step once instead of in every job"}
+		f.Savings = model.Savings{Seconds: ptr(round2(saved)), Method: "machine time saved by running the step once instead of in every job"}
 		if e.priced {
 			f.Savings.USD = ptr(round2(e.usd * (1 - 1/float64(n))))
 		}
-		f.Action = model.Action{Kind: "share_step_result", Text: "Run the step once and share its result: it ran in " + itoa(n) + " jobs for " + f0(e.total) + " s of runner time in all. Pass the output on through an artifact or a cache."}
+		f.Action = model.Action{Kind: "share_step_result", Text: "Run it once and hand the result on as an artifact or through a cache."}
 		f.Untrusted = map[string]string{"step": e.name}
 		out = append(out, f)
 	}
@@ -268,7 +305,7 @@ func (queueWait) Detect(in model.Input) []model.Finding {
 	var total, worst float64
 	var worstJob model.Job
 	count := 0
-	for _, j := range in.Run.Jobs {
+	for _, j := range in.Run.Ran() {
 		q := QueueS(j, now)
 		if q < cfg.QueueMinS {
 			continue
@@ -286,14 +323,22 @@ func (queueWait) Detect(in model.Input) []model.Finding {
 	if worst >= 300 {
 		sev = model.SeverityMedium
 	}
-	f := newFinding(in, "PAR006", "run", nJobs(count)+" waited for a runner: "+f0(total)+" s in total", sev, "high")
+	title, said := "One job waited for a free machine", "It waited "+dur(worst)+" before it started."
+	switch {
+	case count > 1:
+		title, said = itoa(count)+" jobs waited for a free machine", "They waited "+dur(total)+" in all, one of them "+dur(worst)+"."
+	case worstJob.StartedAt == nil:
+		title, said = "One job waits for a free machine", "It has been waiting for "+dur(worst)+"."
+	}
+	f := newFinding(in, "PAR006", "run", title, sev, "high")
 	f.JobID = worstJob.ID
-	f.Vs = "rule: queue of at least " + f0(cfg.QueueMinS) + " s per job"
+	f.Happened = said
+	f.Vs = "a start within " + dur(cfg.QueueMinS)
 	f.Evidence["jobs"] = metric(float64(count), "count")
 	f.Evidence["total_s"] = metric(total, "s")
 	f.Evidence["worst_s"] = metric(worst, "s")
-	f.Savings = model.Savings{Seconds: ptr(round2(worst)), Method: "upper bound: the longest wait removed; the gain on wall clock is bounded by the critical path"}
-	f.Action = model.Action{Kind: "add_runner_capacity", Text: "Add runner capacity or start fewer jobs at once: " + nJobs(count) + " waited at least " + f0(cfg.QueueMinS) + " s and the longest wait was " + f0(worst) + " s."}
+	f.Savings = model.Savings{Seconds: ptr(round2(worst)), Method: "at most: the longest wait gone; the run gains no more than its longest path allows"}
+	f.Action = model.Action{Kind: "add_runner_capacity", Text: "Add machines, or start fewer jobs at once."}
 	f.Untrusted = map[string]string{"worst_job": worstJob.Name}
 	return []model.Finding{f}
 }

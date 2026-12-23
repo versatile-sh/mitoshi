@@ -12,7 +12,7 @@
   }
  ],
  "reviews": [],
- "body": "Playwright and Jest ran one after the other in the same job. This splits them into two jobs that start together and share the browser cache.\n\n1. Move the Playwright suite to `e2e-browsers`.\n2. Keep Jest in `test` with `--maxWorkers=50%`.\n3. Restore the browser cache before both.\n\nThe portability checks fail on macOS and Windows because the new job name is not yet in the required list.",
+ "body": "Playwright and Jest ran one after the other in the same job. This splits them into two jobs that start together and share the browser cache.\n\n1. Move the Playwright suite to `e2e-browsers`.\n2. Keep Jest in `test` with `--maxWorkers=50%`.\n3. Restore the browser cache before both.",
  "labels": [
   {
    "name": "ci",
@@ -27,5 +27,5 @@
  "additions": 8,
  "deletions": 3,
  "changed_files": 3,
- "created_at": "2026-12-18T14:40:00Z"
+ "created_at": "2026-12-17T14:39:40Z"
 }

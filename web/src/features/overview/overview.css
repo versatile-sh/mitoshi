@@ -65,7 +65,7 @@
   background: var(--ok);
 }
 .health-dot.is-warn {
-  background: var(--warn);
+  background: var(--warn-fill);
 }
 .health-dot.is-failing {
   background: var(--danger);
@@ -237,6 +237,7 @@
   block-size: 100%;
 }
 .cell-body:has(> .hm-list) {
+  container: hm-body / inline-size;
   padding: 0;
 }
 .hm-list {
@@ -341,17 +342,20 @@
 .hm-w-count {
   inline-size: 3.75rem;
 }
+.hm-w-runs {
+  inline-size: 6.5rem;
+}
 .hm-w-fail {
-  inline-size: 5.5rem;
+  inline-size: 4rem;
 }
 .hm-w-rate {
-  inline-size: 4.5rem;
+  inline-size: 4.75rem;
 }
 .hm-w-time {
   inline-size: 5.25rem;
 }
-.hm-w-spark {
-  inline-size: 4.75rem;
+.hm-w-bars {
+  inline-size: 6rem;
 }
 .hm-w-age {
   inline-size: 4.5rem;
@@ -380,6 +384,12 @@
 .hm-table :is(.hm-opt, .hm-runs, .hm-why) {
   display: none;
 }
+.hm-table td:has(> .hm-under) {
+  padding-block: var(--space-1);
+}
+.hm-under {
+  display: block;
+}
 @container hm-body (min-width: 35rem) {
   .hm-table .hm-opt {
     display: table-cell;
@@ -390,12 +400,23 @@
     display: table-cell;
   }
 }
-@container hm-body (min-width: 54rem) {
+@container hm-body (min-width: 60rem) {
   .hm-table .hm-why {
     display: table-cell;
   }
+  .hm-under {
+    display: none;
+  }
   .hm-w-repo {
     inline-size: 15rem;
+  }
+}
+@container hm-body (max-width: 35rem) {
+  .hm-w-fail {
+    inline-size: 3.25rem;
+  }
+  .hm-w-rate {
+    inline-size: 4rem;
   }
 }
 @container hm-body (max-width: 32rem) {
@@ -406,7 +427,37 @@
     inline-size: 3.5rem;
   }
 }
+@container hm-body (width > 21rem) {
+  .hm-list > li {
+    grid-template-columns: auto minmax(0, 1fr) max-content auto;
+    align-content: center;
+    row-gap: var(--space-0);
+  }
+  .hm-list > li > :first-child {
+    grid-row: 1 / 3;
+  }
+  .hm-list :is(.hm-what, .hm-state) {
+    display: contents;
+  }
+  .hm-list :is(.hm-what, .hm-state) > * {
+    align-self: baseline;
+  }
+  .hm-what > :last-child {
+    grid-area: 2 / 2 / auto / 4;
+  }
+  .hm-state > :first-child {
+    grid-area: 1 / 3 / auto / 5;
+    justify-self: end;
+    min-inline-size: 0;
+  }
+  .hm-state > :last-child {
+    grid-area: 2 / 4;
+  }
+}
 @container hm-body (max-width: 26rem) {
+  .hm-list > li {
+    padding-block: var(--space-2);
+  }
   .hm-list :is(.hm-name, .hm-where) {
     white-space: normal;
     overflow-wrap: anywhere;
@@ -430,5 +481,15 @@
 @container hm-body (max-width: 15rem) {
   .hm-table .hm-fail {
     display: none;
+  }
+}
+@container main (min-width: 57rem) {
+  .tabs:not(:has(> :nth-child(6))) .tab-name {
+    max-inline-size: clamp(4.5rem, calc(100cqi - 51.75rem), 14rem);
+  }
+}
+@container main (min-width: 63rem) {
+  .tabs:has(> :nth-child(6)) .tab-name {
+    max-inline-size: clamp(4.5rem, calc(100cqi - 57.25rem), 14rem);
   }
 }

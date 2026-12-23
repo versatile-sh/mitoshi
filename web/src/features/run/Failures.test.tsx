@@ -156,9 +156,9 @@ describe('Failures', () => {
     expect(panel(html, 'failure')).toMatch(/<a [^>]*tab=jobs[^>]*class="route-link goes"[^>]*>Open in Jobs</)
   })
 
-  it('sets gates apart, and a gate shows the failures behind it instead of its log', () => {
+  it('sets jobs that only report others apart, and one shows the failures behind it instead of its log', () => {
     const html = render({ data: read([test, lint, gate]), at: { open: ['Gate'] } })
-    expect(listOf(html)).toMatch(/finding-group">Gates .*?Gate failed/)
+    expect(listOf(html)).toMatch(/finding-group">Only report other jobs .*?Gate failed/)
     const open = panel(html, 'failure')
     expect(open).toContain('these failures are fixed')
     expect(open.match(/class="finding-row has-mark"/g)).toHaveLength(2)
@@ -170,7 +170,9 @@ describe('Failures', () => {
     const later = fail('Command', { job_id: 2, kind: 'dependency', upstream: ['TestSum'] })
     const html = render({ data: read([test, later, gate]), at: { open: ['Command'] } })
     expect(picked(html)).toBe('Command failed')
-    expect(listOf(html)).toMatch(/TestSum failed.*Later failures .*Command failed.*Gates .*Gate failed/)
+    expect(listOf(html)).toMatch(
+      /TestSum failed.*Later failures .*Command failed.*Only report other jobs .*Gate failed/,
+    )
     const open = panel(html, 'failure')
     expect(open).toMatch(/Start with<\/b> <a [^>]*job=1[^>]*open=TestSum[^>]*>TestSum failed<\/a>/)
     expect(open).toContain('unit had failed before this job ran, and this job needs it.')
@@ -223,7 +225,9 @@ describe('Failures', () => {
         delivery: [{ kind: 'queued_too_long', detail: 'Job unit waited 14 min', at: '2026-12-18T00:00:00Z' }],
       }),
     })
-    expect(listOf(html)).toMatch(/TestSum failed.*Also noticed.*Queued too long.*Job unit waited 14 min/)
+    expect(listOf(html)).toMatch(
+      /TestSum failed.*Also noticed.*A job waited too long.*Job unit waited 14 min/,
+    )
   })
 })
 

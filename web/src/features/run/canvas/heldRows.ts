@@ -4,7 +4,7 @@ import { endOfGroup, type Entry } from '../timeline'
 import { boxPath, type Plot } from './ink'
 import { wordsAt, type Words } from './sight'
 
-/** How much a row says: what its height has room for, on one line or two; an open matrix in low rows says its name once, beside its jobs. */
+/** How much a row says: what its height has room for; an open matrix in low rows says its name once, beside its jobs. `two` puts the notes on a line of their own, in every row or in none. */
 export type Said = { words: Words | 'block'; two: boolean }
 
 /** The rows of a timeline that are elements of the page, by their places from the top. */
@@ -39,7 +39,7 @@ export const FIRST_ROWS: Held = upTo(EACH)
 /** Whether all rows of a run stay elements whatever is in sight: up to 80 of them, where the search of the browser then finds every name. */
 export const isWhole = (count: number): boolean => count <= MOST
 
-/** What each row says at a height of the plain ones. */
+/** What each row says at a height of the plain ones. The higher row of a folded matrix may say more than low ones, but not in larger letters; where the names stand above the bars all rows say as much. */
 export const saidOf = (
   entries: readonly Entry[],
   tops: readonly number[],
@@ -47,14 +47,15 @@ export const saidOf = (
   stacked: boolean,
 ): Said[] => {
   const plain = wordsAt(row, stacked)
+  const two = !stacked && row >= TWO_LINES
   const high = (from: number, to: number): number => ((tops[to] ?? 0) - (tops[from] ?? 0)) * row
   return entries.map((e, i) => {
-    if (e.type !== 'group') return { words: plain, two: plain === 'all' && !stacked && row >= TWO_LINES }
+    if (e.type !== 'group') return { words: plain, two }
     if (e.open && plain === 'mark' && !stacked && high(i, endOfGroup(entries, i)) >= BLOCK_NAME)
       return { words: 'block', two: false }
-    const own = high(i, i + 1)
-    const words = e.open ? plain : wordsAt(own, stacked)
-    return { words, two: words === 'all' && !stacked && own >= TWO_LINES }
+    const own = wordsAt(high(i, i + 1), stacked)
+    if (e.open || stacked || (own === 'all' && plain === 'line')) return { words: plain, two }
+    return { words: own, two }
   })
 }
 

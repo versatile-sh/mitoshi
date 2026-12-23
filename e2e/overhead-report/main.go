@@ -121,16 +121,16 @@ func compare(bare, sampled measurement, self selfCost) outcome {
 func write(w io.Writer, bare, sampled measurement, o outcome, self selfCost) {
 	fmt.Fprintln(w, "## Sampler overhead")
 	fmt.Fprintln(w)
-	fmt.Fprintln(w, "| Mode | Runs | Median wall | Mean wall | Stddev | CPU |")
+	fmt.Fprintln(w, "| Mode | Runs | Median duration | Mean duration | Stddev | CPU |")
 	fmt.Fprintln(w, "| --- | --- | --- | --- | --- | --- |")
 	fmt.Fprintf(w, "| bare | %d | %.0f ms | %.0f ms | %.0f ms | %s |\n", o.bare.N, o.bare.Median, o.bare.Mean, o.bare.Stddev, bare.CPUModel)
 	fmt.Fprintf(w, "| sampled | %d | %.0f ms | %.0f ms | %.0f ms | %s |\n", o.sampled.N, o.sampled.Median, o.sampled.Mean, o.sampled.Stddev, sampled.CPUModel)
 	fmt.Fprintln(w)
-	fmt.Fprintf(w, "- Wall delta (median, sampled minus bare): %+.0f ms (%+.2f%%)\n", o.deltaMS, o.deltaPct)
-	fmt.Fprintf(w, "- Sampler self CPU: %.2f s over %d samples (%.2f%% of the sampled wall time)\n", self.CPUS, self.Samples, o.selfCPUPctOfSampled)
+	fmt.Fprintf(w, "- Difference in duration (median, sampled minus bare): %+.0f ms (%+.2f%%)\n", o.deltaMS, o.deltaPct)
+	fmt.Fprintf(w, "- Sampler self CPU: %.2f s over %d samples (%.2f%% of the sampled duration)\n", self.CPUS, self.Samples, o.selfCPUPctOfSampled)
 	fmt.Fprintf(w, "- Sampler peak RSS: %.1f MiB\n", float64(self.RSSPeak)/(1<<20))
 	if !o.sameCPU {
-		fmt.Fprintln(w, "- Warning: the two jobs ran on different CPU models, so the wall delta carries hardware noise; rerun until they match.")
+		fmt.Fprintln(w, "- Warning: the two jobs ran on different CPU models, so the difference carries hardware noise; rerun until they match.")
 	}
 }
 
@@ -138,7 +138,7 @@ func main() {
 	barePath := flag.String("bare", "", "overhead-workload result of the job without the sampler")
 	sampledPath := flag.String("sampled", "", "overhead-workload result of the job with the sampler")
 	samplesPath := flag.String("samples", "", "NDJSON samples file the sampler wrote in the sampled job")
-	budget := flag.Float64("budget-pct", 0, "fail when the median wall delta exceeds this percent (0 only reports)")
+	budget := flag.Float64("budget-pct", 0, "fail when the median duration grows by more than this percent (0 only reports)")
 	flag.Parse()
 	if *barePath == "" || *sampledPath == "" || *samplesPath == "" {
 		fmt.Fprintln(os.Stderr, "overhead-report: -bare, -sampled and -samples are required")

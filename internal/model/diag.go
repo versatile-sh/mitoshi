@@ -29,13 +29,14 @@ const (
 )
 
 // Failure is one diagnosed reason a job failed; JobIDs lists the jobs an identical failure collapsed from and Upstream the failures that came before it: those a gate reports, those of an earlier step and those of the jobs its job waited for.
-// Title, Test, File, Message and Excerpt come from CI output and are untrusted text.
+// Rule is the check of a linter that found it, when its line names one; Title, Rule, Test, File, Message and Excerpt come from CI output and are untrusted text.
 type Failure struct {
 	ID           string   `json:"id"`
 	JobID        int64    `json:"job_id"`
 	StepNumber   int      `json:"step_number,omitempty"`
 	Kind         string   `json:"kind"`
 	Tool         string   `json:"tool,omitempty"`
+	Rule         string   `json:"rule,omitempty"`
 	Title        string   `json:"title"`
 	Test         string   `json:"test,omitempty"`
 	File         string   `json:"file,omitempty"`

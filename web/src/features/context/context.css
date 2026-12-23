@@ -1,15 +1,18 @@
 :is(*, .dt tbody tr)[data-context-open] {
   background: var(--accent-soft);
 }
-a[data-context-open]:not(.row-link) {
+:is(a:not(.row-link), h3:not(.file-head), .e2e-one-name)[data-context-open] {
   border-radius: var(--radius-key);
+  box-shadow:
+    calc(-1 * var(--space-1)) 0 var(--accent-soft),
+    var(--space-1) 0 var(--accent-soft);
 }
 a.route-link,
 [data-context] {
   -webkit-touch-callout: none;
 }
 @media (pointer: coarse) {
-  [data-context] {
+  :is([data-context], .cell-head, .stat-head) {
     user-select: none;
   }
 }

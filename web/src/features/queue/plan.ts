@@ -6,7 +6,7 @@ export type Heat = { jobs: number[][]; p50: (number | null)[][]; p95: (number | 
 
 export type CurvePoint = { runners: number; p50: number; p95: number }
 
-/** One runner label: how many of its jobs may run at once today, the wait measured and the wait with every other number of runners. */
+/** One runner label: how many of its jobs may run at once, the wait measured and the wait with every other number of runners. `atLeast` says that some runs were not read, so the need may be higher. */
 export type Capacity = {
   label: string
   kind: string
@@ -73,20 +73,22 @@ export const readQueuePlan = (body: unknown): QueuePlan => {
 
 export const targets = [30, 60, 300, 600] as const
 
+/** A target as people say it: 30s, 1m, 5m. */
+export const targetName = (s: number): string => (s < 60 ? `${s}s` : `${s / 60}m`)
+
 /** The target a page starts on: past a minute of waiting people start to notice. */
 export const DEFAULT_TARGET = 60
 
-/** The fewest runners that keep the p95 wait at or under the target; null when no number of them does, because a runner of this label takes longer than that to start. */
+/** The fewest runners that let 95 of 100 jobs start within the target; null when no number of them does, because a runner of this label takes longer than that to start. */
 export const needed = (c: Capacity, target: number): number | null =>
   c.curve.find((p) => p.p95 <= target)?.runners ?? null
 
-/** What to do about a label, in words: how many runners more than today would keep the target. */
-export const verdictOf = (c: Capacity, target: number): { text: string; tone: 'ok' | 'warn' | 'neutral' } => {
+/** How many machines more than today would keep the target: `none`, a number, or that more of them would not help. */
+export const verdictOf = (c: Capacity, target: number): { text: string; tone: 'warn' | 'neutral' } => {
   const need = needed(c, target)
-  if (need === null) return { text: 'Not reachable', tone: 'neutral' }
-  if (c.now === null) return { text: 'No limit seen', tone: 'neutral' }
-  if (need > c.now) return { text: `${need - c.now} more`, tone: 'warn' }
-  return { text: 'Enough', tone: 'ok' }
+  if (need === null) return { text: 'would not help', tone: 'neutral' }
+  if (c.now === null || need <= c.now) return { text: 'none', tone: 'neutral' }
+  return { text: `${need - c.now}${c.atLeast ? ' or more' : ''}`, tone: 'warn' }
 }
 
 /** True when the plan has a job in any hour of the week. */

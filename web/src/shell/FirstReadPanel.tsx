@@ -1,19 +1,30 @@
 import { useState } from 'react'
+import { useConfig } from '../app/config'
 import { href } from '../app/route'
 import { useRefreshBusy, useRefreshNow } from '../app/refresh'
 import {
+  firstReadPanel,
   firstReadText,
-  isConnectionProblem,
   refusalLines,
+  wayOut,
   type FirstRead,
   type Refusal,
+  type WayOut,
 } from '../features/fleet/firstRead'
+import { GuideLink } from '../features/help/GuideLink'
+import { openHelp } from '../features/help/helpStore'
+import { useGithubStatusQuery } from '../features/onboarding/api'
+import { tokenList } from '../features/onboarding/read'
 import { Banner, Button, Cell, Empty, LinkButton, Meter, RouteLink } from '../ui'
 
-const wayOut = (refusals: readonly Refusal[]) =>
-  isConnectionProblem(refusals)
-    ? { to: href({ name: 'settings', tab: 'tokens' }), label: 'Check the GitHub connection' }
-    : { to: href({ name: 'settings', tab: 'general' }), label: 'Change the followed repositories' }
+const useWayOut = (refusals: readonly Refusal[]): WayOut => {
+  const mine = useConfig().mode === 'local' && refusals.some((r) => r.problem === 'no_permission')
+  const { data } = useGithubStatusQuery(undefined, { skip: !mine })
+  return wayOut(refusals, mine ? tokenList(data?.tokenPage ?? '') : '')
+}
+
+const showGuide = ({ guide, anchor }: { guide: string; anchor: string }) =>
+  openHelp({ view: 'guide', guide, anchor })
 
 const TryAgain = () => {
   const refresh = useRefreshNow()
@@ -25,21 +36,60 @@ const TryAgain = () => {
   )
 }
 
-/** Stands in for a page while none of its data was read yet: what Mitoshi is doing, or why GitHub refused and what to do about it. */
+const WayOutButton = ({ way }: { way: WayOut }) => {
+  switch (way.kind) {
+    case 'github':
+      return (
+        <LinkButton href={way.to} external>
+          {way.label}
+        </LinkButton>
+      )
+    case 'guide':
+      return <Button onClick={() => showGuide(way)}>{way.label}</Button>
+    default:
+      return <LinkButton href={href({ name: 'settings', tab: way.tab })}>{way.label}</LinkButton>
+  }
+}
+
+const WayOutLink = ({ way }: { way: WayOut }) => {
+  switch (way.kind) {
+    case 'github':
+      return (
+        <a href={way.to} target="_blank" rel="noreferrer noopener">
+          {way.label}
+        </a>
+      )
+    case 'guide':
+      return (
+        <GuideLink slug={way.guide} at={way.anchor} className="">
+          {way.label}
+        </GuideLink>
+      )
+    default:
+      return <RouteLink to={href({ name: 'settings', tab: way.tab })}>{way.label}</RouteLink>
+  }
+}
+
+const Refused = ({ refusals }: { refusals: readonly Refusal[] }) => {
+  const way = useWayOut(refusals)
+  return (
+    <div className="first-read-actions">
+      <TryAgain />
+      <WayOutButton way={way} />
+    </div>
+  )
+}
+
+/** Stands in for a page while none of its data was read yet: what Mitoshi is doing, or why GitHub gave nothing and what to do about it. */
 export const FirstReadPanel = ({ read }: { read: FirstRead }) => {
   const { title, why } = firstReadText(read)
-  const refused = read.state === 'refused'
-  const out = wayOut(read.refusals)
   return (
     <div className="page-body fill-grid">
-      <Cell id="first-read" size="fill" title={refused ? 'GitHub refused' : 'First reading'}>
+      <Cell id="first-read" size="fill" title={firstReadPanel(read)}>
         <div className="first-read" role="status">
           <Empty title={title}>{why}</Empty>
-          {refused ? (
-            <div className="first-read-actions">
-              <TryAgain />
-              <LinkButton href={out.to}>{out.label}</LinkButton>
-            </div>
+          {read.state === 'refused' ? (
+            <Refused refusals={read.refusals} />
           ) : (
             <Meter
               value={read.total === 0 ? 0 : (100 * read.done) / read.total}
@@ -53,15 +103,19 @@ export const FirstReadPanel = ({ read }: { read: FirstRead }) => {
   )
 }
 
+const Notice = ({ refusals, onDismiss }: { refusals: readonly Refusal[]; onDismiss: () => void }) => {
+  const way = useWayOut(refusals)
+  return (
+    <Banner tone="warn" onDismiss={onDismiss}>
+      {refusalLines(refusals).join(' ')} <WayOutLink way={way} />
+    </Banner>
+  )
+}
+
 /** The notice, above pages that do have data, that GitHub refused some of the followed repositories. */
 export const RefusalNotice = ({ refusals }: { refusals: readonly Refusal[] }) => {
   const [dismissed, setDismissed] = useState('')
   const key = refusals.map((r) => `${r.repo}:${r.problem}`).join()
   if (refusals.length === 0 || dismissed === key) return null
-  const out = wayOut(refusals)
-  return (
-    <Banner tone="warn" onDismiss={() => setDismissed(key)}>
-      {refusalLines(refusals).join(' ')} <RouteLink to={out.to}>{out.label}</RouteLink>
-    </Banner>
-  )
+  return <Notice refusals={refusals} onDismiss={() => setDismissed(key)} />
 }

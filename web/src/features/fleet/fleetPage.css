@@ -35,8 +35,3 @@
 .fleet-lead b {
   color: var(--fg);
 }
-.fleet-rest {
-  margin: var(--space-3) 0 0;
-  color: var(--muted);
-  font-size: var(--text-meta);
-}

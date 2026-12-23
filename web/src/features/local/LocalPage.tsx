@@ -65,7 +65,7 @@ const Commands = ({ groups }: { groups: CommandGroup[] }) => {
             Runs
           </th>
           <th scope="col" className="col-num">
-            Median
+            Usual time
           </th>
           <th scope="col">Steps of the latest run</th>
         </tr>

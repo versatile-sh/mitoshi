@@ -21,7 +21,8 @@ const queue = finding({
   id: 'B',
   detector: 'PAR006',
   severity: 'low',
-  title: '3 jobs waited for a runner: 4345 s in total',
+  title: '3 jobs waited for a free machine',
+  happened: 'They waited 1h 12m in all, one of them 8m 29s.',
   target: 'run',
   job_id: 9,
   step: 4,
@@ -31,7 +32,7 @@ const queue = finding({
 const run = (
   findings: Finding[],
   over: Partial<RunView> = {},
-  skipped = [{ id: 'RES001', reason: 'no samples' }],
+  skipped = [{ id: 'RES001', reason: 'nothing was measured on the machines' }],
 ) => {
   const v = view([], 'completed')
   return { ...v, ...over, analysis: { ...v.analysis, findings, coverage: { sources: ['jobs'], skipped } } }
@@ -52,16 +53,14 @@ describe('Insights', () => {
       expect(html).toContain('class="panel-frame pane-insights"')
       expect(html.match(/data-panel-size="fill"/g)).toHaveLength(2)
       expect(panel(html, 'findings').match(/class="finding-row/g)).toHaveLength(2)
-      expect(panel(html, 'finding')).toContain('macOS shards are unbalanced')
+      expect(panel(html, 'finding')).toContain('One of 3 jobs runs 2.2 times as long as the others')
     })
 
     it('opens the one in the address and marks its row', () => {
       const html = render(run([queue, slow]), route({ open: ['B'] }))
-      expect(panel(html, 'finding')).toContain('waited for a runner')
+      expect(panel(html, 'finding')).toContain('waited for a free machine')
       expect(html.match(/aria-current="true"/g)).toHaveLength(1)
-      expect(html).toMatch(
-        /is-selected" aria-current="true"[^>]*>.*?3 jobs waited for a runner: 1h 12m in total/,
-      )
+      expect(html).toMatch(/is-selected" aria-current="true"[^>]*>.*?3 jobs waited for a free machine/)
     })
 
     it('has no link in the list: the answer opens beside it, and the control that leaves says where to', () => {
@@ -99,7 +98,7 @@ describe('Insights', () => {
     const chain = finding({
       id: 'C',
       detector: 'PAR002',
-      title: 'Longest path: 2 jobs set the run end',
+      title: '2 jobs decide when the run ends',
       target: 'run',
       action: { kind: 'shorten_critical_path', text: 'Shorten the chain.' },
       untrusted: { path: 'build > ci-ok' },
@@ -107,6 +106,13 @@ describe('Insights', () => {
     const html = panel(render(run([chain])), 'finding')
     expect(html.match(/ci-ok/g)).toHaveLength(1)
     expect(html).toContain('build, then ci-ok')
+  })
+
+  it('says of an analysis that was stored before it had the sentence only its title', () => {
+    const html = panel(render(run([slow])), 'finding')
+    expect(html).toContain('One of 3 jobs runs 2.2 times as long as the others')
+    expect(html).not.toContain('finding-lead')
+    expect(panel(render(run([queue])), 'finding')).toContain('finding-lead')
   })
 
   describe('with nothing found', () => {
@@ -124,8 +130,8 @@ describe('Insights', () => {
 
   it('names what could not be checked and how to add it', () => {
     const html = render(run([slow]))
-    expect(html).toContain('Not checked: underused runner (no samples).')
-    expect(html).toContain('How to record runner samples')
+    expect(html).toContain('Not checked: idle machine (nothing was measured on the machines).')
+    expect(html).toContain('How to measure them')
     expect(render(run([slow], { has_samples: true }, []))).not.toContain('Not checked')
   })
 })

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -225,5 +226,46 @@ func TestTheQuarantineOfARepositoryIsRead(t *testing.T) {
 	got, err := New(srv.URL, Credential{Session: "s"}).Quarantine(context.Background(), "acme/shop")
 	if err != nil || len(got) != 1 || got[0].Name != "TestPay" || got[0].Until == nil {
 		t.Errorf("%+v %v", got, err)
+	}
+}
+
+func TestAFailedRunComesWithItsReasons(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		conclusion string
+		diagnosis  int
+		asked      bool
+		found      int
+	}{
+		"failed":                   {"failure", http.StatusOK, true, 1},
+		"ran into its limit":       {"timed_out", http.StatusOK, true, 1},
+		"passed":                   {"success", http.StatusOK, false, 0},
+		"the server cannot say it": {"failure", http.StatusServiceUnavailable, true, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			asked := false
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/api/run" {
+					_, _ = fmt.Fprintf(w, `{"repo":"o/r","id":7,"attempt":2,"conclusion":%q,"jobs":[{"id":1,"name":"unit","status":"completed","conclusion":%q}]}`, tc.conclusion, tc.conclusion)
+					return
+				}
+				asked = r.URL.Path == "/api/run/diagnosis" && r.URL.RawQuery == "attempt=2&id=7&repo=o%2Fr"
+				w.WriteHeader(tc.diagnosis)
+				_, _ = w.Write([]byte(`{"failures":[{"job_id":1,"kind":"test_failure","title":"TestAdd failed"}],"annotations":[],"delivery":[]}`))
+			}))
+			defer srv.Close()
+			v, err := New(srv.URL, Credential{Session: "s"}).RunView(context.Background(), "o/r", 7, 2)
+			if err != nil || len(v.Jobs) != 1 {
+				t.Fatalf("view %+v, %v", v, err)
+			}
+			found := 0
+			if v.Diagnosis != nil {
+				found = len(v.Diagnosis.Failures)
+			}
+			if asked != tc.asked || found != tc.found {
+				t.Errorf("asked %v, found %d", asked, found)
+			}
+		})
 	}
 }

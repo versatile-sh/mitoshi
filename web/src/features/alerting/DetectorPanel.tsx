@@ -1,6 +1,6 @@
 import { useAppDispatch } from '../../app/hooks'
-import { Icon, Note } from '../../ui'
-import { SAMPLER_DOCS } from '../run/RunStats'
+import { Note } from '../../ui'
+import { GuideLink } from '../help/GuideLink'
 import { informsOnly, shownThresholds } from '../settings/model'
 import { SaveBar } from '../settings/SaveBar'
 import { Fact } from '../settings/Setting'
@@ -18,10 +18,11 @@ import { useTried } from './useTried'
 
 const NeedsSampler = () => (
   <Note icon="alert" tone="warn">
-    It reads what a runner uses and stays silent until the sampler records it.{' '}
-    <a className="goes" href={SAMPLER_DOCS} target="_blank" rel="noreferrer noopener">
-      Add the sampler <Icon name="external" size={12} />
-    </a>
+    It reads how busy the machine was. Only the sampler measures that, so this detector says nothing until a
+    workflow runs it.{' '}
+    <GuideLink slug="04-sampler-action" at="add-it-to-a-workflow">
+      Add the sampler
+    </GuideLink>
   </Note>
 )
 
@@ -74,22 +75,24 @@ export const DetectorPanel = ({ d, editable, picked, onClose }: DetectorPanelPro
       onClose={onClose}
       {...(tunes ? { onSave: () => void save() } : {})}
       foot={
-        <>
-          <TriedBand {...trying} plain={informs && shown.length === 0} />
-          {tunes ? (
-            <SaveBar
-              changes={changes}
-              wrong={wrong}
-              saving={saver.saving}
-              saved={saver.notice ? 'Saved' : ''}
-              {...(saver.problem ? { problem: saver.problem.detail || saver.problem.title } : {})}
-              onDiscard={() => {
-                saver.touch(...Object.keys(saver.errors))
-                numbers.forget([d])
-              }}
-            />
-          ) : null}
-        </>
+        informs && shown.length === 0 ? null : (
+          <>
+            <TriedBand {...trying} />
+            {tunes ? (
+              <SaveBar
+                changes={changes}
+                wrong={wrong}
+                saving={saver.saving}
+                saved={saver.notice ? 'Saved' : ''}
+                problem={saver.problem}
+                onDiscard={() => {
+                  saver.touch(...Object.keys(saver.errors))
+                  numbers.forget([d])
+                }}
+              />
+            ) : null}
+          </>
+        )
       }
     >
       <div className="al-about">

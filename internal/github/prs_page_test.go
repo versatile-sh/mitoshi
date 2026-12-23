@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -64,6 +65,102 @@ func TestPullRequestsPageFollowsGraphQLCursor(t *testing.T) {
 	}
 	if len(afters) != 2 || afters[0] != nil || afters[1] != "c1" {
 		t.Fatalf("after variables = %v", afters)
+	}
+}
+
+func closedPage(t *testing.T, contexts ...map[string]any) string {
+	t.Helper()
+	nodes := make([]any, len(contexts))
+	for i, c := range contexts {
+		nodes[i] = map[string]any{
+			"number": 9 - i, "title": "t", "state": "MERGED", "mergedAt": "2026-12-18T09:00:00Z", "url": "https://x", "updatedAt": "2026-12-18T09:00:00Z",
+			"headRefName": "f", "headRefOid": "abc1234", "baseRefName": "main",
+			"commits": map[string]any{"nodes": []any{map[string]any{"commit": map[string]any{"statusCheckRollup": map[string]any{"contexts": c}}}}},
+		}
+	}
+	raw, err := json.Marshal(map[string]any{"data": map[string]any{"r0": map[string]any{"pullRequests": map[string]any{
+		"pageInfo": map[string]any{"hasNextPage": false, "endCursor": ""}, "nodes": nodes,
+	}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
+
+func counted(states ...any) map[string]any {
+	list := []any{}
+	for i := 0; i < len(states); i += 2 {
+		list = append(list, map[string]any{"state": states[i], "count": states[i+1]})
+	}
+	return map[string]any{"checkRunCountsByState": list}
+}
+
+func namedCheck(name, conclusion string) map[string]any {
+	return map[string]any{"__typename": "CheckRun", "name": name, "status": "COMPLETED", "conclusion": conclusion}
+}
+
+func answering(t *testing.T, replies ...string) (p model.PRPageSource, asked *[]string) {
+	t.Helper()
+	asked = &[]string{}
+	c := NewClient("t", "https://github.test")
+	c.hc.Transport = repliesWith(func(r *http.Request) (int, string) {
+		var body struct {
+			Query string `json:"query"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		*asked = append(*asked, r.URL.Path+" "+body.Query)
+		if len(*asked) > len(replies) {
+			return http.StatusNotFound, `{"message":"Not Found"}`
+		}
+		return http.StatusOK, replies[len(*asked)-1]
+	})
+	return NewPRSource(c).(model.PRPageSource), asked
+}
+
+func TestGitHubCountsTheChecksOfClosedPullRequests(t *testing.T) {
+	t.Parallel()
+	p, asked := answering(t, closedPage(t,
+		counted("SUCCESS", 112, "FAILURE", 1, "TIMED_OUT", 1, "ACTION_REQUIRED", 1, "STARTUP_FAILURE", 1, "CANCELLED", 2, "SKIPPED", 3, "STALE", 1, "NEUTRAL", 0),
+		counted("SUCCESS", 2, "IN_PROGRESS", 1, "QUEUED", 1, "WAITING", 1, "PENDING", 1),
+		nil,
+	))
+	page, err := p.PullRequestsPage(t.Context(), "o/r", "closed", 100, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(*asked) != 1 || !strings.Contains((*asked)[0], "checkRunCountsByState") || strings.Contains((*asked)[0], "__typename") {
+		t.Fatalf("%d requests, want one that asks for no single check: %q", len(*asked), *asked)
+	}
+	none := []string{}
+	for i, want := range []model.CheckRollup{
+		{Total: 122, Success: 112, Failure: 4, Cancelled: 2, Skipped: 4, State: model.RollupFailure, RequiredFailing: none},
+		{Total: 6, Success: 2, Running: 1, Queued: 3, State: model.RollupRunning, RequiredFailing: none},
+		{State: model.RollupNeutral, RequiredFailing: none},
+	} {
+		if got := page.PRs[i].Checks; !reflect.DeepEqual(got, want) {
+			t.Errorf("pull request %d: %+v, want %+v", page.PRs[i].Number, got, want)
+		}
+	}
+}
+
+func TestAClosedPullRequestLeavesOutTheChecksOfTheSampler(t *testing.T) {
+	t.Parallel()
+	named := map[string]any{"pageInfo": map[string]any{"hasNextPage": false}, "nodes": []any{
+		map[string]any{"__typename": "CheckRun", "name": "test", "status": "COMPLETED", "conclusion": "SUCCESS"},
+		map[string]any{"__typename": "CheckRun", "name": samplerPrefix + " · test", "status": "COMPLETED", "conclusion": "NEUTRAL"},
+	}}
+	p, asked := answering(t, closedPage(t, named), closedPage(t, named))
+	for i, ask := range []struct{ repo, state string }{{"o/r", "all"}, {"O/R", "closed"}} {
+		page, err := p.PullRequestsPage(t.Context(), ask.repo, ask.state, 100, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(*asked) != i+1 || !strings.Contains((*asked)[i], "__typename") {
+			t.Fatalf("%s: %d requests, want one that asks for the names: %q", ask.state, len(*asked), *asked)
+		}
+		if got := page.PRs[0].Checks; got.Total != 1 || got.Success != 1 {
+			t.Errorf("%s: rollup = %+v, want the one check that is not of the sampler", ask.state, got)
+		}
 	}
 }
 

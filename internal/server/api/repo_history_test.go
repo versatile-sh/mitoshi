@@ -157,7 +157,8 @@ func TestHistoryCountsEachSlotAndFollowsTheMainWorkflow(t *testing.T) {
 		}
 		runs = append(runs, pastRun{"ci", ok, time.Duration(i)*day + hour, took, "push", ""})
 	}
-	runs = append(runs, pastRun{"lint", bad, 6*day - hour, 20, "push", ""}, pastRun{"ci", "", 6 * day, 0, "push", ""})
+	runs = append(runs, pastRun{"lint", bad, 6*day - hour, 20, "push", ""}, pastRun{"ci", "", 6 * day, 0, "push", ""},
+		pastRun{"ci", model.ConclusionCancelled, 6 * day, 2, "push", ""}, pastRun{"ci", model.ConclusionSkipped, 6 * day, 1, "push", ""})
 	w := historyWindow(nil, noon.Add(-14*day), time.Time{}, noon)
 	h := historyOf(past(runs...), len(runs), w)
 	if h == nil || len(h.Finished) != w.Slots || len(h.Failed) != w.Slots || len(h.P50S) != w.Slots {

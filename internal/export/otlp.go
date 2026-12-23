@@ -103,7 +103,7 @@ func footprintAttrs(prefix string, f *model.Footprint) []keyValue {
 	}
 }
 
-// Spans converts a completed run into its trace: one run span, one span per job and one per started step.
+// Spans converts a completed attempt of a run into its trace: one run span, one span per job that ran in it and one per started step.
 // Span ids derive from the run identity, so a retried delivery carries the same ids. costUSD may be nil.
 func Spans(v model.RunView, costUSD *float64) []Span {
 	r := v.Run
@@ -137,13 +137,17 @@ func Spans(v model.RunView, costUSD *float64) []Span {
 		Start: nano(start), End: nano(end), Attributes: attrs, Status: statusOf(r.Conclusion),
 	}
 	for _, f := range v.Analysis.Findings {
-		root.Events = append(root.Events, spanEvent{Time: nano(end), Name: "finding", Attributes: []keyValue{
+		said := []keyValue{
 			str("mitoshi.finding.rule", f.Detector), str("mitoshi.finding.severity", f.Severity),
 			str("mitoshi.finding.title", f.Title), str("mitoshi.finding.target", f.Target),
-		}})
+		}
+		if f.Happened != "" {
+			said = append(said, str("mitoshi.finding.happened", f.Happened))
+		}
+		root.Events = append(root.Events, spanEvent{Time: nano(end), Name: "finding", Attributes: said})
 	}
 	out := []Span{root}
-	for _, j := range v.Jobs {
+	for _, j := range v.Ran() {
 		js := pick(j.StartedAt, j.CreatedAt)
 		je := pick(j.CompletedAt, js)
 		jid := hexID(16, trace, "job", strconv.FormatInt(j.ID, 10))

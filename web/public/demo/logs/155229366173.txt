@@ -1,0 +1,44 @@
+2026-12-18T15:06:48.3333333Z Current runner version: '2.335.1'
+2026-12-18T15:06:48.6666666Z Runner Image Provisioner
+2026-12-18T15:06:49.0000000Z Prepare all required actions
+2026-12-18T15:06:49.3333333Z Getting action download info
+2026-12-18T15:06:49.6666666Z Complete job name: ci
+2026-12-18T15:06:50.0000000Z ##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+2026-12-18T15:06:50.0000000Z ##[endgroup]
+2026-12-18T15:06:52.0000000Z Syncing repository: versatile-sh/vtc
+2026-12-18T15:06:54.0000000Z Fetching the repository
+2026-12-18T15:06:56.0000000Z HEAD is now at 86271be Batch Playwright and Jest suites
+2026-12-18T15:06:58.0000000Z ##[group]Run Short temp folder and long git paths, excluded from Defender
+2026-12-18T15:06:58.0000000Z ##[endgroup]
+2026-12-18T15:06:59.0000000Z The temp folder is C:\t
+2026-12-18T15:07:00.0000000Z git config --system core.longpaths true
+2026-12-18T15:07:01.0000000Z Defender leaves C:\t alone
+2026-12-18T15:07:02.0000000Z ##[group]Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+2026-12-18T15:07:02.0000000Z ##[endgroup]
+2026-12-18T15:07:03.2500000Z Setup go version spec 1.27.5
+2026-12-18T15:07:04.5000000Z Found in cache @ /opt/hostedtoolcache/go/1.27.5/x64
+2026-12-18T15:07:05.7500000Z Cache restored successfully
+2026-12-18T15:07:07.0000000Z ##[group]Run actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+2026-12-18T15:07:07.0000000Z ##[endgroup]
+2026-12-18T15:07:07.0000000Z Cache hit for: timings-main
+2026-12-18T15:07:07.0000000Z Cache restored successfully
+2026-12-18T15:07:07.0000000Z ##[group]Run Build vtc from this commit
+2026-12-18T15:07:07.0000000Z ##[endgroup]
+2026-12-18T15:07:18.3333333Z go build -o vtc ./cmd/vtc
+2026-12-18T15:07:29.6666666Z built vtc in 34.0s
+2026-12-18T15:07:41.0000000Z ##[group]Run Plan, then run shard 2 of 4
+2026-12-18T15:07:41.0000000Z ##[endgroup]
+2026-12-18T15:07:50.7777777Z vtc test --shard 2/4
+2026-12-18T15:08:00.5555555Z ok  	github.com/versatile-sh/vtc/internal/depwarm	40.920s
+2026-12-18T15:08:10.3333333Z ok  	github.com/versatile-sh/vtc/internal/gitrepo	26.840s
+2026-12-18T15:08:20.1111111Z ok  	github.com/versatile-sh/vtc/internal/jsgraph	12.760s
+2026-12-18T15:08:29.8888888Z ok  	github.com/versatile-sh/vtc/internal/report	38.280s
+2026-12-18T15:08:39.6666666Z ok  	github.com/versatile-sh/vtc/internal/source	24.200s
+2026-12-18T15:08:49.4444444Z ok  	github.com/versatile-sh/vtc/internal/testjson	10.120s
+2026-12-18T15:08:59.2222222Z ok  	github.com/versatile-sh/vtc/internal/tui	35.640s
+2026-12-18T15:09:09.0000000Z ##[group]Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+2026-12-18T15:09:09.0000000Z ##[endgroup]
+2026-12-18T15:09:09.3333333Z With the provided path, there will be 1 file uploaded
+2026-12-18T15:09:09.6666666Z Finished uploading artifact content to blob storage!
+2026-12-18T15:09:10.0000000Z Post job cleanup.
+2026-12-18T15:09:11.0000000Z Post job cleanup.

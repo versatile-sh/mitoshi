@@ -7,7 +7,7 @@
 .cv-stage {
   position: relative;
   flex: 1 1 var(--panel-list);
-  overflow: hidden;
+  overflow: clip;
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -106,7 +106,7 @@
 .cv-node.has-pick {
   border-color: var(--fg-soft);
 }
-.cv-node.is-skipped > *,
+.cv-node.is-skipped :is(.cv-head, .cv-fold, .cv-legs),
 .cv-node.is-waiting > .cv-job > .strip {
   opacity: 0.55;
 }
@@ -121,6 +121,9 @@
   cursor: pointer;
 }
 .cv-job {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 34px;
   padding: 0 10px;
 }
 .cv-node .status-icon svg {
@@ -131,11 +134,17 @@
   display: flex;
   align-items: center;
   gap: calc(var(--space-2) * var(--text));
-  block-size: 34px;
+  block-size: 31px;
+  padding-block-start: 3px;
+}
+.cv-why {
+  color: var(--muted);
+  font-size: min(16px, calc(var(--text-meta) * var(--text)));
+  line-height: 20px;
 }
 .cv-name {
   min-inline-size: 0;
-  overflow: hidden;
+  overflow-x: clip;
   font-size: calc(var(--text-label) * var(--text));
   font-weight: 600;
   line-height: 1.2;
@@ -147,6 +156,52 @@
   color: var(--muted);
   font-size: calc(var(--text-meta) * var(--text));
   line-height: 1.2;
+}
+.cv-node.has-fold {
+  display: grid;
+  grid-template-columns: auto minmax(0, auto) auto minmax(0, 1fr) auto;
+  align-content: start;
+  column-gap: calc(var(--space-2) * var(--text));
+}
+.has-fold > :not(.cv-fold),
+.has-fold > .cv-job > * {
+  grid-column: 1 / -1;
+}
+.has-fold > .cv-job,
+.has-fold .cv-head {
+  display: grid;
+  grid-template-columns: subgrid;
+}
+.has-fold > .cv-job {
+  grid-row: 1;
+}
+.has-fold .cv-head > em {
+  grid-column: -2;
+}
+.cv-fold {
+  grid-area: 1 / 3;
+  align-self: start;
+  display: flex;
+  align-items: center;
+  gap: 0.2em;
+  block-size: calc(1.375rem * min(var(--text), 1.3));
+  margin-block-start: calc(17px - 0.6875rem * min(var(--text), 1.3));
+  padding: 0 0.3em 0 0.5em;
+  border: 1px solid var(--control-edge);
+  border-radius: var(--radius-key);
+  background: var(--control);
+  color: var(--fg-soft);
+  font-family: inherit;
+  font-size: calc(var(--text-meta) * var(--text));
+  line-height: 1;
+  cursor: pointer;
+}
+.cv-fold:hover {
+  background: var(--control-hover);
+}
+.cv-fold svg {
+  inline-size: 1.15em;
+  block-size: 1.15em;
 }
 .cv-head em,
 .cv-leg em {
@@ -164,9 +219,15 @@
   display: flex;
   align-items: center;
   gap: calc(var(--space-3) * var(--text));
-  block-size: 24px;
+  block-size: 22px;
   font-size: min(20px, calc(var(--text-meta) * var(--text)));
   line-height: 1;
+}
+.cv-job > .cv-notes {
+  margin-block-start: 3px;
+}
+.cv-notes.is-full {
+  gap: calc(var(--space-2) * min(var(--text), 1.2));
 }
 .cv-notes svg {
   inline-size: 1em;
@@ -174,6 +235,15 @@
 }
 .cv-notes .is-wait {
   color: var(--queued);
+}
+.cv-notes .is-long,
+.is-long > .strip-word {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
+.is-long > .strip-word {
+  overflow-x: clip;
+  text-overflow: ellipsis;
 }
 .cv-foot {
   padding: 0 10px;
@@ -186,7 +256,6 @@
 .cv-legs {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
 }
 .cv-leg {
   display: grid;
@@ -199,6 +268,10 @@
   padding: 0 10px;
   border-block-start: 1px solid var(--line);
 }
+.cv-leg > .status-icon svg {
+  inline-size: calc(13px * var(--text));
+  block-size: calc(13px * var(--text));
+}
 .cv-leg:hover {
   background: var(--wash);
 }
@@ -207,55 +280,101 @@
   background: var(--accent-soft);
 }
 .cv-leg-name {
+  display: flex;
+  gap: 0.3em;
   min-inline-size: 0;
-  overflow: hidden;
+  overflow-x: clip;
   color: var(--fg-soft);
   font-size: calc(var(--text-meta) * var(--text));
-  line-height: 1.2;
-  text-overflow: ellipsis;
+  line-height: min(1.2em, 21px);
   white-space: nowrap;
+}
+.cv-leg-start,
+.cv-leg-end {
+  min-inline-size: 0;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+}
+.cv-leg-start {
+  flex-shrink: 999;
 }
 .cv-world[data-crowd] .spin {
   animation: none;
 }
-.cv-world [data-detail='all'] {
+.cv-world :is([data-detail='all'], [data-row-detail='all']) {
   --line-size: 6px;
 }
-.cv-world [data-detail='most'] {
+.cv-world :is([data-detail='most'], [data-row-detail='most']) {
   --line-size: 8px;
 }
-.cv-world [data-detail='names'] {
+.cv-world :is([data-detail='names'], [data-row-detail='names']) {
   --line-size: 11px;
+}
+.cv-world .cv-job > .strip {
+  --line-size: 16px;
+}
+.cv-node[data-detail='all'] > .cv-job > .strip .strip-name {
+  display: block;
+  font-size: min(13px, calc(var(--text-micro) * var(--text)));
 }
 .cv-node:is([data-detail='most'], [data-detail='names']) .strip-cache {
   padding-block: 0;
   line-height: 1.1;
 }
-[data-detail='most'] > .cv-leg {
+[data-row-detail='most'] > .cv-leg {
   grid-template-columns: calc(13px * var(--text)) calc(var(--leg-name) * var(--text)) minmax(0, 1fr);
 }
-[data-detail='names'] > .cv-leg {
+[data-row-detail='names'] > .cv-leg {
   grid-template-columns: minmax(0, 1fr);
 }
-:is([data-detail='most'], [data-detail='names']) > .cv-leg > em,
+:is([data-row-detail='most'], [data-row-detail='names']) > .cv-leg > em,
 .cv-node:is([data-detail='most'], [data-detail='names']) .cv-count,
-.cv-node[data-detail='names'] :is(.cv-head > em, .cv-notes > :not(.strip-cache.is-miss)),
+.cv-node[data-detail='names'] :is(.cv-head > em, .cv-notes > .strip-note:not(.is-miss)),
 .cv-node[data-detail='names'] .strip-word,
+.cv-node[data-detail='names'].is-shut > .cv-job > .strip,
 .cv-notes.is-full .strip-word,
-[data-detail='names'] > .cv-leg > :is(.status-icon, .cv-leg-name) {
+.cv-node[data-detail='most'] .is-wait:not(:only-child) > .strip-word,
+.cv-node[data-detail='most'] .strip-more,
+.cv-node[data-detail='most'] .cv-notes.is-full > .strip-cache.is-fail ~ .is-wait,
+.cv-node[data-detail='names'] .cv-why,
+[data-row-detail='names'] > .cv-leg > :is(.status-icon, .cv-leg-name) {
   display: none;
 }
-.cv-node[data-detail='names']:has(.strip-cache.is-miss) .cv-head {
-  padding-inline-end: calc(2.5rem * var(--text));
+.cv-node[data-detail='names'] {
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+.cv-node[data-detail='names']:not(.has-fold),
+.cv-node[data-detail='names'] > .cv-job:only-child {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.cv-node[data-detail='names'] > .cv-job:only-child {
+  display: grid;
+  grid-area: 1 / 1 / -1 / -1;
+  align-content: center;
+}
+.cv-node.has-fold[data-detail='names'] > .cv-job {
+  grid-column: 1 / -2;
+}
+.cv-node[data-detail='names'] :is(.cv-foot, .cv-notes) {
+  display: contents;
 }
 .cv-node[data-detail='names'] .strip-cache.is-miss {
-  position: absolute;
-  inset-block-start: calc(16px - 0.55em);
-  inset-inline-end: 8px;
+  grid-area: 1 / -2 / auto / -1;
+  place-self: center end;
   font-size: calc(var(--text-meta) * var(--text));
 }
-.cv-node[data-detail='names'] .cv-foot {
-  border-color: transparent;
+.cv-node[data-detail='names'] > .cv-foot .strip-cache {
+  margin-inline-end: 10px;
+}
+.cv-node[data-detail='names'] > .cv-job > .strip {
+  grid-area: 2 / 1 / auto / -1;
+}
+.cv-node[data-detail='names'] > .cv-legs {
+  grid-column: 1 / -1;
+}
+[data-row-detail='names'] > .cv-leg {
+  block-size: 100%;
 }
 .cv-leg em {
   color: var(--muted);
@@ -266,6 +385,14 @@
 }
 .cv-leg .strip-piece:not(.is-fail, .is-miss) {
   min-inline-size: 1.5px;
+}
+.cv-node[data-detail='names'].is-shut {
+  grid-template-rows: auto auto 1fr;
+}
+.cv-node[data-detail='names'].is-shut > .cv-fold {
+  grid-area: 2 / 1 / auto / -1;
+  justify-self: start;
+  margin: 0 0 0 10px;
 }
 [data-keyboard-focus].cv-job:focus-visible,
 [data-keyboard-focus].cv-leg:focus-visible {

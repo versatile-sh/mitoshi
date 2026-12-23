@@ -12,7 +12,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
-// The events of the browser tests of a default branch.
+// The events of the tests of a default branch.
 const (
 	EventBrokenTest = "broken_test"
 	EventFlakyRate  = "flaky_rate"
@@ -25,7 +25,7 @@ var (
 	flakyLimit = regexp.MustCompile(`^[1-9]?[0-9]$`)
 )
 
-// TestsView is what the results of one run changed in the browser tests of the default branch. Page is the address of those tests in Mitoshi, empty when
+// TestsView is what the results of one run changed in the tests of the default branch. Page is the address of those tests in Mitoshi, empty when
 // the server has no public one, and Flaky lists the tests that were flaky in most runs, the worst first.
 type TestsView struct {
 	Run    model.Run
@@ -42,7 +42,7 @@ type TestRun struct {
 	At      time.Time `json:"at"`
 }
 
-// TestInfo is one browser test of a Payload; FailingSince comes with broken_test and FlakyRuns with flaky_rate.
+// TestInfo is one test of a Payload; FailingSince comes with broken_test and FlakyRuns with flaky_rate.
 type TestInfo struct {
 	ID           string   `json:"id"`
 	Framework    string   `json:"framework"`
@@ -80,7 +80,7 @@ type testNews struct {
 	flaky    *FlakyRate
 }
 
-// TakesTests reports whether a sink wants to know about the browser tests of repo.
+// TakesTests reports whether a sink wants to know about the tests of repo.
 func (n *Notifier) TakesTests(repo string) bool {
 	return n != nil && slices.ContainsFunc(n.current(), func(s *sink) bool {
 		_, broken := s.kinds[EventBrokenTest]
@@ -138,7 +138,7 @@ func number(s string) int {
 
 func brokenNews(v TestsView) testNews {
 	out := testNews{
-		severity: model.SeverityHigh, over: "The broken browser tests pass again in " + v.Run.Repo,
+		severity: model.SeverityHigh, over: "The broken tests pass again in " + v.Run.Repo,
 		fine: func(id string) bool { return v.Change.Working[id] },
 	}
 	broke := v.Change.Broke
@@ -154,7 +154,7 @@ func brokenNews(v TestsView) testNews {
 			out.broken.Tests = append(out.broken.Tests, t)
 		}
 	}
-	out.title = plural(len(broke), "browser test broke", "browser tests broke") + " in " + v.Run.Repo
+	out.title = plural(len(broke), "test broke", "tests broke") + " in " + v.Run.Repo
 	return out
 }
 
@@ -234,11 +234,11 @@ func testLines(p Payload) (head string, lines []testLine, more int) {
 	var tests []TestInfo
 	switch {
 	case p.BrokenTests != nil:
-		head = plural(p.BrokenTests.Total, "browser test broke", "browser tests broke") + " on the default branch"
+		head = plural(p.BrokenTests.Total, "test broke", "tests broke") + " on the default branch"
 		tests, more = p.BrokenTests.Tests, p.BrokenTests.Total-len(p.BrokenTests.Tests)
 	case p.FlakyRate != nil:
 		r := p.FlakyRate
-		head = fmt.Sprintf("%d of the last %d runs of the default branch had a flaky browser test: %s%%, above %d%%", r.FlakyRuns, r.Runs, percent(r.Percent), r.Above)
+		head = fmt.Sprintf("%d of the last %d runs of the default branch had a flaky test: %s%%, above %d%%", r.FlakyRuns, r.Runs, percent(r.Percent), r.Above)
 		tests, more = r.Tests, r.Total-len(r.Tests)
 	}
 	for _, t := range tests {

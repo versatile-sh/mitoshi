@@ -8,7 +8,7 @@ const SOURCES: Source[] = [
   {
     id: 'history',
     has: 'earlier runs to compare with',
-    missing: 'without history there is no better or worse than before, and no regression insight.',
+    missing: 'without them no time can be compared with the usual one.',
   },
   {
     id: 'samples',

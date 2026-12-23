@@ -51,10 +51,10 @@ func historyWindow(runsOf [][]model.RunSummary, since, until, now time.Time) *mo
 	return &w
 }
 
-func finishedOf(runs []model.RunSummary) []model.RunSummary {
+func settledOf(runs []model.RunSummary) []model.RunSummary {
 	out := make([]model.RunSummary, 0, len(runs))
 	for _, rs := range runs {
-		if rs.Status == model.StatusCompleted {
+		if rs.Status == model.StatusCompleted && (rs.Conclusion == model.ConclusionSuccess || isFailure(rs.Conclusion)) {
 			out = append(out, rs)
 		}
 	}
@@ -73,10 +73,10 @@ func p50Of(runs []model.RunSummary) *float64 {
 	return &mid
 }
 
-func mainWorkflow(finished []model.RunSummary) []model.RunSummary {
+func mainWorkflow(settled []model.RunSummary) []model.RunSummary {
 	byName := map[string][]model.RunSummary{}
 	total := map[string]float64{}
-	for _, rs := range finished {
+	for _, rs := range settled {
 		byName[rs.Workflow] = append(byName[rs.Workflow], rs)
 		total[rs.Workflow] += rs.DurationS
 	}
@@ -90,8 +90,8 @@ func mainWorkflow(finished []model.RunSummary) []model.RunSummary {
 }
 
 func historyOf(runs []model.RunSummary, counted int, w *model.HistoryWindow) *model.RepoHistory {
-	finished := finishedOf(runs)
-	if w == nil || w.Slots == 0 || len(finished) == 0 {
+	settled := settledOf(runs)
+	if w == nil || w.Slots == 0 || len(settled) == 0 {
 		return nil
 	}
 	h := &model.RepoHistory{Finished: make([]int, w.Slots), Failed: make([]int, w.Slots), P50S: make([]*float64, w.Slots)}
@@ -101,14 +101,14 @@ func historyOf(runs []model.RunSummary, counted int, w *model.HistoryWindow) *mo
 	if counted > len(runs) {
 		h.From = slotOf(runs[len(runs)-1].CreatedAt)
 	}
-	for _, rs := range finished {
+	for _, rs := range settled {
 		i := slotOf(rs.CreatedAt)
 		h.Finished[i]++
 		if isFailure(rs.Conclusion) {
 			h.Failed[i]++
 		}
 	}
-	largest := mainWorkflow(finished)
+	largest := mainWorkflow(settled)
 	perSlot := make([][]model.RunSummary, w.Slots)
 	for _, rs := range largest {
 		i := slotOf(rs.CreatedAt)
@@ -157,12 +157,6 @@ func redSpells(settled []model.RunSummary) []redSpell {
 		return cmp.Or(a.since.Compare(b.since), cmp.Compare(a.workflow, b.workflow))
 	})
 	return out
-}
-
-func settledOf(runs []model.RunSummary) []model.RunSummary {
-	return slices.DeleteFunc(finishedOf(runs), func(rs model.RunSummary) bool {
-		return rs.Conclusion != model.ConclusionSuccess && !isFailure(rs.Conclusion)
-	})
 }
 
 func healthOf(judged []model.RunSummary, card model.RepoCard, branch string, now time.Time) (string, *model.HealthReason) {

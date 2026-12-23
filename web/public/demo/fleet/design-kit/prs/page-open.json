@@ -1,0 +1,7 @@
+{
+ "prs": [
+  {"repo":"versatile-sh/design-kit","number":431,"title":"A date field that reads the keyboard","author":"ines","branch":"feat/date-field","base":"main","state":"open","draft":false,"url":"https://github.com/versatile-sh/design-kit/pull/431","created_at":"2026-12-16T17:21:40Z","updated_at":"2026-12-18T10:45:40Z","head_sha":"50b497d4e5f5cc3464717878199d00c17c2cd9fc","checks":{"total":5,"success":4,"failure":1,"running":0,"queued":0,"skipped":0,"cancelled":0,"state":"failure","required_failing":["lint"]},"review_decision":"REVIEW_REQUIRED","mergeable":"MERGEABLE"},
+  {"repo":"versatile-sh/design-kit","number":428,"title":"Darker border in the dark theme","author":"tom","branch":"fix/dark-border","base":"main","state":"open","draft":false,"url":"https://github.com/versatile-sh/design-kit/pull/428","created_at":"2026-12-17T11:39:40Z","updated_at":"2026-12-17T16:21:40Z","head_sha":"c6afae62b291cdde0c9663966705b0c60aa64287","checks":{"total":5,"success":5,"failure":0,"running":0,"queued":0,"skipped":0,"cancelled":0,"state":"success","required_failing":[]},"review_decision":"APPROVED","mergeable":"MERGEABLE"}
+ ],
+ "has_more": false
+}

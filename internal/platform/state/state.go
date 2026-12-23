@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -15,6 +16,12 @@ import (
 
 // ErrLinkConflict reports an identity link that contradicts an existing one.
 var ErrLinkConflict = errors.New("state: identity link conflict")
+
+// The two ways to contradict a link; both are an ErrLinkConflict.
+var (
+	ErrLoginTaken    = fmt.Errorf("%w: the login belongs to another person", ErrLinkConflict)
+	ErrSubjectLinked = fmt.Errorf("%w: the person has another login", ErrLinkConflict)
+)
 
 // HashID returns the hex SHA-256 of a raw identifier; adapters store and publish only this form.
 func HashID(id string) string {
@@ -95,9 +102,33 @@ type LoginStates interface {
 	Sweep(ctx context.Context, now time.Time) (int, error)
 }
 
-// Links pins the one-to-one pairing of an IDP subject and a GitHub login.
+// Link is the pair of a person at an identity provider and a GitHub login; a subject alone is unique only at its issuer.
+type Link struct {
+	Issuer  string
+	Subject string
+	Login   string
+	Since   time.Time
+}
+
+// LinkQuery picks links: Issuer and Login are exact, Text is a part of the login or of the subject, and an empty field asks for nothing.
+type LinkQuery struct {
+	Issuer string
+	Login  string
+	Text   string
+	Limit  int
+}
+
+func (q LinkQuery) clean() LinkQuery {
+	q.Login, q.Text = strings.ToLower(strings.TrimSpace(q.Login)), strings.ToLower(strings.TrimSpace(q.Text))
+	return q
+}
+
+// Links pins the one-to-one pairing of a person at an identity provider and a GitHub login.
+// Find reads them, the newest first; Release takes one away when it still pairs the two that l names.
 type Links interface {
-	Bind(ctx context.Context, sub, login string) error
+	Bind(ctx context.Context, l Link) error
+	Find(ctx context.Context, q LinkQuery) ([]Link, error)
+	Release(ctx context.Context, l Link) (bool, error)
 	Forget(ctx context.Context, sub, login string, dry bool) (int, error)
 }
 

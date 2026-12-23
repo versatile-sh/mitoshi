@@ -33,10 +33,10 @@ const requestOf = (chat: Chat, message: string, context: ChatContext | null): Ch
 export const useChat = (): Chat => useExternalStore(store)
 
 /** Sends a question; the context opens a conversation and is ignored once one exists. */
-export const sendQuestion = (message: string, context: ChatContext | null): void => {
+export const sendQuestion = (message: string, context: ChatContext | null, about = ''): void => {
   const before = store.get()
   if (before.busy) return
-  dispatch({ type: 'send', text: message, context })
+  dispatch({ type: 'send', text: message, context, about })
   void run(requestOf(before, message, context))
 }
 

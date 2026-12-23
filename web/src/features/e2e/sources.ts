@@ -21,7 +21,7 @@ type Facts = {
 
 type Source = { value: string; label: string }
 
-/** The sources of the Tests tab in an order that does not change while results arrive, and the one to show: what the address asks for, else live results while the run goes, else the report, with its tools together when it has several. A run that ended keeps its live results for the reader who watched it, for an address that names them, and for a run without a report. `more` are the views that stand after them. */
+/** The sources of the Tests tab in an order that does not change while results arrive, and the one to show: what the address asks for, else live results while the run goes, else the report, with its tools together when it has several. A run that ended keeps its live results for the reader who watched it, for an address that names them, and for a run without a report. `more` are the views that stand after them; a run that has only those also offers the missing report, and opens on it when the server can say why it is missing. */
 export const sourcesOf = ({
   report,
   unread,
@@ -35,11 +35,13 @@ export const sourcesOf = ({
   const runs = report?.runs ?? []
   const settled = runs.length > 0 && report?.machines === undefined
   const live = hasLive && (!over || watched || focus.tool === LIVE || !(unread || settled))
+  const missing = runs.length === 0 && (live || (report !== undefined && more.length > 0))
+  const explained = live || (report?.coverage.length ?? 0) > 0
   const sources = [
     ...(live ? [{ value: LIVE, label: over ? 'While it ran' : 'Live' }] : []),
     ...(runs.length > 1 ? [{ value: ALL_TOOLS, label: 'All' }] : []),
     ...runs.map((r) => ({ value: r.framework, label: stackName(r.framework) })),
-    ...(live && runs.length === 0 ? [{ value: REPORT, label: 'Report' }] : []),
+    ...(missing ? [{ value: REPORT, label: 'Report' }] : []),
     ...(hasUnit ? [{ value: UNIT, label: 'By job' }] : []),
     ...more,
   ]
@@ -47,7 +49,8 @@ export const sourcesOf = ({
   const loose = tool === LIVE || tool === REPORT
   const asked = toolOf(runs, { ...(tool === undefined || loose ? {} : { tool }), ...(test ? { test } : {}) })
   const report0 = runs.length > 1 ? ALL_TOOLS : runs[0]?.framework
-  const usual = (settled || tool === REPORT) && report0 ? report0 : sources[0]?.value
+  const first = sources.find((s) => explained || s.value !== REPORT)?.value
+  const usual = (settled || tool === REPORT) && report0 ? report0 : first
   const source = [asked, tool, usual].find((v) => sources.some((s) => s.value === v))
   return { sources, source, live }
 }

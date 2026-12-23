@@ -128,7 +128,3 @@ export const changedPrices = (saved: CostPrices, d: CostDraft): number => {
   }).length
   return rows + (base.self === d.self.trim() ? 0 : 1)
 }
-
-/** True when a 409 says the table changed since it was loaded. */
-export const isStale = (status: number, detail: string): boolean =>
-  status === 409 && /changed since/i.test(detail)

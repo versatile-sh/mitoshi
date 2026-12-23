@@ -32,18 +32,21 @@ export type FileTreeProps = {
   label: string
   onToggle: (dir: string) => void
   onPick: (filename: string) => void
+  addressFor?: ((filename: string) => string) | undefined
 }
 
 const Row = ({
   row,
   active,
   focusable,
+  address,
   onActivate,
   onFocus,
 }: {
   row: TreeRow
   active: boolean
   focusable: boolean
+  address: string | undefined
   onActivate: () => void
   onFocus: () => void
 }) => {
@@ -56,6 +59,7 @@ const Row = ({
     'aria-posinset': row.posInSet,
     tabIndex: focusable ? 0 : -1,
     'data-tree-key': node.key,
+    'data-context': address,
     onClick: onActivate,
     onFocus,
     style,
@@ -91,7 +95,7 @@ const Row = ({
 }
 
 /** The changed files as a keyboard tree: arrows move, Right and Left open and close a folder or step in and out, Home and End jump, Enter or Space opens a file's diff. */
-export const FileTree = ({ nodes, shut, active, label, onToggle, onPick }: FileTreeProps) => {
+export const FileTree = ({ nodes, shut, active, label, onToggle, onPick, addressFor }: FileTreeProps) => {
   const rows = visibleRows(nodes, shut)
   const [focused, setFocused] = useState<string | null>(null)
   const box = useRef<HTMLDivElement>(null)
@@ -155,6 +159,7 @@ export const FileTree = ({ nodes, shut, active, label, onToggle, onPick }: FileT
           row={row}
           active={row.node.kind === 'file' && row.node.key === active}
           focusable={row.node.key === current}
+          address={row.node.kind === 'file' ? addressFor?.(row.node.file.filename) : undefined}
           onActivate={() => {
             setFocused(row.node.key)
             activate(row)

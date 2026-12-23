@@ -1,4 +1,7 @@
 import { part, type Loaded } from '../lib/part'
+import { Dialog, Drawer, Filters, MultiSelect, Picker, Popover } from '../ui'
+import { PanelMenu } from '../ui/PanelMenu'
+import { PopoverAt } from '../ui/PopoverAt'
 import type { Route } from './route'
 
 const pages = {
@@ -220,6 +223,11 @@ export const EditTools = part(
   (m) => m.EditTools,
 )
 
+export const BoardList = part(
+  () => import('../features/board/BoardList'),
+  (m) => m.BoardList,
+)
+
 /** The panels a board can hold, by the page they come from: their code loads when one of them is on the board. */
 export const boardParts = {
   home: part(
@@ -334,7 +342,7 @@ const tabCode = (route: Route): Loaded[] => {
 const besideOf = (route: Route): Loaded[] => {
   switch (route.name) {
     case 'overview':
-      return [Dashboard, BoardActions, EditTools, boardParts.home]
+      return [Dashboard, BoardActions, BoardList, EditTools, ...Object.values(boardParts)]
     case 'repo':
     case 'runs':
     case 'prs':
@@ -350,14 +358,27 @@ const besideOf = (route: Route): Loaded[] => {
   }
 }
 
+/** The filters, lists, menus and sheets of the kit: every page has some of them, and the first click on a page is often on one. */
+export const controls: Loaded[] = [
+  Popover,
+  Picker,
+  MultiSelect,
+  Filters,
+  PanelMenu,
+  PopoverAt,
+  Dialog,
+  Drawer,
+]
+
 /** The code that the page and the tab of a route are drawn with. */
 export const codeOf = (route: Route): Loaded[] => [...pageCode(route), ...tabCode(route)]
 
 const { login: _login, setup: _setup, ...inTheFrame } = pages
 
-/** All the code of the portal in the order in which a reader may need it: the page on screen, its other tabs, then the pages one click away. */
+/** All the code of the portal in the order in which a reader may need it: the page on screen, the controls on it, its other tabs, then the pages one click away. */
 export const codeAhead = (route: Route): Loaded[] => [
   ...codeOf(route),
+  ...controls,
   ...besideOf(route),
   pages.run,
   RunTests,

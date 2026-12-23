@@ -1,16 +1,20 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { href, type JobPane, type LogFocus } from '../../app/route'
+import { useMedia } from '../../lib/media'
 import type { JobView, Mode, RunView } from '../../model/types'
-import { LinkButton, Segmented } from '../../ui'
-import { ExtensionLinks } from '../extensions/ExtensionLinks'
+import { Segmented } from '../../ui'
+import { LinksOut } from '../extensions/ExtensionLinks'
 import { runValues } from '../extensions/read'
 import { hasLogs, neverRan } from '../joblog/api'
 import { JobLogs } from '../joblog/JobLogs'
 import { LiveTests, useRunningCount } from '../livetests/LiveTests'
-import { Detail } from './Detail'
+import { Detail, STACKED } from './Detail'
 import { JobFindings } from './JobFindings'
 import { findingsOfJob } from './jobFacts'
 import { JobSteps } from './JobSteps'
+import { asItRan } from './kept'
+import { RanBefore } from './RanBefore'
+import { isKept } from './derive'
 import { isPipelineView, paneOf, withFailure, type RunRoute } from './tabs'
 import './detail.css'
 
@@ -41,6 +45,7 @@ export const JobDetail = ({
   onClose,
 }: JobDetailProps) => {
   const run = { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt }
+  const stacked = useMedia(STACKED)
   const views = useRef<HTMLDivElement>(null)
   const left = useRef(0)
   const scrolled = useRef<number | null>(0)
@@ -80,66 +85,68 @@ export const JobDetail = ({
     },
     [pane],
   )
+  const detail = (
+    <Detail
+      id="job"
+      title={job.name}
+      data={job}
+      picked={picked}
+      closes={closes}
+      onClose={onClose}
+      views={
+        <div className="job-views" ref={views}>
+          <Segmented<JobPane>
+            label="What to show of this job"
+            value={pane}
+            onChange={(p) => show(p)}
+            options={[
+              { value: 'steps', label: 'Steps' },
+              ...(logs ? [{ value: 'logs' as const, label: 'Log' }] : []),
+              { value: 'findings', label: counted('Findings', findings.length) },
+              { value: 'tests', label: counted('Tests', running) },
+            ]}
+          />
+        </div>
+      }
+      tools={
+        <LinksOut
+          on="job"
+          values={{ ...runValues(view.run), job_id: job.id, job: job.name, runner: job.runner_name }}
+          href={job.url}
+          label="Open job on GitHub"
+        />
+      }
+    >
+      {pane === 'logs' ? (
+        <JobLogs
+          key={`${at.step ?? ''}:${at.line ?? ''}`}
+          view={view}
+          job={job}
+          focus={at}
+          link={{ tab: isPipelineView(route.tab) ? route.tab : 'jobs', pane: 'logs' }}
+          onSteps={() => show('steps')}
+        />
+      ) : pane === 'findings' ? (
+        <JobFindings findings={findings} repo={run.repo} running={job.status !== 'completed'} />
+      ) : pane === 'tests' ? (
+        <LiveTests run={run} job={job.id} />
+      ) : (
+        <JobSteps
+          view={view}
+          job={asItRan(job)}
+          before={isKept(job) ? <RanBefore job={job} route={route} shown={view.run.attempt} /> : undefined}
+          drift={drift}
+          mode={mode}
+          toFailure={(id) => href(withFailure(route, id, job.id))}
+          onOpen={(place) => show('logs', place)}
+        />
+      )}
+    </Detail>
+  )
+  if (stacked) return detail
   return (
     <aside className="job-detail" id="job-detail" aria-label={`Job ${job.name}`}>
-      <Detail
-        id="job"
-        title={job.name}
-        data={job}
-        picked={picked}
-        closes={closes}
-        onClose={onClose}
-        views={
-          <div className="job-views" ref={views}>
-            <Segmented<JobPane>
-              label="What to show of this job"
-              value={pane}
-              onChange={(p) => show(p)}
-              options={[
-                { value: 'steps', label: 'Steps' },
-                ...(logs ? [{ value: 'logs' as const, label: 'Log' }] : []),
-                { value: 'findings', label: counted('Findings', findings.length) },
-                { value: 'tests', label: counted('Tests', running) },
-              ]}
-            />
-          </div>
-        }
-        tools={
-          <>
-            <ExtensionLinks
-              on="job"
-              values={{ ...runValues(view.run), job_id: job.id, job: job.name, runner: job.runner_name }}
-            />
-            {job.url ? (
-              <LinkButton href={job.url} icon="external" external label="Open job on GitHub" />
-            ) : null}
-          </>
-        }
-      >
-        {pane === 'logs' ? (
-          <JobLogs
-            key={`${at.step ?? ''}:${at.line ?? ''}`}
-            view={view}
-            job={job}
-            focus={at}
-            link={{ tab: isPipelineView(route.tab) ? route.tab : 'jobs', pane: 'logs' }}
-            onSteps={() => show('steps')}
-          />
-        ) : pane === 'findings' ? (
-          <JobFindings findings={findings} repo={run.repo} running={job.status !== 'completed'} />
-        ) : pane === 'tests' ? (
-          <LiveTests run={run} job={job.id} />
-        ) : (
-          <JobSteps
-            view={view}
-            job={job}
-            drift={drift}
-            mode={mode}
-            toFailure={(id) => href(withFailure(route, id, job.id))}
-            onOpen={(place) => show('logs', place)}
-          />
-        )}
-      </Detail>
+      {detail}
     </aside>
   )
 }

@@ -11,7 +11,7 @@ func TestProblemCodeFor(t *testing.T) {
 	tests := map[int]string{
 		400: CodeBadRequest, 401: CodeUnauthenticated, 403: CodeForbidden, 404: CodeNotFound, 409: CodeConflict,
 		413: CodeBadRequest, 429: CodeRateLimited, 500: CodeInternal, 502: CodeUpstreamUnavailable,
-		503: CodeUpstreamUnavailable, 504: CodeUpstreamUnavailable,
+		503: CodeUpstreamUnavailable, 504: CodeTimedOut,
 	}
 	for status, want := range tests {
 		if got := ProblemCodeFor(status); got != want {

@@ -41,6 +41,7 @@ type Settings interface {
 	Followed() []string
 	LiveDashboard() (config.Dashboard, bool)
 	PreferencesAvailable() bool
+	SharesDashboards() bool
 	Alerting() settings.Alerting
 	Deliveries() []notify.Delivery
 }
@@ -63,8 +64,11 @@ type deps struct {
 	Logs          *logs.Service
 	StoreLater    func(run model.Run, job model.Job, jl model.JobLog)
 	Prices        func(ctx context.Context) (cost.Prices, int, error)
-	Rediscover    func()
+	Rediscover    func(ctx context.Context, pressed bool)
 	Listing       func() bool
+	FirstOwner    func() string
+	LeftOut       func() int
+	NotFollowed   func() int
 }
 
 type opt struct {
@@ -81,6 +85,7 @@ type opt struct {
 	Org          string
 	GitHubWrite  bool
 	GitHubReason string
+	GitHubWeb    string
 	Extensions   func() *extension.Set
 }
 
@@ -111,8 +116,11 @@ type Config struct {
 	Logs          *logs.Service
 	StoreLater    func(run model.Run, job model.Job, jl model.JobLog)
 	Prices        func(ctx context.Context) (cost.Prices, int, error)
-	Rediscover    func()
+	Rediscover    func(ctx context.Context, pressed bool)
 	Listing       func() bool
+	FirstOwner    func() string
+	LeftOut       func() int
+	NotFollowed   func() int
 	E2E           *e2e.Service
 	Mode          string
 	OptRepos      []string
@@ -128,6 +136,7 @@ type Config struct {
 	Org           string
 	GitHubActions bool
 	GitHubReason  string
+	GitHubWeb     string
 	Scan          Scan
 	Extensions    func() *extension.Set
 }
@@ -187,11 +196,11 @@ func New(cfg Config) *Handlers {
 			Hub: cfg.Hub, Store: cfg.Store, LocalStore: cfg.LocalStore, Facts: cfg.Facts, Source: cfg.Source, Samples: cfg.Samples, Branches: cfg.Branches,
 			ExtraRepos: cfg.ExtraRepos, PRs: cfg.PRs, Workflows: cfg.Workflows, RateRemaining: cfg.RateRemaining,
 			Export: cfg.Export, GitHub: cfg.GitHub, Identity: cfg.Identity, Logs: cfg.Logs, StoreLater: cfg.StoreLater,
-			Prices: cfg.Prices, Rediscover: cfg.Rediscover, Listing: cfg.Listing,
+			Prices: cfg.Prices, Rediscover: cfg.Rediscover, Listing: cfg.Listing, FirstOwner: cfg.FirstOwner, LeftOut: cfg.LeftOut, NotFollowed: cfg.NotFollowed,
 		},
 		opt: opt{
 			Mode: cfg.Mode, Repos: cfg.OptRepos, Actions: cfg.Actions, Auth: cfg.Auth, Retention: cfg.Retention,
-			LocalUser: cfg.LocalUser, LocalRuns: cfg.LocalRuns, OIDCEnabled: cfg.OIDCEnabled, IngestToken: cfg.IngestToken, AI: cfg.AI, Org: cfg.Org, GitHubWrite: cfg.GitHubActions, GitHubReason: cfg.GitHubReason,
+			LocalUser: cfg.LocalUser, LocalRuns: cfg.LocalRuns, OIDCEnabled: cfg.OIDCEnabled, IngestToken: cfg.IngestToken, AI: cfg.AI, Org: cfg.Org, GitHubWrite: cfg.GitHubActions, GitHubReason: cfg.GitHubReason, GitHubWeb: cfg.GitHubWeb,
 			Extensions: cfg.Extensions,
 		},
 		repos:     cfg.Repos,
@@ -230,7 +239,7 @@ func New(cfg Config) *Handlers {
 		return cfg.Hub.View(ctx, ref.repo, ref.rs.ID, ref.rs.Attempt)
 	}, runViewTTL)
 	h.testLoader = newLoader(cfg.Now, h.scanOne, func(runTests) time.Duration { return testsTTL }).within(keptBytes, func(r runTests) int { return sizeOfRunTests(r.Tests) })
-	h.facts = newLoader(cfg.Now, h.readFacts, factsTTL)
+	h.facts = newLoader(cfg.Now, h.readFacts, factsTTL).ofHeld()
 	return h
 }
 
@@ -246,6 +255,8 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("POST /api/alerting/effect", s.TryAlert)
 	mux.HandleFunc("GET /api/panel", s.Panel)
 	mux.HandleFunc("GET /api/runs", s.Runs)
+	mux.HandleFunc("GET /api/fleet/runs", s.FleetRuns)
+	mux.HandleFunc("GET /api/fleet/options", s.FleetOptions)
 	mux.HandleFunc("GET /api/sync", s.Sync)
 	mux.HandleFunc("GET /api/run", s.Run)
 	mux.HandleFunc("GET /api/run/samples", s.Samples)

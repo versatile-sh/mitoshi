@@ -12,14 +12,14 @@
   "runs": 7,
   "duration_ms": null,
   "first_at": "2026-12-16T07:08:00.000Z",
-  "last_at": "2026-12-18T15:08:00.000Z",
+  "last_at": "2026-12-17T20:08:00.000Z",
   "last_run": {
-   "run_id": 50322554217,
+   "run_id": 50322554218,
    "run_attempt": 1,
-   "run_number": 1117,
-   "workflow": "e2e",
-   "branch": "main",
-   "sha": "b6589fc6ab0dc82cf12099d1c2d40ab994e8410c"
+   "run_number": 412,
+   "workflow": "browser tests",
+   "branch": "feat/profile",
+   "sha": "84a516841ba77a5b4648de2cd0dfcb30ea46dbb4"
   }
  },
  "tests": [
@@ -34,14 +34,14 @@
    "framework": "cypress",
    "runs": 7,
    "first_at": "2026-12-16T07:08:00.000Z",
-   "last_at": "2026-12-18T15:08:00.000Z",
+   "last_at": "2026-12-17T20:08:00.000Z",
    "last_run": {
-    "run_id": 50322554217,
+    "run_id": 50322554218,
     "run_attempt": 1,
-    "run_number": 1117,
-    "workflow": "e2e",
-    "branch": "main",
-    "sha": "b6589fc6ab0dc82cf12099d1c2d40ab994e8410c"
+    "run_number": 412,
+    "workflow": "browser tests",
+    "branch": "feat/profile",
+    "sha": "84a516841ba77a5b4648de2cd0dfcb30ea46dbb4"
    }
   }
  ],

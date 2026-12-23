@@ -6,6 +6,9 @@ export type ChipId = 'repo' | 'run' | 'job' | 'pr'
 
 export type Chip = { id: ChipId; label: string }
 
+/** What the open page calls the run and the job, which a context knows by their ids only. */
+export type Names = { run?: string | undefined; job?: string | undefined }
+
 export type Candidate = {
   repo: string
   run: { id: number; attempt: number } | null
@@ -45,19 +48,35 @@ export const effectiveContext = (
   }
 }
 
-export const chipsOf = (ctx: ChatContext | null): Chip[] => {
+const runLabel = (id: number, attempt: number, name: string | undefined): string => {
+  const run = name ?? `Run ${runIdLabel(id)}`
+  return attempt > 1 ? `${run}, attempt ${attempt}` : run
+}
+
+export const chipsOf = (ctx: ChatContext | null, names: Names = {}): Chip[] => {
   if (ctx === null) return []
   const chips: Chip[] = [{ id: 'repo', label: ctx.repo }]
   if (ctx.run_id !== undefined)
-    chips.push({
-      id: 'run',
-      label: ctx.attempt
-        ? `Run ${runIdLabel(ctx.run_id)}, attempt ${ctx.attempt}`
-        : `Run ${runIdLabel(ctx.run_id)}`,
-    })
-  if (ctx.job !== undefined) chips.push({ id: 'job', label: `Job ${ctx.job}` })
+    chips.push({ id: 'run', label: runLabel(ctx.run_id, ctx.attempt ?? 1, names.run) })
+  if (ctx.job !== undefined) chips.push({ id: 'job', label: names.job ?? `Job ${runIdLabel(ctx.job)}` })
   if (ctx.pr !== undefined) chips.push({ id: 'pr', label: `Pull request #${ctx.pr}` })
   return chips
+}
+
+const quoted = (kind: string, name: string | undefined, id: number): string =>
+  name === undefined ? `${kind} ${runIdLabel(id)}` : `the ${kind} “${name}”`
+
+/** What a conversation is about, as the end of a sentence; empty when it began with nothing. */
+export const subjectOf = (ctx: ChatContext | null, names: Names = {}): string => {
+  if (ctx === null) return ''
+  const { repo, run_id: run, attempt = 1, job, pr } = ctx
+  return [
+    ...(job === undefined ? [] : [quoted('job', names.job, job)]),
+    ...(run !== undefined && attempt > 1 ? [`attempt ${attempt}`] : []),
+    ...(run === undefined ? [] : [quoted('run', names.run, run)]),
+    ...(pr === undefined ? [] : [`pull request #${pr}`]),
+    repo,
+  ].join(' of ')
 }
 
 /** Starter questions that fit the context, so an empty panel is one click from an answer. */

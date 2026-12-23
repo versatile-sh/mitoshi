@@ -12,6 +12,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/trail"
 )
 
@@ -79,6 +80,33 @@ func TestLightRunsReturnsWhatIsReadyAndCountsTheRestAsPending(t *testing.T) {
 	}
 	if len(views[0].Jobs) != 1 {
 		t.Fatalf("jobs = %+v", views[0].Jobs)
+	}
+}
+
+type newestOnlyHub struct{ loaderHub }
+
+func (h *newestOnlyHub) RunJobs(ctx context.Context, repo string, id int64, _ int) (model.Run, error) {
+	return h.loaderHub.RunJobs(ctx, repo, id, 2)
+}
+
+func TestAnAnswerForAnotherAttemptIsNotTakenForTheOneBefore(t *testing.T) {
+	t.Parallel()
+	refs := lightRefs(1)
+	refs[0].rs.Attempt = 2
+	count := func(h core.Hub) int {
+		s := New(Config{Hub: h, Now: time.Now})
+		s.lightWait = time.Second
+		views, failed, pending := s.lightRuns(t.Context(), refs)
+		if len(views) != 1 || failed != 0 || pending != 0 {
+			t.Fatalf("views=%d failed=%d pending=%d", len(views), failed, pending)
+		}
+		return len(withJobs(views[0]).Executions())
+	}
+	if got := count(&loaderHub{status: model.StatusCompleted}); got != 2 {
+		t.Errorf("a job that ran in both attempts is there %d times", got)
+	}
+	if got := count(&newestOnlyHub{loaderHub{status: model.StatusCompleted}}); got != 1 {
+		t.Errorf("a job of the only attempt that is known is there %d times", got)
 	}
 }
 

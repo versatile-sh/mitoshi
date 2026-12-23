@@ -1,0 +1,86 @@
+{
+ "since": "2026-12-04T15:57:40Z",
+ "until": "2026-12-18T15:57:40Z",
+ "micros_per_unit": 1000000,
+ "prices_version": 0,
+ "days": [
+  "2026-12-04",
+  "2026-12-05",
+  "2026-12-06",
+  "2026-12-07",
+  "2026-12-08",
+  "2026-12-09",
+  "2026-12-10",
+  "2026-12-11",
+  "2026-12-12",
+  "2026-12-13",
+  "2026-12-14",
+  "2026-12-15",
+  "2026-12-16",
+  "2026-12-17",
+  "2026-12-18"
+ ],
+ "measured_micros": [
+  0,
+  138000,
+  0,
+  420000,
+  264000,
+  282000,
+  306000,
+  258000,
+  0,
+  0,
+  690000,
+  198000,
+  180000,
+  204000,
+  390000
+ ],
+ "estimated_micros": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "runs": 21,
+ "estimated_runs": 0,
+ "total_micros": 3330000,
+ "estimated_total_micros": 0,
+ "billed_minutes": 555,
+ "repositories": [
+  {"repo":"versatile-sh/orders-api","micros":[0,138000,0,420000,264000,282000,306000,258000,0,0,690000,198000,180000,204000,390000],"total_micros":3330000}
+ ],
+ "workflows": [
+  {"repo":"versatile-sh/orders-api","workflow":"ci","micros":[0,138000,0,420000,264000,282000,306000,258000,0,0,690000,198000,180000,204000,390000],"total_micros":3330000}
+ ],
+ "runners": [
+  {"runner":"linux","micros":[0,138000,0,420000,264000,282000,306000,258000,0,0,690000,198000,180000,204000,390000],"total_micros":3330000}
+ ],
+ "tables": {"repositories":[{"repo":"versatile-sh/orders-api","runs":21,"estimated_runs":0,"cost_micros":3330000,"estimated_micros":0,"billed_minutes":555}],"workflows":[{"repo":"versatile-sh/orders-api","workflow":"ci","runs":21,"estimated_runs":0,"cost_micros":3330000,"estimated_micros":0,"billed_minutes":555}],"runners":[{"runner":"linux","runs":21,"estimated_runs":0,"cost_micros":3330000,"estimated_micros":0,"billed_minutes":555}]},
+ "jobs": [
+  {"repo":"versatile-sh/orders-api","workflow":"ci","job":"integration","jobs":42,"cost_micros":1926000,"share_bps":5783},
+  {"repo":"versatile-sh/orders-api","workflow":"ci","job":"image","jobs":21,"cost_micros":432000,"share_bps":1297},
+  {"repo":"versatile-sh/orders-api","workflow":"ci","job":"unit","jobs":21,"cost_micros":420000,"share_bps":1261},
+  {"repo":"versatile-sh/orders-api","workflow":"ci","job":"contract","jobs":21,"cost_micros":300000,"share_bps":900},
+  {"repo":"versatile-sh/orders-api","workflow":"ci","job":"build","jobs":21,"cost_micros":252000,"share_bps":756}
+ ],
+ "lost": {"reruns":{"runs":0,"jobs":0,"cost_micros":0,"share_bps":0},"cancelled":{"runs":0,"jobs":0,"cost_micros":0,"share_bps":0},"rounding":{"runs":21,"jobs":125,"cost_micros":407100,"share_bps":1222},"cost_micros":407100,"share_bps":1222},
+ "pulls": {"merged":8,"cost_micros":3330000,"per_pull_micros":416250,"repositories":[{"repo":"versatile-sh/orders-api","merged":8,"cost_micros":3330000,"per_pull_micros":416250}]},
+ "pull_reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0},
+ "unpriced": 0,
+ "partial_before": null,
+ "coverage": {"runs_considered":21,"runs_analysed":21,"runs_failed":0,"truncated":false},
+ "reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0}
+}

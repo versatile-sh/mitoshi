@@ -1,0 +1,14 @@
+{
+ "tests": [
+  {"repo":"versatile-sh/vtc","workflow":"ci","suite":"internal/sched","name":"TestSchedulerFanout","file":"internal/sched/sched_test.go","runs":24,"shas":23,"flips":6,"flip_rate":0.261,"last_seen":"2026-12-18T15:06:04Z","last_flip":"2026-12-18T13:55:16Z","quarantined":false},
+  {"repo":"versatile-sh/vtc","workflow":"ci","suite":"e2e/checkout.spec.ts","name":"checkout › pays with a saved card after the session was renewed in another tab","project":"webkit","file":"e2e/checkout.spec.ts","runs":23,"shas":22,"flips":5,"flip_rate":0.227,"last_seen":"2026-12-18T15:06:04Z","last_flip":"2026-12-18T11:45:40Z","quarantined":false},
+  {"repo":"versatile-sh/vtc","workflow":"ci","suite":"e2e/checkout.spec.ts","name":"checkout › keeps the basket when the network is slow","project":"firefox","file":"e2e/checkout.spec.ts","runs":23,"shas":22,"flips":3,"flip_rate":0.136,"last_seen":"2026-12-18T15:06:04Z","last_flip":"2026-12-18T00:08:52Z","quarantined":false},
+  {"repo":"versatile-sh/vtc","workflow":"ci","suite":"internal/cache","name":"TestEvictUnderLoad","file":"internal/cache/evict_test.go","runs":24,"shas":23,"flips":2,"flip_rate":0.087,"last_seen":"2026-12-18T15:06:04Z","last_flip":"2026-12-17T14:51:40Z","quarantined":false},
+  {"repo":"versatile-sh/vtc","workflow":"ci","suite":"internal/report","name":"TestReportMergesLateShards","file":"internal/report/merge_test.go","runs":24,"shas":23,"flips":1,"flip_rate":0.043,"last_seen":"2026-12-18T15:06:04Z","last_flip":"2026-12-16T14:24:40Z","quarantined":false}
+ ],
+ "quarantined": [
+  {"repo":"versatile-sh/vtc","workflow":"ci","suite":"internal/net","name":"TestRetryBackoff","runs":22,"shas":21,"flips":5,"flip_rate":0.238,"last_seen":"2026-12-18T15:06:04Z","last_flip":"2026-12-18T13:55:16Z","quarantined":true,"quarantine":{"repo":"versatile-sh/vtc","suite":"internal/net","name":"TestRetryBackoff","reason":"Tracked in an issue; the timer is not injectable yet","actor":"ana","at":"2026-12-18T10:00:00Z","stack":"go","until":"2027-01-15T00:00:00Z"}},
+  {"repo":"versatile-sh/vtc","workflow":"ci","suite":"internal/walk","name":"TestWatchSeesARenamedFolder","runs":21,"shas":20,"flips":1,"flip_rate":0.05,"last_seen":"2026-12-18T15:06:04Z","last_flip":"2026-12-18T08:39:40Z","quarantined":true,"quarantine":{"repo":"versatile-sh/vtc","suite":"internal/walk","name":"TestWatchSeesARenamedFolder","reason":"The watcher reports a rename twice on some machines","actor":"rui","at":"2026-11-18T10:00:00Z","stack":"go","until":"2026-12-18T00:00:00Z","expired":true}}
+ ],
+ "coverage": {"runs_considered":24,"runs_scanned":24,"runs_with_reports":24,"runs_without_reports":0,"runs_failed":0,"truncated":false,"globs":["*junit*","*test-results*","*playwright*","*blob-report*","*cypress*"]}
+}

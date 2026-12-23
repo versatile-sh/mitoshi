@@ -5,8 +5,9 @@ import { go } from '../../app/navigate'
 import { RunSurface } from '../../app/pages'
 import { useLivePollMs } from '../../app/refresh'
 import { runHref, type TestsFocus } from '../../app/route'
+import { pageTime } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
-import { AtTabsEnd, Button, Cell, ErrorState, Note, Segmented } from '../../ui'
+import { AtTabsEnd, Button, Cell, ErrorState, Note, RetryButton, Segmented } from '../../ui'
 import '../bounded.css'
 import { isSurface, useSurfaces } from '../interface/sources'
 import type { RunRoute } from '../run/tabs'
@@ -43,7 +44,7 @@ const useSources = ({ run, state, jobs }: Omit<RunTestsProps, 'route'>) => {
   const report = useE2EReport(run, ({ machines }) => {
     if (machines === undefined) return 0
     if (over) return READING_POLL_MS
-    const now = Date.now()
+    const now = pageTime()
     const due = suites.some((s) =>
       isDue(
         s,
@@ -133,11 +134,7 @@ export const RunTests = ({ run, state, route, jobs }: RunTestsProps) => {
         <Note
           icon="alert"
           tone="warn"
-          action={
-            <Button variant="secondary" onClick={() => void report.refetch()}>
-              Try again
-            </Button>
-          }
+          action={<RetryButton error={report.error} onRetry={() => void report.refetch()} />}
         >
           The test reports of this run could not be read.
         </Note>

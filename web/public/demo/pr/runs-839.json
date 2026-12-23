@@ -1,0 +1,8 @@
+{
+ "branch": "perf/customer-index",
+ "commits": [
+  {"sha":"0e36f64f3b981c27137728c8503ff47181d131b3","subject":"Say why in the message","head":true,"runs":[{"provider":"github","repo":"versatile-sh/orders-api","id":50319663129,"attempt":1,"number":1861,"workflow":"ci","branch":"perf/customer-index","sha":"0e36f64f3b981c27137728c8503ff47181d131b3","event":"pull_request","ref_class":"pr","title":"Index the orders by customer","actor":"noor","url":"https://github.com/versatile-sh/orders-api/actions/runs/50319663129","status":"completed","conclusion":"success","created_at":"2026-12-16T15:51:40Z","duration_s":724,"queue_s":9,"max_queue_s":8,"jobs_done":6,"jobs_total":6,"findings":10,"top_severity":"medium","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":0.21}]},
+  {"sha":"32ba238e39eca6e47108891834702ff159932a60","subject":"Index the orders by customer","head":false,"runs":[{"provider":"github","repo":"versatile-sh/orders-api","id":50317677252,"attempt":1,"number":1859,"workflow":"ci","branch":"perf/customer-index","sha":"32ba238e39eca6e47108891834702ff159932a60","event":"pull_request","ref_class":"pr","title":"Index the orders by customer","actor":"noor","url":"https://github.com/versatile-sh/orders-api/actions/runs/50317677252","status":"completed","conclusion":"failure","created_at":"2026-12-15T07:24:43Z","duration_s":685,"queue_s":10,"max_queue_s":9,"jobs_done":6,"jobs_total":6,"findings":8,"top_severity":"high","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":0.18}]}
+ ],
+ "more": false
+}

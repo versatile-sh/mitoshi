@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/outbound"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/oidc"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
@@ -40,7 +41,7 @@ type Result struct {
 	Issuer   string           `json:"issuer,omitempty"`
 	Guide    string           `json:"guide"`
 	Steps    []auth.CheckStep `json:"steps"`
-	Register []Address        `json:"register"`
+	Register []Address        `json:"register,omitempty"`
 }
 
 // Failed reports whether a step has to be fixed before people can sign in.
@@ -71,6 +72,12 @@ func Run(ctx context.Context, cfg srvconfig.Config, opt Options) []Result {
 	}
 	wg.Wait()
 	return out
+}
+
+// Jobs checks who signs the tokens with which the jobs of GitHub send their measurements.
+func Jobs(ctx context.Context, cfg srvconfig.Config, opt Options) Result {
+	v := &oidc.OIDCVerifier{Issuer: cfg.OIDC.Issuer, HTTP: opt.HTTP}
+	return Result{ID: "jobs", Kind: "jobs", Name: "Tokens of jobs", Issuer: cfg.OIDC.Issuer, Guide: "docs/DEPLOY.md#without-internet-access", Steps: []auth.CheckStep{v.CheckKeys(ctx)}}
 }
 
 // Providers are the sign-in methods in effect, whichever section names them.
@@ -180,7 +187,7 @@ func github(ctx context.Context, cfg srvconfig.Config, secret *secrets.Value, na
 	if hc != nil {
 		c = *hc
 	}
-	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	c.CheckRedirect = outbound.NoRedirect
 	resp, err := c.Do(req)
 	if err != nil {
 		return step(auth.CheckFail, "GitHub did not answer", "This machine must reach "+web+".")

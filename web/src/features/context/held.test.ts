@@ -4,6 +4,8 @@ import { href, runHref } from '../../app/route'
 import { createStore, type AppDispatch } from '../../app/store'
 import { e2eApi } from '../e2e/e2eApi'
 import { readTestDetail } from '../e2e/read'
+import { fleetListsApi } from '../fleet/api'
+import { readRunsPage } from '../fleet/runsPage'
 import { aFollow, aJob, aStep, aSummary, aTest, aView, key } from './context.fixture'
 import { actionsOff, heldFor, screenOf, type Held, type Queries } from './held'
 import { thingAt } from './target'
@@ -31,6 +33,17 @@ describe('heldFor', () => {
     expect(held.view).toBeUndefined()
   })
 
+  it('finds a run in the list over every repository', async () => {
+    const vars = { repo: [], workflow: [], branch: [], event: [], actor: [], ref: [] }
+    const asked = { org: 'acme', followed: 1000, vars, status: 'all', search: '', limit: 100 } as const
+    const held = await heldAt(runHref(key), (dispatch) =>
+      dispatch(
+        fleetListsApi.util.upsertQueryData('runsPage', asked, readRunsPage({ runs: [aSummary()], total: 1 })),
+      ),
+    )
+    expect(held.run).toMatchObject({ id: 42, repo: 'acme/web' })
+  })
+
   it('prefers the open run, which knows the file of its workflow and its jobs', async () => {
     const step = aStep(3, 'Unit tests')
     const held = await heldAt(
@@ -45,6 +58,14 @@ describe('heldFor', () => {
     expect(held.run?.workflow_path).toBe('.github/workflows/ci.yml')
     expect(held.job?.id).toBe(7)
     expect(held.step).toEqual(step)
+  })
+
+  it('knows the run of a job from a list, where nobody has opened that run', async () => {
+    const held = await heldAt(runHref(key, { tab: 'jobs', job: 7 }), (dispatch) =>
+      list(dispatch, 'acme/web', [aSummary({ id: 41 }), aSummary({ conclusion: 'success' })]),
+    )
+    expect(held.run).toMatchObject({ id: 42, conclusion: 'success' })
+    expect(held.job).toBeUndefined()
   })
 
   it('takes the newest attempt for an address that names none', async () => {

@@ -174,8 +174,8 @@ func TestEarlierRunsAreReadAFewAtATime(t *testing.T) {
 		if want := []int64{11, 10, 9, 8, 7, 6, 5, 4, 3, 2}; !slices.Equal(ids, want) {
 			t.Errorf("runs %v, want %v", ids, want)
 		}
-		if took := time.Since(start); took > 3500*time.Millisecond || g.most > earlierAtOnce {
-			t.Errorf("took %v with %d requests at once, want 3 rounds of 1 s with at most %d", took, g.most, earlierAtOnce)
+		if took := time.Since(start); took > 2500*time.Millisecond || g.most > maxInFlight-2 {
+			t.Errorf("took %v with %d requests at once, want 2 rounds of 1 s that leave 2 of %d requests to others", took, g.most, maxInFlight)
 		}
 	})
 }
@@ -197,8 +197,11 @@ func TestTheHistoryOfALargeRunHasATimeLimit(t *testing.T) {
 		if !errors.As(err, &partial) || partial.Reason != fmt.Sprintf("%d of 10 earlier runs read in 20 s", len(earlier)) {
 			t.Errorf("err = %v with %d runs, want how many were read", err, len(earlier))
 		}
-		if took := time.Since(start); len(earlier) < 4 || took > 26*time.Second || g.most > maxInFlight {
-			t.Errorf("%d runs in %v with %d requests at once, want at least 4 within 26 s and at most %d", len(earlier), took, g.most, maxInFlight)
+		if took := time.Since(start); len(earlier) < 4 || took > 26*time.Second || g.most > maxInFlight || !partial.Late {
+			t.Errorf("%d runs in %v with %d requests at once, late %v, want at least 4 within 26 s and at most %d", len(earlier), took, g.most, partial.Late, maxInFlight)
+		}
+		if all, err := s.History(model.WithPatience(context.Background()), listed(12), 10); err != nil || len(all) != 10 {
+			t.Errorf("with patience: %d runs and %v, want all 10", len(all), err)
 		}
 	})
 }

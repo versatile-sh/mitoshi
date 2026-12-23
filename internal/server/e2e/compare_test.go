@@ -416,6 +416,12 @@ type jobsOf struct {
 
 func (j jobsOf) GetRun(context.Context, string, int64, int) (model.Run, error) { return j.run, nil }
 
+func (s *Service) beingRead() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.reading)
+}
+
 func TestAPullRequestShowsEachWorkflowWithBrowserTests(t *testing.T) {
 	t.Parallel()
 	at := func(run model.Run, sha string) model.Run {
@@ -466,8 +472,14 @@ func TestAPullRequestShowsEachWorkflowWithBrowserTests(t *testing.T) {
 	for i := range 10 {
 		src.runs = append(src.runs, at(runOn(int64(40+i), fmt.Sprint("job ", i), "pull_request", "topic", 6), "next"))
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Millisecond)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
+	go func() {
+		for ctx.Err() == nil && s.beingRead() < 1+guesses {
+			time.Sleep(time.Millisecond)
+		}
+		cancel()
+	}()
 	if got, err = s.Pull(ctx, model.PRSummary{Repo: "o/r", Number: 7, Base: "main", HeadSHA: "next"}); err != nil || got.Reading != 1 || got.Looking != guesses || got.NotRead != 11-guesses || len(got.Runs) != 0 {
 		t.Errorf("while the reports are read = %+v, %v", got, err)
 	}

@@ -1,0 +1,27 @@
+
+  x eslint(no-unused-vars): Variable 'x' is declared but never used. Unused variables should start with a '_'.
+   ,-[src/util.ts:3:7]
+ 2 |
+ 3 | const x = 1;
+   :       |
+   :       `-- 'x' is declared here
+ 4 |
+   `----
+  help: Consider removing this declaration.
+
+  ! eslint(no-console): Unexpected console statement.
+   ,-[src/util.ts:5:1]
+ 5 | console.log(x)
+   : ^^^^^^^^^^^
+   `----
+
+  x typescript-eslint(no-floating-promises): Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.
+   ,-[src/copy.ts:8:3]
+ 7 | const copy = () => {
+ 8 |   navigator.clipboard.writeText(link)
+   :   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ 9 | }
+   `----
+
+Found 1 warning and 2 errors.
+Finished in 4ms on 12 files with 90 rules using 8 threads.

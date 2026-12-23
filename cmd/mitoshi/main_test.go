@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func runWith(args ...string) (code int, out, errs string) {
@@ -28,7 +29,7 @@ func TestWithoutArgumentsItSaysWhereToStart(t *testing.T) {
 	t.Parallel()
 	for _, args := range [][]string{nil, {"help"}, {"--help"}, {"-h"}} {
 		code, out, errs := runWith(args...)
-		if code != 0 || errs != "" || !strings.Contains(out, "Start here:\n  mitoshi serve --open\n") {
+		if code != 0 || errs != "" || !strings.Contains(out, "Start here:\n  mitoshi serve --open ") {
 			t.Errorf("%q: exit %d, stderr %q\n%s", args, code, errs, out)
 		}
 		for line := range strings.Lines(out) {
@@ -42,7 +43,7 @@ func TestWithoutArgumentsItSaysWhereToStart(t *testing.T) {
 func TestEveryCommandHasItsHelpAndRefusesAWrongFlag(t *testing.T) {
 	t.Setenv("RUNNER_TEMP", t.TempDir())
 	for _, name := range names() {
-		title := map[string]string{"access": "access explain", "app": "app create", "auth": "auth check", "tests": "tests quarantine list"}[name]
+		title := map[string]string{"app": "app create", "auth": "auth check", "config": "config check"}[name]
 		if title == "" {
 			title = name
 		}
@@ -63,6 +64,42 @@ func TestEveryCommandHasItsHelpAndRefusesAWrongFlag(t *testing.T) {
 	}
 }
 
+func TestTheHelpOfEveryCommandHasExamplesThatExist(t *testing.T) {
+	t.Setenv("RUNNER_TEMP", t.TempDir())
+	flag := regexp.MustCompile(`(?m)^  (--[a-z0-9-]+)`)
+	used := regexp.MustCompile(`--[a-z0-9-]+`)
+	for _, name := range names() {
+		_, out, _ := runWith(name, "--help")
+		_, examples, found := strings.Cut(out, "\nExamples:\n")
+		if !found {
+			t.Errorf("%s has no example:\n%s", name, out)
+			continue
+		}
+		examples, flags, _ := strings.Cut(examples, "\n\n")
+		known := map[string]bool{}
+		for _, m := range flag.FindAllStringSubmatch(flags, -1) {
+			known[m[1]] = true
+		}
+		own := regexp.MustCompile(`mitoshi ` + name + `\b[^|)]*`)
+		if !own.MatchString(examples) {
+			t.Errorf("no example starts %s:\n%s", name, examples)
+		}
+		for _, command := range own.FindAllString(examples, -1) {
+			command, _, _ = strings.Cut(command, "\n")
+			for _, f := range used.FindAllString(command, -1) {
+				if !known[f] {
+					t.Errorf("an example of %s uses %s, which it does not have: %s", name, f, command)
+				}
+			}
+		}
+		for line := range strings.Lines(out) {
+			if n := utf8.RuneCountInString(line) - 1; n > 80 && len(strings.Fields(line)) > 1 {
+				t.Errorf("%s: a line of %d characters: %q", name, n, line)
+			}
+		}
+	}
+}
+
 func TestAWrongCommandSaysWhatToTypeInstead(t *testing.T) {
 	t.Parallel()
 	const run = "https://github.com/acme/api/actions/runs/5"
@@ -70,9 +107,24 @@ func TestAWrongCommandSaysWhatToTypeInstead(t *testing.T) {
 		"srve":   `mitoshi: there is no command "srve". Did you mean serve?`,
 		"start":  `mitoshi: there is no command "start".`,
 		"--open": "mitoshi: a command comes before its flags, for example mitoshi serve --open",
-		run:      "mitoshi: to open one run, use mitoshi watch " + run,
+		run: "mitoshi: a command comes first.\n  mitoshi analyze " + run + "\n      says why the run failed, or how it went\n" +
+			"  mitoshi watch " + run + "\n      opens it in your browser",
+		"acme/api#12": "mitoshi: a command comes first.\n  mitoshi analyze acme/api#12\n      says why the run failed, or how it went\n" +
+			"  mitoshi watch acme/api#12\n      opens it in your browser",
+		"acme/api": "mitoshi: a command comes first.\n  mitoshi analyze acme/api\n      says how its newest run went\n" +
+			"  mitoshi serve --open --discover=false --repo acme/api\n      opens its dashboard in your browser",
+		"12": `mitoshi: there is no command "12".`,
 	} {
 		if code, out, errs := runWith(word); code != 2 || out != "" || errs != want+"\nRun mitoshi to see the commands.\n" {
+			t.Errorf("%s: exit %d, stdout %q, stderr %q", word, code, out, errs)
+		}
+	}
+}
+
+func TestTheVersionHasThreeSpellings(t *testing.T) {
+	t.Parallel()
+	for _, word := range []string{"version", "--version", "-v"} {
+		if code, out, errs := runWith(word); code != 0 || out != "mitoshi dev\n" || errs != "" {
 			t.Errorf("%s: exit %d, stdout %q, stderr %q", word, code, out, errs)
 		}
 	}

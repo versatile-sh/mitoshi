@@ -19,7 +19,7 @@ import { recordingOf, replayHref } from '../replay/entry'
 import { Evidence } from './Evidence'
 import './opened.css'
 import { OpenHead } from './OpenHead'
-import { OutcomeIcon, TestMarks, Waiting } from './parts'
+import { LongName, OutcomeIcon, TestMarks, Waiting } from './parts'
 import { TestMenu } from './TestMenu'
 import { TestPast } from './TestPast'
 import type { E2EAttempt, E2ERun, E2ETest, E2ETestDetail, JiraProject } from './types'
@@ -161,7 +161,11 @@ export const TestDetail = ({
       </span>
       <OpenHead
         icon={<OutcomeIcon outcome={test.outcome} />}
-        name={<h2 className="e2e-title">{titleOf(test)}</h2>}
+        name={
+          <h2 className="e2e-title">
+            <LongName>{titleOf(test)}</LongName>
+          </h2>
+        }
         marks={<TestMarks test={test} base={base} />}
         place={placeOf(test).join(' · ')}
         tools={
@@ -186,6 +190,7 @@ export const TestDetail = ({
             evidence={!canRead ? 'closed' : currentData ? 'read' : unread ? 'unread' : 'waiting'}
           />
         }
+        context={link(test.id)}
         closeLabel="Close the test"
         onClose={onClose}
       >

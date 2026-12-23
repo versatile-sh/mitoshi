@@ -4,6 +4,7 @@ import { RUN } from './pages'
 
 const TEST = `/run/${RUN}?tab=tests&test=ea9c3f6d3e0c34f917334f1b7ab7a895`
 const INSIGHTS = `/run/${RUN}?tab=insights`
+const OTHER_RUN = 'versatile-sh/web-shop/50322593997/1'
 const HEIGHT = 620
 
 /** Places that the shorter of the two sizes can scroll to as well. */
@@ -126,4 +127,41 @@ test.describe('the scroll of the page', () => {
     await page.goBack()
     await expect.poll(() => offset(page)).toBe(FAR)
   })
+
+  for (const [view, drawing] of [
+    ['canvas', '[data-world]'],
+    ['graph', '[data-names]'],
+  ] as const) {
+    test(`returns to the zoom that the reader left the ${view} of a run in`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await open(page, `/run/${RUN}?tab=${view}`)
+      const picture = page.locator(drawing)
+      const stands = () => picture.getAttribute('style')
+      const whole = await stands()
+      for (const _ of [1, 2, 3]) await page.getByRole('button', { name: 'Zoom in' }).click()
+      await expect.poll(stands).not.toBe(whole)
+      const left = await stands()
+      await goTo(page, `/run/${RUN}?tab=artifacts`)
+      await expect(picture).toHaveCount(0)
+      await page.goBack()
+      await expect.poll(stands).toBe(left)
+      await goTo(page, `/run/${RUN}?tab=artifacts`)
+      await expect(picture).toHaveCount(0)
+      await goTo(page, `/run/${RUN}?tab=${view}`)
+      await expect.poll(stands).toBe(whole)
+    })
+
+    test(`shows the ${view} of another run from its own start`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await open(page, `/run/${OTHER_RUN}?tab=${view}`)
+      const picture = page.locator(drawing)
+      const stands = () => picture.getAttribute('style')
+      const start = await stands()
+      await goTo(page, `/run/${RUN}?tab=${view}`)
+      await expect.poll(stands).not.toBe(start)
+      for (const _ of [1, 2, 3]) await page.getByRole('button', { name: 'Zoom in' }).click()
+      await goTo(page, `/run/${OTHER_RUN}?tab=${view}`)
+      await expect.poll(stands).toBe(start)
+    })
+  }
 })

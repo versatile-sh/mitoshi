@@ -11,10 +11,12 @@ import (
 	"strings"
 )
 
-// HookEvents are the webhook events mitoshi subscribes a repository or organization hook to.
-var HookEvents = []string{"workflow_run", "workflow_job", "check_run", "push", "pull_request", "member", "repository"}
+var pageEvents = []string{"workflow_run", "workflow_job", "check_run", "pull_request", "pull_request_review", "push"}
 
-// OrgHookEvents are HookEvents plus the organization-only membership event.
+// HookEvents are the webhook events mitoshi subscribes a repository hook to: those that move an open page and those that end a cached permission.
+var HookEvents = append(slices.Clone(pageEvents), "member", "repository")
+
+// OrgHookEvents are HookEvents plus the organization-only membership event; the GitHub App subscribes to the same list.
 var OrgHookEvents = append(slices.Clone(HookEvents), "membership")
 
 var hookScope = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]{0,38}(/[A-Za-z0-9._-]{1,100})?$`)

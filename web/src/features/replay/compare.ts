@@ -1,3 +1,4 @@
+import { plural } from '../../lib/format'
 import { ms } from '../e2e/derive'
 import { isBad } from './model'
 import type { Line, Replay, Request, Step } from './types'
@@ -95,7 +96,7 @@ const onlyHere = (a: Replay, pair: readonly number[], name: string): Difference[
     }),
     ...after
       .slice(0, 1)
-      .map((n) => row(n, `${after.length} more steps`, `Not in ${name}, which ended before`)),
+      .map((n) => row(n, plural(after.length, 'more step'), `Not in ${name}, which ended before`)),
   ]
 }
 
@@ -123,7 +124,7 @@ const onlyThere = (a: Replay, b: Replay, back: readonly number[], name: string):
       kind: 'there',
       step: a.steps.length,
       at: a.duration_ms,
-      text: `${after.length} more steps`,
+      text: plural(after.length, 'more step'),
       detail: `Only in ${name}, after the last step here`,
     },
   ]

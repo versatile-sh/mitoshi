@@ -3,6 +3,9 @@ import { fromStatus } from '../../lib/problem'
 import { endNote, failureCopy, stopCopy, toolErrorText, turnErrorCopy } from './errors'
 import { stopReasons, toolErrorCodes, turnErrorCodes } from './protocol'
 
+const fixOf = (status: number): string | undefined =>
+  failureCopy({ kind: 'http', problem: fromStatus(status) }).fix?.href
+
 describe('error copy', () => {
   it('has a title and a next step for every turn error code', () => {
     for (const code of turnErrorCodes) {
@@ -34,5 +37,11 @@ describe('error copy', () => {
     expect(failureCopy({ kind: 'http', problem: fromStatus(503) }).title).toMatch(/unavailable/)
     expect(failureCopy({ kind: 'http', problem: fromStatus(400, 'bad body') }).detail).toBe('bad body')
     expect(failureCopy({ kind: 'network' }).title).toMatch(/Cannot reach/)
+  })
+
+  it('leads to the place that repairs a missing sign-in or a missing GitHub account', () => {
+    expect(fixOf(401)).toBe('/login')
+    expect(fixOf(403)).toBe('/auth/link')
+    expect(fixOf(503)).toBeUndefined()
   })
 })

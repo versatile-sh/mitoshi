@@ -4,6 +4,9 @@
 .trend-groups {
   --dt-cols: minmax(14rem, 2.4fr) 4.5rem 6rem minmax(9rem, 1fr) 6rem 5rem;
 }
+.trend-groups.is-alone {
+  --dt-cols: minmax(14rem, 2.4fr) 4.5rem 6rem 6rem 5rem;
+}
 .trend-first {
   display: inline-flex;
   align-items: baseline;
@@ -11,8 +14,8 @@
   max-inline-size: 100%;
   white-space: nowrap;
 }
-.trend-delta.tone-danger {
-  color: var(--danger);
+.trend-delta.tone-warn {
+  color: var(--warn);
 }
 .trend-delta.tone-ok {
   color: var(--ok);

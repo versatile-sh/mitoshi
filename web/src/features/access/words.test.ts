@@ -47,7 +47,7 @@ describe('the words of Access', () => {
 
   it('says several actions as one line of text', () => {
     expect(actionsText(['read_runs', 'read_samples', 'export'])).toBe(
-      'Read runs, read CPU and memory samples, export',
+      'Read runs, read CPU and memory use, export',
     )
     expect(actionsText([])).toBe('')
   })

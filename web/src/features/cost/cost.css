@@ -1,8 +1,17 @@
+.cost-prices {
+  font-size: var(--text-label);
+}
 .cost-rows {
-  --dt-cols: minmax(14rem, 2.4fr) 4.5rem 6rem 6rem minmax(9rem, 1.2fr);
+  --dt-cols: minmax(12rem, 2.4fr) 4.5rem 6rem 6rem minmax(9rem, 1.2fr);
 }
 .cost-rows.with-pulls {
-  --dt-cols: minmax(14rem, 2.4fr) 4.5rem 6rem 8rem 6rem minmax(9rem, 1.2fr);
+  --dt-cols: minmax(12rem, 2.4fr) 4.5rem 6rem 8rem 6rem minmax(9rem, 1.2fr);
+}
+.cost-jobs {
+  --dt-cols: minmax(14rem, 2.4fr) 4.5rem 6rem minmax(9rem, 1.2fr);
+}
+.cost-budgets {
+  --dt-cols: minmax(10rem, 2fr) 5.5rem 5.5rem minmax(8rem, 1.2fr) 6rem 7.5rem;
 }
 .cost-part {
   display: grid;
@@ -13,34 +22,64 @@
 .cost-part .mono {
   text-align: end;
 }
-.cost-list {
+@container dt (max-width: 52rem) {
+  .cost-part {
+    display: block;
+  }
+  .cost-part > .meter {
+    display: none;
+  }
+}
+.cost-frame {
+  --frame-cols: repeat(4, minmax(0, 1fr));
+}
+.cost-frame > * {
+  grid-column: span 2;
+}
+.cost-frame > :last-child {
+  grid-column: 1 / -1;
+}
+@container page (min-width: 70rem) {
+  .cost-frame > :first-child {
+    grid-column: span 3;
+  }
+  .cost-frame > :nth-child(2) {
+    grid-column: span 1;
+  }
+}
+.cost-month {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-block-size: 100%;
+}
+.cost-month > .ch {
+  flex: 1 0 auto;
+  block-size: auto;
+}
+.cost-lost {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.cost-list li {
+.cost-lost > li {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-1);
   min-inline-size: 0;
 }
-.cost-list-head {
+.cost-lost .pf-note {
+  line-height: var(--leading-tight);
+}
+.cost-lost-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-3);
 }
-.cost-list-head > .mono {
+.cost-lost-head > .mono {
   white-space: nowrap;
-}
-.cost-list-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-3);
-  min-block-size: 1.5rem;
 }
 .budget-form {
   display: grid;

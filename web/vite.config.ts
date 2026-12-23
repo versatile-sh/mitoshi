@@ -1,3 +1,4 @@
+import { replacesModules } from './scripts/testFiles'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite-plus'
 
@@ -26,8 +27,30 @@ const reactScan = (): Plugin => ({
   },
 })
 
+const SHEET = /[ \t]*<link rel="stylesheet"[^>]*>\n?/g
+
+const firstPaint = (): Plugin => ({
+  name: 'mitoshi-first-paint',
+  apply: 'build',
+  transformIndexHtml: {
+    order: 'post',
+    handler: (html) => {
+      const sheets = (html.match(SHEET) ?? []).map((link) =>
+        link.replace('<link ', '<link fetchpriority="low" '),
+      )
+      return html
+        .replace(SHEET, '')
+        .replace('<script type="module" ', '<script type="module" fetchpriority="low" ')
+        .replace(/[ \t]*<\/body>/, `${sheets.join('')}$&`)
+    },
+  },
+})
+
+const tests = ['src/**/*.test.ts', 'src/**/*.test.tsx', 'scripts/**/*.test.ts']
+const alone = replacesModules(tests, import.meta.dirname)
+
 export default defineConfig({
-  plugins: [react(), reactScan()],
+  plugins: [react(), reactScan(), firstPaint()],
   build: {
     outDir: 'static',
     emptyOutDir: true,
@@ -101,7 +124,11 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    pool: 'threads',
     css: { include: [/\.css\?raw$/] },
-    include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'scripts/**/*.test.ts'],
+    projects: [
+      { extends: true, test: { name: 'shared', isolate: false, include: tests, exclude: alone } },
+      { extends: true, test: { name: 'alone', isolate: true, include: alone } },
+    ],
   },
 })

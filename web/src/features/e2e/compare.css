@@ -1,6 +1,5 @@
 .e2e-vs,
-.e2e-vs-top,
-.e2e-vs-name {
+.e2e-vs-top {
   display: grid;
   min-inline-size: 0;
   grid-template-columns: minmax(0, 1fr);
@@ -17,6 +16,16 @@
 }
 .e2e-vs > .dt-wrap {
   margin-block-start: 0;
+}
+@container page (width < 58rem) {
+  .e2e-vs-stacks :is(th, td):has(+ .e2e-opt-signs) {
+    padding-inline-end: var(--dt-end);
+  }
+}
+@container page (width < 48rem) {
+  .e2e-vs-stacks :is(th, td):has(+ .e2e-opt-project:nth-last-child(2)) {
+    padding-inline-end: var(--dt-end);
+  }
 }
 .e2e-vs-facts {
   display: flex;
@@ -61,27 +70,11 @@
   gap: var(--space-1) var(--space-2);
   min-inline-size: 0;
 }
-.e2e-vs-name:has(.e2e-vs-error) {
-  padding-block: var(--space-2);
-}
-.e2e-vs-name:has(.e2e-vs-error) > .e2e-name {
-  padding-block: 0;
-}
 .e2e-vs-info {
   min-inline-size: 0;
   color: var(--muted);
   font-size: var(--text-meta);
   font-weight: 400;
-}
-.e2e-vs-error {
-  color: var(--muted);
-  font-size: var(--text-meta);
-  font-weight: 400;
-}
-.e2e-vs-before {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
 }
 .e2e-vs-cut td {
   color: var(--muted);

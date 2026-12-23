@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react'
-import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/react/menu'
+import { createMenuController, Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/react/menu'
 import { copyText } from '../../lib/clipboard'
 import { dateTime } from '../../lib/format'
+import { pageTime } from '../../lib/now'
 import { largeLink, useLarge } from '../../lib/panelLink'
 import { isRecord } from '../../lib/record'
 import { Icon, type IconName } from '../Icon'
@@ -13,6 +14,7 @@ import { Segmented } from '../Segmented'
 import { SaveItems, TableItem, useChartTools, useNote } from './chartTools'
 import { Dialog } from './Dialog'
 import { actOnPlace, PlaceItems } from './PlaceItems'
+import { usePressed } from './pressed'
 import { actOnSize, SizeItem } from './SizeItem'
 import './sdk.css'
 
@@ -92,6 +94,9 @@ export const PanelMenu = ({
   openOnMount = false,
 }: PanelMenuProps & OpenOnMount) => {
   const place = usePanelPlace()
+  const [menu] = useState(() => createMenuController())
+  const [close] = useState(() => () => void menu.close())
+  const pressed = usePressed(close, target)
   const large = useLarge(id)
   const [inspect, setInspect] = useState(false)
   const [view, setView] = useState<InspectView>('data')
@@ -107,7 +112,10 @@ export const PanelMenu = ({
     if (actOnPlace(place, value) || actOnSize(id, large, value)) return
     if (value === 'inspect') setInspect(true)
     else if (value === 'ai')
-      copy(JSON.stringify({ panel: title, id, at: new Date().toISOString(), data }, null, 2), 'Copied for AI')
+      copy(
+        JSON.stringify({ panel: title, id, at: new Date(pageTime()).toISOString(), data }, null, 2),
+        'Copied for AI',
+      )
     else if (value === 'link') copy(largeLink(id), 'Link copied')
     else {
       const own = more.find((a) => a.label === value)
@@ -119,11 +127,11 @@ export const PanelMenu = ({
 
   return (
     <div className="panel-menu">
-      <Menu onAction={act} defaultOpen={openOnMount}>
+      <Menu controller={menu} onAction={act} defaultOpen={openOnMount} onOpenChange={pressed.onOpenChange}>
         <MenuTrigger className="btn btn-ghost btn-icon" aria-label={`Menu of ${title}`}>
           <Icon name={note ? 'check' : 'more'} />
         </MenuTrigger>
-        <MenuContent aria-label={`Actions of ${title}`} align="end">
+        <MenuContent aria-label={`Actions of ${title}`} align="end" {...pressed.place}>
           <PlaceItems place={place} />
           {more.map((a) => (
             <Item key={a.label} value={a.label} icon={a.icon} disabled={a.disabled ?? false}>

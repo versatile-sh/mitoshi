@@ -1,0 +1,479 @@
+{
+  "newest": "2026-12-22T11:59:00Z",
+  "lists": [
+    [
+      {
+        "provider": "github",
+        "repo": "acme/web-shop",
+        "id": 109,
+        "attempt": 1,
+        "workflow": "CI",
+        "branch": "main",
+        "event": "push",
+        "actor": "ana",
+        "sha": "0123456789abcdef",
+        "status": "completed",
+        "created_at": "2026-12-22T11:59:00Z",
+        "duration_s": 60,
+        "jobs_done": 1,
+        "jobs_total": 1,
+        "findings": 0,
+        "title": "Empty the cart",
+        "number": 41,
+        "conclusion": "success",
+        "ref_class": "default"
+      },
+      {
+        "provider": "github",
+        "repo": "acme/web-shop",
+        "id": 108,
+        "attempt": 1,
+        "workflow": "CI",
+        "branch": "feat/cart",
+        "event": "pull_request",
+        "actor": "bob",
+        "sha": "feedc0de11112222",
+        "status": "completed",
+        "created_at": "2026-12-22T11:50:00Z",
+        "duration_s": 60,
+        "jobs_done": 1,
+        "jobs_total": 1,
+        "findings": 0,
+        "title": "Empty the cart",
+        "number": 40,
+        "conclusion": "failure"
+      },
+      {
+        "provider": "github",
+        "repo": "acme/web-shop",
+        "id": 107,
+        "attempt": 1,
+        "workflow": "npm_and_yarn in /web for vite - Update #1810799403",
+        "branch": "main",
+        "event": "dynamic",
+        "actor": "dependabot[bot]",
+        "sha": "0123456789abcdef",
+        "status": "completed",
+        "created_at": "2026-12-22T11:40:00Z",
+        "duration_s": 60,
+        "jobs_done": 1,
+        "jobs_total": 1,
+        "findings": 0,
+        "title": "npm_and_yarn in /web for vite - Update #1810799403",
+        "conclusion": "timed_out"
+      },
+      {
+        "provider": "github",
+        "repo": "acme/web-shop",
+        "id": 106,
+        "attempt": 1,
+        "workflow": "Release",
+        "branch": "main",
+        "event": "push",
+        "actor": "bob",
+        "sha": "0123456789abcdef",
+        "status": "in_progress",
+        "created_at": "2026-12-22T09:00:00Z",
+        "duration_s": 60,
+        "jobs_done": 1,
+        "jobs_total": 1,
+        "findings": 0,
+        "title": "Release 4.2",
+        "number": 7
+      },
+      {
+        "provider": "github",
+        "repo": "acme/web-shop",
+        "id": 105,
+        "attempt": 1,
+        "workflow": "CI",
+        "branch": "main",
+        "event": "push",
+        "actor": "ana",
+        "sha": "0123456789abcdef",
+        "status": "completed",
+        "created_at": "2026-12-21T08:00:00Z",
+        "duration_s": 60,
+        "jobs_done": 1,
+        "jobs_total": 1,
+        "findings": 0,
+        "title": "CI",
+        "number": 39,
+        "conclusion": "cancelled"
+      }
+    ],
+    [
+      {
+        "provider": "github",
+        "repo": "acme/orders-api",
+        "id": 205,
+        "attempt": 1,
+        "workflow": "Nightly",
+        "branch": "main",
+        "event": "schedule",
+        "actor": "",
+        "sha": "0123456789abcdef",
+        "status": "completed",
+        "created_at": "2026-12-22T11:59:00Z",
+        "duration_s": 60,
+        "jobs_done": 1,
+        "jobs_total": 1,
+        "findings": 0,
+        "number": 300,
+        "conclusion": "success"
+      },
+      {
+        "provider": "github",
+        "repo": "acme/orders-api",
+        "id": 204,
+        "attempt": 1,
+        "workflow": "CI",
+        "branch": "fix/count",
+        "event": "pull_request",
+        "actor": "ana",
+        "sha": "0123456789abcdef",
+        "status": "queued",
+        "created_at": "2026-12-22T10:00:00Z",
+        "duration_s": 60,
+        "jobs_done": 1,
+        "jobs_total": 1,
+        "findings": 0,
+        "title": "Count the ORDERS once",
+        "number": 299,
+        "ref_class": "pr"
+      },
+      {
+        "provider": "github",
+        "repo": "acme/orders-api",
+        "id": 203,
+        "attempt": 1,
+        "workflow": "CI",
+        "branch": "release/4",
+        "event": "push",
+        "actor": "Zoë",
+        "sha": "0123456789abcdef",
+        "status": "completed",
+        "created_at": "2026-12-20T10:00:00Z",
+        "duration_s": 60,
+        "jobs_done": 1,
+        "jobs_total": 1,
+        "findings": 0,
+        "title": "Bump the base image",
+        "conclusion": "skipped",
+        "ref_class": "other"
+      },
+      {
+        "provider": "github",
+        "repo": "acme/orders-api",
+        "id": 202,
+        "attempt": 1,
+        "workflow": "CI",
+        "branch": "main",
+        "event": "push",
+        "actor": "ana",
+        "sha": "0123456789abcdef",
+        "status": "completed",
+        "created_at": "2026-12-19T10:00:00Z",
+        "duration_s": 60,
+        "jobs_done": 1,
+        "jobs_total": 1,
+        "findings": 0,
+        "title": "Count orders",
+        "number": 297,
+        "conclusion": "failure",
+        "ref_class": "default"
+      }
+    ]
+  ],
+  "asks": [
+    {
+      "name": "every run: what still goes first, then the newest, and of two at the same time the one that was there first",
+      "vars": {},
+      "status": "all",
+      "search": "",
+      "limit": 100,
+      "want": {
+        "ids": [204, 106, 109, 205, 108, 107, 105, 203, 202],
+        "total": 9,
+        "found": 9,
+        "in_range": 9,
+        "running": 2,
+        "failed": 3,
+        "passed": 2
+      }
+    },
+    {
+      "name": "no more rows than asked for",
+      "vars": {},
+      "status": "all",
+      "search": "",
+      "limit": 3,
+      "want": {
+        "ids": [204, 106, 109],
+        "total": 9,
+        "found": 9,
+        "in_range": 9,
+        "running": 2,
+        "failed": 3,
+        "passed": 2
+      }
+    },
+    {
+      "name": "the runs that failed, a timeout among them",
+      "vars": {},
+      "status": "failed",
+      "search": "",
+      "limit": 100,
+      "want": {
+        "ids": [108, 107, 202],
+        "total": 3,
+        "found": 9,
+        "in_range": 9,
+        "running": 2,
+        "failed": 3,
+        "passed": 2
+      }
+    },
+    {
+      "name": "the runs that still go",
+      "vars": {},
+      "status": "running",
+      "search": "",
+      "limit": 100,
+      "want": {
+        "ids": [204, 106],
+        "total": 2,
+        "found": 9,
+        "in_range": 9,
+        "running": 2,
+        "failed": 3,
+        "passed": 2
+      }
+    },
+    {
+      "name": "the runs that passed",
+      "vars": {},
+      "status": "success",
+      "search": "",
+      "limit": 100,
+      "want": {
+        "ids": [109, 205],
+        "total": 2,
+        "found": 9,
+        "in_range": 9,
+        "running": 2,
+        "failed": 3,
+        "passed": 2
+      }
+    },
+    {
+      "name": "the updates of Dependabot under one workflow",
+      "vars": {
+        "workflow": ["Dependabot"]
+      },
+      "status": "all",
+      "search": "",
+      "limit": 100,
+      "want": {
+        "ids": [107],
+        "total": 1,
+        "found": 1,
+        "in_range": 1,
+        "running": 0,
+        "failed": 1,
+        "passed": 0
+      }
+    },
+    {
+      "name": "one of two workflows",
+      "vars": {
+        "workflow": ["Release", "Nightly"]
+      },
+      "status": "all",
+      "search": "",
+      "limit": 100,
+      "want": {
+        "ids": [106, 205],
+        "total": 2,
+        "found": 2,
+        "in_range": 2,
+        "running": 1,
+        "failed": 0,
+        "passed": 1
+      }
+    },
+    {
+      "name": "a pull request, stamped or not",
+      "vars": {
+        "ref": ["pr"]
+      },
+      "status": "all",
+      "search": "",
+      "limit": 100,
+      "want": {
+        "ids": [204, 108],
+        "total": 2,
+        "found": 2,
+        "in_range": 2,
+        "running": 1,
+        "failed": 1,
+        "passed": 0
+      }
+    },
+    {
+      "name": "two filters at once",
+      "vars": {
+        "event": ["pull_request"],
+        "actor": ["bob"]
+      },
+      "status": "all",
+      "search": "",
+      "limit": 100,
+      "want": {
+        "ids": [108],
+        "total": 1,
+        "found": 1,
+        "in_range": 1,
+        "running": 0,
+        "failed": 1,
+        "passed": 0
+      }
+    },
+    {
+      "name": "a branch nobody ran",
+      "vars": {
+        "branch": ["none"]
+      },
+      "status": "all",
+      "search": "",
+      "limit": 100,
+      "want": {
+        "ids": [],
+        "total": 0,
+        "found": 0,
+        "in_range": 0,
+        "running": 0,
+        "failed": 0,
+        "passed": 0
+      }
+    },
+    {
+      "name": "words of the title in any case",
+      "vars": {},
+      "status": "all",
+      "search": "count the orders",
+      "limit": 100,
+      "want": {
+        "ids": [204],
+        "total": 1,
+        "found": 1,
+        "in_range": 9,
+        "running": 1,
+        "failed": 0,
+        "passed": 0
+      }
+    },
+    {
+      "name": "what an update is called on screen",
+      "vars": {},
+      "status": "all",
+      "search": "npm in /web for vite",
+      "limit": 100,
+      "want": {
+        "ids": [107],
+        "total": 1,
+        "found": 1,
+        "in_range": 9,
+        "running": 0,
+        "failed": 1,
+        "passed": 0
+      }
+    },
+    {
+      "name": "the name of a run without a title of its own",
+      "vars": {},
+      "status": "all",
+      "search": "ci #39",
+      "limit": 100,
+      "want": {
+        "ids": [105],
+        "total": 1,
+        "found": 1,
+        "in_range": 9,
+        "running": 0,
+        "failed": 0,
+        "passed": 0
+      }
+    },
+    {
+      "name": "a number",
+      "vars": {},
+      "status": "all",
+      "search": "#29",
+      "limit": 100,
+      "want": {
+        "ids": [204, 202],
+        "total": 2,
+        "found": 2,
+        "in_range": 9,
+        "running": 1,
+        "failed": 1,
+        "passed": 0
+      }
+    },
+    {
+      "name": "the start of a commit, together with a status",
+      "vars": {},
+      "status": "failed",
+      "search": " feedc0de ",
+      "limit": 100,
+      "want": {
+        "ids": [108],
+        "total": 1,
+        "found": 1,
+        "in_range": 9,
+        "running": 0,
+        "failed": 1,
+        "passed": 0
+      }
+    },
+    {
+      "name": "a repository",
+      "vars": {},
+      "status": "success",
+      "search": "orders-api",
+      "limit": 100,
+      "want": {
+        "ids": [205],
+        "total": 1,
+        "found": 4,
+        "in_range": 9,
+        "running": 1,
+        "failed": 1,
+        "passed": 1
+      }
+    },
+    {
+      "name": "nothing",
+      "vars": {},
+      "status": "all",
+      "search": "no such run",
+      "limit": 100,
+      "want": {
+        "ids": [],
+        "total": 0,
+        "found": 0,
+        "in_range": 9,
+        "running": 0,
+        "failed": 0,
+        "passed": 0
+      }
+    }
+  ],
+  "filters": {
+    "workflow": ["CI", "Dependabot", "Nightly", "Release"],
+    "branch": ["feat/cart", "fix/count", "main", "release/4"],
+    "event": ["dynamic", "pull_request", "push", "schedule"],
+    "actor": ["Zoë", "ana", "bob", "dependabot[bot]"]
+  }
+}

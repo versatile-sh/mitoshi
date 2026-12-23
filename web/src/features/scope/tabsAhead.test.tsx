@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 import type { Needed } from '../../api/ahead'
 import { repoTabs, type RepoTab } from '../../app/route'
 import type { AppStore } from '../../app/store'
-import { askedIn, drawn, placeholder, readAhead, serveSamples, stopSamples } from '../../testing/samples'
+import { drawn, freeOf, placeholder, readAhead, serveSamples, stopSamples } from '../../testing/samples'
 import { FailuresTab } from '../failures/FailuresTab'
 import { InsightsTab } from '../insights/InsightsTab'
 import { LogsTab } from '../logs/LogsTab'
@@ -43,7 +43,7 @@ const tabs: Record<RepoTab, ReactNode> = {
 }
 
 const Page = (): null => {
-  useTabsAhead(REPO)
+  useTabsAhead(REPO, 'overview')
   return null
 }
 
@@ -54,7 +54,7 @@ const needed: Needed = (state) => asked.needed?.(state) ?? []
 beforeAll(async () => {
   serveSamples()
   drawn(<Page />, `/r/${REPO}/overview`)
-  store = await readAhead(needed, repoTabs)
+  store = await readAhead(needed)
 }, 30_000)
 
 afterAll(stopSamples)
@@ -67,9 +67,9 @@ describe('a tab of a repository', () => {
       expect(drawn(tabs[tab], at, store)).not.toMatch(placeholder)
     })
 
-  it('costs GitHub nothing before somebody is about to open it: only runs and failures are read', async () => {
-    expect(askedIn(await readAhead(needed, [])).toSorted()).toEqual(['failures', 'fleet', 'repoRuns', 'runs'])
-  }, 30_000)
+  it('is only asked for without a look at what the server has at hand when it shows runs or failures', () => {
+    expect(freeOf(needed, store).toSorted()).toEqual(['failures', 'fleet', 'repoRuns', 'runs'])
+  })
 
   it('has the log lines of the failure that stands open', () => {
     expect(drawn(tabs.failures, `/r/${REPO}/failures`, store)).toContain('aria-label="Log lines"')

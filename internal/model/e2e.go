@@ -613,12 +613,19 @@ type E2ETestStat struct {
 	Quarantine *QuarantineEntry `json:"quarantine,omitempty"`
 }
 
-// E2ETests is the answer of GET /api/e2e/tests; Severity counts the flaky tests before a filter by band, and is there with the order flaky only.
+// E2EFailing says of the tests that failed how many failed in their newest result too, and how many are set aside; one of these counts only there.
+type E2EFailing struct {
+	Still       int `json:"still"`
+	Quarantined int `json:"quarantined"`
+}
+
+// E2ETests is the answer of GET /api/e2e/tests; Severity counts the flaky tests before a filter by band and is there with the order flaky only, Failing with the order failing.
 type E2ETests struct {
 	Tests    []E2ETestStat `json:"tests"`
 	Total    int           `json:"total"`
 	Sort     string        `json:"sort"`
 	Severity *E2ESeverity  `json:"severity,omitempty"`
+	Failing  *E2EFailing   `json:"failing,omitempty"`
 	Coverage E2ECoverage   `json:"coverage"`
 	Next     string        `json:"next,omitempty"`
 }

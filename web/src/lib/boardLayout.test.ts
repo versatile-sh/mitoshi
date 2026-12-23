@@ -20,7 +20,15 @@ import {
 const pane = (id: string, size = 1): Pane => ({ id, panel: 'runs', size })
 const split = (dir: Dir, parts: Node[], size = 1): Node => ({ dir, size, parts })
 
-const measures: Measures = { floor: () => ({ w: 100, h: 60 }), gap: 1, bar: 40 }
+const figure = (id: string, size = 1): Pane => ({ id, panel: 'figure', size })
+
+const measures: Measures = {
+  narrowest: () => 100,
+  lowest: (p, width) => (p.panel === 'figure' && width < 200 ? 80 : 60),
+  isFigure: (p) => p.panel === 'figure',
+  gap: 1,
+  bar: 40,
+}
 const room: Room = { w: 1201, h: 601 }
 
 const boxOf = (laid: Laid, id: string): Box => {
@@ -89,6 +97,53 @@ describe('the layout of a board', () => {
     const laid = laidOut(n, { w: 802, h: 401 }, measures)
     expect(boxOf(laid, 'b').w).toBe(201)
     expect(boxOf(laid, 'a').w).toBe(600)
+  })
+})
+
+describe('figures alone in a column', () => {
+  const figures = (count: number, size = 0.3): Node =>
+    split(
+      'row',
+      Array.from({ length: count }, (_, i) => figure(`f${i}`, 1 / count)),
+      size,
+    )
+  const n = split('column', [figures(3), pane('list', 0.4), pane('chart', 0.3)])
+  const laid = laidOut(n, room, measures)
+
+  it('are as high as they need, and the others share the rest by their sizes', () => {
+    expect(boxOf(laid, 'f0').h).toBe(60)
+    expect(boxOf(laid, 'list').h / boxOf(laid, 'chart').h).toBeCloseTo(4 / 3, 2)
+    fills(laid, room, 1)
+  })
+
+  it('need more height when they are narrow', () => {
+    const narrow = split('column', [figures(8), pane('list', 0.7)])
+    expect(boxOf(laidOut(narrow, room, measures), 'f0').h).toBe(80)
+    const beside = split('row', [split('column', [figure('a', 0.5), pane('b', 0.5)], 0.15), pane('c', 0.85)])
+    expect(boxOf(laidOut(beside, room, measures), 'a')).toMatchObject({ w: 180, h: 80 })
+  })
+
+  it('share the room when nothing else is there to take it', () => {
+    const only = split('column', [figures(2, 0.5), figure('x', 0.5)])
+    expect(boxOf(laidOut(only, room, measures), 'x').h).toBe(300)
+    const shut = folded(split('column', [figures(2, 0.5), pane('list', 0.5)]), 'list', true)
+    expect(boxOf(laidOut(shut, room, measures), 'f0').h).toBe(560)
+  })
+
+  it('keep the height somebody gave them in a window of another size', () => {
+    const line = lineOf(laid, '/0')
+    const next = pulled(n, line, line.at + 90)
+    expect(boxOf(laidOut(next, room, measures), 'f0').h).toBe(150)
+    expect(boxOf(laidOut(next, { w: 1201, h: 301 }, measures), 'f0').h).toBe(75)
+  })
+
+  it('have what they need again when their line is back, or after a double click on it', () => {
+    const line = lineOf(laid, '/0')
+    const higher = pulled(n, line, line.at + 90)
+    const pulledLine = lineOf(laidOut(higher, room, measures), '/0')
+    expect(restOf(pulledLine, [pulledLine], pulledLine.low + 5, 8)).toBe(pulledLine.low)
+    for (const back of [pulled(higher, pulledLine, pulledLine.low), evenedAt(higher, pulledLine)])
+      expect(boxOf(laidOut(back, { w: 1201, h: 1201 }, measures), 'f0').h).toBe(60)
   })
 })
 
@@ -259,5 +314,12 @@ describe('the place of a drop', () => {
     })
     expect(markOf(laid, room, { side: 'top', on: null })).toEqual({ x: 0, y: 0, w: 1201, h: 200 })
     expect(markOf(laid, room, { side: 'top', on: 'gone' })).toBeNull()
+  })
+
+  it('is marked no higher than what will be there', () => {
+    const d = boxOf(laid, 'd')
+    expect(markOf(laid, room, { side: 'bottom', on: 'd' }, 60)).toEqual({ ...d, y: d.y + d.h - 60, h: 60 })
+    expect(markOf(laid, room, { side: 'top', on: null }, 60)).toEqual({ x: 0, y: 0, w: 1201, h: 60 })
+    expect(markOf(laid, room, { side: 'left', on: 'd' }, 60)?.h).toBe(d.h)
   })
 })

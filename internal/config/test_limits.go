@@ -30,7 +30,7 @@ func (d *decoder) testLimits(p pair, c *Config) {
 			continue
 		}
 		if n < 0 {
-			d.fail(lp.line, "tests.limits.%s must be 0 or more", l.key)
+			d.mustBe(lp, "tests.limits."+l.key, "0 or more")
 			continue
 		}
 		*l.into = &n

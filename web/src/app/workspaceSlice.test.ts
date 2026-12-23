@@ -71,6 +71,43 @@ describe('what the server says', () => {
   it('stays clean when neither side has anything', () => {
     expect(reduce(start(), hydrate(emptyPreferences())).dirty).toBe(false)
   })
+
+  it('changes nothing when it says the same again, so nothing is drawn again', () => {
+    const boards = { open: 'costs', list: [{ id: 'costs', name: 'Costs' }] }
+    const s = reduce(start(), hydrate(server({ favourites: ['acme/web'], boards })))
+    expect(
+      reduce(s, hydrate(server({ favourites: ['acme/web'], boards: structuredClone(boards) }))).prefs,
+    ).toBe(s.prefs)
+  })
+
+  it('brings what another window changed, but never moves this one to another organization', () => {
+    const first = reduce(start(), hydrate(server({ org: 'acme' })))
+    const later = server({ org: 'zed', favourites: ['zed/lib'], updated_at: '2026-12-19T10:00:00Z' })
+    expect(reduce(first, hydrate(later)).prefs).toEqual({ ...later, org: 'acme' })
+  })
+})
+
+describe('a change that never reached the server', () => {
+  const boards = { open: 'costs', list: [{ id: 'costs', name: 'Costs' }] }
+  const left = (): WorkspaceState => ({
+    ...start(),
+    prefs: server({ boards }),
+    dirty: true,
+    hasNewBoards: true,
+  })
+
+  it('is kept and sent while the server still has the document it was made from', () => {
+    const s = reduce(left(), hydrate(server()))
+    expect(s.prefs.boards).toEqual(boards)
+    expect(s.dirty).toBe(true)
+  })
+
+  it('gives way to what was saved elsewhere since then', () => {
+    const newer = server({ favourites: ['acme/web'], updated_at: '2026-12-20T10:00:00Z' })
+    const s = reduce(left(), hydrate(newer))
+    expect(s.prefs).toEqual(newer)
+    expect(s.dirty).toBe(false)
+  })
 })
 
 describe('saving', () => {

@@ -10,7 +10,7 @@ func TestLatestSummariesStayBounded(t *testing.T) {
 	t.Parallel()
 	var l latestSummaries
 	for i := 0; i < latestCap+10; i++ {
-		l.put(model.RunRef{Repo: "o/r", ID: int64(i + 1)}, model.Analysis{Findings: []model.Finding{{Severity: model.SeverityHigh}}}, nil)
+		l.put(model.RunRef{Repo: "o/r", ID: int64(i + 1)}, model.Analysis{Findings: []model.Finding{{Severity: model.SeverityHigh}}}, nil, nil)
 	}
 	if len(l.byRun) != latestCap || len(l.order) != latestCap {
 		t.Fatalf("size = %d/%d, want %d", len(l.byRun), len(l.order), latestCap)

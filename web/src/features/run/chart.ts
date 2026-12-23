@@ -198,7 +198,7 @@ export const readout = (row: JobRow, d: number | null, wall: number): string => 
       const counts = d === null && row.job.status === 'in_progress'
       return [
         counts ? '' : `ran ${duration(jobDuration(row.job, d ?? 0))}`,
-        row.queue_s > 0 ? `queued ${duration(row.queue_s)}` : '',
+        row.queue_s > 0 ? `waited ${duration(row.queue_s)}` : '',
         share > 0 ? `${Math.round(share)}% of run` : '',
       ]
         .filter(Boolean)

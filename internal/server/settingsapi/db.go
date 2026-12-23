@@ -348,7 +348,8 @@ func (s *Handlers) handleSettingsRollback(w http.ResponseWriter, r *http.Request
 		httpx.WriteProblem(w, r, http.StatusConflict, "settings are managed by the file: change them in the configuration file")
 		return
 	}
-	ctx := context.WithoutCancel(r.Context())
+	ctx, done := httpx.Finish(r.Context())
+	defer done()
 	c.mu.Lock()
 	rec, err := c.db.store.Rollback(ctx, settings.GlobalScope, body.Key, body.Version, settings.Write{
 		Expected: body.ExpectedVersion, Actor: actor,

@@ -44,10 +44,11 @@ type fakeHub struct {
 	denied string
 	takes  time.Duration
 	base   string
+	began  time.Time
 }
 
 func newFakeHub(run func(now time.Time) model.Run) *fakeHub {
-	h := &fakeHub{run: run, asked: map[string]int{}, takes: 400 * time.Millisecond}
+	h := &fakeHub{run: run, asked: map[string]int{}, takes: 400 * time.Millisecond, began: time.Now()}
 	scheme := fmt.Sprintf("fakehub%d", schemes.Add(1))
 	http.DefaultTransport.(*http.Transport).RegisterProtocol(scheme, h)
 	h.base = scheme + "://api"
@@ -117,7 +118,7 @@ func (h *fakeHub) answer(path string, now time.Time) (kind string, body any) {
 	id := int64(0)
 	if n, _ := fmt.Sscanf(rest, "/actions/runs/%d", &id); n == 1 {
 		if id != seenRun {
-			return "past", wireJobs(earlier(id, now))
+			return "past", wireJobs(earlier(id, h.began))
 		}
 		run := h.run(now)
 		switch {
@@ -137,7 +138,7 @@ func (h *fakeHub) answer(path string, now time.Time) (kind string, body any) {
 			list = nil
 		}
 		for i := int64(76); i > 72; i-- {
-			list = append(list, wireRun(earlier(i, now)))
+			list = append(list, wireRun(earlier(i, h.began)))
 		}
 		return "list", map[string]any{"total_count": len(list), "workflow_runs": list}
 	case strings.HasPrefix(rest, "/contents/"):
@@ -152,7 +153,11 @@ func (h *fakeHub) RoundTrip(req *http.Request) (*http.Response, error) {
 	h.mu.Lock()
 	takes := h.takes
 	h.mu.Unlock()
-	time.Sleep(takes)
+	select {
+	case <-req.Context().Done():
+		return nil, req.Context().Err()
+	case <-time.After(takes):
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	kind, value := h.answer(req.URL.Path, time.Now())
@@ -271,13 +276,11 @@ func openPage(t *testing.T, p looked) (heard *atomic.Int64, seen func() model.Ru
 		}
 	})
 	all.Go(func() {
-		tick := time.NewTicker(15 * time.Second)
-		defer tick.Stop()
 		for {
 			select {
 			case <-ctx.Done():
 				return
-			case <-tick.C:
+			case <-time.After(p.NextLook(seenRepo, seenRun, 1)):
 				if v, err := p.RefreshRun(ctx, seenRepo, seenRun, 1); err == nil && v.Run.Status == model.StatusCompleted {
 					return
 				}
@@ -446,8 +449,8 @@ func TestARefreshRightAfterALookReadsTheRunNoSecondTime(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 		all.Go(func() { _, _ = p.RefreshRun(t.Context(), seenRepo, seenRun, 1) })
 		all.Wait()
-		if asked, _, _ := h.counts(); asked["jobs"] != 1 || asked["run"] != 0 || asked["checks"] != 1 {
-			t.Fatalf("asked %v, want the jobs once and the samples of the page", asked)
+		if asked, n, _ := h.counts(); asked["jobs"] != 1 || n != 1 {
+			t.Fatalf("asked %v, want the jobs once and nothing else", asked)
 		}
 		if len(got.Run.Jobs) != 4 || got.At.IsZero() {
 			t.Fatalf("got %+v", got)
@@ -476,9 +479,14 @@ func TestATimerLeavesWhatGitHubRefusedAloneAndAPersonAsksAgain(t *testing.T) {
 		openPage(t, p)
 		time.Sleep(29*time.Minute + 2*time.Second)
 		synctest.Wait()
-		if asked, _, _ := h.counts(); asked["checks"] > 3 || asked["jobs"] < 110 {
+		if asked, _, _ := h.counts(); asked["checks"] > 3 || asked["jobs"] < 170 {
 			t.Fatalf("a page open for half an hour asked %v, want the samples it may not read once in ten minutes", asked)
 		}
+		h.forget()
+		for looked := 0; looked == 0; _, looked, _ = h.counts() {
+			time.Sleep(time.Second)
+		}
+		synctest.Wait()
 		h.forget()
 		for range 2 {
 			if _, err := p.RefreshRun(github.WithAsk(t.Context()), seenRepo, seenRun, 1); err != nil {

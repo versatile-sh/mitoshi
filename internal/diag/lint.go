@@ -1,6 +1,7 @@
 package diag
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -9,13 +10,16 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
+const golangci = "golangci-lint"
+
 var (
 	reGolangci    = regexp.MustCompile(`^(\S+\.go):(\d+)(?::(\d+))?: (.+) \(([A-Za-z0-9_-]+)\)$`)
 	reGolangciErr = regexp.MustCompile(`^level=(?:error|fatal) msg="(.*)"$`)
 	reESStylish   = regexp.MustCompile(`^\s+(\d+):(\d+)\s+error\s+(.+?)(?:\s{2,}([@\w/.-]+))?\s*$`)
 	reESUnix      = regexp.MustCompile(`^(\S[^:]*):(\d+):(\d+): (.+) \[Error/([^\]]+)\]$`)
-	reOxlint      = regexp.MustCompile(`^\s*× (.+)$`)
-	reOxlintLoc   = regexp.MustCompile(`╭─\[(.+?):(\d+):(\d+)\]`)
+	reOxlint      = regexp.MustCompile(`^\s*(?:× (.+)|x ([@\w/-]+\([@\w/-]+\): .+))$`)
+	reOxlintRule  = regexp.MustCompile(`^([@\w/-]+\([@\w/-]+\)): `)
+	reOxlintLoc   = regexp.MustCompile(`(?:╭─|,-)\[(.+?):(\d+):(\d+)\]`)
 	reESSummary   = regexp.MustCompile(`^\s*✖ \d+ problems?`)
 )
 
@@ -24,7 +28,7 @@ func overflow(out []model.Failure, tool, kind string, extra int, hint string) []
 		return out
 	}
 	return append(out, model.Failure{
-		Kind: kind, Tool: tool, Title: fmt.Sprintf("and %d more %s issues", extra, tool),
+		Kind: kind, Tool: tool, Title: fmt.Sprintf("and %d more %s issues", extra, cmp.Or(tool, "lint")),
 		Message: fmt.Sprintf("%d further issues were not listed", extra), Hint: hint,
 	})
 }
@@ -32,6 +36,7 @@ func overflow(out []model.Failure, tool, kind string, extra int, hint string) []
 func parseGolangci(seg Segment) []model.Failure {
 	var out []model.Failure
 	extra := 0
+	sh := shell{step: seg.Name}
 	for i, raw := range seg.Lines {
 		l := unprefix(raw)
 		if m := reGolangci.FindStringSubmatch(l); m != nil {
@@ -51,22 +56,30 @@ func parseGolangci(seg Segment) []model.Failure {
 				}
 				ex = append(ex, c)
 			}
-			out = append(out, model.Failure{
-				Kind: kind, Tool: "golangci-lint", Title: m[5] + ": " + shortMsg(m[4]), File: m[1], Line: line,
+			f := model.Failure{
+				Kind: kind, Tool: golangci, Title: m[5] + ": " + shortMsg(m[4]), File: m[1], Line: line,
 				Message: m[4], Excerpt: ex, LogLine: seg.First + i,
 				Hint: "Run `golangci-lint run ./...` locally; fix the code, and use //nolint:" + m[5] + " only with a reason if the finding is a false positive.",
-			})
+			}
+			if kind == model.FailLint {
+				f.Rule = m[5]
+			}
+			if name, command, _ := sh.linter(); name != "" && name != golangci {
+				f.Tool, f.Hint = name, lintHintOf(name, command)
+			}
+			out = append(out, f)
 			continue
 		}
+		sh.read(raw)
 		if m := reGolangciErr.FindStringSubmatch(l); m != nil && segmentMentions(seg, "golangci") {
 			out = append(out, model.Failure{
-				Kind: model.FailLint, Tool: "golangci-lint", Title: "golangci-lint could not run", Message: m[1],
+				Kind: model.FailLint, Tool: golangci, Title: "golangci-lint could not run", Message: m[1],
 				Excerpt: window(seg.Lines, i-2, i+3), LogLine: seg.First + i,
 				Hint: "golangci-lint failed before linting: check the config file version, the Go version it was built with and the modules it loads.",
 			})
 		}
 	}
-	return overflow(out, "golangci-lint", model.FailLint, extra, "Run `golangci-lint run ./...` locally to see every issue.")
+	return overflow(out, golangci, model.FailLint, extra, "Run `golangci-lint run ./...` locally to see every issue.")
 }
 
 func segmentMentions(seg Segment, s string) bool {
@@ -99,7 +112,7 @@ func parseESLint(seg Segment) []model.Failure {
 				tool = "oxlint"
 			}
 			add(model.Failure{
-				Kind: model.FailLint, Tool: tool, Title: lintTitle(rule, m[3]), File: file, Line: line, Message: m[3],
+				Kind: model.FailLint, Tool: tool, Rule: rule, Title: lintTitle(rule, m[3]), File: file, Line: line, Message: m[3],
 				Excerpt: []string{file, l}, LogLine: seg.First + i, Hint: lintHint(tool, rule),
 			})
 			continue
@@ -111,15 +124,19 @@ func parseESLint(seg Segment) []model.Failure {
 				tool = "oxlint"
 			}
 			add(model.Failure{
-				Kind: model.FailLint, Tool: tool, Title: lintTitle(m[5], m[4]), File: m[1], Line: line, Message: m[4],
+				Kind: model.FailLint, Tool: tool, Rule: m[5], Title: lintTitle(m[5], m[4]), File: m[1], Line: line, Message: m[4],
 				Excerpt: []string{l}, LogLine: seg.First + i, Hint: lintHint(tool, m[5]),
 			})
 			continue
 		}
 		if m := reOxlint.FindStringSubmatch(l); m != nil {
+			said := m[1] + m[2]
 			f := model.Failure{
-				Kind: model.FailLint, Tool: "oxlint", Title: shortMsg(m[1]), Message: m[1], LogLine: seg.First + i,
+				Kind: model.FailLint, Tool: "oxlint", Title: shortMsg(said), Message: said, LogLine: seg.First + i,
 				Hint: "Run `npx oxlint` locally; the rule name is in front of the message, fix the code or disable that rule in the config with a reason.",
+			}
+			if r := reOxlintRule.FindStringSubmatch(said); r != nil {
+				f.Rule = r[1]
 			}
 			end := i + 1
 			for end < len(seg.Lines) && end < i+maxExcerpt {

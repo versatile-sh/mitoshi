@@ -2,6 +2,7 @@ package config
 
 import (
 	"math"
+	"strconv"
 
 	"github.com/versatile-sh/mitoshi/internal/cost"
 	"github.com/versatile-sh/mitoshi/internal/delivery"
@@ -56,7 +57,7 @@ func (d *decoder) usd(p pair, ctx string) (int64, bool) {
 		return 0, false
 	}
 	if v < 0 || v > maxMonthlyUSD {
-		d.fail(p.line, "%s must be between 0 and %d", ctx, maxMonthlyUSD)
+		d.mustBe(p, ctx, "between 0 and "+strconv.Itoa(maxMonthlyUSD))
 		return 0, false
 	}
 	return int64(math.Round(v * cost.MicrosPerUnit)), true
@@ -79,7 +80,7 @@ func (d *decoder) delivery(p pair, c *Config) {
 		case !repoName.MatchString(kp.key):
 			d.fail(kp.line, "delivery: %q must be one repository, as owner/name", kp.key)
 		case !ok:
-			d.fail(kp.line, "delivery.%s must be environment:NAME, workflow:NAME or branch:NAME", kp.key)
+			d.mustBe(kp, "delivery."+kp.key, "environment:NAME, workflow:NAME or branch:NAME")
 		default:
 			c.Deliveries[kp.key] = def
 		}

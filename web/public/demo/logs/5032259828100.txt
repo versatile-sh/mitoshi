@@ -1,0 +1,22 @@
+2026-12-18T15:49:27.3333333Z Current runner version: '2.335.1'
+2026-12-18T15:49:27.6666666Z Runner Image Provisioner
+2026-12-18T15:49:28.0000000Z Prepare all required actions
+2026-12-18T15:49:28.3333333Z Getting action download info
+2026-12-18T15:49:28.6666666Z Complete job name: ci
+2026-12-18T15:49:29.0000000Z ##[group]Run actions/checkout@v5
+2026-12-18T15:49:29.0000000Z ##[endgroup]
+2026-12-18T15:49:29.7500000Z Syncing repository: versatile-sh/mitoshi
+2026-12-18T15:49:30.5000000Z Fetching the repository
+2026-12-18T15:49:31.2500000Z HEAD is now at ef3aa92 Charts that move with the data
+2026-12-18T15:49:32.0000000Z ##[group]Run actions/setup-go@v6
+2026-12-18T15:49:32.0000000Z ##[endgroup]
+2026-12-18T15:49:37.0000000Z Setup go version spec 1.27.5
+2026-12-18T15:49:42.0000000Z Found in cache @ /opt/hostedtoolcache/go/1.27.5/x64
+2026-12-18T15:49:47.0000000Z Cache restored successfully
+2026-12-18T15:49:52.0000000Z ##[group]Run go test -race ./...
+2026-12-18T15:49:52.0000000Z ##[endgroup]
+2026-12-18T15:51:21.2000000Z ok  	github.com/versatile-sh/mitoshi/internal/config	0.546s
+2026-12-18T15:52:50.4000000Z ok  	github.com/versatile-sh/mitoshi/internal/store	6.156s
+2026-12-18T15:54:19.6000000Z ok  	github.com/versatile-sh/mitoshi/internal/server	14.550s
+2026-12-18T15:55:48.8000000Z ok  	github.com/versatile-sh/mitoshi/cmd/mitoshi	0.412s
+2026-12-18T15:57:18.0000000Z Post job cleanup.

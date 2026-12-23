@@ -23,6 +23,10 @@ Okta (okta) https://acme.okta.com
     Back-channel logout              https://mitoshi.acme.com/auth/backchannel-logout/okta
   Guide: docs/AUTH-PROVIDERS.md#okta
 
+Tokens of jobs (jobs) https://token.actions.githubusercontent.com
+  ok       keys       it publishes 4 keys
+  Guide: docs/DEPLOY.md#without-internet-access
+
 result: ready
 ```
 
@@ -103,6 +107,7 @@ auth:
 - **Tenants** `common`, `organizations` and `consumers` are refused, because they let in people of other companies.
 - **Email** is never marked as verified, so bind people with groups and not with `email_domain`.
 - **Second factor**: Conditional Access. To make Mitoshi check it as well, add `require: {amr: [mfa]}`.
+- **Two entries for one tenant**, such as a second one that demands a second factor, need the same `client_id`. Entra gives a person another subject in each application, and Mitoshi would take them for two people.
 
 ## Google
 

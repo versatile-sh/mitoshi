@@ -88,7 +88,11 @@ func (fakeViewer) View(_ context.Context, run model.Run) (model.RunView, error) 
 }
 
 func (fakeViewer) Summary(run model.Run) model.RunSummary {
-	return model.RunSummary{RunRef: run.RunRef, Workflow: run.Workflow, Status: run.Status, Conclusion: run.Conclusion, JobsTotal: len(run.Jobs)}
+	row := model.RunSummary{RunRef: run.RunRef, Workflow: run.Workflow, Status: run.Status, Conclusion: run.Conclusion, CreatedAt: run.CreatedAt, JobsTotal: len(run.Jobs)}
+	if n := float64(len(run.Jobs)); n > 0 {
+		row.MaxQueueS = &n
+	}
+	return row
 }
 
 func mkRun(id int64, status model.Status, jobs int) model.Run {
@@ -492,7 +496,7 @@ func TestListRowsCarryJobCountsFetchedOnce(t *testing.T) {
 	p := start(t, src, 2*time.Millisecond, 2*time.Millisecond)
 	waitFor(t, func() bool {
 		rows := p.Runs(repo)
-		return len(rows) == 2 && rows[0].JobsTotal == 3 && rows[1].JobsTotal == 5
+		return len(rows) == 2 && rows[0].JobsTotal == 3 && rows[1].JobsTotal == 5 && rows[1].MaxQueueS != nil && *rows[1].MaxQueueS == 5
 	})
 	gets := src.getN.Load()
 	n := src.listN.Load()

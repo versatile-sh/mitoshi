@@ -158,7 +158,7 @@ describe('LiveSuite', () => {
       expect(panel('live-failed', some)).toMatch(/Failed so far.* 2 of 10 tests/)
       expect(panel('live-flaky', some)).toMatch(/Flaky so far.* 1 passed on a retry/)
       expect(panel('live-passed', some)).toMatch(/Passed so far.* 7 of 10 tests, 70%/)
-      expect(panel('live-done', some)).toMatch(/Specs ended so far.* 2 of 4 1 running /)
+      expect(panel('live-done', some)).toMatch(/Specs ended so far.* 2 of 4, 1 running /)
     })
 
     it('says that they came while it ran once the run is over', () => {
@@ -176,13 +176,13 @@ describe('LiveSuite', () => {
     it('says that a machine nobody heard from can add more specs', () => {
       const unheard = machine({ key: 'Shard 2', name: 'Shard 2', shard: 2, shards: 2, heard_at: null })
       const heard = machine({ planned: 4, shards: 2, specs: counts({ passed: 1 }) })
-      expect(panel('live-done', { machines: [heard, unheard] })).toMatch(/ 1 of 4 \+ no spec runs now/)
+      expect(panel('live-done', { machines: [heard, unheard] })).toMatch(/ 1 of 4\+, no spec runs now/)
     })
 
     it('says how many specs of a run that stopped did not end', () => {
       const stopped = machine({ planned: 6, over: true, specs: counts({ passed: 2, not_run: 1, left: 3 }) })
       expect(panel('live-done', { machines: [stopped], over: true })).toMatch(
-        / 2 of 6 1 not run, 3 not ended/,
+        / 2 of 6, 1 not run, 3 not ended/,
       )
     })
 
@@ -190,9 +190,9 @@ describe('LiveSuite', () => {
       const busy = { planned: 4, specs: counts({ passed: 1, running: 1, left: 2 }) }
       const quiet = machine({ ...busy, key: 'quiet', heard_at: NOW - 240_000 })
       const machines = [machine(busy), quiet]
-      expect(panel('live-done', { machines })).toMatch(/ 2 of 8 1 running /)
+      expect(panel('live-done', { machines })).toMatch(/ 2 of 8, 1 running /)
       expect(panel('live-machines', { machines })).toContain('1 of 2 at work')
-      expect(panel('live-done', { machines: [quiet] })).toMatch(/ 1 of 4 no spec runs now/)
+      expect(panel('live-done', { machines: [quiet] })).toMatch(/ 1 of 4, no spec runs now/)
     })
 
     it('counts no machine whose report is here as one at work', () => {
@@ -285,7 +285,7 @@ describe('LiveSuite', () => {
       )
       const first = draw({ specs: many })
       expect(rowsIn(first)).toBe(100)
-      expect(textOf(first)).toContain('Show 100 more of 5900 rows')
+      expect(textOf(first)).toContain('Show 100 more of 5,900 rows')
       const crowd = [spec({ tests: Array.from({ length: 900 }, (_, i) => trouble({ key: `${i}` })) })]
       expect(rowsIn(draw({ specs: crowd }))).toBe(100)
     })

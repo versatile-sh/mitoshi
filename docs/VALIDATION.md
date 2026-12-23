@@ -1,6 +1,6 @@
 # End-to-end validation
 
-Acceptance matrix of mitoshi with light workloads only. Rows marked **Dispatch** need one run of
+The acceptance matrix of Mitoshi, with light workloads only. Rows marked **Dispatch** need one run of
 [e2e-synthetic.yml](../.github/workflows/e2e-synthetic.yml) (`workflow_dispatch` only, about 3 minutes, small jobs);
 every other row runs from a laptop or a scratch server and needs only a read token (`GITHUB_TOKEN` or `gh auth login`).
 No heavy action is ever used: the synthetic workflow sleeps, burns CPU for 25 s and holds memory for 20 s.
@@ -37,11 +37,11 @@ it. The allocation is capped at 85% of total RAM and at `MemAvailable` minus 8% 
 | 5 | Detectors fire exactly where expected | **Dispatch** | `/tmp/mitoshi analyze <run-url> --format json` | `PAR001` on group `shards`; `RES002` targets `burn` / `CPU burn` only; `RES003` targets `burn` / `Memory alloc` only; no `RES002` or `RES003` on `Idle`, on any shard job, on `oidc-self-test` or on `darwin` |
 | 6 | Regression delta | **Dispatch** twice | Dispatch once with `slow=false` (`<run>`), once with `slow=true` (`<slow-run>`), then `/tmp/mitoshi analyze <slow-run-url> --format md` and the `compare_runs` MCP tool on both | Shard 1 is about 20 s slower (`Run shard 1` 20 s to 40 s), reported as worse than history; the other shards and the `burn` steps are within noise; the `PAR001` ratio drops (about 1.9x to 1.6x) because the mean rises |
 | 7 | CPU history kept in the local file store | **Dispatch** + read token | `/tmp/mitoshi serve --repo versatile-sh/mitoshi --store file:/tmp/mitoshi-store --open=false`, wait for the run to finish, stop, start again with the same `--store`, then `ls /tmp/mitoshi-store/versatile-sh/mitoshi /tmp/mitoshi-store/versatile-sh/mitoshi/samples` | `runs.jsonl` and `samples/github-<id>-<attempt>.ndjson` exist under `<store>/<owner>/<repo>/`; after the restart `GET /api/trends?repo=versatile-sh/mitoshi` still returns the run and `GET /api/run/samples` returns its CPU samples |
-| 8 | Enterprise webhook with HMAC | scratch server | See "Row 8" | `202 accepted`, `202 accepted`, `401`, `202 duplicate`; the metrics counters move |
+| 8 | Enterprise webhook with HMAC | scratch server | See "Row 8" | `202 accepted`, `202 accepted`, `401`, `202 duplicate`, one line for each delivery |
 | 9 | OIDC self-test | **Dispatch** | Job `oidc-self-test` | Log lines `claim iss: pass`, `claim aud: pass`, `claim exp: pass`, `claim repository: pass`, `claim run_id: pass`, `signature RS256: pass`; the token never appears in the log |
 | 10 | Darwin collection | **Dispatch** | `/tmp/mitoshi analyze <run-url> --format json` and open the `darwin` job | The job has samples (CPU, memory, disk) and no "no samples" finding |
-| 11 | MCP smoke | none | See "Row 11" | `initialize` answers with protocol and `serverInfo`; `tools/list` returns `list_runs`, `get_run`, `analyze_run`, `get_findings`, `compare_runs`, `delete_run` |
-| 12 | TUI smoke | read token | `/tmp/mitoshi tui --repo versatile-sh/vtc` | The runs list renders in the terminal and `q` quits; the palette is ink and paper only |
+| 11 | MCP smoke | none | See "Row 11" | `initialize` answers with protocol and `serverInfo`; `tools/list` returns `list_runs`, `get_run`, `analyze_run`, `get_diagnosis`, `get_fix_prompt`, `get_findings`, `compare_runs` |
+| 12 | TUI smoke | read token | `/tmp/mitoshi tui --repo versatile-sh/vtc` | The runs list renders in the terminal and `q` quits; with `NO_COLOR=1` there is no color |
 | 13 | Relay to check runs | **Dispatch** with `relay=checkrun` | Open the run's checks tab while it runs | A check run per job updates live with the footprint; with `relay=none` none is created |
 | 14 | Unit evidence for the helpers | CI | `go test ./e2e/...` in the normal CI job | `oidccheck` rejects wrong audience, issuer, expiry, repository, run id, unknown key and bad signature; `webhook-replay` gets 202, 202, 401, 202-duplicate from a fake server |
 
@@ -77,8 +77,9 @@ workflow_run duplicate       HTTP 202 duplicate ok
 ```
 
 Any `MISMATCH` exits 1. The payloads under `e2e/webhook-replay/testdata` follow the documented GitHub examples and name
-`versatile-sh/vtc`, which the allowlist above accepts. `curl -s 127.0.0.1:8080/metrics` shows the webhook counters for
-`accepted`, `bad_signature` and `duplicate`.
+`versatile-sh/vtc`, which the allowlist above accepts. The counters `accepted`, `bad_signature` and `duplicate` are in
+`mitoshi_webhook_deliveries_total` of `/metrics`, which a team server refuses without a token: use an
+[API token](AUTH.md#api-tokens) with the scope `metrics`.
 
 ### Row 11: MCP smoke
 
@@ -90,7 +91,7 @@ Any `MISMATCH` exits 1. The payloads under `e2e/webhook-replay/testdata` follow 
 RPC
 ```
 
-Expected: two JSON lines (the notification gets no reply), the first with `result.serverInfo`, the second with six tools.
+Expected: two JSON lines (the notification gets no reply), the first with `result.serverInfo`, the second with seven tools.
 
 ## What this does not prove
 

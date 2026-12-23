@@ -1,18 +1,13 @@
+import { ratesOver } from '../../lib/rates'
 import { refClassOf } from '../../lib/refClass'
 import { DEPENDABOT, streamOf, updateOf } from '../../lib/workflow'
+import { hasResult } from '../../model/conclusion'
 import type { RunSummary } from '../../model/types'
 import { isFailed } from '../fleet/derive'
 import { percentile } from './derive'
 
 export const MIN_EPISODES = 2
 export const TOP_FLAKY = 5
-
-const isSuccess = (r: RunSummary): boolean => r.status === 'completed' && r.conclusion === 'success'
-
-const isSettled = (r: RunSummary): boolean => isSuccess(r) || isFailed(r)
-
-const isFinishedRun = (r: RunSummary): boolean =>
-  r.status === 'completed' && r.conclusion !== 'cancelled' && r.conclusion !== 'skipped'
 
 const endedAt = (r: RunSummary): number => Date.parse(r.created_at) + Math.max(0, r.duration_s) * 1000
 
@@ -42,7 +37,7 @@ const startOf = (r: RunSummary): Omit<Episode, 'endedAt' | 'seconds'> => {
 export const redEpisodes = (runs: RunSummary[]): Episode[] => {
   const groups = new Map<string, RunSummary[]>()
   for (const r of runs) {
-    if (refClassOf(r) !== 'default' || !isSettled(r)) continue
+    if (refClassOf(r) !== 'default' || !hasResult(r)) continue
     const key = `${r.repo}\u0000${streamOf(r)}`
     groups.set(key, [...(groups.get(key) ?? []), r])
   }
@@ -84,8 +79,8 @@ export type DefaultHealth = {
 
 /** Success rate over the settled default-branch runs and whether the branch is red now, from each workflow's latest settled run. */
 export const defaultHealth = (runs: RunSummary[]): DefaultHealth => {
-  const settled = runs.filter((r) => refClassOf(r) === 'default' && isSettled(r))
-  const green = settled.filter(isSuccess).length
+  const settled = runs.filter((r) => refClassOf(r) === 'default' && hasResult(r))
+  const rates = ratesOver(settled)
   const latest = new Map<string, RunSummary>()
   for (const r of settled) {
     const key = `${r.repo}\u0000${streamOf(r)}`
@@ -94,16 +89,20 @@ export const defaultHealth = (runs: RunSummary[]): DefaultHealth => {
   }
   const open = redNow(runs)
   return {
-    finished: settled.length,
-    green,
-    ratePct: settled.length === 0 ? null : (100 * green) / settled.length,
+    finished: rates.of,
+    green: rates.passed,
+    ratePct: rates.passedPct,
     red: settled.length === 0 ? null : [...latest.values()].some(isFailed),
     redSince: open.length === 0 ? null : Math.min(...open.map((e) => e.startedAt)),
     redWorkflows: open.map((e) => e.workflow).toSorted((a, b) => a.localeCompare(b)),
   }
 }
 
+const NO_RESULT = 'No result on a default branch'
+
+/** `runs` are the runs of default branches that passed or failed, which the spells were read from. */
 export type TimeToGreen = {
+  runs: number
   closed: number
   open: number
   medianS: number | null
@@ -117,6 +116,7 @@ export const timeToGreen = (runs: RunSummary[]): TimeToGreen => {
   const closed = episodes.flatMap((e) => (e.seconds === null ? [] : [e.seconds]))
   const enough = closed.length >= MIN_EPISODES
   return {
+    runs: runs.filter((r) => refClassOf(r) === 'default' && hasResult(r)).length,
     closed: closed.length,
     open: episodes.length - closed.length,
     medianS: enough
@@ -130,13 +130,14 @@ export const timeToGreen = (runs: RunSummary[]): TimeToGreen => {
   }
 }
 
-/** Plain-words reading of a time-to-green result: what the median covers, or why there is none yet. */
+/** Plain-words reading of a time-to-green result: how many recoveries it is the middle one of, or why there is none yet. */
 export const greenReading = (g: TimeToGreen): string => {
   const still = g.open > 0 ? ` · ${g.open} still red` : ''
-  if (g.enough) return `Median of ${g.closed} recoveries${still}`
+  if (g.runs === 0) return NO_RESULT
+  if (g.enough) return `The middle one of ${g.closed} recoveries${still}`
   if (g.closed === 0 && g.open === 0) return 'The branch was never red in this range'
   if (g.closed === 0) return `No recovery yet · ${g.open} still red`
-  return `Only ${g.closed} recovery so far · a median needs ${MIN_EPISODES}${still}`
+  return `Only ${g.closed} recovery so far, it needs ${MIN_EPISODES}${still}`
 }
 
 export type FlakyWorkflow = { workflow: string; flaky: number; finished: number; ratePct: number }
@@ -152,7 +153,7 @@ export type Flaky = {
 
 /** Flake rate (finished runs that passed only on a rerun), the pull requests those hit, rerun minutes and the workflows that flake most. */
 export const flakyOf = (runs: RunSummary[]): Flaky => {
-  const finished = runs.filter(isFinishedRun)
+  const finished = runs.filter(hasResult)
   const flaky = finished.filter((r) => r.attempt > 1 && r.conclusion === 'success')
   const branches = new Set(
     flaky.filter((r) => refClassOf(r) === 'pr' && r.branch).map((r) => `${r.repo}\u0000${r.branch ?? ''}`),

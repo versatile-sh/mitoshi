@@ -70,8 +70,11 @@ func (b *mcpBackend) dispatch(h http.HandlerFunc, path string, q url.Values, out
 	case rec.status == http.StatusTooManyRequests:
 		return mcp.Public("rate limited, retry later")
 	}
-	if rec.status == http.StatusServiceUnavailable {
+	switch rec.status {
+	case http.StatusServiceUnavailable:
 		return mcp.Public("still reading the reports of this run, retry in a few seconds")
+	case http.StatusGatewayTimeout:
+		return errMCPTooLate
 	}
 	if text, ok := closedFiles[rec.status]; ok {
 		return mcp.Public(text)
@@ -99,13 +102,14 @@ func windowQuery(q url.Values, since, until string) {
 	}
 }
 
-func (b *mcpBackend) RunDiagnosis(_ context.Context, runURL string) (model.RunRef, model.Diagnosis, error) {
+func (b *mcpBackend) RunDiagnosis(ctx context.Context, runURL string) (model.RunView, error) {
+	v, err := b.RunView(ctx, runURL)
+	if err != nil {
+		return model.RunView{}, err
+	}
 	repo, id, attempt, err := github.ParseRunURL(runURL)
 	if err != nil {
-		return model.RunRef{}, model.Diagnosis{}, mcp.Public("not a GitHub Actions run URL")
-	}
-	if err := b.allow(repo, rbac.ActionReadRuns); err != nil {
-		return model.RunRef{}, model.Diagnosis{}, err
+		return model.RunView{}, err
 	}
 	q := url.Values{"repo": {repo}, "id": {strconv.FormatInt(id, 10)}}
 	if attempt > 0 {
@@ -113,9 +117,10 @@ func (b *mcpBackend) RunDiagnosis(_ context.Context, runURL string) (model.RunRe
 	}
 	var d model.Diagnosis
 	if err := b.dispatch(b.s.API.Diagnosis, "/api/run/diagnosis", q, &d); err != nil {
-		return model.RunRef{}, model.Diagnosis{}, err
+		return model.RunView{}, err
 	}
-	return model.RunRef{Provider: "github", Repo: repo, ID: id, Attempt: attempt}, d, nil
+	v.Diagnosis = &d
+	return v, nil
 }
 
 func (b *mcpBackend) Insights(_ context.Context, repo, since, until string) (model.FindingsReport, error) {

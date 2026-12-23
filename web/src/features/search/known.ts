@@ -11,7 +11,7 @@ import type { PrSummary } from '../prs/types'
 /** A run from a list or from its own page. */
 export type KnownRun = RunFacts & Origin & { actor?: string | undefined }
 
-/** What the app has read, each thing once and the newest first. `follows` is null while nobody has asked for them. */
+/** What the app has read, each thing once and the newest first. `follows` is null while nobody has asked for them, and `files` has the paths that a pull request changes, by its `repo#number`. */
 export type Known = {
   runs: KnownRun[]
   views: RunView[]
@@ -19,6 +19,7 @@ export type Known = {
   health: ReadonlyMap<string, string>
   follows: readonly Follow[] | null
   caps: ReadonlyMap<string, Capabilities>
+  files: ReadonlyMap<string, readonly string[]>
 }
 
 /** What the app knows before it has read anything. */
@@ -29,6 +30,7 @@ export const emptyKnown = (): Known => ({
   health: new Map(),
   follows: null,
   caps: new Map(),
+  files: new Map(),
 })
 
 type Rows = (data: unknown) => readonly unknown[]
@@ -39,6 +41,7 @@ const at = (data: unknown, key: string): unknown => (isRecord(data) ? data[key] 
 
 const runsIn: Readonly<Record<string, Rows>> = {
   runs: rows,
+  runsPage: (data) => rows(at(data, 'runs')),
   fleet: (data) => rows(at(data, 'runs')),
   overview: (data) => rows(at(data, 'repos')).map((card) => at(card, 'last_run')),
   pr: (data) => rows(at(data, 'runs')),
@@ -59,6 +62,12 @@ const isPr = (v: unknown): v is PrSummary =>
   typeof v['title'] === 'string' &&
   typeof v['branch'] === 'string'
 
+const pathsIn = (data: unknown): string[] =>
+  rows(at(data, 'files')).flatMap((file) => {
+    const path = at(file, 'filename')
+    return typeof path === 'string' ? [path] : []
+  })
+
 const isFollow = (v: unknown): v is Follow =>
   isRecord(v) && typeof v['repo'] === 'string' && typeof v['id'] === 'number' && Array.isArray(v['sinks'])
 
@@ -76,6 +85,7 @@ export const knownIn = (queries: Queries): Known => {
   const views = new Map<string, RunView>()
   const health = new Map<string, string>()
   const caps = new Map<string, Capabilities>()
+  const files = new Map<string, string[]>()
   let follows: Follow[] | null = null
   const addRun = (run: KnownRun): void => {
     const key = `${run.repo}#${run.id}`
@@ -103,6 +113,10 @@ export const knownIn = (queries: Queries): Known => {
         if (typeof repo === 'string' && typeof state === 'string') health.set(repo, state)
       }
     if (name === 'follows') follows = rows(at(data, 'follows')).filter(isFollow)
+    if (name === 'prFiles') {
+      const { originalArgs: of } = query
+      files.set(`${String(at(of, 'repo'))}#${String(at(of, 'number'))}`, pathsIn(data))
+    }
     if (name === 'githubActions') {
       const repo = at(query.originalArgs, 'repo')
       if (typeof repo === 'string') caps.set(repo, readCapabilities(data))
@@ -115,6 +129,7 @@ export const knownIn = (queries: Queries): Known => {
     health,
     follows,
     caps,
+    files,
   }
 }
 

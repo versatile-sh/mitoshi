@@ -7,11 +7,15 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/ai/provider"
 	"github.com/versatile-sh/mitoshi/internal/ai/provider/fake"
 	"github.com/versatile-sh/mitoshi/internal/ai/provider/openaicompat"
 )
+
+// LongestTurn is the most time a deployment can give one turn of the assistant.
+const LongestTurn = 10 * time.Minute
 
 const (
 	maxProviders  = 16
@@ -216,7 +220,7 @@ func (l Limits) validate() error {
 		name     string
 		v, limit int
 	}{
-		{"max_tool_calls", l.MaxToolCalls, 32}, {"turn_seconds", l.TurnSeconds, 600},
+		{"max_tool_calls", l.MaxToolCalls, 32}, {"turn_seconds", l.TurnSeconds, int(LongestTurn / time.Second)},
 		{"max_turn_tokens", l.MaxTurnTokens, 200000}, {"requests_per_minute", l.RequestsPerMinute, 600}, {"active_turns", l.ActiveTurns, 10},
 	} {
 		if c.v < 1 || c.v > c.limit {

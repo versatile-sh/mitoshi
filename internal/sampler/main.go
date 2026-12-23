@@ -81,7 +81,9 @@ func (c config) childArgs() []string {
 func parseFlags(args []string, getenv func(string) string, stdout io.Writer) (config, error) {
 	var c config
 	var wrong strings.Builder
-	fs := cli.New("sample", "", "Records the CPU, memory, disk and tests of a job while it runs. The mitoshi action starts and stops it for you. It never fails the job: a wrong flag is an annotation, and it still exits 0.").First("background", "stop", "relay", "out")
+	fs := cli.New("sample", "", "Records the CPU, memory, disk and tests of a job while it runs. The mitoshi action starts and stops it for you. It never fails the job: a wrong flag is an annotation, and it still exits 0.").
+		Example("mitoshi sample --background", "start it in the first step of a job").
+		Example("mitoshi sample --stop", "end it in the last step and write what is left").First("background", "stop", "relay", "out")
 	fs.DurationVar(&c.interval, "interval", defaultInterval, "time between two samples")
 	fs.StringVar(&c.out, "out", filepath.Join(tempDir(getenv), "mitoshi-samples.ndjson"), "write the samples to this NDJSON `file`")
 	fs.StringVar(&c.relay, "relay", "none", "`checkrun|otlp|none`: how the samples go out while the job runs")

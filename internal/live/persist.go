@@ -58,7 +58,7 @@ func (p *Poller) loadAt(kind, key string, v any) (time.Time, bool) {
 
 func (p *Poller) toKeepLocked(w *watch) *model.RunView {
 	now := p.now()
-	if p.opt.Cache == nil || !w.has || !w.done && (w.run.Over() || now.Sub(w.keptAt) < keepEvery) {
+	if p.opt.Cache == nil || !w.has || w.view.Late || !w.done && (w.run.Over() || now.Sub(w.keptAt) < keepEvery) {
 		return nil
 	}
 	w.keptAt = now
@@ -86,7 +86,7 @@ func (p *Poller) loadView(repo string, k watchKey) (model.RunView, time.Time, bo
 	at, ok := p.loadAt(kindView, viewKey(repo, k), &kept)
 	v := kept.RunView
 	v.Diagnosis = kept.Diagnosis
-	return v, at, ok
+	return v, at, ok && !v.Run.MarkJobs()
 }
 
 func (p *Poller) finishedView(repo string, k watchKey) (model.RunView, bool) {
@@ -120,7 +120,7 @@ func (p *Poller) warm(r *repoState) {
 	}
 	r.runsRev++
 	for _, row := range rows {
-		if settledRow(row) {
+		if settledRow(row) && row.Attempt < 2 {
 			r.counts[row.RunRef] = countsOf(row, true, time.Time{})
 		}
 	}

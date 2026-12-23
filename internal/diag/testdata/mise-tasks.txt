@@ -1,0 +1,19 @@
+[lint:go] $ golangci-lint run ./...
+[lint:go] 0 issues.
+[lint:web] $ oxlint site/src
+[lint:web]
+[lint:web]   x typescript-eslint(no-floating-promises): Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.
+[lint:web]    ,-[site/src/components/Bench.tsx:57:5]
+[lint:web]  56 |     setBusy(true)
+[lint:web]  57 |     navigator.clipboard.writeText(link)
+[lint:web]     :     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[lint:web]    `----
+[lint:web]   help: Add `await`, or prefix the call with `void` if the result is deliberately ignored.
+[lint:web]
+[lint:web] Found 0 warnings and 1 error.
+[lint:web] $ tsc --noEmit -p site
+[lint:web] site/src/lib/grid.ts(41,17): error TS2322: Type 'string | undefined' is not assignable to type 'string'.
+[lint:web]   Type 'undefined' is not assignable to type 'string'.
+[lint:web] ERROR task failed
+[note] this line is of no task
+##[error]Process completed with exit code 1.

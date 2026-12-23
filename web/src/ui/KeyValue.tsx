@@ -4,7 +4,7 @@ import { Tooltip } from './Tooltip'
 export type KeyValueItem = {
   key: string
   value: ReactNode
-  hint?: string
+  hint?: ReactNode
   code?: boolean
 }
 

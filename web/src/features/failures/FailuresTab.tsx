@@ -13,7 +13,6 @@ import { CauseBody, CopyCause } from './CauseItem'
 import { OpenFailedRun, RunBody } from './FailedRuns'
 import { useFleetFailures } from './fleetApi'
 import {
-  causeName,
   causesCsv,
   causesOf,
   failedRunsCsv,
@@ -39,8 +38,15 @@ const OpenCause = ({ c }: { c: CauseRow }) => {
     <Cell
       id="failure"
       size="fill"
-      title={causeName(c.cause)}
-      data={{ ...c.cause, kind: failKindLabel[c.kind], jobs: c.jobs, runs: c.rows.map((r) => r.run.id) }}
+      title={c.name}
+      data={{
+        ...c.cause,
+        title: c.title,
+        kind: failKindLabel[c.kind],
+        places: c.places,
+        jobs: c.jobs,
+        runs: c.rows.map((r) => r.run.id),
+      }}
       actions={<CopyCause c={c} />}
     >
       <div className="pick-open">

@@ -3,6 +3,7 @@ package integrations
 
 import (
 	"context"
+	"sync/atomic"
 
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/github"
@@ -67,6 +68,7 @@ type Handlers struct {
 	metrics *obs.Metrics
 	health  *hookhealth.Tracker
 	repos   httpx.Allowlist
+	looking atomic.Bool
 }
 
 // New builds the integrations handler.

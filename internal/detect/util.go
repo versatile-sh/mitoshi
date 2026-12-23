@@ -14,53 +14,6 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
-// Step kinds assigned by StepKind.
-const (
-	KindSetup    = "setup"
-	KindCheckout = "checkout"
-	KindCache    = "cache"
-	KindInstall  = "install"
-	KindBuild    = "build"
-	KindTest     = "test"
-	KindLint     = "lint"
-	KindUpload   = "upload"
-	KindOther    = "other"
-)
-
-var kindRules = []struct {
-	kind string
-	keys []string
-}{
-	{KindCheckout, []string{"checkout"}},
-	{KindCache, []string{"cache"}},
-	{KindUpload, []string{"upload", "artifact"}},
-	{KindSetup, []string{"setup", "set up"}},
-	{KindInstall, []string{"install", "npm ci", "yarn", "pnpm", "go mod download", "dependencies"}},
-	{KindLint, []string{"lint", "vet", "format", "gofmt", "prettier"}},
-	{KindTest, []string{"test", "jest", "pytest", "playwright", "e2e", "race"}},
-	{KindBuild, []string{"build", "compile", "make"}},
-}
-
-// StepKind classifies a step by keywords of its lowercase name, first rule wins:
-// checkout, cache, upload, setup, install, lint, test, build; "Set up job" and "Complete job" are other.
-func StepKind(name string) string {
-	n := strings.ToLower(strings.TrimSpace(name))
-	if n == "set up job" || n == "complete job" {
-		return KindOther
-	}
-	if strings.HasPrefix(n, "build") || strings.HasPrefix(n, "compile") {
-		return KindBuild
-	}
-	for _, r := range kindRules {
-		for _, k := range r.keys {
-			if strings.Contains(n, k) {
-				return r.kind
-			}
-		}
-	}
-	return KindOther
-}
-
 func ptr(f float64) *float64 { return &f }
 
 func round2(f float64) float64 { return math.Round(f*100) / 100 }
@@ -103,8 +56,11 @@ func Clock(in model.Input) time.Time {
 	return in.Run.ObservedAt
 }
 
-// JobDurationS is the seconds a job has run: completed span, or elapsed time up to now while it runs; 0 before it starts.
+// JobDurationS is the seconds a job has run: completed span, or elapsed time up to now while it runs; 0 before it starts and for one kept from an earlier attempt.
 func JobDurationS(j model.Job, now time.Time) float64 {
+	if j.Kept {
+		return 0
+	}
 	return span(j.StartedAt, j.CompletedAt, now)
 }
 
@@ -170,9 +126,9 @@ func selfHosted(j model.Job) bool { return model.SelfHosted(j) }
 // JobOS is the runner family of a job: linux, windows or macos from its OS field, then its labels; linux when unknown.
 func JobOS(j model.Job) string { return model.JobOS(j) }
 
-// BilledMinutes is the minutes billed for a job: duration rounded up, at least one; 0 when skipped, unstarted or self-hosted.
+// BilledMinutes is the minutes billed for a job: duration rounded up, at least one; 0 when skipped, unstarted, kept from an earlier attempt or self-hosted.
 func BilledMinutes(j model.Job, now time.Time) int {
-	if j.StartedAt == nil || skippedJob(j) || selfHosted(j) {
+	if j.StartedAt == nil || j.Kept || skippedJob(j) || selfHosted(j) {
 		return 0
 	}
 	m := int(math.Ceil(JobDurationS(j, now) / 60))
@@ -187,7 +143,7 @@ func billed(in model.Input) (map[string]int, *float64) {
 	prices := runcost.New(Resolve(in.Config).PricePerMinute)
 	minutes := map[string]int{}
 	var usd float64
-	for _, j := range in.Run.Jobs {
+	for _, j := range in.Run.Ran() {
 		m := BilledMinutes(j, now)
 		if m == 0 {
 			continue
@@ -262,14 +218,14 @@ func family(j model.Job) string {
 	return j.Name
 }
 
-// CurrentJobs returns the jobs of the latest attempt: on a re-run it keeps only the highest job ID per job name, in first-appearance order.
+// CurrentJobs returns the jobs that the latest attempt ran: on a re-run it keeps only the highest job ID per job name, in first-appearance order.
 func CurrentJobs(r model.Run) []model.Job {
 	if r.Attempt <= 1 {
 		return r.Jobs
 	}
-	pos := map[string]int{}
-	out := make([]model.Job, 0, len(r.Jobs))
-	for _, j := range r.Jobs {
+	ran, pos := r.Ran(), map[string]int{}
+	out := make([]model.Job, 0, len(ran))
+	for _, j := range ran {
 		i, ok := pos[j.Name]
 		if !ok {
 			pos[j.Name] = len(out)
@@ -286,8 +242,12 @@ func CurrentJobs(r model.Run) []model.Job {
 func listJobs(names []string) string {
 	c := append([]string(nil), names...)
 	sort.Strings(c)
-	if len(c) <= maxListedJobs {
-		return strings.Join(c, ", ")
+	return inOrder(c)
+}
+
+func inOrder(names []string) string {
+	if len(names) <= maxListedJobs {
+		return strings.Join(names, ", ")
 	}
-	return strings.Join(c[:maxListedJobs], ", ") + " (+" + strconv.Itoa(len(c)-maxListedJobs) + " more)"
+	return strings.Join(names[:maxListedJobs], ", ") + " (+" + strconv.Itoa(len(names)-maxListedJobs) + " more)"
 }

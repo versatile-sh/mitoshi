@@ -1,14 +1,28 @@
+import { useConfig } from '../../app/config'
 import { useNow } from '../../lib/now'
-import type { RunSummary } from '../../model/types'
+import type { Status } from '../../model/types'
 
-type Timed = Pick<RunSummary, 'status' | 'duration_s' | 'created_at'>
+/** The time of a run or a job as the server said it, with when it began: `started_at`, or `created_at` for the first attempt of a run. */
+export type Timed = {
+  status: Status
+  duration_s: number
+  created_at?: string
+  started_at?: string | null
+}
 
-/** How long a run has taken at an instant: its own time once it ended, the time since it was created before that. */
-export const elapsedAt = (run: Timed, now: number): number =>
-  run.status === 'completed'
-    ? run.duration_s
-    : Math.max(run.duration_s, (now - Date.parse(run.created_at)) / 1000)
+/** The time of the page, each second, while something `moves`; null when nothing does and for the sample data, which stands still. */
+export const useSeconds = (moves: boolean): number | null => {
+  const live = useConfig().mode !== 'demo' && moves
+  const now = useNow(live ? 1000 : null)
+  return live ? now : null
+}
 
-/** How long a run has taken so far. Only the reader of a run that is still going renders again each second. */
-export const useElapsed = (run: Timed): number =>
-  elapsedAt(run, useNow(run.status === 'completed' ? null : 1000))
+/** How long a run or a job has taken at `now`: its own time once it ended, the time since it began before that. */
+export const elapsedAt = (timed: Timed, now: number | null): number => {
+  const from = timed.started_at || timed.created_at
+  if (now === null || timed.status === 'completed' || !from) return timed.duration_s
+  return Math.max(timed.duration_s, (now - Date.parse(from)) / 1000)
+}
+
+/** How long a run or a job has taken. Only the reader of one that still goes on renders again each second. */
+export const useElapsed = (timed: Timed): number => elapsedAt(timed, useSeconds(timed.status !== 'completed'))

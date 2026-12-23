@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
 import { href, runHref, type E2ETab, type FlakyBand } from '../../app/route'
-import { plural, shortSha } from '../../lib/format'
+import { count, plural, shortSha } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { nameOf } from '../../lib/repo'
 import {
   Badge,
   ClipLink,
+  Icon,
   RelativeTime,
   RepoName,
   RouteLink,
@@ -16,17 +17,56 @@ import {
   type Tone,
 } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
-import { count, missingText, ms, notableText, share, verdict, withCarried } from './derive'
-import { Missing, OutcomeIcon, ResultBar, RowFlag, RowName, StatMarks, TestName, Took } from './parts'
+import { missingText, ms, notableText, pathInRepo, share, verdict, withCarried } from './derive'
+import { listedKey } from './openIn'
+import {
+  Marked,
+  Missing,
+  OutcomeIcon,
+  ResultBar,
+  RowFlag,
+  RowGo,
+  RowName,
+  StatMarks,
+  TestName,
+  Took,
+} from './parts'
 import type { Framework, RunRow, SpecStat, SuiteStat, TestStat } from './types'
 import { capital, fullReport, sentences, stackName } from './stacks'
 
 const When = ({ at, now }: { at: string; now: number }) => (at ? <RelativeTime at={at} now={now} /> : <>–</>)
 
-/** The repository of a fleet row, which opens its results. */
-export const RepoCell = ({ repo }: { repo: string }) => (
+/** What the head of the first column says of a list: how many rows it has, `more` that is so about them, and what they are and in which order. */
+export type HeadNote = {
+  count?: string | undefined
+  more?: readonly string[] | undefined
+  about?: string | undefined
+}
+
+/** The head of the first column, with how many rows the list has; a mark says that the note of the head has more to say about them. */
+export const NameHead = ({ note, children }: { note?: HeadNote | undefined; children: string }) => {
+  const more = note?.more?.join(', ') ?? ''
+  return (
+    <Th tip={more ? sentences(note?.about ?? '', `${capital(more)}.`) : note?.about}>
+      {children}
+      {note?.count ? <span className="e2e-head-count">{note.count}</span> : null}
+      {more ? <Icon name="info" size={12} /> : null}
+    </Th>
+  )
+}
+
+/** The mark of the column that orders a ranking, the largest first or, with `up`, the smallest. */
+export const Ranked = ({ up = false, children }: { up?: boolean; children: string }) => (
+  <>
+    {children}
+    <Icon name={up ? 'arrow-up' : 'arrow-down'} size={12} />
+  </>
+)
+
+/** The repository of a fleet row, which leads to its results or to the place given. */
+export const RepoCell = ({ repo, to = href({ name: 'e2e', only: repo }) }: { repo: string; to?: string }) => (
   <Td label="Repository" className="e2e-opt-signs">
-    <ClipLink to={href({ name: 'e2e', repo })} tip={repo} className="ln-quiet">
+    <ClipLink to={to} tip={repo} className="ln-quiet">
       <RepoName repo={repo} />
     </ClipLink>
   </Td>
@@ -45,13 +85,21 @@ const LostShards = ({ shards }: Pick<RunRow, 'shards'>) => {
 export const RepoHead = () => <Th className="e2e-w-repo e2e-opt-signs">Repository</Th>
 
 /** The runs with test results, newest first; a row opens the Tests tab of that run. */
-export const RunRows = ({ runs, fleet }: { runs: readonly RunRow[]; fleet: boolean }) => {
+export const RunRows = ({
+  runs,
+  fleet,
+  note,
+}: {
+  runs: readonly RunRow[]
+  fleet: boolean
+  note?: HeadNote
+}) => {
   const now = useNow(RELATIVE_TICK_MS)
   return (
     <Table className="ln-table e2e-table" label="Runs with tests" sticky>
       <thead>
         <tr>
-          <Th>Run</Th>
+          <NameHead note={note}>Run</NameHead>
           <Th className="e2e-w-tight e2e-opt-project">Stack</Th>
           {fleet ? <RepoHead /> : null}
           <Th className="e2e-w-result e2e-opt-project">Result</Th>
@@ -123,6 +171,18 @@ export const RunRows = ({ runs, fleet }: { runs: readonly RunRow[]; fleet: boole
   )
 }
 
+const Failed = ({ failed, runs }: { failed: number; runs: number }) => {
+  if (runs === 0) return '–'
+  const text = `${count(failed)} of ${count(runs)}`
+  return failed > 0 ? (
+    <span className="e2e-share">
+      <ShareBar value={(100 * failed) / runs} tone="danger" text={text} />
+    </span>
+  ) : (
+    <span className="muted">{text}</span>
+  )
+}
+
 const Rate = ({ value, framework }: { value: number | null; framework: Framework }) =>
   value === null ? (
     <Missing how={sentences('No run could tell.', fullReport(framework))} />
@@ -148,22 +208,27 @@ export const SuiteRows = ({
   suites,
   fleet,
   to,
+  note,
 }: {
   suites: readonly SuiteStat[]
   fleet: boolean
   to: (suite: SuiteStat) => string
+  note?: HeadNote
 }) => {
   const now = useNow(RELATIVE_TICK_MS)
   return (
     <Table className="ln-table e2e-table" label="Suites, most failing runs first" sticky>
       <thead>
         <tr>
-          <Th>Suite</Th>
-          <Th num className="e2e-w-slim e2e-opt-project" tip="Runs of the time range that left a report.">
-            Runs
+          <NameHead note={note}>Suite</NameHead>
+          <Th num className="e2e-w-num e2e-opt-signs" tip="Opens the newest run.">
+            Last run
           </Th>
-          <Th num className="e2e-w-rate" tip="Runs where a test failed after its retries.">
-            Failing
+          <Th num className="e2e-w-slim e2e-opt-signs" tip="Tests in the newest run with a whole report.">
+            Tests
+          </Th>
+          <Th num className="e2e-w-num e2e-opt-project" tip="Half of its runs took this long or less.">
+            Usual time
           </Th>
           <Th
             num
@@ -172,14 +237,12 @@ export const SuiteRows = ({
           >
             Flaky
           </Th>
-          <Th num className="e2e-w-num e2e-opt-project" tip="The middle time of a run.">
-            Median
-          </Th>
-          <Th num className="e2e-w-slim e2e-opt-signs" tip="Tests in the newest run with a whole report.">
-            Tests
-          </Th>
-          <Th num className="e2e-w-num e2e-opt-signs" tip="Opens the newest run.">
-            Last run
+          <Th
+            num
+            className="e2e-w-failed"
+            tip="Runs where a test failed after its retries, of the runs of the time range that left a report."
+          >
+            <Ranked>Failing</Ranked>
           </Th>
         </tr>
       </thead>
@@ -194,33 +257,30 @@ export const SuiteRows = ({
                   tip={`${s.repo} · ${stackName(s.framework)}`}
                   {...(fleet ? { lead: nameOf(s.repo) } : {})}
                   repo={fleet ? s.repo : undefined}
-                  sub={plural(s.runs, 'run')}
+                  sub={s.tests === null ? '' : plural(s.tests, 'test')}
                 >
                   {stackName(s.framework)}
                 </RowName>
               </span>
             </Td>
-            <Td label="Runs" className="col-num mono e2e-opt-project">
-              {s.runs}
-            </Td>
-            <Td label="Failing" className="col-num mono">
-              <ShareBar value={s.failure_rate * 100} tone="danger" />
-            </Td>
-            <Td label="Flaky" className="col-num mono e2e-opt-attempts">
-              <Rate value={s.flaky_rate} framework={s.framework} />
-            </Td>
-            <Td label="Median" className="col-num mono e2e-opt-project">
-              <Took value={s.p50_ms} />
+            <Td label="Last run" className="col-num mono e2e-opt-signs">
+              <NewestRun suite={s} now={now} />
             </Td>
             <Td label="Tests" className="col-num mono e2e-opt-signs">
               {s.tests === null ? (
                 <Missing how="Every run of the time range misses a part of its report." />
               ) : (
-                s.tests
+                count(s.tests)
               )}
             </Td>
-            <Td label="Last run" className="col-num mono e2e-opt-signs">
-              <NewestRun suite={s} now={now} />
+            <Td label="Usual time" className="col-num mono e2e-opt-project">
+              <Took value={s.p50_ms} />
+            </Td>
+            <Td label="Flaky" className="col-num mono e2e-opt-attempts">
+              <Rate value={s.flaky_rate} framework={s.framework} />
+            </Td>
+            <Td label="Failing" className="col-num mono">
+              <Failed failed={s.failed} runs={s.runs} />
             </Td>
           </tr>
         ))}
@@ -234,27 +294,37 @@ export const SpecStatRows = ({
   specs,
   fleet,
   unit = 'file',
+  note,
 }: {
   specs: readonly SpecStat[]
   fleet: boolean
   unit?: string
+  note?: HeadNote
 }) => (
   <Table className="ln-table e2e-table" label="Files, slowest first" sticky>
     <thead>
       <tr>
-        <Th>{capital(unit)}</Th>
+        <NameHead note={note}>{capital(unit)}</NameHead>
         {fleet ? <RepoHead /> : null}
-        <Th num className="e2e-w-num e2e-opt-attempts" tip="The middle time of its tests over its runs.">
-          Median
-        </Th>
-        <Th num className="e2e-w-num" tip="Nineteen of twenty runs were faster.">
-          p95
+        <Th num className="e2e-w-num e2e-opt-project" tip="Runs where one of its tests passed on a retry.">
+          Flaky
         </Th>
         <Th num className="e2e-w-num e2e-opt-attempts" tip="Runs where one of its tests failed.">
           Failed
         </Th>
-        <Th num className="e2e-w-num e2e-opt-project" tip="Runs where one of its tests passed on a retry.">
-          Flaky
+        <Th
+          num
+          className="e2e-w-num e2e-opt-attempts"
+          tip="Its tests together took this long or less in half of its runs."
+        >
+          Usual time
+        </Th>
+        <Th
+          num
+          className="e2e-w-num"
+          tip="Its tests together took this long or longer in the slowest 5% of its runs."
+        >
+          <Ranked>Slowest 5%</Ranked>
         </Th>
       </tr>
     </thead>
@@ -265,7 +335,7 @@ export const SpecStatRows = ({
             <span className="dt-cell">
               <OutcomeIcon outcome={s.last_outcome} />
               <RowName
-                to={href({ name: 'e2e', repo: s.repo, tab: 'tests', spec: s.path })}
+                to={href({ name: 'e2e', only: s.repo, tab: 'tests', spec: s.path })}
                 repo={fleet ? s.repo : undefined}
                 sub={`${plural(s.tests, 'test')}, ${share(s.failure_rate)} of runs failed`}
                 tip={
@@ -277,22 +347,22 @@ export const SpecStatRows = ({
                   </span>
                 }
               >
-                {s.path}
+                {pathInRepo(s.path)}
               </RowName>
             </span>
           </Td>
           {fleet ? <RepoCell repo={s.repo} /> : null}
-          <Td label="Median" className="col-num mono e2e-opt-attempts">
-            <Took value={s.p50_ms} />
-          </Td>
-          <Td label="p95" className="col-num mono">
-            <Took value={s.p95_ms} />
+          <Td label="Flaky" className="col-num mono e2e-opt-project">
+            <Rate value={s.flaky_rate} framework={s.framework} />
           </Td>
           <Td label="Failed" className="col-num mono e2e-opt-attempts">
             {share(s.failure_rate)}
           </Td>
-          <Td label="Flaky" className="col-num mono e2e-opt-project">
-            <Rate value={s.flaky_rate} framework={s.framework} />
+          <Td label="Usual time" className="col-num mono e2e-opt-attempts">
+            <Took value={s.p50_ms} />
+          </Td>
+          <Td label="Slowest 5%" className="col-num mono">
+            <Took value={s.p95_ms} />
           </Td>
         </tr>
       ))}
@@ -302,58 +372,69 @@ export const SpecStatRows = ({
 
 type Column = { head: string; tip: string; opt?: string; size?: string; cell: (t: TestStat) => ReactNode }
 
-const median: Column = {
-  head: 'Median',
-  tip: 'The middle time of the test over its runs.',
+const usual: Column = {
+  head: 'Usual time',
+  tip: 'Half of its runs took this long or less.',
   cell: (t) => <Took value={t.p50_ms} />,
 }
-const p95: Column = {
-  head: 'p95',
-  tip: 'Nineteen of twenty runs were faster.',
+const slowest: Column = {
+  head: 'Slowest 5%',
+  tip: 'The slowest 5% of its runs took this long or longer.',
   cell: (t) => <Took value={t.p95_ms} />,
 }
-const failure: Column = {
-  head: 'Failed',
-  tip: 'Runs where the test failed after its retries, over the runs it was in.',
-  size: 'e2e-w-rate',
-  cell: (t) => <ShareBar value={t.failure_rate * 100} tone="danger" />,
-}
+const ranIn = (t: TestStat): number => t.runs - t.skipped
+
 const failed: Column = {
   head: 'Failed',
-  tip: 'Runs where the test failed after its retries, over the runs it was in.',
-  cell: (t) => share(t.failure_rate),
+  tip: 'Runs where the test failed after its retries, of the runs it was in.',
+  cell: (t) => `${count(t.failed)} of ${count(ranIn(t))}`,
 }
-const retried: Column = {
-  head: 'On retry',
-  tip: 'Runs where the test failed and then passed on a retry.',
-  size: 'e2e-w-tight',
+const failure: Column = {
+  ...failed,
+  size: 'e2e-w-failed',
+  cell: (t) => <Failed failed={t.failed} runs={ranIn(t)} />,
+}
+
+const bandTone: Record<FlakyBand, Tone> = { often: 'warn', sometimes: 'neutral', rarely: 'neutral' }
+
+const signsText = (t: TestStat): string =>
+  [
+    t.flaky ? `${plural(t.flaky, 'run')} where it passed on a retry` : '',
+    t.mixed_commits > 0 ? `${plural(t.mixed_commits, 'commit')} that both failed and passed it` : '',
+  ]
+    .filter(Boolean)
+    .join(', ')
+
+const signs: Column = {
+  head: 'Flaky',
+  tip: 'How many times the test was flaky, of the runs it was in: a run where it passed on a retry, or a commit that both failed and passed it. Amber from 20%, which is often.',
+  size: 'e2e-w-signs',
   cell: (t) =>
-    t.flaky === null ? (
-      <Missing how={sentences('No run could tell.', fullReport(t.framework))} />
+    t.severity === null ? (
+      '–'
     ) : (
-      count(t.flaky)
+      <Badge tone={bandTone[t.severity]} title={`${capital(t.severity)}: ${signsText(t)}`}>
+        {`${count((t.flaky ?? 0) + t.mixed_commits)} of ${count(ranIn(t))}`}
+      </Badge>
     ),
 }
-const bandTone: Record<FlakyBand, Tone> = { often: 'danger', sometimes: 'warn', rarely: 'neutral' }
 
-const band: Column = {
-  head: 'How often',
-  tip: 'Runs and commits with a sign, over the runs it ran in: Often from 20%, Sometimes from 5%, else Rarely.',
-  size: 'e2e-w-count',
-  opt: 'e2e-opt-project',
-  cell: (t) => (t.severity === null ? '–' : <Badge tone={bandTone[t.severity]}>{capital(t.severity)}</Badge>),
-}
-const mixed: Column = {
-  head: 'Mixed',
-  tip: 'Commits where separate runs both failed and passed the test.',
-  size: 'e2e-w-slim',
-  cell: (t) => String(t.mixed_commits),
+type Ranking = Extract<E2ETab, 'tests' | 'failing' | 'flaky' | 'slowest'>
+
+const byFailure: Column[] = [{ ...usual, opt: 'e2e-opt-project' }, failure]
+
+const columns: Record<Ranking, Column[]> = {
+  tests: byFailure,
+  failing: byFailure,
+  flaky: [{ ...failed, opt: 'e2e-opt-project' }, signs],
+  slowest: [{ ...failed, opt: 'e2e-opt-first' }, { ...usual, opt: 'e2e-opt-project' }, slowest],
 }
 
-const columns: Record<Extract<E2ETab, 'tests' | 'flaky' | 'slowest'>, Column[]> = {
-  tests: [failure, { ...median, opt: 'e2e-opt-attempts' }],
-  flaky: [band, retried, mixed],
-  slowest: [{ ...median, opt: 'e2e-opt-attempts' }, p95, { ...failed, opt: 'e2e-opt-first' }],
+const ranking: Readonly<Record<Ranking, Column>> = {
+  tests: failure,
+  failing: failure,
+  flaky: signs,
+  slowest,
 }
 
 type Place = { head: string; size: string; of: (t: TestStat) => string }
@@ -370,22 +451,23 @@ const placeOf = (tests: readonly TestStat[]): Place | null => {
     : null
 }
 
-/** Tests ranked over the time range, with the figures of the question asked; a row opens the history of the test. */
-export const TestStatRows = ({
-  tests,
-  tab,
-  fleet,
-}: {
+type TestStatRowsProps = {
   tests: readonly TestStat[]
-  tab: 'tests' | 'flaky' | 'slowest'
+  tab: Ranking
   fleet: boolean
-}) => {
+  to: (test: TestStat) => string
+  open?: string | undefined
+  note?: HeadNote
+}
+
+/** Tests ranked over the time range, with the figures of the question asked; a row opens the history of the test, and `open` is the one on screen. */
+export const TestStatRows = ({ tests, tab, fleet, to, open, note }: TestStatRowsProps) => {
   const place = placeOf(tests)
   return (
-    <Table className="ln-table e2e-table" label="Tests over the time range" sticky>
+    <Table className="ln-table e2e-table is-opening" label="Tests over the time range" sticky>
       <thead>
         <tr>
-          <Th>Test</Th>
+          <NameHead note={note}>Test</NameHead>
           {fleet ? <RepoHead /> : null}
           {place ? <Th className={`${place.size} e2e-opt-project`}>{place.head}</Th> : null}
           {columns[tab].map((c) => (
@@ -395,28 +477,33 @@ export const TestStatRows = ({
               tip={c.tip}
               className={[c.size ?? 'e2e-w-num', c.opt ?? ''].filter(Boolean).join(' ')}
             >
-              {c.head}
+              {c === ranking[tab] ? <Ranked>{c.head}</Ranked> : c.head}
             </Th>
           ))}
         </tr>
       </thead>
       <tbody>
         {tests.map((t) => (
-          <tr key={`${t.repo}/${t.framework}/${t.id}`}>
+          <tr
+            key={`${t.repo}/${t.framework}/${t.id}`}
+            className={listedKey(t) === open ? 'is-open' : undefined}
+          >
             <Td label="Test">
               <span className="dt-cell">
                 <OutcomeIcon outcome={t.last_outcome} />
-                <TestName
-                  test={t}
-                  to={href({ name: 'e2e', repo: t.repo, test: t.id })}
-                  repo={fleet ? t.repo : undefined}
-                  meta={[t.spec, stackName(t.framework), t.project, plural(t.runs, 'run')]
-                    .filter(Boolean)
-                    .join(' · ')}
-                  place={t.project || stackName(t.framework)}
-                />
-                <StatMarks test={t} />
+                <Marked marks={<StatMarks test={t} />}>
+                  <TestName
+                    test={t}
+                    to={to(t)}
+                    repo={fleet ? t.repo : undefined}
+                    meta={[t.spec, stackName(t.framework), t.project, plural(t.runs, 'run')]
+                      .filter(Boolean)
+                      .join(' · ')}
+                    place={t.project || stackName(t.framework)}
+                  />
+                </Marked>
               </span>
+              <RowGo />
             </Td>
             {fleet ? <RepoCell repo={t.repo} /> : null}
             {place ? (

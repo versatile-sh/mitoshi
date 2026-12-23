@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { askedWorkflow, DEPENDABOT, streamOf, underWorkflow, updateOf, workflowOf } from './workflow'
+import { DEPENDABOT, streamOf, underWorkflow, updateOf, workflowOf } from './workflow'
 import cases from './workflow.cases.json'
 
 const glob = 'npm_and_yarn in /examples/shared for glob - Update #1810799602'
@@ -63,15 +63,6 @@ describe('streamOf', () => {
     const other = 'npm_and_yarn in /examples/shared for vite - Update #1810800001'
     expect(streamOfUpdate(next)).toBe(streamOfUpdate(glob))
     expect(streamOfUpdate(other)).not.toBe(streamOfUpdate(glob))
-  })
-})
-
-describe('askedWorkflow', () => {
-  it('asks for one workflow, and never for a group the server does not know', () => {
-    expect(askedWorkflow(['ci'])).toBe('ci')
-    expect(askedWorkflow([])).toBeUndefined()
-    expect(askedWorkflow(['ci', 'docs'])).toBeUndefined()
-    expect(askedWorkflow([DEPENDABOT])).toBeUndefined()
   })
 })
 

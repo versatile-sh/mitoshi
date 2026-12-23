@@ -12,9 +12,9 @@ import type { LogLine } from './types'
 
 const JOBS = 8
 
-type NearProps = { lines: NearLine[]; waiting: boolean; inRow: boolean }
+type NearProps = { of: LogLine; lines: NearLine[]; waiting: boolean; inRow: boolean }
 
-const Near = ({ lines, waiting, inRow }: NearProps) => (
+const Near = ({ of, lines, waiting, inRow }: NearProps) => (
   <ol
     className={`lg-near${inRow ? ' is-nowrap' : ''}${waiting ? ' is-waiting' : ''}`}
     aria-label="Lines of the log"
@@ -25,6 +25,8 @@ const Near = ({ lines, waiting, inRow }: NearProps) => (
         key={own ? 'own' : n || `at ${i}`}
         className={own ? 'is-own' : undefined}
         aria-current={own ? 'true' : undefined}
+        data-context={runOf(of, n)}
+        data-context-text={text}
       >
         <span className="lg-n">{n > 0 ? n : null}</span>
         <span className="lg-said">{text}</span>
@@ -41,7 +43,7 @@ export const LineBody = ({ line, inRow = false }: { line: LogLine; inRow?: boole
   const own = lines.find((l) => l.own)
   return (
     <div className="open-row is-log is-near">
-      <Near lines={lines} waiting={at !== null && !currentData && !isError} inRow={inRow} />
+      <Near of={line} lines={lines} waiting={at !== null && !currentData && !isError} inRow={inRow} />
       <div className="open-side">
         <dl className="open-facts">
           <Fact name="Repository">{line.repo}</Fact>

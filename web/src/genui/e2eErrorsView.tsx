@@ -5,12 +5,12 @@ import { Showing } from './e2eViews'
 
 const testOf = ({ title, ...t }: E2EErrorTestLine) => ({ ...t, title_path: title.split(' › ') })
 
-/** The errors of browser tests over a time range, or one error with the tests that had it. */
+/** The errors of tests over a time range, or one error with the tests that had it. */
 export const E2EErrorsView = ({ data }: { data: E2EErrorsResult }) => {
   const [first] = data.errors
   if (!first)
     return (
-      <Empty title={data.tests ? 'No run of this time range had this error' : 'No browser test failed'}>
+      <Empty title={data.tests ? 'No run of this time range had this error' : 'No test failed'}>
         Only stored runs of the time range are counted.
       </Empty>
     )

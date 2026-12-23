@@ -23,12 +23,12 @@ test.describe('the first opening', () => {
     github.repos.set(ONE, 'listed')
     await expect(tile('Workflow runs')).toContainText('3 completed')
     await expect(tile('Estimated cost')).toContainText('Reading the jobs…')
-    await expect(tile('Median queue wait')).toContainText('Reading the jobs…')
+    await expect(tile('Usual waiting time')).toContainText('Reading the jobs…')
     github.repos.set(ONE, 'read')
     github.repos.set(TWO, 'read')
     await expect(tile('Workflow runs')).toContainText('6 completed')
     await expect(tile('Estimated cost')).toContainText('0.15')
-    await expect(tile('Median queue wait')).toContainText('12')
+    await expect(tile('Usual waiting time')).toContainText('12')
   })
 
   for (const [last, slowMs] of [

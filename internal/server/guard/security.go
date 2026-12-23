@@ -1,17 +1,21 @@
 package guard
 
 import (
+	"crypto/sha256"
+	"encoding/base64"
 	"net/http"
+	"regexp"
 	"strings"
 
-	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 const uiStyleHashes = "'unsafe-hashes' 'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=' 'sha256-9u2EGvpuInfY3Fk4hRaSLWaREwSEuF8lCdH1XdIbKx4=' 'sha256-aidO42mQLMrroOBpcjAiuuvS3fhAEWzqhB4ULldOSWg=' 'sha256-CLb9W4V1YksjK7ekIGscxQF0g02i4Rt2m/xwlT5Pj8Y=' 'sha256-sUqyOMYeeiyshuwgvvBO1Eybu8quEt11m1i/hcG1G50=' 'sha256-vsr/OxM6VcsnSwZP3mfvXgIpTAj251MICLsTVpOFjUM=' 'sha256-wa7SAiSC0pu2mYjIKjkGUj88Viv+nuH//krpxSUd7BA='"
 
+const pictureHosts = " https://avatars.githubusercontent.com https://github.com"
+
 // ContentSecurityPolicy is the policy sent with every response; style-src and style-src-attr admit by hash the fixed inline styles the UI kit sets.
-const ContentSecurityPolicy = "default-src 'self'; script-src 'self'; img-src 'self' data: https://avatars.githubusercontent.com https://github.com; style-src 'self' " + uiStyleHashes + "; style-src-attr " + uiStyleHashes + "; connect-src 'self'; font-src 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+const ContentSecurityPolicy = "default-src 'self'; script-src 'self'; img-src 'self' data:" + pictureHosts + "; style-src 'self' " + uiStyleHashes + "; style-src-attr " + uiStyleHashes + "; connect-src 'self'; font-src 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 
 // Limits and header values of the request-security middleware.
 const (
@@ -27,6 +31,21 @@ const (
 	DenyAuditBurst    = 30.0
 )
 
+var inlineStyle = regexp.MustCompile(`(?s)<style>(.*?)</style>`)
+
+// PolicyFor is ContentSecurityPolicy that also admits, by its hash, the style written into page, which draws the first screen.
+func PolicyFor(page []byte) string {
+	var hashes strings.Builder
+	for _, m := range inlineStyle.FindAllSubmatch(page, -1) {
+		sum := sha256.Sum256(m[1])
+		hashes.WriteString(" 'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'")
+	}
+	return strings.Replace(ContentSecurityPolicy, "style-src 'self'", "style-src 'self'"+hashes.String(), 1)
+}
+
+// WithoutPictures takes the hosts of the pictures of github.com out of policy, for a server whose people are on another GitHub.
+func WithoutPictures(policy string) string { return strings.Replace(policy, pictureHosts, "", 1) }
+
 func (g *Guard) tlsRequest(r *http.Request) bool {
 	return r.TLS != nil || g.cfg.SecureCookies || (g.cfg.Auth != nil && g.cfg.Auth.Secure)
 }
@@ -35,7 +54,7 @@ func (g *Guard) tlsRequest(r *http.Request) bool {
 func (g *Guard) SecureHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		csp := ContentSecurityPolicy
+		csp := g.csp
 		if g.tlsRequest(r) {
 			csp += "; upgrade-insecure-requests"
 			h.Set("Strict-Transport-Security", HSTSValue)
@@ -100,7 +119,7 @@ func (g *Guard) CSRFGuard(next http.Handler) http.Handler {
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if unsafeMethod(r.Method) && !tokenAuthPath(r.URL.Path) && !strings.HasPrefix(r.URL.Path, "/auth/device/") && !g.cfg.Sessions.CSRFOK(r) {
-			if _, err := r.Cookie(auth.SessionCookie); err == nil {
+			if g.cfg.Auth.HasSessionCookie(r) {
 				g.Denied(r, "anonymous", "csrf.denied", r.URL.Path, "")
 				httpx.WriteProblem(w, r, http.StatusForbidden, "origin not allowed")
 				return

@@ -3,7 +3,7 @@ import { runHref, type JobPane, type LogFocus } from '../../app/route'
 import type { Mode, RunView } from '../../model/types'
 import { isModalOpen } from '../../ui'
 import { JobCanvas } from './canvas/Canvas'
-import { jobs } from './derive'
+import { jobOf } from './derive'
 import type { Groups } from './groups'
 import { JobDetail } from './JobDetail'
 import { Moving } from './Moving'
@@ -39,7 +39,8 @@ export const Pipeline = ({
   onGroups,
 }: PipelineProps) => {
   const { repo, id, attempt } = view.run
-  const picked = route.job === undefined ? undefined : jobs(view).find((j) => j.id === route.job)
+  const run = runHref({ repo, id, attempt })
+  const picked = jobOf(view, route.job)
   const pick = (job: number | undefined, step?: number) =>
     onRoute(withPipelineJob(route, job, step, paneOf(route, picked?.id)), picked !== undefined)
   const toggle = (job: number, step?: number) =>
@@ -52,34 +53,38 @@ export const Pipeline = ({
     e.preventDefault()
     ;[
       ...document.querySelectorAll<HTMLElement>(
-        `[data-tl-key="${jobKey(picked.id)}"], #run-canvas [data-job="${picked.id}"]`,
+        `[data-tl-key="${jobKey(picked.id)}"], .cv-node.has-pick > .cv-job, .cv-leg[data-job="${picked.id}"]`,
       ),
     ]
       .at(-1)
       ?.focus()
     pick(undefined)
   }
-  const named = { ...(title === undefined ? {} : { title }), ...(actions === undefined ? {} : { actions }) }
+  const shared = {
+    ...(title === undefined ? {} : { title }),
+    ...(actions === undefined ? {} : { actions }),
+    ...(groups ? { groups } : {}),
+    ...(onGroups ? { onGroups } : {}),
+  }
   return (
     <div
       className={`panel-frame pane-graph${picked ? ' has-detail' : ''}`}
-      data-context-run={runHref({ repo, id, attempt })}
+      data-context-run={run}
       onKeyDown={closeOnEscape}
     >
       {route.tab === 'graph' ? (
         <Timeline
+          key={run}
           view={view}
           selected={picked?.id ?? null}
           onSelect={toggle}
           withQueue={withQueue}
           onQueue={onQueue}
           withCaches
-          {...named}
-          {...(groups ? { groups } : {})}
-          {...(onGroups ? { onGroups } : {})}
+          {...shared}
         />
       ) : (
-        <JobCanvas view={view} picked={picked?.id ?? null} onPick={toggle} {...named} />
+        <JobCanvas key={run} view={view} picked={picked?.id ?? null} onPick={toggle} {...shared} />
       )}
       {picked ? (
         <Moving view={picked.status === 'completed' ? null : view}>

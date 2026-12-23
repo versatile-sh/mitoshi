@@ -106,7 +106,9 @@ export const E2ELiveView = ({ data, live }: { data: E2ERunResult; live: E2ELive 
   return (
     <>
       <p className="genui-compare-head">
-        <RouteLink to={runHref(ref, { tab: 'tests' })}>Browser tests {when}</RouteLink>
+        <RouteLink className="goes" to={runHref(ref, { tab: 'tests' })}>
+          Tests {when}
+        </RouteLink>
         <span className="muted">{going ? 'The run still goes' : 'No report has them'}</span>
       </p>
       <ul className="live-machines">

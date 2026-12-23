@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { count } from '../lib/format'
 import { Segmented } from './Segmented'
 import { Tabs, type TabItem, type TabsProps } from './Tabs'
 
@@ -70,7 +71,7 @@ export const SectionTabs = <T extends string>({
         value={value}
         options={views.map((v) => ({
           value: v.value,
-          label: v.count ? `${v.label} ${v.count}` : v.label,
+          label: v.count ? `${v.label} ${count(v.count)}` : v.label,
         }))}
         onChange={onChange}
       />

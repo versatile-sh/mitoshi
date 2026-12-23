@@ -198,15 +198,20 @@ describe('inFlightOf', () => {
 })
 
 describe('greenReading', () => {
-  const g = { closed: 0, open: 0, medianS: null, enough: false, longestS: null }
+  const g = { runs: 4, closed: 0, open: 0, medianS: null, enough: false, longestS: null }
   it('says the branch was never red when there is no spell', () => {
     expect(greenReading(g)).toBe('The branch was never red in this range')
   })
-  it('says what is missing for a median', () => {
-    expect(greenReading({ ...g, closed: 1 })).toBe('Only 1 recovery so far · a median needs 2')
+  it('does not call a branch green that has no result', () => {
+    expect(greenReading({ ...g, runs: 0 })).toBe('No result on a default branch')
+  })
+  it('says what is missing for a time', () => {
+    expect(greenReading({ ...g, closed: 1 })).toBe('Only 1 recovery so far, it needs 2')
     expect(greenReading({ ...g, open: 1 })).toBe('No recovery yet · 1 still red')
   })
-  it('reports the median once enough spells closed', () => {
-    expect(greenReading({ ...g, closed: 3, enough: true, medianS: 60 })).toBe('Median of 3 recoveries')
+  it('says of how many it is the middle one once enough spells closed', () => {
+    expect(greenReading({ ...g, closed: 3, enough: true, medianS: 60 })).toBe(
+      'The middle one of 3 recoveries',
+    )
   })
 })

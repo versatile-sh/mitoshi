@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vite-plus/test'
+import { finding } from '../run/testViews'
 import { impactOf } from './impact'
 import { InsightItem, numbersOf } from './InsightItem'
 import { insightItem, insightPick } from './pickItem'
@@ -11,7 +12,7 @@ const insight: Insight = {
   target: 'test-shard',
   repo: 'o/a',
   workflows: ['ci'],
-  title: 'Shard imbalance',
+  title: 'One of 4 jobs runs 2.7 times as long as the others',
   severity: 'high',
   confidence: 'high',
   count: 2,
@@ -46,8 +47,18 @@ describe('InsightItem', () => {
 
   it('leaves out the Fix row when the finding carries no action and no fix', () => {
     const html = renderToStaticMarkup(<InsightItem i={insight} defaultOpen />)
-    expect(html).toContain('<dt>Why it matters</dt>')
+    expect(html).toContain('<dt>What it costs</dt>')
     expect(html).not.toContain('<dt>Fix</dt>')
+  })
+
+  it('says what happened in the words of the check, and nothing where they are missing', () => {
+    const happened = 'It ran 13m 42s, the others 5m 05s on average.'
+    const said = renderToStaticMarkup(
+      <InsightItem i={{ ...insight, occurrence: finding({ happened }) }} defaultOpen />,
+    )
+    expect(said).toContain(`<dt>Happened</dt><dd>${happened}</dd>`)
+    const old = renderToStaticMarkup(<InsightItem i={{ ...insight, occurrence: finding({}) }} defaultOpen />)
+    expect(old).not.toContain('<dt>Happened</dt>')
   })
 
   it('names the repository in a list of several and leaves it out in a list of one', () => {
@@ -84,10 +95,22 @@ describe('InsightItem', () => {
 describe('insightItem', () => {
   it('says what to fix, what found it, how bad it is and what it costs', () => {
     const item = insightItem({ ...insight, isNew: true })
-    expect(item.title).toBe('Shard imbalance')
-    expect(item.note).toBe('Shard imbalance')
+    expect(item.title).toBe('One of 4 jobs runs 2.7 times as long as the others')
+    expect(item.note).toBe('Uneven split')
     expect(renderToStaticMarkup(<>{item.mark}</>)).toContain('>new<')
     expect(renderToStaticMarkup(<>{item.figures}</>)).toBe('<span><b>10m 00s</b> a week</span>')
+  })
+
+  it('has the job of a step that took longer on the line below', () => {
+    const occurrence = finding({
+      detector: 'REG001',
+      title: 'Took 47s, usually 2s',
+      evidence: { current_s: { v: 47, u: 's' }, median_s: { v: 2, u: 's' } },
+      untrusted: { job: 'build', step: 'Run ./.github/actions/tools' },
+    })
+    const item = insightItem({ ...insight, detector: 'REG001', title: occurrence.title, occurrence })
+    expect(item.title).toBe('Run ./.github/actions/tools took 47s, usually 2s')
+    expect(item.note).toBe('build · Slower than usual')
   })
 
   it('has a short key for the address, one for each target', () => {

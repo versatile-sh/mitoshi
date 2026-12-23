@@ -1,0 +1,83 @@
+{
+ "since": "2026-12-04T15:57:40Z",
+ "until": "2026-12-18T15:57:40Z",
+ "micros_per_unit": 1000000,
+ "prices_version": 0,
+ "days": [
+  "2026-12-04",
+  "2026-12-05",
+  "2026-12-06",
+  "2026-12-07",
+  "2026-12-08",
+  "2026-12-09",
+  "2026-12-10",
+  "2026-12-11",
+  "2026-12-12",
+  "2026-12-13",
+  "2026-12-14",
+  "2026-12-15",
+  "2026-12-16",
+  "2026-12-17",
+  "2026-12-18"
+ ],
+ "measured_micros": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  72000,
+  0,
+  48000,
+  0,
+  0,
+  0,
+  0,
+  48000,
+  0,
+  0
+ ],
+ "estimated_micros": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "runs": 7,
+ "estimated_runs": 0,
+ "total_micros": 168000,
+ "estimated_total_micros": 0,
+ "billed_minutes": 28,
+ "repositories": [
+  {"repo":"versatile-sh/docs-site","micros":[0,0,0,0,0,72000,0,48000,0,0,0,0,48000,0,0],"total_micros":168000}
+ ],
+ "workflows": [
+  {"repo":"versatile-sh/docs-site","workflow":"pages","micros":[0,0,0,0,0,72000,0,48000,0,0,0,0,48000,0,0],"total_micros":168000}
+ ],
+ "runners": [
+  {"runner":"linux","micros":[0,0,0,0,0,72000,0,48000,0,0,0,0,48000,0,0],"total_micros":168000}
+ ],
+ "tables": {"repositories":[{"repo":"versatile-sh/docs-site","runs":7,"estimated_runs":0,"cost_micros":168000,"estimated_micros":0,"billed_minutes":28}],"workflows":[{"repo":"versatile-sh/docs-site","workflow":"pages","runs":7,"estimated_runs":0,"cost_micros":168000,"estimated_micros":0,"billed_minutes":28}],"runners":[{"runner":"linux","runs":7,"estimated_runs":0,"cost_micros":168000,"estimated_micros":0,"billed_minutes":28}]},
+ "jobs": [
+  {"repo":"versatile-sh/docs-site","workflow":"pages","job":"build","jobs":7,"cost_micros":84000,"share_bps":5000},
+  {"repo":"versatile-sh/docs-site","workflow":"pages","job":"links","jobs":7,"cost_micros":84000,"share_bps":5000}
+ ],
+ "lost": {"reruns":{"runs":1,"jobs":2,"cost_micros":24000,"share_bps":1428},"cancelled":{"runs":0,"jobs":0,"cost_micros":0,"share_bps":0},"rounding":{"runs":6,"jobs":12,"cost_micros":47400,"share_bps":2821},"cost_micros":71400,"share_bps":4250},
+ "pulls": {"merged":3,"cost_micros":168000,"per_pull_micros":56000,"repositories":[{"repo":"versatile-sh/docs-site","merged":3,"cost_micros":168000,"per_pull_micros":56000}]},
+ "pull_reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0},
+ "unpriced": 0,
+ "partial_before": null,
+ "coverage": {"runs_considered":7,"runs_analysed":7,"runs_failed":0,"truncated":false},
+ "reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0}
+}

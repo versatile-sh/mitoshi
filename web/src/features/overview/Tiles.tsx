@@ -18,7 +18,7 @@ import { baselineOf, frameOf, summaryOf } from './shared'
 const drill = {
   runs: { to: href({ name: 'runs' }), label: 'Open the runs' },
   failure: { to: href({ name: 'failures' }), label: 'Open the failures' },
-  cost: { to: href({ name: 'cost' }), label: 'Open the CI cost' },
+  cost: { to: href({ name: 'cost' }), label: 'Open the cost' },
   flight: { to: href({ name: 'runs', status: 'running' }), label: 'Open the running runs' },
 }
 
@@ -62,6 +62,7 @@ export const useTiles = () => {
     jobsPending,
     stale: isError || fleet.isError,
     fleetTotals: Boolean(totals),
+    repos: repos.length,
     drill,
   }
   return {

@@ -153,6 +153,11 @@ type behindPoller struct {
 
 func newBehindPoller(t *testing.T, src *attemptSource, clock *fakeClock, cache model.Cache, tweak ...func(*Options)) behindPoller {
 	t.Helper()
+	return newBehindPollerWith(t, fakeViewer{}, src, clock, cache, tweak...)
+}
+
+func newBehindPollerWith(t *testing.T, v viewer, src *attemptSource, clock *fakeClock, cache model.Cache, tweak ...func(*Options)) behindPoller {
+	t.Helper()
 	b := behindPoller{src: src, clock: clock, told: make(chan finding, 256)}
 	opt := Options{Repos: []string{repo}, Source: src, Cache: cache, OnDemand: func(string) bool { return true }, OnChecked: func(_ context.Context, _, piece string, found trail.Outcome) {
 		b.told <- finding{piece, found}
@@ -161,7 +166,7 @@ func newBehindPoller(t *testing.T, src *attemptSource, clock *fakeClock, cache m
 		f(&opt)
 	}
 	b.Poller = New(opt)
-	b.v, b.now = fakeViewer{}, clock.Now
+	b.v, b.now, b.patience = v, clock.Now, 20*time.Millisecond
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { _ = b.Run(ctx); close(done) }()
@@ -606,7 +611,8 @@ func TestTheReaderOfAnAnswerIsToldWhatItsLooksFound(t *testing.T) {
 	}
 	sub := board.Subscribe("")
 	defer sub.Close()
-	src.set(attemptOf(7, 1, model.StatusCompleted, clock.Now().Add(-time.Minute*2)))
+	run.Jobs = []model.Job{{ID: 1, Name: "j", Status: model.StatusInProgress, Steps: []model.Step{{Number: 1, Name: "build", Status: model.StatusInProgress}}}}
+	src.set(run)
 	src.release()
 	got := map[string]bool{}
 	for len(got) < 2 {
@@ -622,6 +628,9 @@ func TestTheReaderOfAnAnswerIsToldWhatItsLooksFound(t *testing.T) {
 	if !got["view"] || got["list"] {
 		t.Fatalf("changed = %v, want the view and not the list", got)
 	}
+	src.set(attemptOf(7, 1, model.StatusCompleted, clock.Now().Add(-time.Minute*2)))
+	clock.Advance(time.Hour)
+	waitCond(t, func() bool { return b.view(t, 7, 1).Status == model.StatusCompleted })
 	if at, checks := answer("view", view); !at.IsZero() || checks != 0 {
 		t.Fatalf("a finished attempt: at %v, %d checks; want neither", at, checks)
 	}
@@ -651,7 +660,7 @@ func TestLooksAreFewAndNeverPileUp(t *testing.T) {
 		}
 	}
 	b.lookMu.Lock()
-	waiting := len(b.queued)
+	waiting := len(b.behind.waiting) + len(b.soon.waiting)
 	b.lookMu.Unlock()
 	if waiting > looksWaiting {
 		t.Fatalf("%d looks wait, want at most %d", waiting, looksWaiting)

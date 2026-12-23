@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { buildTree, fileAnchor, filterFiles, treeOrder, visibleRows, type TreeDir, type TreeNode } from './tree'
+import {
+  buildTree,
+  fileAnchor,
+  filterFiles,
+  treeOrder,
+  treeRoom,
+  visibleRows,
+  type TreeDir,
+  type TreeNode,
+} from './tree'
 import type { PrFile } from './types'
 
 const file = (filename: string, over: Partial<PrFile> = {}): PrFile => ({
@@ -40,6 +49,30 @@ describe('buildTree', () => {
   it('sorts names with numbers in reading order', () => {
     const ui = dir(dir(buildTree(files)[1]).children[1])
     expect(ui.children.map((n) => n.name)).toEqual(['Icon9.tsx', 'Icon10.tsx'])
+  })
+})
+
+const roomFor = (...names: string[]): number => treeRoom(buildTree(names.map((n) => file(n))))
+
+describe('treeRoom', () => {
+  it('is enough for the longest name with its counts', () => {
+    const drawn = (25 * 7.8 + 9 * 7.2) / 16
+    expect(
+      treeRoom(buildTree([file('spec_cypress_unix_test.go', { additions: 1508, deletions: 261 })])),
+    ).toBeGreaterThan(drawn + 5)
+  })
+
+  it('grows with the name and with the folders around it', () => {
+    expect(roomFor('a_much_longer_name.go')).toBeGreaterThan(roomFor('short.go'))
+    expect(roomFor('a/one.go', 'a/b/short.go')).toBeGreaterThan(roomFor('short.go'))
+  })
+
+  it('counts folders that are closed too, so that no click moves the edge', () => {
+    expect(roomFor('a.go', 'deep/a_much_longer_name.go')).toBeGreaterThan(roomFor('a.go', 'deep/b.go'))
+  })
+
+  it('is nothing without files', () => {
+    expect(treeRoom([])).toBe(0)
   })
 })
 

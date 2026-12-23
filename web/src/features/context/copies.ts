@@ -110,6 +110,7 @@ export const copyOf = (what: CopyKind, from: Source, read: Reads): string | Prom
       return thing.kind === 'job' ? failingLines({ thing, held }, read) : nothing()
     case 'name':
       if (thing.kind === 'repo') return thing.repo
+      if (thing.kind === 'file') return thing.file
       return thing.kind === 'test' ? testOf({ thing, held }, read).then(testName) : nothing()
     default:
       if (thing.kind === 'step') return commandOfStep({ thing, held }, read)

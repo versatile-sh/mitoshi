@@ -24,7 +24,7 @@
                   "type": "prometheus",
                   "uid": "${MITOSHI_PROMETHEUS_UID}"
                 },
-                "expr": "(sum by (org, repo) (increase(mitoshi_ci_runs_total{ref_class=\"default\",conclusion=~\"failure|timed_out\"}[1h])) or sum by (org, repo) (increase(mitoshi_ci_runs_total{ref_class=\"default\"}[1h])) * 0) / sum by (org, repo) (increase(mitoshi_ci_runs_total{ref_class=\"default\"}[1h]))",
+                "expr": "(sum by (org, repo) (increase(mitoshi_ci_runs_total{ref_class=\"default\",conclusion=~\"failure|timed_out\"}[1h])) or sum by (org, repo) (increase(mitoshi_ci_runs_total{ref_class=\"default\",conclusion=~\"success|failure|timed_out\"}[1h])) * 0) / sum by (org, repo) (increase(mitoshi_ci_runs_total{ref_class=\"default\",conclusion=~\"success|failure|timed_out\"}[1h]))",
                 "instant": true,
                 "range": false,
                 "intervalMs": 1000,
@@ -108,8 +108,8 @@
             "source": "mitoshi"
           },
           "annotations": {
-            "summary": "{{ $labels.org }}/{{ $labels.repo }}: more than 30% of default branch runs failed in the last hour",
-            "description": "Failed and timed out runs of the default branch over all its completed runs, one alert per repository. Pull request runs are not counted. Setup: set the environment variable MITOSHI_PROMETHEUS_UID to the uid of your Prometheus data source before Grafana loads this file; file provisioning expands it in datasourceUid. Create the folder named in the group, or change it. Alert queries cannot use dashboard variables, so the label matchers here are fixed: narrow them by org or repo if you need to."
+            "summary": "{{ $labels.org }}/{{ $labels.repo }}: more than 30% of the default branch runs that passed or failed in the last hour failed",
+            "description": "Runs of the default branch that failed or timed out, out of those that passed or failed, one alert per repository. Cancelled runs, skipped runs and pull request runs do not count. Setup: set the environment variable MITOSHI_PROMETHEUS_UID to the uid of your Prometheus data source before Grafana loads this file; file provisioning expands it in datasourceUid. Create the folder named in the group, or change it. Alert queries cannot use dashboard variables, so the label matchers here are fixed: narrow them by org or repo if you need to."
           }
         },
         {
@@ -219,7 +219,7 @@
         },
         {
           "uid": "mitoshi-run-duration-regression",
-          "title": "Mitoshi: p95 run duration 50% above last week",
+          "title": "Mitoshi: slowest 5% of runs take 50% longer than last week",
           "condition": "C",
           "data": [
             {
@@ -318,13 +318,13 @@
             "source": "mitoshi"
           },
           "annotations": {
-            "summary": "{{ $labels.org }}/{{ $labels.repo }} {{ $labels.workflow }}: p95 run duration is over 1.5 times its value a week ago",
-            "description": "p95 run duration of the last day divided by the p95 of the same day one week earlier. A workflow with no runs in either window has no value and stays quiet."
+            "summary": "{{ $labels.org }}/{{ $labels.repo }} {{ $labels.workflow }}: the slowest 5% of the runs take over 1.5 times as long as a week ago",
+            "description": "What the slowest 5% of the runs of the last day reach or pass (the 95th percentile, p95), divided by the same figure one week earlier. A workflow with no runs in either window has no value and stays quiet."
           }
         },
         {
           "uid": "mitoshi-queue-p95",
-          "title": "Mitoshi: queue p95 above 5 minutes",
+          "title": "Mitoshi: slowest 5% of runs wait over 5 minutes",
           "condition": "C",
           "data": [
             {
@@ -423,8 +423,8 @@
             "source": "mitoshi"
           },
           "annotations": {
-            "summary": "{{ $labels.org }}/{{ $labels.repo }}: runs wait over 5 minutes for a runner at p95",
-            "description": "Seconds between a run being created and its first job starting, p95 over the last 15 minutes. Look at the runs in flight panel for a capacity shortfall."
+            "summary": "{{ $labels.org }}/{{ $labels.repo }}: the slowest 5% of the runs wait over 5 minutes for a runner",
+            "description": "Seconds between a run being created and its first job starting: what the slowest 5% of the last 15 minutes reach or pass (the 95th percentile, p95). Look at the runs in flight panel for a capacity shortfall."
           }
         },
         {

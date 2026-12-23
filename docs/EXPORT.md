@@ -1,6 +1,6 @@
 # Export to Grafana, OTLP and incident tools
 
-Mitoshi can push the CI data of every repository it follows into the observability stack you already run. Everything here is opt-in and off by default, configured in the same file as the notification sinks (`mitoshi.yaml`, or the file named by `actions_config` for `server`), and every secret is read from an environment variable that the file only names.
+Mitoshi can push the CI data of every repository it follows into the observability stack you already run. Everything here is opt-in and off by default, configured in the same file as the destinations of alerts (`mitoshi.yaml`, or the file named by `actions_config` for `server`), and every secret is read from an environment variable that the file only names.
 
 | You want | Turn on | Lands in |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ Mitoshi can push the CI data of every repository it follows into the observabili
 
 The `exports` block is read by `serve` and `server` only. Mitoshi exports a run once, when it has completed and its jobs are read, whether or not somebody opened it, and only if it completed after the process started, so a restart never replays history: a run that ended while the server was off is never exported, nor is one that ended more than 6 hours before a server that was asleep saw it. An export reads every completed run in full, for its findings; the cost is in [CONFIG.md](CONFIG.md#a-completed-run). While the GitHub budget is low a run is exported without them: its span has no `mitoshi.findings.count`. A local `serve` that reads on demand exports only the runs somebody opens. Settings are read at start; restart to change them.
 
-A config file found by name in the working directory cannot turn on `exports`, an incident sink, [`issues`](CONFIG.md#issues) or [`badges`](CONFIG.md#badges): such a file is refused with a message to pass it with `--config`, the same rule that protects external detectors. A file given with `--config`, the user file and the `server` `actions_config` are trusted.
+A config file found by name in the working directory cannot turn on `exports`, an incident tool, [`issues`](CONFIG.md#issues) or [`badges`](CONFIG.md#badges): such a file is refused with a message to pass it with `--config`, the same rule that protects external detectors. A file given with `--config`, the user file and the `server` `actions_config` are trusted.
 
 ## Set up in 3 steps
 
@@ -79,12 +79,12 @@ scrape_configs:
 | `mitoshi_ci_rate_limit_remaining` | gauge | `identity` |
 | `mitoshi_ci_series_dropped_total` | counter | none |
 
-- Run duration runs from run creation to completion. Queue time is the wait before the first job started. Job duration is the runner time of one job, from its start to its end.
-- Buckets are fine enough to read a regression of a few tens of percent. Run and job duration use 15, 30, 45, 60, 90, 120, 180, 240, 300, 420, 600, 900, 1200, 1800, 2700, 3600, 5400, 7200 and 14400 seconds. Queue time uses 1, 2, 5, 10, 20, 30, 45, 60, 90, 120, 180, 300, 600, 900 and 1800 seconds. Time to green uses 1 minute to 7 days.
+- Run duration runs from run creation to completion. Waiting time is the wait before the first job started. Job duration is the time one job ran, from its start to its end.
+- Buckets are fine enough to read a regression of a few tens of percent. Run and job duration use 15, 30, 45, 60, 90, 120, 180, 240, 300, 420, 600, 900, 1200, 1800, 2700, 3600, 5400, 7200 and 14400 seconds. Waiting time uses 1, 2, 5, 10, 20, 30, 45, 60, 90, 120, 180, 300, 600, 900 and 1800 seconds. Time to green uses 1 minute to 7 days.
 - A flaky rerun is a run attempt above 1 that ended in success. `mitoshi_ci_flaky_prs_total` counts pull requests (one head branch each) that needed such a rerun, once per branch while Mitoshi remembers it (the last 4096).
-- Cost is in minor units (cents of USD) from the price table of the config (`cost.prices`); unpriced runs add nothing. Self-hosted runners cost nothing in the table, so they show runner time and billed minutes but no cost.
+- Cost is in minor units (cents of USD) from the price table of the config (`cost.prices`); unpriced runs add nothing. Self-hosted runners cost nothing in the table, so they show machine time and billed minutes but no cost.
 - `identity` is the GitHub identity in use followed by `@` and the owner it serves (for example `acme-app (7) @acme`), for at most 20 owners.
-- Failure rate is derived, not stored: `sum(rate(mitoshi_ci_runs_total{conclusion=~"failure|timed_out"}[1h])) / sum(rate(mitoshi_ci_runs_total[1h]))`. Add `ref_class="default"` to read the health of the default branch alone.
+- Failure rate is derived, not stored: `sum(rate(mitoshi_ci_runs_total{conclusion=~"failure|timed_out"}[1h])) / sum(rate(mitoshi_ci_runs_total{conclusion=~"success|failure|timed_out"}[1h]))`. Cancelled and skipped runs count in neither part, as on every page of the portal. Add `ref_class="default"` to read the health of the default branch alone.
 
 ### Jobs
 
@@ -98,13 +98,13 @@ To keep the label bounded, the first 12 distinct job names of each workflow keep
 
 ### Waste
 
-`mitoshi_ci_wasted_runner_seconds_total` adds the runner seconds that produced nothing new, by `reason`: `rerun` is the runner time of any run attempt above 1, and `cancelled` is the runner time of jobs that ended cancelled. Queue wait is not waste and is not counted. Cancelled and skipped runs are also in `mitoshi_ci_runs_total` under their `conclusion`.
+`mitoshi_ci_wasted_runner_seconds_total` adds the runner seconds that produced nothing new, by `reason`: `rerun` is the machine time of the jobs that a run attempt above 1 ran itself, and `cancelled` is the machine time of jobs that ended cancelled. Waiting time is not waste and is not counted. Cancelled and skipped runs are also in `mitoshi_ci_runs_total` under their `conclusion`.
 
 ### Runners
 
 `runner` names the class of machine and `os` is `linux`, `windows` or `macos`. The class is `self-hosted` when the job asked for it, otherwise the OS family plus `-arm`, `-large`, `-xl` or `-<N>-cores` when the label says so, with core counts snapped to 2, 4, 8, 16, 32, 64 and 96 (for example `linux`, `linux-arm`, `linux-8-cores`, `windows`, `macos-xl`). The vocabulary is small by design, so the label never carries a runner name or a custom label.
 
-Offline runners and runner pools are not exported. GitHub lists them only through a separate runner API that Mitoshi does not call, and the run data Mitoshi reads does not say which runners exist but sat idle. What Mitoshi can say is the demand side: `mitoshi_ci_runs_in_flight` and the queue-time histogram.
+Offline runners and runner pools are not exported. GitHub lists them only through a separate runner API that Mitoshi does not call, and the run data Mitoshi reads does not say which runners exist but sat idle. What Mitoshi can say is the demand side: `mitoshi_ci_runs_in_flight` and the waiting-time histogram.
 
 ### Queue depth and freshness
 
@@ -141,15 +141,15 @@ exports:
 
 Payload is OTLP/HTTP with JSON encoding (`Content-Type: application/json`), resource `service.name=mitoshi`, scope `mitoshi`.
 
-- **Traces.** One trace per run attempt: a run span (workflow name, conclusion, repository, branch, event, queue seconds, cost, finding count), one child span per job (runner name, group, OS, labels, queue seconds, billed minutes, conclusion) and one grandchild per started step (number, kind, conclusion). Sampler data is summarized as attributes on job and step spans (`mitoshi.runner.cpu.avg_pct`, `.cpu.p95_pct`, `.memory.peak_pct`, `.memory.peak_bytes`, `.iowait.avg_pct`), not as raw samples. Each finding is a `finding` event on the run span. Trace and span ids derive from repository, run id and attempt, so a retried request carries the same ids.
+- **Traces.** One trace per run attempt: a run span (workflow name, conclusion, repository, branch, event, queue seconds, cost, finding count), one child span per job (runner name, group, OS, labels, queue seconds, billed minutes, conclusion) and one grandchild per started step (number, kind, conclusion). Sampler data is summarized as attributes on job and step spans (`mitoshi.runner.cpu.avg_pct`, `.cpu.p95_pct`, `.memory.peak_pct`, `.memory.peak_bytes`, `.iowait.avg_pct`), not as raw samples. Each finding is a `finding` event on the run span, with its rule, severity, title, target and what happened (`mitoshi.finding.*`). Trace and span ids derive from repository, run id and attempt, so a retried request carries the same ids.
 - **Metrics.** The series of the table above, same names and labels, as cumulative sums, histograms and gauges, sent at each flush when something changed. The `mitoshi_ci_runs_in_flight` gauge is a reading of the moment, so it is sent at each flush.
 - **Delivery.** Ingest never waits: a run goes to a bounded queue and is dropped, with a warning, when the queue is full. Up to 4 attempts with backoff 1 s, 2 s, 4 s (`Retry-After` honoured, capped at 30 s) on network errors, 408, 425, 429 and 5xx; other 4xx are final. Redirects are not followed. On shutdown one last attempt flushes what is buffered. Log lines contain neither the endpoint nor the headers.
 
 Tested shapes: the payloads are pinned by golden files in `internal/export/testdata`. Not verified against each vendor: Grafana Alloy and the OpenTelemetry Collector accept this JSON on their OTLP/HTTP receiver; check the receiver of your vendor (Datadog, Honeycomb, Tempo, Mimir) accepts `application/json` before relying on it.
 
-## Alert sinks
+## Incident tools
 
-Sinks sit next to `webhook`, `slack`, `teams` and `generic`, with the same `on` events and the same delivery rules (bounded queue, 4 attempts, no redirects, never log the URL or a secret).
+An incident tool is one more type of [destination](CONFIG.md#sinks), next to `webhook`, `slack`, `teams` and `generic`, with the same `on` events and the same delivery rules (bounded queue, 4 attempts, no redirects, never log the URL or a secret).
 
 | `type` | Keys | Opens | Resolves |
 | --- | --- | --- | --- |
@@ -164,13 +164,14 @@ sinks:
   - { type: opsgenie, token_env: MITOSHI_OPSGENIE_KEY, on: [failure] }
 ```
 
-- The dedup key is `mitoshi:<repo>:<workflow>:<rule>`, where `<rule>` is `failure` for a failed run or the detector id (`PAR001`) for a finding. Repeated failures of one workflow update one incident instead of opening many. A key longer than 255 characters is replaced by a SHA-256 of it.
+- The dedup key is `mitoshi:<repo>:<workflow>:<rule>`, where `<rule>` is `failure` for a failed run or the detector id (`PAR001`) for a finding. Repeated failures of one workflow update one incident instead of opening many. GitHub gives each try of an update of Dependabot a new name, so an update counts under what it updates, such as `Dependabot: npm in /web for vite`, and its next try that passes resolves the incident. A key longer than 255 characters is replaced by a SHA-256 of it.
 - A run that concludes `success` resolves every incident Mitoshi opened for the same repository and workflow whose rule did not fire again in that run.
 - The [browser test events](CONFIG.md#browser-tests) have one incident per repository: `mitoshi:<repo>:broken_test` closes when every test it was opened for passed again (or went into quarantine), `mitoshi:<repo>:flaky_rate` when the rate was at or below the number for 20 runs. They map to `high` and `medium`.
 - Severities map to the tool: `critical` to PagerDuty `critical` and Opsgenie P1, `high` and a failed run to `error` and P2, `medium` to `warning` and P3, lower to `info` and P4 or P5.
 - An incident follows the newest run. A green run resolves only what an earlier run opened, and a failed run that ended before the last green one opens nothing, whatever the order in which they are read. A green run whose findings were not read resolves `failure` only.
-- Open incidents are remembered in memory (at most 4096 per sink). After a restart Mitoshi does not know what it opened, so an incident left open at restart is closed from the tool, not by the next green run.
-- The key does not include the branch. A green run of one branch resolves an incident opened by another branch of the same workflow; point alerting sinks at workflows that run on your default branch.
+- Open incidents are remembered in memory (at most 4096 per destination). After a restart Mitoshi does not know what it opened, so an incident left open at restart is closed from the tool, not by the next green run.
+- [`mitoshi analyze`](guide/10-cli-tui-mcp.md#tell-the-team-when-a-run-ends) reads one run and ends, so it does not know what is open. A failed run opens the incident of its workflow, and a green run always sends the message that resolves it, whether or not one is open. It never resolves the incident of a finding, and it takes the run you name for the newest one.
+- The key does not include the branch. A green run of one branch resolves an incident opened by another branch of the same workflow; let an incident tool hear only of workflows that run on your default branch.
 
 ## Grafana dashboard
 
@@ -182,18 +183,18 @@ Rows and panels:
 
 | Row | Panels |
 | --- | --- |
-| Top | failure rate and p95 run duration, each with the previous period and the change; runs, cost, flaky reruns; when the export started and the time since the last exported run |
-| Default branch | failure rate, red or green now, time to green p50 and p90, a red and green timeline per workflow, time to green by workflow |
+| Top | failure rate and the duration of the slowest 5% of the runs, each with the previous period and the change; runs, cost, flaky reruns; when the export started and the time since the last exported run |
+| Default branch | failure rate, red or green now, the usual time to green and that of the slowest 10%, a red and green timeline per workflow, time to green by workflow |
 | Reliability | failure rate by repository, runs by conclusion, failure rate and runs by branch type, findings by rule and severity |
-| Speed | run duration heatmap, p50 and p95 over time, slowest workflows by p95 |
-| Jobs | slowest jobs by p95, job failure rate, job duration p95 over time |
+| Speed | run duration heatmap, the usual duration and the slowest 5% over time, the slowest workflows |
+| Jobs | the slowest jobs, job failure rate, the slowest 5% of a job over time |
 | Flaky reruns | flake rate by repository, default branch against pull requests, pull requests hit by flakes, flaky reruns by repository |
-| Waste | wasted runner time by reason and by workflow, cancelled and skipped runs |
+| Waste | wasted machine time by reason and by workflow, cancelled and skipped runs |
 | Runners | runner minutes, billed minutes and cost by runner class and OS |
-| Queue and capacity | runs in flight by state, queue time p50 and p95, queued runs now |
+| Queue and capacity | runs in flight by state, the usual waiting time and the slowest 5%, queued runs now |
 | Cost and quota | cost by repository, GitHub quota per identity |
 
-Annotations mark when REG001 (a duration regression finding) fired and when a default branch turned red. Data links on the series and tables open the matching Mitoshi page (fleet, runs, pull requests or trends of the repository) with the dashboard time range, `var-workflow` and `var-ref`, and never a run id: the series have none, and Mitoshi is where a single run is read.
+Annotations mark when REG001 (a job or a step was slower than usual) fired and when a default branch turned red. Data links on the series and tables open the matching Mitoshi page (fleet, runs, pull requests or trends of the repository) with the dashboard time range, `var-workflow` and `var-ref`, and never a run id: the series have none, and Mitoshi is where a single run is read.
 
 When the series arrive through OTLP into Mimir or Grafana Cloud, names and labels are the same as in the Prometheus table, so the same dashboard works.
 
@@ -205,8 +206,8 @@ When the series arrive through OTLP into Mimir or Grafana Cloud, names and label
 | --- | --- | --- |
 | `mitoshi-default-branch-failure-rate` | failure rate on `ref_class="default"` per repository over 1 hour is above 0.3 | 15 min |
 | `mitoshi-default-branch-red` | a workflow on the default branch is red | 1 hour |
-| `mitoshi-run-duration-regression` | p95 run duration of the last day is above 1.5 times the same p95 a week earlier | 30 min |
-| `mitoshi-queue-p95` | queue time p95 over 15 minutes is above 300 seconds | 15 min |
+| `mitoshi-run-duration-regression` | the slowest 5% of the runs of the last day take over 1.5 times as long as a week earlier (p95) | 30 min |
+| `mitoshi-queue-p95` | the slowest 5% of the runs of 15 minutes wait over 300 seconds (p95) | 15 min |
 | `mitoshi-series-dropped` | any series was refused by the cap | 5 min |
 | `mitoshi-export-stale` | no run has been exported for 24 hours (a missing series also alerts) | 5 min |
 

@@ -6,7 +6,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
-// Report is the body of GET /api/tuning: where the runner time of the window went, what of it bought nothing, and the changes worth making, best first.
+// Report is the body of GET /api/tuning: where the machine time of the window went, what of it bought nothing, and the changes worth making, best first.
 // PartialBefore is the time before which some runs are not known, null when none is missing.
 type Report struct {
 	Since         time.Time           `json:"since"`
@@ -52,16 +52,17 @@ type RunnerReport struct {
 
 // StorageReport is the body of GET /api/tuning/storage: how much each repository keeps in caches or, for one repository, its caches and artifacts, what the caches save and the changes worth making.
 type StorageReport struct {
-	Usage           []RepoUsage     `json:"usage"`
-	UsageReads      model.ReadState `json:"usage_reads"`
-	Repo            string          `json:"repo,omitempty"`
-	Caches          *CacheReport    `json:"caches"`
-	CachesReason    string          `json:"caches_reason,omitempty"`
-	Artifacts       *ArtifactReport `json:"artifacts"`
-	ArtifactsReason string          `json:"artifacts_reason,omitempty"`
-	Pays            []CachePay      `json:"pays"`
-	Suggestions     []Suggestion    `json:"suggestions"`
-	Pending         int             `json:"pending"`
+	Usage           []RepoUsage         `json:"usage"`
+	UsageReads      model.ReadState     `json:"usage_reads"`
+	Repo            string              `json:"repo,omitempty"`
+	Caches          *CacheReport        `json:"caches"`
+	CachesReason    string              `json:"caches_reason,omitempty"`
+	Artifacts       *ArtifactReport     `json:"artifacts"`
+	ArtifactsReason string              `json:"artifacts_reason,omitempty"`
+	Pays            []CachePay          `json:"pays"`
+	Suggestions     []Suggestion        `json:"suggestions"`
+	Coverage        model.StatsCoverage `json:"coverage"`
+	Pending         int                 `json:"pending"`
 }
 
 // RepoUsage is how much one repository keeps in caches, against the size at which GitHub starts to evict unless the repository raised it.

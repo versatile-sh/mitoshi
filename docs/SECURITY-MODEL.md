@@ -2,48 +2,58 @@
 
 What mitoshi stores, who can read it, what can go wrong and which control answers each risk. To report a vulnerability, follow [SECURITY.md](../SECURITY.md).
 
-The storage controls (row-level security, the reach of a request, append-only audit, retention) live in `internal/store` and `internal/reach`. The HTTP-layer controls (sessions, webhook and OIDC checks, limits, audit events) live in `internal/server` and are tested there.
+The storage controls (row-level security, the reach of a request, append-only audit, retention) live in `internal/store` and `internal/reach`. The HTTP-layer controls (sessions, webhook and OIDC checks, limits, audit events) live in `internal/server` and are tested there. The [checklist](SECURITY-HOMOLOGATION.md) names where each control is enforced and the test that proves it.
 
 ## Data inventory
 
-| Data handled or modeled | Where it comes from | Why |
+| Data | Where it comes from | Why |
 | --- | --- | --- |
 | Run metadata: workflow, branch, commit SHA, title, actor login, status, timestamps, URLs | GitHub API and webhooks | The runs list and trends |
 | Run revision (`rev`) and GitHub's last update time (`github_updated_at`) on each stored run, and bus hints made of ids and the revision | The server | Replicas agree on what changed and an older update never overwrites a newer one; in `platform.mode: ha` every pod reads runs from Postgres instead of GitHub |
-| Job and step names, timings, conclusions, runner labels | GitHub API | Durations, shard balance, critical path |
+| Job and step names, timings, conclusions, runner labels | GitHub API | Durations, shard balance, longest path |
 | Runner samples: CPU, memory, disk and network counters, pressure stall figures, the **executable names** of the heaviest processes, test progress counters | The `sample` command in the job | Footprint per step, saturation findings |
+| Results of tests: names, outcomes, durations, error text and steps, and for browser tests an index of their screenshots, videos and traces | The reports that a job uploads as artifacts | The Tests tab, flaky tests, comparisons between runs |
+| Job logs, only with a [blob store](#blob-store-logs-and-sealed-samples), and by default only those of failed jobs | GitHub API | Search in the logs |
 | Analyses: the findings and their evidence numbers | Computed by the server | History, "better or worse than before" |
-| Audit entries: time, actor, action, target | The server | Accountability |
+| People: subject at the sign-in provider, GitHub login, email address and groups; the names and addresses of the directory when the provider sends them by SCIM | GitHub, the sign-in provider | Sign-in and permissions |
+| Credentials: the GitHub token of a session, encrypted; session ids and API tokens, only as SHA-256 | The sign-in, the settings | To check a request; a copy of the table opens nothing |
+| Choices of a person: followed repositories, dashboards, view settings, under a hash of the login | The dashboard | The same view on every device |
+| Questions to the assistant and its answers | The person and the model | A conversation can go on later |
+| Audit entries: time, actor, action, target, client address | The server | Accountability |
 
-There are no dedicated telemetry fields for workflow logs, credentials, process arguments, environment, source code or artifacts. Titles and other free text can still contain sensitive information. Treat them as untrusted. In `platform.mode: ha` the server persists every run it reads or receives (same tenant policy, no new table); in single mode only the local `run` command writes the run table. The sampler records a process name only; it drops everything after the executable. Review dashboard escaping when the React sources are available.
+[Every table](#every-table) says what the database holds and what ends a row. In `platform.mode: ha` the server persists every run it reads or receives (same tenant policy, no new table); in single mode only the local `run` command writes the run table.
+
+A runner sample has no field for log lines, credentials, process arguments, environment variables, source code or artifacts: the sampler records the name of a program and drops everything after it.
+
+Titles, names of tests, error text and log lines are free text of other people. They can still hold sensitive information, and they are untrusted. The dashboard shows them as text: it writes no HTML from data (`TestTheDashboardWritesNoHTMLFromData`), and the policy of the page runs only the script files of the server (`TestSecurityHeadersAreComplete`). The description of a pull request comes from GitHub as HTML. It is built again from a list of allowed elements, without scripts, styles and pictures (`web/src/features/prs/HtmlBody.test.tsx`).
 
 ## Permissions per mode
 
 | Mode | Credential | Can read | Can write to GitHub |
 | --- | --- | --- | --- |
-| `serve` and `watch` | The user's own token (`GH_TOKEN`, `gh auth token`) | What that token can read | Nothing |
-| `server` | GitHub App installation (read-only permissions) and the visitor's OAuth identity | Repositories where the App is installed **and** the visitor has access | Nothing by default; opt-in per feature |
-| `sample` in a job | The job's OIDC token, audience-bound | Nothing | Pushes its own samples to the server |
+| `serve` and `watch` | The user's own token (`GH_TOKEN`, `gh auth token`) | What that token can read | Nothing by itself. A person can set up the webhook of a repository ([**Set up events**](guide/22-data-sources.md#register-the-webhook-from-settings)) and, when `github.actions.write` is on, rerun, cancel, dispatch, approve and merge ([github actions](CONFIG.md#github-actions)) |
+| `server` | GitHub App installation ([six rights, read only](guide/06-team-server.md#the-rights-of-the-app)) and the visitor's GitHub identity | Repositories where the App is installed **and** the visitor has access ([one exception](AUTHZ.md#people-without-a-github-account), off until a binding asks for it) | Nothing by itself. The webhook and the actions need rights to write that the App does not ask for, and an action runs with the token of the person who asks for it |
+| `sample` in a job | With `relay: otlp` the job's OIDC token, audience-bound; with `relay: checkrun` the GitHub token of the job | Nothing, except the jobs of its own run where the runner does not say its number | Nothing by itself: the samples go to an artifact of the run or to your server. With `relay: checkrun` they go into a check run, which needs `checks: write` ([relays](guide/04-sampler-action.md#relays)) |
 | `analyze`, `mcp` | The caller's token | Same as `serve` | A pull request comment with `analyze --comment` and a commit status with `analyze --status`, only when asked |
 
 ## Token handling
 
 - In local mode the token lives in the process. The browser talks to the local server; it never receives the token, and the server never echoes it.
-- In server mode the App private key is read from a file, installation tokens are minted in memory and expire in an hour, the webhook secret and OAuth client secret come from the environment. None is written to the store, to logs or to error messages.
-- GitHub OAuth authenticates visitors. Repository read decisions are cached for up to 60 seconds. A live event stream checks access only when opened.
-- Sampler OIDC verifies the configured issuer, audience, repository, run and attempt. The sampler supplies the job ID. Webhooks use constant-time HMAC verification.
-- Session cookies are signed, HttpOnly and SameSite=Lax. Configure the public URL with HTTPS to enable Secure and HSTS. Sessions end at an absolute limit (12 hours by default) and, when configured, after an idle period; the id is replaced at sign-in and when roles change. Writes that carry the cookie must come from the server's own origin.
+- In server mode the App private key is read from a file, and installation tokens are minted in memory and expire in an hour. The webhook secret and the client secret come from an environment variable or a file; a configuration that holds a secret itself is refused (`TestParseConfigRefusesLiteralSecrets`). None is written to the store, to logs or to error messages.
+- A person signs in with GitHub or with the sign-in provider of the company. The decision about a repository is cached for up to 60 seconds. A live event stream checks access when it opens and again at every ping, 15 seconds apart (`TestStreamEndsWhenTheSessionIsRevoked`).
+- The OIDC token of a job is checked for its signature, issuer, audience and end, and it says which repository, run and attempt the samples belong to. A sample that names another run is refused (`TestIngestOIDC`). The sampler supplies the job ID, and a job that is not part of the run is refused. Webhooks use constant-time HMAC verification.
+- Session cookies are signed, HttpOnly and SameSite=Lax. Configure the public URL with HTTPS to enable Secure, HSTS and the `__Host-` prefix of the names, with which a browser takes a cookie from this host only and not from another site of the same domain. Sessions end at an absolute limit (12 hours by default) and, when configured, after an idle period; the id is replaced at sign-in and when roles change. Writes that carry the cookie must come from the server's own origin.
 
 ## Tenant isolation
 
 The tenant is the repository owner. Four layers keep one apart from another, and each of them has to fail for data to cross:
 
 1. **The decision.** Every route asks the guard for one action on one repository, one tenant or the whole server ([the route matrix](AUTHZ.md#route-authorization-matrix)).
-2. **The reach of the request** (`internal/reach`). In team mode a request starts with an empty reach, and only a decision adds to it: an allowed action on a repository adds that repository, a verified run token adds the repository of its run, an allowed audit action adds the rows of that tenant, and an allowed action on the whole server adds everything. Each method of each store that takes a repository or a tenant, and each read with the token of the GitHub App, asks the reach first. So a route that forgets its check, or checks one repository and reads another, gets an error and no data. That is a defect and never a normal answer: it is counted in `mitoshi_out_of_reach_total` and logged with the name of the route, and the tests fail when any of their requests causes one.
+2. **The reach of the request** (`internal/reach`). In team mode a request starts with an empty reach, and only a decision adds to it: an allowed action on a repository adds that repository, a verified run token adds the repository of its run, an allowed audit action adds the rows of that tenant, the right to use the assistant adds the rows of that organization for its conversations, a badge that the operator opened adds its repository, the right to change shared dashboards adds the rows of the server itself, and an allowed action on the whole server adds everything. Each method of each store that takes a repository or a tenant, and each read with the token of the GitHub App, asks the reach first. So a route that forgets its check, or checks one repository and reads another, gets an error and no data. That is a defect and never a normal answer: it is counted in `mitoshi_out_of_reach_total` and logged with the name of the route, and the tests fail when any of their requests causes one.
 3. **The scope of the statement.** Store transactions set `app.tenant` locally, from the owner in the repository name, and refuse a repository of another owner. Work of the server itself has no request: the poller and the sweepers reach every tenant, and a job of the queue is bound to one with `store.WithTenant`.
 4. **Forced row-level security** in Postgres on every table that holds data of a tenant, for the role `mitoshi_app`, which owns no table and cannot bypass a policy. A maintenance wildcard permits cross-tenant reads and deletes for the sweepers; a request that was not allowed on the whole server cannot use it.
 
-`audit` and `audit_head` have no wildcard policy: the only way to read the chain of a tenant is to name it.
+`audit` and `audit_head` have no wildcard policy: the only way to read the entries of a tenant is to name it. Two functions of the schema owner look at all chains, and neither gives an entry: `audit_tails()` gives the last number and the last hash of each chain, for the [audit stream](GOVERNANCE.md#audit-stream), and `audit_actor_scan()` gives the names in each chain that belong to a person who is erased.
 
 Local mode is not bound to a reach: one person owns the machine, the token and the files.
 
@@ -80,15 +90,15 @@ A [replay](REPLAY.md) shows the pages of a browser test at each step. Such a pag
 
 | What could go wrong | What prevents it | Proven by |
 | --- | --- | --- |
-| A script of the page runs | The page is taken apart and written again from a list of allowed elements and attributes: no script, no handler, no `javascript:`, no plug-in, no `<meta>` or `<base>`. The policy of the document has `default-src 'none'` and no `script-src`, and the frame is sandboxed without `allow-scripts` | `page_test.go` and its fuzz test, `web/e2e/replay.e2e.ts` |
+| A script of the page runs | The page is taken apart and written again from a list of allowed elements and attributes: no script, no handler, no `javascript:`, no plug-in, no `<meta>` or `<base>`. The policy of the document has `default-src 'none'` and no `script-src`, and the frame is sandboxed without `allow-scripts` | `TestHostileDocumentsBecomeStillPictures` and `FuzzPage`, `web/e2e/replay.e2e.ts` |
 | It reads the session or the portal | `sandbox` in the header and on the frame gives it an opaque origin: no cookie, no storage, no access to the parent. The policy of the portal is unchanged; its frames are its own origin only | `web/e2e/replay.e2e.ts` |
-| It sends something out, or tells somebody that the page was opened | Styles, pictures and fonts are `data:` addresses inside the document. Every other address is replaced, in attributes and in style sheets, and the policy refuses what is left. No form, no link, no `ping`, no DNS prefetch, `no-referrer` | `css_test.go` and its fuzz test, `web/e2e/replay.e2e.ts` |
-| It is opened alone, or in a frame of another site | It is served only to a frame (`Sec-Fetch-Dest`), with `frame-ancestors 'self'`, `X-Frame-Options` and a same-origin resource policy. Opened alone it would still have the `sandbox` of the header | `api_e2e_replay_test.go` |
+| It sends something out, or tells somebody that the page was opened | Styles, pictures and fonts are `data:` addresses inside the document. Every other address is replaced, in attributes and in style sheets, and the policy refuses what is left. No form, no link, no `ping`, no DNS prefetch, `no-referrer` | `TestRewriteCSS` and `FuzzRewriteCSS`, `web/e2e/replay.e2e.ts` |
+| It is opened alone, or in a frame of another site | It is served only to a frame (`Sec-Fetch-Dest`), with `frame-ancestors 'self'`, `X-Frame-Options` and a same-origin resource policy. Opened alone it would still have the `sandbox` of the header | `TestAPageOfAReplayIsServedAsAHostileDocument`, `web/e2e/replay.e2e.ts` |
 | It looks like Mitoshi and asks for a password | It is drawn inside a labelled frame of the viewer, takes no key and no focus, and no form in it can be sent | `web/e2e/replay.e2e.ts` |
-| A small archive fills the memory or the disk | Limits on entries, on unpacked bytes counted while reading, on events, steps, elements, attributes, depth, styles that import each other and inner documents; what a page may read and write is counted before it is done. Four replays stay open at most, two are read at a time, and the private file has no name | `page_test.go`, `trace_test.go`, `recording_test.go` and their fuzz tests |
-| A path of the archive or a source file leads elsewhere | Entries are looked up by name in the archive and never written under it; a source file is one that the recording carries, never a file of the server | `trace_test.go` |
-| A client asks for the replay of another run | The route takes the ids of a test and of a file, which only the stored index of the authorised run resolves; the rules are those of the media | `api_e2e_replay_test.go` |
-| A password typed in a test is shown | The recorder writes `••••••••` for the value of a password field and of what the configuration names, in the page and in the step, before anything leaves the browser. Playwright writes traces without that, so the reader hides the value of password fields and of the step that filled one | `page_test.go`, `web/e2e/replayRecorder.e2e.ts` |
+| A small archive fills the memory or the disk | Limits on entries, on unpacked bytes counted while reading, on events, steps, elements, attributes, depth, styles that import each other and inner documents; what a page may read and write is counted before it is done. Four replays stay open at most, two are read at a time, and the private file has no name | `TestPagesThatGrowWithoutEndAreRefused`, `TestSheetsThatImportEachOtherEnd`, `TestATraceThatUnpacksWithoutEndStopsAtItsLimit`, `TestHostileRecordings`, `FuzzTrace` and `FuzzRecording` |
+| A path of the archive or a source file leads elsewhere | Entries are looked up by name in the archive and never written under it; a source file is one that the recording carries, never a file of the server | `TestPathsInsideATraceNeverLeaveIt` |
+| A client asks for the replay of another run | The route takes the ids of a test and of a file, which only the stored index of the authorised run resolves; the rules are those of the media | `TestAReplayNeedsExport`, `TestOnlyARecordedAttemptOpens` |
+| A password typed in a test is shown | The recorder writes `••••••••` for the value of a password field and of what the configuration names, in the page and in the step, before anything leaves the browser. Playwright writes traces without that, so the reader hides the value of password fields and of the step that filled one | `TestSecretsStayOutOfPagesAndSteps`, `web/e2e/replayRecorder.e2e.ts` |
 
 What stays: a page can show whatever the test had on its screen, so a replay needs `export`, like a screenshot. The style parser of the browser still reads what the page brought; it does so in a sandboxed frame, as with any picture. The still page was checked in Chromium; Firefox and Safari have the same rules for `sandbox` and the policy, but no test of ours runs there.
 
@@ -124,6 +134,14 @@ A chat reads a link with a robot that has no session, and shows what it read to 
 - **Browser.** The pictures have `Content-Security-Policy: default-src 'none'; sandbox`, `nosniff`, no cookie, no CORS header, and `Cross-Origin-Resource-Policy: cross-origin`.
 - **Known limit.** The address in a card comes from the request when the server has no `public_url`. A proxy on the same machine that passes on an `X-Forwarded-Host` of its caller lets that caller choose it, for the one answer that the caller gets; it is never kept.
 
+## The link to a dashboard
+
+**Copy link** on a dashboard puts its layout into the address: the names of its panels, their sizes, the repositories that panels are held to, a title, the time range and the filters of the page. There is no data in it, no token and no name of a person, and the server stores nothing for it.
+
+- **The address is untrusted.** `web/src/features/board/layoutCode.ts` reads it as a layout and as nothing else. A part that is missing or too much, a size or a name that cannot be, more than 24 panels, more than 6 rows and columns inside each other or more than 6,000 characters, and the page refuses it as a whole and says so. The title is shown as text, one line of at most 60 characters, without control characters and without those that turn the direction of the text.
+- **It gives no access.** Every panel asks the same API as every other page, with the session of the person who reads it. A panel about a repository that this person cannot read asks for nothing and says so, and so does a panel that this version does not know. Opening a link changes nothing that is stored for the account.
+- **What it tells.** Whoever gets the link reads the names of the repositories in it, and so does the access log of a proxy in front of the server. A panel whose repository the sender cannot see is left out.
+
 ## Assistant retrieval
 
 `search_logs` in the assistant uses `internal/ai/retrieval` over `log_chunks` and, when embeddings are on, `chunk_embeddings`.
@@ -136,7 +154,7 @@ A chat reads a link with a robot that has no session, and shows what it read to 
 
 ## Extensions
 
-An [extension](guide/31-extensions.md) is a folder on the disk of the server that adds detectors, test readers, sinks, panels, prices or links. Whoever can write in that directory decides what Mitoshi does with the runs, so it has the trust of the configuration file.
+An [extension](guide/31-extensions.md) is a folder on the disk of the server that adds detectors, test readers, destinations of alerts, panels, prices or links. Whoever can write in that directory decides what Mitoshi does with the runs, so it has the trust of the configuration file.
 
 | An extension can | An extension cannot |
 | --- | --- |
@@ -174,7 +192,7 @@ What each table of the database holds, and what ends a row of it. The erasure of
 | Table | Holds | A row ends |
 | --- | --- | --- |
 | `runs`, `analyses`, `test_results` | Runs with their jobs, the findings, the tests of each job | `runs_days` |
-| `run_completions` | Which runs were already announced to the sinks, so that two replicas do not announce one twice | `runs_days` |
+| `run_completions` | Which runs were already announced to the destinations, so that two replicas do not announce one twice | `runs_days` |
 | `ai_usage` | Tokens and cost of the assistant, for each person, model and day | `runs_days` |
 | `samples`, `sample_chunks` | Runner samples, as they arrive and sealed | `samples_days` |
 | `job_logs`, `log_chunks` | Index of stored job logs and the excerpts that search reads | `logs_days` |
@@ -188,25 +206,27 @@ What each table of the database holds, and what ends a row of it. The erasure of
 | `audit_head`, `audit_marks` | The last hash of each chain; how far each audit stream has sent | Never; one row for each organization and stream, no person in it |
 | `ai_conversations`, `ai_messages` | Questions and answers of the assistant | The organization's `retention_days`, or when the person deletes them |
 | `ai_turns` | An answer that is being written | Minutes |
-| `sessions` | Signed-in people: name, subject, hashed session id; GitHub token encrypted | At sign-out, or after `session.ttl_minutes` (12 hours) |
+| `sessions` | Signed-in people and personal API tokens: name, subject, hashed session id; GitHub token encrypted | At sign-out, or after `session.ttl_minutes` (12 hours); the row behind an API token ends with that token, at the latest after `tokens.max_days` |
 | `login_states`, `device_flows` | A sign-in that is in progress | 10 and 15 minutes |
 | `mcp_sessions` | Connected agents | An hour without a call |
-| `identity_links` | Which GitHub account belongs to a company subject | When it is unlinked |
+| `identity_links` | Which GitHub account belongs to a person of a sign-in provider: issuer, subject, login and day | When an administrator releases it, or the person is erased |
 | `identity_revocations` | People whose sessions were ended | When no older session can be valid |
 | `scim_users`, `scim_groups`, `scim_group_members` | The directory that the identity provider writes | When the provider deletes them |
 | `api_tokens` | Name, owner, scopes and SHA-256 of each token | `audit_days` after it was revoked or expired |
 | `service_accounts` | Accounts for automation | When an administrator deletes them |
 | `settings_versions` | Every version of the settings and bindings, with who changed them | Kept, because it is the way back to an older version |
 | `user_preferences` | Followed repositories, view settings and dashboards of a person, under a hash of the login | When the person is erased |
-| `run_follows` | Which runs a person follows, what was last seen of each and the sinks that hear how it ends, under a hash of the login | A day after the run ended, or when the person stops following it |
+| `shared_dashboards` | Dashboards that everybody on the server sees: name, layout and the repositories of its panels, no person | When somebody with `share_dashboards` deletes it |
+| `run_follows` | Which runs a person follows, what was last seen of each and the destinations that hear how it ends, under a hash of the login | A day after the run ended, or when the person stops following it |
 | `webhook_deliveries` | Ids of handled deliveries | 48 hours |
 | `jobs` | Background work: ids, never content | When done; a failed one after 14 days |
 | `cache_entries` | Answers of GitHub, and what each job did with its caches as its log told, in local mode only | The oldest first, above 256 MB; job logs already above 128 MB |
 | `schema_migrations` | Versions of the schema | Never |
+| `server_beat` | One row: when a server last wrote to this database, and a counter, by which a server notices a database that was brought back from a backup | Never |
 
 ## Limits of a request
 
-A team server bounds every route (`internal/server/guard/limits.go`, `LimitAuth` in `security.go`). Local mode has one person and only the limits on size and time.
+A team server bounds every route (`LimitRequests` in `internal/server/guard/limits.go`, `LimitAuth` in `internal/server/guard/security.go`). Local mode has one person and only the limits on size and time.
 
 | What | Limit | Answer |
 | --- | --- | --- |
@@ -217,7 +237,12 @@ A team server bounds every route (`internal/server/guard/limits.go`, `LimitAuth`
 | All requests answered at the same time | 4,096 | `503` |
 | Body | 1 MiB; the routes that machines write to have their own, 25 MiB at the most (the webhook) | `413` |
 | Headers | 64 KiB | `431` |
-| Time | 10 seconds to send the headers, 30 seconds for the whole request, 30 seconds to take the answer (a live stream, a download of the audit log and a video have longer) | The connection closes |
+| Time to ask | 10 seconds to send the headers, 30 seconds for the whole request | The connection closes |
+| Time to answer | 28 seconds for the server to answer, 30 seconds until the caller has the answer | `504` with the code `timed_out`, then the connection closes. A read says when to ask again and goes on from what was read; a change says that part of it may have happened |
+| Reading that goes on behind an answer | A run 5 minutes, 64 runs at a time per poller; the runs of a statistics page 15 minutes, four reads of a kind at a time | It ends, and the next request goes on from what was read |
+| Live stream | Ends when its reader takes nothing for 15 seconds, however slow it reads otherwise, and at the next ping when the session is over | The connection closes and its place is free |
+
+Some routes have a time of their own (`internal/server/patience.go`), because their work is long by nature: 10 minutes for a video, a trace and a recording of a test, 5 minutes for the check of the audit log and 30 minutes for its download, 16 minutes for an erasure, and 11 minutes for a turn of the assistant. A change goes on when its caller leaves, so that it is never half done because somebody closed a page, and it still ends with the time of its request.
 
 Some routes are stricter: sign-in and the changes of an administrator (2 per second for each address, burst 60), samples, webhook deliveries, reports and SCIM (10 per second for each address, burst 20). The routes that machines write to count by address and not by token, because many jobs share one token.
 
@@ -226,15 +251,18 @@ A refusal carries `Retry-After`, counts in `mitoshi_requests_refused_total` by r
 What these limits do not do: every replica counts for itself, everybody behind a proxy that is not in `trusted_proxies` counts as one address, and a flood from many addresses is for the network in front of the server to stop.
 
 ## Audit log
-Authentication, policy decisions, admin changes, denied credentials, cross-site write refusals, throttling, retention sweeps and webhook events attempt audit writes, each with the request id and the client address. Denials are rate limited. Failed writes log warnings. See [GOVERNANCE.md](GOVERNANCE.md#what-is-recorded). The table is append-only for the app role (no `UPDATE` or `DELETE` grant) and guarded by triggers that refuse changes and truncation. Entries carry the actor login, never a token; the client address is the one the trusted proxies forward.
+
+Authentication, policy decisions, admin changes, denied credentials, cross-site write refusals, throttling, retention sweeps and webhook events are written to the audit log, each with the request id and the client address ([what is recorded](GOVERNANCE.md#what-is-recorded)). Denials are rate limited. A change of an administrator whose entry cannot be written answers `500` (`TestSettingsPatchFailsClosedWhenTheAuditWriteFails`); any other entry that cannot be written leaves a warning in the log of the server.
+
+The table is append-only for the app role (no `UPDATE` or `DELETE` grant) and guarded by triggers that refuse changes and truncation. An entry names the person by the subject at the sign-in provider and the GitHub login, never by a token; the client address is the one the trusted proxies forward.
 
 ## Threat model (STRIDE)
 
 | Threat | Example | Control |
 | --- | --- | --- |
 | Spoofing | Forged webhook; a job pushing samples for another run; stolen session | Webhook HMAC checked in constant time; OIDC token with issuer and audience pinned, run identity from claims; signed cookies with Secure under HTTPS; short-lived installation tokens |
-| Tampering | Editing history or audit rows; a malicious step name altering the UI | Append-only audit with grants and triggers; the app role cannot rewrite the audit table; dashboard rendering requires review |
-| Repudiation | A user denies viewing a private run | Partial event history only. Individual run views cannot be reconstructed |
+| Tampering | Editing history or audit rows; a malicious step name altering the UI | Append-only audit with grants and triggers; the app role cannot rewrite the audit table; text from CI is shown as text, in a page that runs only the scripts of the server |
+| Repudiation | A user denies viewing a private run | Each allowed decision of a request is in the audit log with the person, the action and the repository (`TestAuditRecordsEveryDecision`); refused ones are too, up to 30 at once and then one a second for each caller and action (`TestDeniedDecisionsAreAuditedButRateLimited`). Which run was opened is not, and a check that repeats by itself writes nothing: that of an open stream, and that of a list that leaves out what a person may not read |
 | Information disclosure | Tenant A reads tenant B; secrets in samples; token to the browser | Forced RLS with maintenance exception; samples hold process names only; job logs are stored only when `platform.logs.index` is on, under a tenant-scoped key, KMS-encrypted on S3, with only an excerpt indexed; token never leaves the server; an answer is compressed only for the dashboard itself, so its size tells another site nothing (BREACH) |
 | Denial of service | Flooding a route, ingest or the webhook | [Limits of a request](#limits-of-a-request) on every route, per-run sample caps, bounded in-memory store |
 | Elevation of privilege | App role writes everywhere; a compromised pod | Read-only GitHub permissions; app role without `BYPASSRLS`; non-root, read-only filesystem, no capabilities, seccomp, configure explicit GitHub CIDRs for egress |
@@ -242,9 +270,9 @@ Authentication, policy decisions, admin changes, denied credentials, cross-site 
 ## Supply chain
 
 - GitHub Actions in this repository are pinned to commit SHAs.
-- Dependencies are permissive only (MIT, BSD, Apache-2.0, ISC); a copyleft dependency fails review. The Postgres driver is `pgx` (MIT).
-- Binaries are static (`CGO_ENABLED=0`, `-trimpath`) in a distroless non-root image. The manual release requires dashboard sources and produces signed archives, image signatures, provenance and application SBOMs. [Verify the evidence](VERIFY.md) before use.
-- Dependabot updates are reviewed and merged by the maintainers.
+- Dependencies are permissive only (MIT, BSD, Apache-2.0, ISC). A release stops when a Go module or a package of the dashboard has another licence (`tools/release/archives.sh`, `tools/release/web-sbom.sh`). The Postgres driver is `pgx` (MIT).
+- Binaries are static (`CGO_ENABLED=0`, `-trimpath`) in a distroless non-root image. A release is started by hand and builds the dashboard from its lockfile. It has signed archives, image signatures, provenance, and SBOMs of the program and of the dashboard. [Verify the evidence](VERIFY.md) before use.
+- Dependabot proposes the updates (Go, npm, Bun, GitHub Actions, Docker, Docker Compose and Helm). The maintainers review and merge them.
 
 ## Control mapping
 
@@ -252,8 +280,8 @@ Authentication, policy decisions, admin changes, denied credentials, cross-site 
 | --- | --- | --- |
 | SOC 2 CC6 (logical access) | Least privilege, authentication, tenant separation | Read-only App permissions, OAuth identity checked against GitHub, OIDC for machines, forced RLS, app role without bypass |
 | SOC 2 CC7 (operations and monitoring) | Detect and respond to anomalies | Append-only audit log, `/healthz` and `/metrics`, vulnerability reporting through SECURITY.md |
-| SOC 2 CC8 (change management) | Controlled, reviewed changes | Manual CI with race detector and Postgres suite, pinned actions, forward-only versioned migrations, tagged releases |
-| LGPD art. 6 (minimisation, purpose) | Collect only what is needed | No logs, arguments, secrets or source; process names only; logins, free text and identifiers may contain personal data |
+| SOC 2 CC8 (change management) | Controlled, reviewed changes | CI with race detector and Postgres suite, pinned actions, forward-only versioned migrations, tagged releases |
+| LGPD art. 6 (minimisation, purpose) | Collect only what is needed | Samples hold process names, and no logs, arguments, secrets or source. Job logs are stored only with a blob store, by default those of failed jobs, for 7 days. Logins, free text and identifiers may contain personal data |
 | LGPD art. 15-16 (end of processing) | Delete when the purpose ends | Daily retention sweep with configurable windows for runs, samples, logs and audit, plus on-demand erasure; retention of the audit log is by age, not by person; backups stay with the operator |
 | LGPD art. 18 and 46 (rights, security) | Access, deletion, safeguards | Audited admin erasure of a person, a repository or an organisation with a dry run and a typed confirmation ([Governance](GOVERNANCE.md#data-erasure)); a person's audit rows are pseudonymised so the hash chain still verifies. Operators still assess requests against backups, exports and the identity provider, which the server does not reach |
 

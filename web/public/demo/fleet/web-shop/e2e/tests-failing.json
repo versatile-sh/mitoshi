@@ -1,0 +1,11 @@
+{
+ "tests": [
+  {"repo":"versatile-sh/web-shop","framework":"playwright","id":"a1b2a046ed1975169895179519e4c463","spec":"tests/basket.spec.ts","project":"","title_path":["Basket","keeps the products after a reload"],"runs":48,"failed":5,"flaky":0,"skipped":0,"failure_rate":0.1042,"flaky_rate":0,"p50_ms":3109,"p95_ms":23500,"last_outcome":"passed","last_at":"2026-12-18T15:38:20Z","last_run_id":50322593997,"last_run_attempt":1,"mixed_commits":5,"severity":"sometimes"},
+  {"repo":"versatile-sh/web-shop","framework":"playwright","id":"eaef883f5b458c2e0c9e2d4c19fbf7bf","spec":"tests/address.spec.ts","project":"","title_path":["Addresses","suggests the street while typing"],"runs":48,"failed":2,"flaky":0,"skipped":0,"failure_rate":0.0417,"flaky_rate":0,"p50_ms":6162,"p95_ms":7345,"last_outcome":"passed","last_at":"2026-12-18T15:38:20Z","last_run_id":50322593997,"last_run_attempt":1,"mixed_commits":0},
+  {"repo":"versatile-sh/web-shop","framework":"playwright","id":"72695b65294d80f8b1ed0ae66554c456","spec":"tests/checkout.spec.ts","project":"","title_path":["Checkout","pays with a saved card"],"runs":48,"failed":1,"flaky":0,"skipped":0,"failure_rate":0.0208,"flaky_rate":0,"p50_ms":2120,"p95_ms":2543,"last_outcome":"failed","last_at":"2026-12-18T15:38:20Z","last_run_id":50322593997,"last_run_attempt":1,"mixed_commits":0}
+ ],
+ "total": 3,
+ "sort": "failing",
+ "failing": {"still":1,"quarantined":0},
+ "coverage": {"repos":1,"runs":144,"runs_limited":48,"runs_missing_shards":0,"truncated":false,"runs_per_repo":200,"stored_history":true}
+}

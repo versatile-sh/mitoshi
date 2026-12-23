@@ -12,6 +12,11 @@ import { isSameName, timeOf, TimeName, wordsOf, type TimeNameProps } from './Tim
 
 const NO_CACHES = { hit: 0, miss: 0, first: null, firstHit: null }
 
+vi.mock('../../../app/config', async (original) => ({
+  ...(await original<typeof import('../../../app/config')>()),
+  useConfig: () => ({ mode: 'server', repos: [] }),
+}))
+
 const NO_GRAPH = { nodes: [], edges: [] }
 
 const AT = '2026-12-18T00:01:00Z'
@@ -80,8 +85,30 @@ describe('the time of a row', () => {
 describe('the words of a row', () => {
   it('leave the time out for a job that counts it beside them', () => {
     const row = rowOf(reported({ ...running, queue_s: 4 }))
-    expect(wordsOf(row, NO_CACHES, null, 0).text).toBe('Running, queued 4s')
-    expect(wordsOf(row, NO_CACHES, 5, 0).text).toBe('Running, ran 1m 05s · queued 4s')
+    expect(wordsOf(row, NO_CACHES, null, 0).text).toBe('Running, waited 4s')
+    expect(wordsOf(row, NO_CACHES, 5, 0).text).toBe('Running, ran 1m 05s · waited 4s')
+  })
+})
+
+const said = (over: Partial<JobView>, why?: string): string =>
+  wordsOf(rowOf(reported(over)), NO_CACHES, null, 0, why).text
+
+describe('the words of a job that did not pass', () => {
+  it('name the step it failed in', () => {
+    const step = { status: 'completed', duration_s: 5, pct_of_job: 0, kind: 'test' } as const
+    const step_views = [
+      { ...step, number: 1, name: 'Install', conclusion: 'success' as const },
+      { ...step, number: 2, name: 'Run the tests', conclusion: 'failure' as const },
+    ]
+    expect(said({ conclusion: 'failure', duration_s: 10, step_views })).toBe(
+      'Failed in Run the tests, ran 10s',
+    )
+  })
+
+  it('say once that it was skipped or cancelled, and why', () => {
+    const never = { started_at: '', duration_s: 0 }
+    expect(said({ ...never, conclusion: 'skipped' }, 'after lint failed')).toBe('Skipped after lint failed')
+    expect(said({ ...never, conclusion: 'cancelled' })).toBe('Cancelled, before it started')
   })
 })
 

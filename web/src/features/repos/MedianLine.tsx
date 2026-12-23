@@ -8,7 +8,7 @@ const readSlot = ({ from = 0, p50_s, main }: RepoHistory, i: number): string => 
   const median = p50_s[i]
   return median == null
     ? `no finished run of ${main.workflow}`
-    : `${duration(median)}, median of ${main.workflow}`
+    : `${main.workflow} usually took ${duration(median)}`
 }
 
 export type MedianLineProps = { history: RepoHistory; window: HistoryWindow; change: string | null }
@@ -17,7 +17,7 @@ export type MedianLineProps = { history: RepoHistory; window: HistoryWindow; cha
 export const MedianLine = ({ history, window, change }: MedianLineProps) => {
   const { timezone } = usePrefs()
   if (!hasTrend(history.p50_s)) return null
-  const whole = `Median duration of ${history.main.workflow}${change ? `, newer half ${change}` : ''}`
+  const whole = `Usual duration of ${history.main.workflow}${change ? `, newer half ${change}` : ''}`
   return (
     <SlotTip
       className="rl-trend"

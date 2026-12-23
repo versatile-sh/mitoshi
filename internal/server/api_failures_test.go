@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -167,6 +168,71 @@ func TestFailuresNameACauseOnceForEveryRunItHits(t *testing.T) {
 	}
 }
 
+func TestAJobThatOnlyReportsOthersIsNoFailedJobOfTheRun(t *testing.T) {
+	t.Parallel()
+	hub := newHeldHub()
+	both := failedView("o/a", 1, "Run make")
+	both.Run.Jobs = append(both.Run.Jobs, model.Job{ID: 12, Name: "All checks", Status: model.StatusCompleted, Conclusion: model.ConclusionFailure})
+	both.Diagnosis = &model.Diagnosis{Failures: []model.Failure{
+		{JobID: 11, Kind: model.FailTest, Title: "TestA failed", Test: "TestA"}, {JobID: 12, Kind: model.FailGate, Title: "Red only because test failed"},
+	}}
+	hub.add("o/a", 1, model.ConclusionFailure, &both)
+	alone := failedView("o/a", 2, "Run make")
+	alone.Diagnosis = &model.Diagnosis{Failures: []model.Failure{{JobID: 11, Kind: model.FailGate, Title: "Red only because build failed"}}}
+	hub.add("o/a", 2, model.ConclusionFailure, &alone)
+	for _, run := range failuresOf(t, failServer(t, hub), "").Runs {
+		if len(run.Jobs) != 1 || run.Jobs[0].Name != "test" {
+			t.Errorf("run %d: failed jobs = %+v, want only test", run.ID, run.Jobs)
+		}
+	}
+}
+
+func TestFailuresNameTheRuleOfALinter(t *testing.T) {
+	t.Parallel()
+	hub := newHeldHub()
+	v := failedView("o/a", 1, "Lint")
+	v.Diagnosis = &model.Diagnosis{Failures: []model.Failure{
+		{JobID: 11, Kind: model.FailLint, Tool: "go vet", Rule: "doc-comment", Title: "doc-comment: doc comment on unexported jobs", File: "jobs.go"},
+		{JobID: 11, Kind: model.FailBuild, Tool: "go build", Title: "undefined: jobs", File: "main.go"},
+	}}
+	hub.add("o/a", 1, model.ConclusionFailure, &v)
+	rules := map[string]string{}
+	for _, c := range failuresOf(t, failServer(t, hub), "").Causes {
+		rules[c.File] = c.Rule
+	}
+	if want := map[string]string{"jobs.go": "doc-comment", "main.go": ""}; !maps.Equal(rules, want) {
+		t.Errorf("rules = %q, want %q", rules, want)
+	}
+}
+
+func TestFailuresKeepEveryPlaceOfARule(t *testing.T) {
+	t.Parallel()
+	const places, others = 30, 20
+	hub := newHeldHub()
+	v := failedView("o/a", 1, "Lint")
+	v.Diagnosis = &model.Diagnosis{}
+	for i := range places {
+		v.Diagnosis.Failures = append(v.Diagnosis.Failures, model.Failure{
+			JobID: 11, Kind: model.FailLint, Tool: "go vet", Rule: "clock-seam", Title: "clock-seam: time.Now", File: fmt.Sprintf("f%d.go", i/2), Line: i + 1,
+		})
+	}
+	for i := range others {
+		v.Diagnosis.Failures = append(v.Diagnosis.Failures, model.Failure{JobID: 11, Kind: model.FailBuild, Tool: "go build", Title: fmt.Sprintf("undefined: v%d", i)})
+	}
+	hub.add("o/a", 1, model.ConclusionFailure, &v)
+	rep := failuresOf(t, failServer(t, hub), "")
+	lines, rest := 0, 0
+	for _, hit := range rep.Runs[0].Hits {
+		if rep.Causes[hit.Cause].Rule == "" {
+			rest++
+		}
+		lines += len(hit.Lines)
+	}
+	if lines != places || rest != 11 {
+		t.Errorf("%d places of the rule and %d other causes, want %d and 11", lines, rest, places)
+	}
+}
+
 func TestFailuresSayWhatTheLogDoesNotExplain(t *testing.T) {
 	t.Parallel()
 	hub := newHeldHub()
@@ -178,7 +244,7 @@ func TestFailuresSayWhatTheLogDoesNotExplain(t *testing.T) {
 	live := failedView("o/a", 3, "Run make")
 	live.Diagnosis = &model.Diagnosis{Failures: []model.Failure{
 		{JobID: 11, Kind: model.FailTest, Title: "TestA failed", Test: "TestA", Flaky: true, Message: strings.Repeat("é", 400)},
-		{JobID: 10, Kind: model.FailGate, Title: "Gate failed"},
+		{JobID: 10, Kind: model.FailGate, Title: "Red only because test failed"},
 	}}
 	hub.add("o/a", 3, model.ConclusionFailure, &live)
 	rep := failuresOf(t, failServer(t, hub), "")

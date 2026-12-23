@@ -48,6 +48,10 @@ describe('the viewer of a replay', () => {
     }
   })
 
+  it('draws no page before it knows how large its stage is, so none lies over what is beside it', () => {
+    expect(draw(failed)).toContain('class="replay-canvas" style="inline-size:0;block-size:0"')
+  })
+
   it('takes the step, the side and the list from the address', () => {
     const out = draw(failed, { step: 15, before: true, pane: 'network' })
     expect(out).toContain('/shop.css')

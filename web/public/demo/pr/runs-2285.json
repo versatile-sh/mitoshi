@@ -1,0 +1,7 @@
+{
+ "branch": "feat/stock-service",
+ "commits": [
+  {"sha":"822dfce8245f4fafa1e269e273c98c1f4a20bdf3","subject":"Read the stock from the orders service","head":true,"runs":[{"provider":"github","repo":"versatile-sh/web-shop","id":50317891330,"attempt":1,"number":3382,"workflow":"ci","branch":"feat/stock-service","sha":"822dfce8245f4fafa1e269e273c98c1f4a20bdf3","event":"pull_request","ref_class":"pr","title":"Read the stock from the orders service","actor":"omar","url":"https://github.com/versatile-sh/web-shop/actions/runs/50317891330","status":"completed","conclusion":"success","created_at":"2026-12-15T10:54:36Z","duration_s":1027,"queue_s":7,"max_queue_s":11,"jobs_done":10,"jobs_total":10,"findings":8,"top_severity":"low","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":0.18}]}
+ ],
+ "more": false
+}

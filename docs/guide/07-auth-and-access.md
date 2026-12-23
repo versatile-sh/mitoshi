@@ -56,8 +56,8 @@ Register two redirect URIs. The provider gets `<public_url>/auth/callback`. The 
 | Role | Actions |
 |---|---|
 | `viewer` | `read_runs`, `read_samples`, `read_analysis` |
-| `maintainer` | viewer plus `export` (Markdown analysis, job logs) |
-| `admin` | maintainer plus `admin_audit` |
+| `maintainer` | viewer plus `export` (Markdown analysis, job logs), `use_ai`, `act_github` and `share_dashboards` (share, change and delete the [dashboards](03-the-portal.md#the-dashboard) that everybody sees; each time stands in the audit log) |
+| `admin` | maintainer plus `admin_audit`, `admin_access`, `admin_settings`, `admin_ai` and `admin_erasure` |
 | `auditor` | `admin_audit` only |
 
 A minimal `policy.json` that gives the group `engineering` maintainer access to one owner:

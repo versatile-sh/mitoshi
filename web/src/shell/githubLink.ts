@@ -1,4 +1,5 @@
 import { href, type Route } from '../app/route'
+import { isOurGitHub } from '../lib/githubWeb'
 
 const SEGMENT = /^[\w.-]+$/
 const DIGITS = /^\d{1,15}$/
@@ -9,14 +10,14 @@ const positive = (v: string | undefined): number | null => {
   return Number.isSafeInteger(n) && n > 0 ? n : null
 }
 
-/** The Mitoshi route a pasted github.com link points at, or null when the text is not a link to a repository. */
+/** The Mitoshi route a pasted link of GitHub points at, or null when the text is not a link to a repository there. */
 export const githubRoute = (text: string): Route | null => {
   const raw = text.trim()
   if (raw === '' || /\s/.test(raw)) return null
   const bare = raw.replace(/^https?:\/\//i, '').replace(/[?#].*$/, '')
   const parts = bare.split('/').filter(Boolean)
   const host = (parts[0] ?? '').toLowerCase()
-  if (host !== 'github.com' && host !== 'www.github.com') return null
+  if (!isOurGitHub(host)) return null
   const owner = parts[1]
   const name = parts[2]?.replace(/\.git$/i, '')
   if (!owner || !name || !SEGMENT.test(owner) || !SEGMENT.test(name)) return null
@@ -38,7 +39,7 @@ export const githubRoute = (text: string): Route | null => {
   return { name: 'repo', repo, tab: 'overview' }
 }
 
-/** The place of the Mitoshi view a pasted github.com link points at, or null. */
+/** The place of the Mitoshi view a pasted link of GitHub points at, or null. */
 export const githubPlace = (text: string): string | null => {
   const route = githubRoute(text)
   return route === null ? null : href(route)

@@ -8,6 +8,7 @@ import (
 	"encoding/json/jsontext"
 	jsonv2 "encoding/json/v2"
 	"errors"
+	"io"
 	"slices"
 	"strings"
 	"time"
@@ -89,8 +90,7 @@ func listedE2E(report []byte) (model.E2ERun, error) {
 }
 
 type e2eLocal interface {
-	e2eHeads(repo string, visit func(model.E2ERecord) bool) error
-	e2eBriefs(repo string, visit func(e2eBrief) (bool, error)) error
+	eachE2E(repo string, visit func(file *io.SectionReader) (bool, error)) error
 	e2eRead(ref model.RunRef, detail bool, out any) (bool, error)
 }
 
@@ -171,31 +171,27 @@ func localE2EFacts(ctx context.Context, l e2eLocal, repo string, w model.E2EWind
 	if _, err := tenantForRepo(ctx, repo); err != nil {
 		return nil, false, err
 	}
-	wanted := map[string]bool{}
-	for _, id := range w.Tests {
-		wanted[id] = true
-	}
 	facts := e2eFacts{window: w}
 	runs, tests, more := 0, 0, false
-	err := l.e2eHeads(repo, func(rec model.E2ERecord) bool {
-		if rec.Runs = e2eToolsIn(rec, w); len(rec.Runs) == 0 {
-			return true
+	var rows []byte
+	err := l.eachE2E(repo, func(file *io.SectionReader) (next bool, err error) {
+		var rec model.E2ERecord
+		if rec, rows, err = e2eRowsIn(file, w, rows); err != nil || len(rec.Runs) == 0 {
+			return true, err
 		}
 		for _, r := range rec.Runs {
 			tests += len(r.Run.Tests)
 		}
 		if runs++; runs > e2eLimit(w, maxE2ERuns) || (runs > 1 && tests > maxE2EFacts) || facts.full() {
 			more = true
-			return false
+			return false, nil
 		}
 		for _, r := range rec.Runs {
 			for _, t := range r.Run.Tests {
-				if len(wanted) == 0 || wanted[t.ID] {
-					facts.add(rec, r.Run.Framework, t)
-				}
+				facts.add(rec, r.Run.Framework, t)
 			}
 		}
-		return true
+		return true, nil
 	})
 	return facts.list, more, err
 }
@@ -332,26 +328,9 @@ func (m *memory) e2eNewest(repo string) []memE2E {
 	return out
 }
 
-func (m *memory) e2eHeads(repo string, visit func(model.E2ERecord) bool) error {
+func (m *memory) eachE2E(repo string, visit func(file *io.SectionReader) (bool, error)) error {
 	for _, e := range m.e2eNewest(repo) {
-		var rec model.E2ERecord
-		if err := readE2EHead(bytes.NewReader(e.head), &rec); err != nil {
-			return err
-		}
-		if !visit(rec) {
-			break
-		}
-	}
-	return nil
-}
-
-func (m *memory) e2eBriefs(repo string, visit func(e2eBrief) (bool, error)) error {
-	for _, e := range m.e2eNewest(repo) {
-		b, err := readE2EBrief(bytes.NewReader(e.head))
-		if err != nil {
-			return err
-		}
-		if next, err := visit(b); err != nil || !next {
+		if next, err := visit(io.NewSectionReader(bytes.NewReader(e.head), 0, int64(len(e.head)))); err != nil || !next {
 			return err
 		}
 	}

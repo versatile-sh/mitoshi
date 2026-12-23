@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { StepView } from '../../model/types'
-import { compareRuns, orderedJobs } from './compare'
+import { compareRuns, isClear, orderedJobs } from './compare'
 import { job, view } from './testViews'
 
 const step = (name: string, number: number, duration_s: number, over: Partial<StepView> = {}): StepView => ({
@@ -15,7 +15,7 @@ const step = (name: string, number: number, duration_s: number, over: Partial<St
 })
 
 describe('compareRuns', () => {
-  it('matches reordered jobs by name and counts signed time and outcome changes independently', () => {
+  it('matches reordered jobs by name, with the change of their time and the attempt they passed in', () => {
     const a = view(
       [
         job({ id: 1, name: 'test', conclusion: 'timed_out', queue_s: 8 }),
@@ -35,8 +35,9 @@ describe('compareRuns', () => {
     a.analysis.totals.wall_s = 33
     b.elapsed_s = 22
     const result = compareRuns(a, b, 0)
-    expect(result).toMatchObject({ wallA: 33, wallB: 22, faster: 1, slower: 1, fixed: 1, broken: 1 })
+    expect(result).toMatchObject({ wallA: 33, wallB: 22 })
     expect(result.jobs.map((row) => row.delta)).toEqual([-7, 5, 0])
+    expect(result.jobs.map((row) => row.passedOnly)).toEqual(['b', 'a', null])
     expect(result.jobs[0]).toMatchObject({ queueA: 8, queueB: 4, a: { id: 1 }, b: { id: 6 } })
   })
 
@@ -57,8 +58,7 @@ describe('compareRuns', () => {
       ],
       'completed',
     )
-    const { jobs, faster } = compareRuns(a, b, 0)
-    expect(faster).toBe(1)
+    const { jobs } = compareRuns(a, b, 0)
     expect(new Set(jobs.map((row) => row.key)).size).toBe(4)
     expect(jobs.map((row) => [row.a?.id, row.b?.id, row.delta])).toEqual([
       [1, 4, 0],
@@ -71,7 +71,7 @@ describe('compareRuns', () => {
     expect(jobs[3]?.steps[0]).toMatchObject({ name: 'publish', secondsA: undefined, secondsB: 1 })
   })
 
-  it('advances live wall, queue, job and step times without counting provisional speedups', () => {
+  it('moves the time of a job that still runs, and tells no change before it took longer', () => {
     const a = view([job({ duration_s: 20, step_views: [step('test', 1, 10)] })], 'completed')
     const b = view([
       job({
@@ -82,16 +82,17 @@ describe('compareRuns', () => {
       job({ name: 'deploy', status: 'queued', queue_s: 3 }),
     ])
     b.elapsed_s = 12
-    const now = Date.parse(b.at) + 5000
-    const result = compareRuns(a, b, now)
-    expect(result).toMatchObject({ wallB: 17, faster: 0, slower: 0 })
-    expect(result.jobs[0]).toMatchObject({ secondsA: 20, secondsB: 15, delta: -5, steps: [{ delta: -3 }] })
+    const now = Date.parse(b.at)
+    const result = compareRuns(a, b, now + 5000)
+    expect(result.wallB).toBe(17)
+    expect(result.jobs[0]).toMatchObject({ secondsA: 20, secondsB: 15, steps: [{ secondsB: 7 }] })
+    expect([result.jobs[0]?.delta, result.jobs[0]?.steps[0]?.delta]).toEqual([undefined, undefined])
     expect(result.jobs[1]).toMatchObject({ queueB: 8, secondsB: undefined })
-    expect(compareRuns(b, a, now + 10000)).toMatchObject({ wallA: 27, faster: 0, slower: 0 })
+    expect(compareRuns(a, b, now + 15000).jobs[0]?.delta).toBe(5)
     expect(b.jobs?.[0]?.duration_s).toBe(10)
   })
 
-  it('does not count a skipped, cancelled or missing job as a fix or speedup', () => {
+  it('takes a skipped, cancelled or missing job for no job that passed only once', () => {
     const a = view([job({ conclusion: 'failure' }), job({ name: 'cancel' })], 'completed')
     const b = view(
       [
@@ -100,8 +101,9 @@ describe('compareRuns', () => {
       ],
       'completed',
     )
-    expect(compareRuns(a, b, 0)).toMatchObject({ faster: 0, fixed: 0, broken: 0 })
-    expect(compareRuns(a, b, 0).jobs[0]?.delta).toBeUndefined()
+    const { jobs } = compareRuns(a, b, 0)
+    expect(jobs.map((row) => row.passedOnly)).toEqual([null, null])
+    expect(jobs[0]?.delta).toBeUndefined()
     expect(compareRuns(a, { ...b, jobs: null }, 0).jobs.map((row) => row.delta)).toEqual([
       undefined,
       undefined,
@@ -109,13 +111,102 @@ describe('compareRuns', () => {
   })
 })
 
+describe('compareRuns of an attempt that ran only the failed jobs again', () => {
+  const FIRST = '2026-12-22T02:08:59Z'
+  const AGAIN = '2026-12-22T02:12:53Z'
+  const a = view(
+    [
+      job({ name: 'build', started_at: FIRST, queue_s: 9 }),
+      job({ name: 'race', group: 'race', conclusion: 'failure', started_at: FIRST }),
+      job({ name: 'all checks', conclusion: 'failure', needs: ['build', 'race'], started_at: FIRST }),
+      job({ name: 'deploy', conclusion: 'skipped', duration_s: 0 }),
+    ],
+    'completed',
+  )
+  const b = view(
+    [
+      job({ name: 'build', kept: true, started_at: FIRST, queue_s: 0, step_views: [step('make', 1, 5)] }),
+      job({ name: 'race', group: 'race', conclusion: 'success', started_at: AGAIN, duration_s: 14 }),
+      job({ name: 'all checks', conclusion: 'success', started_at: AGAIN }),
+      job({ name: 'deploy', started_at: AGAIN }),
+    ],
+    'completed',
+  )
+  a.run.started_at = '2026-12-22T02:08:02Z'
+  b.run.attempt = 2
+  b.run.started_at = '2026-12-22T02:12:44Z'
+  const result = compareRuns(a, b, 0)
+  const build = result.jobs.find((j) => j.name === 'build')
+
+  it('compares nothing of a job that did not run again: no time, no wait, no steps', () => {
+    expect(build).toMatchObject({ keptA: false, keptB: true, secondsA: 10, queueA: 9, steps: [] })
+    expect([build?.secondsB, build?.queueB, build?.delta]).toEqual([undefined, undefined, undefined])
+  })
+
+  it('knows no wait of a job that was skipped', () => {
+    const deploy = result.jobs.find((j) => j.name === 'deploy')
+    expect([deploy?.queueA, deploy?.queueB]).toEqual([undefined, 0])
+  })
+
+  it('counts what each attempt ran and what it took over', () => {
+    expect(result).toMatchObject({ ranA: 3, keptA: 0, ranB: 3, keptB: 1 })
+  })
+
+  it('calls the job flaky that decided, and not the one that failed because of it', () => {
+    const turned = result.jobs.filter((j) => j.passedOnly === 'b')
+    expect(turned.map((j) => [j.name, j.flaky])).toEqual([
+      ['race', true],
+      ['all checks', false],
+    ])
+  })
+
+  it('puts the flaky job first, then the one that turned with it, and the jobs that did not run again last', () => {
+    expect(orderedJobs(result.jobs, 'change').map((j) => j.name)).toEqual([
+      'race',
+      'all checks',
+      'deploy',
+      'build',
+    ])
+  })
+})
+
+describe('isClear', () => {
+  it('takes a change under 5 seconds or a tenth of the duration for noise', () => {
+    expect(isClear({ secondsA: 10, delta: 4 })).toBe(false)
+    expect(isClear({ secondsA: 600, delta: -40 })).toBe(false)
+    expect(isClear({ secondsA: 600, delta: -90 })).toBe(true)
+    expect(isClear({ secondsA: 10, delta: undefined })).toBe(false)
+  })
+})
+
 describe('orderedJobs', () => {
-  it('leaves unmatched jobs last and preserves run order after sorting', () => {
-    const a = view([job({ name: 'old' }), job({ name: 'build' }), job({ name: 'test' })])
-    const b = view([job({ name: 'build', duration_s: 12 }), job({ name: 'test', duration_s: 6 })])
-    const { jobs } = compareRuns(a, b, 0)
-    expect(orderedJobs(jobs, 'faster').map((j) => j.delta)).toEqual([-4, 2, undefined])
-    expect(orderedJobs(jobs, 'slower').map((j) => j.delta)).toEqual([2, -4, undefined])
-    expect(orderedJobs(jobs, 'run').map((j) => j.name)).toEqual(['old', 'build', 'test'])
+  const a = view([
+    job({ name: 'old' }),
+    job({ name: 'build' }),
+    job({ name: 'test' }),
+    job({ name: 'lint', conclusion: 'failure' }),
+  ])
+  const b = view([
+    job({ name: 'build', duration_s: 12 }),
+    job({ name: 'test', duration_s: 6 }),
+    job({ name: 'lint', conclusion: 'success' }),
+  ])
+
+  it('puts another result first, then the longest change, and a job of one attempt last', () => {
+    expect(orderedJobs(compareRuns(a, b, 0).jobs, 'change').map((j) => j.name)).toEqual([
+      'lint',
+      'test',
+      'build',
+      'old',
+    ])
+  })
+
+  it('keeps the order of the run when that is asked for', () => {
+    expect(orderedJobs(compareRuns(a, b, 0).jobs, 'run').map((j) => j.name)).toEqual([
+      'old',
+      'build',
+      'test',
+      'lint',
+    ])
   })
 })

@@ -1,0 +1,119 @@
+.splits {
+  container: splits / inline-size;
+}
+.part-row {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr) 5rem 8rem;
+  align-items: center;
+  column-gap: var(--space-4);
+  min-block-size: 1.75rem;
+  padding-inline: var(--space-2);
+  font-size: var(--text-label);
+}
+.splits-head {
+  position: sticky;
+  inset-block-start: var(--dt-sticky-top, 0px);
+  z-index: var(--z-lift);
+  block-size: var(--control-height);
+  border-block-end: 1px solid var(--line);
+  background: var(--canvas);
+  color: var(--muted);
+  font-size: var(--text-meta);
+  font-weight: 500;
+}
+.split {
+  padding-block: var(--space-4) var(--space-3);
+}
+.split + .split {
+  border-block-start: 1px solid var(--line);
+}
+.split-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  padding-inline: var(--space-2);
+  overflow-wrap: anywhere;
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+.split-words {
+  max-inline-size: 110ch;
+  margin: var(--space-1) 0 0;
+  padding-inline: var(--space-2);
+  color: var(--fg-soft);
+  font-size: var(--text-label);
+}
+.part-row.split-average {
+  min-block-size: 1.5rem;
+  color: var(--muted);
+  font-size: var(--text-micro);
+}
+.part-track {
+  position: relative;
+  grid-column: 2;
+}
+.split-average > .part-track {
+  align-self: stretch;
+}
+.split-average .mono {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: var(--part-even);
+  translate: calc(var(--part-even) * -1);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.part-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.part-list .part-track::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--part-even);
+  border-inline-start: 1px dashed var(--fg);
+  box-shadow: 0 0 0 1px var(--canvas);
+}
+.part-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.part-ran,
+.part-off {
+  justify-self: end;
+  font-size: var(--text-meta);
+  white-space: nowrap;
+}
+.part-row > .part-off {
+  color: var(--muted);
+}
+@container splits (inline-size < 30rem) {
+  .part-row {
+    grid-template-columns: minmax(0, 1fr) auto 7rem;
+    column-gap: var(--space-3);
+  }
+  .splits-head > .bar-axis {
+    display: none;
+  }
+  .part-list > .part-row {
+    padding-block: var(--space-1);
+  }
+  .part-row > .part-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .part-list .part-track {
+    block-size: 0.5rem;
+    margin-block: var(--space-1);
+    background: var(--sunken);
+  }
+  .part-track > .bar {
+    block-size: 100%;
+  }
+}

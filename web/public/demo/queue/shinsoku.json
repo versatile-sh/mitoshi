@@ -1,0 +1,14 @@
+{
+ "labels": [
+  {"label":"self-hosted:bench-01","kind":"self-hosted","jobs":25,"wait_p50_s":3,"wait_p95_s":182,"wait_max_s":201,"exec_p50_s":244,"exec_p95_s":281},
+  {"label":"linux","kind":"github-hosted","jobs":50,"wait_p50_s":5,"wait_p95_s":16,"wait_max_s":550,"exec_p50_s":48,"exec_p95_s":118}
+ ],
+ "repos": [
+  {"repo":"versatile-sh/shinsoku","jobs":75,"wait_p50_s":4,"wait_p95_s":132,"wait_max_s":550}
+ ],
+ "saturation": {"since":"2026-12-04T15:57:40Z","until":"2026-12-18T15:57:40Z","bucket_s":25200,"series":[{"label":"linux","kind":"github-hosted","peak_running":2,"peak_waiting":2,"running":[0,0,0,0,0,0,0,0,0,2,0,2,2,2,0,2,0,0,2,0,0,2,2,2,0,2,0,0,0,0,0,0,2,2,0,2,2,2,0,2,2,0,2,0,2,0,2,0],"waiting":[0,0,0,0,0,0,0,0,0,2,0,2,2,2,0,2,0,0,2,0,0,2,2,2,0,2,0,0,0,0,0,0,2,2,0,2,2,2,0,2,2,0,2,0,2,0,2,0],"runners_online":null,"runners_busy":null},{"label":"self-hosted:bench-01","kind":"self-hosted","peak_running":1,"peak_waiting":1,"running":[0,0,0,0,0,0,0,0,0,1,0,1,1,1,0,1,0,0,1,0,0,1,1,1,0,1,0,0,0,0,0,0,1,1,0,1,1,1,0,1,1,0,1,0,1,0,1,0],"waiting":[0,0,0,0,0,0,0,0,0,1,0,1,1,1,0,1,0,0,1,0,0,1,1,1,0,1,0,0,0,0,0,0,1,1,0,1,1,1,0,1,1,0,1,0,1,0,1,0],"runners_online":1,"runners_busy":0}],"runners_online":1},
+ "skipped": {"unstarted":0,"invalid":0},
+ "runners": {"read":1,"unavailable":0},
+ "reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0},
+ "coverage": {"runs_considered":25,"runs_analysed":25,"runs_failed":0,"truncated":false}
+}

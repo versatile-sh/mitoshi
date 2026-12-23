@@ -19,7 +19,7 @@ type RunnerSource interface {
 	Runners(ctx context.Context, repo string) ([]RunnerInfo, error)
 }
 
-// QueueGroup is the queue wait and execution time of the jobs that ran on one runner label; every duration is seconds.
+// QueueGroup is the waiting time and execution time of the jobs that ran on one runner label; every duration is seconds.
 type QueueGroup struct {
 	Label    string  `json:"label"`
 	Kind     string  `json:"kind"`
@@ -31,7 +31,7 @@ type QueueGroup struct {
 	ExecP95S float64 `json:"exec_p95_s"`
 }
 
-// QueueRepo is the queue wait of the started jobs of one repository.
+// QueueRepo is the waiting time of the started jobs of one repository.
 type QueueRepo struct {
 	Repo     string  `json:"repo"`
 	Jobs     int     `json:"jobs"`
@@ -53,7 +53,8 @@ type SaturationSeries struct {
 	RunnersBusy   *int `json:"runners_busy"`
 }
 
-// Saturation is concurrency over time per runner label; RunnersOnline is the total of online self-hosted runners, null when no inventory could be read.
+// Saturation is concurrency over time per runner label, from Since on, when no run is missing any more.
+// RunnersOnline is the total of online self-hosted runners, null when no inventory could be read.
 type Saturation struct {
 	Since         time.Time          `json:"since"`
 	Until         time.Time          `json:"until"`
@@ -82,5 +83,6 @@ type QueueReport struct {
 	Saturation Saturation    `json:"saturation"`
 	Skipped    QueueSkips    `json:"skipped"`
 	Runners    QueueRunners  `json:"runners"`
+	Reads      ReadState     `json:"reads"`
 	Coverage   StatsCoverage `json:"coverage"`
 }

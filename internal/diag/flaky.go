@@ -120,7 +120,7 @@ func MarkFlaky(in FlakyInput) []model.Failure {
 		if passedLater(in, j.Name, *f) || passedOnSameSHA(in, j.Name) {
 			f.Flaky = true
 			if !strings.Contains(f.Hint, "flaky") {
-				f.Hint += " This job passed on a re-run of the same commit, so it is flaky: reproduce with `-count=20` (or the runner's repeat flag), then fix the race or timing, and quarantine it only with an issue linked."
+				f.Hint += " The job passed when the same commit ran again, so this is flaky: repeat the test until it fails (`-count=20`, or what your test tool has for that), correct the timing or the order it depends on, and put it in quarantine only with an issue."
 			}
 		}
 	}

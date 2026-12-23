@@ -11,6 +11,7 @@ const duration = (name: string): number => {
 describe('MOTION', () => {
   it('lasts as long as the duration tokens the exit animations use', () => {
     expect(MOTION.leave).toBe(duration('leave'))
+    expect(MOTION.unseen).toBe(duration('unseen'))
     expect(MOTION.out).toBe(duration('out'))
     expect(MOTION.fast).toBe(duration('fast'))
     expect(MOTION.settle).toBe(duration('settle'))

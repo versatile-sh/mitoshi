@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -125,6 +126,7 @@ func dashKnownSeries() map[string]bool {
 }
 
 var (
+	runCounter  = regexp.MustCompile(`mitoshi_ci_(job_)?runs_total\{[^}]*\}`)
 	seriesName  = regexp.MustCompile(`mitoshi_ci_[a-z_]+`)
 	runIDToken  = regexp.MustCompile(`run_id|job_id|run_number`)
 	mitoshiLink = regexp.MustCompile(`^\$\{mitoshi_url\}/(r/[^/?#]+/[^/?#]+/(runs|trends|prs))?\?range=custom&from=\$\{__from:date:iso\}&to=\$\{__to:date:iso\}(&var-[^#]+)?$`)
@@ -184,6 +186,35 @@ func TestDashboardQueriesOnlyExportedSeriesAndBoundedLabels(t *testing.T) {
 	}
 	if runIDToken.MatchString(raw) {
 		t.Error("the dashboard must not group by a run or job id")
+	}
+}
+
+func TestAFailureRateIsOfWhatPassedOrFailed(t *testing.T) {
+	t.Parallel()
+	const failed, settled = `conclusion=~"failure|timed_out"`, `conclusion=~"success|failure|timed_out"`
+	d, _ := loadDashboard(t)
+	rules, _ := loadAlertRules(t)
+	var rates []string
+	for _, p := range flattenPanels(d.Panels) {
+		for _, q := range p.Targets {
+			rates = append(rates, q.Expr)
+		}
+	}
+	for _, r := range rules.Groups[0].Rules {
+		for _, q := range r.Data {
+			rates = append(rates, q.Model.Expr)
+		}
+	}
+	rates = slices.DeleteFunc(rates, func(expr string) bool { return !strings.Contains(expr, failed) })
+	if len(rates) != 8 {
+		t.Errorf("%d queries work out a failure rate, want 8", len(rates))
+	}
+	for _, expr := range rates {
+		for _, of := range runCounter.FindAllString(expr, -1) {
+			if !strings.Contains(of, failed) && !strings.Contains(of, settled) {
+				t.Errorf("cancelled runs count in %s of %s", of, expr)
+			}
+		}
 	}
 }
 

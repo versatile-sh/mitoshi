@@ -1,6 +1,16 @@
-import { memo, startTransition, useDeferredValue, useEffect, useMemo, useState } from 'react'
+import {
+  memo,
+  startTransition,
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import { boardParts } from '../../app/pages'
 import { MAX_PANES, panesOf, type Node } from '../../lib/board'
-import { afterPause, createTurns } from '../../lib/turns'
+import { afterPause, createTurns, idleWithin } from '../../lib/turns'
 import {
   Button,
   Dialog,
@@ -16,12 +26,15 @@ import {
 import type { GroupId } from './catalog'
 import { matching, onlyOf, panelsOf, useGroups, type Listed } from './known'
 import { PanelBody } from './PanelBody'
+import { Waiting } from './panels/parts'
 import { replaceDraft } from './session'
 import { added } from './steps'
 import './gallery.css'
 
 const BASE = 'board-gallery'
 const PASSED_BY_MS = 250
+const LATEST_MS = 400
+const A_ROW = 4
 
 const add = ({ id, title }: Listed): void =>
   replaceDraft(
@@ -29,7 +42,8 @@ const add = ({ id, title }: Listed): void =>
     () => `${title} added`,
   )
 
-const inTurn = createTurns(undefined, afterPause(PASSED_BY_MS))
+const soon = idleWithin(LATEST_MS)
+const inTurn = createTurns({ soon, first: afterPause(PASSED_BY_MS, soon), atOnce: A_ROW })
 
 const useTurn = (): boolean => {
   const [hasTurn, setTurn] = useState(false)
@@ -42,23 +56,21 @@ const useTurn = (): boolean => {
   return hasTurn
 }
 
-const Preview = ({ panel: { id, shape, title, titled } }: { panel: Listed }) => {
+const Preview = ({ panel: { id, shape } }: { panel: Listed }) => {
   const isDrawn = useTurn()
   const place = useMemo<PanelPlace>(
-    () => ({ id: `gallery-${id}`, only: onlyOf(id), title: titled ? undefined : title, actions: [] }),
-    [id, title, titled],
+    () => ({ id: `gallery-${id}`, only: onlyOf(id), bare: true, actions: [] }),
+    [id],
   )
   return (
     <div className="board gallery-view" data-shape={shape} inert>
-      {isDrawn ? (
-        <div className="board-pane">
-          <div className="board-content">
-            <PanelPlaceProvider value={place}>
-              <PanelBody panel={id} repo={undefined} />
-            </PanelPlaceProvider>
-          </div>
+      <div className="board-pane">
+        <div className="board-content">
+          <PanelPlaceProvider value={place}>
+            {isDrawn ? <PanelBody panel={id} repo={undefined} /> : <Waiting panel={id} />}
+          </PanelPlaceProvider>
         </div>
-      ) : null}
+      </div>
     </div>
   )
 }
@@ -93,6 +105,12 @@ const Card = memo(function Card({ panel, times, isFull }: CardProps) {
   )
 })
 
+/** Brings the code of the panels in one go, before their turn to be drawn comes. */
+const bringCodeOf = (panels: readonly Listed[]): void => {
+  const sources = new Set(panels.map((p) => p.from))
+  void Promise.allSettled([...sources].map((from) => boardParts[from].warm()))
+}
+
 const timesOf = (root: Node | null): ReadonlyMap<string, number> => {
   const times = new Map<string, number>()
   for (const { panel } of panesOf(root)) times.set(panel, (times.get(panel) ?? 0) + 1)
@@ -107,6 +125,19 @@ const Shown = ({ root, said, onClose }: ShownProps) => {
   const asked = useDeferredValue(query.trim())
   const seen = useDeferredValue(group)
   const panels = useMemo(() => (asked ? matching(asked) : panelsOf(seen)), [asked, seen])
+  useEffect(
+    function bringTheirCode() {
+      bringCodeOf(panels)
+    },
+    [panels],
+  )
+  const list = useRef<HTMLDivElement>(null)
+  useLayoutEffect(
+    function startAtTheTop() {
+      list.current?.scrollTo({ top: 0 })
+    },
+    [panels],
+  )
   const times = useMemo(() => timesOf(root), [root])
   const count = panesOf(root).length
   const isFull = count >= MAX_PANES
@@ -129,22 +160,23 @@ const Shown = ({ root, said, onClose }: ShownProps) => {
           <Tabs label="Kinds of panels" base={BASE} value={group} tabs={groups} onChange={setGroup} />
         )}
       </div>
-      {panels.length > 0 ? (
-        <ul
-          className="gallery-grid"
-          {...(query.trim()
-            ? { 'aria-label': 'Panels that fit' }
-            : { role: 'tabpanel', id: ids.panel, 'aria-labelledby': ids.tab })}
-        >
-          {panels.map((p) => (
-            <Card key={p.id} panel={p} times={times.get(p.id) ?? 0} isFull={isFull} />
-          ))}
-        </ul>
-      ) : (
-        <Empty title={`No panel for “${asked}”`}>
-          Try the name of a page, such as cost or delivery, or what you want to know.
-        </Empty>
-      )}
+      <div
+        ref={list}
+        className="gallery-list"
+        {...(query.trim() ? {} : { role: 'tabpanel', id: ids.panel, 'aria-labelledby': ids.tab })}
+      >
+        {panels.length > 0 ? (
+          <ul className="gallery-grid" aria-label={query.trim() ? 'Panels that fit' : undefined}>
+            {panels.map((p) => (
+              <Card key={p.id} panel={p} times={times.get(p.id) ?? 0} isFull={isFull} />
+            ))}
+          </ul>
+        ) : (
+          <Empty title={`No panel for “${asked}”`}>
+            Try the name of a page, such as cost or delivery, or what you want to know.
+          </Empty>
+        )}
+      </div>
       <DialogActions
         aside={
           <span className="gallery-count">

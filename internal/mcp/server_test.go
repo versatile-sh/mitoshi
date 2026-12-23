@@ -192,6 +192,10 @@ func TestProtocolErrors(t *testing.T) {
 		{"unknown tool", `{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"delete_run"}}`, -32602, float64(7)},
 		{"bad params", `{"jsonrpc":"2.0","id":8,"method":"tools/call","params":[]}`, -32602, float64(8)},
 	}
+	near := c.rpc(`{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"list_run"}}`)
+	if said := near["error"].(map[string]any)["message"]; said != `unknown tool "list_run"; did you mean list_runs?` {
+		t.Errorf("a tool with a slip in its name answers %v", said)
+	}
 	for _, tc := range cases {
 		m := c.rpc(tc.line)
 		e, ok := m["error"].(map[string]any)

@@ -9,6 +9,13 @@ const PAGES: [string, number][] = [
   ['/cost', 0],
 ]
 
+const FLOWING: [string, number][] = [
+  ['/tests?tab=runs', 390],
+  ['/tests?tab=tests', 390],
+  ['/tests?tab=runs', 900],
+  ['/tests?tab=tests', 900],
+]
+
 type Probe = { id: string; scrolled: boolean; gap: number }
 
 const probe = (page: Page): Promise<Probe[]> =>
@@ -60,6 +67,26 @@ const showsThrough = (page: Page): Promise<string[]> =>
     return [...seen]
   })
 
+/** Where the bars of the page end and the head of its table begins once the page is scrolled, and what a pointer finds on that head. */
+const underTheBars = (page: Page) =>
+  page.evaluate(async () => {
+    const content = document.querySelector<HTMLElement>('.shell-content')
+    const head = document.querySelector<HTMLElement>('.dt.is-sticky th')
+    const bars = [...document.querySelectorAll('.page-bars, .page-bars > .section-tabs')].find(
+      (el) => el.getBoundingClientRect().height > 0,
+    )
+    if (!content || !head || !bars) throw new Error('no list under the bars of a page')
+    content.scrollTo({ top: 700, behavior: 'instant' })
+    await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
+    const at = head.getBoundingClientRect()
+    const hit = document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2)
+    return {
+      scrolled: content.scrollTop,
+      gap: at.top - bars.getBoundingClientRect().bottom,
+      seen: head.contains(hit),
+    }
+  })
+
 test.describe('sticky table header', () => {
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== '1280x720', 'one desktop size is enough for a scroll position check')
@@ -72,6 +99,18 @@ test.describe('sticky table header', () => {
       await page.waitForLoadState('networkidle')
       await page.locator('.dt.is-sticky th').first().waitFor()
       expect(await showsThrough(page)).toEqual([])
+    })
+  }
+
+  for (const [place, width] of FLOWING) {
+    test(`stays under the bars of the page on ${place} at ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 })
+      await page.goto(at(place))
+      await page.locator('.dt.is-sticky th').first().waitFor()
+      const { scrolled, gap, seen } = await underTheBars(page)
+      expect(scrolled, 'the page scrolls').toBe(700)
+      expect(Math.abs(gap), `the head stands ${gap}px from the bars`).toBeLessThanOrEqual(1)
+      expect(seen, 'nothing lies over the head').toBe(true)
     })
   }
 

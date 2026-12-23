@@ -48,10 +48,10 @@ func TestColdStartsNeverFanOutMoreThanTheGate(t *testing.T) {
 	p := New(Options{Source: newFakeSource()})
 	var held []func()
 	for i := 0; i < coldStarts; i++ {
-		r := newRepoState("o/r"+string(rune('a'+i)), time.Now())
+		r := newRepoState("o/r" + string(rune('a'+i)))
 		held = append(held, p.coldSlot(context.Background(), r))
 	}
-	extra := newRepoState("o/extra", time.Now())
+	extra := newRepoState("o/extra")
 	got := make(chan struct{})
 	go func() {
 		p.coldSlot(context.Background(), extra)()
@@ -77,9 +77,9 @@ func TestColdGateLetsAWatchedRepositoryThrough(t *testing.T) {
 	t.Parallel()
 	p := New(Options{Source: newFakeSource()})
 	for i := 0; i < coldStarts; i++ {
-		_ = p.coldSlot(context.Background(), newRepoState("o/r"+string(rune('a'+i)), time.Now()))
+		_ = p.coldSlot(context.Background(), newRepoState("o/r"+string(rune('a'+i))))
 	}
-	watched := newRepoState("o/watched", time.Now())
+	watched := newRepoState("o/watched")
 	watched.subs[newSub("o/watched", 0)] = struct{}{}
 	done := make(chan struct{})
 	go func() {
@@ -97,9 +97,9 @@ func TestStoredRepositoriesSkipTheColdGate(t *testing.T) {
 	t.Parallel()
 	p := New(Options{Source: newFakeSource()})
 	for i := 0; i < coldStarts; i++ {
-		_ = p.coldSlot(context.Background(), newRepoState("o/r"+string(rune('a'+i)), time.Now()))
+		_ = p.coldSlot(context.Background(), newRepoState("o/r"+string(rune('a'+i))))
 	}
-	warm := newRepoState("o/warm", time.Now())
+	warm := newRepoState("o/warm")
 	warm.hasRuns = true
 	done := make(chan struct{})
 	go func() {

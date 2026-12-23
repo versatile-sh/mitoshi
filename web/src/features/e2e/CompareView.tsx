@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { runHref, type TestsFocus } from '../../app/route'
+import { count as countText } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { Empty, ErrorState, Note, RelativeTime, RouteLink, Skeleton, Table, Td, Th } from '../../ui'
 import './compare.css'
@@ -45,8 +46,8 @@ const Facts = ({ c, tool, base }: { c: RunComparison; tool: ToolComparison; base
           , <RelativeTime at={base.at} now={now} />
         </span>
       </Fact>
-      <Fact name="Tests">{change(String(base.totals.tests), String(tool.totals.tests))}</Fact>
-      <Fact name="Failed">{change(String(base.totals.failed), String(tool.totals.failed))}</Fact>
+      <Fact name="Tests">{change(countText(base.totals.tests), countText(tool.totals.tests))}</Fact>
+      <Fact name="Failed">{change(countText(base.totals.failed), countText(tool.totals.failed))}</Fact>
       <Fact name="Flaky">{change(count(base.totals.flaky), count(tool.totals.flaky))}</Fact>
       <Fact name="Duration">{change(ms(base.duration_ms), ms(tool.duration_ms))}</Fact>
     </dl>
@@ -97,10 +98,12 @@ const Stacks = ({ c, tools }: { c: RunComparison; tools: readonly ToolComparison
               )}
             </Td>
             <Td label="Tests" className="col-num mono e2e-opt-attempts">
-              {base ? change(String(base.totals.tests), String(totals.tests)) : totals.tests}
+              {base ? change(countText(base.totals.tests), countText(totals.tests)) : countText(totals.tests)}
             </Td>
             <Td label="Failed" className="col-num mono">
-              {base ? change(String(base.totals.failed), String(totals.failed)) : totals.failed}
+              {base
+                ? change(countText(base.totals.failed), countText(totals.failed))
+                : countText(totals.failed)}
             </Td>
             <Td label="Flaky" className="col-num mono e2e-opt-project">
               {base ? change(count(base.totals.flaky), count(totals.flaky)) : count(totals.flaky)}

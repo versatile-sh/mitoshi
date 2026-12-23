@@ -91,6 +91,7 @@ func TestOnlyTheJobsOfTheNewAttemptCountAsRetried(t *testing.T) {
 	t.Parallel()
 	r := runOf(1, []jobSpec{{name: "unit", steps: []any{"Run tests", 300}}, {name: "e2e", wait: 900, steps: []any{"Run tests", 240}}})
 	r.Attempt, r.StartedAt = 2, ptr(at(600))
+	r.MarkJobs()
 	l := lossOf(losses([]model.Run{r}, nil), LossRetries)
 	if l == nil || l.Jobs != 1 || l.RunnerS != 240 || l.CostMicros != 4*6000 {
 		t.Errorf("loss = %+v", l)
@@ -157,6 +158,13 @@ func TestPreparationIsNamedOnlyWhenItIsLarge(t *testing.T) {
 	}
 }
 
+func kindsSum(all []Share) (s float64) {
+	for _, k := range all {
+		s += k.RunnerS
+	}
+	return s
+}
+
 func TestTheMapOfTimeAddsUp(t *testing.T) {
 	t.Parallel()
 	runs := history(3, func(int) []jobSpec { return pipeline(0) })
@@ -165,11 +173,7 @@ func TestTheMapOfTimeAddsUp(t *testing.T) {
 	if len(m.Workflows) != 2 || m.Workflows[0].Label != "CI" || m.Jobs != 18 {
 		t.Fatalf("map = %+v", m)
 	}
-	var kinds float64
-	for _, k := range m.Kinds {
-		kinds += k.RunnerS
-	}
-	near(t, "kinds", kinds, m.RunnerS, 0.01)
+	near(t, "kinds", kindsSum(m.Kinds), m.RunnerS, 0.01)
 	sum := func(nodes []Node) (s float64) {
 		for _, n := range nodes {
 			s += n.RunnerS
@@ -179,6 +183,7 @@ func TestTheMapOfTimeAddsUp(t *testing.T) {
 	near(t, "workflows", sum(m.Workflows), m.RunnerS, 0.01)
 	for _, w := range m.Workflows {
 		near(t, w.Label, sum(w.Children), w.RunnerS, 0.01)
+		near(t, w.Label+" by kind", kindsSum(w.Kinds), w.RunnerS, 0.01)
 		for _, j := range w.Children {
 			near(t, j.Label, sum(j.Children), j.RunnerS, 0.01)
 		}
@@ -225,6 +230,19 @@ func TestTheMapStaysSmallAndKeepsTheTotal(t *testing.T) {
 		s += j.RunnerS
 	}
 	near(t, "total", s, m.RunnerS, 0.01)
+	if k := m.Workflows[0].Kinds; len(k) != 1 || k[0].Kind != detect.KindTest || k[0].Pct != 100 {
+		t.Errorf("the steps that are too small to show lost their kind: %+v", k)
+	}
+	runs := make([]model.Run, treeFlows+3)
+	for i := range runs {
+		runs[i] = runOf(int64(i+1), []jobSpec{{name: "unit", steps: []any{"Run tests", 60}}})
+		runs[i].Workflow = fmt.Sprintf("flow-%02d", i)
+	}
+	flows := MapTime(Flows(runs, mainOf), cost.DefaultPrices()).Workflows
+	rest := flows[len(flows)-1]
+	if len(flows) != treeFlows || !rest.Rest || len(rest.Kinds) != 1 || rest.Kinds[0].RunnerS != 240 || rest.Kinds[0].Kind != detect.KindTest {
+		t.Errorf("the workflows that are too small to show = %+v", rest)
+	}
 	if empty := MapTime(nil, cost.DefaultPrices()); empty.Workflows == nil || empty.Kinds == nil {
 		t.Error("an empty map must not be null")
 	}

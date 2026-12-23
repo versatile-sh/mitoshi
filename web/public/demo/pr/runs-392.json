@@ -1,0 +1,8 @@
+{
+ "branch": "feat/follow-menu",
+ "commits": [
+  {"sha":"7617a0d937a9d8642335c8155fae57fa14759558","subject":"Fix what the review found","head":true,"runs":[{"provider":"github","repo":"versatile-sh/mitoshi","id":50321395089,"attempt":1,"number":854,"workflow":"ci","branch":"feat/follow-menu","sha":"7617a0d937a9d8642335c8155fae57fa14759558","event":"pull_request","ref_class":"pr","title":"Follow a repository from the menu","actor":"tom","url":"https://github.com/versatile-sh/mitoshi/actions/runs/50321395089","status":"completed","conclusion":"success","created_at":"2026-12-17T20:09:40Z","duration_s":892,"queue_s":5,"max_queue_s":14,"jobs_done":7,"jobs_total":7,"findings":8,"top_severity":"medium","trend":{"n":1,"p50_s":937,"p90_s":937,"delta_s":-45,"delta_pct":-4.8025613660619,"verdict":"unknown"},"cost_usd":0.246}]},
+  {"sha":"cdb1ac5890e6f3557d1e2c34ea665bd5aed1be4e","subject":"Follow a repository from the menu","head":false,"runs":[{"provider":"github","repo":"versatile-sh/mitoshi","id":50320812448,"attempt":1,"number":851,"workflow":"ci","branch":"feat/follow-menu","sha":"cdb1ac5890e6f3557d1e2c34ea665bd5aed1be4e","event":"pull_request","ref_class":"pr","title":"Follow a repository from the menu","actor":"tom","url":"https://github.com/versatile-sh/mitoshi/actions/runs/50320812448","status":"completed","conclusion":"success","created_at":"2026-12-17T10:38:27Z","duration_s":937,"queue_s":5,"max_queue_s":9,"jobs_done":7,"jobs_total":7,"findings":9,"top_severity":"medium","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":0.258}]}
+ ],
+ "more": false
+}

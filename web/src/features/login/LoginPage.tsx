@@ -4,7 +4,7 @@ import { BrandMark } from '../integrations/Brand'
 import { GuidedEmpty, docsAction } from '../onboarding/empty'
 import { useProvidersQuery } from './api'
 import { DoorCard } from './DoorCard'
-import { loginProblem, type AuthProvider, type LoginSaid } from './read'
+import { linkAddress, loginProblem, type AuthProvider, type LoginSaid } from './read'
 
 const ProviderMark = ({ kind }: { kind: string }) =>
   kind === 'github' ? (
@@ -55,15 +55,15 @@ export const Providers = ({ providers, sample }: { providers: AuthProvider[]; sa
   )
 }
 
-const Link = () => (
+const Link = ({ said }: { said: LoginSaid }) => (
   <>
     <p className="lg-text">
       You are signed in with your company identity. Link your GitHub account so that Mitoshi shows only the
       repositories you can read.
     </p>
-    <a className="btn btn-primary lg-provider" href="/auth/link">
+    <a className="btn btn-primary lg-provider" href={linkAddress(said)}>
       <Icon name="link" />
-      <span className="btn-label">Link GitHub account</span>
+      <span className="btn-label">{said.error ? 'Choose a GitHub account' : 'Link GitHub account'}</span>
     </a>
   </>
 )
@@ -134,7 +134,7 @@ export const LoginPage = ({ said }: { said: LoginSaid }) => {
   return (
     <DoorCard title="Sign in">
       <Problem said={said} />
-      {user === 'sso' ? <Link /> : <Ways sample={mode === 'demo'} />}
+      {user === 'sso' ? <Link said={said} /> : <Ways sample={mode === 'demo'} />}
       <Reach />
     </DoorCard>
   )

@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { pendingPoll } from '../../api/api'
 import { replacePlace } from '../../app/address'
 import { useAppDispatch } from '../../app/hooks'
 import { href } from '../../app/route'
 import { plural } from '../../lib/format'
 import { useMedia } from '../../lib/media'
-import { Badge, Button, Cell, Empty, Note, SearchField, Switch } from '../../ui'
+import { Badge, Button, Cell, Empty, Note, SearchField, Switch, useOpenRow } from '../../ui'
 import { STACKED } from '../run/Detail'
 import { informsOnly } from '../settings/model'
 import { useThresholdDrafts } from '../settings/thresholdDrafts'
@@ -13,12 +13,12 @@ import { useSave } from '../settings/useSave'
 import { AddButton } from './AddButton'
 import { refreshAlerting, useAlertEffectQuery } from './api'
 import { DetectorPanel } from './DetectorPanel'
-import { stateLabel } from './derive'
+import { needsSampler } from './derive'
 import { sumOf } from './effect'
 import { ListRow } from './ListRow'
-import { newHref, openHref, useOpenAt, useRowInView } from './openAt'
+import { newHref, openHref, useOpenAt } from './openAt'
 import { RuleFacts } from './RuleFacts'
-import { entryGroups, findEntries, YOURS, type Entry } from './ruleList'
+import { entryGroups, findEntries, switchOf, YOURS, type Entry, type Turned } from './ruleList'
 import { FIRST_ROW, RulePanel, useUnsavedRules } from './RulePanel'
 import type { AlertingView, Counts } from './types'
 import { useReason } from './useReason'
@@ -33,8 +33,8 @@ const Standing = ({ e, counts, unsaved }: StandingProps) => {
   if (unsaved) return <span className="st-pending">Not saved</span>
   if (e.kind === 'detector' && e.detector.state === 'needs_samples')
     return (
-      <Badge tone="warn" title={stateLabel.needs_samples.tip}>
-        {stateLabel.needs_samples.text}
+      <Badge tone="warn" title={needsSampler.tip}>
+        {needsSampler.text}
       </Badge>
     )
   if (e.kind === 'detector' && informsOnly(e.detector)) return 'Informs only'
@@ -62,7 +62,7 @@ export const RulesTab = ({ view }: { view: AlertingView }) => {
   const stacked = useMedia(STACKED)
   const reason = useReason(view, TAB)
   const [query, setQuery] = useState('')
-  const [flip, setFlip] = useState<{ id: string; on: boolean } | null>(null)
+  const [turned, setTurned] = useState<Turned | null>(null)
   const [saved, setSaved] = useState({ id: '', made: false })
   const [pending, setPending] = useState(0)
   const { data: effect } = useAlertEffectQuery(undefined, pendingPoll(pending))
@@ -71,7 +71,8 @@ export const RulesTab = ({ view }: { view: AlertingView }) => {
   const typedRules = useUnsavedRules(view.rules)
   const numbers = useThresholdDrafts(view.detectors, saver)
   const editable = reason === ''
-  useRowInView(at.id)
+  const list = useRef<HTMLDivElement>(null)
+  useOpenRow(list, at.id)
   const groups = entryGroups(view)
   const all = groups.flatMap((g) => g.entries)
   const shown = findEntries(groups, query)
@@ -85,23 +86,19 @@ export const RulesTab = ({ view }: { view: AlertingView }) => {
     document.getElementById(ADD)?.focus({ preventScroll: true })
   }
   const toggle = async (id: string, on: boolean) => {
-    setFlip({ id, on })
-    if (await saver.save({ detectors: { [id]: { enabled: on } } })) await refreshAlerting(dispatch)
-    setFlip(null)
+    setTurned({ id, on })
+    const isSaved = await saver.save({ detectors: { [id]: { enabled: on } } })
+    if (isSaved) await refreshAlerting(dispatch)
+    setTurned(isSaved ? null : { id, on, refused: true })
   }
-  const isOn = (e: Entry): boolean => (flip?.id === e.id ? flip.on : e.enabled)
+  const switchAt = (e: Entry) => switchOf(e, turned, saver.problem)
   const own = open?.kind === 'rule' && open.rule.rule && !open.rule.extension ? open.rule : undefined
   const side = { picked: at.fresh || picked !== undefined, onClose: close }
   return (
     <>
-      {reason || saver.problem ? (
+      {reason ? (
         <div className="al-notes">
-          {reason ? <Note icon="info">{reason}</Note> : null}
-          {saver.problem ? (
-            <Note icon="alert" tone="danger">
-              The switch was not saved: {saver.problem.detail || saver.problem.title}
-            </Note>
-          ) : null}
+          <Note icon="info">{reason}</Note>
         </div>
       ) : null}
       <div className="panel-frame al-frame">
@@ -110,10 +107,10 @@ export const RulesTab = ({ view }: { view: AlertingView }) => {
           size="fill"
           title="What raises a finding"
           info="A rule or a detector reads a finished run and raises findings. A change is in force at once, also for the runs that are already here."
-          meta={`${all.filter(isOn).length} of ${all.length} on`}
+          meta={`${all.filter((e) => switchAt(e).on).length} of ${all.length} on`}
           data={{ detectors: view.detectors, rules: view.rules, external: view.external }}
         >
-          <div className="al-list">
+          <div className="al-list" ref={list}>
             <div className="al-find">
               <SearchField label="Find a rule" placeholder="Find a rule" value={query} onChange={setQuery} />
             </div>
@@ -127,26 +124,36 @@ export const RulesTab = ({ view }: { view: AlertingView }) => {
                   </p>
                 ) : (
                   <ul className="al-rows">
-                    {g.entries.map((e) => (
-                      <ListRow
-                        key={e.id}
-                        to={openHref(TAB, e.id)}
-                        open={e === (stacked ? picked : open)}
-                        off={!isOn(e)}
-                        name={e.title}
-                        code={e.id}
-                        end={<Standing e={e} counts={effect?.detectors[e.id]} unsaved={unsaved(e)} />}
-                        control={
-                          <Switch
-                            label={`${e.title} on`}
-                            hideLabel
-                            checked={isOn(e)}
-                            disabled={!editable || saver.saving}
-                            onChange={(on) => void toggle(e.id, on)}
-                          />
-                        }
-                      />
-                    ))}
+                    {g.entries.map((e) => {
+                      const { on, refusal } = switchAt(e)
+                      return (
+                        <ListRow
+                          key={e.id}
+                          to={openHref(TAB, e.id)}
+                          open={e === (stacked ? picked : open)}
+                          off={!on}
+                          name={e.title}
+                          code={e.id}
+                          sub={
+                            refusal ? (
+                              <span className="field-error" role="alert">
+                                {refusal}
+                              </span>
+                            ) : null
+                          }
+                          end={<Standing e={e} counts={effect?.detectors[e.id]} unsaved={unsaved(e)} />}
+                          control={
+                            <Switch
+                              label={`${e.title} on`}
+                              hideLabel
+                              checked={on}
+                              disabled={!editable || saver.saving}
+                              onChange={(next) => void toggle(e.id, next)}
+                            />
+                          }
+                        />
+                      )
+                    })}
                   </ul>
                 )}
               </section>

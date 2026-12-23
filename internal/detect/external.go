@@ -115,10 +115,11 @@ func (e *External) Needs() []string { return []string{"jobs"} }
 
 // Failed returns the one info finding that says the program did not answer, and why.
 func (e *External) Failed(in model.Input, why string) []model.Finding {
-	f := newFinding(in, e.id, "detector", "External detector "+e.id+" failed: "+why, model.SeverityInfo, "high")
+	f := newFinding(in, e.id, "detector", "A check of your own gave no answer", model.SeverityInfo, "high")
 	f.Source = "external"
-	f.Vs = "external detector"
-	f.Action = model.Action{Kind: failedProgram, Text: "Run the program by hand with the JSON line it receives and fix its output."}
+	f.Happened = "The program of " + e.id + " failed: " + why + "."
+	f.Vs = "a program of your own"
+	f.Action = model.Action{Kind: failedProgram, Text: "Run the program by hand with the JSON line it receives, and correct what it prints."}
 	return []model.Finding{f}
 }
 
@@ -242,7 +243,7 @@ func (e *External) sanitize(in model.Input, f model.Finding) model.Finding {
 	if !externalDetectorID.MatchString(f.Detector) {
 		f.Detector = e.id
 	}
-	f.Title, f.Target, f.Vs = clip(f.Title), clip(f.Target), clip(f.Vs)
+	f.Title, f.Happened, f.Target, f.Vs = clip(f.Title), clip(f.Happened), clip(f.Target), clip(f.Vs)
 	f.ID = findingID(f.Detector, f.Target)
 	f.Source = "external"
 	f.Provisional = provisional(in)

@@ -1,27 +1,41 @@
-import { describe, expect, it } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import cases from './duration.cases.json'
 import {
   ago,
   approx,
   bytes,
   compactDuration,
+  count,
   duration,
+  hhmm,
   metric,
   microUsd,
   plural,
   relative,
   relativeShort,
   signedDuration,
+  span,
   until,
 } from './format'
+import { resetPrefs, setPref } from './prefs'
 
 describe('duration', () => {
-  it('formats seconds, minutes and hours', () => {
-    expect(duration(42)).toBe('42s')
-    expect(duration(822)).toBe('13m 42s')
-    expect(duration(3725)).toBe('1h 02m')
+  it('writes every case as the server does', () => {
+    expect(cases.map(([seconds]) => duration(Number(seconds)))).toEqual(cases.map(([, said]) => said))
   })
   it('shows a dash when unknown', () => {
     expect(duration(null)).toBe('–')
+  })
+})
+
+describe('span', () => {
+  it('counts days and hours from two days on', () => {
+    expect(span(80 * 3600)).toBe('3d 8h')
+    expect(span(47.6 * 3600 + 86_400)).toBe('3d 0h')
+  })
+  it('is a duration before that', () => {
+    expect(span(90)).toBe('1m 30s')
+    expect(span(47 * 3600)).toBe('47h 00m')
   })
 })
 
@@ -51,6 +65,10 @@ describe('plural', () => {
     expect(plural(1, 'run')).toBe('1 run')
     expect(plural(0, 'run')).toBe('0 runs')
     expect(plural(2, 'repository', 'repositories')).toBe('2 repositories')
+  })
+  it('separates the thousands, as every other count does', () => {
+    expect(plural(999, 'job')).toBe('999 jobs')
+    expect(plural(2435, 'job')).toBe('2,435 jobs')
   })
 })
 
@@ -120,5 +138,43 @@ describe('until', () => {
     expect(until('2026-12-20T12:30:00Z', now)).toBe('in 30 min')
     expect(until('2026-12-20T15:00:00Z', now)).toBe('in 3 h')
     expect(until('2026-12-23T12:00:00Z', now)).toBe('in 3 d')
+  })
+})
+
+describe('count', () => {
+  it('sets the thousands apart', () => {
+    expect([0, 999, 1204, 1_250_000].map(count)).toEqual(['0', '999', '1,204', '1,250,000'])
+  })
+
+  it('stands in every count that has a noun', () => {
+    expect([plural(1, 'run'), plural(98_679, 'run'), plural(2000, 'repository', 'repositories')]).toEqual([
+      '1 run',
+      '98,679 runs',
+      '2,000 repositories',
+    ])
+  })
+})
+
+describe('hhmm', () => {
+  beforeEach(() => {
+    const kept = new Map<string, string>()
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+      removeItem: (key: string) => void kept.delete(key),
+    })
+  })
+
+  afterEach(() => {
+    resetPrefs(['timezone'])
+    vi.unstubAllGlobals()
+  })
+
+  it('is the time of day in the time zone that was chosen', () => {
+    const at = new Date('2026-12-18T14:05:00Z')
+    setPref('timezone', 'Asia/Tokyo')
+    expect(hhmm(at)).toBe('23:05')
+    setPref('timezone', 'UTC')
+    expect(hhmm(at)).toBe('14:05')
   })
 })

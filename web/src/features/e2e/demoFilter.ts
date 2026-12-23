@@ -1,4 +1,5 @@
 import { flakyBands, type ResultFocus } from '../../app/route'
+import { isAside } from './derive'
 import type { E2EErrors } from './errorStats'
 import type {
   Coverage,
@@ -11,11 +12,25 @@ import type {
   RunRow,
   Severity,
   SuiteStat,
+  TestStat,
   Totals,
   TrendDay,
 } from './types'
 
-type By = ResultFocus & { repo: string; since?: string; until?: string }
+type By = ResultFocus & {
+  repo: string
+  since?: string
+  until?: string
+  sort?: 'all' | 'failing' | 'flaky' | 'slowest'
+  limit?: number
+  cursor?: string
+}
+
+const cut = <T>(rows: readonly T[], { limit = rows.length, cursor }: By): { page: T[]; next: string } => {
+  const from = Number(cursor || 0)
+  const to = from + limit
+  return { page: rows.slice(from, to), next: to < rows.length ? String(to) : '' }
+}
 
 const has = (values: readonly string[], wanted: string | undefined): boolean =>
   !wanted || values.includes(wanted)
@@ -130,6 +145,13 @@ export const narrowFleet = (fleet: E2EFleet, by: By): E2EFleet => {
   }
 }
 
+/** One page of the runs of the sample data, beside the figures of all of them. */
+export const pageOfFleet = (fleet: E2EFleet, by: By): E2EFleet => {
+  const all = narrowFleet(fleet, by)
+  const { page, next } = cut(all.runs, by)
+  return { ...all, runs: page, next }
+}
+
 const outcomeOf = (r: RunRow): Outcome => {
   if (isFailed(r)) return 'failed'
   if (isFlaky(r)) return 'flaky'
@@ -169,7 +191,8 @@ export const narrowSuites = (_: E2ESuites, by: By, fleet: E2EFleet): E2ESuites =
     .toSorted(
       (a, b) => b.failed - a.failed || b.failure_rate - a.failure_rate || (b.p95_ms ?? 0) - (a.p95_ms ?? 0),
     )
-  return { suites, total: suites.length, coverage, next: '' }
+  const { page, next } = cut(suites, by)
+  return { suites: page, total: suites.length, coverage, next }
 }
 
 const coverageOf = ({ repo, framework, project }: By, fleet: E2EFleet): Coverage =>
@@ -185,13 +208,18 @@ const inRow = (row: { repo: string; framework: string }, by: By): boolean =>
 /** The files of the sample data by repository, stack and project. */
 export const narrowSpecs = (list: E2ESpecs, by: By, fleet: E2EFleet): E2ESpecs => {
   const specs = list.specs.filter((s) => inRow(s, by) && has(s.projects, by.project))
-  return { ...list, specs, total: specs.length, coverage: coverageOf(by, fleet) }
+  const { page, next } = cut(specs, by)
+  return { ...list, specs: page, total: specs.length, coverage: coverageOf(by, fleet), next }
 }
 
-/** The tests of the sample data by repository, stack, project, file, text and band. */
+const slowerFirst = (a: TestStat, b: TestStat): number => (b.p95_ms ?? 0) - (a.p95_ms ?? 0)
+
+/** The tests of the sample data by repository, stack, project, file, text and band, slowest first when asked: a sample can hold its tests once for two orders. */
 export const narrowTests = (list: E2ETests, by: By, fleet: E2EFleet): E2ETests => {
   const text = (by.q ?? '').toLowerCase()
-  const found = list.tests.filter(
+  const inOrder =
+    by.sort === 'slowest' ? list.tests.filter((t) => t.p95_ms !== null).toSorted(slowerFirst) : list.tests
+  const found = inOrder.filter(
     (t) =>
       inRow(t, by) &&
       has([t.project], by.project) &&
@@ -201,12 +229,20 @@ export const narrowTests = (list: E2ETests, by: By, fleet: E2EFleet): E2ETests =
   const tests = found.filter((t) => !by.severity || t.severity === by.severity)
   const severity: Severity = { often: 0, sometimes: 0, rarely: 0 }
   for (const band of flakyBands) severity[band] = found.filter((t) => t.severity === band).length
+  const { page, next } = cut(tests, by)
   return {
     ...list,
-    tests,
+    tests: page,
     total: tests.length,
     severity: list.severity ? severity : null,
+    failing: list.failing
+      ? {
+          still: tests.filter((t) => !isAside(t) && t.last_outcome === 'failed').length,
+          quarantined: tests.filter(isAside).length,
+        }
+      : null,
     coverage: coverageOf(by, fleet),
+    next,
   }
 }
 
@@ -215,11 +251,13 @@ export const narrowErrors = (list: E2EErrors, by: By, fleet: E2EFleet): E2EError
   const errors = list.errors.filter(
     (e) => (!by.repo || e.repo === by.repo) && has(e.frameworks, by.framework),
   )
+  const { page, next } = cut(errors, by)
   return {
     ...list,
-    errors,
+    errors: page,
     total: errors.length,
     failures: errors.reduce((sum, e) => sum + e.count, 0),
     coverage: coverageOf(by, fleet),
+    next,
   }
 }

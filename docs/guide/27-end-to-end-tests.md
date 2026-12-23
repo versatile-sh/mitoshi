@@ -430,7 +430,7 @@ A test has pictures only when the test tool saved them, and the lists mark each 
 
 A test can fail while its job passes, for example with `continue-on-error`. The Failures tab of such a run says that no job failed and lists the tests that did, with a link to their causes.
 
-A [sink](21-alerting.md#browser-tests-that-broke) can tell your team when a test becomes broken, or when the flaky rate of the default branch goes above a number you choose.
+A [destination](21-alerting.md#tests-that-broke) of alerts can tell your team when a test becomes broken, or when the flaky rate of the default branch goes above a number you choose.
 
 Failures with the same cause are grouped. The text that is compared is the first line of the error and what it was about: the locator, the expected value, the name of the image, or what the test was waiting for. It is compared without what changes from run to run: long numbers, times, addresses, generated ids, the value received and how many pixels differ. The error that only says that the test ran out of time gives way to the one after it, which says at what.
 
@@ -481,14 +481,15 @@ The pages come from a test, so they are shown as pictures that can be read and s
 
 **Tests** in the sidebar, on its **Results** view, shows how the suites of every followed repository, or of the one you pick, did over the time range of the page, whatever they are written in.
 
-- **Overview** has the runs and the tests by result, the duration of a run, the share of failing and of flaky runs and the size of the suite, one point a day, or an hour for a range of up to two days. A click on a column opens the runs behind it. The rankings beside and under the charts show the first rows of each list and the way to all of them.
+- **Overview** says how many tests fail and how many are flaky, how many runs were clean and how long one takes. Under these figures stand the tests that need a look, the errors that come most, and one chart over time: the runs or the tests by result, the duration of a run, the share of failing and of flaky runs, or the size of the suite, one point a day, or an hour for a range of up to two days. A click on a column opens the runs behind it. Each figure and each list has the way to all of its rows.
 - **Suites** has one row for what one stack runs in one repository: how many of its runs failed, how many were flaky, its time and its size. A row opens the overview of that suite.
-- **Runs**, **Files** (packages or classes, when the chosen stack has those), **Tests** and **Errors** are the lists. The tests have three orders: those that fail most, the flaky ones and the slowest. A flaky test is flaky **often** when it had one of its two signs in 20% of the runs it ran in or more, **sometimes** from 5%, else **rarely**.
-- **The filters** hold for every section: stack, branch, project, tag, system and author. One is there once the runs of the time range have two values of it. They stand in the address, so a link opens the same view. A run that was stored before the filters existed has no author, system or tag.
+- **Runs**, **Files** (packages or classes, when the chosen stack has those), **Tests** and **Errors** are the lists. **Tests** has three lists: all of them, the ones that failed in the most runs first, the flaky ones and the slowest. A row says in how many of its runs the test failed or was flaky. A flaky test is flaky **often** when it had one of its two signs in 20% of the runs it ran in or more, **sometimes** from 5%, else **rarely**.
+- **A test or an error opens beside its list**: a test with its past results, an error with its whole text and the tests that had it. The list keeps its place, the address has what is open, and in a narrow window it lies over the list.
+- **Filters** hold for every section: stack, branch, project, tag, system and author. One is there once the runs of the time range have two values of it. They stand in the address, so a link opens the same view. A run that was stored before the filters existed has no author, system or tag.
 
 - **Tests in a run** says if the suite grows: the tests of the middle run of each day, with the change since the first day of the range. Several stacks of one run count together. A run that misses a shard, or whose report lists failures only, does not count, so a lost shard never looks like deleted tests. With several repositories on the page the middle run mixes their suites; pick one to read its growth.
-- **Errors** says which error costs the most: how many attempts failed with it, retries included, in how many tests and runs, how much time those attempts took, and when it was first and last seen. A row opens the tests that had it, and each test opens in the newest run where it did. The errors of two repositories are never added up. The grouping, and what it cannot tell apart, is the one [above](#how-to-read-the-results).
-- **CSV** saves the list on the screen with every row of the time range, not only the ones shown (a list shows at most 300): suites, runs, files, tests, flaky and slowest tests, errors, the tests with one error, the history of a test and, in a run, its tests. A fact that is not available is an empty cell. A cell that starts with `=`, `+`, `-`, `@`, a tab or a line break gets an apostrophe, so a spreadsheet does not run it as a formula. The text of an error is in the file only for a person who has `export`.
+- **Errors** says which error costs the most: how many attempts failed with it, retries included, in how many tests and runs, how much time those attempts took, and when it was first and last seen. Each test of an error opens in the newest run where it had it. The errors of two repositories are never added up. The grouping, and what it cannot tell apart, is the one [above](#how-to-read-the-results).
+- **Save as CSV**, in the menu at the end of the row of the tabs, saves the list on the screen with every row of the time range, not only the ones shown (a list shows at most 300): suites, runs, files, tests, flaky and slowest tests, errors, the tests with one error, the history of a test and, in a run, its tests. A fact that is not available is an empty cell. A cell that starts with `=`, `+`, `-`, `@`, a tab or a line break gets an apostrophe, so a spreadsheet does not run it as a formula. The text of an error is in the file only for a person who has `export`.
 
 ## How many machines
 
@@ -517,10 +518,10 @@ Over the Timeline of a finished run stands what another number of machines would
 
 ## A badge for a README
 
-A badge shows how the tests of the newest completed run ended, to anybody and without a login. There is none until the configuration [lists the repository](../CONFIG.md#badges). Pick the repository on the **Results** view of **Tests** and press **Badge** over its **Runs**: it gives the lines for the configuration, and once they are there the picture and the Markdown to paste:
+A badge shows how the tests of the newest completed run ended, to anybody and without a login. There is none until the configuration [lists the repository](../CONFIG.md#badges). Pick the repository on the **Results** view of **Tests**, open the menu at the end of the row of the tabs and choose **Badge for a README**: it gives the lines for the configuration, and once they are there the picture and the Markdown to paste:
 
 ```md
-[![Test results](https://mitoshi.example.com/badge/acme/shop.svg)](https://mitoshi.example.com/tests/results/acme/shop)
+[![Test results](https://mitoshi.example.com/badge/acme/shop.svg)](https://mitoshi.example.com/tests?var-repo=acme/shop)
 ```
 
 | It says | When |

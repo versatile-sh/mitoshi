@@ -125,7 +125,7 @@ func (m Model) confidence() string {
 }
 
 func (m Model) method() string {
-	return fmt.Sprintf("Forecast with the median times of %d runs that ran the same jobs. Replaying them through the model gives their wall time within %s%%.",
+	return fmt.Sprintf("Worked out from the usual times of %d runs with the same jobs. Worked out the same way, the durations of those runs come within %s%% of the measured ones.",
 		m.Check.Runs, strconv.FormatFloat(math.Max(0.1, math.Ceil(m.Check.ReplayPct*10)/10), 'f', -1, 64))
 }
 
@@ -139,7 +139,7 @@ func (s Subject) fromIdea(i Idea, p cost.Prices) Suggestion {
 	case EditShards:
 		out.Title = "Run the tests of this job on " + strconv.Itoa(i.N) + " machines"
 		out.YAML = shardYAML(i.Job, i.N)
-		out.Caution = "The test runner has to take a shard, and more machines at once can wait longer when the runners are at their limit."
+		out.Caution = "The test tool must be able to run one part of the tests, and more machines at once can wait longer when the runners are at their limit."
 	case EditCache:
 		out.Title = "Make the cache of this job hit every time"
 		out.YAML = cacheYAML(i.Job, installOf(*job))
@@ -167,12 +167,12 @@ func (s Subject) fromIdea(i Idea, p cost.Prices) Suggestion {
 func (s Subject) runner(out Suggestion, j Job, i Idea) Suggestion {
 	size, _ := sizeOf(i.Arg)
 	out.YAML = runnerYAML(i.Job, i.Arg)
-	out.Method = fmt.Sprintf("From %d samples of %d runs: the job used %s%% of %d cores on average and %s GB of memory at most.",
-		j.Usage.Samples, j.Usage.Runs, strconv.FormatFloat(math.Round(j.Usage.CPUAvgPct), 'f', -1, 64), j.Usage.Cores,
+	out.Method = fmt.Sprintf("Measured %d times in %s: the job used %s%% of %d cores on average and %s GB of memory at most.",
+		j.Usage.Samples, runsText(j.Usage.Runs), strconv.FormatFloat(math.Round(j.Usage.CPUAvgPct), 'f', -1, 64), j.Usage.Cores,
 		strconv.FormatFloat(round1(float64(j.Usage.MemPeak)/gib), 'f', -1, 64))
 	if i.BestCase {
 		out.Title = "Give this job " + strconv.Itoa(size.Cores) + " cores"
-		out.Caution = "The best case: only the time with a full CPU gets shorter, and only if the work can use every core."
+		out.Caution = "The best case: only the time with a full processor gets shorter, and only if the work can use every core."
 		out.Confidence = Low
 		return out
 	}
@@ -182,6 +182,20 @@ func (s Subject) runner(out Suggestion, j Job, i Idea) Suggestion {
 		out.Confidence = High
 	}
 	return out
+}
+
+func seenIn(runs int, sure string) string {
+	if runs < sureRuns {
+		return Low
+	}
+	return sure
+}
+
+func runsText(n int) string {
+	if n == 1 {
+		return "1 run"
+	}
+	return strconv.Itoa(n) + " runs"
 }
 
 func (s Subject) fromLoss(l Loss, def string) (Suggestion, bool) {
@@ -194,21 +208,21 @@ func (s Subject) fromLoss(l Loss, def string) (Suggestion, bool) {
 	case LossSuperseded:
 		out := s.suggestion(SuggestConcurrency, "", "")
 		out.Title = "Cancel the runs that a newer commit overtook"
-		out.Method = fmt.Sprintf("%d of the last %d runs kept going after a newer run of the same branch had started. The time they ran after it is the saving.", l.Runs, l.Of)
-		out.Confidence, out.YAML, out.Saving = High, concurrencyYAML(def), saving
+		out.Method = fmt.Sprintf("%d of the last %d runs kept going after a newer run of the same branch had started. The time after that is the saving.", l.Runs, l.Of)
+		out.Confidence, out.YAML, out.Saving = seenIn(l.Runs, High), concurrencyYAML(def), saving
 		return out, true
 	case LossDocs:
 		out := s.suggestion(SuggestDocs, "", "")
 		out.Title = "Skip this workflow when only documentation changed"
-		out.Method = fmt.Sprintf("%d of the last %d runs were for pull requests that changed nothing but documentation. Their whole time is the saving.", l.Runs, l.Of)
+		out.Method = fmt.Sprintf("Runs for pull requests that changed nothing but documentation: %d of the last %d. Their whole time is the saving.", l.Runs, l.Of)
 		out.Caution = "A required check that never starts blocks the merge. If this workflow is required, filter the paths inside a job instead."
-		out.Confidence, out.YAML, out.Saving = Medium, docsYAML(), saving
+		out.Confidence, out.YAML, out.Saving = seenIn(l.Runs, Medium), docsYAML(), saving
 		return out, true
 	case LossRepeated:
 		out := s.suggestion(SuggestShare, "", l.Step)
 		out.Title = "Do this step once and share what it makes"
-		out.Method = fmt.Sprintf("Insight %s: the step ran in %d jobs over %d runs. The saving is every copy but one, before the time to pass the result on.", l.Detector, l.Jobs, l.Runs)
-		out.Confidence, out.YAML, out.Saving = Medium, shareYAML(l.Step), saving
+		out.Method = fmt.Sprintf("The step ran in %d jobs of %s. The saving is every copy but one, before the time to pass the result on (%s).", l.Jobs, runsText(l.Runs), l.Detector)
+		out.Confidence, out.YAML, out.Saving = seenIn(l.Runs, Medium), shareYAML(l.Step), saving
 		return out, true
 	}
 	return Suggestion{}, false
@@ -244,7 +258,7 @@ func perMonth(s Saving) (wall, runner float64, micros int64) {
 	return wall, runner, micros
 }
 
-// Rank orders suggestions by the wall time they save in a month, then by money, then by runner time.
+// Rank orders suggestions by the duration they save in a month, then by money, then by machine time.
 func Rank(list []Suggestion) {
 	slices.SortStableFunc(list, func(a, b Suggestion) int {
 		aw, ar, ac := perMonth(a.Saving)
@@ -272,7 +286,7 @@ func SuggestStorage(repo string, caches *CacheReport, artifacts *ArtifactReport)
 				ID: suggestionID(repo, SuggestRetention, f.Name), Kind: SuggestRetention, Repo: repo, Subject: f.Name, Edits: []string{},
 				Title:  "Keep this artifact for " + strconv.Itoa(goodRetentionDays) + " days",
 				Saving: Saving{StorageBytes: saved},
-				Method: fmt.Sprintf("%d artifacts of the last %s days are kept for %s days. At that pace they settle at the size shown, and a shorter life keeps a part of it.",
+				Method: fmt.Sprintf("%d artifacts of the last %s days are kept for %s days each. The saving is the room they take in the end at this pace, less what they would take when kept for 7 days.",
 					f.Entries, trim(artifacts.Days), trim(f.RetentionDays)),
 				Confidence: High, YAML: retentionYAML(f.Name),
 			})

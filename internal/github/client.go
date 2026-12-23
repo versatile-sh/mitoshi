@@ -20,6 +20,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/flight"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/trail"
@@ -50,10 +51,13 @@ func (e *RateLimitError) Error() string {
 	return "github: rate limited until " + e.Reset.UTC().Format(time.RFC3339)
 }
 
-// APIError is a non-success reply of the GitHub API.
+// APIError is a non-success reply of the GitHub API. SSO says that the single sign-on of an organization turned the token away, and
+// AllowPage is the page of GitHub on which a person lets it in, empty when GitHub named none that can be trusted.
 type APIError struct {
-	Status  int
-	Message string
+	Status    int
+	Message   string
+	SSO       bool
+	AllowPage string
 }
 
 // Error implements error.
@@ -88,11 +92,13 @@ type Client struct {
 	persist   model.Cache
 	onRead    func(repo string, kind ReadKind)
 	onChecked func(ctx context.Context, repo, piece string, found trail.Outcome)
+	knows     func(ctx context.Context, repo, sha string) []model.Run
 	bytes     int
 	blocked   map[string]time.Time
 	strict    bool
 	governor  *Governor
 	refused   atomic.Bool
+	leftOut   atomic.Int32
 	reads     flight.Group[readResult]
 	behind    behind
 
@@ -218,6 +224,9 @@ func portOf(u *url.URL) string {
 }
 
 func (c *Client) do(ctx context.Context, method, rawURL string, body []byte, etag string) (*http.Response, error) {
+	if ahead.Miss(ctx) {
+		return nil, ahead.ErrNotHeld
+	}
 	token := ""
 	if c.sameHost(rawURL) {
 		var err error
@@ -304,6 +313,7 @@ func (c *Client) observe(resp *http.Response) {
 			return
 		}
 	}
+	c.noteLeftOut(resp)
 	limit, _ := strconv.Atoi(resp.Header.Get("X-RateLimit-Limit"))
 	remaining, err := strconv.Atoi(resp.Header.Get("X-RateLimit-Remaining"))
 	if err != nil {
@@ -355,7 +365,8 @@ func (c *Client) failure(resp *http.Response) error {
 	if msg == "" {
 		msg = http.StatusText(resp.StatusCode)
 	}
-	return &APIError{Status: resp.StatusCode, Message: msg}
+	sso, page := c.signOn(resp.Header)
+	return &APIError{Status: resp.StatusCode, Message: msg, SSO: sso, AllowPage: page}
 }
 
 // TokenRefused reports whether GitHub said that the token of the client is not valid, or no longer.
@@ -424,23 +435,34 @@ func (c *Client) getBody(ctx context.Context, path string) ([]byte, string, erro
 	if !ok {
 		res, err = c.shared(ctx, u, mode)
 		trail.Used(ctx, u, res.at)
+		noteNews(ctx, res.found)
 		if res.firstToTell() {
 			c.tell(ctx, repoOf(ctx, u), u, trail.Changed)
 		}
+		c.tellOvertaken(repoOf(ctx, u), u, groupOf(ctx), res.at)
 	}
 	return res.body, res.next, err
 }
 
 func (c *Client) shared(ctx context.Context, u string, mode readMode) (readResult, error) {
-	return c.together(ctx, u+"\x00"+strconv.Itoa(int(mode)), func() (readResult, error) { return c.fetchBody(ctx, u, mode) })
+	key := u
+	if mode == modeAsk {
+		key += "\x00asked"
+	}
+	return together(ctx, &c.reads, key, func() (readResult, error) { return c.fetchBody(ctx, u, mode) })
 }
 
-func (c *Client) together(ctx context.Context, key string, run func() (readResult, error)) (readResult, error) {
-	res, err := c.reads.Do(ctx, key, run)
-	if err != nil && ctx.Err() == nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
-		res, err = run()
+func together[T any](ctx context.Context, all *flight.Group[T], key string, run func() (T, error)) (T, error) {
+	for {
+		own := false
+		v, err := all.Do(ctx, key, func() (T, error) {
+			own = true
+			return run()
+		})
+		if err == nil || own || ctx.Err() != nil || !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
+			return v, err
+		}
 	}
-	return res, err
 }
 
 func (c *Client) fetchBody(ctx context.Context, u string, mode readMode) (readResult, error) {
@@ -461,7 +483,8 @@ func (c *Client) fetchBody(ctx context.Context, u string, mode readMode) (readRe
 }
 
 func (c *Client) ask(ctx context.Context, u string, cached cacheEntry, hit bool) (readResult, error) {
-	failed := readResult{at: c.now(), found: trail.Failed}
+	began := c.now()
+	failed := readResult{at: began, found: trail.Failed}
 	resp, err := c.do(ctx, http.MethodGet, u, nil, cached.etag)
 	if err != nil {
 		return failed, err
@@ -469,12 +492,12 @@ func (c *Client) ask(ctx context.Context, u string, cached cacheEntry, hit bool)
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode == http.StatusNotModified && hit {
 		c.read(u, ReadConditional)
-		return c.answer(ctx, u, c.confirm(ctx, u, cached))
+		return c.answer(ctx, u, c.confirm(ctx, u, cached, began))
 	}
 	c.read(u, ReadBilled)
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		err := c.failure(resp)
-		return readResult{at: c.now(), found: c.refuse(ctx, u, cached, err)}, err
+		return readResult{at: began, found: c.refuse(ctx, u, cached, err)}, err
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
 	if err != nil {
@@ -484,9 +507,9 @@ func (c *Client) ask(ctx context.Context, u string, cached cacheEntry, hit bool)
 		return failed, errors.New("github: response too large")
 	}
 	e := cacheEntry{etag: resp.Header.Get("ETag"), body: body, next: nextLink(resp.Header.Get("Link")), immutable: c.immutable(ctx, u, body)}
-	c.save(ctx, u, e)
+	c.save(ctx, u, e, began)
 	c.markDone(ctx, u, body)
-	res := readResult{body: body, next: e.next, at: c.now(), found: trail.Changed}
+	res := readResult{body: body, next: e.next, at: began, found: trail.Changed}
 	if e.immutable {
 		res.at = time.Time{}
 	}
@@ -512,6 +535,9 @@ func (c *Client) GetJSON(ctx context.Context, path string, v any) error {
 func (c *Client) GetPages(ctx context.Context, path string, fn func(body []byte) error) error {
 	next := path
 	ctx = context.WithValue(ctx, repoKey{}, repoOfURL(path))
+	if first, err := c.resolve(path); err == nil {
+		ctx = context.WithValue(ctx, groupKey{}, first)
+	}
 	for pages := 0; next != "" && pages < maxPages; pages++ {
 		body, link, err := c.getBody(ctx, next)
 		if err != nil {

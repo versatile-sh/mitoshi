@@ -2,10 +2,10 @@ import { useCallback, useEffect, useRef } from 'react'
 import { place } from '../../app/address'
 import { go } from '../../app/navigate'
 import { parseRoute, usePlace } from '../../app/route'
-import { EASE, scrollBehavior } from '../../lib/motion'
+import { light } from '../../lib/light'
+import { scrollBehavior } from '../../lib/motion'
 import { settingHref, type SettingEntry } from './settingIndex'
 
-const FLASH_MS = 1600
 const CONTROLS =
   'input:not(:disabled), select:not(:disabled), button:not(:disabled), textarea:not(:disabled), a[href]'
 
@@ -25,12 +25,7 @@ export const settingControl = (row: HTMLElement | null): HTMLElement | null =>
 export const showSetting = (row: HTMLElement): void => {
   row.scrollIntoView({ block: 'center', behavior: scrollBehavior() })
   settingControl(row)?.focus({ preventScroll: true })
-  if (typeof row.animate === 'function')
-    row.animate([{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0 }], {
-      duration: FLASH_MS,
-      easing: EASE.settle,
-      pseudoElement: '::after',
-    })
+  light(row)
 }
 
 /** The ref of an answer that arrives under its form: scrolls as little as it takes to have it in view. */

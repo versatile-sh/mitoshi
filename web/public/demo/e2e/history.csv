@@ -1,5 +1,5 @@
 repo,framework,test,spec,project,title,run_id,run_attempt,run_number,workflow,branch,sha,at,outcome,duration_ms,retries
-versatile-sh/vtc,playwright,ea9c3f6d3e0c34f917334f1b7ab7a895,tests/checkout.spec.ts,chromium,Checkout > pays with a saved card,50322554217,1,1117,e2e,main,b6589fc6ab0dc82cf12099d1c2d40ab994e8410c,2026-12-18T15:08:00Z,failed,22350,2
+versatile-sh/vtc,playwright,ea9c3f6d3e0c34f917334f1b7ab7a895,tests/checkout.spec.ts,chromium,Checkout > pays with a saved card,50322554217,1,1117,ci,fix/674-playwright-jest-batch,86271be4e0bd239209735b83766360d287082791,2026-12-18T15:06:04Z,failed,22350,2
 versatile-sh/vtc,playwright,ea9c3f6d3e0c34f917334f1b7ab7a895,tests/checkout.spec.ts,chromium,Checkout > pays with a saved card,50322551217,1,1115,e2e,fix/checkout,77de68daecd823babbb58edb1c8e14d7106e83bb,2026-12-17T18:08:00Z,failed,21196,2
 versatile-sh/vtc,playwright,ea9c3f6d3e0c34f917334f1b7ab7a895,tests/checkout.spec.ts,chromium,Checkout > pays with a saved card,50322550217,1,1114,e2e,main,1b6453892473a467d07372d45eb05abc2031647a,2026-12-17T11:08:00Z,failed,23496,2
 versatile-sh/vtc,playwright,ea9c3f6d3e0c34f917334f1b7ab7a895,tests/checkout.spec.ts,chromium,Checkout > pays with a saved card,50322549217,1,1113,e2e,main,ac3478d69a3c81fa62e60f5c3696165a4e5e6ac4,2026-12-17T04:08:00Z,failed,22038,2

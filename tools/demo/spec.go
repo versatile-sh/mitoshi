@@ -28,6 +28,7 @@ type jobSpec struct {
 	waits   float64
 	always  []string
 	gate    string
+	cold    []stepSpec
 }
 
 type workflowSpec struct {
@@ -76,8 +77,20 @@ type prSpec struct {
 	sha       string
 	labels    []string
 	exact     bool
+	subjects  []string
 	body      string
 	patches   []patch
+	stuck     string
+	beside    []besideRun
+}
+
+type besideRun struct {
+	workflow   string
+	id         int64
+	number     int
+	conclusion model.Conclusion
+	earlier    int
+	lasted     int
 }
 
 type mergeSpec struct {
@@ -134,6 +147,11 @@ func job(name string, s float64, steps ...stepSpec) jobSpec {
 	return jobSpec{name: name, labels: []string{"ubuntu-latest"}, steps: all}
 }
 
+func (j jobSpec) base() string {
+	name, _, _ := strings.Cut(j.name, " (")
+	return name
+}
+
 func (j jobSpec) waitsFor(name string) bool {
 	return slices.ContainsFunc(j.needs, func(need string) bool { return name == need || strings.HasPrefix(name, need+" (") })
 }
@@ -158,11 +176,29 @@ func (j jobSpec) sampled(cores int, cpu, mem float64) jobSpec {
 	return j
 }
 
+func (j jobSpec) saving(restore string, save float64, slower ...stepSpec) jobSpec {
+	after := slices.IndexFunc(j.steps, func(s stepSpec) bool { return strings.HasPrefix(s.name, "Post ") })
+	j.steps = slices.Insert(slices.Clone(j.steps), after, stepSpec{"Post " + restore, 0})
+	j.cold = append(slower, stepSpec{restore, 2}, stepSpec{"Post " + restore, save})
+	return j
+}
+
+func (j jobSpec) withoutCache() jobSpec {
+	j.steps = slices.Clone(j.steps)
+	for i, s := range j.steps {
+		if at := slices.IndexFunc(j.cold, func(c stepSpec) bool { return c.name == s.name }); at >= 0 {
+			j.steps[i] = j.cold[at]
+		}
+	}
+	return j
+}
+
 func (j jobSpec) matrix(members []string, scale []float64, heavy string) []jobSpec {
 	out := make([]jobSpec, len(members))
 	for i, m := range members {
 		n := j
-		n.name, n.group, n.index = j.name+" ("+m+")", j.name, i
+		n.name = j.name + " (" + m + ")"
+		n.group, n.index = model.PartOf(n.name)
 		n.steps = make([]stepSpec, len(j.steps))
 		copy(n.steps, j.steps)
 		for k := range n.steps {

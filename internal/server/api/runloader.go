@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -8,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/trail"
@@ -48,6 +50,7 @@ type loader[V any] struct {
 	limit    int
 	held     int
 	size     func(V) int
+	local    bool
 }
 
 type load[V any] struct {
@@ -67,6 +70,20 @@ func newLoader[V any](now func() time.Time, fetch func(ctx context.Context, ref 
 func (l *loader[V]) within(limit int, size func(V) int) *loader[V] {
 	l.limit, l.size = limit, size
 	return l
+}
+
+func (l *loader[V]) ofHeld() *loader[V] {
+	l.local = true
+	return l
+}
+
+func (l *loader[V]) lasting(e loaded[V]) loaded[V] {
+	if e.err != nil {
+		e.until = l.now().Add(loaderFailTTL)
+	} else if d := l.ttl(e.val); d > 0 {
+		e.until = l.now().Add(d)
+	}
+	return e
 }
 
 func refKey(ref scanRef) string {
@@ -114,13 +131,14 @@ func (l *loader[V]) start(ctx context.Context, ref scanRef) (loaded[V], *load[V]
 	}
 	ld := &load[V]{done: make(chan struct{})}
 	l.inflight[key] = ld
-	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), loaderFetchWait)
-	bg, made := trail.Making(bg)
+	bg, made := trail.Making(context.WithoutCancel(ctx))
 	go func() {
-		defer cancel()
 		l.sem <- struct{}{}
-		val, err := l.fetch(bg, ref)
+		own, cancel := context.WithTimeout(bg, loaderFetchWait)
+		defer cancel()
+		val, err := l.fetch(own, ref)
 		<-l.sem
+		err = cmp.Or(err, own.Err())
 		var limited *github.RateLimitError
 		if errors.As(err, &limited) {
 			l.mu.Lock()
@@ -129,12 +147,7 @@ func (l *loader[V]) start(ctx context.Context, ref scanRef) (loaded[V], *load[V]
 			close(ld.done)
 			return
 		}
-		e := loaded[V]{val: val, err: err, made: made()}
-		if err != nil {
-			e.until = l.now().Add(loaderFailTTL)
-		} else if d := l.ttl(val); d > 0 {
-			e.until = l.now().Add(d)
-		}
+		e := l.lasting(loaded[V]{val: val, err: err, made: made()})
 		l.mu.Lock()
 		ld.got = &e
 		l.store(key, e)
@@ -158,6 +171,9 @@ type outcome[V any] struct {
 }
 
 func (l *loader[V]) each(ctx context.Context, refs []scanRef, wait time.Duration) []outcome[V] {
+	if ahead.Is(ctx) {
+		return l.eachAhead(ctx, refs)
+	}
 	out, loads := make([]outcome[V], len(refs)), make([]*load[V], len(refs))
 	for i, ref := range refs {
 		e, ld := l.start(ctx, ref)
@@ -256,30 +272,57 @@ func (s *Handlers) fetchRun(ctx context.Context, ref scanRef) (model.RunView, er
 	return s.deps.Hub.View(ctx, ref.repo, ref.rs.ID, ref.rs.Attempt)
 }
 
-func (s *Handlers) lightRuns(ctx context.Context, refs []scanRef) (views []model.RunView, failed, pending int) {
-	views, failed, pending = s.loader.gather(ctx, refs, s.lightWait)
-	at := s.now()
-	out := make([]model.RunView, len(views))
-	for i, v := range views {
-		if v.At.IsZero() {
-			v.At = at
+func withEarlier(refs []scanRef) (all []scanRef, own []int) {
+	for _, ref := range refs {
+		for _, before := range ref.rs.Before() {
+			all = append(all, scanRef{repo: ref.repo, rs: model.RunSummary{RunRef: before}})
 		}
-		out[i] = v
+		own, all = append(own, len(all)), append(all, ref)
 	}
-	return out, failed, pending
+	return all, own
 }
 
-func (s *Handlers) timedRuns(ctx context.Context, refs []scanRef) (views []model.RunView, failed, pending int) {
-	views, failed, pending = s.loader.gather(ctx, refs, s.lightWait)
-	now := s.now()
-	out := make([]model.RunView, len(views))
-	for i, v := range views {
-		if v.Analysis.Unread() {
-			built := view.Build(model.Input{Run: v.Run, Now: now}, nil)
-			built.Rev = v.Rev
-			v = built
+func (s *Handlers) lightRuns(ctx context.Context, refs []scanRef) (views []model.RunView, failed, pending int) {
+	all, own := withEarlier(refs)
+	got, from, now := s.loader.each(ctx, all, s.lightWait), 0, s.now()
+	for _, at := range own {
+		earlier, asked, o := got[from:at], all[from:at], got[at]
+		from = at + 1
+		switch {
+		case o.pending || o.err == nil && slices.ContainsFunc(earlier, func(e outcome[model.RunView]) bool { return e.pending }):
+			pending++
+		case o.err != nil:
+			failed++
+		default:
+			v := o.val
+			for i, e := range earlier {
+				if e.err == nil && e.val.Run.Attempt == asked[i].rs.Attempt {
+					v.Run.Earlier = append(v.Run.Earlier, withJobs(e.val))
+				}
+			}
+			if v.At.IsZero() {
+				v.At = now
+			}
+			views = append(views, v)
 		}
-		out[i] = v
 	}
-	return out, failed, pending
+	return views, failed, pending
+}
+
+func (s *Handlers) timedRuns(ctx context.Context, refs []scanRef) (attempts []model.RunView, read, failed, pending int) {
+	views, failed, pending := s.lightRuns(ctx, refs)
+	now := s.now()
+	for _, v := range views {
+		run := withJobs(v)
+		if run.Attempt < 2 && !v.Analysis.Unread() {
+			attempts = append(attempts, v)
+			continue
+		}
+		for _, a := range run.Attempts() {
+			built := view.Build(model.Input{Run: a, Now: now}, nil)
+			built.Rev = v.Rev
+			attempts = append(attempts, built)
+		}
+	}
+	return attempts, len(views), failed, pending
 }

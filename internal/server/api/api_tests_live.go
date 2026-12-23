@@ -41,7 +41,7 @@ func (s *Handlers) liveTests(ref model.RunRef) []model.JobTests {
 // RunTests serves the per-test state of every job of a run: the live state while a sampler pushes it, the stored results otherwise,
 // and for a job with neither the tests its sampler artifact recorded.
 func (s *Handlers) RunTests(w http.ResponseWriter, r *http.Request) {
-	v, ok := s.view(w, r, rbac.ActionReadSamples)
+	v, ok := s.viewOfJobs(w, r, httpx.PlainFail, rbac.ActionReadSamples)
 	if !ok {
 		return
 	}
@@ -179,7 +179,23 @@ func (s *Handlers) TestProfile(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, testprofile.Build(rows, testprofile.Options{Top: intParam(r, "top", testprofile.DefaultTop, 100)}))
 }
 
-// TestHistory serves the durations of one test over the latest runs of a repository, oldest first.
+func (s *Handlers) nameRuns(ctx context.Context, rs model.TestResultStore, repo string, points []model.TestHistoryPoint) {
+	provider := sources.ProviderOf(repo, s.deps.LocalStore != nil)
+	refs := make([]model.RunRef, len(points))
+	for i, p := range points {
+		refs[i] = model.RunRef{Provider: provider, Repo: repo, ID: p.RunID, Attempt: p.Attempt}
+	}
+	names, err := rs.RunNames(ctx, repo, refs)
+	if err != nil {
+		s.log.Warn("names of runs failed", "repo", repo, "err", err.Error())
+		return
+	}
+	for i, ref := range refs {
+		points[i].RunName = names[ref]
+	}
+}
+
+// TestHistory serves the durations of one test over the latest runs of a repository, oldest first, each run with its name when it is stored.
 func (s *Handlers) TestHistory(w http.ResponseWriter, r *http.Request) {
 	if !s.requireLinked(w, r) {
 		return
@@ -202,6 +218,7 @@ func (s *Handlers) TestHistory(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		points = append(points, testprofile.History(h, pkg, q.Get("name"))...)
+		s.nameRuns(r.Context(), rs, repo, points)
 	}
 	httpx.WriteJSON(w, http.StatusOK, points)
 }

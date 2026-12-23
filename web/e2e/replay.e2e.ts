@@ -85,13 +85,15 @@ test.describe('the replay of a test', () => {
 
   test('puts a second attempt beside it and goes to where they differ', async ({ page }) => {
     await open(page, `${TEST}&retry=1&replay=0`)
-    await page.getByLabel('Compare with another attempt').selectOption({ label: 'Attempt 1, failed' })
+    await page.getByRole('button', { name: 'Compare with another attempt' }).click()
+    await page.getByRole('option', { name: 'Attempt 1, failed' }).click()
     await expect(shown(page)).toHaveCount(2)
     const list = page.getByRole('tabpanel', { name: /^Differences/ })
     await expect(list).toContainText('503 here, 200 in attempt 1')
     await list.getByRole('button').first().click()
     await expect.poll(() => placeOf(page)).toMatch(/show=differences&with=0$/)
-    await page.getByLabel('Compare with another attempt').selectOption({ label: 'Stop comparing' })
+    await page.getByRole('button', { name: 'Compared with attempt 1' }).click()
+    await page.getByRole('option', { name: 'Stop comparing' }).click()
     await expect(shown(page)).toHaveCount(1)
   })
 

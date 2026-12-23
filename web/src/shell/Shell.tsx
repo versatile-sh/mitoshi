@@ -3,17 +3,18 @@ import { useAnswers } from '../api/answers'
 import { useConfig } from '../app/config'
 import { useAppDispatch, useAppSelector } from '../app/hooks'
 import { go } from '../app/navigate'
-import { useRefreshTimer } from '../app/refresh'
-import { href, repoOf, showsFollowed, useRouteFact } from '../app/route'
+import { useOnlyRepo } from '../app/pageFilters'
+import { useOpenLists, useRefreshTimer, useKeepTrying } from '../app/refresh'
+import { href, showsFollowed, useRouteFact } from '../app/route'
 import { setDrawer, setHelp, setPalette, toggleSidebar } from '../app/uiSlice'
-import { FirstReadScope } from '../features/fleet/firstRead'
+import { FirstReadScope, IdleScope, isConnectionProblem } from '../features/fleet/firstRead'
 import { useFirstRead } from '../features/fleet/useFirstRead'
 import { FollowLayer } from '../features/follow/FollowLayer'
 import { useActiveOrg } from '../features/workspace/org'
 import { usePreferencesSync } from '../features/workspace/sync'
 import { Drawer, OrgScope, PageHold, PageTop, ToastCorner, useFold } from '../ui'
 import { AssistantLayer } from '../features/assistant/AssistantLayer'
-import { openAssistant } from '../features/assistant/panel'
+import { assistantIsOpen, openAssistant } from '../features/assistant/panel'
 import { ContextLayer } from '../features/context/ContextLayer'
 import { HelpLayer } from '../features/help/HelpLayer'
 import { SetupLayer } from '../features/onboarding/SetupLayer'
@@ -55,7 +56,8 @@ export const Shell = ({ children }: { children: ReactNode }) => {
   const box = useRef<HTMLDivElement>(null)
   useFold(box, nav)
   const org = useActiveOrg()
-  const { pages, refusals } = useFirstRead(useRouteFact(repoOf))
+  const { pages, refusals, idle } = useFirstRead(useOnlyRepo())
+  useKeepTrying(isConnectionProblem(refusals))
   const followed = useRouteFact(showsFollowed)
   const hold = useMemo(
     () => (followed && pages?.blank ? <FirstReadPanel read={pages} /> : null),
@@ -63,6 +65,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
   )
 
   useRefreshTimer()
+  useOpenLists()
   useAnswers()
   useInputModality()
   useOverflowGuard()
@@ -71,6 +74,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
 
   const onAction = useCallback(
     (a: ShortcutAction) => {
+      if (assistantIsOpen() && a !== 'palette') return
       if (a === 'search' || a === 'palette') dispatch(setPalette(true))
       else if (a === 'help') dispatch(setHelp(true))
       else if (a === 'assistant') openAssistant()
@@ -120,7 +124,9 @@ export const Shell = ({ children }: { children: ReactNode }) => {
           <div ref={content} id="content" tabIndex={-1} className="shell-content fade-end">
             <PageTop value={top}>
               <PageHold value={hold}>
-                <FirstReadScope value={followed ? pages : null}>{children}</FirstReadScope>
+                <FirstReadScope value={followed ? pages : null}>
+                  <IdleScope value={idle}>{children}</IdleScope>
+                </FirstReadScope>
               </PageHold>
             </PageTop>
             <span id="content-floor" className="shell-floor" aria-hidden="true" />

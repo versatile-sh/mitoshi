@@ -91,7 +91,7 @@ func TestParsers(t *testing.T) {
 			{model.FailBuild, "go build", "", "internal/store/store.go", 57, "undefined"},
 		}},
 		{"go vet", "go-vet.txt", parseGoBuild, []want{
-			{model.FailBuild, "go vet", "", "internal/log/log.go", 19, "fmt.Printf"},
+			{model.FailLint, "go vet", "", "internal/log/log.go", 19, "fmt.Printf"},
 		}},
 		{"go modules", "go-deps.txt", parseGoBuild, []want{
 			{model.FailDependency, "go", "", "", 0, "missing go.sum entry"},
@@ -126,6 +126,10 @@ func TestParsers(t *testing.T) {
 		{"oxlint", "oxlint.txt", parseESLint, []want{
 			{model.FailLint, "oxlint", "", "src/util.ts", 3, ""},
 			{model.FailLint, "oxlint", "", "src/util.ts", 8, "debugger"},
+		}},
+		{"oxlint in a log that is no terminal", "oxlint-plain.txt", parseESLint, []want{
+			{model.FailLint, "oxlint", "", "src/util.ts", 3, "eslint(no-unused-vars): Variable 'x'"},
+			{model.FailLint, "oxlint", "", "src/copy.ts", 8, "typescript-eslint(no-floating-promises)"},
 		}},
 		{"tsc plain", "tsc.txt", parseTSC, []want{
 			{model.FailBuild, "tsc", "", "src/index.ts", 12, "TS2322"},

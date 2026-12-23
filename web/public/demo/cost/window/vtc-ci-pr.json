@@ -1,0 +1,93 @@
+{
+ "since": "2026-12-04T15:57:40Z",
+ "until": "2026-12-18T15:57:40Z",
+ "micros_per_unit": 1000000,
+ "prices_version": 0,
+ "days": [
+  "2026-12-04",
+  "2026-12-05",
+  "2026-12-06",
+  "2026-12-07",
+  "2026-12-08",
+  "2026-12-09",
+  "2026-12-10",
+  "2026-12-11",
+  "2026-12-12",
+  "2026-12-13",
+  "2026-12-14",
+  "2026-12-15",
+  "2026-12-16",
+  "2026-12-17",
+  "2026-12-18"
+ ],
+ "measured_micros": [
+  0,
+  0,
+  2844000,
+  2966000,
+  2736000,
+  2726000,
+  0,
+  5582000,
+  0,
+  0,
+  2756000,
+  5808000,
+  5732000,
+  8804000,
+  20474000
+ ],
+ "estimated_micros": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "runs": 21,
+ "estimated_runs": 0,
+ "total_micros": 60428000,
+ "estimated_total_micros": 0,
+ "billed_minutes": 9981,
+ "repositories": [
+  {"repo":"versatile-sh/vtc","micros":[0,0,2844000,2966000,2736000,2726000,0,5582000,0,0,2756000,5808000,5732000,8804000,20474000],"total_micros":60428000}
+ ],
+ "workflows": [
+  {"repo":"versatile-sh/vtc","workflow":"ci","micros":[0,0,2844000,2966000,2736000,2726000,0,5582000,0,0,2756000,5808000,5732000,8804000,20474000],"total_micros":60428000}
+ ],
+ "runners": [
+  {"runner":"macos","micros":[0,0,2170000,2294000,2108000,2108000,0,4278000,0,0,2108000,4464000,4402000,6820000,15748000],"total_micros":46500000},
+  {"runner":"linux","micros":[0,0,444000,432000,408000,408000,0,864000,0,0,438000,864000,900000,1284000,3096000],"total_micros":9138000},
+  {"runner":"windows","micros":[0,0,230000,240000,220000,210000,0,440000,0,0,210000,480000,430000,700000,1630000],"total_micros":4790000}
+ ],
+ "tables": {"repositories":[{"repo":"versatile-sh/vtc","runs":21,"estimated_runs":0,"cost_micros":60428000,"estimated_micros":0,"billed_minutes":9981}],"workflows":[{"repo":"versatile-sh/vtc","workflow":"ci","runs":21,"estimated_runs":0,"cost_micros":60428000,"estimated_micros":0,"billed_minutes":9981}],"runners":[{"runner":"macos","runs":21,"estimated_runs":0,"cost_micros":46500000,"estimated_micros":0,"billed_minutes":7500},{"runner":"linux","runs":21,"estimated_runs":0,"cost_micros":9138000,"estimated_micros":0,"billed_minutes":1523},{"runner":"windows","runs":21,"estimated_runs":0,"cost_micros":4790000,"estimated_micros":0,"billed_minutes":958}]},
+ "jobs": [
+  {"repo":"versatile-sh/vtc","workflow":"ci","job":"portability","jobs":147,"cost_micros":51290000,"share_bps":8487},
+  {"repo":"versatile-sh/vtc","workflow":"ci","job":"race","jobs":126,"cost_micros":3864000,"share_bps":639},
+  {"repo":"versatile-sh/vtc","workflow":"ci","job":"test-shard","jobs":84,"cost_micros":2958000,"share_bps":489},
+  {"repo":"versatile-sh/vtc","workflow":"ci","job":"deps","jobs":42,"cost_micros":504000,"share_bps":83},
+  {"repo":"versatile-sh/vtc","workflow":"ci","job":"check","jobs":21,"cost_micros":378000,"share_bps":62},
+  {"repo":"versatile-sh/vtc","workflow":"ci","job":"e2e-browsers","jobs":21,"cost_micros":378000,"share_bps":62},
+  {"repo":"versatile-sh/vtc","workflow":"ci","job":"test-plan","jobs":21,"cost_micros":240000,"share_bps":39},
+  {"repo":"versatile-sh/vtc","workflow":"ci","job":"race-plan","jobs":21,"cost_micros":228000,"share_bps":37},
+  {"repo":"versatile-sh/vtc","workflow":"ci","job":"portability-check","jobs":36,"cost_micros":216000,"share_bps":35},
+  {"repo":"versatile-sh/vtc","workflow":"ci","job":"changes","jobs":21,"cost_micros":126000,"share_bps":20}
+ ],
+ "lost": {"reruns":{"runs":0,"jobs":0,"cost_micros":0,"share_bps":0},"cancelled":{"runs":0,"jobs":0,"cost_micros":0,"share_bps":0},"rounding":{"runs":21,"jobs":570,"cost_micros":3891349,"share_bps":643},"cost_micros":3891349,"share_bps":643},
+ "pulls": {"merged":7,"cost_micros":60428000,"per_pull_micros":8632571,"repositories":[{"repo":"versatile-sh/vtc","merged":7,"cost_micros":60428000,"per_pull_micros":8632571}]},
+ "pull_reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0},
+ "unpriced": 0,
+ "partial_before": null,
+ "coverage": {"runs_considered":21,"runs_analysed":21,"runs_failed":0,"truncated":false},
+ "reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0}
+}

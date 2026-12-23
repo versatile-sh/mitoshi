@@ -8,7 +8,7 @@ import { thingAt } from '../../context/target'
 import type { RunCaches } from '../../performance/cacheUses'
 import { job, view } from '../testViews'
 import { CanvasNode } from './CanvasNode'
-import type { Box } from './plan'
+import { faceOf } from './fold'
 
 const missed: RunCaches = {
   jobs: [
@@ -25,6 +25,11 @@ const missed: RunCaches = {
   reason: '',
 }
 
+vi.mock('../../../app/config', async (original) => ({
+  ...(await original<typeof import('../../../app/config')>()),
+  useConfig: () => ({ mode: 'server', repos: [] }),
+}))
+
 const caching: StepView = {
   number: 1,
   name: 'Run actions/cache',
@@ -39,24 +44,22 @@ const draw = (
   jobs: Partial<JobView>[],
   caches?: RunCaches,
   going: RunView | null = null,
-  bare = false,
+  { bare = false, open = false, width = 264 } = {},
 ): string => {
-  const box: Box = {
-    id: 'race',
-    name: 'race',
-    legs: jobs.map((j, i) => ({ job: job({ id: i + 1, name: `race (${i})`, ...j }), name: String(i) })),
-  }
+  const legs = jobs.map((j, i) => ({ job: job({ id: i + 1, name: `race (${i})`, ...j }), name: String(i) }))
+  const box = faceOf({ id: 'race', name: 'race', legs }, open)
   return renderToStaticMarkup(
     <Provider store={createStore()}>
       <ul>
         <CanvasNode
           box={box}
-          at={{ id: 'race', x: 10, y: 20, width: 264, height: 80 }}
+          at={{ id: 'race', x: 10, y: 20, width, height: 80 }}
           caches={caches}
           going={going}
           picked={2}
           stop={1}
           after="after build"
+          grown={() => undefined}
           bare={bare}
         />
       </ul>
@@ -111,7 +114,7 @@ describe('CanvasNode', () => {
   it('keeps its place and its state while its turn to be drawn has not come', () => {
     const failed = [{ conclusion: 'failure' as const }]
     const whole = draw(failed)
-    const bare = draw(failed, undefined, null, true)
+    const bare = draw(failed, undefined, null, { bare: true })
     const box = /<li class="cv-node is-failed" style="[^"]+" data-box="race">/
     expect(bare.match(box)?.[0]).toBe(whole.match(box)?.[0])
     expect(bare).toMatch(/data-box="race"><\/li>/)
@@ -119,6 +122,41 @@ describe('CanvasNode', () => {
 
   it('tells a screen reader what a job waited for', () => {
     expect(draw([{}])).toContain('<span class="visually-hidden">after build</span>')
+  })
+})
+
+const many = (...failed: number[]): Partial<JobView>[] =>
+  Array.from({ length: 30 }, (_, i) => (failed.includes(i) ? { conclusion: 'failure' } : {}))
+
+const rowsIn = (out: string) => out.match(/class="cv-leg"/g) ?? []
+
+describe('a matrix of many jobs', () => {
+  it('is folded behind a box with their number, and looks like one job', () => {
+    const out = draw(many())
+    expect(out).toMatch(
+      /class="cv-fold" data-fold="race"[^>]* aria-expanded="false" aria-label="30 jobs of race"/,
+    )
+    expect(rowsIn(out)).toHaveLength(0)
+    expect(out).toMatch(/class="cv-job" data-job="1" aria-pressed="true"/)
+  })
+
+  it('shows the jobs that failed and says how many there are', () => {
+    const out = draw(many(3, 7))
+    expect(rowsIn(out)).toHaveLength(2)
+    expect(out).toContain('<span class="strip-note is-fail">2 failed</span>')
+    expect(rowsIn(draw(many(...Array(20).keys())))).toHaveLength(8)
+  })
+
+  it('shows every job once it is open, and no longer counts what can be seen', () => {
+    const out = draw(many(3, 7), undefined, null, { open: true })
+    expect(rowsIn(out)).toHaveLength(30)
+    expect(out).toContain('aria-expanded="true"')
+    expect(out).not.toContain('2 failed')
+  })
+
+  it('has all its columns before all its rows are there, so that none moves while it fills', () => {
+    const out = draw(many(), undefined, null, { open: true, width: 264 * 3 })
+    expect(out).toContain('grid-template:repeat(10, auto) / repeat(3, minmax(0, 1fr))')
   })
 })
 

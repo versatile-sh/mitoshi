@@ -1,8 +1,8 @@
-import { memo, type ReactNode } from 'react'
-import { editPlace } from '../../app/address'
+import { memo, useRef, type ReactNode } from 'react'
+import { editPlace, queryOf } from '../../app/address'
 import { usePlace } from '../../app/route'
 import { roomFor, useFirstRows } from '../../lib/firstRows'
-import { RouteLink, Tooltip } from '../../ui'
+import { RouteLink, Tooltip, useOpenRow } from '../../ui'
 import { OPEN } from './pick'
 import './pick.css'
 
@@ -23,7 +23,7 @@ const isCut = (el: HTMLElement): boolean => el.scrollHeight > el.clientHeight + 
 const itemKey = (item: PickItem): string => item.key
 
 const Row = memo(({ item, picked, to }: { item: PickItem; picked: boolean; to: string }) => (
-  <li className={picked ? 'is-picked' : undefined}>
+  <li className={picked ? 'is-open' : undefined}>
     <Tooltip title={item.title} description={item.about}>
       {({ onPointerEnter, ...bind }) => (
         <RouteLink
@@ -51,9 +51,11 @@ Row.displayName = 'PickRow'
 /** A list whose rows open in the panel beside it. Each row is a link, so the address keeps the choice and a new tab opens on it. Hand in the same `items` while nothing changed. */
 export const PickList = ({ label, items, picked }: PickListProps) => {
   const at = usePlace()
-  const { rows, waiting } = useFirstRows(items, itemKey)
+  const list = useRef<HTMLUListElement>(null)
+  const { rows, waiting } = useFirstRows(items, itemKey, picked)
+  useOpenRow(list, queryOf(at).get(OPEN) === picked ? picked : undefined)
   return (
-    <ul className="pick-list" aria-label={label} style={roomFor(waiting)}>
+    <ul ref={list} className="pick-list" aria-label={label} style={roomFor(waiting)}>
       {rows.map((item) => (
         <Row
           key={item.key}

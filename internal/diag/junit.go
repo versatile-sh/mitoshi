@@ -63,7 +63,7 @@ func ParseJUnit(data []byte) []model.Failure {
 			test = c.Classname + "." + c.Name
 		}
 		msg := strings.TrimSpace(p.Message)
-		body := strings.Split(strings.TrimSpace(p.Body), "\n")
+		body := strings.Split(strings.Trim(p.Body, "\r\n"), "\n")
 		if msg == "" {
 			msg = firstNonEmpty(body)
 		}

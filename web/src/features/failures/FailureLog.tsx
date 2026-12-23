@@ -1,5 +1,5 @@
 import { runHref } from '../../app/route'
-import { Button, RouteLink, Skeleton } from '../../ui'
+import { RetryButton, RouteLink, Skeleton } from '../../ui'
 import { useDiagnosisQuery } from '../diagnosis/api'
 import type { RunSummary } from '../../model/types'
 import { failureOf, logLinesOf } from './logLines'
@@ -34,7 +34,7 @@ export const OpenRun = ({ run, cause }: { run: RunKey; cause?: Cause | undefined
 
 /** The log lines of one run where a cause was read, with the failing one marked; that one is there at once, the lines around it follow. */
 export const FailureLog = ({ run, cause }: { run: RunKey; cause: Cause }) => {
-  const { data, isLoading, isError, refetch } = useRunLog(run)
+  const { data, isLoading, isError, error, refetch } = useRunLog(run)
   const { lines, focus } = logLinesOf(cause, failureOf(data?.failures ?? [], cause))
   return (
     <>
@@ -53,7 +53,7 @@ export const FailureLog = ({ run, cause }: { run: RunKey; cause: Cause }) => {
       </pre>
       {isError ? (
         <p className="open-note">
-          The lines around it could not be read. <Button onClick={() => void refetch()}>Try again</Button>
+          The lines around it could not be read. <RetryButton error={error} onRetry={() => void refetch()} />
         </p>
       ) : null}
     </>

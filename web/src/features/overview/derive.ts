@@ -1,5 +1,6 @@
 import { duration } from '../../lib/format'
-import { mean, median } from '../../lib/stats'
+import { ratesOf, type Rates } from '../../lib/rates'
+import { median, sum } from '../../lib/stats'
 import { isFailedConclusion } from '../../model/conclusion'
 import type { Tone } from '../../ui'
 import { DEFAULT_REPO_SORT, sortRepos } from '../repos/sort'
@@ -45,22 +46,27 @@ export type Totals = {
   queued: number
   failed_24h: number
   open_prs: number
-  success_rate_7d: number | null
+  week: Rates
   p50_duration_s: number | null
 }
 
-const meanOrNull = (xs: number[]): number | null => (xs.length ? mean(xs) : null)
+const weekOf = (repos: readonly RepoCardData[]): Rates => {
+  const settled = sum(repos.map((r) => r.settled_7d ?? 0))
+  const passed = Math.round(sum(repos.map((r) => ((r.success_rate_7d ?? 0) / 100) * (r.settled_7d ?? 0))))
+  return ratesOf(passed, settled - passed)
+}
 
 const medianOrNull = (xs: number[]): number | null => (xs.length ? median(xs) : null)
 
 const nonNull = (xs: (number | null)[]): number[] => xs.filter((x): x is number => x !== null)
 
+/** What the followed repositories come to together. The rates of the week are of all their runs, so a busy repository weighs more than a quiet one. */
 export const totals = (repos: RepoCardData[]): Totals => ({
   running: repos.reduce((n, r) => n + r.running, 0),
   queued: repos.reduce((n, r) => n + r.queued, 0),
   failed_24h: repos.reduce((n, r) => n + r.failed_24h, 0),
   open_prs: repos.reduce((n, r) => n + r.open_prs, 0),
-  success_rate_7d: meanOrNull(nonNull(repos.map((r) => r.success_rate_7d))),
+  week: weekOf(repos),
   p50_duration_s: medianOrNull(nonNull(repos.map((r) => r.p50_duration_s))),
 })
 

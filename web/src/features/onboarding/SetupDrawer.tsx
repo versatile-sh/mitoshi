@@ -16,7 +16,7 @@ const Guide = () => {
     <div className="drawer-frame">
       <DrawerHead
         title="Set up Mitoshi"
-        sub={`${done} of ${total} done. Each step checks itself.`}
+        sub={`${done} of ${total} done`}
         closeLabel="Close the setup guide"
         onClose={closeSetup}
       />

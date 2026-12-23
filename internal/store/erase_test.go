@@ -447,3 +447,19 @@ func TestEraseOwnersAndPreferencesOnPostgres(t *testing.T) {
 		t.Fatalf("second erase: %v %v", found, err)
 	}
 }
+
+func TestEraseRepoLeavesTheQueuedJobsOfItsNeighbours(t *testing.T) {
+	su, app := openSuperStore(t), openAppRoleStore(t)
+	ctx, tenant := context.Background(), freshOwner()
+	for _, repo := range []string{"App", "app-2", "my-app"} {
+		must(t, su.withTenant(ctx, adminTenant, func(tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, `INSERT INTO jobs (queue, tenant, kind, payload, max_attempts) VALUES ('test', $1, 'test', jsonb_build_object('ref', jsonb_build_object('repo', $2::text)), 1)`, tenant, tenant+"/"+repo)
+			return err
+		}))
+	}
+	rep, err := app.EraseRepo(ctx, tenant+"/app", false)
+	must(t, err)
+	if n := scalar(t, su, adminTenant, "SELECT count(*) FROM jobs WHERE tenant = $1", tenant); rep.Rows["jobs"] != 1 || n != 2 {
+		t.Errorf("erased %d queued jobs and left %d, want the one of the repository gone and those of its neighbours left", rep.Rows["jobs"], n)
+	}
+}

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api, pendingPoll, poll, type RunKey } from '../../api/api'
-import { isReading, READING_POLL_MS, type ScopeArg } from '../e2e/e2eApi'
+import { isReading, READING_POLL_MS } from '../e2e/e2eApi'
+import type { WindowArg } from '../performance/useWindow'
 import { readFleetInterface, readPullInterface, readRunAccess, readRunInterface, readViewMap } from './read'
 import type { FleetInterface, PullInterface, RunAccess, RunInterface, ViewMap } from './types'
 
@@ -14,7 +15,7 @@ export const paths = {
   fleet: 'interface',
 } as const
 
-const interfaceApi = api.injectEndpoints({
+export const interfaceApi = api.injectEndpoints({
   endpoints: (b) => ({
     runInterface: b.query<RunInterface, RunKey>({
       query: ({ repo, id, attempt }) => ({ path: paths.controls, params: { repo, id, attempt } }),
@@ -39,7 +40,7 @@ const interfaceApi = api.injectEndpoints({
       transformResponse: (body: unknown) => readPullInterface(body),
       providesTags: ['Live'],
     }),
-    fleetInterface: b.query<FleetInterface, ScopeArg>({
+    fleetInterface: b.query<FleetInterface, WindowArg>({
       query: (scope) => ({ path: paths.fleet, params: scope }),
       transformResponse: (body: unknown) => readFleetInterface(body),
       providesTags: ['Live'],

@@ -1,16 +1,25 @@
-import type { ReactNode } from 'react'
-import { plural } from '../../lib/format'
-import { Button, Cell, ErrorState, Skeleton } from '../../ui'
+import { useState, type ReactNode } from 'react'
+import { count, plural } from '../../lib/format'
+import { AtTabsEnd, Badge, Button, ErrorState, Icon, Menu, MenuItem, Popover, Skeleton, Tip } from '../../ui'
+import { isLocalRepo } from '../fleet/derive'
 import { GuidedEmpty, useWidenAction } from '../onboarding/empty'
 import { KEEP_HISTORY_COMMAND } from '../onboarding/snippets'
-import { CsvButton, type CsvList } from './csv'
+import { BadgeDialog } from './BadgeDialog'
+import { Beside, OpenedWaiting } from './Beside'
+import type { CsvList } from './csv'
 import { PAGE_ROWS } from './e2eApi'
+import { SaveItem } from './ListBar'
 import { MOST_ROWS, setUpReports } from './parts'
 import type { Coverage } from './types'
 
+/** The name of the strip of tabs, whose end has what a list can do. */
+export const RESULTS = 'e2e'
+
 /** How many rows a ranking has and over how many runs, and whether a limit kept older runs of the time range out of it. */
-export const rankedOver = (rows: string, c: Coverage): string =>
-  `${rows} in ${plural(c.runs, 'run')}${c.truncated ? ', older runs left out' : ''}`
+export const rankedOver = (rows: string, c: Coverage): { count: string; more: string[] } => ({
+  count: `${rows} in ${plural(c.runs, 'run')}`,
+  more: c.truncated ? ['older runs left out'] : [],
+})
 
 type ListQuery = {
   isError: boolean
@@ -31,75 +40,150 @@ export const toFirstRow = (): void =>
 export const isSwapping = (q: { data?: unknown; currentData?: unknown; isError: boolean }): boolean =>
   q.currentData === undefined && q.data !== undefined && !q.isError
 
-/** One list over the time range with its paging, waiting, failed and empty states; `csv` saves all of its rows, also the ones past `MOST_ROWS`. */
-export const StatList = ({
-  title,
-  info,
-  meta,
-  query,
-  loaded,
-  busy = false,
-  rows,
-  empty,
-  actions,
+const Stale = () => (
+  <Tip tip="The last refresh failed. The rows are from the one before." placement="below" align="end">
+    <Badge tone="warn">stale</Badge>
+  </Tip>
+)
+
+/** What can be done with a section of the results, at the end of its tabs: saving its list, and the badge of its repository. */
+export const ResultsMenu = ({
   csv,
-  children,
+  repo,
+  stale = false,
 }: {
-  title: string
-  info: string
-  meta: string | undefined
+  csv?: CsvList
+  repo: string
+  stale?: boolean
+}) => {
+  const [badge, setBadge] = useState<boolean>()
+  const badged = repo !== '' && !isLocalRepo(repo)
+  if (!csv && !badged) return null
+  return (
+    <AtTabsEnd base={RESULTS}>
+      {stale ? <Stale /> : null}
+      <Popover
+        label="More about these results"
+        placement="end"
+        caret={false}
+        triggerClassName="is-quiet"
+        trigger={<Icon name="more" size={16} />}
+      >
+        {(close) => (
+          <Menu label="More about these results">
+            {csv ? (
+              <SaveItem path={csv.path} params={csv.params} onDone={close}>
+                {`Save ${csv.name} as CSV`}
+              </SaveItem>
+            ) : null}
+            {badged ? (
+              <MenuItem
+                icon="image"
+                onSelect={() => {
+                  close()
+                  setBadge(true)
+                }}
+              >
+                Badge for a README
+              </MenuItem>
+            ) : null}
+          </Menu>
+        )}
+      </Popover>
+      {badge === undefined ? null : <BadgeDialog repo={repo} open={badge} onClose={() => setBadge(false)} />}
+    </AtTabsEnd>
+  )
+}
+
+/** What is open beside a list: `row` names it, `label` says it for a reader of the screen, and `asked` is true when the address has it. */
+export type Pane = {
+  row: string
+  label: string
+  asked: boolean
+  beside: boolean
+  body: ReactNode
+  onClose: () => void
+}
+
+type StatListProps = {
+  label: string
+  view: string
+  repo: string
   query: ListQuery
   loaded: boolean
   busy?: boolean
   rows: number
   empty: ReactNode
-  actions?: ReactNode
   csv: CsvList
+  pane?: Pane
   children: ReactNode
-}) => (
-  <Cell
-    id={LIST}
-    size="fill"
-    body="list"
-    scroll
-    title={title}
-    info={info}
-    meta={meta}
-    actions={
-      <>
-        {actions}
-        {loaded && rows === 0 ? null : <CsvButton {...csv} />}
-      </>
-    }
-    stale={query.isError && loaded}
-    busy={busy}
-  >
-    {query.isError && !loaded ? (
-      <ErrorState error={query.error} onRetry={() => void query.refetch()} />
-    ) : !loaded ? (
-      <Skeleton lines={8} />
-    ) : rows === 0 ? (
-      empty
-    ) : (
-      <>
-        {children}
-        {!query.hasNextPage ? null : rows >= MOST_ROWS ? (
-          <p className="e2e-more muted">The first {rows} rows are shown. The CSV file has all of them.</p>
-        ) : (
-          <p className="e2e-more">
-            <Button
-              variant="ghost"
-              disabled={query.isFetchingNextPage}
-              onClick={() => void query.fetchNextPage()}
-            >
-              Show {PAGE_ROWS} more
-            </Button>
-          </p>
-        )}
-      </>
-    )}
-  </Cell>
-)
+}
+
+const closed = { beside: false, asked: false, onClose: () => {} }
+
+/** The end of a list that comes page by page: a button for the next rows, and from `MOST_ROWS` on where the rest of them are. */
+export const NextRows = ({ query, rows }: { query: ListQuery; rows: number }) =>
+  !query.hasNextPage ? null : rows >= MOST_ROWS ? (
+    <p className="e2e-more muted">The first {count(rows)} rows are shown. The CSV file has all of them.</p>
+  ) : (
+    <p className="e2e-more">
+      <Button variant="ghost" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
+        Show {PAGE_ROWS} more
+      </Button>
+    </p>
+  )
+
+/** One list over the time range with its paging, waiting, failed and empty states, and what is open beside it; its `csv` has all of its rows, also the ones past `MOST_ROWS`. */
+export const StatList = ({
+  label,
+  view,
+  repo,
+  query,
+  loaded,
+  busy = false,
+  rows,
+  empty,
+  csv,
+  pane,
+  children,
+}: StatListProps) => {
+  const failed = query.isError && !loaded
+  const none = loaded && rows === 0
+  const { beside, asked, onClose } = pane ?? closed
+  const waiting = beside && !asked && !loaded && !failed
+  return (
+    <>
+      <ResultsMenu repo={repo} stale={query.isError && loaded} {...(none ? {} : { csv })} />
+      <Beside
+        id={LIST}
+        label={label}
+        view={view}
+        busy={busy}
+        beside={beside}
+        asked={asked}
+        openId={pane?.row}
+        openLabel={pane?.label ?? label}
+        name={pane?.label ?? label}
+        onClose={onClose}
+        opened={waiting ? <OpenedWaiting /> : asked || !(failed || none) ? pane?.body : null}
+        list={
+          failed ? (
+            <ErrorState error={query.error} repo={repo} onRetry={() => void query.refetch()} />
+          ) : !loaded ? (
+            <Skeleton lines={12} />
+          ) : none ? (
+            empty
+          ) : (
+            <>
+              {children}
+              <NextRows query={query} rows={rows} />
+            </>
+          )
+        }
+      />
+    </>
+  )
+}
 
 /** A list or a chart that the filters left without a run. */
 export const NothingLeft = ({ onClear }: { onClear: () => void }) => (

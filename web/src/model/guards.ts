@@ -163,6 +163,9 @@ const isSaturationSeries = (v: unknown): boolean =>
   isNullableNumber(v['runners_online']) &&
   isNullableNumber(v['runners_busy'])
 
+const isReadState = (v: unknown): boolean =>
+  isRecord(v) && [v['repositories'], v['read'], v['pending'], v['unavailable'], v['skipped']].every(isNumber)
+
 export const isQueueReport = (v: unknown): v is QueueReport => {
   if (!isRecord(v) || !isRecord(v['coverage']) || !isRecord(v['saturation']) || !isRecord(v['skipped']))
     return false
@@ -182,6 +185,7 @@ export const isQueueReport = (v: unknown): v is QueueReport => {
     isNumber(v['runners']['unavailable']) &&
     isNumber(v['skipped']['unstarted']) &&
     isNumber(v['skipped']['invalid']) &&
+    isReadState(v['reads']) &&
     isNumber(cov['runs_considered']) &&
     isNumber(cov['runs_analysed']) &&
     isNumber(cov['runs_failed']) &&

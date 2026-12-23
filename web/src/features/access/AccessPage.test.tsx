@@ -1,11 +1,12 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Provider } from 'react-redux'
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { ConfigProvider } from '../../app/config'
 import { createStore } from '../../app/store'
 import type { AppConfig } from '../../model/types'
 import { AccessBody } from './AccessPage'
-import type { Access, BindingRow, UserRow } from './types'
+import { countOf, LinkRows, linksNamed } from './Linked'
+import type { Access, BindingRow, LinkRow, UserRow } from './types'
 
 const line = (over: Partial<BindingRow> = {}): BindingRow => ({
   provider: 'okta',
@@ -57,6 +58,7 @@ const NONE = 'This server uses none.'
 const signOut = (html: string): string => /<button[^>]*aria-label="Sign ana out"[^>]*>/.exec(html)?.[0] ?? ''
 
 beforeEach(() => vi.stubGlobal('location', { pathname: '/', search: '', href: 'https://ci.acme.com/' }))
+afterEach(() => vi.unstubAllGlobals())
 
 describe('the lines that give a role', () => {
   it('can be changed and added to where the server keeps them', () => {
@@ -78,6 +80,90 @@ describe('the lines that give a role', () => {
     const html = page({ editable: false, bindings: [] })
     expect(html).toContain(NONE)
     expect(html).not.toContain('id="set-new-line"')
+  })
+})
+
+const linked = (over: Partial<LinkRow> = {}): LinkRow => ({
+  login: 'ana',
+  provider: 'Company SSO',
+  issuer: 'https://id.acme.com',
+  sub: '00u1',
+  since: '2026-12-01T10:00:00Z',
+  ...over,
+})
+
+const linkRows = (rows: LinkRow[], config: AppConfig = { mode: 'server', repos: [] }): string =>
+  renderToStaticMarkup(
+    <Provider store={createStore()}>
+      <ConfigProvider value={config}>
+        <LinkRows rows={rows} users={[person({ login: 'Ana' })]} now={Date.parse('2026-12-23T10:00:00Z')} />
+      </ConfigProvider>
+    </Provider>,
+  )
+
+const words = (html: string): string => html.replaceAll(/<[^>]*>/g, '')
+
+describe('the linked GitHub accounts', () => {
+  it('have a place only where people sign in with another provider than GitHub', () => {
+    expect(page({})).toContain('id="set-links"')
+    const github = {
+      id: 'github',
+      kind: 'github',
+      name: 'GitHub',
+      url: 'https://ci.acme.com/auth/login/github',
+    }
+    expect(page({ providers: [github] })).not.toContain('id="set-links"')
+  })
+
+  it('say whose they are, with the address of a person who is signed in', () => {
+    const html = linkRows([linked()])
+    expect(words(html)).toContain('Belongs to 00u1 of Company SSO')
+    expect(html).toContain('ana@acme.com')
+  })
+
+  it('say what a release takes from the person, in the row and in the name of its button', () => {
+    const html = linkRows([linked()])
+    expect(words(html)).toContain('Signs ana out and ends their API tokens')
+    expect(html).toContain('aria-label="Release ana, sign them out and end their API tokens"')
+  })
+
+  it('name the address of an issuer that no provider has, and nothing for a link from before it was kept', () => {
+    expect(words(linkRows([linked({ provider: '' })]))).toContain('Belongs to 00u1 of https://id.acme.com')
+    expect(words(linkRows([linked({ provider: '', issuer: '' })]))).toMatch(/Belongs to 00u1(?! of)/)
+  })
+
+  it('are found by every word of the search', () => {
+    const rows = [linked(), linked({ login: 'bruno', sub: '00u2' })]
+    expect(linksNamed(rows, 'company 00U2').map((l) => l.login)).toEqual(['bruno'])
+    expect(linksNamed(rows, ' ')).toHaveLength(2)
+  })
+
+  it.each([
+    ['all of them', { rows: [linked()], more: false }, { rows: [linked()], more: false }, '', '1 account'],
+    [
+      'what fits',
+      { rows: [linked(), linked()], more: false },
+      { rows: [linked()], more: false },
+      'a',
+      '1 of 2 accounts',
+    ],
+    [
+      'the newest',
+      { rows: [linked()], more: true },
+      { rows: [linked()], more: true },
+      '',
+      'The newest 1, search for the others',
+    ],
+    ['what the server found', { rows: [linked()], more: true }, { rows: [], more: false }, 'x', '0 that fit'],
+    [
+      'the newest it found',
+      { rows: [linked()], more: true },
+      { rows: [linked()], more: true },
+      'x',
+      'The newest 1 that fit',
+    ],
+  ])('are counted: %s', (_, all, shown, query, text) => {
+    expect(countOf(all, shown, query)).toBe(text)
   })
 })
 

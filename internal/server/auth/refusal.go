@@ -23,8 +23,12 @@ const (
 	ReasonGitHub      = "github_refused"
 	ReasonBlocked     = "account_blocked"
 	ReasonStore       = "session_not_stored"
+	ReasonTaken       = "github_account_taken"
+	ReasonOther       = "another_github_account"
+	ReasonPinned      = "github_account_pinned"
 	ReasonUnknown     = "unknown"
 	reasonNoProvider  = "provider_removed"
+	reasonNoAccess    = "no_access"
 )
 
 const (
@@ -89,7 +93,7 @@ func ErrorText(s string) string {
 	return strings.Join(strings.Fields(b.String()), " ")
 }
 
-func denial(code, text string) error {
+func denial(kind, code, text string) error {
 	switch code {
 	case "":
 		return &Refusal{Code: ReasonState}
@@ -99,6 +103,9 @@ func denial(code, text string) error {
 	detail := ErrorWord(code)
 	if text = ErrorText(text); text != "" {
 		detail += ": " + fmt.Sprintf("%q", text)
+	}
+	if kind != kindIDP {
+		return &Refusal{Code: ReasonGitHub, Detail: "GitHub answered " + detail}
 	}
 	return &Refusal{Code: ReasonDenied, Detail: detail}
 }

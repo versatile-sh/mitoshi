@@ -123,7 +123,7 @@ func TestExternalFailuresBecomeOneInfoFinding(t *testing.T) {
 			continue
 		}
 		f := fs[0]
-		if f.Severity != model.SeverityInfo || f.Source != "external" || f.Detector != "EXT:test" || !strings.Contains(f.Title, tc.want) {
+		if f.Severity != model.SeverityInfo || f.Source != "external" || f.Detector != "EXT:test" || !strings.Contains(f.Happened, tc.want) {
 			t.Errorf("%s: finding = %+v", tc.mode, f)
 		}
 	}
@@ -137,7 +137,7 @@ func TestExternalMissingProgramFails(t *testing.T) {
 	}
 	r := ruleRun()
 	fs := e.Detect(model.Input{Run: r, Now: r.ObservedAt})
-	if len(fs) != 1 || !strings.Contains(fs[0].Title, "could not start") {
+	if len(fs) != 1 || !strings.Contains(fs[0].Happened, "could not start") {
 		t.Fatalf("findings = %+v", fs)
 	}
 }

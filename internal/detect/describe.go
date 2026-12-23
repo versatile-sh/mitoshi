@@ -57,99 +57,111 @@ type about struct {
 	scales                  map[string]scale
 }
 
-var savingScale = scale{"Smallest saving worth reporting", "A finding that would win back less than this is left out. 0 keeps every one.", "s", 0, 600, 5}
+var savingScale = scale{"Smallest saving worth reporting", "What would win back less than this is left out. 0 keeps everything.", "s", 0, 600, 5}
 
 var abouts = map[string]about{
-	"PAR001": {CategorySharding, "Shard imbalance", "Flags parallel shards where the slowest job runs far longer than the average of its group, so the run waits on one straggler.", true, map[string]scale{
-		"ratio": {"Slowest shard against the average", "How many times the average of its group the slowest job has to take.", "x", 1.05, 3, 0.05},
+	"PAR001": {CategorySharding, "Uneven split", "Finds a job that is split over several machines where one part runs much longer than the others, so the run waits for it.", true, map[string]scale{
+		"ratio": {"Slowest part against the average", "How many times the average of its group the slowest job has to take.", "x", 1.05, 3, 0.05},
 		"gap_s": {"Smallest gap to the average", "How much longer than the average of its group the slowest job has to take.", "s", 5, 300, 5},
 	}},
-	"PAR002": {CategoryDuration, "Critical path", "Names the chain of jobs that sets the end of the run; speeding up a job off that chain saves nothing.", false, nil},
-	"PAR004": {CategoryDuration, "Dominant step", "Flags a step that takes most of its job and is long enough to be worth splitting or caching.", false, map[string]scale{
+	"PAR002": {CategoryDuration, "Jobs that decide the end", "Names the jobs that ran one after the other up to the end of the run. Making another job faster does not end the run sooner (longest path).", false, nil},
+	"PAR004": {CategoryDuration, "One long step", "Finds a step that takes most of its job and is long enough to be worth splitting.", false, map[string]scale{
 		"ratio": {"Share of the job that one step takes", "A step that takes more of its job than this stands out.", "share", 0.2, 0.95, 0.05},
 		"min_s": {"Shortest step worth reporting", "A shorter step is left out, whatever its share of the job.", "s", 0, 900, 10},
 	}},
-	"PAR005": {CategorySharding, "Duplicate work", "Finds the same step repeated across jobs of one run: work that could run once and be shared.", true, nil},
-	"PAR006": {CategoryDuration, "Queue wait", "Flags runs whose jobs waited a long time for a runner before they started.", true, map[string]scale{
-		"min_s": {"Wait of a job for a runner", "A job that waits at least this long before it starts is counted.", "s", 5, 900, 5},
+	"PAR005": {CategorySharding, "Repeated work", "Finds the same build or install step in several jobs of one run: work that could run once.", true, nil},
+	"PAR006": {CategoryDuration, "Waiting for a machine", "Finds runs whose jobs waited long before a machine took them.", true, map[string]scale{
+		"min_s": {"Wait of a job for a machine", "A job that waits at least this long before it starts is counted.", "s", 5, 900, 5},
 	}},
-	"QUE001": {CategoryDuration, "Queue wait p95", "Flags runner labels where the slowest jobs of a run waited long for a runner, the sign of a pool that is full.", false, map[string]scale{
-		"p95_s":    {"Wait of the slowest jobs of a label", "95 of 100 jobs of the label started sooner than this.", "s", 10, 1800, 10},
-		"min_jobs": {"Fewest jobs to judge a label by", "A label with fewer jobs in the run is left out.", "jobs", 1, 50, 1},
+	"QUE001": {CategoryDuration, "Long waits", "Finds the kinds of machines that the slowest jobs of a run waited long for, the sign that there are too few of them.", false, map[string]scale{
+		"p95_s":    {"Wait of the slowest 5% of the jobs", "95 of 100 jobs for this kind of machine started sooner than this.", "s", 10, 1800, 10},
+		"min_jobs": {"Fewest jobs to judge by", "A kind of machine with fewer jobs in the run is left out.", "jobs", 1, 50, 1},
 	}},
-	"SET001": {CategoryDuration, "Setup overhead", "Flags jobs that spend a large share of their time on setup before the real work starts.", true, map[string]scale{
-		"share":     {"Share of the job spent on setup", "A job whose setup steps take more of it than this stands out.", "share", 0.05, 0.9, 0.05},
+	"SET001": {CategoryDuration, "Getting ready", "Finds jobs that spend a large part of their time on setting up tools.", true, map[string]scale{
+		"share":     {"Share of the job spent on getting ready", "A job whose setup steps take more of it than this stands out.", "share", 0.05, 0.9, 0.05},
 		"min_job_s": {"Shortest job worth checking", "A shorter job is left out.", "s", 0, 900, 10},
 	}},
-	"CAC001": {CategoryCache, "Cache cost", "Flags cache restore or save steps that take long enough to cost more than they save.", false, map[string]scale{
-		"step_min_s":  {"Shortest cache step worth counting", "A shorter restore or save is left out.", "s", 0, 300, 5},
+	"CAC001": {CategoryCache, "Cache cost", "Finds steps that fetch or save a cache and take so long that they may cost more than they save.", false, map[string]scale{
+		"step_min_s":  {"Shortest cache step worth counting", "A shorter one is left out.", "s", 0, 300, 5},
 		"total_min_s": {"Least cache time of a group of jobs", "The counted steps of one name add up to at least this.", "s", 0, 900, 10},
 	}},
-	"RES001": {CategoryResources, "Underused runner", "Flags large runners that stayed mostly idle, so a smaller one would do the same job for less.", false, map[string]scale{
+	"RES001": {CategoryResources, "Idle machine", "Finds large machines that had little to do, so a smaller one would do the same for less.", false, map[string]scale{
 		"min_job_s":   {"Shortest job worth checking", "A shorter job is left out.", "s", 0, 1800, 30},
-		"cpu_avg_pct": {"Average CPU of an underused runner", "A runner that stays below this over the whole job stands out.", "%", 1, 80, 1},
-		"min_cores":   {"Smallest runner worth checking", "A runner with fewer cores is left out.", "cores", 1, 64, 1},
+		"cpu_avg_pct": {"How busy an idle machine is at most", "A machine whose processor stays below this over the whole job stands out.", "%", 1, 80, 1},
+		"min_cores":   {"Smallest machine worth checking", "A machine with fewer processor cores is left out.", "cores", 1, 64, 1},
 	}},
-	"RES002": {CategoryResources, "CPU saturation", "Flags jobs whose CPU stayed pinned, where a bigger runner or more parallelism would shorten them.", false, nil},
-	"RES003": {CategoryResources, "Memory pressure", "Flags jobs that came close to running out of memory, which risks swapping and killed processes.", false, nil},
-	"RES004": {CategoryResources, "I/O bound", "Flags jobs that waited on disk or network more than they computed.", false, nil},
-	"REL003": {CategoryDuration, "Timeout proximity", "Flags jobs that used most of their timeout, before they start timing out for real.", false, map[string]scale{
-		"ratio": {"Share of the timeout a job may use", "A job that uses more of its timeout than this stands out.", "share", 0.3, 0.99, 0.01},
+	"RES002": {CategoryResources, "Processor at its limit", "Finds steps that kept the processor full, where a bigger machine or a split would make them faster.", false, nil},
+	"RES003": {CategoryResources, "Memory nearly full", "Finds steps that came close to using up the memory, where the system starts to stop processes.", false, nil},
+	"RES004": {CategoryResources, "Waiting for the disk", "Finds steps that waited for the disk instead of working.", false, nil},
+	"REL003": {CategoryDuration, "Close to the time limit", "Finds jobs that used most of their time limit, before GitHub starts to stop them.", false, map[string]scale{
+		"ratio": {"Share of the time limit a job may use", "A job that uses more of its time limit than this stands out.", "share", 0.3, 0.99, 0.01},
 	}},
-	"REG001": {CategoryDuration, "Regression", "Flags jobs and steps that got slower than their own recent history.", true, map[string]scale{
-		"pct":          {"Slowdown against the usual time", "How much slower than the median of the earlier runs a job or a step has to be.", "%", 1, 200, 1},
+	"REG001": {CategoryDuration, "Slower than usual", "Finds jobs and steps that took longer than usual, the middle one of their own earlier runs (median).", true, map[string]scale{
+		"pct":          {"Slowdown against the usual time", "How much longer than usual a job or a step has to take.", "%", 1, 200, 1},
 		"min_s":        {"Smallest slowdown worth reporting", "A smaller slowdown is left out, however large its share.", "s", 1, 600, 5},
 		"history_runs": {"Earlier runs to compare with", "The last successful runs of the same workflow and branch. With fewer than 5 there is nothing to compare with.", "runs", 5, 50, 1},
+		"high_s":       {"High: time lost", "Losing this much against the usual time is high, whatever its share.", "s", 60, 3600, 30},
+		"high_pct":     {"High: slowdown", "This much longer than usual is high too, once it loses the time below.", "%", 50, 400, 10},
+		"high_pct_s":   {"High: time lost with that slowdown", "With less than this lost, the slowdown alone does not make it high.", "s", 20, 600, 10},
+		"medium_s":     {"Medium: time lost", "Losing this much against the usual time is medium, whatever its share.", "s", 30, 1800, 10},
+		"medium_pct":   {"Medium: slowdown", "This much longer than usual is medium too, once it loses the time below.", "%", 20, 200, 5},
+		"medium_pct_s": {"Medium: time lost with that slowdown", "With less than this lost, the slowdown alone leaves it low.", "s", 5, 300, 5},
 	}},
-	"CST001": {CategoryOps, "Cost budget", "Says what a run cost on hosted runners, and warns when it passes a budget you set.", false, map[string]scale{
+	"CST001": {CategoryOps, "Cost", "Says what a run cost on the machines of GitHub, and warns when it is over a budget you set.", false, map[string]scale{
 		"budget_usd": {"Budget of one run", "A run that costs more is reported with severity medium. 0 sets no budget.", "usd", 0, 50, 0.5},
 	}},
-	"FAIL001": {CategoryFailures, "Test failure", "Reports failed tests found in the job logs.", false, nil},
-	"FAIL002": {CategoryFailures, "Lint failure", "Reports lint errors found in the job logs.", false, nil},
-	"FAIL003": {CategoryFailures, "Build failure", "Reports compile and build errors found in the job logs.", false, nil},
-	"FAIL004": {CategoryFailures, "Infrastructure failure", "Reports runner shutdowns, lost communication, full disks and out-of-memory kills.", false, nil},
-	"FAIL005": {CategoryFailures, "Dependency or network failure", "Reports failed downloads, registry errors and rate limits.", false, nil},
-	"FAIL006": {CategoryFailures, "Permission or secret failure", "Reports denied access, bad credentials and missing secrets.", false, nil},
-	"FAIL007": {CategoryFailures, "Flaky failure", "Reports failures that passed on a re-run of the same commit.", false, nil},
-	"OPS001":  {CategoryOps, "Webhook delivery", "Flags webhook deliveries that failed or never arrived, which leaves runs missing from the dashboard.", false, nil},
-	"OPS002":  {CategoryOps, "Runner availability", "Flags runs queued for too long or a runner that went offline.", false, nil},
-	"VTC001":  {CategoryDuration, "vtc hint", "Reports the bottlenecks vtc found in its own run, read from the run records of the sampler artifact.", true, nil},
+	"FAIL001": {CategoryFailures, "Test failure", "Reports failed tests found in the logs of the jobs.", false, nil},
+	"FAIL002": {CategoryFailures, "Lint failure", "Reports what a check of the code (a linter) found, read from the logs of the jobs.", false, nil},
+	"FAIL003": {CategoryFailures, "Build failure", "Reports code that could not be built, read from the logs of the jobs.", false, nil},
+	"FAIL004": {CategoryFailures, "Machine failure", "Reports machines that stopped or lost their connection, full disks and processes stopped for lack of memory.", false, nil},
+	"FAIL005": {CategoryFailures, "Download or network failure", "Reports downloads that failed, package servers that answered with an error and requests they refused as too many.", false, nil},
+	"FAIL006": {CategoryFailures, "Permission or secret failure", "Reports denied access, wrong credentials and missing secrets.", false, nil},
+	"FAIL007": {CategoryFailures, "Flaky failure", "Reports failures that passed when the same commit ran again.", false, nil},
+	"OPS001":  {CategoryOps, "Event delivery", "Finds events that GitHub could not deliver or that started no run, so runs may be missing on these pages.", false, nil},
+	"OPS002":  {CategoryOps, "Machines available", "Finds jobs that no machine took for a long time.", false, nil},
+	"VTC001":  {CategoryDuration, "Hint of vtc", "Shows what vtc found while it ran the tests, read from the files the run uploaded.", true, nil},
 }
 
 var fixed = map[string]string{
-	"PAR002":  "Every run has such a chain, and this detector only names it.",
-	"RES002":  "Its limit is two samples in a row with the CPU at 90% or more, or with work that waits for the CPU 20% of the time.",
-	"RES003":  "Its limit is two samples in a row with the memory at 90% or more, or with work that waits for memory 10% of the time. A process killed for lack of memory always counts.",
-	"RES004":  "Its limit is two samples in a row in which the step waits for disk or network 20% of the time.",
-	"FAIL001": "Every failed test counts, except one in quarantine. One that passed on a re-run is a flaky failure.",
-	"FAIL002": "Every lint error it finds counts.",
-	"FAIL003": "Every build error it finds counts.",
+	"PAR002":  "Every run has such jobs, and this check only names them.",
+	"RES002":  "Its limit is fixed: the processor at least 90% busy, or work that waits for it 20% of the time, in two measurements in a row.",
+	"RES003":  "Its limit is fixed: memory at least 90% full, or work that waits for it 10% of the time, in two measurements in a row. A process stopped for lack of memory always counts.",
+	"RES004":  "Its limit is fixed: a wait for the disk 20% of the time, in two measurements in a row.",
+	"FAIL001": "Every failed test counts, except one in quarantine. One that passed when the same commit ran again is a flaky failure.",
+	"FAIL002": "Everything such a check finds counts.",
+	"FAIL003": "Every build error counts.",
 	"FAIL004": "Every failure of this kind counts.",
 	"FAIL005": "Every failure of this kind counts.",
 	"FAIL006": "Every failure of this kind counts.",
-	"FAIL007": "Every failure that passed on a re-run counts, except of a test in quarantine.",
-	"OPS001":  "Every delivery that failed counts, and so does an event that started no run within 10 minutes.",
-	"OPS002":  "Its limit is 10 minutes of waiting for a runner.",
+	"FAIL007": "Every failure that passed when the same commit ran again counts, except of a test in quarantine.",
+	"OPS001":  "Every event that could not be delivered counts, and so does one that started no run within 10 minutes.",
+	"OPS002":  "Its limit is fixed: 10 minutes of waiting for a machine.",
 }
 
 func aboutOf(id string) about {
 	if a, ok := abouts[id]; ok {
 		return a
 	}
-	return about{category: CategoryOps, name: id, summary: "A detector added through the Go extension point.", saves: true}
+	return about{category: CategoryOps, name: id, summary: "A check that was added in Go.", saves: true}
 }
 
 var extraDefaults = map[string]float64{
-	"PAR004.min_s":       DominantStepMinS,
-	"CAC001.step_min_s":  CacheStepMinS,
-	"CAC001.total_min_s": CacheTotalMinS,
-	"RES001.min_job_s":   120,
-	"RES001.cpu_avg_pct": 25,
-	"RES001.min_cores":   4,
-	"QUE001.p95_s":       queueP95DefaultS,
-	"QUE001.min_jobs":    queueMinJobs,
-	"SET001.min_job_s":   60,
-	"SET001.share":       0.25,
+	"PAR004.min_s":        DominantStepMinS,
+	"CAC001.step_min_s":   CacheStepMinS,
+	"CAC001.total_min_s":  CacheTotalMinS,
+	"RES001.min_job_s":    120,
+	"RES001.cpu_avg_pct":  25,
+	"RES001.min_cores":    4,
+	"QUE001.p95_s":        queueP95DefaultS,
+	"QUE001.min_jobs":     queueMinJobs,
+	"SET001.min_job_s":    60,
+	"SET001.share":        0.25,
+	"REG001.high_s":       300,
+	"REG001.high_pct":     100,
+	"REG001.high_pct_s":   60,
+	"REG001.medium_s":     120,
+	"REG001.medium_pct":   50,
+	"REG001.medium_pct_s": 20,
 }
 
 func defaultOf(id string, t tunable) float64 {

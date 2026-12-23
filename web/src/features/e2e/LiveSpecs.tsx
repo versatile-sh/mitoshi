@@ -125,24 +125,26 @@ export const NotListed = ({ specs, tests }: LiveView['hidden']) => {
   )
 }
 
-/** The spec files that ended, newest first, each with its failed and flaky tests under it; a test opens once a report has it. The page holds at most `MAX_ROWS` of them, and `hidden` is what the server left out. The sample run is always as old as `newest`, the moment its last spec ended. */
+/** The spec files that ended, newest first, each with its failed and flaky tests under it; a test opens once a report has it. It starts with `first` rows, the page holds at most `MAX_ROWS`, and `hidden` is what the server left out. The sample run is always as old as `newest`, the moment its last spec ended. */
 export const LiveSpecs = ({
   specs,
   hidden,
   newest,
   to,
+  first = STEP,
 }: {
   specs: readonly LiveSpec[]
   hidden: LiveView['hidden']
   newest: number
   to: Links
+  first?: number
 }) => {
   const demo = useConfig().mode === 'demo'
   const tick = useNow(demo ? null : RELATIVE_TICK_MS)
   const now = demo ? newest + RELATIVE_TICK_MS : tick
   const total = rowsIn(specs)
-  const [older, setOlder] = useState(Math.max(0, total - STEP))
-  const size = sizeOf(total, older)
+  const [older, setOlder] = useState(Math.max(0, total - first))
+  const size = sizeOf(total, older, first)
   const { specs: shown, left } = cutRows(specs, size)
   const next = Math.min(STEP, MAX_ROWS - size, left.rows)
   return (

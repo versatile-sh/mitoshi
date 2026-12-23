@@ -3,11 +3,13 @@ import { isRecord } from './record'
 export type Dir = 'row' | 'column'
 export type Side = 'left' | 'right' | 'top' | 'bottom'
 
-/** One panel on a board; `size` is its share of the split it stands in, and a `folded` one shows no more than its name. */
-export type Pane = { id: string; panel: string; repo?: string; folded?: true; size: number }
+type Part = { size: number; tall?: true }
 
-/** Parts beside each other (`row`) or one above the other (`column`); their sizes add up to one. */
-export type Split = { dir: Dir; size: number; parts: Node[] }
+/** One panel on a board; `size` is its share of the split it stands in, a `folded` one shows no more than its name, and a `hidden` one is about a repository that the reader may not see. */
+export type Pane = Part & { id: string; panel: string; repo?: string; hidden?: true; folded?: true }
+
+/** Parts beside each other (`row`) or one above the other (`column`); their sizes add up to one. A part of a column with nothing but figures is as high as they need; it is `tall` when somebody gave it a height, and has its share then. */
+export type Split = Part & { dir: Dir; parts: Node[] }
 
 export type Node = Pane | Split
 
@@ -19,6 +21,9 @@ export const MAX_DEPTH = 6
 const ID = /^[a-z0-9][a-z0-9_-]{0,47}$/
 const PANEL = /^[a-z][a-z0-9-]{0,40}(:[a-z0-9][a-z0-9_-]{0,63})?$/
 const REPO = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/
+
+/** Whether a value can be the id of a panel, one of Mitoshi or `extension:panel`. */
+export const isPanel = (v: unknown): v is string => typeof v === 'string' && PANEL.test(v)
 
 export const isSplit = (n: Node): n is Split => 'parts' in n
 
@@ -38,6 +43,13 @@ export const isWithin = (n: Node): boolean => depthOf(n) <= MAX_DEPTH && panesOf
 
 const sized = <T extends Node>(n: T, size: number): T => ({ ...n, size })
 
+const low = (n: Node): Node => {
+  const { tall: _tall, ...rest } = n
+  return rest
+}
+
+const instead = (n: Node, { size, tall }: Node): Node => ({ ...low(n), size, ...(tall ? { tall } : {}) })
+
 const shared = (parts: Node[]): Node[] => {
   const total = parts.reduce((sum, p) => sum + p.size, 0)
   return parts.map((p) => sized(p, total > 0 ? p.size / total : 1 / parts.length))
@@ -54,7 +66,7 @@ export const tidy = (n: Node | null): Node | null => {
   const only = parts[0]
   if (only === undefined) return null
   if (parts.length > 1) return { ...n, parts: shared(parts) }
-  return tidy(sized(only, n.size))
+  return tidy(instead(only, n))
 }
 
 const mapPane = (n: Node, id: string, change: (p: Pane) => Node | null): Node | null => {
@@ -78,14 +90,23 @@ const whole = (n: Node | null): Node | null => {
 export const without = (n: Node | null, id: string): Node | null =>
   n === null ? null : whole(mapPane(n, id, () => null))
 
+/** What a reader may keep of a board: every pane but the hidden ones, except where `known` still has a repository for them; null when nothing is left. */
+export const withoutHidden = (n: Node | null, known: Node | null = null): Node | null => {
+  const named = new Set(
+    panesOf(known)
+      .filter((p) => p.hidden || p.repo !== undefined)
+      .map((p) => p.id),
+  )
+  return panesOf(n)
+    .filter((p) => p.hidden && !named.has(p.id))
+    .reduce<Node | null>((left, p) => without(left, p.id), n)
+}
+
 const dirOf = (side: Side): Dir => (side === 'left' || side === 'right' ? 'row' : 'column')
 const isBefore = (side: Side): boolean => side === 'left' || side === 'top'
 
-const pair = (side: Side, at: Node, added: Node): Split => ({
-  dir: dirOf(side),
-  size: at.size,
-  parts: isBefore(side) ? [added, at] : [at, added],
-})
+const pair = (side: Side, at: Node, added: Node): Node =>
+  instead({ dir: dirOf(side), size: 1, parts: isBefore(side) ? [added, low(at)] : [low(at), added] }, at)
 
 const placeOf = (parts: readonly Node[], id: string): number =>
   parts.findIndex((p) => !isSplit(p) && p.id === id)
@@ -93,7 +114,7 @@ const placeOf = (parts: readonly Node[], id: string): number =>
 const isEven = (s: Split): boolean => s.parts.every((p) => Math.abs(p.size - 1 / s.parts.length) < 0.01)
 
 const joined = (n: Node, target: string, side: Side, pane: Pane): Node => {
-  if (!isSplit(n)) return n.id === target ? pair(side, n, pane) : n
+  if (!isSplit(n)) return n.id === target ? pair(side, n, sized(pane, n.size)) : n
   const at = placeOf(n.parts, target)
   const there = n.parts[at]
   if (!there || n.dir !== dirOf(side))
@@ -109,7 +130,7 @@ const rescaled = (n: Node): Node => (isSplit(n) ? { ...n, parts: shared(n.parts.
 
 /** Puts a pane at one side of another; both share the room the other had, and parts that were all the same size stay so. */
 export const beside = (n: Node | null, target: string, side: Side, pane: Pane): Node =>
-  whole(n && rescaled(joined(n, target, side, sized(pane, 0)))) ?? sized(pane, 1)
+  whole(n && rescaled(joined(n, target, side, pane))) ?? sized(pane, 1)
 
 /** Puts a pane along a whole edge of the board; `share` is how much of the board it takes. */
 export const atEdge = (n: Node | null, side: Side, pane: Pane, share = 1 / 3): Node =>
@@ -137,8 +158,9 @@ const reordered = (n: Node, id: string, target: string, side: Side): Node | null
 
 /** Takes a pane from its place and puts it where it was dropped: beside one of its own row it keeps its size, and a drop on itself changes nothing. */
 export const moved = (n: Node, id: string, drop: Drop): Node => {
-  const pane = paneOf(n, id)
-  if (pane === undefined || drop.on === id) return n
+  const own = paneOf(n, id)
+  if (own === undefined || drop.on === id) return n
+  const { tall: _tall, ...pane } = own
   if (drop.on !== null) {
     const row = reordered(n, id, drop.on, drop.side)
     if (row) return row
@@ -157,9 +179,9 @@ export const swapped = (n: Node, a: string, b: string): Node => {
     isSplit(m)
       ? { ...m, parts: m.parts.map(change) }
       : m.id === a
-        ? sized(other, m.size)
+        ? instead(other, m)
         : m.id === b
-          ? sized(one, m.size)
+          ? instead(one, m)
           : m
   return change(n)
 }
@@ -207,7 +229,41 @@ export const asSeen = (n: Node, path: readonly number[], seen: readonly number[]
     }
   })
 
+const every = (n: Node, test: (p: Pane) => boolean): boolean => panesOf(n).every(test)
+
+/** Which parts of a column hold nothing but figures, while an open one holds more: they are as high as they need, or `tall`, and the others share what is left. */
+export const figuresIn = (s: Split, isFigure: (p: Pane) => boolean): number[] => {
+  const open = [...s.parts.entries()].filter(([, p]) => s.dir === 'column' && !isFolded(p))
+  const alone = open.filter(([, p]) => every(p, isFigure))
+  return alone.length < open.length ? alone.map(([i]) => i) : []
+}
+
+const sharesIn = (s: Split, isFigure: (p: Pane) => boolean): (number | null)[] => {
+  const own = new Set(figuresIn(s, isFigure).filter((i) => !s.parts[i]?.tall))
+  const all = sumOf(s.parts.filter((_, i) => !own.has(i)).map((p) => p.size))
+  return s.parts.map((p, i) => (own.has(i) ? null : p.size / all))
+}
+
+/** The column at `path` after somebody gave parts of it a height (`true`), or left it to their figures. */
+export const heightened = (n: Node, path: readonly number[], isTall: ReadonlyMap<number, boolean>): Node =>
+  at(n, path, (s) => ({
+    ...s,
+    parts: s.parts.map((p, i) => {
+      const tall = isTall.get(i)
+      return tall === undefined ? p : tall ? { ...p, tall } : low(p)
+    }),
+  }))
+
 const holds = (n: Node, id: string): boolean => (isSplit(n) ? n.parts.some((p) => holds(p, id)) : n.id === id)
+
+/** Which part of the split at `path` holds a pane, or -1. */
+export const partWith = (n: Node, path: readonly number[], id: string): number => {
+  const [first, ...rest] = path
+  if (!isSplit(n)) return -1
+  if (first === undefined) return n.parts.findIndex((p) => holds(p, id))
+  const part = n.parts[first]
+  return part ? partWith(part, rest, id) : -1
+}
 
 /** One pane larger or smaller in both directions: `by` multiplies its part of every split around it. */
 export const scaled = (n: Node, id: string, by: number): Node => {
@@ -287,8 +343,6 @@ export const neighbour = (n: Node, id: string, side: Side): string | undefined =
   return best
 }
 
-const every = (n: Node, test: (p: Pane) => boolean): boolean => panesOf(n).every(test)
-
 const MOST_FIGURES = 6
 const WIDE = 2.1
 const FIGURES = 0.15
@@ -326,29 +380,124 @@ const evened = (n: Node, ids: ReadonlySet<string>): Node => {
   }
 }
 
-export type Share = { id: string; panel: string; repo?: string; span: number }
+/** One place in rows of 12 columns, the way a configuration lays a board out: a panel, or a `stack` of such rows in its place. `height` is what its row takes of the board or of the stack, in percent. */
+export type Share = { span: number; height?: number } & (
+  | { id: string; panel: string; repo?: string; hidden?: true; stack?: undefined }
+  | { stack: readonly Share[] }
+)
 
 const COLUMNS = 12
 
-/** A board out of panels with a width of 1 to 12 columns, row by row; a row that is not full is stretched to the edge. */
-export const boardOf = (panels: readonly Share[], isFigure: (p: Pane) => boolean): Node | null => {
-  const rows: Pane[][] = []
+const rowsOf = (shares: readonly Share[]): Share[][] => {
+  const rows: Share[][] = []
   let used = COLUMNS
-  for (const { span, ...p } of panels) {
-    if (used + span > COLUMNS) {
+  for (const s of shares) {
+    if (used + s.span > COLUMNS) {
       rows.push([])
       used = 0
     }
-    used += span
-    rows.at(-1)?.push({ ...p, size: span })
+    used += s.span
+    rows.at(-1)?.push(s)
   }
-  const parts = rows.map((r): Node => ({
-    dir: 'row',
-    size: r.every(isFigure) ? FIGURES : 0.5,
-    parts: r,
-  }))
-  return whole({ dir: 'column', size: 1, parts })
+  return rows
 }
+
+const sumOf = (sizes: readonly number[]): number => sizes.reduce((all, s) => all + s, 0)
+
+const paneOfShare = ({
+  id,
+  panel,
+  repo,
+  hidden,
+  span,
+}: Exclude<Share, { stack: readonly Share[] }>): Pane => ({
+  id,
+  panel,
+  size: span,
+  ...(repo === undefined ? {} : { repo }),
+  ...(hidden ? { hidden } : {}),
+})
+
+const saidOf = (row: readonly Share[]): number => Math.max(0, ...row.map((s) => s.height ?? 0)) / 100
+
+const heightsOf = (rows: readonly Share[][], isFigure: (p: Pane) => boolean): number[] => {
+  const said = rows.map(saidOf)
+  const usual = rows.map((r) => (r.every((s) => !s.stack && isFigure(paneOfShare(s))) ? FIGURES : 0.5))
+  const open = sumOf(usual.filter((_, i) => !said[i]))
+  const left = Math.max(1 - sumOf(said), open / 4)
+  return usual.map((u, i) => said[i] || (left * u) / open)
+}
+
+const rowOf = (parts: Node[], size: number, isTall: boolean): Split =>
+  isTall ? { dir: 'row', size, tall: true, parts } : { dir: 'row', size, parts }
+
+const stackOf = (shares: readonly Share[], isFigure: (p: Pane) => boolean, size: number): Split => {
+  const rows = rowsOf(shares)
+  const heights = heightsOf(rows, isFigure)
+  return {
+    dir: 'column',
+    size,
+    parts: rows.map((r, i) => {
+      const parts = r.map((s) => (s.stack ? stackOf(s.stack, isFigure, s.span) : paneOfShare(s)))
+      const hasFigures = parts.every((p) => every(p, isFigure))
+      return rowOf(parts, heights[i] ?? 1, hasFigures && saidOf(r) > 0)
+    }),
+  }
+}
+
+/** A board out of panels in rows of 12 columns; a row that is not full is stretched to the edge. A row without a height is as high as it needs when it has nothing but figures, and the others share what is left. */
+export const boardOf = (shares: readonly Share[], isFigure: (p: Pane) => boolean): Node | null =>
+  whole(stackOf(shares, isFigure, 1))
+
+const stepped = (counts: readonly number[], exact: readonly number[], by: 1 | -1): number[] => {
+  const lack = counts.map((c, i) => (by < 0 && c === 1 ? -Infinity : ((exact[i] ?? 0) - c) * by))
+  const neediest = lack.indexOf(Math.max(...lack))
+  return counts.map((c, i) => (i === neediest ? c + by : c))
+}
+
+const wholeNumbers = (sizes: readonly number[], total: number): number[] => {
+  const exact = sizes.map((s) => s * total)
+  let counts = exact.map((e) => Math.max(1, Math.round(e)))
+  while (sumOf(counts) < total) counts = stepped(counts, exact, 1)
+  while (sumOf(counts) > total && counts.some((c) => c > 1)) counts = stepped(counts, exact, -1)
+  return counts
+}
+
+const partsIn = (n: Node, dir: Dir): readonly Node[] => (isSplit(n) && n.dir === dir ? n.parts : [n])
+
+const shareOf = (
+  n: Node,
+  span: number,
+  height: number | undefined,
+  isFigure: (p: Pane) => boolean,
+): Share => {
+  const size = { span, ...(height === undefined ? {} : { height }) }
+  if (isSplit(n)) return { ...size, stack: stackShares(n, isFigure) }
+  return { id: n.id, panel: n.panel, ...(n.repo === undefined ? {} : { repo: n.repo }), ...size }
+}
+
+const rowShares = (n: Node, height: number | undefined, isFigure: (p: Pane) => boolean): Share[] => {
+  const parts = partsIn(n, 'row')
+  const spans = wholeNumbers(
+    parts.map((p) => p.size),
+    COLUMNS,
+  )
+  return parts.map((p, i) => shareOf(p, spans[i] ?? 1, i === 0 ? height : undefined, isFigure))
+}
+
+const stackShares = (n: Node, isFigure: (p: Pane) => boolean): Share[] => {
+  if (!isSplit(n) || n.dir === 'row') return rowShares(n, undefined, isFigure)
+  const shares = sharesIn(n, isFigure)
+  const said = shares.filter((s) => s !== null)
+  const heights = said.length > 1 ? wholeNumbers(said, 100) : []
+  return n.parts.flatMap((p, i) => rowShares(p, shares[i] === null ? undefined : heights.shift(), isFigure))
+}
+
+const allOpen = (n: Node): Node => (isSplit(n) ? { ...n, parts: n.parts.map(allOpen) } : opened(n))
+
+/** A board in rows of 12 columns, the other way round from `boardOf`: widths are rounded to columns and heights to percents, a row that is as high as its figures need says none, and a minimised panel is open. */
+export const sharesOf = (n: Node, isFigure: (p: Pane) => boolean): Share[] =>
+  stackShares(allOpen(n), isFigure)
 
 const readSize = (v: unknown): number | null =>
   typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= 1 ? v : null
@@ -356,23 +505,29 @@ const readSize = (v: unknown): number | null =>
 const readNode = (v: unknown, depth: number, seen: Set<string>): Node | null => {
   if (!isRecord(v) || depth > MAX_DEPTH) return null
   const size = readSize(v['size']) ?? 1
+  const tall = v['tall'] === true ? { tall: true as const } : {}
   const parts = v['parts']
   if (Array.isArray(parts)) {
     const dir = v['dir'] === 'row' ? 'row' : 'column'
-    return { dir, size, parts: parts.flatMap((p) => readNode(p, depth + 1, seen) ?? []) }
+    return { dir, size, ...tall, parts: parts.flatMap((p) => readNode(p, depth + 1, seen) ?? []) }
   }
   const id = v['id']
   const panel = v['panel']
   const repo = v['repo']
   if (typeof id !== 'string' || !ID.test(id) || seen.has(id) || seen.size >= MAX_PANES) return null
-  if (typeof panel !== 'string' || !PANEL.test(panel)) return null
+  if (!isPanel(panel)) return null
   seen.add(id)
   return {
     id,
     panel,
     size,
-    ...(typeof repo === 'string' && REPO.test(repo) ? { repo } : {}),
+    ...(typeof repo === 'string' && REPO.test(repo)
+      ? { repo }
+      : v['hidden'] === true
+        ? { hidden: true }
+        : {}),
     ...(v['folded'] === true ? { folded: true } : {}),
+    ...tall,
   }
 }
 
@@ -385,13 +540,17 @@ const short = (size: number): number => Math.max(0.00001, Math.round(size * 100_
 export const sizedShort = (n: Node): Node =>
   isSplit(n) ? { ...n, size: short(n.size), parts: n.parts.map(sizedShort) } : { ...n, size: short(n.size) }
 
-const lookOf = (n: Node): string =>
-  isSplit(n)
-    ? `${n.dir} ${short(n.size)} (${n.parts.map(lookOf).join(' ')})`
-    : `${n.panel} ${n.repo ?? ''} ${n.folded ? 'folded' : 'open'} ${short(n.size)}`
+const lookOf = (n: Node, share: number | null, isFigure: (p: Pane) => boolean): string => {
+  const size = share === null ? 'own' : `${short(share)}${n.tall ? ' tall' : ''}`
+  if (!isSplit(n))
+    return `${n.panel} ${n.hidden ? `hidden ${n.id}` : (n.repo ?? '')} ${n.folded ? 'folded' : 'open'} ${size}`
+  const shares = sharesIn(n, isFigure)
+  return `${n.dir} ${size} (${n.parts.map((p, i) => lookOf(p, shares[i] ?? null, isFigure)).join(' ')})`
+}
 
 /** Whether two boards show the same panels in the same places. */
-export const isAlike = (a: Node, b: Node): boolean => a === b || lookOf(a) === lookOf(b)
+export const isAlike = (a: Node, b: Node, isFigure: (p: Pane) => boolean): boolean =>
+  a === b || lookOf(a, 1, isFigure) === lookOf(b, 1, isFigure)
 
 /** The first free id for a pane of this panel. */
 export const freeId = (n: Node | null, panel: string): string => {

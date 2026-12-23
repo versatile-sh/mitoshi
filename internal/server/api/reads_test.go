@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -58,8 +59,8 @@ func TestAFailureIsKeptForAMinuteAndSaidInAPlainSentence(t *testing.T) {
 	if calls.Load() != 1 {
 		t.Errorf("a failure was tried %d times in a minute", calls.Load())
 	}
-	st := stateOf(repos, r.gather(t.Context(), repos, time.Time{}), "caches", "read access")
-	if st.Unavailable != 1 || st.Reason != "The token may not read the caches (HTTP 403). It needs read access." {
+	st := stateOf(clock.now(), repos, r.gather(t.Context(), repos, time.Time{}), "caches", "read access")
+	if st.Unavailable != 1 || st.Reason != "The token may not read the caches (HTTP 403). It needs read access." || st.RetryAfterS != 0 {
 		t.Errorf("state = %+v", st)
 	}
 	clock.add(2 * time.Minute)
@@ -71,10 +72,82 @@ func TestAFailureIsKeptForAMinuteAndSaidInAPlainSentence(t *testing.T) {
 		&github.RateLimitError{Reset: readsAt.Add(20 * time.Minute)}: "The GitHub request budget is spent until 12:20 UTC, so the caches were not read.",
 		errors.ErrUnsupported:                                "This source has no caches.",
 		errors.New("dial tcp 10.0.0.1: token ghp_x refused"): "The caches could not be read.",
+		&github.APIError{Status: http.StatusBadGateway}:      "GitHub failed (HTTP 502), so the caches were not read.",
+		fmt.Errorf("request failed: %w", noAnswer{}):         "GitHub did not answer in time, or could not be reached from this server, so the caches were not read.",
+		context.DeadlineExceeded:                             "GitHub did not answer in time, or could not be reached from this server, so the caches were not read.",
 	} {
 		if got := unreadReason(err, "caches", "read access"); got != want {
 			t.Errorf("%v = %q, want %q", err, got, want)
 		}
+	}
+}
+
+type noAnswer struct{}
+
+func (noAnswer) Error() string   { return "Client.Timeout exceeded while awaiting headers" }
+func (noAnswer) Timeout() bool   { return true }
+func (noAnswer) Temporary() bool { return true }
+
+func TestWhatCouldNotBeReadSaysWhenItIsTriedAgain(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		err  error
+		want int
+	}{
+		"no answer":             {noAnswer{}, 20},
+		"a failure of GitHub":   {&github.APIError{Status: http.StatusBadGateway}, 20},
+		"a spent budget":        {&github.RateLimitError{Reset: readsAt.Add(20 * time.Minute)}, 19*60 + 20},
+		"a budget back by then": {&github.RateLimitError{Reset: readsAt.Add(45 * time.Second)}, 20},
+		"no permission":         {&github.APIError{Status: http.StatusForbidden}, 0},
+		"not there":             {&github.APIError{Status: http.StatusNotFound}, 0},
+		"no such thing":         {errors.ErrUnsupported, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var clock clockOf
+			var calls atomic.Int64
+			r := newReads(clock.now, time.Hour, func(_ context.Context, key string, _ time.Time, _ *readOf[int]) (int, time.Time, error) {
+				calls.Add(1)
+				if key == "o/whole" {
+					return 1, time.Time{}, nil
+				}
+				return 0, time.Time{}, tc.err
+			})
+			repos := []string{"o/whole", "o/a"}
+			read := func() model.ReadState {
+				return stateOf(clock.now(), repos, r.gather(t.Context(), repos, time.Time{}), "runs", "read access")
+			}
+			read()
+			clock.add(40 * time.Second)
+			got := read()
+			if got.RetryAfterS != tc.want || got.Read != 1 || got.Unavailable != 1 {
+				t.Fatalf("40 seconds later = %+v, want another try in %d seconds", got, tc.want)
+			}
+			if tc.want == 0 {
+				return
+			}
+			clock.add(time.Duration(tc.want)*time.Second - time.Nanosecond)
+			if tc.want == 20 && (read().Unavailable != 1 || calls.Load() != 2) {
+				t.Errorf("it was tried again too early: %d calls", calls.Load())
+			}
+			clock.add(time.Nanosecond)
+			if read(); calls.Load() != 3 {
+				t.Errorf("after the named time = %d calls, want 3", calls.Load())
+			}
+		})
+	}
+}
+
+func TestTheFirstOfSeveralFailuresToBeTriedAgainNamesTheTime(t *testing.T) {
+	t.Parallel()
+	got := map[string]readOf[int]{
+		"o/a": {err: &github.APIError{Status: http.StatusForbidden}, until: readsAt.Add(time.Second)},
+		"o/b": {err: noAnswer{}, until: readsAt.Add(50 * time.Second)},
+		"o/c": {err: noAnswer{}, until: readsAt.Add(9500 * time.Millisecond)},
+		"o/d": {err: noAnswer{}, until: readsAt.Add(30 * time.Second)},
+	}
+	if st := stateOf(readsAt, []string{"o/a", "o/b", "o/c", "o/d"}, got, "runs", "read access"); st.RetryAfterS != 10 || st.Unavailable != 4 {
+		t.Errorf("state = %+v, want another try in 10 seconds", st)
 	}
 }
 
@@ -96,7 +169,7 @@ func TestASlowReadIsPendingAndAtMostFourRunAtOnce(t *testing.T) {
 	if got := r.gather(t.Context(), keys, time.Time{}); len(got) != 0 {
 		t.Fatalf("a slow read answered: %v", got)
 	}
-	if st := stateOf(keys, map[string]readOf[string]{}, "runs", ""); st.Pending != 10 || st.Reason != "" {
+	if st := stateOf(clock.now(), keys, map[string]readOf[string]{}, "runs", ""); st.Pending != 10 || st.Reason != "" {
 		t.Errorf("state = %+v", st)
 	}
 	close(gate)
@@ -152,12 +225,15 @@ func TestTheSampleTakesFromEveryWorkflow(t *testing.T) {
 
 func TestThePlanOfTheQueueKeepsTheNewestRunsWithoutAGap(t *testing.T) {
 	t.Parallel()
-	runs := pastOf("ci", 1000, time.Hour)
+	var runs []scanRef
+	for _, r := range pastOf("ci", 1000, time.Hour) {
+		runs = append(runs, scanRef{repo: r.Repo, rs: r.summary()})
+	}
 	picked, whole := planRuns(runs)
-	if len(picked) != replayRuns+spreadRuns || whole != replayRuns || picked[whole-1].ID != replayRuns {
+	if len(picked) != replayRuns+spreadRuns || whole != replayRuns || picked[whole-1].rs.ID != replayRuns {
 		t.Fatalf("%d picked, %d without a gap", len(picked), whole)
 	}
-	if last := picked[len(picked)-1].ID; last < 950 {
+	if last := picked[len(picked)-1].rs.ID; last < 950 {
 		t.Errorf("the rest stops at run %d of 1000", last)
 	}
 	if few, all := planRuns(runs[:10]); len(few) != 10 || all != 10 {

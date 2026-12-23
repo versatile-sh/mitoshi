@@ -1,0 +1,5 @@
+{
+ "tests": [],
+ "quarantined": [],
+ "coverage": {"runs_considered":39,"runs_scanned":39,"runs_with_reports":0,"runs_without_reports":39,"runs_failed":0,"cases":0,"truncated":false,"globs":["*junit*","*test-results*","*playwright*","*blob-report*","*cypress*"]}
+}

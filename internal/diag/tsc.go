@@ -12,7 +12,21 @@ var (
 	reTSCPlain  = regexp.MustCompile(`^(\S.*?)\((\d+),(\d+)\): error (TS\d+): (.*)$`)
 	reTSCPretty = regexp.MustCompile(`^(\S.*?):(\d+):(\d+) - error (TS\d+): (.*)$`)
 	reTSCBare   = regexp.MustCompile(`^error (TS\d+): (.*)$`)
+	reTSCCode   = regexp.MustCompile(`^\d+ `)
 )
+
+const maxTSCCode = 8
+
+func codeBelow(lines []string) []string {
+	if len(lines) < 2 || lines[0] != "" || !reTSCCode.MatchString(lines[1]) {
+		return nil
+	}
+	n := 1
+	for n < min(len(lines), maxTSCCode) && lines[n] != "" {
+		n++
+	}
+	return lines[:n]
+}
 
 func parseTSC(seg Segment) []model.Failure {
 	var out []model.Failure
@@ -46,6 +60,7 @@ func parseTSC(seg Segment) []model.Failure {
 			}
 			ex = append(ex, c)
 		}
+		ex = append(ex, codeBelow(seg.Lines[i+1:])...)
 		f.Kind, f.Tool, f.Excerpt, f.LogLine = model.FailBuild, "tsc", ex, seg.First+i
 		f.Hint = "Run `npx tsc --noEmit` locally; fix the first error, later ones are often consequences of it."
 		out = append(out, f)

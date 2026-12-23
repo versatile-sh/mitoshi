@@ -102,7 +102,7 @@ func runChecks() []check {
 			}
 			return pass, fmt.Sprintf("Run shard 4 is %.1f%% of the job, steps add up to %.1f%%", st.PctOfJob, sum)
 		}},
-		{"R03", "shard imbalance and ideal", always, func(ctx context.Context, s *suite) (status, string) {
+		{"R03", "uneven split and ideal", always, func(ctx context.Context, s *suite) (status, string) {
 			v, err := s.mainView(ctx)
 			if err != nil {
 				return fail, err.Error()
@@ -287,9 +287,9 @@ func resourceChecks() []check {
 			}
 			share := 100 * last.CPUS / max(burn.DurationS, 1)
 			if share > s.cfg.budgetPct {
-				return fail, fmt.Sprintf("sampler used %.2fs CPU, %.2f%% of the job wall, budget %.1f%%", last.CPUS, share, s.cfg.budgetPct)
+				return fail, fmt.Sprintf("sampler used %.2fs CPU, %.2f%% of the job duration, budget %.1f%%", last.CPUS, share, s.cfg.budgetPct)
 			}
-			return pass, fmt.Sprintf("%d samples, sampler %.2fs CPU (%.2f%% of wall), peak RSS %d KiB", len(samples), last.CPUS, share, last.RSSPeak/1024)
+			return pass, fmt.Sprintf("%d samples, sampler %.2fs CPU (%.2f%% of the job duration), peak RSS %d KiB", len(samples), last.CPUS, share, last.RSSPeak/1024)
 		}},
 		{"S06", "per-step profile: processes", always, step("profile", "Go tests", func(_ *jobView, st *stepView) (status, string) {
 			if st.Profile == nil || len(st.Profile.Procs) == 0 {

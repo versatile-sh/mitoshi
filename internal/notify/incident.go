@@ -95,6 +95,8 @@ func dedupKey(parts ...string) string {
 	return "mitoshi:" + hex.EncodeToString(sum[:])
 }
 
+func failureKey(run model.Run) string { return dedupKey(run.Repo, run.Workflow, EventFailure) }
+
 func (n *Notifier) enqueueAll(s *sink, js []job) {
 	for _, j := range js {
 		select {
@@ -105,15 +107,15 @@ func (n *Notifier) enqueueAll(s *sink, js []job) {
 	}
 }
 
-func (s *sink) alertsOf(v model.RunView) []alert {
+func (s *sink) alertsOf(v model.RunView, hears hearing) []alert {
 	byKey := map[string]alert{}
 	for kind, sev := range s.kinds {
 		fs, ok := raised(kind, sev, v)
-		if !ok || !s.hears(kind, v.Run) {
+		if !ok || !hears(kind, v.Run) {
 			continue
 		}
 		if kind == EventFailure {
-			k := dedupKey(v.Run.Repo, v.Run.Workflow, EventFailure)
+			k := failureKey(v.Run)
 			byKey[k] = alert{key: k, rule: EventFailure, severity: model.SeverityHigh, title: fmt.Sprintf("%s failed in %s", v.Run.Workflow, v.Run.Repo), findings: payloadOf(kind, v, fs, time.Time{}).Findings}
 			continue
 		}
@@ -127,7 +129,7 @@ func (s *sink) alertsOf(v model.RunView) []alert {
 				a.severity = f.Severity
 			}
 			if len(a.findings) < maxFindings {
-				a.findings = append(a.findings, FindingInfo{ID: f.ID, Detector: f.Detector, Severity: f.Severity, Title: f.Title, Target: f.Target})
+				a.findings = append(a.findings, infoOf(f))
 			}
 			byKey[k] = a
 		}
@@ -144,11 +146,20 @@ func (s *sink) alertsOf(v model.RunView) []alert {
 	return out
 }
 
-func (n *Notifier) incidentJobs(s *sink, v model.RunView, now time.Time) []job {
+func (s *sink) closesFailure(run model.Run) bool {
+	_, asked := s.kinds[EventFailure]
+	return asked && s.incident() && run.Conclusion == model.ConclusionSuccess
+}
+
+func (n *Notifier) incidentJobs(s *sink, v model.RunView, now time.Time, once bool) []job {
 	if !n.markSeen(fmt.Sprintf("%s|%s|%d|%d|incident", s.id, v.Run.Repo, v.Run.ID, v.Run.Attempt)) {
 		return nil
 	}
-	raisedNow := s.alertsOf(v)
+	hears := s.hears
+	if once {
+		hears = always
+	}
+	raisedNow := s.alertsOf(v, hears)
 	scope, ended := v.Run.Repo+"|"+v.Run.Workflow, completedAt(v.Run)
 	var jobs []job
 	n.mu.Lock()
@@ -165,6 +176,9 @@ func (n *Notifier) incidentJobs(s *sink, v model.RunView, now time.Time) []job {
 	}
 	if v.Run.Conclusion == model.ConclusionSuccess {
 		s.noteGreen(scope, ended)
+		if k := failureKey(v.Run); once && s.closesFailure(v.Run) && s.open[k].scope == "" {
+			s.open[k] = openAlert{scope: scope, rule: EventFailure}
+		}
 		var stale []string
 		for k, o := range s.open {
 			unknown := v.Analysis.Unread() && o.rule != EventFailure
@@ -305,7 +319,7 @@ func describe(j job) string {
 		b.WriteString("\n" + j.payload.Run.URL)
 	}
 	for _, f := range j.alert.findings {
-		fmt.Fprintf(&b, "\n- %s %s: %s", f.Severity, f.Detector, f.Title)
+		fmt.Fprintf(&b, "\n- %s %s: %s", f.Severity, f.Detector, clip(f.line(), 500))
 	}
 	if j.payload.FindingsUnread && !j.alert.resolve {
 		b.WriteString("\n" + unreadNote)

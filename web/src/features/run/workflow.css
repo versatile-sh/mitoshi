@@ -1,13 +1,19 @@
 .cell-body:has(> .wf-scroll) {
   display: flex;
   flex-direction: column;
+  padding: 0;
+  overflow: clip;
+  scrollbar-gutter: auto;
+}
+.cell-body > .note:has(+ .wf-scroll),
+.cell-body > .wf-scroll + .note {
+  flex: none;
+  margin: var(--space-3) var(--pad-card);
 }
 .wf-scroll {
   flex: 1 1 auto;
   min-block-size: 0;
   overflow: auto;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-key);
   background: var(--code-surface);
   scrollbar-width: thin;
 }

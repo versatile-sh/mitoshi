@@ -6,6 +6,7 @@ import {
   readRate,
   readReason,
   stepKinds,
+  stepName,
   type Check,
   type Rate,
   type Reason,
@@ -322,7 +323,7 @@ export const ideaTitle = (i: Idea): string => {
     case 'undep':
       return `Start ${i.job} without waiting for ${i.arg}`
     case 'split':
-      return `Move “${i.arg}” of ${i.job} to a job of its own`
+      return `Move “${stepName(i.arg)}” of ${i.job} to a job of its own`
     case 'merge':
       return `Run ${i.job} inside ${i.arg}`
     default:
@@ -342,9 +343,9 @@ export const editLabel = (e: Edit): string => {
     case 'undep':
       return `${e.job} without waiting for ${e.arg}`
     case 'drop':
-      return `${e.job} without “${e.arg}”`
+      return `${e.job} without “${stepName(e.arg)}”`
     case 'split':
-      return `“${e.arg}” in a job of its own`
+      return `“${stepName(e.arg)}” in a job of its own`
     default:
       return `${e.job} inside ${e.arg}`
   }
@@ -370,6 +371,6 @@ export const savingOf = (i: Idea): Saving => ({
 
 const within = (pct: number): string => `${Math.max(1, Math.ceil(pct * 10)) / 10}%`
 
-/** How far the model is from the runs it was made of, in two sentences. */
+/** How exact the worked-out run is, against the runs it was made from, in two sentences. */
 export const errorLine = (c: Check): string =>
-  `Replaying ${c.runs} ${c.runs === 1 ? 'run' : 'runs'} job by job gives their measured wall time within ${within(c.replayPct)}, and within ${within(c.worstPct)} at worst. The run planned here is within ${within(c.typicalPct)} of the median one, and the runs themselves differ from it by ${within(c.spreadPct)}.`
+  `Worked out from ${c.runs === 1 ? 'its jobs, the duration of 1 run comes' : `their jobs, the durations of ${c.runs} runs come`} within ${within(c.replayPct)} of the measured ${c.runs === 1 ? 'one' : 'ones'}, and within ${within(c.worstPct)} at worst. The run shown here is within ${within(c.typicalPct)} of the usual one, and real runs differ from it by ${within(c.spreadPct)}.`

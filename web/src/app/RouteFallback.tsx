@@ -22,7 +22,7 @@ export const openingTitle = (route: Route): string => {
 
 /** What stands in for a page until its code arrives: the title it will have and the place of its first panel. */
 export const RouteFallback = ({ route }: { route: Route }) => (
-  <Page title={openingTitle(route)} className="is-opening">
+  <Page title={openingTitle(route)} opening>
     <PanelSkeleton />
   </Page>
 )

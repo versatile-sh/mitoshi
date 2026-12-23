@@ -1,0 +1,14 @@
+2026-12-18T15:05:16.3333333Z Current runner version: '2.335.1'
+2026-12-18T15:05:16.6666666Z Runner Image Provisioner
+2026-12-18T15:05:17.0000000Z Prepare all required actions
+2026-12-18T15:05:17.3333333Z Getting action download info
+2026-12-18T15:05:17.6666666Z Complete job name: ci
+2026-12-18T15:05:18.0000000Z ##[group]Run actions/checkout@v4
+2026-12-18T15:05:18.0000000Z ##[endgroup]
+2026-12-18T15:05:18.7500000Z Syncing repository: versatile-sh/vtc
+2026-12-18T15:05:19.5000000Z Fetching the repository
+2026-12-18T15:05:20.2500000Z HEAD is now at 4f1c0a7 feat: pay as a guest
+2026-12-18T15:05:21.0000000Z ##[group]Run Build
+2026-12-18T15:05:21.0000000Z ##[endgroup]
+2026-12-18T15:06:00.6666666Z go build ./...
+2026-12-18T15:06:40.3333333Z built in 119.0s

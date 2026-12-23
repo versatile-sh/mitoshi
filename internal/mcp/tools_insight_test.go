@@ -18,12 +18,12 @@ type insightBackend struct {
 	*fakeBackend
 }
 
-func (insightBackend) RunDiagnosis(context.Context, string) (model.RunRef, model.Diagnosis, error) {
+func (insightBackend) RunDiagnosis(context.Context, string) (model.RunView, error) {
 	f := make([]model.Failure, 30)
 	for i := range f {
 		f[i] = model.Failure{ID: "f", Kind: "test", Title: injected, Message: injected, Excerpt: []string{injected}}
 	}
-	return model.RunRef{Repo: "o/r", ID: 1}, model.Diagnosis{Failures: f}, nil
+	return model.RunView{Run: model.Run{RunRef: model.RunRef{Repo: "o/r", ID: 1}, Title: injected}, Jobs: []model.JobView{{Job: model.Job{Name: injected}}}, Diagnosis: &model.Diagnosis{Failures: f}}, nil
 }
 
 func (insightBackend) Insights(context.Context, string, string, string) (model.FindingsReport, error) {

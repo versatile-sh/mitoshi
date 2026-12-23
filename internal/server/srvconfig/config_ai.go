@@ -8,6 +8,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/ai/policy"
 	"github.com/versatile-sh/mitoshi/internal/ai/provider"
 	"github.com/versatile-sh/mitoshi/internal/ai/provider/builtin"
+	"github.com/versatile-sh/mitoshi/internal/outbound"
 	"github.com/versatile-sh/mitoshi/internal/redact"
 )
 
@@ -16,7 +17,7 @@ func BuildAIProviders(a policy.Operator, getenv func(string) string, log *slog.L
 	builtin.Register()
 	return provider.Build(a.Providers, provider.Deps{
 		Getenv: getenv, Redact: redact.Redact, Log: log,
-		HTTP: &http.Client{Timeout: 0, Transport: &http.Transport{
+		HTTP: &http.Client{Timeout: 0, CheckRedirect: outbound.NoRedirect, Transport: &http.Transport{
 			Proxy: http.ProxyFromEnvironment, ResponseHeaderTimeout: 60 * time.Second,
 			MaxIdleConnsPerHost: 8, IdleConnTimeout: 90 * time.Second,
 		}},

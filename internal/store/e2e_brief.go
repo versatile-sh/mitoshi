@@ -72,12 +72,16 @@ func writeE2EHead(w io.Writer, rec, head model.E2ERecord) error {
 		return err
 	}
 	stream := jsontext.NewEncoder(w, plainJSON)
-	for _, v := range []any{briefVersion, brief, causes, head} {
+	for _, v := range []any{briefVersion, brief, causes} {
 		if err := jsonv2.MarshalEncode(stream, v); err != nil {
 			return err
 		}
 	}
-	return nil
+	rows, err := encodeE2ERows(stream, head)
+	if err != nil {
+		return err
+	}
+	return writeE2ERows(w, rows)
 }
 
 func openE2EHead(r io.Reader) (stream *jsontext.Decoder, version int, err error) {
@@ -130,9 +134,10 @@ func eachE2EBrief(ctx context.Context, l e2eLocal, repo string, w model.E2EWindo
 		return false, err
 	}
 	runs := 0
-	err = l.e2eBriefs(repo, func(b e2eBrief) (bool, error) {
-		if len(b.Runs) == 0 {
-			return true, nil
+	err = l.eachE2E(repo, func(file *io.SectionReader) (bool, error) {
+		b, err := readE2EBrief(file)
+		if err != nil || len(b.Runs) == 0 {
+			return true, err
 		}
 		if !w.OfRun(b.Runs[0].E2ERunSummary) || !slices.ContainsFunc(b.Runs, func(r e2eShort) bool { return w.OfTool(r.E2ERunSummary) }) {
 			return true, nil

@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from 'react'
 import { useRunQuery } from '../../api/api'
-import { plural } from '../../lib/format'
+import { count as thousands, plural } from '../../lib/format'
 import { Empty, Stat, StatGrid } from '../../ui'
 import { Beside, useBeside } from '../e2e/Beside'
 import { facet } from '../e2e/derive'
@@ -94,11 +94,11 @@ const Figures = ({ data, link }: { data: Known; link: SurfaceProps['link'] }) =>
           {...(change === null || base === null
             ? { off: `Not available. ${noBaseText(data.no_base)}` }
             : {
-                value: String(change.fresh),
+                value: thousands(change.fresh),
                 tone: change.fresh > 0 ? ('danger' as const) : ('neutral' as const),
                 sub:
                   `against ${baseName(base)}` +
-                  (change.unknown > 0 ? `, ${change.unknown} not compared` : ''),
+                  (change.unknown > 0 ? `, ${thousands(change.unknown)} not compared` : ''),
                 ...(change.fresh > 0
                   ? { drill: { to: link({ state: ['new'] }), label: 'List the new problems' } }
                   : {}),
@@ -108,7 +108,7 @@ const Figures = ({ data, link }: { data: Known; link: SurfaceProps['link'] }) =>
           id="access-problems"
           title="Problems"
           info="One rule about one element is one problem, however many views have the element. The severity is the word of the tool; no score is made of it."
-          value={String(count)}
+          value={thousands(count)}
           tone={count === 0 ? 'neutral' : grave ? 'danger' : 'warn'}
           sub={`${count === 0 ? 'on the views that were checked' : severityCounts(total)}${soFar}`}
         />
@@ -119,7 +119,7 @@ const Figures = ({ data, link }: { data: Known; link: SurfaceProps['link'] }) =>
           {...(change === null
             ? { off: 'Not available without a base run.' }
             : {
-                value: String(change.fixed),
+                value: thousands(change.fixed),
                 sub: `${plural(change.known, 'known problem')} left`,
                 ...(change.fixed > 0
                   ? { drill: { to: link({ list: 'fixed' }), label: 'List the fixed problems' } }
@@ -130,7 +130,7 @@ const Figures = ({ data, link }: { data: Known; link: SurfaceProps['link'] }) =>
           id="access-views"
           title="Views checked"
           info="Views that an accessibility tool looked at in this run. A tool finds only a part of the problems: a view without one still needs a person with a keyboard and a screen reader."
-          value={String(checked)}
+          value={thousands(checked)}
           sub={checkedText(data)}
         />
       </StatGrid>
@@ -199,7 +199,7 @@ const Lists = ({ data, run, focus, onFocus, link }: SurfaceProps & { data: Known
     mapped.has(view) ? link({ tool: INTERFACE, page: view, ...(control ? { control } : {}) }) : null
   const rest =
     all.length < count
-      ? `The first ${all.length} of ${count} are in this page. The CSV file has all of them.`
+      ? `The first ${thousands(all.length)} of ${thousands(count)} are in this page. The CSV file has all of them.`
       : REST
   const body =
     count === 0 ? (
@@ -240,7 +240,7 @@ const Lists = ({ data, run, focus, onFocus, link }: SurfaceProps & { data: Known
         }}
         filters={filtersOf(facetsOf(all, textsOf), focus)}
         onFilter={(key, value) => onFocus({ ...focus, [key]: value })}
-        left={`${rows.length} of ${plural(count, 'problem')}`}
+        left={`${thousands(rows.length)} of ${plural(count, 'problem')}`}
         narrowed={isNarrowed(focus)}
         onClear={() => onFocus(cleared(focus))}
         more="More about the accessibility of this run"

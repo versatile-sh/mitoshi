@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { DEPENDABOT, workflowOf } from '../../lib/workflow'
 import type { Conclusion, RunSummary } from '../../model/types'
-import { workflowRows } from './derive'
+import { hasFile, workflowRows } from './derive'
 import type { RepoWorkflow } from './types'
 
 const run = (
@@ -62,12 +62,18 @@ describe('workflowRows', () => {
     const ci = rows[0]
     expect(ci?.last?.id).toBe(4)
     expect(ci?.total).toBe(4)
-    expect(ci?.finished).toBe(3)
     expect(ci?.passRate).toBeCloseTo(66.67, 1)
     expect(ci?.medianS).toBe(200)
     expect(rows[1]?.total).toBe(0)
     expect(rows[1]?.passRate).toBeNull()
     expect(rows[2]?.disabled).toBe(true)
+  })
+
+  it('leaves cancelled runs out of the usual time, because they stopped early', () => {
+    const early = [5, 6, 7].map((id) => run(id, 'ci', 'cancelled', '2026-12-19T11:00:00Z', 2))
+    const [ci] = workflowRows(undefined, [...runs, ...early], [...runs, ...early])
+    expect(ci?.total).toBe(7)
+    expect(ci?.medianS).toBe(200)
   })
 
   it('lists a workflow that only appears in the runs when the provider list is missing', () => {
@@ -90,5 +96,18 @@ describe('workflowRows', () => {
       { name: DEPENDABOT, path: 'dynamic/dependabot/dependabot-updates', total: 2 },
       { name: 'Dependency Graph', total: 0 },
     ])
+  })
+})
+
+describe('hasFile', () => {
+  it('is true for a workflow of the repository, also when GitHub did not list it', () => {
+    expect(hasFile({ name: 'ci', path: '.github/workflows/ci.yml' })).toBe(true)
+    expect(hasFile({ name: 'ci', path: null })).toBe(true)
+  })
+
+  it('is false for what GitHub starts without a file', () => {
+    expect(hasFile({ name: 'CodeQL', path: 'dynamic/github-code-scanning/codeql' })).toBe(false)
+    expect(hasFile({ name: DEPENDABOT, path: 'dynamic/dependabot/dependabot-updates' })).toBe(false)
+    expect(hasFile({ name: DEPENDABOT, path: null })).toBe(false)
   })
 })

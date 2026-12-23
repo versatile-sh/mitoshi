@@ -44,7 +44,7 @@ func (g *Guard) TokenAuth(next http.Handler) http.Handler {
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		secret := httpx.Bearer(r)
-		if !strings.HasPrefix(secret, model.TokenPrefix) || hasSessionCookie(r) || tokenAuthPath(r.URL.Path) {
+		if !strings.HasPrefix(secret, model.TokenPrefix) || g.cfg.Auth.HasSessionCookie(r) || tokenAuthPath(r.URL.Path) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -63,11 +63,6 @@ func (g *Guard) TokenAuth(next http.Handler) http.Handler {
 		*r = *r.WithContext(context.WithValue(ctx, httpx.ViaKey{}, id.Via()))
 		next.ServeHTTP(w, r)
 	})
-}
-
-func hasSessionCookie(r *http.Request) bool {
-	_, err := r.Cookie(auth.SessionCookie)
-	return err == nil
 }
 
 func tokenActor(id auth.TokenIdentity) string {

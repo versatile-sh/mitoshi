@@ -1,0 +1,8 @@
+{
+ "branch": "feat/dense-icons",
+ "commits": [
+  {"sha":"e8702ac91e085c5f4d632fbd624a7ea7b60537ef","subject":"Name it as the rest of the code does","head":true,"runs":[{"provider":"github","repo":"versatile-sh/design-kit","id":50317996317,"attempt":1,"number":695,"workflow":"ci","branch":"feat/dense-icons","sha":"e8702ac91e085c5f4d632fbd624a7ea7b60537ef","event":"pull_request","ref_class":"pr","title":"Smaller icons in a dense table","actor":"ines","url":"https://github.com/versatile-sh/design-kit/actions/runs/50317996317","status":"completed","conclusion":"failure","created_at":"2026-12-15T12:37:32Z","duration_s":398,"queue_s":6,"max_queue_s":11,"jobs_done":5,"jobs_total":5,"findings":5,"top_severity":"medium","trend":{"n":1,"p50_s":400,"p90_s":400,"delta_s":-2,"delta_pct":-0.5,"verdict":"unknown"},"cost_usd":0.078}]},
+  {"sha":"c7d2e4b397a843aa31e122300ae85dd916a5b143","subject":"Smaller icons in a dense table","head":false,"runs":[{"provider":"github","repo":"versatile-sh/design-kit","id":50316336824,"attempt":2,"number":694,"workflow":"ci","branch":"feat/dense-icons","sha":"c7d2e4b397a843aa31e122300ae85dd916a5b143","event":"pull_request","ref_class":"pr","title":"Smaller icons in a dense table","actor":"ines","url":"https://github.com/versatile-sh/design-kit/actions/runs/50316336824","status":"completed","conclusion":"success","created_at":"2026-12-14T09:12:35Z","started_at":"2026-12-14T09:30:35Z","duration_s":400,"queue_s":7,"max_queue_s":10,"jobs_done":5,"jobs_total":5,"findings":4,"top_severity":"low","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":0.084}]}
+ ],
+ "more": false
+}

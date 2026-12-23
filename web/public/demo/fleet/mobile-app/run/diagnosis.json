@@ -1,7 +1,7 @@
 {
  "failures": [
-  {"id":"f:238866aed9da","job_id":5032111968904,"step_number":6,"kind":"test","title":"Step \"Run xcodebuild test\" failed","message":"The job running on runner GitHub Actions 41 has exceeded the maximum execution time of 30 minutes.","excerpt":["##[group]Run xcodebuild test","##[endgroup]","Test Suite 'CheckoutScreens' started","Waiting for the simulator to become idle","##[error]The job running on runner GitHub Actions 41 has exceeded the maximum execution time of 30 minutes."],"log_line":28,"hint":"Read the excerpt, then run the command of this step locally to reproduce the failure."},
-  {"id":"f:9412a7314f93","job_id":5032111968904,"kind":"timeout","title":"Job timed out","message":"the job hit its limit of 30 minutes","excerpt":[],"hint":"Find the slowest step in the step view and fix it; the limit is 30 minutes, raise timeout-minutes only if the work is legitimately long."}
+  {"id":"f:9412a7314f93","job_id":5032111968904,"kind":"timeout","title":"Job timed out","message":"the job hit its limit of 30 minutes","excerpt":[],"hint":"Look which step took longest and make it faster. The limit is 30 minutes; raise it (timeout-minutes) only if the work is meant to take this long."},
+  {"id":"f:238866aed9da","job_id":5032111968904,"step_number":6,"kind":"test","title":"Step \"Run xcodebuild test\" failed","message":"The job running on runner GitHub Actions 41 has exceeded the maximum execution time of 30 minutes.","excerpt":["##[group]Run xcodebuild test","##[endgroup]","Test Suite 'CheckoutScreens' started","Waiting for the simulator to become idle","##[error]The job running on runner GitHub Actions 41 has exceeded the maximum execution time of 30 minutes."],"log_line":28,"hint":"Read the excerpt, then run the command of this step locally to reproduce the failure."}
  ],
  "annotations": [],
  "delivery": []

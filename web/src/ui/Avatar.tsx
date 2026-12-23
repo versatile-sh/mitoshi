@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
+import { GitHubPictures } from './GitHubPictures'
 import { Icon, type IconName } from './Icon'
 
 export type AvatarSize = 'sm' | 'md'
@@ -22,16 +23,17 @@ const initials = (name: string): string => {
   return parts.map((p) => p.charAt(0).toUpperCase()).join('') || '?'
 }
 
-/** The one mark of an owner or a person: the GitHub picture when `github` is set, the initials otherwise or when it cannot load; `icon` draws a glyph in the same tile for something that has no name. */
+/** The one mark of an owner or a person: the GitHub picture when `github` is set, the initials otherwise, when it cannot load and on a GitHub of the company; `icon` draws a glyph in the same tile for something that has no name. */
 export const Avatar = ({ name = '', github = false, icon, size = 'md' }: AvatarProps) => {
   const [, retry] = useState(0)
+  const pictures = useContext(GitHubPictures)
   if (icon)
     return (
       <span className={`avatar avatar-${size}`} aria-hidden>
         <Icon name={icon} size={GLYPH_PX[size]} />
       </span>
     )
-  const image = github && LOGIN.test(name) && !broken.has(name)
+  const image = github && pictures && LOGIN.test(name) && !broken.has(name)
   return (
     <span className={`avatar avatar-${size}`} aria-hidden>
       <span className="avatar-initials">{initials(name)}</span>

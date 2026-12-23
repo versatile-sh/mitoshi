@@ -13,7 +13,7 @@
   flex-direction: column;
 }
 .tl-stage {
-  --tl-names: clamp(15rem, 24cqw, 18rem);
+  --tl-names: max(clamp(15rem, 24cqw, 18rem), min(var(--tl-side), 38cqw, 26rem));
   --tl-head: 1.75rem;
   --tl-usual: 1.875rem;
   position: relative;
@@ -206,7 +206,7 @@
 }
 .tl-text {
   min-inline-size: 0;
-  overflow: hidden;
+  overflow-x: clip;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -214,26 +214,41 @@
   font-weight: 600;
 }
 .tl-count {
+  flex: none;
   color: var(--muted);
 }
 .tl-what {
-  display: grid;
+  display: flex;
   flex: 1 1 0;
-  grid-template-columns: minmax(0, max-content) auto auto;
   align-items: center;
-  justify-content: start;
   gap: var(--space-1) var(--space-2);
   min-inline-size: 0;
 }
 .tl-notes {
   display: flex;
+  flex: 0 10000 auto;
+  align-items: center;
   gap: var(--space-1);
 }
 .tl-notes:empty {
   display: none;
 }
+.tl-notes > .strip-cache {
+  flex: 0 1 auto;
+}
+.tl-name:not([data-two]) .strip-figure {
+  flex-wrap: wrap;
+  justify-content: center;
+  block-size: 1.25em;
+  overflow: clip;
+}
+.tl-name:not([data-two]) .strip-figure > svg {
+  block-size: 1.25em;
+}
 .tl-name[data-two] .tl-what {
+  display: grid;
   grid-template-columns: minmax(0, max-content) auto minmax(0, 1fr);
+  justify-content: start;
 }
 .tl-name[data-two] .tl-notes {
   grid-area: 2 / 1 / auto / -1;
@@ -270,6 +285,7 @@
   block-size: 12px;
 }
 .tl-name[data-say='line'] .strip-cache {
+  flex: none;
   inline-size: 6px;
   block-size: 6px;
   padding: 0;
@@ -285,8 +301,11 @@
   & .tl-cell {
     border-block-end-color: transparent;
   }
-  & :is(.tl-fold, em, .tl-count, .tl-notes) {
+  & :is(.tl-fold, em, .tl-count) {
     visibility: hidden;
+  }
+  & .tl-notes {
+    display: none;
   }
   & .status-icon {
     pointer-events: none;
@@ -339,17 +358,16 @@
   fill: var(--skipped);
 }
 .tl-mark.is-ok {
-  fill: var(--success);
-  opacity: 0.5;
+  fill: var(--chart-passed);
 }
 .tl-mark.is-danger {
   fill: var(--failure);
 }
 .tl-mark.is-warn {
-  fill: var(--warn);
+  fill: var(--warn-fill);
 }
 .tl-mark.is-queued {
-  fill: var(--queued);
+  fill: var(--warn-fill);
 }
 .tl-mark.is-accent {
   fill: var(--running);
@@ -369,6 +387,9 @@
 .tl-ink.is-live {
   animation: breathe calc(10 * var(--duration-pulse)) ease-in-out infinite;
 }
+.tl-ink.is-live ~ .tl-words {
+  will-change: transform;
+}
 .ink {
   fill: var(--work);
 }
@@ -387,7 +408,7 @@
   fill: var(--line-strong);
 }
 .ink.is-wait {
-  fill: var(--queued);
+  fill: var(--warn-fill);
 }
 .ink.is-left {
   fill: var(--line);
@@ -426,18 +447,28 @@
 }
 .tl-word {
   position: absolute;
-  inset: 0 auto auto 0;
-  overflow: hidden;
+  overflow-x: clip;
   color: var(--canvas);
   font-size: var(--text-micro);
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 18px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .tl-word.is-idle,
 [data-hits='hidden'] .tl-word:is(.is-hit, .is-part) {
   color: var(--fg);
+}
+.tl-word:is(.is-wait, .is-why, .is-broken) {
+  color: var(--fg-soft);
+  font-weight: 400;
+}
+.tl-word.is-wait {
+  color: var(--queued);
+}
+.tl-word.is-broken {
+  text-decoration: underline 1px var(--line-strong);
+  text-underline-offset: 0.2em;
 }
 @media (prefers-reduced-motion: reduce) {
   .tl-ink.is-live {
@@ -479,7 +510,7 @@
 }
 @container tl (max-width: 36rem) {
   .tl-stage {
-    --tl-usual: 2.75rem;
+    --tl-usual: 3rem;
   }
   .tl-ruler,
   .tl-name {
@@ -499,6 +530,12 @@
   }
   .tl-name[data-say='all'] :is(.tl-pick, .tl-fold) {
     block-size: 1.75rem;
+  }
+  .tl-name[data-say='line'] :is(.tl-pick, .tl-fold) {
+    block-size: 0.9375rem;
+  }
+  .tl-name[data-say='name'] :is(.tl-pick, .tl-fold) {
+    block-size: 0.6875rem;
   }
   .tl-marks {
     inset-inline-start: 0;

@@ -1,17 +1,23 @@
-import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useSyncExternalStore } from 'react'
 import { QueryStatus } from '@reduxjs/toolkit/query'
 import { readAgain, readShown } from '../api/answers'
-import { api, type RunKey } from '../api/api'
+import { api, type RefreshArg, type RunKey } from '../api/api'
+import { isTold } from '../api/stream'
 import { useRepoList } from '../features/fleet/api'
 import { isLocalRepo } from '../features/fleet/derive'
+import { githubStatus } from '../features/onboarding/api'
+import { createExternalStore } from '../lib/externalStore'
+import { pageTime } from '../lib/now'
+import { paced } from '../lib/paced'
 import { getPrefs } from '../lib/prefs'
-import { whileSeen } from '../lib/whileSeen'
-import type { AppConfig } from '../model/types'
-import { place } from './address'
+import { ownerOf } from '../lib/repo'
+import type { AppConfig, RepoSync } from '../model/types'
+import { place, shared } from './address'
 import { useConfig } from './config'
 import { useAppDispatch, useAppStore } from './hooks'
+import { heldRepos } from './pageFilters'
 import { refreshLock, settle } from './refreshLock'
-import { repoOf, routeOf, type Route } from './route'
+import { routeOf, useRouteFact, type Route } from './route'
 import type { AppDispatch, RootState } from './store'
 import { replaceSearch, useSearch } from './urlState'
 
@@ -59,28 +65,28 @@ export const isOnDemand = (config: Pick<AppConfig, 'sync'>): boolean => config.s
 /** The most repositories the server syncs in one call. */
 export const SYNC_BATCH = 25
 
-/** The repositories a refresh reads from GitHub: the one the page is about, else every followed one in view. */
-export const refreshScope = (route: Route, followed: readonly string[]): string[] => {
-  const repo = repoOf(route)
-  return (repo ? [repo] : followed).filter((r) => !isLocalRepo(r))
-}
+/** The repositories a refresh reads from GitHub: the ones a page is `held` to, else every followed one in view. */
+export const refreshScope = (held: readonly string[], followed: readonly string[]): string[] =>
+  (held.length > 0 ? held : followed).filter((r) => !isLocalRepo(r))
 
-/** The calls of one refresh: every repository in groups the server accepts, after one with no repository, which looks for new ones, unless the page is about a single repository. */
-export const refreshCalls = (route: Route, followed: readonly string[]): string[][] => {
-  const repos = refreshScope(route, followed)
-  const groups = Array.from({ length: Math.ceil(repos.length / SYNC_BATCH) }, (_, i) =>
+const inGroups = (repos: readonly string[]): string[][] =>
+  Array.from({ length: Math.ceil(repos.length / SYNC_BATCH) }, (_, i) =>
     repos.slice(i * SYNC_BATCH, (i + 1) * SYNC_BATCH),
   )
-  return repoOf(route) ? groups : [[], ...groups]
+
+/** The calls of one refresh: every repository in groups the server accepts, after one with no repository, which looks for new ones, unless the page is held to some. */
+export const refreshCalls = (held: readonly string[], followed: readonly string[]): string[][] => {
+  const groups = inGroups(refreshScope(held, followed))
+  return held.length > 0 ? groups : [[], ...groups]
 }
 
 /** One call of a refresh: the repositories whose runs are listed again, or the one run that is read again. */
 export type RefreshCall = string[] | RunKey
 
-/** The calls of one refresh of the page at `route`, for the piece it shows only: its run on the page of a run, no list on that of a pull request, else what `refreshCalls` says. */
-export const callsOf = (route: Route, followed: readonly string[]): RefreshCall[] => {
+/** The calls of one refresh of the page at `route` under the filters in `common`, for the piece it shows only: its run on the page of a run, no list on that of a pull request, else what `refreshCalls` says. */
+export const callsOf = (route: Route, common: string, followed: readonly string[]): RefreshCall[] => {
   if (route.name === 'pr') return []
-  if (route.name !== 'run') return refreshCalls(route, followed)
+  if (route.name !== 'run') return refreshCalls(heldRepos(route, common), followed)
   const { repo, id, attempt } = route
   return isLocalRepo(repo) ? [] : [{ repo, id, attempt }]
 }
@@ -105,7 +111,7 @@ export const syncAndRefetch = (
   if (inFlight && (inFlight.asked || !asked)) return inFlight.done
   const step = async (call: RefreshCall, i: number): Promise<void> => {
     const arg = Array.isArray(call)
-      ? { repos: call }
+      ? { repos: call, asked }
       : { repos: [call.repo], run: { id: call.id, attempt: call.attempt }, asked }
     await dispatch(api.endpoints.refresh.initiate(arg))
     if (i < calls.length - 1) refetch()
@@ -126,7 +132,7 @@ export const syncAndRefetch = (
 /** Says what a refresh of the page on screen has to ask the server for, read at the moment it is asked. */
 const useRefreshCalls = (): (() => RefreshCall[]) => {
   const followed = useRepoList()
-  return useCallback(() => callsOf(routeOf(place()), followed), [followed])
+  return useCallback(() => callsOf(routeOf(place()), shared(), followed), [followed])
 }
 
 /** Syncs the repositories in view and refetches on the chosen interval, pausing while the tab is hidden; a fleet larger than one call takes its groups in turn. */
@@ -151,6 +157,36 @@ export const useRefreshTimer = (): void => {
   }, [interval, dispatch, config, callsNow])
 }
 
+const AWAY_MS = 3000
+const BACK_MS = 30_000
+
+/** Looks whether GitHub answers again, and then has the server read from it what is on screen; answers after how many ms to look the next time. */
+export const lookForGithub =
+  (config: Pick<AppConfig, 'sync'>, calls: () => RefreshCall[]) =>
+  async (dispatch: AppDispatch): Promise<number> => {
+    const { data } = await dispatch(
+      githubStatus.initiate(undefined, { subscribe: false, forceRefetch: true }),
+    )
+    if (!data?.connected) return AWAY_MS
+    await syncAndRefetch(dispatch, config, calls(), true)
+    return BACK_MS
+  }
+
+/** Keeps trying while GitHub gives this machine no answer, or refuses its token, so that the page fills in by itself once it is back. Only the shell mounts it. */
+export const useKeepTrying = (lost: boolean): void => {
+  const dispatch = useAppDispatch()
+  const config = useConfig()
+  const callsNow = useRefreshCalls()
+  const look = useEffectEvent(() => dispatch(lookForGithub(config, callsNow)))
+  const wanted = lost && config.mode === 'local'
+  useEffect(
+    function tryUntilItAnswers() {
+      return wanted ? paced(() => look(), AWAY_MS) : undefined
+    },
+    [wanted],
+  )
+}
+
 /** The interval of a poll that reads GitHub: on a local on-demand server only the auto-refresh the person picked, else `base`. */
 export const useLivePollMs = (base: number): number => {
   const config = useConfig()
@@ -158,38 +194,115 @@ export const useLivePollMs = (base: number): number => {
   return isOnDemand(config) ? refreshMs[interval] : base
 }
 
-/** How often what is open and goes on is read where GitHub is read on demand; most of those reads come back unchanged and cost nothing. */
+/** How often what is open and goes on is read where GitHub is read on demand and the server names no pace; most of those reads come back unchanged and cost nothing. */
 const OPEN_MS = 15_000
-const JUST_READ_MS = 5_000
+/** How old an answer on screen may get while the stream of the page is open and told nothing about it: a minute, and longer where the server wants to be asked rarely. */
+const untoldMs = (next: number): number => Math.max(60_000, next * 6)
+const LONGEST_S = 3600
+const NOTED_MS = 30_000
 
-const useWhileOpen = (repo: string, goesOn: boolean, read: () => void): void => {
+const useWhileOpen = (open: boolean, read: () => Promise<number> | void): void => {
   const config = useConfig()
   const alone = useRefresh(defaultRefresh(config)) === 'off'
-  const wanted = goesOn && alone && isOnDemand(config) && !isLocalRepo(repo)
+  const wanted = open && alone && isOnDemand(config)
   useEffect(
     function readWhileItGoesOn() {
-      return wanted ? whileSeen(read, OPEN_MS) : undefined
+      return wanted ? paced(read, OPEN_MS) : undefined
     },
     [wanted, read],
   )
 }
 
-/** Keeps an open run that goes on current on a server that reads GitHub on demand: that run alone, while its tab is on screen, unless the person picked an interval for the whole page. */
-export const useOpenRun = ({ repo, id, attempt }: RunKey, goesOn: boolean): void => {
-  const dispatch = useAppDispatch()
-  const config = useConfig()
-  const read = useCallback(
-    () => void syncAndRefetch(dispatch, config, [{ repo, id, attempt }]),
-    [dispatch, config, repo, id, attempt],
-  )
-  useWhileOpen(repo, goesOn, read)
+const soonest = (syncs: readonly RepoSync[]): number => {
+  const next = Math.min(...syncs.map((s) => s.next_s || Infinity))
+  return Number.isFinite(next) ? Math.min(Math.max(next, 1), LONGEST_S) * 1000 : OPEN_MS
 }
 
-/** Keeps an open pull request whose checks go on current in the same way; the server asks GitHub behind each answer that the page reads again. */
-export const useOpenPull = (repo: string, goesOn: boolean): void => {
+/** The last look of an open run or pull request at GitHub, noted twice a minute at most. */
+export const lastLook = createExternalStore<{ repo: string; at: number } | null>(null)
+
+const noteLook = (repo: string, at: number): void =>
+  lastLook.update((last) => (last?.repo === repo && at - last.at < NOTED_MS ? last : { repo, at }))
+
+/** Has the server look at one run or one pull request and answers after how many ms it wants to be asked again. What changed comes on the stream of the page; the rest is read once a minute, and all of it at once where no stream is open. */
+export const lookAt =
+  (repo: string, what: Pick<RefreshArg, 'run' | 'pull'>) =>
+  async (dispatch: AppDispatch): Promise<number> => {
+    const { data } = await dispatch(api.endpoints.refresh.initiate({ repos: [repo], ...what }))
+    const next = soonest(data ?? [])
+    if (data) noteLook(repo, pageTime())
+    dispatch(readShown(isTold() ? untoldMs(next) : 0))
+    return next
+  }
+
+/** Keeps an open run that goes on current on a server that reads GitHub on demand: that run alone, in the pace the server names, while its tab is on screen, unless the person picked an interval for the whole page. */
+export const useOpenRun = ({ repo, id, attempt }: RunKey, goesOn: boolean): void => {
   const dispatch = useAppDispatch()
-  const read = useCallback(() => dispatch(readShown(JUST_READ_MS)), [dispatch])
-  useWhileOpen(repo, goesOn, read)
+  const read = useCallback(
+    () => dispatch(lookAt(repo, { run: { id, attempt } })),
+    [dispatch, repo, id, attempt],
+  )
+  useWhileOpen(goesOn && !isLocalRepo(repo), read)
+}
+
+/** Keeps a pull request that is open, or whose checks go on, current in the same way. */
+export const useOpenPull = (repo: string, number: number, open: boolean): void => {
+  const dispatch = useAppDispatch()
+  const read = useCallback(() => dispatch(lookAt(repo, { pull: number })), [dispatch, repo, number])
+  useWhileOpen(open && !isLocalRepo(repo), read)
+}
+
+/** Whether the page at `route` lists the newest runs of what it is about. */
+export const listsRuns = (route: Route): boolean =>
+  route.name === 'repo'
+    ? route.tab === 'overview' || route.tab === 'runs'
+    : route.name === 'overview' || route.name === 'repos' || route.name === 'runs'
+
+/** The repositories of `busy` whose running runs only the menu counts, since the page at `route` does not list them under the filters in `common`. */
+export const countedOnly = (route: Route, common: string, busy: readonly string[]): string[] => {
+  if (!listsRuns(route)) return [...busy]
+  const held = heldRepos(route, common)
+  return held.length > 0 ? busy.filter((r) => !held.includes(r)) : []
+}
+
+const inOneCall = (repos: readonly string[]): Pick<RefreshArg, 'repos' | 'org'> => {
+  if (repos.length <= SYNC_BATCH) return { repos }
+  const org = ownerOf(repos[0] ?? '')
+  return { repos: [], org: repos.every((r) => ownerOf(r) === org) ? org : undefined }
+}
+
+/** Has the server list the runs of `repos` again where their time has come, and answers after how many ms it wants to be asked again; the new rows come on the stream of the page. `shown` is how many of the lists are on screen: with 0 the page only counts what goes on, which the server reads once a minute. However many they are, it is one call: more than it can name are all those of their organization. */
+export const lookAtLists =
+  (repos: readonly string[], shown = repos.length) =>
+  async (dispatch: AppDispatch): Promise<number> => {
+    const { data } = await dispatch(api.endpoints.refresh.initiate({ ...inOneCall(repos), look: shown }))
+    if (!isTold()) dispatch(readShown())
+    return soonest(data ?? [])
+  }
+
+/** Keeps the lists of runs on the page current in the same way. Only the shell mounts it. */
+export const useOpenLists = (): void => {
+  const dispatch = useAppDispatch()
+  const followed = useRepoList()
+  const common = useSearch()
+  const shown = useRouteFact((r) =>
+    listsRuns(r) ? refreshScope(heldRepos(r, common), followed).join(' ') : '',
+  )
+  const read = useCallback(() => dispatch(lookAtLists(shown.split(' '))), [dispatch, shown])
+  useWhileOpen(shown !== '', read)
+}
+
+/** Keeps the numbers of the menu current, once a minute, while a run of `repos` goes on that the page itself does not list. */
+export const useCountedLists = (repos: readonly { repo: string; running: number }[]): void => {
+  const dispatch = useAppDispatch()
+  const busy = useMemo(
+    () => repos.filter((r) => r.running > 0 && !isLocalRepo(r.repo)).map((r) => r.repo),
+    [repos],
+  )
+  const common = useSearch()
+  const counted = useRouteFact((r) => countedOnly(r, common, busy).join(' '))
+  const read = useCallback(() => dispatch(lookAtLists(counted.split(' '), 0)), [dispatch, counted])
+  useWhileOpen(counted !== '', read)
 }
 
 const pendingKeys = (s: RootState): ReadonlySet<string> =>

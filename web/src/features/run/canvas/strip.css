@@ -10,8 +10,9 @@
   flex: 1 1 0;
   min-inline-size: 2px;
   block-size: var(--line-size, 6px);
-  padding-block: 0.5rem;
-  border-radius: 1.5px / calc(0.5rem + 1.5px);
+  margin-block-end: 0.25rem;
+  padding-block: 0.5rem 0.25rem;
+  border-radius: 1.5px / calc(0.5rem + 1.5px) calc(0.5rem + 1.5px) calc(0.25rem + 1.5px) calc(0.25rem + 1.5px);
   background: var(--piece) content-box;
 }
 .strip-piece.is-work {
@@ -38,6 +39,7 @@
   --piece: var(--danger);
   min-inline-size: 5px;
   block-size: 100%;
+  padding-block: calc(0.5rem - 2px) calc(0.25rem - 2px);
 }
 .strip-piece.is-live {
   --piece: var(--live);
@@ -46,6 +48,7 @@
   --piece: var(--line);
 }
 .strip > .strip-piece[data-context-open] {
+  margin-block-end: 0;
   padding-block: 0;
   border-radius: 1.5px;
   outline: 1px solid var(--fg);
@@ -69,6 +72,34 @@
 .strip-note.is-fail {
   color: var(--danger);
 }
+.strip-line {
+  display: block;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow-x: clip;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.strip-name {
+  display: none;
+  overflow-x: clip;
+  padding-inline: 6px;
+  color: var(--canvas);
+  font-size: var(--text-micro);
+  font-style: normal;
+  font-weight: 600;
+  line-height: var(--line-size, 6px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.strip-piece.is-fail > .strip-name {
+  line-height: calc(var(--line-size, 6px) + 4px);
+}
+.strip-piece.is-idle > .strip-name,
+[data-hits='hidden'] .strip-piece:is(.is-hit, .is-part) > .strip-name {
+  color: var(--fg);
+}
 .strip-cache {
   --tone: var(--miss);
   box-sizing: content-box;
@@ -81,6 +112,11 @@
 }
 .strip-cache.is-hit {
   --tone: var(--hit);
+}
+.strip-cache.is-fail {
+  --tone: var(--danger);
+  flex: 0 1 auto;
+  min-inline-size: 4em;
 }
 .strip-cache:hover {
   background: color-mix(in srgb, var(--tone) 22%, transparent);
@@ -128,15 +164,13 @@
   background: color-mix(in srgb, var(--hit) 14%, transparent);
   color: var(--fg);
 }
-.strip-toggle[aria-pressed='false'] > .strip-swatch {
+:is(.strip-toggle[aria-pressed='false'], .strip-none) > .strip-swatch {
   background: none;
   box-shadow: inset 0 0 0 1px var(--hit);
 }
-.strip-toggle[aria-disabled='true'] {
-  background: none;
-  border-color: var(--line);
-  color: var(--muted);
-  cursor: default;
+.strip-legend .strip-none {
+  block-size: 1.375rem;
+  padding: 0 calc(var(--space-2) + 1px);
 }
 .strip-swatch {
   flex: none;
@@ -173,7 +207,7 @@
   --piece: var(--live);
 }
 .strip-swatch.is-wait {
-  --piece: var(--queued);
+  --piece: var(--warn-fill);
   block-size: 2px;
 }
 .strip-swatch.is-crit {

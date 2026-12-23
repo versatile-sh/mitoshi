@@ -1,6 +1,7 @@
 import { createContext, useContext, useSyncExternalStore } from 'react'
 import { own } from '../lib/own'
-import { onPlace, pathOf, place, queryOf, rewrite, settleWith } from './address'
+import { onPlace, pathOf, place, queryOf, rewrite, settleWith, sharedOf } from './address'
+import { narrowedTo, scopeIn, underFilter, withoutStale } from './narrow'
 import { performanceHref, performanceRoute, type PerformanceRoute } from './performance'
 import { LAST_REPO_KEY, readStored, writeStored } from './persist'
 import { replayFocus, replayQuery, type ReplayFocus } from './replayFocus'
@@ -58,7 +59,7 @@ export const prTabs = ['pipeline', 'timeline', 'tests', 'files'] as const
 export type PrTab = (typeof prTabs)[number]
 
 /** What a pull request page is showing: its section and, in its pipeline, the run with the open job and the place in the log of it. */
-export type PrFocus = LogFocus & { tab?: PrTab; run?: number; pane?: JobPane }
+export type PrFocus = LogFocus & { tab?: PrTab; run?: number; pane?: JobPane; file?: string }
 
 export const prFilters = ['closed', 'all'] as const
 /** The pull request list filter kept in the address of the prs tab; the open list is the default and is not written. */
@@ -115,7 +116,17 @@ export const pickTabs = ['insights', 'logs'] as const
 /** A page of every repository whose name is also a tab of one; its address never opens a repository on its own. */
 export type PickTab = (typeof pickTabs)[number]
 
-export const e2eTabs = ['overview', 'suites', 'runs', 'specs', 'tests', 'flaky', 'slowest', 'errors'] as const
+export const e2eTabs = [
+  'overview',
+  'suites',
+  'runs',
+  'specs',
+  'tests',
+  'failing',
+  'flaky',
+  'slowest',
+  'errors',
+] as const
 /** What the results of the test suites show; the overview is the default and is not written. */
 export type E2ETab = (typeof e2eTabs)[number]
 
@@ -123,19 +134,95 @@ export const homeTabs = ['trends', 'health', 'breakdown', 'dashboard', 'extensio
 /** The tabs of the home after its overview, which is the default and is not written. */
 export type HomeTab = (typeof homeTabs)[number]
 
+const boardKeys = ['board', 'layout', 'title'] as const
+
+/** Which dashboard an address asks for: a stored one by its `board`, or one that stands in the address itself, with its `layout` and `title`. */
+export type BoardAsk = { [K in (typeof boardKeys)[number]]?: string }
+
+const boardAsk = (read: (key: keyof BoardAsk) => string | null | undefined): BoardAsk =>
+  Object.fromEntries(
+    boardKeys.flatMap((k) => {
+      const v = read(k)
+      return v ? [[k, v]] : []
+    }),
+  )
+
 export const resultFilters = ['framework', 'branch', 'project', 'tag', 'os', 'actor'] as const
 /** What the results are narrowed to, each in the address under the name the API has for it; an empty filter is not written. */
 export type ResultFilter = { [K in (typeof resultFilters)[number]]?: string }
+
+export const interfaceTabs = ['overview', 'workflows', 'views', 'accessibility'] as const
+/** A section of the page about the interface; the overview is the default and is not written. */
+export type InterfaceTab = (typeof interfaceTabs)[number]
+
+/** What is picked out on an open view: a control, the controls that count and the size of the window. */
+export type ViewPick = { control?: string; only?: string; screen?: string }
+
+/** The address of the interface over time: the only repository it is of, what the overview ranks and draws, or a list with the view or the rule that is open beside it. */
+export type InterfaceRoute = {
+  name: 'interface'
+  only?: string
+  tab?: InterfaceTab
+  top?: 'workflows'
+  chart?: 'problems'
+  open?: string
+  picked?: ViewPick
+}
 
 export const flakyBands = ['often', 'sometimes', 'rarely'] as const
 /** How often a flaky test was flaky, as the server cuts it. */
 export type FlakyBand = (typeof flakyBands)[number]
 
-/** Everything the lists of the results are narrowed by: the filters of every list, then a file, a text and a band for the lists of tests, and one error. */
-export type ResultFocus = ResultFilter & { spec?: string; q?: string; severity?: FlakyBand; error?: string }
+export const flakyLists = ['flaky', 'quarantined'] as const
+/** A list of the page about flaky tests; it opens on the first. */
+export type FlakyList = (typeof flakyLists)[number]
+
+/** The address of the flaky tests: the only repository they are of, the list and the test open beside it. */
+export type FlakyRoute = { name: 'flaky'; only?: string; tab?: FlakyList; open?: string }
+
+export const speedLists = ['slowest', 'variable', 'regressions', 'failing', 'packages'] as const
+/** A list of the page about the speed of the tests; it opens on the first. */
+export type SpeedList = (typeof speedLists)[number]
+
+export const speedRuns = ['30', '10', '100'] as const
+/** Over how many of the newest runs the speed of a test is measured; the first is the usual one. */
+export type SpeedRuns = (typeof speedRuns)[number]
+
+/** The address of the speed of the tests: the only repository they are of, the list, the runs behind it and the test open beside it. */
+export type SpeedRoute = {
+  name: 'profile'
+  only?: string
+  tab?: SpeedList
+  runs?: SpeedRuns
+  open?: string
+}
+
+export const otherTests = ['flaky', 'slowest'] as const
+/** The tests the overview lists in place of the failing ones, which are the default and are not written. */
+export type OtherTests = (typeof otherTests)[number]
+
+export const otherCharts = ['tests', 'time', 'rates', 'size'] as const
+/** What the chart of the overview draws in place of the runs, which are the default and are not written. */
+export type OtherChart = (typeof otherCharts)[number]
+
+/** Everything the lists of the results are narrowed by, with what is on screen: a file, a text and a band are for the lists of tests, `open` is a test or an error behind the name of its repository, and `top` and `chart` are for the overview. */
+export type ResultFocus = ResultFilter & {
+  spec?: string
+  q?: string
+  severity?: FlakyBand
+  open?: string
+  top?: OtherTests
+  chart?: OtherChart
+}
+
+/** The address of the results of the tests: the only repository they are of, the list and what it is narrowed by. */
+export type ResultsRoute = { name: 'e2e'; only?: string; tab?: E2ETab } & ResultFocus
+
+/** The address of the history of one test. */
+export type TestRoute = { name: 'e2e'; repo: string; test: string }
 
 export type Route =
-  | { name: 'overview'; tab?: HomeTab }
+  | ({ name: 'overview'; tab?: HomeTab } & BoardAsk)
   | { name: 'repos'; query?: string }
   | ({ name: 'repo'; repo: string; tab: RepoTab; state?: PrFilter } & WorkflowPick & RunsView)
   | ({ name: 'run'; repo: string; id: number; attempt: number } & RunFocus)
@@ -148,10 +235,11 @@ export type Route =
   | { name: 'notfound'; path: string }
   | ({ name: 'runs'; repo?: string } & RunsView)
   | { name: 'prs'; repo?: string; query?: string }
-  | { name: 'flaky'; repo?: string }
-  | { name: 'profile'; repo?: string }
-  | ({ name: 'e2e'; repo?: string; tab?: E2ETab; test?: string } & ResultFocus)
-  | { name: 'interface'; repo?: string }
+  | FlakyRoute
+  | SpeedRoute
+  | ResultsRoute
+  | TestRoute
+  | InterfaceRoute
   | PerformanceRoute
   | { name: 'failures'; query?: string }
   | { name: 'pick'; tab: PickTab; query?: string }
@@ -255,6 +343,8 @@ const showsRun = (tab: PrTab): boolean => tab === 'pipeline' || tab === 'timelin
 const prFocus = (query: URLSearchParams): PrFocus => {
   const tab = oneOf(prTabs, query.get('tab'))
   if (tab === null) return {}
+  const file = tab === 'files' && query.get('file')
+  if (file) return { tab, file }
   const run = showsRun(tab) ? positive(query.get('run')) : null
   if (run === null) return { tab }
   const focus = jobFocus(query)
@@ -300,51 +390,158 @@ const testsQuery = (f: TestsFocus, q: URLSearchParams): void => {
   writeSurface(f, q)
 }
 
-type ResultsRoute = Extract<Route, { name: 'e2e' }>
+const testLists: ReadonlySet<E2ETab> = new Set(['tests', 'failing', 'flaky', 'slowest'])
 
-const testLists: ReadonlySet<E2ETab> = new Set(['tests', 'flaky', 'slowest'])
+type Asked = { [K in keyof ResultFocus]?: ResultFocus[K] | undefined }
 
-/** The part of a focus the open section can show: a file and a text narrow the lists of tests, a band the flaky ones, and an error belongs to one repository. */
-export const focusIn = (tab: E2ETab, repo: string | undefined, f: ResultFocus): ResultFocus => {
+/** The part of a focus the open section can show: a file and a text narrow the lists of tests, a band the flaky ones, only a test or an error opens beside its list, and only the overview has panels to choose for. */
+export const focusIn = (tab: E2ETab, f: Asked): ResultFocus => {
   const kept = [
     ...resultFilters,
-    ...(testLists.has(tab) ? (['spec', 'q'] as const) : []),
+    ...(tab === 'overview' ? (['top', 'chart'] as const) : []),
+    ...(testLists.has(tab) ? (['spec', 'q', 'open'] as const) : []),
     ...(tab === 'flaky' ? (['severity'] as const) : []),
-    ...(tab === 'errors' && repo ? (['error'] as const) : []),
+    ...(tab === 'errors' ? (['open'] as const) : []),
   ]
   return Object.fromEntries(kept.flatMap((k) => (f[k] ? [[k, f[k]]] : [])))
 }
 
-const inRepo = (parts: string[]): { repo?: string } =>
-  parts.length >= 2 ? { repo: `${parts[0]}/${parts[1]}` } : {}
+const repoIn = (parts: string[]): string => `${parts[0]}/${parts[1]}`
 
-const resultsRoute = (parts: string[], query: URLSearchParams): ResultsRoute | null => {
-  const at = inRepo(parts)
-  if (parts.length === 4 && parts[2] === 'test' && parts[3]) return { name: 'e2e', ...at, test: parts[3] }
+const onlyIn = (parts: string[], common: URLSearchParams): { only?: string } =>
+  parts.length >= 2 ? { only: repoIn(parts) } : scopeIn(common, ['repo'])
+
+const openBefore = (parts: string[], tab: E2ETab, query: URLSearchParams): string | null => {
+  const id = query.get('open') || (tab === 'errors' && query.get('error'))
+  return parts.length === 2 && id ? `${repoIn(parts)}/${id}` : null
+}
+
+const resultsRoute = (
+  parts: string[],
+  query: URLSearchParams,
+  common: URLSearchParams,
+): ResultsRoute | TestRoute | null => {
+  if (parts.length === 4 && parts[2] === 'test' && parts[3])
+    return { name: 'e2e', repo: repoIn(parts), test: parts[3] }
   if (parts.length === 1 || parts.length > 2) return null
   const tab = oneOf(e2eTabs, query.get('tab')) ?? 'overview'
-  const severity = oneOf(flakyBands, query.get('severity'))
+  const before = openBefore(parts, tab, query)
   const asked = Object.fromEntries(
-    ([...resultFilters, 'spec', 'q', 'error'] as const).map((k) => [k, query.get(k) ?? '']),
+    ([...resultFilters, 'spec', 'q', 'open'] as const).map((k) => [k, query.get(k) ?? '']),
   )
   return {
     name: 'e2e',
-    ...at,
+    ...onlyIn(parts, common),
     ...(tab === 'overview' ? {} : { tab }),
-    ...focusIn(tab, at.repo, { ...asked, ...(severity ? { severity } : {}) }),
+    ...focusIn(tab, {
+      ...asked,
+      ...(before ? { open: before } : {}),
+      severity: oneOf(flakyBands, query.get('severity')) ?? undefined,
+      top: oneOf(otherTests, query.get('top')) ?? undefined,
+      chart: oneOf(otherCharts, query.get('chart')) ?? undefined,
+    }),
   }
 }
 
-const testsRoute = (view: string, parts: string[], query: URLSearchParams): Route | null => {
+const flakyRoute = (parts: string[], query: URLSearchParams, common: URLSearchParams): FlakyRoute => {
+  const tab = oneOf(flakyLists, query.get('tab')) ?? flakyLists[0]
+  const open = query.get('open')
+  return {
+    name: 'flaky',
+    ...onlyIn(parts, common),
+    ...(tab === flakyLists[0] ? {} : { tab }),
+    ...(open ? { open } : {}),
+  }
+}
+
+const flakyHref = (r: FlakyRoute): string => {
+  const { tab = flakyLists[0], open } = r
+  const q = new URLSearchParams({
+    ...(tab === flakyLists[0] ? {} : { tab }),
+    ...(open ? { open } : {}),
+  }).toString()
+  return narrowedTo(`/tests/flaky${q ? `?${q}` : ''}`, r)
+}
+
+const speedRoute = (parts: string[], query: URLSearchParams, common: URLSearchParams): SpeedRoute => {
+  const tab = oneOf(speedLists, query.get('tab')) ?? speedLists[0]
+  const runs = oneOf(speedRuns, query.get('runs')) ?? speedRuns[0]
+  const open = query.get('open')
+  return {
+    name: 'profile',
+    ...onlyIn(parts, common),
+    ...(tab === speedLists[0] ? {} : { tab }),
+    ...(runs === speedRuns[0] ? {} : { runs }),
+    ...(open ? { open } : {}),
+  }
+}
+
+const speedHref = (r: SpeedRoute): string => {
+  const { tab = speedLists[0], runs = speedRuns[0], open } = r
+  const q = new URLSearchParams({
+    ...(tab === speedLists[0] ? {} : { tab }),
+    ...(runs === speedRuns[0] ? {} : { runs }),
+    ...(open ? { open } : {}),
+  }).toString()
+  return narrowedTo(`/tests/speed${q ? `?${q}` : ''}`, r)
+}
+
+const pickedIn = (q: { [K in keyof ViewPick]: string | null | undefined }): ViewPick => ({
+  ...(q.control ? { control: q.control } : {}),
+  ...(q.only ? { only: q.only } : {}),
+  ...(q.screen ? { screen: q.screen } : {}),
+})
+
+const opensRows: ReadonlySet<InterfaceTab> = new Set(['views', 'accessibility'])
+
+const interfaceRoute = (parts: string[], query: URLSearchParams, common: URLSearchParams): InterfaceRoute => {
+  const tab = oneOf(interfaceTabs, query.get('tab')) ?? interfaceTabs[0]
+  const isOverview = tab === interfaceTabs[0]
+  const open = opensRows.has(tab) ? query.get('open') : null
+  const picked = pickedIn({
+    control: query.get('control'),
+    only: query.get('only'),
+    screen: query.get('screen'),
+  })
+  return {
+    name: 'interface',
+    ...onlyIn(parts, common),
+    ...(isOverview ? {} : { tab }),
+    ...(isOverview && query.get('top') === 'workflows' ? { top: 'workflows' } : {}),
+    ...(isOverview && query.get('chart') === 'problems' ? { chart: 'problems' } : {}),
+    ...(open ? { open } : {}),
+    ...(open && tab === 'views' && Object.keys(picked).length > 0 ? { picked } : {}),
+  }
+}
+
+const interfaceHref = (r: InterfaceRoute): string => {
+  const { tab = interfaceTabs[0], top, chart, open, picked = {} } = r
+  const isOverview = tab === interfaceTabs[0]
+  const q = new URLSearchParams({
+    ...(isOverview ? {} : { tab }),
+    ...(isOverview && top ? { top } : {}),
+    ...(isOverview && chart ? { chart } : {}),
+    ...(open && opensRows.has(tab) ? { open } : {}),
+    ...(open && tab === 'views' ? pickedIn(picked) : {}),
+  }).toString()
+  return narrowedTo(`/tests/interface${q ? `?${q}` : ''}`, r)
+}
+
+const testsRoute = (
+  view: string,
+  parts: string[],
+  query: URLSearchParams,
+  common: URLSearchParams,
+): Route | null => {
   switch (view) {
     case 'results':
-      return resultsRoute(parts, query)
+      return resultsRoute(parts, query, common)
     case 'flaky':
-      return { name: 'flaky', ...inRepo(parts) }
+      return flakyRoute(parts, query, common)
     case 'speed':
-      return { name: 'profile', ...inRepo(parts) }
+      return speedRoute(parts, query, common)
     case 'interface':
-      return { name: 'interface', ...inRepo(parts) }
+      return interfaceRoute(parts, query, common)
     default:
       return null
   }
@@ -357,13 +554,13 @@ const testViewsBefore: Readonly<Record<string, string>> = {
   interface: 'interface',
 }
 
-const resultsHref = (r: ResultsRoute): string => {
-  if (r.repo && r.test) return `/tests/results/${r.repo}/test/${encodeURIComponent(r.test)}`
+const resultsHref = (r: ResultsRoute | TestRoute): string => {
+  if ('test' in r) return `/tests/results/${r.repo}/test/${encodeURIComponent(r.test)}`
   const tab = r.tab ?? 'overview'
   const q = new URLSearchParams(tab === 'overview' ? {} : { tab })
-  for (const [k, v] of Object.entries(focusIn(tab, r.repo, r))) q.set(k, v)
+  for (const [k, v] of Object.entries(focusIn(tab, r))) q.set(k, v)
   const rest = q.toString()
-  return `/tests${r.repo ? `/results/${r.repo}` : ''}${rest ? `?${rest}` : ''}`
+  return narrowedTo(`/tests${rest ? `?${rest}` : ''}`, r)
 }
 
 const tabAliases: Record<string, RepoTab> = {
@@ -385,6 +582,7 @@ const partsOf = (to: string): string[] => pathOf(to).split('/').filter(Boolean)
 
 const parsePlace = (to: string): Route => {
   const query = queryOf(to)
+  const common = sharedOf(to)
   const parts = partsOf(to).map(safeDecode)
   const head = parts[0] ?? ''
   if (head === 'run' && parts.length >= 4) {
@@ -434,8 +632,8 @@ const parsePlace = (to: string): Route => {
   if (before || head === 'tests')
     return (
       (before
-        ? testsRoute(before, parts.slice(1), query)
-        : testsRoute(parts[1] ?? 'results', parts.slice(2), query)) ?? {
+        ? testsRoute(before, parts.slice(1), query, common)
+        : testsRoute(parts[1] ?? 'results', parts.slice(2), query, common)) ?? {
         name: 'notfound',
         path: `/${parts.join('/')}`,
       }
@@ -448,7 +646,7 @@ const parsePlace = (to: string): Route => {
     const number = positive(parts[3] ?? null)
     if (number !== null) return { name: 'pr', repo: `${parts[1]}/${parts[2]}`, number, ...prFocus(query) }
   }
-  const performance = performanceRoute(head, query)
+  const performance = performanceRoute(head, query, common)
   if (performance) return performance
   if (head === 'login') {
     const said = (['error', 'reason', 'provider', 'request'] as const).flatMap((k) => {
@@ -477,7 +675,8 @@ const parsePlace = (to: string): Route => {
   if (page) return page
   if (parts.length > 0) return { name: 'notfound', path: `/${parts.join('/')}` }
   const tab = oneOf(homeTabs, query.get('tab'))
-  return tab === null ? { name: 'overview' } : { name: 'overview', tab }
+  const ask = tab === 'dashboard' ? boardAsk((k) => query.get(k)) : {}
+  return { name: 'overview', ...(tab === null ? {} : { tab }), ...ask }
 }
 
 let last: { at: string; route: Route } | null = null
@@ -503,6 +702,7 @@ const prQuery = (f: PrFocus): string => {
     q.set('run', String(f.run))
     if (f.job) jobQuery(f, q)
   }
+  if (f.tab === 'files' && f.file) q.set('file', f.file)
   return `?${q.toString()}`
 }
 
@@ -557,7 +757,7 @@ const withFilters = (query: string | undefined): string => (query ? `?${query}` 
 export const href = (r: Route): string => {
   switch (r.name) {
     case 'overview':
-      return r.tab ? `/?tab=${r.tab}` : '/'
+      return r.tab ? `/?${new URLSearchParams({ tab: r.tab, ...boardAsk((k) => r[k]) }).toString()}` : '/'
     case 'repos':
       return `/repos${withFilters(r.query)}`
     case 'repo':
@@ -567,13 +767,13 @@ export const href = (r: Route): string => {
     case 'prs':
       return r.repo ? repoHref(r.repo, 'prs') : `/prs${withFilters(r.query)}`
     case 'flaky':
-      return `/tests/flaky${r.repo ? `/${r.repo}` : ''}`
+      return flakyHref(r)
     case 'profile':
-      return `/tests/speed${r.repo ? `/${r.repo}` : ''}`
+      return speedHref(r)
     case 'e2e':
       return resultsHref(r)
     case 'interface':
-      return `/tests/interface${r.repo ? `/${r.repo}` : ''}`
+      return interfaceHref(r)
     case 'trends':
     case 'queue':
     case 'cost':
@@ -670,24 +870,24 @@ export const canonicalPlace = (at: string): string => {
   const parts = partsOf(at)
   const head = parts[0] ?? ''
   const legacy =
-    legacyHeads.has(head) ||
+    (legacyHeads.has(head) && !(head === 'trends' && parts.length === 1)) ||
     (head === 'r' && parts[3] === 'pipelines') ||
-    (head === 'tests' && parts[1] === 'results' && parts.length === 2) ||
+    (head === 'tests' && (parts.length === 4 || (parts[1] === 'results' && parts.length === 2))) ||
     (head === 'run' && queryOf(at).get('tab') === 'pipeline')
   const route = parseRoute(at)
-  return legacy && route.name !== 'notfound' ? href(route) : at
+  return legacy && route.name !== 'notfound' ? href(route) : underFilter(at)
 }
 
 let lastRepo = readStored(LAST_REPO_KEY) ?? ''
 
-const settle = (): void => {
+const settle = (changed: ReadonlySet<string>): void => {
   const at = place()
   const repo = repoOf(parseRoute(at))
   if (repo && repo !== lastRepo) {
     lastRepo = repo
     writeStored(LAST_REPO_KEY, repo)
   }
-  const next = canonicalPlace(at)
+  const next = withoutStale(canonicalPlace(at), changed)
   if (next !== at) rewrite(next)
 }
 

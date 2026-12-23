@@ -1,19 +1,15 @@
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Provider } from 'react-redux'
-import { describe, expect, it, vi } from 'vite-plus/test'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 import { ConfigProvider } from '../../app/config'
 import { ShownPlaceProvider } from '../../app/route'
 import { createStore } from '../../app/store'
 import { AddSink, SinksTab } from './SinksTab'
 import type { AlertingEdit, AlertingView, AlertSink } from './types'
 
-vi.mock('../../app/urlState', async (original) => ({
-  ...(await original<typeof import('../../app/urlState')>()),
-  useSearch: () => '',
-}))
-
-vi.stubGlobal('location', { pathname: '/', search: '' })
+beforeAll(() => vi.stubGlobal('location', { pathname: '/', search: '' }))
+afterAll(() => vi.unstubAllGlobals())
 
 const sink = (over: Partial<AlertSink>): AlertSink => ({
   id: 'browser-tests',
@@ -90,7 +86,7 @@ describe('SinksTab', () => {
 
     it('opens an empty form for a new one', () => {
       const out = text({ sinks: [sink({})], edit: paste }, { at: '?new=1' })
-      expect(out).toContain('Save sink')
+      expect(out).toContain('Save destination')
       expect(out).toContain('Paste the address of the incoming webhook')
     })
 
@@ -105,7 +101,7 @@ describe('SinksTab', () => {
     it('shows the empty form of a new one without a way to save it', () => {
       const html = markup({ sinks: [sink({})], edit: paste }, { mode: 'demo', at: '?new=1' })
       expect(plain(html)).toContain('Address of the incoming webhook')
-      expect(plain(html)).not.toContain('Save sink')
+      expect(plain(html)).not.toContain('Save destination')
       expect(html.match(/aria-current="(?:page|true)"/g)).toBeNull()
     })
 
@@ -117,7 +113,7 @@ describe('SinksTab', () => {
     it('says what a sink sends, where and about which repositories', () => {
       const out = text({ sinks: [sink({})] })
       expect(out).toContain('Microsoft Teams')
-      expect(out).toContain('A browser test breaks')
+      expect(out).toContain('A test breaks')
       expect(out).toContain('The flaky rate goes above 20%')
       expect(out).toContain('prod-01.westeurope.logic.azure.com')
       expect(out).toContain('Every repository of this server')

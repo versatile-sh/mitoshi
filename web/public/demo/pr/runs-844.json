@@ -1,0 +1,8 @@
+{
+ "branch": "perf/stock-query",
+ "commits": [
+  {"sha":"7f82550a35a99a1a827b2827aaf72703b7aa4d2a","subject":"Fix what the review found","head":true,"runs":[{"provider":"github","repo":"versatile-sh/orders-api","id":50322102969,"attempt":1,"number":1870,"workflow":"ci","branch":"perf/stock-query","sha":"7f82550a35a99a1a827b2827aaf72703b7aa4d2a","event":"pull_request","ref_class":"pr","title":"Answer the stock in one query","actor":"noor","url":"https://github.com/versatile-sh/orders-api/actions/runs/50322102969","status":"completed","conclusion":"success","created_at":"2026-12-18T07:43:40Z","duration_s":642,"queue_s":6,"max_queue_s":6,"jobs_done":6,"jobs_total":6,"findings":7,"top_severity":"medium","trend":{"n":1,"p50_s":601,"p90_s":601,"delta_s":41,"delta_pct":6.821963394342761,"verdict":"unknown"},"cost_usd":0.198}]},
+  {"sha":"a0f79a6b2dd67f56b2bc2cf9f1c410efeb253f5c","subject":"Answer the stock in one query","head":false,"runs":[{"provider":"github","repo":"versatile-sh/orders-api","id":50321050379,"attempt":1,"number":1866,"workflow":"ci","branch":"perf/stock-query","sha":"a0f79a6b2dd67f56b2bc2cf9f1c410efeb253f5c","event":"pull_request","ref_class":"pr","title":"Answer the stock in one query","actor":"noor","url":"https://github.com/versatile-sh/orders-api/actions/runs/50321050379","status":"completed","conclusion":"success","created_at":"2026-12-17T14:31:42Z","duration_s":601,"queue_s":6,"max_queue_s":8,"jobs_done":6,"jobs_total":6,"findings":7,"top_severity":"medium","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":0.186}]}
+ ],
+ "more": false
+}

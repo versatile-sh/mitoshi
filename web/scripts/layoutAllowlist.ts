@@ -120,18 +120,6 @@ export const allowlist: Allow[] = [
       'The app frame is exactly as tall as the screen; its one row must not grow with the sidebar, whose own list scrolls.',
   },
   {
-    file: 'src/features/assistant/assistant.css',
-    rule: 'viewport-unit',
-    selector: '.as',
-    reason: 'The assistant is a drawer exactly as tall as the screen; its body scrolls inside.',
-  },
-  {
-    file: 'src/features/assistant/assistant.css',
-    rule: 'min-height-zero',
-    selector: '.as-body',
-    reason: 'The assistant thread is the scroller of a drawer exactly as tall as the screen.',
-  },
-  {
     file: 'src/features/logs/logs.css',
     rule: 'contain-size',
     selector: '.lg-row',
@@ -146,6 +134,13 @@ export const allowlist: Allow[] = [
       'Up to 300 rows beside a panel render lazily; contain-intrinsic-block-size auto keeps the measured height after first paint.',
   },
   {
+    file: 'src/features/repos/fleetRepos.css',
+    rule: 'clip-fixed-size',
+    selector: '.rl-reason',
+    reason:
+      'One line of text: a part of the reason that has no room wraps to a second line, which is cut off whole, so that no word is cut; the tooltip says all of it.',
+  },
+  {
     file: 'src/features/runs/runs.css',
     rule: 'negative-margin',
     selector: '.dt.is-stack.runs-table td.col-main',
@@ -153,15 +148,9 @@ export const allowlist: Allow[] = [
       'The status of a run stands in the inset of its row, so the lines of facts start under the title and not under the icon.',
   },
   {
-    file: 'src/features/prs/prs.css',
-    rule: 'negative-margin',
-    selector: '.pr-compact',
-    reason: 'A compact list that runs edge to edge inside a padded card; rows carry the padding back.',
-  },
-  {
     file: 'src/features/run/run.css',
     rule: 'negative-margin',
-    selector: '.cell-body > :is(.jobs, .brief)',
+    selector: '.cell-body > :is(.jobs, .brief, .path, .splits)',
     reason:
       'The rows carry their own inset for the highlight; taking it back puts their text under the panel title.',
   },
@@ -227,7 +216,36 @@ export const allowlist: Allow[] = [
     file: 'src/shell/shell.css',
     rule: 'clip-fixed-size',
     selector: '.vars > .popover .chip-btn.is-set > .chip-key:has(+ .chip-value)',
-    reason: 'On a phone the name of a filter that is set is for a screen reader; its value says which it is.',
+    reason:
+      'With little room the name of a filter that is set is for a screen reader; its value says which it is, and its tooltip says both.',
+  },
+  {
+    file: 'src/features/board/board.css',
+    rule: 'clip-fixed-size',
+    selector: '.board-pane .stat-delta-unit',
+    reason:
+      'In a narrow figure of a dashboard the unit of its change is for a screen reader; its sign and its number stay.',
+  },
+  {
+    file: 'src/shell/shell.css',
+    rule: 'clip-fixed-size',
+    selector: '.vars.has-folded > .popover .chip-btn.is-set > .chip-key:has(+ .chip-value)',
+    reason:
+      'Three filters that are set beside many tabs show their values alone from less room on; the names stay for a screen reader and in the tooltips.',
+  },
+  {
+    file: 'src/shell/shell.css',
+    rule: 'clip-fixed-size',
+    selector: '.vars.has-folded > .popover:nth-last-child(2) .chip-key',
+    reason:
+      'Beside the chips of folded filters and with the least room the Filters button is its icon; the word stays for a screen reader and in the tooltip.',
+  },
+  {
+    file: 'src/shell/shell.css',
+    rule: 'clip-fixed-size',
+    selector: '.vars > .btn > .btn-label, .vars > .popover:last-of-type .chip-key',
+    reason:
+      'Beside many tabs Clear and the saved views are their icons; the word stays for a screen reader and in the tooltip.',
   },
   {
     file: 'src/shell/shell.css',
@@ -247,6 +265,13 @@ export const allowlist: Allow[] = [
     rule: 'negative-margin',
     selector: '.fade-end::after',
     reason: 'The scroll fade overlays the last rows of the scroller by design and takes no pointer events.',
+  },
+  {
+    file: 'src/ui/kit.css',
+    rule: 'negative-margin',
+    selector: '.tabs::after',
+    reason:
+      'The scroll fade overlays the last tab of a strip that goes on, takes no room and no pointer events.',
   },
   {
     file: 'src/ui/parts.css',
@@ -398,7 +423,7 @@ export const allowlist: Allow[] = [
   {
     file: 'src/ui/parts.css',
     rule: 'min-height-zero',
-    selector: '.page:has(.cell[data-large]), .page :has(.cell[data-large])',
+    selector: '.page[data-holds-large]:not(.cell), .page [data-holds-large]:not(.cell)',
     reason:
       'A maximised panel has the whole page for itself: it takes what is left under the top bar and scrolls inside.',
   },
@@ -463,6 +488,13 @@ export const allowlist: Allow[] = [
     reason: 'On a phone the button shows its icon and the label stays for a screen reader.',
   },
   {
+    file: 'src/ui/kit.css',
+    rule: 'clip-fixed-size',
+    selector: '.is-short > .section-tools > .popover > .chip-btn > .icon + .chip-key:has(+ .icon:last-child)',
+    reason:
+      'On a phone the filter button is its icon; its name stays for a screen reader in a clipped 1px box.',
+  },
+  {
     file: 'src/ui/sdk/sdk.css',
     rule: 'negative-margin',
     selector: '.dialog-actions',
@@ -475,9 +507,9 @@ export const allowlist: Allow[] = [
     reason: 'The menu scrolls inside its card on a low window, so the card below it stays in view.',
   },
   {
-    file: 'src/shell/shell.css',
+    file: 'src/ui/parts.css',
     rule: 'negative-margin',
-    selector: '.refresh > .popover > .popover-trigger',
+    selector: '.joined > .popover > .popover-trigger',
     reason: 'The two halves of one split button share the border between them.',
   },
   {
@@ -508,11 +540,60 @@ export const allowlist: Allow[] = [
       'The drawing has the height that the window leaves between two limits, and holds no text; the lists beside it scroll.',
   },
   {
+    file: 'src/features/e2e/e2e.css',
+    rule: 'clip-fixed-size',
+    selector: '.e2e-tiles .stat-delta-unit',
+    reason:
+      'A narrow tile shows how far its figure moved; the unit stays for a screen reader in a clipped 1px box.',
+  },
+  {
+    file: 'src/features/e2e/history.css',
+    rule: 'min-height-zero',
+    selector: '.page .e2e-history.has-room > .cell',
+    reason:
+      'The runs under the past of a test take what the sheet leaves them, never less than --panel-floor, and scroll inside, so the sheet does not.',
+  },
+  {
     file: 'src/features/e2e/history.css',
     rule: 'viewport-unit',
-    selector: '.e2e-history:not(.is-compared) .e2e-strip:not(.is-timeless)',
+    selector: '.page .e2e-history.has-room > .cell',
     reason:
-      'The drawing has the height that the window leaves between two limits, and holds no text; the lists beside it scroll.',
+      'The runs under the past of a test take what the sheet leaves them, never less than --panel-floor, and scroll inside, so the sheet does not.',
+  },
+  {
+    file: 'src/features/e2e/history.css',
+    rule: 'min-height-zero',
+    selector: '.page .e2e-history.has-room > .cell > .cell-body',
+    reason:
+      'The runs under the past of a test take what the sheet leaves them, never less than --panel-floor, and scroll inside, so the sheet does not.',
+  },
+  {
+    file: 'src/features/e2e/history.css',
+    rule: 'min-height-zero',
+    selector: '#e2e-projects > .cell-body',
+    reason:
+      'A table of two or three projects is as high as its rows; the height that a list keeps for many rows would leave an empty band under it.',
+  },
+  {
+    file: 'src/features/e2e/history.css',
+    rule: 'min-height-zero',
+    selector: ".page .e2e-history.is-compared .cell[data-panel-size='grow']",
+    reason:
+      'The runs beside the projects of a test are as high as the sheet and scroll inside, so that no list grows past the window.',
+  },
+  {
+    file: 'src/features/e2e/history.css',
+    rule: 'viewport-unit',
+    selector: ".page .e2e-history.is-compared .cell[data-panel-size='grow']",
+    reason:
+      'The runs beside the projects of a test are as high as the sheet and scroll inside, so that no list grows past the window.',
+  },
+  {
+    file: 'src/features/e2e/history.css',
+    rule: 'min-height-zero',
+    selector: ".page .e2e-history.is-compared .cell[data-panel-size='grow'] > .cell-body",
+    reason:
+      'The runs beside the projects of a test are as high as the sheet and scroll inside, so that no list grows past the window.',
   },
   {
     file: 'src/features/e2e/opened.css',
@@ -533,18 +614,24 @@ export const allowlist: Allow[] = [
     reason: 'The two halves of an opened view share the height of the window, and each one scrolls.',
   },
   {
+    file: 'src/features/help/help.css',
+    rule: 'clip-fixed-size',
+    selector: '.help > .section-tabs .btn-label',
+    reason: 'In a narrow drawer the button shows its icon and the label stays for a screen reader.',
+  },
+  {
+    file: 'src/features/help/help.css',
+    rule: 'negative-margin',
+    selector: '.md .dt-wrap',
+    reason:
+      'The rows carry their own inset for the light on a place that was led to; taking it back puts their text under the text around them.',
+  },
+  {
     file: 'src/features/settings/sheet.css',
     rule: 'min-height-zero',
     selector: '.page:has(> .st-body), .st-body, .st-body > .st-sheet',
     reason:
       'A section of Settings is as tall as the screen: its rows scroll inside their panel, so the head and the bar that saves stay in view.',
-  },
-  {
-    file: 'src/features/settings/sheet.css',
-    rule: 'clip-fixed-size',
-    selector: '.st-sheet.is-section > .cell > .cell-head > .cell-title',
-    reason:
-      'The tab and the path already show the name of the section; here it stays for a screen reader only.',
   },
   {
     file: 'src/features/settings/sheet.css',
@@ -598,7 +685,14 @@ export const allowlist: Allow[] = [
     rule: 'negative-margin',
     selector: '.gallery-head',
     reason:
-      'The search and the groups stay at the top while the panels scroll below them: the head covers the inset of the dialog and adds it back, so no picture shows beside it.',
+      'The search and the groups are the first line of the dialog: they reach its edges, and the same inset is added back, so no word moves.',
+  },
+  {
+    file: 'src/features/board/gallery.css',
+    rule: 'negative-margin',
+    selector: '.gallery-list',
+    reason:
+      'The list scrolls from edge to edge of the dialog, so its scrollbar stands there; the same inset is added back, so no picture moves.',
   },
   {
     file: 'src/features/board/gallery.css',
@@ -619,7 +713,7 @@ export const allowlist: Allow[] = [
     rule: 'clip-fixed-size',
     selector: '.page-head:has(.page-views > .tabs) > .page-actions .icon + .btn-label:last-child',
     reason:
-      'On a phone the action beside the tabs is its icon; its word stays for a screen reader in a clipped 1px box.',
+      'With little room the action beside the tabs is its icon; its word stays for a screen reader and in the tooltip.',
   },
   {
     file: 'src/ui/parts.css',
@@ -627,5 +721,12 @@ export const allowlist: Allow[] = [
     selector: '.cell-head .cell-meta:not(.is-beside)',
     reason:
       'On a phone the count has a line of its own under the title and stands closer to it than two rows of a head; it covers nothing.',
+  },
+  {
+    file: 'src/features/run/timeline.css',
+    rule: 'clip-fixed-size',
+    selector: '.tl-name:not([data-two]) .strip-figure',
+    reason:
+      'A cache note is one line high: where the name of the job needs the room, its number wraps out of sight and the icon stays.',
   },
 ]

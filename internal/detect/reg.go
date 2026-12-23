@@ -10,7 +10,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
-// RegressionID is the id of the duration regression detector.
+// RegressionID is the id of the detector of what ran slower than usual.
 const RegressionID = "REG001"
 
 const (
@@ -66,7 +66,7 @@ func historyIndex(in model.Input) (jobs, steps map[string][]histPoint) {
 				continue
 			}
 			seenJob[j.Name] = true
-			if d := JobDurationS(j, time.Time{}); d > 0 {
+			if d := span(j.StartedAt, j.CompletedAt, time.Time{}); d > 0 {
 				jobs[j.Name] = append(jobs[j.Name], histPoint{hr.CreatedAt, d})
 			}
 			seenStep := map[string]bool{}
@@ -163,7 +163,7 @@ func (regression) Detect(in model.Input) []model.Finding {
 		}
 		targets = append(targets, t)
 	}
-	for _, j := range in.Run.Jobs {
+	for _, j := range in.Run.Ran() {
 		if j.StartedAt == nil || skippedJob(j) || j.Conclusion == model.ConclusionCancelled {
 			continue
 		}
@@ -187,16 +187,34 @@ func (regression) Detect(in model.Input) []model.Finding {
 	return out
 }
 
+type regLimit struct {
+	severity           string
+	lost, pct, atLeast float64
+}
+
+func regLimits(cfg model.Config) []regLimit {
+	out := make([]regLimit, 0, 2)
+	for _, sev := range []string{model.SeverityHigh, model.SeverityMedium} {
+		set := func(key string) float64 {
+			return Param(cfg, RegressionID, sev+key, extraDefaults[RegressionID+"."+sev+key])
+		}
+		out = append(out, regLimit{severity: sev, lost: set("_s"), pct: set("_pct"), atLeast: set("_pct_s")})
+	}
+	return out
+}
+
+func regSeverity(cfg model.Config, lost, pct float64) string {
+	for _, l := range regLimits(cfg) {
+		if lost >= l.lost || (pct >= l.pct && lost >= l.atLeast) {
+			return l.severity
+		}
+	}
+	return model.SeverityLow
+}
+
 func regFinding(in model.Input, t *regTarget) model.Finding {
 	delta := t.cur - t.med
 	pct := delta / t.med * 100
-	sev := model.SeverityLow
-	switch {
-	case pct >= 100:
-		sev = model.SeverityHigh
-	case pct >= 50:
-		sev = model.SeverityMedium
-	}
 	conf, kind, target := "medium", "job", jobTarget(t.job)
 	if t.tested {
 		conf = "high"
@@ -204,9 +222,15 @@ func regFinding(in model.Input, t *regTarget) model.Finding {
 	if t.step != nil {
 		kind, target = "step", stepTarget(t.job, *t.step)
 	}
-	f := newFinding(in, RegressionID, target, f0(pct)+"% slower than the history median", sev, conf)
+	title := "Took " + dur(t.cur)
+	if t.step == nil && !finished(t.job) || t.step != nil && t.step.Status != model.StatusCompleted {
+		title = "Takes " + dur(t.cur) + " so far"
+	}
+	usual := "the middle one of " + itoa(len(t.hist)) + " earlier runs"
+	f := newFinding(in, RegressionID, target, title+", usually "+dur(t.med), regSeverity(in.Config, delta, pct), conf)
 	f.JobID = t.job.ID
-	f.Vs = "history median of " + itoa(len(t.hist)) + " runs (" + f0(t.med) + " s)"
+	f.Happened = "That is " + dur(delta) + " more, " + longerThan(t.cur/t.med, "usual") + ". Usual is " + usual + " (median)."
+	f.Vs = "usual: " + usual
 	f.Evidence["current_s"] = metric(t.cur, "s")
 	f.Evidence["median_s"] = metric(t.med, "s")
 	f.Evidence["delta_s"] = metric(delta, "s")
@@ -217,8 +241,8 @@ func regFinding(in model.Input, t *regTarget) model.Finding {
 		f.Evidence["p_holm"] = model.Metric{V: t.padj, U: "ratio"}
 	}
 	f.Baseline = &model.Baseline{Metric: kind + "_duration", Statistic: "median", Value: round2(t.med), Unit: "s", N: len(t.hist), Cohort: "same " + kind + " name in earlier successful runs"}
-	f.Savings = model.Savings{Seconds: ptr(round2(delta)), Method: "return to the history median"}
-	f.Action = model.Action{Kind: "investigate_regression", Text: "Compare this run with an earlier one to find what made it slower: it took " + f0(t.cur) + " s against a median of " + f0(t.med) + " s. Start with the commits between the two."}
+	f.Savings = model.Savings{Seconds: ptr(round2(delta)), Method: "back to the usual time"}
+	f.Action = model.Action{Kind: "investigate_regression", Text: "Look at what changed since the last run of usual length."}
 	f.Untrusted = map[string]string{"job": t.job.Name}
 	if t.step != nil {
 		f.Step = t.step.Number
@@ -237,14 +261,14 @@ type History struct {
 // StepKey is the key of History.Steps for a step of a named job.
 func StepKey(job, step string) string { return job + "\x00" + step }
 
-// HistoryDurations extracts from in.History the durations of earlier completed runs of the same workflow;
-// jobs and steps count only when they succeeded.
+// HistoryDurations extracts from in.History the durations of earlier completed runs of the same workflow; jobs and steps count only when they succeeded.
+// A run whose last attempt did not run every job says nothing about the duration of a whole run.
 func HistoryDurations(in model.Input) History {
 	h := History{Jobs: map[string][]float64{}, Steps: map[string][]float64{}}
 	runs := comparableRuns(in)
 	sort.SliceStable(runs, func(a, b int) bool { return runs[a].CreatedAt.Before(runs[b].CreatedAt) })
 	for _, r := range runs {
-		if w := RunEnd(r, time.Time{}).Sub(RunStart(r)).Seconds(); w > 0 {
+		if w := RunEnd(r, time.Time{}).Sub(RunStart(r)).Seconds(); w > 0 && !r.Partial() {
 			h.Runs = append(h.Runs, w)
 		}
 	}

@@ -10,6 +10,7 @@ import type { FailureKind } from '../diagnosis/types'
 import { csvOf, type CsvColumn } from '../fleet/csv'
 import { redEpisodes } from '../trends/ci'
 import { failedAt, failedRuns } from './fleetDerive'
+import { countPlaces, placeAt, placesOf, ruleName, type Place } from './places'
 import type { Cause, FailedJob, FailuresReport } from './report'
 
 export const failKinds = [
@@ -90,7 +91,7 @@ const weight: Record<FailureKind, number> = {
   gate: 9,
 }
 
-export type RowHit = { index: number; cause: Cause; jobs: string[]; flaky: boolean }
+export type RowHit = { cause: Cause; jobs: string[]; lines: number[]; flaky: boolean }
 
 /** One failed run with what is known of why it failed; `red` says that its workflow is still red on the default branch. */
 export type FailedRow = {
@@ -140,7 +141,7 @@ export const rowsOf = (runs: RunSummary[], report: FailuresReport | undefined): 
     const k = known.get(keyOf(run))
     const hits = (k?.hits ?? []).flatMap((h): RowHit[] => {
       const cause = report?.causes[h.cause]
-      return cause ? [{ index: h.cause, cause, jobs: h.jobs, flaky: h.flaky }] : []
+      return cause ? [{ cause, jobs: h.jobs, lines: h.lines, flaky: h.flaky }] : []
     })
     const read = k?.read === true
     const stream = `${run.repo}\u0000${streamOf(run)}`
@@ -161,22 +162,62 @@ export const rowsOf = (runs: RunSummary[], report: FailuresReport | undefined): 
 /** A cause in its shortest true words: the test when one failed, else what the logs say. */
 export const causeName = (c: Cause): string => c.test || c.title
 
-const WORKSPACE =
-  /^(?:\/home\/runner\/work|\/Users\/runner\/work|\/__w|[A-Z]:\\a)[\\/][^\\/]+[\\/][^\\/]+[\\/]/
+/** What tells one cause from another: the rule of a linter, else the test or the words. The file is no part of it: the same thing wrong in several files is one cause. */
+export const causeId = (c: Cause): string =>
+  [c.kind, c.repo, c.tool, ...(c.rule ? ['rule', c.rule] : [c.test, c.title])].join('/')
 
-/** A file as its repository names it, without the folder a runner checks the code out to. */
-export const fileInRepo = (file: string): string => file.replace(WORKSPACE, '')
-
-/** The first thing to say about why a run failed: its main cause. */
-export const reasonOf = (row: FailedRow): Cause | null => mainHit(row.hits)?.cause ?? null
-
-export type CauseRow = {
+/** A cause with what its hits say: `name` is its shortest true words and `title` all of them. `places` are those of a rule that was broken at more than one. */
+export type FoundCause = {
   id: string
   cause: Cause
+  name: string
+  title: string
+  places: Place[]
+  jobs: string[]
+}
+
+const describe = (cause: Cause, hits: readonly RowHit[]): FoundCause => {
+  const places = cause.rule ? placesOf(hits) : []
+  const rule = countPlaces(places) > 1 ? ruleName(cause.rule, places) : ''
+  return {
+    id: causeId(cause),
+    cause,
+    name: rule || causeName(cause),
+    title: rule || cause.title,
+    places: rule ? places : [],
+    jobs: [...new Set(hits.flatMap((h) => h.jobs))],
+  }
+}
+
+/** Hits as causes, each once: the same thing in several files or jobs is one, and so are the places of one rule. */
+export const foundIn = (hits: readonly RowHit[]): FoundCause[] => {
+  const groups = new Map<string, RowHit[]>()
+  for (const hit of hits) {
+    const id = causeId(hit.cause)
+    const group = groups.get(id)
+    if (group) group.push(hit)
+    else groups.set(id, [hit])
+  }
+  return [...groups.values()].flatMap((group) => (group[0] ? [describe(group[0].cause, group)] : []))
+}
+
+/** The first thing to say about why a run failed: its main cause. */
+export const reasonOf = (row: FailedRow): FoundCause | null => {
+  const main = mainHit(row.hits)?.cause
+  if (!main) return null
+  const id = causeId(main)
+  return describe(
+    main,
+    row.hits.filter((h) => causeId(h.cause) === id),
+  )
+}
+
+/** One line of the list of causes; `files` are all those it was found in. */
+export type CauseRow = FoundCause & {
+  files: string[]
   kind: FailKind
   rows: FailedRow[]
   repos: string[]
-  jobs: string[]
   branches: number
   prs: number
 }
@@ -185,27 +226,29 @@ const count = (xs: readonly string[]): number => new Set(xs).size
 
 const branchOf = (r: FailedRow): string => `${r.run.repo}\u0000${r.run.branch ?? ''}`
 
-/** The causes behind the rows, the one that failed most runs first, each counted once per run. */
+/** The causes behind the rows, the one that failed most runs first, each counted once per run; what was found in several files is one cause, and so are the places of one rule. */
 export const causesOf = (rows: readonly FailedRow[]): CauseRow[] => {
-  const groups = new Map<number, { cause: Cause; rows: FailedRow[]; hits: RowHit[] }>()
+  const groups = new Map<string, { cause: Cause; rows: Set<FailedRow>; hits: RowHit[] }>()
   for (const row of rows)
     for (const hit of row.hits) {
-      const group = groups.get(hit.index) ?? { cause: hit.cause, rows: [], hits: [] }
-      group.rows.push(row)
+      const id = causeId(hit.cause)
+      const group = groups.get(id) ?? { cause: hit.cause, rows: new Set(), hits: [] }
+      group.rows.add(row)
       group.hits.push(hit)
-      groups.set(hit.index, group)
+      groups.set(id, group)
     }
   return [...groups.values()]
-    .map(({ cause, rows: hit, hits }): CauseRow => ({
-      id: [cause.kind, cause.repo, cause.tool, cause.test, cause.title].join('/'),
-      cause,
-      kind: hits.every((h) => h.flaky) ? 'flaky' : chartKind[cause.kind],
-      rows: hit,
-      repos: [...new Set(hit.map((r) => r.run.repo))],
-      jobs: [...new Set(hits.flatMap((h) => h.jobs))],
-      branches: count(hit.map(branchOf)),
-      prs: count(hit.filter((r) => refClassOf(r.run) === 'pr').map(branchOf)),
-    }))
+    .map(({ cause, rows: failed, hits }): CauseRow => {
+      const hit = [...failed]
+      return Object.assign(describe(cause, hits), {
+        files: [...new Set(hits.map((h) => h.cause.file).filter(Boolean))],
+        kind: hits.every((h) => h.flaky) ? ('flaky' as const) : chartKind[cause.kind],
+        rows: hit,
+        repos: [...new Set(hit.map((r) => r.run.repo))],
+        branches: count(hit.map(branchOf)),
+        prs: count(hit.filter((r) => refClassOf(r.run) === 'pr').map(branchOf)),
+      })
+    })
     .toSorted(
       (a, b) =>
         Number(a.cause.kind === 'gate') - Number(b.cause.kind === 'gate') ||
@@ -369,16 +412,16 @@ const causeColumns: readonly CsvColumn<CauseRow>[] = [
   ['kind', (c) => failKindLabel[c.kind]],
   ['repositories', (c) => c.repos.join(' ')],
   ['tool', (c) => c.cause.tool],
-  ['cause', (c) => c.cause.title],
+  ['cause', (c) => c.title],
   ['test', (c) => c.cause.test],
-  ['file', (c) => c.cause.file],
+  ['file', (c) => (c.places.length > 0 ? c.places.map(placeAt) : c.files).join(' ')],
   ['runs', (c) => c.rows.length],
   ['branches', (c) => c.branches],
   ['pull_requests', (c) => c.prs],
   ['jobs', (c) => c.jobs.join(' ')],
   ['first_failed', (c) => c.rows.at(-1)?.at],
   ['last_failed', (c) => c.rows[0]?.at],
-  ['message', (c) => c.cause.message],
+  ['message', (c) => (c.places.length > 0 ? '' : c.cause.message)],
 ]
 
 /** The causes of a list as CSV, in its order. */

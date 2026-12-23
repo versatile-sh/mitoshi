@@ -7,8 +7,8 @@ const Paths = ({ live }: { live: boolean }) =>
     (ink === 'live') === live ? <path key={ink} className={`ink is-${ink}`} data-ink={ink} /> : null,
   )
 
-/** The empty drawing of a timeline: the states of its rows beside their names, its bars, one path for each colour, and the names of the steps. The stage fills it. */
-export const TimePlot = memo(() => {
+/** The empty drawing of a timeline: the states of its rows beside their names, its bars, one path for each colour, and the names of the steps. The stage fills it. The sheet of what runs breathes only while something is `live`. */
+export const TimePlot = memo(({ live }: { live: boolean }) => {
   const stripes = useId()
   return (
     <>
@@ -32,7 +32,7 @@ export const TimePlot = memo(() => {
           <Paths live={false} />
           <rect className="tl-around" data-around rx="3" />
         </svg>
-        <svg className="tl-ink is-live">
+        <svg className={live ? 'tl-ink is-live' : 'tl-ink'}>
           <Paths live />
         </svg>
         <div className="tl-words" data-words />

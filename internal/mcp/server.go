@@ -7,12 +7,14 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"sync"
 	"time"
 )
 
 const (
 	serverName   = "mitoshi"
 	maxLineBytes = 4 << 20
+	maxCalls     = 32
 )
 
 const (
@@ -44,9 +46,16 @@ type response struct {
 
 type server struct {
 	core  *Core
-	out   *json.Encoder
 	track *tracker
+
+	mu     sync.Mutex
+	out    *json.Encoder
+	open   map[string]*call
+	calls  sync.WaitGroup
+	broken chan error
 }
+
+type call struct{ cancel context.CancelFunc }
 
 type trackObserver struct{ t *tracker }
 
@@ -61,8 +70,11 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, b Backend, version 
 }
 
 func serveWith(ctx context.Context, in io.Reader, out io.Writer, b Backend, version string, rep Reporter) error {
-	s := &server{core: NewCore(b, version), out: json.NewEncoder(out), track: newTracker(time.Now, rep)}
+	s := &server{core: NewCore(b, version), out: json.NewEncoder(out), track: newTracker(time.Now, rep), open: map[string]*call{}, broken: make(chan error, 1)}
 	defer s.track.close()
+	ctx, end := context.WithCancel(ctx)
+	defer end()
+	defer s.silence()
 	lines := make(chan lineResult)
 	stop := make(chan struct{})
 	defer close(stop)
@@ -71,9 +83,11 @@ func serveWith(ctx context.Context, in io.Reader, out io.Writer, b Backend, vers
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
+		case err := <-s.broken:
+			return err
 		case lr, ok := <-lines:
 			if !ok {
-				return nil
+				return s.finish(ctx)
 			}
 			if errors.Is(lr.err, errLineTooLong) {
 				if werr := s.writeRaw(fail(json.RawMessage("null"), codeInvalidRequest, "message too large")); werr != nil {
@@ -88,7 +102,7 @@ func serveWith(ctx context.Context, in io.Reader, out io.Writer, b Backend, vers
 			}
 			if lr.err != nil {
 				if errors.Is(lr.err, io.EOF) {
-					return nil
+					return s.finish(ctx)
 				}
 				return lr.err
 			}
@@ -149,7 +163,37 @@ func trimLine(b []byte) []byte {
 	return b
 }
 
+func (s *server) finish(ctx context.Context) error {
+	answered := make(chan struct{})
+	go func() {
+		s.calls.Wait()
+		close(answered)
+	}()
+	select {
+	case <-answered:
+	case <-ctx.Done():
+		return ctx.Err()
+	case err := <-s.broken:
+		return err
+	}
+	select {
+	case err := <-s.broken:
+		return err
+	default:
+		return nil
+	}
+}
+
 func (s *server) handle(ctx context.Context, line []byte) error {
+	var req request
+	_ = json.Unmarshal(line, &req)
+	switch {
+	case req.Method == "notifications/cancelled":
+		s.forget(req.Params)
+		return nil
+	case req.Method == "tools/call" && len(req.ID) > 0:
+		return s.begin(ctx, req.ID, line)
+	}
 	resp := s.core.Handle(ctx, line, trackObserver{s.track})
 	if resp == nil {
 		return nil
@@ -157,6 +201,68 @@ func (s *server) handle(ctx context.Context, line []byte) error {
 	return s.writeRaw(resp)
 }
 
+func (s *server) begin(ctx context.Context, id json.RawMessage, line []byte) error {
+	ctx, cancel := context.WithCancel(ctx)
+	c := &call{cancel}
+	s.mu.Lock()
+	taken, full := s.open[string(id)] != nil, len(s.open) >= maxCalls
+	if !taken && !full {
+		s.open[string(id)] = c
+	}
+	s.mu.Unlock()
+	switch {
+	case taken:
+		cancel()
+		return s.writeRaw(fail(id, codeInvalidRequest, "a call with this id is still running"))
+	case full:
+		cancel()
+		return s.writeRaw(fail(id, codeInternal, "too many calls are running; wait for one of them"))
+	}
+	s.calls.Go(func() {
+		defer cancel()
+		if err := s.answer(string(id), c, s.core.Handle(ctx, line, trackObserver{s.track})); err != nil {
+			select {
+			case s.broken <- err:
+			default:
+			}
+		}
+	})
+	return nil
+}
+
+func (s *server) answer(id string, c *call, resp []byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.open[id] != c {
+		return nil
+	}
+	delete(s.open, id)
+	return s.out.Encode(json.RawMessage(resp))
+}
+
+func (s *server) silence() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	clear(s.open)
+}
+
+func (s *server) forget(params json.RawMessage) {
+	var p struct {
+		ID json.RawMessage `json:"requestId"`
+	}
+	if json.Unmarshal(params, &p) != nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if c := s.open[string(p.ID)]; c != nil {
+		c.cancel()
+		delete(s.open, string(p.ID))
+	}
+}
+
 func (s *server) writeRaw(resp []byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	return s.out.Encode(json.RawMessage(resp))
 }

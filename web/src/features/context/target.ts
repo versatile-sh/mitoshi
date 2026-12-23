@@ -10,6 +10,7 @@ type Kinds =
   | { kind: 'line'; run: RunKey; job: number; step: number | null; line: number }
   | { kind: 'test'; repo: string; test: string; run: RunKey | null }
   | { kind: 'pr'; repo: string; number: number }
+  | { kind: 'file'; repo: string; number: number; file: string }
   | { kind: 'workflow'; repo: string; workflow: string }
   | { kind: 'repo'; repo: string; tab: RepoTab }
   | { kind: 'page' }
@@ -54,7 +55,9 @@ const kindOf = (r: Route): Kinds | null => {
     case 'run':
       return ofRun(r)
     case 'pr':
-      return { kind: 'pr', repo: r.repo, number: r.number }
+      return r.file
+        ? { kind: 'file', repo: r.repo, number: r.number, file: r.file }
+        : { kind: 'pr', repo: r.repo, number: r.number }
     case 'repo':
       return r.workflow
         ? { kind: 'workflow', repo: r.repo, workflow: r.workflow }
@@ -62,8 +65,8 @@ const kindOf = (r: Route): Kinds | null => {
     case 'notfound':
       return null
     default: {
-      const repo = repoOf(r)
-      if (repo && r.name === 'e2e' && r.test) return { kind: 'test', repo, test: r.test, run: null }
+      if (r.name === 'e2e' && 'test' in r) return { kind: 'test', repo: r.repo, test: r.test, run: null }
+      const repo = repoOf(r) ?? ('only' in r && r.only)
       return repo ? { kind: 'repo', repo, tab: 'overview' } : { kind: 'page' }
     }
   }
@@ -76,10 +79,27 @@ const whole = (address: string, here: string): string =>
 
 /** What an address inside the app leads to, seen from the place on screen; null for one that leaves the app or leads nowhere. */
 export const thingAt = (address: string, here = ''): Thing | null => {
-  const to = placeOf(whole(address, here))
+  const to = whole(address, here)
   if (!isPage(to)) return null
   const kind = kindOf(parseRoute(to))
   return kind && { ...kind, href: to }
+}
+
+/** What the page on screen is about, whatever is open in it: a run, a pull request, a repository or a test; null for one that only lists things. */
+export const aboutPage = (here: string): Thing | null => {
+  const r = parseRoute(here)
+  switch (r.name) {
+    case 'run':
+      return thingAt(runHref({ repo: r.repo, id: r.id, attempt: r.attempt }))
+    case 'pr':
+      return thingAt(href({ name: 'pr', repo: r.repo, number: r.number }))
+    case 'repo':
+      return thingAt(href({ name: 'repo', repo: r.repo, tab: 'overview' }))
+    case 'e2e':
+      return 'test' in r ? thingAt(href({ name: 'e2e', repo: r.repo, test: r.test })) : null
+    default:
+      return null
+  }
 }
 
 /** A job, a step and a line belong to one attempt: where the address says only the latest one, they get the number it has now. */
@@ -114,6 +134,10 @@ const isField = <T extends Spot<T>>(el: T): boolean => {
   return editable !== null && editable !== 'false'
 }
 
+/** The name of the page on screen: its heading, or the end of the path in the top bar. */
+const isTitle = <T extends Spot<T>>(el: T): boolean =>
+  el.localName === 'h1' || (el.localName === 'span' && el.getAttribute('aria-current') === 'page')
+
 const isRow = <T extends Spot<T>>(el: T): boolean => ROWS.has(el.localName) || el.classList.contains('stat')
 
 const rowOf = <T extends Spot<T>>(el: T): T | null => {
@@ -122,8 +146,12 @@ const rowOf = <T extends Spot<T>>(el: T): T | null => {
   return at
 }
 
-const addressIn = <T extends Spot<T>>(el: T): string | null =>
-  el.getAttribute(CONTEXT) ?? (el.localName === 'a' ? el.getAttribute('href') : null)
+const linkIn = <T extends Spot<T>>(el: T): string | null => {
+  const to = el.localName === 'a' ? el.getAttribute('href') : null
+  return to && placeOf(to)
+}
+
+const addressIn = <T extends Spot<T>>(el: T): string | null => el.getAttribute(CONTEXT) ?? linkIn(el)
 
 const linksIn = <T extends Spot<T>>(row: T, selector: string): T[] =>
   [...row.querySelectorAll(selector)].filter((link) => rowOf(link) === row)
@@ -151,12 +179,16 @@ const onlyLink = <T extends Spot<T>>(row: T, here: string): Found<T> | null => {
   return all.length === 1 ? (all[0] ?? null) : null
 }
 
-/** The nearest thing around an element: a link or a `data-context` that holds it, else the link of the row it sits in, or the only one to a thing. Null in a field and where nothing is near. */
+/** The nearest thing around an element: a link or a `data-context` that holds it, what the page is about when it is the name of the page, else the link of the row it sits in, or the only one to a thing. Null in a field and where nothing is near. */
 export const findThing = <T extends Spot<T>>(from: T, here = ''): Found<T> | null => {
   for (let el: T | null = from; el; el = el.parentElement) {
     if (isField(el)) return null
     if (addressIn(el) !== null)
       return found(el, (el.classList.contains(ROW_LINK) ? rowOf(el) : null) ?? el, here)
+    if (isTitle(el)) {
+      const thing = aboutPage(here)
+      return thing && { thing, at: el, mark: el }
+    }
     if (!isRow(el)) continue
     const [link] = linksIn(el, `a.${ROW_LINK}`)
     if (link) return found(link, el, here)

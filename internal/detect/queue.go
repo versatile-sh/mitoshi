@@ -22,7 +22,7 @@ func (queueP95) Detect(in model.Input) []model.Finding {
 	limit := Param(in.Config, "QUE001", "p95_s", queueP95DefaultS)
 	minJobs := int(Param(in.Config, "QUE001", "min_jobs", queueMinJobs))
 	waits := map[string][]float64{}
-	for _, j := range in.Run.Jobs {
+	for _, j := range in.Run.Ran() {
 		if t := queue.Split(j); t.Started {
 			label, _ := queue.Label(j)
 			waits[label] = append(waits[label], t.Wait)
@@ -40,14 +40,30 @@ func (queueP95) Detect(in model.Input) []model.Finding {
 		if len(w) < minJobs || p95 < limit {
 			continue
 		}
-		f := newFinding(in, "QUE001", "runner:"+label, "Queue wait p95 is "+f0(p95)+" s on "+label, model.SeverityMedium, "high")
-		f.Vs = "rule: p95 queue wait of at least " + f0(limit) + " s over at least " + itoa(minJobs) + " jobs of one runner label"
+		title, said := waitsOf(w, p95)
+		f := newFinding(in, "QUE001", "runner:"+label, title, model.SeverityMedium, "high")
+		f.Happened = said
+		f.Vs = "a start within " + dur(limit)
 		f.Evidence["jobs"] = metric(float64(len(w)), "count")
 		f.Evidence["p50_s"] = metric(queue.Percentile(w, 50), "s")
 		f.Evidence["p95_s"] = metric(p95, "s")
-		f.Action = model.Action{Kind: "add_runner_capacity", Text: "Add capacity for the " + label + " runners or start fewer jobs at once: " + nJobs(len(w)) + " waited a p95 of " + f0(p95) + " s."}
+		f.Action = model.Action{Kind: "add_runner_capacity", Text: "Add machines of this kind, or start fewer of these jobs at once."}
 		f.Untrusted = map[string]string{"label": label}
 		out = append(out, f)
 	}
 	return out
+}
+
+func waitsOf(waits []float64, long float64) (title, said string) {
+	n, of := 0, len(waits)
+	for _, w := range waits {
+		if w >= long-0.05 {
+			n++
+		}
+	}
+	if n == of {
+		return "All " + itoa(of) + " jobs waited " + dur(long) + " or longer for this kind of machine", "None of them started sooner."
+	}
+	return "Some jobs waited " + dur(long) + " or longer for this kind of machine",
+		itoa(n) + " of " + itoa(of) + " jobs waited that long. Half of all waited " + dur(queue.Percentile(waits, 50)) + " or less."
 }

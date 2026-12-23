@@ -20,8 +20,9 @@ type schemaNode struct {
 }
 
 func (n schemaNode) walk(defs map[string]schemaNode, wrap func(string) string, visit func(doc string, keys []string)) {
-	if n.Ref != "" {
-		n = defs[strings.TrimPrefix(n.Ref, "#/$defs/")]
+	if name := strings.TrimPrefix(n.Ref, "#/$defs/"); name != "" {
+		n, defs = defs[name], maps.Clone(defs)
+		delete(defs, name)
 	}
 	if n.Items != nil {
 		n.Items.walk(defs, func(in string) string { return wrap("[" + in + "]") }, visit)

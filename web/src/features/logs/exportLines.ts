@@ -1,4 +1,3 @@
-import { formatCount, linesLabel } from './derive'
 import type { LogLine } from './types'
 
 export type ExportFormat = 'ndjson' | 'txt'
@@ -34,12 +33,6 @@ export const querySlug = (query: string): string =>
 /** `mitoshi-logs-<query-slug>-<iso>.<ext>`, the time written without colons so every system accepts it. */
 export const exportName = (query: string, format: ExportFormat, now: number): string =>
   `mitoshi-logs-${querySlug(query)}-${new Date(now).toISOString().slice(0, 19).replace(/:/g, '-')}Z.${format}`
-
-/** What an export holds: every loaded line, which may be fewer than the lines that match. */
-export const exportNote = (loaded: number, total: number): string =>
-  total > loaded
-    ? `Exports ${formatCount(loaded)} of ${linesLabel(total)} that match; the rest are not loaded.`
-    : `Exports all ${linesLabel(loaded)}.`
 
 /** Saves `lines` in the browser as a file in the given format. */
 export const saveLines = (lines: LogLine[], format: ExportFormat, query: string, now: number): void => {

@@ -42,15 +42,15 @@ describe('scan', () => {
   })
 
   it('flags a card grid whose last row keeps empty tracks', () => {
-    expect(rulesOf('.a { grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); }')).toEqual([
-      'ragged-grid',
-    ])
+    expect(
+      rulesOf('.a { grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); }'),
+    ).toEqual(['ragged-grid'])
     expect(rulesOf('.a { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }')).toEqual([
       'ragged-grid',
     ])
-    expect(rulesOf('.a { grid-template-columns: repeat(auto-fit, minmax(min(26rem, 100%), 1fr)); }')).toEqual([
-      'ragged-grid',
-    ])
+    expect(rulesOf('.a { grid-template-columns: repeat(auto-fit, minmax(min(26rem, 100%), 1fr)); }')).toEqual(
+      ['ragged-grid'],
+    )
   })
 
   it('lets a row of small facts pack into a grid and a fixed column count stand', () => {
@@ -84,6 +84,23 @@ describe('scan', () => {
       'unbounded-panel',
     ])
     expect(rulesOf('.cellar { max-block-size: none; }')).toEqual([])
+  })
+
+  it('flags a box that is looked through for a rule about everything in it', () => {
+    expect(rulesOf('.page:has(.cell[data-large]) :not(.cell, .cell *) { display: none; }')).toEqual([
+      'has-over-all',
+    ])
+    expect(rulesOf('.a:has(> .b) > * { color: red; }')).toEqual(['has-over-all'])
+    expect(rulesOf('.c, .a:has(.b) :first-child { color: red; }')).toEqual(['has-over-all'])
+  })
+
+  it('lets a box be looked through for itself or for a part that has a name', () => {
+    expect(rulesOf('.a:has(> .b) { color: red; }')).toEqual([])
+    expect(rulesOf('.a :has(> .b) { color: red; }')).toEqual([])
+    expect(rulesOf('.a:has(> .b) > .c:not(.d) { color: red; }')).toEqual([])
+    expect(rulesOf('.a:has(> .b) :is(a, .c) { color: red; }')).toEqual([])
+    expect(rulesOf(".a:has(> .b) [role='img'] { color: red; }")).toEqual([])
+    expect(rulesOf('.page[data-holds-large] :not(.cell) { display: none; }')).toEqual([])
   })
 
   it('reads rules nested in at-rules and ignores comments and strings', () => {

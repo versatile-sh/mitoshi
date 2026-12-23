@@ -1,5 +1,5 @@
 import { own } from '../../lib/own'
-import { pct, plural } from '../../lib/format'
+import { count, pct, plural } from '../../lib/format'
 import { fixed } from '../../lib/prefs'
 import type { Tone } from '../../ui'
 import { isAsideNote, notesText, UNKNOWN } from '../e2e/derive'
@@ -32,16 +32,17 @@ export const shareText = (v: number | null): string => {
   return pct(v)
 }
 
-export const countText = (c: Count): string => `${c.used} of ${plural(c.controls, 'control')}`
+export const countText = (c: Count): string => `${count(c.used)} of ${plural(c.controls, 'control')}`
 
-export type Move = { text: string; way: 'up' | 'down' }
+export type Move = { by: string; text: string; way: 'up' | 'down' }
 
 /** How far a share moved from the base in points, null when nobody would see it. */
 export const moveOf = (now: Count | null, before: Count | null | undefined): Move | null => {
   const [a, b] = [shareOf(now), shareOf(before ?? null)]
   if (a === null || b === null || Math.abs(a - b) < 0.05) return null
-  const by = Math.abs(a - b)
-  return { text: `${fixed(by, by < 10 ? 1 : 0)} points`, way: a > b ? 'up' : 'down' }
+  const far = Math.abs(a - b)
+  const by = fixed(far, far < 10 ? 1 : 0)
+  return { by, text: `${by} points`, way: a > b ? 'up' : 'down' }
 }
 
 const roleWord: Record<string, string> = {
@@ -304,7 +305,7 @@ export const severitiesIn = (rated: readonly { severity: Severity | null }[]): S
 export const sumOf = (total: readonly SeverityCount[]): number => total.reduce((n, s) => n + s.count, 0)
 
 export const severityCounts = (total: readonly SeverityCount[]): string =>
-  total.map((s) => `${s.count} ${severityOf(s.severity).label.toLowerCase()}`).join(', ')
+  total.map((s) => `${count(s.count)} ${severityOf(s.severity).label.toLowerCase()}`).join(', ')
 
 type StateLook = { label: string; tone: Tone; tip: string }
 

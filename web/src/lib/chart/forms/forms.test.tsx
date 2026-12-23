@@ -72,6 +72,25 @@ describe('TimeSeries', () => {
     expect(out).toContain('>32m</span>')
   })
 
+  it('names lines at their ends in place of a legend, each with the value it ends with', () => {
+    const before: Series = { ...one, key: 'p50/before', of: 'p50', label: 'Median before', before: true }
+    const out = html(
+      <TimeSeries
+        label="A"
+        axis={axis}
+        size={HOUR}
+        series={[{ ...one, values: [60, 95, null] }, two, before]}
+        form="line"
+        kind="seconds"
+        named
+      />,
+    )
+    expect(out).not.toContain('ch-legend')
+    expect(out.match(/aria-pressed="true"/g)).toHaveLength(2)
+    expect(out).toContain('>Median</span><span class="ch-key-total mono">1m 35s</span>')
+    expect(out).not.toContain('Median before')
+  })
+
   it('says that a bucket can be picked', () => {
     expect(
       html(

@@ -36,6 +36,8 @@ type realmCredential struct {
 type realmPerson struct {
 	Username    string              `json:"username"`
 	Email       string              `json:"email"`
+	First       string              `json:"firstName"`
+	Last        string              `json:"lastName"`
 	Groups      []string            `json:"groups"`
 	Credentials []realmCredential   `json:"credentials"`
 	ClientRoles map[string][]string `json:"clientRoles"`
@@ -183,16 +185,20 @@ func newTestBrowser(home, ip, github string) *testBrowser {
 
 func (b *testBrowser) once(t *testing.T, method, address, host string, form url.Values) (testPage, string) {
 	t.Helper()
-	var body io.Reader
-	if form != nil {
-		body = strings.NewReader(form.Encode())
+	if form == nil {
+		return b.send(t, method, address, host, "", nil)
 	}
+	return b.send(t, method, address, host, "application/x-www-form-urlencoded", strings.NewReader(form.Encode()))
+}
+
+func (b *testBrowser) send(t *testing.T, method, address, host, kind string, body io.Reader) (testPage, string) {
+	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), method, address, body)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if form != nil {
-		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if kind != "" {
+		req.Header.Set("Content-Type", kind)
 	}
 	req.Header.Set("Accept", "text/html,application/json")
 	if host != "" {
@@ -360,6 +366,15 @@ func (a *realmAdmin) move(t *testing.T, name, from, to string) {
 func (a *realmAdmin) enable(t *testing.T, name string, on bool) {
 	t.Helper()
 	a.call(t, http.MethodPut, a.person(t, name), map[string]bool{"enabled": on}, nil)
+}
+
+func (a *realmAdmin) makeAgain(t *testing.T, who realmPerson) {
+	t.Helper()
+	a.call(t, http.MethodDelete, a.person(t, who.Username), nil, nil)
+	a.call(t, http.MethodPost, "/users", map[string]any{
+		"username": who.Username, "email": who.Email, "emailVerified": true, "firstName": who.First, "lastName": who.Last, "enabled": true, "groups": who.Groups,
+		"credentials": []map[string]any{{"type": "password", "value": who.password(), "temporary": false}},
+	}, nil)
 }
 
 func (a *realmAdmin) signOut(t *testing.T, name string) {

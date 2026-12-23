@@ -11,8 +11,8 @@ import {
   LinkButton,
   Note,
   Page,
+  Picker,
   Segmented,
-  Select,
   Skeleton,
 } from '../../ui'
 import { attemptLabel, attemptName, ms, placeOf, ranOn, titleOf, whyUnavailable } from '../e2e/derive'
@@ -34,6 +34,41 @@ const nameOf = (attempts: readonly E2EAttempt[], i: number): string => {
   const a = attempts[i]
   if (!a) return ''
   return [ranOn(a, attempts), attemptName(a)].filter(Boolean).join(', ')
+}
+
+type AgainstProps = {
+  attempts: readonly E2EAttempt[]
+  others: readonly number[]
+  against: number
+  onPick: (other: number | null) => void
+}
+
+const Against = ({ attempts, others, against, onPick }: AgainstProps) => {
+  const comparing = against !== NOBODY
+  return (
+    <Picker
+      label="Compare with another attempt"
+      trigger={comparing ? `Compared with ${nameOf(attempts, against).toLowerCase()}` : 'Compare with'}
+      {...(comparing ? { triggerName: null } : {})}
+      placement="end"
+      value={String(against)}
+      options={[
+        ...others.flatMap((i) => {
+          const a = attempts[i]
+          return a
+            ? [
+                {
+                  value: String(i),
+                  text: `${nameOf(attempts, i)}, ${attemptLabel[a.status].toLowerCase()}`,
+                },
+              ]
+            : []
+        }),
+        ...(comparing ? [{ value: String(NOBODY), text: 'Stop comparing', icon: 'x' as const }] : []),
+      ]}
+      onSelect={(v) => onPick(Number(v) === NOBODY ? null : Number(v))}
+    />
+  )
 }
 
 const Frame = ({ children }: { children: ReactNode }) => (
@@ -213,24 +248,12 @@ export const ReplayPage = ({ route }: { route: RunRoute }) => {
       actions={
         <>
           {others.length > 0 ? (
-            <Select
-              aria-label="Compare with another attempt"
-              value={against}
-              onChange={(e) => {
-                const to = Number(e.currentTarget.value)
-                change((f) => besideAttempt(f, to === NOBODY ? null : to))
-              }}
-            >
-              <option value={NOBODY}>{against === NOBODY ? 'Compare with…' : 'Stop comparing'}</option>
-              {others.map((i) => {
-                const a = attempts[i]
-                return a ? (
-                  <option key={i} value={i}>
-                    {nameOf(attempts, i)}, {attemptLabel[a.status].toLowerCase()}
-                  </option>
-                ) : null
-              })}
-            </Select>
+            <Against
+              attempts={attempts}
+              others={others}
+              against={against}
+              onPick={(other) => change((f) => besideAttempt(f, other))}
+            />
           ) : null}
           <LinkButton
             href={runHref(route, {

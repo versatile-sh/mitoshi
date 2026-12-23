@@ -4,7 +4,17 @@ import { useChartSource } from '../source'
 import { useElementSize } from '../useElementSize'
 import { ChartTip } from './ChartTip'
 import { exact, measured } from './exact'
-import { cellStep, HEAT_MAX, hottest, labelLeft, peakOf, shade, strideOf, type Cell } from './grid'
+import {
+  cellStep,
+  HEAT_MAX,
+  hottest,
+  labelLeft,
+  peakOf,
+  shade,
+  shadeWithin,
+  strideOf,
+  type Cell,
+} from './grid'
 import { gridSource } from './sources'
 import type { HeatGridProps } from './types'
 import { Vacant } from './Vacant'
@@ -13,11 +23,18 @@ import './forms.css'
 
 const STEPS = [0.2, 0.4, 0.6, 0.8, 1]
 
+const Shade = ({ v, children }: { v: number; children: string }) => (
+  <span className="ch-scale-steps">
+    <i aria-hidden style={{ ['--v' as string]: v }} />
+    {children}
+  </span>
+)
+
 const same = (a: Cell | null, b: Cell): boolean => a?.row === b.row && a.col === b.col
 
 /** A value for every pair of a row and a column as the strength of one hue, for a rhythm such as weekday by hour; hover, tap or the arrow keys read a cell. */
 export const HeatGrid = (props: HeatGridProps) => {
-  const { label, rows: allRows, cols: allCols, values, kind, onPick } = props
+  const { label, rows: allRows, cols: allCols, values, kind, bounds, onPick } = props
   const figure = useChartSource(() => gridSource(props))
   const [plot, plotRef] = useElementSize()
   const [at, setAt] = useState<Cell | null>(null)
@@ -29,6 +46,7 @@ export const HeatGrid = (props: HeatGridProps) => {
   const w = plot.w / Math.max(1, cols.length)
   const h = plot.h / Math.max(1, rows.length)
   const stride = strideOf(cols, w)
+  const painted = (v: number): number => (bounds ? shadeWithin(v, bounds) : shade(v, peak))
   const value = (c: Cell): number | null => values[c.row]?.[c.col] ?? null
   const name = (c: Cell): string => `${rows[c.row] ?? ''}, ${cols[c.col] ?? ''}`
   const told = (c: Cell): string => {
@@ -102,7 +120,7 @@ export const HeatGrid = (props: HeatGridProps) => {
                     <g key={`${r}/${c}`}>
                       <rect className={measured(v) ? 'ch-heat-zero' : 'ch-heat-none'} {...box} rx={2} />
                       {measured(v) ? (
-                        <rect className="ch-heat-cell" {...box} rx={2} style={{ opacity: shade(v, peak) }} />
+                        <rect className="ch-heat-cell" {...box} rx={2} style={{ opacity: painted(v) }} />
                       ) : null}
                     </g>
                   )
@@ -151,14 +169,25 @@ export const HeatGrid = (props: HeatGridProps) => {
         </div>
       </div>
       <p className="ch-scale">
-        <span className="mono">{axisLabel(kind, 0)}</span>
-        <span className="ch-scale-steps" aria-hidden>
-          <i style={{ ['--v' as string]: 0 }} />
-          {STEPS.map((s) => (
-            <i key={s} style={{ ['--v' as string]: shade(s, 1) }} />
-          ))}
-        </span>
-        <span className="mono">{exact(kind, peak)}</span>
+        {bounds ? (
+          <>
+            {bounds.map((b) => (
+              <Shade key={b} v={shadeWithin(b, bounds)}>{`up to ${axisLabel(kind, b)}`}</Shade>
+            ))}
+            <Shade v={shadeWithin(Infinity, bounds)}>longer</Shade>
+          </>
+        ) : (
+          <>
+            <span className="mono">{axisLabel(kind, 0)}</span>
+            <span className="ch-scale-steps" aria-hidden>
+              <i style={{ ['--v' as string]: 0 }} />
+              {STEPS.map((s) => (
+                <i key={s} style={{ ['--v' as string]: shade(s, 1) }} />
+              ))}
+            </span>
+            <span className="mono">{exact(kind, peak)}</span>
+          </>
+        )}
         {cut > 0 ? <span className="ch-more">{`${cut} more not drawn`}</span> : null}
       </p>
     </figure>

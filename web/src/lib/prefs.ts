@@ -77,8 +77,16 @@ export const setPref = <K extends keyof Prefs>(key: K, value: Prefs[K]): void =>
   publish()
 }
 
-export const resetPrefs = (): void => {
-  for (const k of Object.values(PREF_KEYS)) writeStored(k, null)
+type PrefName = keyof typeof PREF_KEYS
+const ALL = Object.keys(PREF_KEYS).filter((k): k is PrefName => k in PREF_KEYS)
+
+/** How many of the choices `of` differ from how they came. */
+export const changedPrefs = (p: Prefs, of: readonly PrefName[]): number =>
+  of.filter((k) => p[k] !== AT_FIRST[k]).length
+
+/** Puts choices back as they came: the ones named, or all of them. */
+export const resetPrefs = (of: readonly PrefName[] = ALL): void => {
+  for (const k of of) writeStored(PREF_KEYS[k], null)
   publish()
 }
 

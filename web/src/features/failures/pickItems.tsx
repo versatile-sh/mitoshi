@@ -5,7 +5,6 @@ import { shortKey } from '../fleet/pick'
 import type { PickItem } from '../fleet/PickList'
 import { saidOf } from './FailedRuns'
 import {
-  causeName,
   failKindLabel,
   failKindTone,
   runKey,
@@ -25,7 +24,7 @@ export const failedKey = (r: FailedRow): string => shortKey(runKey(r))
 /** A cause as a row of the list that opens it beside itself. */
 export const causeItem = (c: CauseRow, now: number): PickItem => ({
   key: causeKey(c),
-  title: causeName(c.cause),
+  title: c.name,
   mark: kindMark(c.kind),
   figures: (
     <>

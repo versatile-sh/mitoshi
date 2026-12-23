@@ -1,0 +1,87 @@
+{
+ "since": "2026-12-04T15:57:40Z",
+ "until": "2026-12-18T15:57:40Z",
+ "micros_per_unit": 1000000,
+ "prices_version": 0,
+ "days": [
+  "2026-12-04",
+  "2026-12-05",
+  "2026-12-06",
+  "2026-12-07",
+  "2026-12-08",
+  "2026-12-09",
+  "2026-12-10",
+  "2026-12-11",
+  "2026-12-12",
+  "2026-12-13",
+  "2026-12-14",
+  "2026-12-15",
+  "2026-12-16",
+  "2026-12-17",
+  "2026-12-18"
+ ],
+ "measured_micros": [
+  0,
+  0,
+  0,
+  4144000,
+  7184000,
+  0,
+  3296000,
+  7148000,
+  0,
+  0,
+  6962000,
+  0,
+  8040000,
+  10740000,
+  7036000
+ ],
+ "estimated_micros": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "runs": 15,
+ "estimated_runs": 0,
+ "total_micros": 54550000,
+ "estimated_total_micros": 0,
+ "billed_minutes": 8807,
+ "repositories": [
+  {"repo":"versatile-sh/mobile-app","micros":[0,0,0,4144000,7184000,0,3296000,7148000,0,0,6962000,0,8040000,10740000,7036000],"total_micros":54550000}
+ ],
+ "workflows": [
+  {"repo":"versatile-sh/mobile-app","workflow":"ci","micros":[0,0,0,4144000,7184000,0,3296000,7148000,0,0,6962000,0,8040000,10740000,7036000],"total_micros":54550000}
+ ],
+ "runners": [
+  {"runner":"macos","micros":[0,0,0,4030000,6944000,0,3224000,6944000,0,0,6758000,0,7812000,10416000,6820000],"total_micros":52948000},
+  {"runner":"linux","micros":[0,0,0,114000,240000,0,72000,204000,0,0,204000,0,228000,324000,216000],"total_micros":1602000}
+ ],
+ "tables": {"repositories":[{"repo":"versatile-sh/mobile-app","runs":15,"estimated_runs":0,"cost_micros":54550000,"estimated_micros":0,"billed_minutes":8807}],"workflows":[{"repo":"versatile-sh/mobile-app","workflow":"ci","runs":15,"estimated_runs":0,"cost_micros":54550000,"estimated_micros":0,"billed_minutes":8807}],"runners":[{"runner":"macos","runs":15,"estimated_runs":0,"cost_micros":52948000,"estimated_micros":0,"billed_minutes":8540},{"runner":"linux","runs":15,"estimated_runs":0,"cost_micros":1602000,"estimated_micros":0,"billed_minutes":267}]},
+ "jobs": [
+  {"repo":"versatile-sh/mobile-app","workflow":"ci","job":"screens","jobs":30,"cost_micros":39122000,"share_bps":7171},
+  {"repo":"versatile-sh/mobile-app","workflow":"ci","job":"build-ios","jobs":15,"cost_micros":13826000,"share_bps":2534},
+  {"repo":"versatile-sh/mobile-app","workflow":"ci","job":"build-android","jobs":15,"cost_micros":1092000,"share_bps":200},
+  {"repo":"versatile-sh/mobile-app","workflow":"ci","job":"unit","jobs":15,"cost_micros":300000,"share_bps":54},
+  {"repo":"versatile-sh/mobile-app","workflow":"ci","job":"lint","jobs":15,"cost_micros":210000,"share_bps":38}
+ ],
+ "lost": {"reruns":{"runs":0,"jobs":0,"cost_micros":0,"share_bps":0},"cancelled":{"runs":0,"jobs":0,"cost_micros":0,"share_bps":0},"rounding":{"runs":15,"jobs":85,"cost_micros":1588817,"share_bps":291},"cost_micros":1588817,"share_bps":291},
+ "pulls": {"merged":4,"cost_micros":54550000,"per_pull_micros":13637500,"repositories":[{"repo":"versatile-sh/mobile-app","merged":4,"cost_micros":54550000,"per_pull_micros":13637500}]},
+ "pull_reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0},
+ "unpriced": 0,
+ "partial_before": null,
+ "coverage": {"runs_considered":15,"runs_analysed":15,"runs_failed":0,"truncated":false},
+ "reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0}
+}

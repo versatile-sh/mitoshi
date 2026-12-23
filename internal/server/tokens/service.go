@@ -42,6 +42,14 @@ const (
 	ReasonStoreFailed = "store_unavailable"
 )
 
+// ActionRevoke is the audit action of a token that is ended before its time.
+const ActionRevoke = "token.revoke"
+
+// EndedDetail is what the audit log keeps of a token that ended with the access of its owner.
+func EndedDetail(t model.APIToken) string {
+	return "name=" + t.Name + " owner=" + t.OwnerKind + ":" + t.Owner + " reason=owner_deprovisioned"
+}
+
 var validScopes = []string{model.ScopeRead, model.ScopeIngest, model.ScopeMetrics, model.ScopeAdmin}
 
 const scopeHint = "scopes must be read, ingest, metrics or admin"

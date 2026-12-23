@@ -1,7 +1,8 @@
+import { plural } from '../../lib/format'
 import { own } from '../../lib/own'
 import { shortRepo } from '../../lib/repo'
 import type { Detail } from './detail'
-import { capital, nameIn } from './names'
+import { capital, nameIn, shortId } from './names'
 
 /** What a phrase can take its thing from: the target of the event, its detail, and the organization whose name goes without saying. */
 export type About = Detail & { target: string; org: string }
@@ -22,9 +23,13 @@ const SYSTEM = '_system'
 
 const TARGET = /^([^/\s#]+\/[^/\s#]+)(?:#(?:(run|pr):)?(\d+)$|#|$)/
 
+const MANY = /^([^/\s#]+)\/\*$/
+
 const part: Record<string, string> = { run: 'run', pr: 'pull request' }
 
-const named = ({ target, org }: About): string => {
+const named = ({ target, org, fields }: About): string => {
+  const owner = MANY.exec(target)?.[1]
+  if (owner) return `${plural(Number(fields['repos']) || 0, 'repository', 'repositories')} of ${owner}`
   const [, repo, kind = 'run', id] = TARGET.exec(target) ?? []
   if (!repo) return target
   return id ? `${part[kind] ?? kind} ${id} of ${shortRepo(repo, org)}` : shortRepo(repo, org)
@@ -46,9 +51,16 @@ const plainWords = (code: string): string => code.replaceAll(/[_-]+/g, ' ').trim
 
 const person = (id: string): string => (id ? nameIn(id) : '')
 
+const accountAndOwner = ({ target, fields }: About): string => {
+  const { subject = '' } = fields
+  return target && subject ? `${target} from the id ${shortId(subject)}` : target
+}
+
 const adminPages: readonly (readonly [path: string, words: string])[] = [
   ['/access/bindings', 'who may read what'],
   ['/access/revoke', 'the sign-out of a person'],
+  ['/access/links', 'the linked GitHub accounts'],
+  ['/access/release', 'the release of a GitHub account'],
   ['/access/resolve', 'the check of a person'],
   ['/service-accounts', 'the service accounts'],
   ['/tokens', 'the tokens of everyone'],
@@ -69,12 +81,16 @@ const settingOf: Record<string, string> = {
   disable: 'which detectors are on',
   detectors: 'the detectors',
   rules: 'the rules',
-  sinks: 'the sinks',
+  sinks: 'the destinations of alerts',
   github: 'the connection to GitHub',
   extensions: 'the extensions',
 }
 
-const oneOf: Record<string, string> = { detectors: 'the detector', rules: 'the rule', sinks: 'the sink' }
+const oneOf: Record<string, string> = {
+  detectors: 'the detector',
+  rules: 'the rule',
+  sinks: 'the destination',
+}
 
 const settingWords = (key: string): string => {
   const [group = '', name = ''] = key.replace(/^general\./, '').split('.')
@@ -187,6 +203,12 @@ const signedIn: Record<string, Phrase> = {
     some: 'of a person',
     pick: 'Could not link a GitHub account',
   },
+  'access.release': {
+    did: 'released the GitHub account {}',
+    some: 'of a person',
+    thing: accountAndOwner,
+    pick: 'Released a GitHub account',
+  },
   logout: { did: 'signed out' },
   'logout.provider': {
     did: 'was signed out by the sign-in provider',
@@ -207,6 +229,7 @@ type Thing = Pick<Phrase, 'some' | 'thing'>
 const account: Thing = { some: AN_ACCOUNT, thing: called('the service account', itself) }
 const token: Thing = { some: A_TOKEN, thing: called('the token', field('name')) }
 const extension: Thing = { some: AN_EXTENSION, thing: called('the extension', itself) }
+const dashboard: Thing = { some: 'a shared dashboard', thing: called('the shared dashboard', itself) }
 
 const changed: Record<string, Phrase> = {
   'settings.update': { did: 'changed {}', some: A_SETTING, thing: (e) => settingsText(e.head) },
@@ -227,11 +250,28 @@ const changed: Record<string, Phrase> = {
     did: 'cleared the answers that this server keeps',
     pick: 'Cleared the kept answers',
   },
-  'settings.sink.test': { did: 'sent a test message to {}', some: 'a sink' },
+  'settings.sink.test': {
+    did: 'sent a test message to {}',
+    some: 'a destination',
+    pick: 'Sent a test message',
+  },
   'preferences.update': {
     did: 'changed their favourites or their display',
     pick: 'Changed their own display',
   },
+  share_dashboards: {
+    did: 'was allowed to change {}',
+    asked: 'wanted to change {}',
+    ...dashboard,
+    pick: 'Was allowed to share dashboards',
+  },
+  'dashboard.share': {
+    did: 'shared {} with everybody',
+    some: 'a dashboard',
+    thing: called('the dashboard', itself),
+  },
+  'dashboard.update': { did: 'changed {}', ...dashboard },
+  'dashboard.delete': { did: 'deleted {}', ...dashboard },
   'ai.settings.update': {
     did: 'changed the settings of the assistant',
     pick: 'Changed the assistant settings',
@@ -280,6 +320,11 @@ const changed: Record<string, Phrase> = {
   'webhook.setup.done': { did: 'set up the events of {}' },
   'webhook.setup.failed': { did: 'could not set up the events of {}', pick: 'Could not set up the events' },
   'webhook.verify': { did: 'checked the events of {}', pick: 'Checked the events' },
+  'database.restore': { did: 'brought the database back from a backup', pick: 'Restored the database' },
+  'database.behind': {
+    did: 'signed everybody out, because its database may be from a backup',
+    pick: 'Signed everybody out',
+  },
 }
 
 const erased = (what: string, thing?: Phrase['thing']): Record<string, Phrase> => {
@@ -383,10 +428,13 @@ const turnedAway: Record<string, Phrase> = {
   'ratelimit.request': { did: 'asked too often' },
   'csrf.denied': { did: 'sent a change from another site' },
   'ingest.denied': {
-    did: 'sent measurements with a wrong token',
-    pick: 'Sent samples with a wrong token',
+    did: 'sent measurements that were not taken',
+    pick: 'Sent measurements, not taken',
   },
-  'timings.denied': { did: 'sent timings with a wrong token' },
+  'timings.denied': {
+    did: 'asked for the times of the tests with a token of a job',
+    pick: 'Asked for the times of tests',
+  },
   'mcp.report.denied': { did: 'sent a report with a wrong token' },
   'webhook.denied': {
     did: 'sent an event with a wrong signature',

@@ -1,13 +1,17 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"math"
+	"net"
 	"net/http"
 	"strconv"
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/trail"
@@ -15,7 +19,7 @@ import (
 
 const (
 	readWorkers  = 4
-	readTimeout  = 2 * time.Minute
+	readTimeout  = 15 * time.Minute
 	readWait     = 2 * time.Second
 	readFailLife = time.Minute
 	readsKept    = 256
@@ -95,17 +99,23 @@ func (r *reads[K, V]) start(ctx context.Context, key K, since time.Time) (readOf
 	}
 	b := &reading[V]{done: make(chan struct{})}
 	r.busy[turn] = b
-	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), readTimeout)
-	bg, made := trail.Making(bg)
+	bg, made := trail.Making(context.WithoutCancel(ctx))
 	go func() {
-		defer cancel()
 		r.turn <- struct{}{}
-		val, from, err := r.fetch(bg, key, since, last)
+		own, cancel := context.WithTimeout(bg, readTimeout)
+		defer cancel()
+		val, from, err := r.fetch(own, key, since, last)
 		<-r.turn
-		b.got = r.keep(turn, readOf[V]{val: val, err: err, since: from, made: made()})
+		b.got = r.keep(turn, readOf[V]{val: val, err: cmp.Or(err, own.Err()), since: from, made: made()})
 		close(b.done)
 	}()
 	return readOf[V]{}, b
+}
+
+func (r *reads[K, V]) early(ctx context.Context, key K, since time.Time) {
+	if !ahead.Is(ctx) {
+		r.start(ctx, key, since)
+	}
 }
 
 func (r *reads[K, V]) keep(turn readTurn[K], e readOf[V]) readOf[V] {
@@ -136,6 +146,9 @@ func (r *reads[K, V]) keep(turn readTurn[K], e readOf[V]) readOf[V] {
 }
 
 func (r *reads[K, V]) gather(ctx context.Context, keys []K, since time.Time) map[K]readOf[V] {
+	if ahead.Is(ctx) {
+		return r.gatherAhead(ctx, keys, since)
+	}
 	out, busy := make(map[K]readOf[V], len(keys)), make(map[K]*reading[V], len(keys))
 	for _, key := range keys {
 		if e, b := r.start(ctx, key, since); b != nil {
@@ -169,7 +182,7 @@ wait:
 	return out
 }
 
-func stateOf[V any](repos []string, got map[string]readOf[V], what, needs string) model.ReadState {
+func stateOf[V any](now time.Time, repos []string, got map[string]readOf[V], what, needs string) model.ReadState {
 	st := model.ReadState{Repositories: len(repos)}
 	for _, repo := range repos {
 		switch e, ok := got[repo]; {
@@ -180,6 +193,7 @@ func stateOf[V any](repos []string, got map[string]readOf[V], what, needs string
 			if st.Reason == "" {
 				st.Reason = unreadReason(e.err, what, needs)
 			}
+			st.RetryAfterS = sooner(st.RetryAfterS, triedAgain(e.err, e.until, now))
 		default:
 			st.Read++
 		}
@@ -187,9 +201,29 @@ func stateOf[V any](repos []string, got map[string]readOf[V], what, needs string
 	return st
 }
 
+func sooner(a, b int) int {
+	if a == 0 || b == 0 {
+		return max(a, b)
+	}
+	return min(a, b)
+}
+
+func triedAgain(err error, kept, now time.Time) int {
+	var api *github.APIError
+	var rate *github.RateLimitError
+	switch {
+	case errors.Is(err, errors.ErrUnsupported), errors.As(err, &api) && api.Status < http.StatusInternalServerError:
+		return 0
+	case errors.As(err, &rate) && rate.Reset.After(kept):
+		kept = rate.Reset
+	}
+	return max(1, int(math.Ceil(kept.Sub(now).Seconds())))
+}
+
 func unreadReason(err error, what, needs string) string {
 	var api *github.APIError
 	var rate *github.RateLimitError
+	var link net.Error
 	switch {
 	case errors.As(err, &api) && (api.Status == http.StatusForbidden || api.Status == http.StatusNotFound):
 		return "The token may not read the " + what + " (HTTP " + strconv.Itoa(api.Status) + "). It needs " + needs + "."
@@ -197,6 +231,10 @@ func unreadReason(err error, what, needs string) string {
 		return "The GitHub request budget is spent until " + rate.Reset.UTC().Format("15:04") + " UTC, so the " + what + " were not read."
 	case errors.Is(err, errors.ErrUnsupported):
 		return "This source has no " + what + "."
+	case errors.As(err, &api) && api.Status >= http.StatusInternalServerError:
+		return "GitHub failed (HTTP " + strconv.Itoa(api.Status) + "), so the " + what + " were not read."
+	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &link):
+		return "GitHub did not answer in time, or could not be reached from this server, so the " + what + " were not read."
 	}
 	return "The " + what + " could not be read."
 }

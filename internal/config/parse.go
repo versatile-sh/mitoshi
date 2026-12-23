@@ -269,22 +269,25 @@ func (p *parser) inline(l srcLine, rest string, depth int) (*node, error) {
 		if err != nil {
 			return nil, err
 		}
-		f := &flow{s: text, line: l.num}
-		n, err := f.value(0)
-		if err != nil {
-			return nil, err
-		}
-		f.skip()
-		if f.i < len(f.s) {
-			return nil, synErr(f.line, "unexpected text after the closing bracket")
-		}
-		return n, nil
+		return readFlow(text, l.num)
 	case '|', '>':
 		return nil, synErr(l.num, "block scalars are not supported: quote the value if it starts with | or >")
 	case '&', '*', '!':
 		return nil, synErr(l.num, "anchors, aliases and tags are not supported")
 	}
 	return scalarNode(rest, l.num)
+}
+
+func readFlow(text string, line int) (*node, error) {
+	f := &flow{s: text, line: line}
+	n, err := f.value(0)
+	if err != nil {
+		return nil, err
+	}
+	if f.skip(); f.i < len(f.s) {
+		return nil, synErr(f.line, "unexpected text after the closing bracket")
+	}
+	return n, nil
 }
 
 func scalarNode(s string, line int) (*node, error) {
@@ -509,7 +512,7 @@ func (f *flow) object(depth int) (*node, error) {
 		}
 		f.skip()
 		if f.i >= len(f.s) || f.s[f.i] != ':' {
-			return nil, synErr(f.line, "key %q has no value (expected \":\")", k.str)
+			return nil, synErr(k.line, "key %q has no value (expected \":\")", k.str)
 		}
 		f.i++
 		v, err := f.value(depth + 1)

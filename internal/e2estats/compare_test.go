@@ -310,14 +310,14 @@ func TestChangedNeedsAPullRequestAndTheSpecFile(t *testing.T) {
 	unavailable(t, map[string]*model.E2EDelta{"changed without a pull request": Compare(side(tests), &base, nil).Changed})
 }
 
-func TestTheFirstLineOfTheErrorGoesWithTheTest(t *testing.T) {
+func TestTheWholeErrorGoesWithTheTest(t *testing.T) {
 	t.Parallel()
 	here := side([]model.E2ETest{made("a", model.E2EFailed), made("b", model.E2EPassed), made("c", model.E2EFailed)})
 	here.Run.FailureGroups = []model.E2EFailureGroup{
 		{Message: "Error: no total\nLocator: #total", Others: map[string]string{"c": "Error: no tax\nLocator: #total"}, Tests: []string{"a", "c"}}, {Message: "Error: later", Tests: []string{"a"}},
 	}
 	rows := Compare(here, nil, nil).Failed.Unknown.Tests
-	if len(rows) != 2 || rows[0].Error != "Error: no total" || rows[1].Error != "Error: no tax" {
+	if len(rows) != 2 || rows[0].Error != "Error: no total\nLocator: #total" || rows[1].Error != "Error: no tax\nLocator: #total" {
 		t.Errorf("rows = %+v", rows)
 	}
 }

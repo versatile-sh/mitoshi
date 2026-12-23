@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strconv"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/github"
@@ -37,6 +38,39 @@ func TestACacheKeepsAtMostItsNumberOfEntries(t *testing.T) {
 	if _, ok := c.Get(strconv.Itoa(apiCacheEntries + 9)); !ok || c.Size() != apiCacheEntries {
 		t.Errorf("%d entries, the newest kept: %v", c.Size(), ok)
 	}
+}
+
+func TestWhatWasMadeWhileItsTimeRanOutIsNotKept(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		reads := 0
+		some := func(ctx context.Context) (int, error) {
+			reads++
+			select {
+			case <-ctx.Done():
+				return 1, nil
+			case <-time.After(time.Minute):
+				return 7, nil
+			}
+		}
+		ctx, done := context.WithTimeout(t.Context(), 28*time.Second)
+		defer done()
+		c := NewCache[int](time.Hour, time.Now)
+		if v, err := c.Of(ctx, "k", some); v != 1 || !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("a value that was cut off = %d, %v", v, err)
+		}
+		if v, err := c.Of(t.Context(), "k", some); v != 7 || err != nil || reads != 2 {
+			t.Errorf("the next one got %d, %v after %d reads, want 7 after 2", v, err, reads)
+		}
+		reads = 0
+		a := NewAnswer[int](time.Hour, 28*time.Second, time.Now)
+		if _, err := a.Get(t.Context(), "k", some); !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("an answer that was cut off came without an error: %v", err)
+		}
+		if _, err := a.Get(t.Context(), "k", some); err == nil || reads != 2 {
+			t.Errorf("%d reads, %v: an answer that was cut off was kept", reads, err)
+		}
+	})
 }
 
 type madeOf struct {

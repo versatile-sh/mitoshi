@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { readVariables } from '../../app/variables'
-import { groupByDetector, narrowGroups, rankInsights, totalsOf } from './derive'
+import { narrowGroups, rankInsights } from './derive'
 import { readFindings, readOccurrence, type FindingGroup } from './types'
 
 const group = (over: Partial<FindingGroup>): FindingGroup => ({
@@ -8,7 +8,7 @@ const group = (over: Partial<FindingGroup>): FindingGroup => ({
   target: 'test-shard',
   repo: 'o/a',
   workflow: 'ci',
-  title: 'Shard imbalance',
+  title: 'One of 4 jobs runs longer than the others',
   severity: 'high',
   confidence: 'high',
   count: 2,
@@ -24,36 +24,6 @@ const group = (over: Partial<FindingGroup>): FindingGroup => ({
   trend: 'steady',
   worst: { repo: 'o/a', run_id: 1, attempt: 1, saving_s: 60 },
   ...over,
-})
-
-describe('groupByDetector', () => {
-  it('sums occurrences and savings per detector, biggest savings first', () => {
-    const out = groupByDetector([
-      group({}),
-      group({ repo: 'o/b', severity: 'critical', count: 1, saving_s: 50, saving_usd: 0.5 }),
-      group({ detector: 'SET001', saving_s: 400, count: 1 }),
-    ])
-    expect(out.map((g) => g.detector)).toEqual(['SET001', 'PAR001'])
-    expect(out[1]).toMatchObject({
-      count: 3,
-      repos: ['o/a', 'o/b'],
-      severity: 'critical',
-      seconds: 150,
-      usd: 0.5,
-    })
-    expect(out[1]?.groups[0]?.repo).toBe('o/b')
-  })
-
-  it('has no groups without findings', () => {
-    expect(groupByDetector([])).toEqual([])
-  })
-
-  it('sums the totals', () => {
-    const totals = totalsOf(
-      groupByDetector([group({}), group({ detector: 'SET001', count: 1, saving_s: 5 })]),
-    )
-    expect(totals).toEqual({ findings: 3, detectors: 2, seconds: 105, usd: 0 })
-  })
 })
 
 describe('narrowGroups', () => {
@@ -189,7 +159,7 @@ describe('readOccurrence', () => {
     target: 'g',
     job_id: 7,
     step: 3,
-    title: 'Shard imbalance',
+    title: 'One of 4 jobs runs longer than the others',
     severity: 'high',
     confidence: 'high',
     provisional: false,

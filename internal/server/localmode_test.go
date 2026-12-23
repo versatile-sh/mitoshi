@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -14,6 +16,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/local"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/api"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/fleet"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
@@ -393,18 +396,38 @@ func TestServeLocalOnlyWithoutToken(t *testing.T) {
 		done <- MainServe(ctx, []string{"--addr", "127.0.0.1:0", "--open=false"}, out, errb)
 	}()
 	deadline := time.Now().Add(5 * time.Second)
-	for !strings.Contains(out.String(), "listening on") && time.Now().Before(deadline) {
+	for !strings.Contains(out.String(), "export MITOSHI_TOKEN") && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)
 	}
+	base, _, _ := strings.Cut(strings.TrimPrefix(out.String(), "mitoshi listening on "), "\n")
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/setup", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var setup api.SetupBody
+	if err := errors.Join(json.NewDecoder(resp.Body).Decode(&setup), resp.Body.Close()); err != nil || setup.GitHub.Source != "none" || setup.GitHub.TokenPage != tokenPage(githubWeb) {
+		t.Errorf("the page learns %+v, %v", setup.GitHub, err)
+	}
 	cancel()
-	if code := <-done; code != 0 {
+	if code := <-done; code != 0 || errb.String() != "" {
 		t.Fatalf("exit %d: %s", code, errb.String())
 	}
-	if !strings.Contains(errb.String(), "only the runs of this machine") || !strings.Contains(errb.String(), "gh auth login") {
-		t.Fatalf("notice missing: %q", errb.String())
-	}
-	if n := strings.Count(errb.String(), "\n"); n != 4 {
-		t.Fatalf("%d lines on stderr: %q", n, errb.String())
+	const how = `  to stop       Ctrl+C
+
+To see the runs of your repositories, install the GitHub CLI, https://cli.github.com, and sign in with it.
+Mitoshi notices it and goes on by itself:
+  gh auth login
+Or make a token. This page fills in what it may read, only choose "All repositories" on it:
+  https://github.com/settings/personal-access-tokens/new?name=Mitoshi&actions=read&contents=read&pull_requests=read
+Then start Mitoshi again with it:
+  export MITOSHI_TOKEN=<token>
+`
+	if !strings.Contains(out.String(), "all that you can see, at most 100, as soon as you are signed in\n") || !strings.Contains(out.String(), how) {
+		t.Fatalf("it does not say how to go on: %s", out.String())
 	}
 }
 

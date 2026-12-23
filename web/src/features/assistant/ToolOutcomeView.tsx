@@ -1,6 +1,6 @@
 import { ToolResult, normalizeResult } from '../../genui'
 import { toProblem } from '../../lib/problem'
-import { Button, Note, Skeleton } from '../../ui'
+import { Note, RetryButton, Skeleton } from '../../ui'
 import { useAssistantRefQuery } from './api'
 import { toolErrorText } from './errors'
 import type { ToolOutcome } from './protocol'
@@ -16,12 +16,12 @@ const RefResult = ({ tool, path, query }: { tool: string; path: string; query: R
   const { currentData: data, isError, error, refetch } = useAssistantRefQuery({ path, query })
   if (isError)
     return (
-      <div className="as-note-row">
-        <Note icon="alert">{toProblem(error).title}</Note>
-        <Button variant="ghost" icon="refresh" onClick={() => void refetch()}>
-          Try again
-        </Button>
-      </div>
+      <Note
+        icon="alert"
+        action={<RetryButton error={error} onRetry={() => void refetch()} variant="ghost" />}
+      >
+        {toProblem(error).title}
+      </Note>
     )
   if (data === undefined) return <Skeleton lines={3} />
   const adapted = adaptRef(tool, data, query)
@@ -50,7 +50,7 @@ export const ToolOutcomeView = ({ tool, outcome, live }: ToolOutcomeViewProps) =
     default:
       return (
         <Note icon="info">
-          A saved conversation keeps the tool input, not its result. Ask again to see it.
+          A saved conversation keeps what a step was asked, not what it found. Ask again to see it.
         </Note>
       )
   }

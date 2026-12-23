@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { roomFor, useFirstRows } from '../../lib/firstRows'
-import { plural } from '../../lib/format'
+import { count, plural } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { isNotFound } from '../../lib/problem'
 import { nameOf } from '../../lib/repo'
@@ -17,6 +17,7 @@ import {
 } from '../../ui'
 import { PickList } from '../fleet/PickList'
 import { ReadMore } from '../fleet/ReadMore'
+import { useWhichRepos } from '../fleet/whichRepos'
 import { docsAction, GuidedEmpty, NothingInRange } from '../onboarding/empty'
 import { CauseItem } from './CauseItem'
 import { FailedRuns } from './FailedRuns'
@@ -66,23 +67,24 @@ const mostName = (id: string): string => {
   return `${id.slice(at + 1)} in ${nameOf(id.slice(0, at))}`
 }
 
-const Empty = ({ rows, shown, finished, filter, one = false, onFilter }: WhyPanelProps) => {
+const Empty = ({ rows, shown, finished, filter, onFilter }: WhyPanelProps) => {
+  const where = useWhichRepos()
   if (rows.length === 0)
     return (
       <NothingInRange
-        title="No failed runs"
+        title={finished > 0 ? 'No failed runs' : 'No finished run in this range'}
         why={
           finished > 0
             ? `${plural(finished, 'finished run')} in the range, and none failed.`
-            : `No run of ${one ? 'this repository' : 'these repositories'} finished in the time range.`
+            : `Failures are read from the runs of ${where} that finished.`
         }
       />
     )
   if (shown.length === 0)
     return (
       <GuidedEmpty
-        title={filter.red ? 'Every default branch is green' : 'No failed run matches the filters'}
-        why={`${plural(rows.length, 'failed run')} in the range, none with these filters.`}
+        title="No failed run matches the filters"
+        why={`${plural(rows.length, 'failed run')} in the range, none ${filter.red ? 'of them the newest run of its workflow on a default branch' : 'with these filters'}.`}
         action={{ kind: 'button', label: 'Clear the filters', onClick: () => onFilter(noFailFilter) }}
       />
     )
@@ -101,17 +103,15 @@ const Empty = ({ rows, shown, finished, filter, one = false, onFilter }: WhyPane
 
 const LEAD = 5
 
-const Lead = ({ causes, shown }: Pick<WhyPanelProps, 'causes' | 'shown'>) => {
-  const lead = causes.slice(0, LEAD)
-  const hit = new Set(lead.flatMap((c) => c.rows)).size
-  if (causes.length <= LEAD || hit <= LEAD) return null
-  return (
-    <p className="fleet-lead">
-      {`The first ${LEAD} causes are behind `}
-      <b>{`${hit} of ${plural(shown.length, 'failed run')}`}</b>.
-    </p>
-  )
-}
+const behindFirst = (causes: readonly CauseRow[]): number =>
+  causes.length <= LEAD ? 0 : new Set(causes.slice(0, LEAD).flatMap((c) => c.rows)).size
+
+const Lead = ({ hit, failed }: { hit: number; failed: number }) => (
+  <p className="fleet-lead">
+    {`The first ${LEAD} causes are behind `}
+    <b>{`${count(hit)} of ${plural(failed, 'failed run')}`}</b>.
+  </p>
+)
 
 const Picked = ({ filter, onFilter }: Pick<WhyPanelProps, 'filter' | 'onFilter'>) => (
   <>
@@ -198,13 +198,16 @@ export const WhyPanel = (p: WhyPanelProps) => {
   const read = rows.filter((r) => r.read).length
   const kinds = failKinds.filter((k) => rows.some((r) => r.kind === k))
   const narrowed = filter.red || filter.most !== '' || filter.slot !== ''
+  const hit = one || asRuns || narrowed ? 0 : behindFirst(causes)
+  const leads = hit > LEAD
+  const partial = read < rows.length && !why.isError
   const unknown = why.isError && !asRuns && rows.length > 0
   const beside = picked !== null && total > 0 && !unknown
   const meta =
     asRuns && shown.length < rows.length
-      ? `${shown.length} of ${rows.length}`
+      ? `${count(shown.length)} of ${count(rows.length)}`
       : one
-        ? String(total)
+        ? count(total)
         : plural(total, asRuns ? 'run' : 'cause')
   const kind =
     kinds.length > 1 || filter.kinds.length > 0 ? (
@@ -221,8 +224,8 @@ export const WhyPanel = (p: WhyPanelProps) => {
       id="fleet-failures"
       size={room ? 'fill' : 'grow'}
       title={asRuns ? 'Failed runs' : 'Causes'}
-      info={`Causes are cut out of the logs and counted once per run; the same cause in several jobs or runs is one line.${one ? '' : ' Runner and network errors are one cause across repositories.'} The one that failed most runs comes first.`}
-      meta={loading ? undefined : meta}
+      info={`Why the runs failed, read from their logs. A cause counts once per run, and the same cause in several jobs or runs is one line.${one ? '' : ' Runner and network errors are one cause across repositories.'} The one that failed most runs stands first.`}
+      meta={loading || rows.length === 0 ? undefined : meta}
       metaReserve={one ? '00' : '00 causes'}
       more={p.more}
       actions={
@@ -240,17 +243,15 @@ export const WhyPanel = (p: WhyPanelProps) => {
         <Skeleton lines={8} />
       ) : (
         <>
-          {rows.length > 0 && (!one || narrowed || read < rows.length) ? (
+          {rows.length > 0 && (narrowed || leads || partial) ? (
             <div className={beside ? 'pick-top' : 'fleet-top'}>
-              {one && !narrowed ? null : (
+              {narrowed ? (
                 <div className="fail-picks">
-                  {narrowed ? (
-                    <Picked filter={filter} onFilter={onFilter} />
-                  ) : asRuns ? null : (
-                    <Lead causes={causes} shown={shown} />
-                  )}
+                  <Picked filter={filter} onFilter={onFilter} />
                 </div>
-              )}
+              ) : leads ? (
+                <Lead hit={hit} failed={shown.length} />
+              ) : null}
               {why.isError ? null : (
                 <ReadMore
                   read={read}
@@ -289,7 +290,7 @@ export const WhyPanel = (p: WhyPanelProps) => {
                   {`Show ${Math.min(PAGE, hidden)} more`}
                 </Button>
               ) : null}
-              <span className="muted">{`${limit} of ${total} shown`}</span>
+              <span className="muted">{`${count(limit)} of ${count(total)} shown`}</span>
             </p>
           ) : null}
         </>

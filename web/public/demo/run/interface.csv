@@ -119,7 +119,7 @@ versatile-sh/vtc,50322554217,1,#/,,10704bfd7f9866c5,link,Open the row,#/runs,,,,
 versatile-sh/vtc,50322554217,1,#/,,4b799513751c1857,button,Panel menu: Failure rate,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/,,b79ce0d238aa533b,link,Open the row,#/failures,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/,,238f58bd93e5aa33,button,Panel menu: Median duration,,,,,1,false,0,known,false
-versatile-sh/vtc,50322554217,1,#/,,6b64700cc476d427,button,Panel menu: Median queue wait,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,ecf0bbcb5ea75437,button,Panel menu: Median waiting time,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/,,9da807e9f51a7bf5,button,Panel menu: Estimated cost,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/,,d2441033515dd0db,link,Open the row,#/cost,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/,,27d05998d1ea8d2c,button,Panel menu: Default branch success,,,,,1,false,0,known,false
@@ -260,16 +260,16 @@ versatile-sh/vtc,50322554217,1,#/prs,,74bd692e74e688d4,searchbox,Search pull req
 versatile-sh/vtc,50322554217,1,#/prs,,de1908a09039e598,button,Menu of Open pull requests,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/prs,,1edee744f1dd9ead,link,,#/pr/:owner/:repo/:number,,,,4,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/queue,,8b0dbda1d2ab78c0,button,Repository filter,,,,shared,1,false,0,known,false
-versatile-sh/vtc,50322554217,1,#/queue,,523f17dacbc06bd2,button,Menu of Queue time,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/queue,,859d1d399569892e,button,Menu of Waiting time,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/queue,,6b3a68a13110f27a,button,Try again,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/queue,,e317766f192af87a,button,Menu of Job wait by runner label,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/queue,,f5a890f0f17be65f,button,Menu of Job mix by runner label,,,,,1,false,0,known,false
-versatile-sh/vtc,50322554217,1,#/queue,,3a839af66d88459a,button,Menu of Queue wait by repository,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/queue,,cae38eb640480271,button,Menu of Waiting time by repository,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/queue,,99674634e5f29bb0,button,Menu of Concurrency and runner capacity,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/r/:owner/:repo,,d133ad55706165ac,button,Panel menu: Workflow runs,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/r/:owner/:repo,,3fb926265671c743,button,Panel menu: Failure rate,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/r/:owner/:repo,,20a38916cbcf2c57,button,Panel menu: Median duration,,,,,1,false,0,known,false
-versatile-sh/vtc,50322554217,1,#/r/:owner/:repo,,9cbc14df33388cee,button,Panel menu: Median queue wait,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo,,2bea098e1781a083,button,Panel menu: Median waiting time,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/r/:owner/:repo,,5dd46c59ae2f8911,button,Panel menu: Estimated cost,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/r/:owner/:repo,,a90041544d81ef3a,button,Panel menu: Default branch success,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/r/:owner/:repo,,b6ce92699aa1bb2f,button,Panel menu: Time to green,,,,,1,false,0,known,false
@@ -285,7 +285,7 @@ versatile-sh/vtc,50322554217,1,#/r/:owner/:repo,,38f6a8ab0646a768,button,Menu of
 versatile-sh/vtc,50322554217,1,#/r/:owner/:repo/overview,,7ff6848e11388ab4,button,Panel menu: Workflow runs,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/r/:owner/:repo/overview,,4816ea1eca864cd1,button,Panel menu: Failure rate,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/r/:owner/:repo/overview,,9a9ff06e468853d8,button,Panel menu: Median duration,,,,,1,false,0,known,false
-versatile-sh/vtc,50322554217,1,#/r/:owner/:repo/overview,,f0b60ba9a959c475,button,Panel menu: Median queue wait,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo/overview,,0aa8788857a0a9a0,button,Panel menu: Median waiting time,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/r/:owner/:repo/overview,,d6c6100f0adfbeb3,button,Panel menu: Estimated cost,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/r/:owner/:repo/overview,,5d87bb26ae930754,button,Panel menu: Default branch success,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/r/:owner/:repo/overview,,d6531ca4b5f3e0cc,button,Panel menu: Time to green,,,,,1,false,0,known,false
@@ -312,9 +312,9 @@ versatile-sh/vtc,50322554217,1,#/repos,,659f32a751942f21,button,… …,,,,,1,fa
 versatile-sh/vtc,50322554217,1,#/repos,,8bf6bc99d061703d,button,… acme/web,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/repos,,73670bb1d879dc49,button,Favourite …,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,f71123edeb7457ea,button,Run,,,,,1,false,0,known,false
-versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,1f7f76d11ceda633,button,Panel menu: Wall time,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,c0d983cdb067e9bc,button,Panel menu: Duration,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,4fe9338b8f06a9cc,button,Panel menu: Queue,,,,,1,false,0,known,false
-versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,0b2c0714aaf4db8a,button,Panel menu: Runner time,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,9800767f9f2ea1ed,button,Panel menu: Machine time,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,effdd71fef185014,button,Panel menu: Billed,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,59583bde48c576fd,button,Runner resources,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,825c6ca6f58847c4,button,Panel menu: CPU avg / p#,,,,,1,false,0,known,false
@@ -325,7 +325,7 @@ versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,1590ed37e3caedc
 versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,d215084e3c7baf1d,button,Panel menu: Jobs,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,a03edfa4ca7aa842,button,Failed portability-check (darwin) Failed #s #s,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,381eca2f2cfc04db,button,Failed portability-check (windows) Failed #s #s,,,,,1,false,0,known,false
-versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,6e9832d522cd48db,button,Succeeded changes Succeeded On the critical path #s #s,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,6e9832d522cd48db,button,Succeeded changes Succeeded On the longest path #s #s,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,4e572de9ca968064,button,Succeeded deps (false) Succeeded #s #m #s,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,83206d6e1b8da447,button,Succeeded check Succeeded #s #m #s,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,791459e523237218,button,Succeeded test-plan Succeeded #s #m #s,,,,,1,false,0,known,false
@@ -367,7 +367,7 @@ versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=insights,,8a
 versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=insights,,45c2a3aeebfa8246,button,Worth a look # medium impact,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=insights,,b4cf927f97fddb9e,button,Good to know # low impact or information,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=jobs,,81f55f7c2696d513,button,Panel menu: Jobs,,,,,1,false,0,known,false
-versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=jobs,,636b03dd86a09621,button,Succeeded changes On the critical path #s,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=jobs,,636b03dd86a09621,button,Succeeded changes On the longest path #s,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=jobs,,bb59ef0bf3474964,button,Succeeded deps (false) #m #s,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=jobs,,cfab568b10acbe77,button,Succeeded check #m #s,,,,,1,false,0,known,false
 versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=jobs,,b6298754ede60642,button,Succeeded test-plan #m #s,,,,,1,false,0,known,false

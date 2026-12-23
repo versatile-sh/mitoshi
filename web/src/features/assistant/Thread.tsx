@@ -1,10 +1,13 @@
 import { useEffect, useRef } from 'react'
-import { Button, Icon } from '../../ui'
-import { canRetry, type AssistantMessage, type Chat, type UserMessage } from './chat'
+import { Button, Icon, LinkButton, Note, Tip } from '../../ui'
+import { canRetry, type AssistantMessage, type Block, type Chat, type UserMessage } from './chat'
 import { ChatText } from './ChatText'
-import { endNote, failureCopy } from './errors'
 import { retryQuestion } from './chatStore'
+import { endNote, failureCopy } from './errors'
+import type { ChatContext } from './protocol'
+import { piecesOf } from './steps'
 import { ToolStep } from './ToolStep'
+import { answeredBy, tokensLine } from './usage'
 
 const FOLLOW_SLACK = 48
 
@@ -18,46 +21,102 @@ const tailOf = (chat: Chat): string => {
   return `${chat.messages.length}:${weight}:${last.state}`
 }
 
+const showsWork = (last: Block | undefined): boolean =>
+  last !== undefined && (last.kind === 'text' || last.step.outcome === null)
+
 const Question = ({ message }: { message: UserMessage }) => (
   <article className="as-msg as-user" aria-label="You">
     <p>{message.text}</p>
   </article>
 )
 
-const Answer = ({ message, last }: { message: AssistantMessage; last: boolean }) => {
+const Credit = ({ message }: { message: AssistantMessage }) => {
+  const { model, state, usage } = message
+  const line = answeredBy(state === 'failed' ? '' : model, usage)
+  if (line === '') return null
+  return (
+    <p className="as-by">
+      {usage === null ? (
+        line
+      ) : (
+        <Tip tip={tokensLine(usage)} align="start">
+          {line}
+        </Tip>
+      )}
+    </p>
+  )
+}
+
+type AnswerProps = { message: AssistantMessage; about: ChatContext | null; last: boolean }
+
+const Answer = ({ message, about, last }: AnswerProps) => {
   const live = message.state === 'streaming'
   const note = endNote(message.state, message.stop)
   const copy = message.failure === null ? null : failureCopy(message.failure)
+  const again =
+    last && canRetry(message.failure, message.state) ? (
+      <Button icon="refresh" onClick={retryQuestion}>
+        Ask again
+      </Button>
+    ) : null
   return (
     <article className="as-msg as-answer" aria-label="Mitoshi" data-state={message.state}>
-      {message.blocks.map((b, i) =>
-        b.kind === 'text' ? (
-          <ChatText key={`t${i}`} text={b.text} />
+      {piecesOf(message.blocks).map((piece, i) =>
+        piece.kind === 'text' ? (
+          <ChatText key={i} text={piece.text} />
         ) : (
-          <ToolStep key={`c${b.step.callId}`} step={b.step} live={live} />
+          <ul key={i} className="as-steps" aria-label="What it read">
+            {piece.steps.map((step) => (
+              <ToolStep key={step.callId} step={step} about={about} live={live} />
+            ))}
+          </ul>
         ),
       )}
-      {live && message.blocks.length === 0 ? <p className="as-working muted">Working on it</p> : null}
-      {note === null ? null : <p className="as-end muted">{note}</p>}
+      {live && !showsWork(message.blocks.at(-1)) ? <p className="as-working">Working on it</p> : null}
+      {note === null ? null : (
+        <Note icon="info" action={again}>
+          {note}
+        </Note>
+      )}
       {copy === null ? null : (
         <div className="as-failure" role="alert">
           <Icon name="alert" size={16} />
-          <div>
+          <div className="as-failure-text">
             <p className="as-failure-title">{copy.title}</p>
-            <p className="as-failure-detail">{copy.detail}</p>
+            <p>{copy.detail}</p>
           </div>
+          {again}
+          {copy.fix ? (
+            <LinkButton href={copy.fix.href} variant="secondary">
+              {copy.fix.label}
+            </LinkButton>
+          ) : null}
         </div>
       )}
-      {last && canRetry(message.failure, message.state) ? (
-        <div className="as-retry">
-          <Button icon="refresh" onClick={retryQuestion}>
-            Ask again
-          </Button>
-        </div>
-      ) : null}
+      {live ? null : <Credit message={message} />}
     </article>
   )
 }
+
+const Start = ({ starters, onAsk }: Pick<ThreadProps, 'starters' | 'onAsk'>) => (
+  <div className="as-start">
+    <p>
+      Mitoshi reads the runs, findings, logs, trends and pull requests that you may see. It never changes
+      anything.
+    </p>
+    {starters.length === 0 ? null : (
+      <ul className="as-starters" aria-label="Questions to begin with">
+        {starters.map((s) => (
+          <li key={s}>
+            <button type="button" className="as-starter" onClick={() => onAsk(s)}>
+              {s}
+            </button>
+          </li>
+        ))}
+      </ul>
+    )}
+  </div>
+)
 
 export type ThreadProps = { chat: Chat; starters: string[]; onAsk: (text: string) => void }
 
@@ -82,7 +141,7 @@ export const Thread = ({ chat, starters, onAsk }: ThreadProps) => {
   }
   return (
     <div
-      className="as-body"
+      className="drawer-body"
       ref={body}
       role="region"
       aria-label="Conversation"
@@ -91,32 +150,14 @@ export const Thread = ({ chat, starters, onAsk }: ThreadProps) => {
       onScroll={onScroll}
     >
       {chat.messages.length === 0 ? (
-        <div className="as-start">
-          <p className="as-start-title">Ask about your runs</p>
-          <p className="as-start-text muted">
-            It reads runs, findings, logs, trends and pull requests that you can already see. It never changes
-            anything.
-          </p>
-          {starters.length === 0 ? null : (
-            <ul className="as-starters">
-              {starters.map((s) => (
-                <li key={s}>
-                  <button type="button" className="as-starter" onClick={() => onAsk(s)}>
-                    <Icon name="spark" size={14} />
-                    <span>{s}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <Start starters={starters} onAsk={onAsk} />
       ) : (
         <div className="as-thread">
           {chat.messages.map((m, i) =>
             m.role === 'user' ? (
               <Question key={m.id} message={m} />
             ) : (
-              <Answer key={m.id} message={m} last={i === chat.messages.length - 1} />
+              <Answer key={m.id} message={m} about={chat.context} last={i === chat.messages.length - 1} />
             ),
           )}
         </div>

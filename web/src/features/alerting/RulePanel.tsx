@@ -222,14 +222,14 @@ const When = (p: RowsProps) => (
       {...p}
       box="job"
       label="Name of the job"
-      help="A regular expression."
+      help="A part of the name is enough. A regular expression works too."
       placeholder="build|deploy"
     />
     <Pattern
       {...p}
       box="step"
       label="Name of the step"
-      help="A regular expression. With it the rule looks at steps, without it at jobs."
+      help="A part of the name is enough. With it the rule looks at steps, without it at jobs."
       placeholder="(?i)docker build"
     />
     <Setting
@@ -300,9 +300,7 @@ export const RulePanel = (props: RulePanelProps): ReactNode => {
   const lacks = ruleLacks(d)
   const changes = ruleChanges(d, start).length
   const wrong = Object.keys(errors).filter((box) => box !== 'rule' && box !== 'when').length
-  const problem = saver.problem
-    ? saver.problem.detail || saver.problem.title
-    : (errors['rule'] ?? errors['when'])
+  const problem = saver.problem || errors['rule'] || errors['when']
   const set: RowsProps['set'] = (change, box) => {
     const field = box === 'job' || box === 'step' ? `${box}_name` : box
     saver.touch(`rules.${id}`, `rules.${id}.${field}`, `rules.${id}.when`)
@@ -362,7 +360,7 @@ export const RulePanel = (props: RulePanelProps): ReactNode => {
             what="rule"
             effect="Its findings go away, also from the runs that are already here."
             busy={saver.saving}
-            onRemove={() => void send(null)}
+            onRemove={() => send(null)}
           />
         </Group>
       ) : null}

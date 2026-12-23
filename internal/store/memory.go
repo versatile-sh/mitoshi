@@ -60,7 +60,9 @@ type memory struct {
 	e2eStep    sync.Mutex
 	ui         map[model.RunRef]uiBlob
 	follows    followBook
+	boards     boardBook
 	localFollows
+	localBoards
 }
 
 type logKey struct {
@@ -75,6 +77,7 @@ func newMemory() *memory {
 		analyses: map[model.RunRef][]memAnalysis{},
 	}
 	m.localFollows = localFollows{edit: m.editFollows}
+	m.localBoards = localBoards{edit: m.editBoards}
 	return m
 }
 
@@ -126,11 +129,8 @@ func (m *memory) GetRun(ctx context.Context, ref model.RunRef) (model.Run, bool,
 	if !ok {
 		return model.Run{}, false, nil
 	}
-	var r model.Run
-	if err := json.Unmarshal(mr.raw, &r); err != nil {
-		return model.Run{}, false, err
-	}
-	return r, true, nil
+	r, err := runOf(mr.raw)
+	return r, err == nil, err
 }
 
 func (m *memory) ListRuns(ctx context.Context, repo string, opt model.ListOptions) ([]model.Run, error) {
@@ -143,8 +143,8 @@ func (m *memory) ListRuns(ctx context.Context, repo string, opt model.ListOption
 		if ref.Repo != repo {
 			continue
 		}
-		var r model.Run
-		if err := json.Unmarshal(mr.raw, &r); err != nil {
+		r, err := runOf(mr.raw)
+		if err != nil {
 			m.mu.RUnlock()
 			return nil, err
 		}
@@ -168,8 +168,8 @@ func (m *memory) CountRuns(ctx context.Context, repo string, since time.Time) (m
 		if ref.Repo != repo || mr.created.Before(since) {
 			continue
 		}
-		var r model.Run
-		if err := json.Unmarshal(mr.raw, &r); err != nil {
+		r, err := runOf(mr.raw)
+		if err != nil {
 			return c, err
 		}
 		c = countRun(c, r, since)

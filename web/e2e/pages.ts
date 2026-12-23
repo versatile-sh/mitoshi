@@ -9,6 +9,9 @@ import { replayPages } from './replayPages'
 export const REPO = 'versatile-sh/vtc'
 export const RUN = `${REPO}/50322554217/0`
 
+/** The one run of the sample data that goes on. */
+export const RUN_THAT_GOES_ON = 'versatile-sh/mitoshi/50322598281/1'
+
 /** Page or state ids whose last panel may stop short of the bottom of the screen, each with the reason. */
 export const bottomGapWaivers: Record<string, string> = {}
 
@@ -25,6 +28,7 @@ const settingsTabs = ['general', 'display', 'data', 'detectors', 'cost', 'tokens
 const runTabs = [
   'summary',
   'jobs',
+  'canvas',
   'graph',
   'shards',
   'workflow',
@@ -94,6 +98,17 @@ export const choose = (label: string, option: string) => async (page: Page) => {
     await host.getByRole('button').click()
     await page.getByRole('dialog', { name: label }).getByRole('option', { name: option }).first().click()
   } else await host.locator('.segmented-item', { hasText: option }).click()
+}
+
+/** Narrows a list to one option of a filter that is behind its button "Filters". */
+export const pickFilter = async (page: Page, filter: string, option: string | RegExp) => {
+  await page.getByRole('button', { name: /^Filters( \d+)?$/ }).click()
+  await page
+    .getByRole('dialog', { name: 'Filters' })
+    .getByRole('button', { name: filter, exact: true })
+    .click()
+  await page.getByRole('option', { name: option }).click()
+  await page.keyboard.press('Escape')
 }
 
 const edited = (path: string, edit: (body: Record<string, unknown>) => unknown) => (page: Page) =>
@@ -256,7 +271,7 @@ const pickReport = async (page: Page) => {
 }
 
 const openIssueMenu = async (page: Page) => {
-  await page.locator('.e2e-head-actions .popover-trigger').click()
+  await page.getByRole('button', { name: 'More about this test' }).click()
   await page.getByRole('menuitem', { name: 'New issue on GitHub' }).waitFor()
 }
 
@@ -343,7 +358,11 @@ const runTests: PageCase[] = [
     place: `/run/${RUN}?tab=jobs&job=155260000011&pane=tests`,
     query: 'demo=live',
   },
-  { id: 'run-tests-none', place: RUN_TESTS, mock: patched('run/e2e', { runs: [], coverage: [] }) },
+  {
+    id: 'run-tests-none',
+    place: `${RUN_TESTS}&tool=report`,
+    mock: patched('run/e2e', { runs: [], coverage: [] }),
+  },
   { id: 'run-tests-unread', place: RUN_TESTS, mock: patched('run/e2e', { runs: [] }) },
   { id: 'run-tests-names', place: RUN_TESTS, query: 'e2e=names' },
   { id: 'run-tests-names-picked', place: RUN_TESTS, query: 'e2e=names', prepare: pickReport },
@@ -381,11 +400,14 @@ const runTests: PageCase[] = [
   },
 ]
 
-const RESULTS = `/tests/results/${REPO}`
-const ERROR = `${RESULTS}?tab=errors&error=bb8253d5d158fe64`
+/** A page that the filter of every page narrows to one repository. */
+const ofRepo = (place: string) => ({ place, query: `var-repo=${REPO}` })
+
+const ERROR = ofRepo(`/tests?tab=errors&open=${REPO}/bb8253d5d158fe64`)
 
 const openBadge = async (page: Page) => {
-  await page.locator('#e2e-list .cell-actions').getByRole('button', { name: 'Badge' }).click()
+  await page.getByRole('button', { name: 'More about these results' }).click()
+  await page.getByRole('menuitem', { name: 'Badge for a README' }).click()
   await page.getByRole('dialog').locator('.e2e-badge').waitFor()
 }
 
@@ -399,28 +421,28 @@ const e2ePages: PageCase[] = [
   { id: 'fleet-e2e-errors', place: '/tests?tab=errors' },
   { id: 'fleet-e2e-errors-no-text', place: '/tests?tab=errors', mock: withoutErrorText('e2e/errors') },
   { id: 'fleet-e2e-errors-none', place: '/tests?tab=errors', mock: patched('e2e/errors', noErrors) },
-  { id: 'repo-e2e-error', place: ERROR },
-  { id: 'repo-e2e-error-no-text', place: ERROR, mock: withoutErrorText('e2e/errors/bb8253d5d158fe64') },
+  { id: 'repo-e2e-error', ...ERROR },
+  { id: 'repo-e2e-error-no-text', ...ERROR, mock: withoutErrorText('e2e/errors/bb8253d5d158fe64') },
   {
     id: 'repo-e2e-error-gone',
-    place: ERROR,
+    ...ERROR,
     mock: patched('e2e/errors/bb8253d5d158fe64', { error: null, tests: [], total: 0 }),
   },
   { id: 'fleet-e2e-none', place: '/tests', mock: patched('e2e', noRuns) },
-  { id: 'repo-e2e', place: RESULTS },
-  { id: 'repo-e2e-badge', place: `${RESULTS}?tab=runs`, prepare: openBadge },
+  { id: 'repo-e2e', ...ofRepo('/tests') },
+  { id: 'repo-e2e-badge', ...ofRepo('/tests?tab=runs'), prepare: openBadge },
   {
     id: 'repo-e2e-no-badge',
-    place: `${RESULTS}?tab=runs`,
+    ...ofRepo('/tests?tab=runs'),
     mock: patched('config', { badges: [] }),
     prepare: openBadge,
   },
   ...['specs', 'tests', 'errors', 'flaky', 'slowest'].map((tab) => ({
     id: `repo-e2e-${tab}`,
-    place: `${RESULTS}?tab=${tab}`,
+    ...ofRepo(`/tests?tab=${tab}`),
   })),
-  { id: 'repo-e2e-one-spec', place: `${RESULTS}?tab=tests&spec=tests/checkout.spec.ts` },
-  { id: 'e2e-test-history', place: `${RESULTS}/test/${testIds.failed}` },
+  { id: 'repo-e2e-one-spec', ...ofRepo('/tests?tab=tests&spec=tests/checkout.spec.ts') },
+  { id: 'e2e-test-history', place: `/tests/results/${REPO}/test/${testIds.failed}` },
 ]
 
 const repoTabs = ['overview', 'runs', 'workflows', 'prs', 'insights', 'failures', 'logs', 'trends']
@@ -430,6 +452,23 @@ const DASHBOARD = '/?tab=dashboard'
 const editDashboard = async (page: Page) => {
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await page.getByRole('button', { name: 'Add a panel' }).waitFor()
+}
+
+const openDashboards = async (page: Page) => {
+  await page.getByRole('tab', { name: 'Dashboard', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'New dashboard' }).waitFor()
+}
+
+const nameDashboard = async (page: Page) => {
+  await openDashboards(page)
+  await page.getByRole('menuitem', { name: 'New dashboard' }).click()
+  await page.getByRole('textbox', { name: 'Name' }).fill('Costs and waiting of the platform team')
+}
+
+const startDashboard = async (page: Page) => {
+  await nameDashboard(page)
+  await page.getByRole('button', { name: 'Create' }).click()
+  await page.getByRole('button', { name: 'Start with the default' }).waitFor()
 }
 
 const openGallery = async (page: Page) => {
@@ -443,6 +482,15 @@ export const pages: PageCase[] = [
   { id: 'fleet-dashboard', place: DASHBOARD },
   { id: 'fleet-dashboard-edit', place: DASHBOARD, prepare: editDashboard },
   { id: 'fleet-dashboard-gallery', place: DASHBOARD, prepare: openGallery },
+  { id: 'fleet-dashboard-names', place: DASHBOARD, prepare: openDashboards },
+  { id: 'fleet-dashboard-name', place: DASHBOARD, prepare: nameDashboard },
+  { id: 'fleet-dashboard-new', place: DASHBOARD, prepare: startDashboard },
+  { id: 'fleet-dashboard-gone', place: `${DASHBOARD}&board=gone` },
+  { id: 'fleet-dashboard-shared', place: `${DASHBOARD}&board=shared.team-status`, prepare: editDashboard },
+  {
+    id: 'fleet-dashboard-linked',
+    place: `${DASHBOARD}&layout=r2*500*cost*500*failure-rate&title=Costs+of+the+platform+team`,
+  },
   { id: 'repositories', place: '/repos' },
   ...['runs', 'prs', 'flaky', 'profile', 'e2e', 'queue', 'cost'].map((name) => ({
     id: `fleet-${name}`,
@@ -456,16 +504,20 @@ export const pages: PageCase[] = [
     id: `repo-${t}`,
     place: t === 'overview' ? `/r/${REPO}` : `/r/${REPO}/${t}`,
   })),
-  ...runTabs.map((t) => ({
-    id: `run-${t}`,
-    place: t === 'summary' ? `/run/${RUN}` : `/run/${RUN}?tab=${t}`,
-  })),
+  { id: 'run', place: `/run/${RUN}` },
+  ...runTabs.map((t) => ({ id: `run-${t}`, place: `/run/${RUN}?tab=${t}` })),
   ...runTests,
   ...issueMenus,
   ...e2ePages,
-  ...comparePages(RUN_TESTS, `/pr/${REPO}/712`),
-  ...interfacePages(RUN_TESTS, `/pr/${REPO}/712`, REPO),
+  ...comparePages(RUN_TESTS, `/pr/${REPO}/712?tab=tests`),
+  ...interfacePages(RUN_TESTS, `/pr/${REPO}/712?tab=tests`, REPO),
   ...replayPages(RUN_TESTS),
+  { id: 'run-goes-on', place: `/run/${RUN_THAT_GOES_ON}` },
+  ...['canvas', 'graph', 'jobs', 'failures', 'tests'].map((tab) => ({
+    id: `run-goes-on-${tab}`,
+    place: `/run/${RUN_THAT_GOES_ON}?tab=${tab}`,
+  })),
+  { id: 'run-goes-on-job', place: `/run/${RUN_THAT_GOES_ON}?tab=jobs&job=5032259828104` },
   { id: 'run-small', place: `/run/${RUN}`, query: 'demo=small' },
   { id: 'run-small-failures', place: `/run/${RUN}?tab=failures`, query: 'demo=small' },
   ...['701', '704', '709', '712'].map((n) => ({ id: `pr-${n}`, place: `/pr/${REPO}/${n}` })),
@@ -474,10 +526,13 @@ export const pages: PageCase[] = [
     id: 'pr-701-folded-runs',
     place: `/pr/${REPO}/701?tab=pipeline`,
     prepare: async (page) => {
+      const commit = page.getByRole('button', { name: 'Runs of e8b4a1c' })
+      if ((await commit.getAttribute('aria-expanded')) === 'false') await commit.click()
       await page.getByRole('button', { name: 'Show 2 other runs' }).click()
     },
   },
   { id: 'pr-709-files', place: `/pr/${REPO}/709?tab=files` },
+  { id: 'pr-701-tests-none', place: `/pr/${REPO}/701?tab=tests` },
   {
     id: 'pr-704-notes',
     place: `/pr/${REPO}/704`,
@@ -485,6 +540,8 @@ export const pages: PageCase[] = [
       for (const summary of await page.locator('.pr-md-details > summary').all()) await summary.click()
     },
   },
+  { id: 'run-canvas-job', place: `/run/${RUN}?tab=canvas&job=155249746937` },
+  { id: 'run-canvas-ended', place: '/run/versatile-sh/web-shop/50322593997/1?tab=canvas' },
   { id: 'run-graph-job', place: `/run/${RUN}?tab=graph&job=155249746937` },
   { id: 'alerting-rules', place: '/alerting/rules' },
   { id: 'alerting-sinks', place: '/alerting/sinks' },
@@ -531,7 +588,7 @@ const openDropdown = (name: string) => async (page: Page) => {
 
 const openMedia = (nth: number) => async (page: Page) => {
   await page.locator('button.media-open').nth(nth).click()
-  await page.getByRole('dialog').waitFor()
+  await page.locator('.dialog-full').waitFor()
 }
 
 const testStates: StateCase[] = [

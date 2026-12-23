@@ -42,12 +42,27 @@ describe('organizations', () => {
 
   it('opens the organization of the open repository before the saved one', () => {
     const orgs = orgsOf(repos)
-    expect(resolveOrg(orgs, 'zed/lib', 'acme')).toBe('zed')
-    expect(resolveOrg(orgs, 'ZED/lib', 'acme')).toBe('zed')
-    expect(resolveOrg(orgs, 'gone/lib', 'acme')).toBe('gone')
-    expect(resolveOrg(orgs, '', 'ZED')).toBe('zed')
-    expect(resolveOrg(orgs, '', 'gone')).toBe('acme')
-    expect(resolveOrg([], '', 'acme')).toBe('')
+    expect(resolveOrg(orgs, { open: 'zed/lib', saved: 'acme' })).toBe('zed')
+    expect(resolveOrg(orgs, { open: 'ZED/lib', saved: 'acme' })).toBe('zed')
+    expect(resolveOrg(orgs, { open: 'gone/lib', saved: 'acme' })).toBe('gone')
+    expect(resolveOrg(orgs, { saved: 'ZED' })).toBe('zed')
+    expect(resolveOrg(orgs, { saved: 'gone' })).toBe('acme')
+    expect(resolveOrg([], { saved: 'acme' })).toBe('')
+  })
+
+  it('follow the repository in the filter, unless another one is open or the person has no such organization', () => {
+    const orgs = orgsOf(repos)
+    expect(resolveOrg(orgs, { held: 'ZED/lib', saved: 'acme' })).toBe('zed')
+    expect(resolveOrg(orgs, { open: 'acme/web', held: 'zed/lib', saved: 'zed' })).toBe('acme')
+    expect(resolveOrg(orgs, { held: 'gone/lib', saved: 'zed' })).toBe('zed')
+  })
+
+  it('opens the one the server puts first until the person chooses', () => {
+    const orgs = orgsOf(repos)
+    expect(resolveOrg(orgs, { saved: '', first: 'ZED' })).toBe('zed')
+    expect(resolveOrg(orgs, { saved: 'acme', first: 'zed' })).toBe('acme')
+    expect(resolveOrg(orgs, { open: 'acme/web', saved: '', first: 'zed' })).toBe('acme')
+    expect(resolveOrg(orgs, { saved: '', first: 'gone' })).toBe('acme')
   })
 
   it('keeps only the repositories of one organization, whatever the case', () => {
@@ -151,6 +166,10 @@ describe('the dashboards of a person', () => {
   it('are sent, also when the last one was removed, so that the server forgets it', () => {
     expect(bodyOf(prefs({ boards })).boards).toEqual(boards)
     expect(bodyOf(prefs({ boards: { open: 'default', list: [] } }))).toHaveProperty('boards')
+  })
+
+  it('are not sent when they did not change here, so that the server keeps what another window saved', () => {
+    expect(bodyOf(prefs({ boards }), false)).toEqual({ org: 'acme', favourites: [] })
   })
 
   it('make a document that is worth sending to a server that has none', () => {

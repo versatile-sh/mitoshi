@@ -13,19 +13,19 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
-// CostLines prices every started job of the analysed runs with prices.
+// CostLines prices every started job of the analysed runs with prices, once for each time it ran.
 func CostLines(views []model.RunView, prices cost.Prices) []cost.Line {
 	var lines []cost.Line
 	for _, v := range views {
-		for _, jv := range v.Jobs {
-			if jv.Status != model.StatusCompleted {
+		for _, j := range withJobs(v).Executions() {
+			if j.Status != model.StatusCompleted {
 				continue
 			}
-			ch := prices.Charge(jv.Job, v.At)
+			ch := prices.Charge(j, v.At)
 			if ch.Minutes == 0 {
 				continue
 			}
-			lines = append(lines, cost.Line{Repo: v.Run.Repo, Workflow: v.Run.Workflow, Job: model.JobKey(jv.Job), At: v.Run.CreatedAt, Charge: ch})
+			lines = append(lines, cost.Line{Repo: v.Run.Repo, Workflow: model.WorkflowOf(v.Run.Workflow), Job: model.JobKey(j), At: v.Run.CreatedAt, Charge: ch})
 		}
 	}
 	return lines
@@ -71,7 +71,7 @@ func (s *Handlers) Cost(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusInternalServerError, "the price table could not be read")
 		return
 	}
-	refs, truncated := s.statsTargets(repos, since, until, ref, workflow, false)
+	refs, truncated := s.statsTargets(repos, since, until, ref, workflow)
 	actx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()
 	views, failed, pending := s.lightRuns(actx, refs)

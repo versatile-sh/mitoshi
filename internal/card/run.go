@@ -20,7 +20,7 @@ type tally struct {
 func tallyOf(jobs []model.JobView) tally {
 	t := tally{noun: "job"}
 	for _, j := range jobs {
-		if j.Conclusion == model.ConclusionSkipped {
+		if j.Conclusion == model.ConclusionSkipped || j.Kept && !broke(j.Conclusion) {
 			continue
 		}
 		t.all++

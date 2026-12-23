@@ -52,8 +52,6 @@
 }
 .ins-name {
   color: var(--fg);
-}
-.ins-name {
   font-weight: 600;
 }
 .ins-impact {
@@ -83,6 +81,22 @@
   color: var(--muted);
   font-size: var(--text-meta);
   text-wrap: pretty;
+}
+@container page (max-width: 44rem) {
+  .ins-list {
+    --row: 3.53125rem;
+  }
+  .ins-list.is-one {
+    --row: 3rem;
+  }
+}
+@container page (max-width: 30rem) {
+  .ins-list {
+    --row: 5.25rem;
+  }
+  .ins-list.is-one {
+    --row: 5rem;
+  }
 }
 @container page (max-width: 40rem) {
   .ins-impact {

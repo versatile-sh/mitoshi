@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { api, pendingPoll } from '../../api/api'
 import { timeQuery, useTimeRange, type TimeQuery } from '../../app/range'
 import { useVariables } from '../../app/variables'
-import { askedWorkflow } from '../../lib/workflow'
 import { useActiveOrg } from '../workspace/org'
 import { readCost, type CostReport } from './types'
 
@@ -39,7 +38,7 @@ export const useCost = () => {
     ...timeQuery(time),
     org,
     repo: only(vars.repo),
-    workflow: askedWorkflow(vars.workflow),
+    workflow: only(vars.workflow),
     ref: only(vars.ref),
   }
   const [pending, setPending] = useState(0)

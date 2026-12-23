@@ -1,0 +1,8 @@
+{
+ "branch": "feat/coupon-scan",
+ "commits": [
+  {"sha":"e7d747273efa399e952f58d0cd73d9ad3ccd7ec2","subject":"Say why in the message","head":true,"runs":[{"provider":"github","repo":"versatile-sh/mobile-app","id":50321119689,"attempt":1,"number":945,"workflow":"ci","branch":"feat/coupon-scan","sha":"e7d747273efa399e952f58d0cd73d9ad3ccd7ec2","event":"pull_request","ref_class":"pr","title":"Scan the code of a coupon","actor":"omar","url":"https://github.com/versatile-sh/mobile-app/actions/runs/50321119689","status":"completed","conclusion":"failure","created_at":"2026-12-17T15:39:40Z","duration_s":2326,"queue_s":8,"max_queue_s":343,"jobs_done":6,"jobs_total":6,"findings":13,"top_severity":"high","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":4.088}]},
+  {"sha":"b23d0895dba16fb44ab9d9f9a1a390049928306a","subject":"Scan the code of a coupon","head":false,"runs":[{"provider":"github","repo":"versatile-sh/mobile-app","id":50319662670,"attempt":1,"number":942,"workflow":"ci","branch":"feat/coupon-scan","sha":"b23d0895dba16fb44ab9d9f9a1a390049928306a","event":"pull_request","ref_class":"pr","title":"Scan the code of a coupon","actor":"omar","url":"https://github.com/versatile-sh/mobile-app/actions/runs/50319662670","status":"completed","conclusion":"failure","created_at":"2026-12-16T15:51:13Z","duration_s":2314,"queue_s":11,"max_queue_s":319,"jobs_done":6,"jobs_total":6,"findings":13,"top_severity":"high","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":4.026}]}
+ ],
+ "more": false
+}

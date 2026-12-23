@@ -14,6 +14,7 @@
 }
 
 [data-slot='dialog-content'] {
+  --fade-bg: var(--raised);
   position: fixed;
   inset: 0;
   z-index: var(--z-popover);
@@ -164,6 +165,7 @@
   pointer-events: auto;
 }
 [data-slot='drawer-content'] {
+  --fade-bg: var(--raised);
   position: relative;
   inline-size: min(var(--nav-width), calc(100% - var(--space-10)));
   block-size: 100%;
@@ -493,6 +495,13 @@
 [data-slot='pick-group'] {
   margin: 0;
   padding: var(--space-2) var(--space-2) var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+[data-slot='pick-more'] {
+  margin: var(--space-1) 0 0;
+  padding: var(--space-2);
+  border-block-start: 1px solid var(--line);
   color: var(--muted);
   font-size: var(--text-meta);
 }

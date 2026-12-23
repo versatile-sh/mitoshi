@@ -4,9 +4,9 @@
  "unavailable": [
   "shards"
  ],
- "test": {"id":"b228b3eb12ecd1ef94e8a35ed20db7de","spec":"tests/sign-in.spec.ts","project":"","title_path":["Sign in","refuses a wrong password"],"line":25,"outcome":"passed","expected":"passed","duration_ms":2757,"retries":0,"media_count":0,"pictures":0},
+ "test": {"id":"b228b3eb12ecd1ef94e8a35ed20db7de","spec":"tests/sign-in.spec.ts","project":"","title_path":["Sign in","refuses a wrong password"],"line":25,"outcome":"passed","expected":"passed","duration_ms":2759,"retries":0,"media_count":0,"pictures":0},
  "attempts": [
-  {"retry":0,"status":"passed","started_at":"2026-12-18T15:52:59.791Z","duration_ms":2757,"worker":3,"parallel":0,"machine":"browser-tests","errors":[],"steps":[{"title":"Before Hooks","category":"hook","depth":0,"offset_ms":58,"duration_ms":210},{"title":"Navigate to \"/sign-in\"","category":"pw:api","depth":0,"offset_ms":326,"duration_ms":740},{"title":"Expect \"toBeVisible\"","category":"expect","depth":0,"offset_ms":1124,"duration_ms":1357},{"title":"After Hooks","category":"hook","depth":0,"offset_ms":2539,"duration_ms":160}],"media":[]}
+  {"retry":0,"status":"passed","started_at":"2026-12-18T15:52:59.776Z","duration_ms":2759,"worker":3,"parallel":0,"machine":"browser-tests","errors":[],"steps":[{"title":"Before Hooks","category":"hook","depth":0,"offset_ms":58,"duration_ms":210},{"title":"Navigate to \"/sign-in\"","category":"pw:api","depth":0,"offset_ms":326,"duration_ms":740},{"title":"Expect \"toBeVisible\"","category":"expect","depth":0,"offset_ms":1124,"duration_ms":1359},{"title":"After Hooks","category":"hook","depth":0,"offset_ms":2541,"duration_ms":160}],"media":[]}
  ],
  "spec_media": []
 }

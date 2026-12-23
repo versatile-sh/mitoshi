@@ -9,8 +9,10 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/versatile-sh/mitoshi/internal/detect"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/redact"
+	"github.com/versatile-sh/mitoshi/internal/textx"
 )
 
 const (
@@ -23,7 +25,8 @@ const (
 	findingCap     = 25
 )
 
-// PromptInput is what Prompt renders: the run view, its diagnosed failures, the raw workflow file and why its tests failed; only View is needed.
+// PromptInput is what Prompt renders: the run view, the raw workflow file and why its tests failed; only View is needed.
+// Failures stands in for the failures of the view.
 type PromptInput struct {
 	View         model.RunView
 	Failures     []model.Failure
@@ -76,9 +79,9 @@ func renderPrompt(in PromptInput, lim promptLimits) string {
 		state = string(v.Run.Conclusion)
 	}
 	rows := [][2]string{
-		{"repo", v.Run.Repo}, {"workflow", v.Run.Workflow}, {"workflow file", v.Run.WorkflowPath},
+		{"repo", v.Run.Repo}, {"workflow", model.WorkflowInWords(v.Run.Workflow)}, {"workflow file", v.Run.WorkflowPath},
 		{"event", v.Run.Event}, {"branch", v.Run.Branch}, {"sha", v.Run.SHA}, {"url", v.Run.URL},
-		{"duration", fmtDur(v.Analysis.Totals.WallS)}, {"conclusion", state},
+		{"duration", textx.Duration(v.Analysis.Totals.WallS)}, {"conclusion", state},
 	}
 	for _, r := range rows {
 		if r[1] != "" {
@@ -89,7 +92,10 @@ func renderPrompt(in PromptInput, lim promptLimits) string {
 
 	writeCauses(&b, in.Tests, lim.causes)
 
-	fails := failureList(in)
+	if in.Failures == nil {
+		in.Failures = diagnosed(v)
+	}
+	fails := failureList(v, in.Failures)
 	if len(fails) > 0 {
 		b.WriteString("## Failures\n\n")
 		for i, f := range fails {
@@ -201,52 +207,6 @@ func causeNote(t model.E2ECauseTest) string {
 	return " (" + strings.Join(said, "; ") + ")"
 }
 
-type failureRow struct {
-	model.Failure
-	job  string
-	jobs []string
-	step string
-}
-
-func failureList(in PromptInput) []failureRow {
-	names := map[int64]string{}
-	steps := map[[2]int64]string{}
-	for _, j := range in.View.Jobs {
-		names[j.ID] = j.Name
-		for _, s := range j.StepViews {
-			steps[[2]int64{j.ID, int64(s.Number)}] = s.Name
-		}
-	}
-	var rows []failureRow
-	covered := map[int64]bool{}
-	for _, f := range in.Failures {
-		covered[f.JobID] = true
-		row := failureRow{Failure: f, job: names[f.JobID], step: steps[[2]int64{f.JobID, int64(f.StepNumber)}]}
-		for _, id := range f.JobIDs {
-			covered[id] = true
-			if n := names[id]; n != "" {
-				row.jobs = append(row.jobs, n)
-			}
-		}
-		rows = append(rows, row)
-	}
-	for _, j := range in.View.Jobs {
-		if covered[j.ID] || (j.Conclusion != model.ConclusionFailure && j.Conclusion != model.ConclusionTimedOut) {
-			continue
-		}
-		f := failureRow{job: j.Name}
-		f.JobID, f.Kind, f.Title = j.ID, string(j.Conclusion), "job "+string(j.Conclusion)
-		for _, s := range j.StepViews {
-			if s.Conclusion == model.ConclusionFailure || s.Conclusion == model.ConclusionTimedOut {
-				f.step, f.StepNumber = s.Name, s.Number
-				break
-			}
-		}
-		rows = append(rows, f)
-	}
-	return rows
-}
-
 func writeFailure(b *strings.Builder, f failureRow, excerpt int) {
 	title := f.Title
 	if title == "" {
@@ -313,7 +273,12 @@ func sortedFindings(in []model.Finding) []model.Finding {
 
 func writeFinding(b *strings.Builder, f model.Finding) {
 	fmt.Fprintf(b, "### %s (%s, %s)\n\n", line(f.Title, fieldCap), line(f.Severity, 20), line(f.Detector, 40))
-	fmt.Fprintf(b, "- target: %s\n", line(f.Target, fieldCap))
+	if at := detect.Place(f); at != "" {
+		fmt.Fprintf(b, "- where: %s\n", line(at, 2*fieldCap))
+	}
+	if f.Happened != "" && !ofFailures(f) {
+		fmt.Fprintf(b, "- what happened: %s\n", line(f.Happened, 2*fieldCap))
+	}
 	fmt.Fprintf(b, "- NOW: %s\n", line(nowText(f), 2*fieldCap))
 	fmt.Fprintf(b, "- IDEAL: %s\n", line(idealText(f), 2*fieldCap))
 	fmt.Fprintf(b, "- saving: %s\n", savingText(f.Savings))

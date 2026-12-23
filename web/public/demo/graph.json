@@ -1,739 +1,85 @@
 {
  "nodes": [
-  {
-   "id": "changes",
-   "label": "changes",
-   "job_ids": [
-    155229212236
-   ],
-   "status": "completed",
-   "conclusion": "success",
-   "pct": 100,
-   "duration_s": 7.0,
-   "queue_s": 6.0,
-   "cpu_avg": 14.8,
-   "mem_peak_pct": 30.7,
-   "findings": 0,
-   "lane": "setup"
-  },
-  {
-   "id": "deps#0",
-   "label": "deps (false)",
-   "job_ids": [
-    155229212768
-   ],
-   "status": "completed",
-   "conclusion": "success",
-   "pct": 100,
-   "duration_s": 106.0,
-   "queue_s": 7.0,
-   "cpu_avg": 17.6,
-   "mem_peak_pct": 35.3,
-   "findings": 0,
-   "lane": "setup",
-   "matrix": {
-    "group": "deps",
-    "index": 0,
-    "total": 2
-   }
-  },
-  {
-   "id": "deps#1",
-   "label": "deps (true)",
-   "job_ids": [
-    155229212864
-   ],
-   "status": "completed",
-   "conclusion": "success",
-   "pct": 100,
-   "duration_s": 104.0,
-   "queue_s": 6.0,
-   "cpu_avg": 17.6,
-   "mem_peak_pct": 41.1,
-   "findings": 0,
-   "lane": "setup",
-   "matrix": {
-    "group": "deps",
-    "index": 1,
-    "total": 2
-   }
-  },
-  {
-   "id": "check",
-   "label": "check",
-   "job_ids": [
-    155229212801
-   ],
-   "status": "completed",
-   "conclusion": "success",
-   "pct": 100,
-   "duration_s": 166.0,
-   "queue_s": 7.0,
-   "cpu_avg": 46.8,
-   "mem_peak_pct": 67.2,
-   "findings": 0,
-   "lane": "verify"
-  },
-  {
-   "id": "test-plan",
-   "label": "test-plan",
-   "job_ids": [
-    155229212802
-   ],
-   "status": "completed",
-   "conclusion": "success",
-   "pct": 100,
-   "duration_s": 71.0,
-   "queue_s": 5.0,
-   "cpu_avg": 71.2,
-   "mem_peak_pct": 74.3,
-   "findings": 0,
-   "lane": "verify"
-  },
-  {
-   "id": "race-plan",
-   "label": "race-plan",
-   "job_ids": [
-    155229212958
-   ],
-   "status": "completed",
-   "conclusion": "success",
-   "pct": 100,
-   "duration_s": 73.0,
-   "queue_s": 6.0,
-   "cpu_avg": 65.5,
-   "mem_peak_pct": 67.2,
-   "findings": 0,
-   "lane": "verify"
-  },
-  {
-   "id": "e2e-browsers",
-   "label": "e2e-browsers",
-   "job_ids": [
-    155229365973
-   ],
-   "status": "completed",
-   "conclusion": "success",
-   "pct": 100,
-   "duration_s": 144.0,
-   "queue_s": 2.0,
-   "cpu_avg": 37.7,
-   "mem_peak_pct": 75.4,
-   "findings": 0,
-   "lane": "verify"
-  },
-  {
-   "id": "test-shard#0",
-   "label": "test-shard (0)",
-   "job_ids": [
-    155230070870
-   ],
-   "status": "completed",
-   "conclusion": "success",
-   "pct": 100,
-   "duration_s": 274.0,
-   "queue_s": 195.0,
-   "cpu_avg": 69.7,
-   "mem_peak_pct": 69.3,
-   "findings": 0,
-   "lane": "verify",
-   "matrix": {
-    "group": "test-shard",
-    "index": 0,
-    "total": 4
-   }
-  },
-  {
-   "id": "test-shard#1",
-   "label": "test-shard (1)",
-   "job_ids": [
-    155230070721
-   ],
-   "status": "completed",
-   "conclusion": "success",
-   "pct": 100,
-   "duration_s": 355.0,
-   "queue_s": 44.0,
-   "cpu_avg": 70.8,
-   "mem_peak_pct": 66.0,
-   "findings": 0,
-   "lane": "verify",
-   "matrix": {
-    "group": "test-shard",
-    "index": 1,
-    "total": 4
-   }
-  },
-  {
-   "id": "test-shard#2",
-   "label": "test-shard (2)",
-   "job_ids": [
-    155230070725
-   ],
-   "status": "completed",
-   "conclusion": "success",
-   "pct": 100,
-   "duration_s": 341.0,
-   "queue_s": 9.0,
-   "cpu_avg": 67.0,
-   "mem_peak_pct": 66.4,
-   "findings": 0,
-   "lane": "verify",
-   "matrix": {
-    "group": "test-shard",
-    "index": 2,
-    "total": 4
-   }
-  },
-  {
-   "id": "test-shard#3",
-   "label": "test-shard (3)",
-   "job_ids": [
-    155230070835
-   ],
-   "status": "completed",
-   "conclusion": "success",
-   "pct": 100,
-   "duration_s": 280.0,
-   "queue_s": 102.0,
-   "cpu_avg": 69.7,
-   "mem_peak_pct": 68.2,
-   "findings": 0,
-   "lane": "verify",
-   "matrix": {
-    "group": "test-shard",
-    "index": 3,
-    "total": 4
-   }
-  },
-  {
-   "id": "race#0",
-   "label": "race (0)",
-   "job_ids": [
-    155230102077
-   ],
-   "status": "completed",
-   "conclusion": "success",
-   "pct": 100,
-   "duration_s": 250.0,
-   "queue_s": 430.0,
-   "cpu_avg": 64.2,
-   "mem_peak_pct": 66.7,
-   "findings": 0,
-   "lane": "verify",
-   "matrix": {
-    "group": "race",
-    "index": 0,
-    "total": 6
-   }
-  },
-  {
-   "id": "race#1",
-   "label": "race (1)",
-   "job_ids": [
-    155230101921
-   ],
-   "status": "completed",
-   "conclusion": "success",
-   "pct": 100,
-   "duration_s": 248.0,
-   "queue_s": 477.0,
-   "cpu_avg": 69.1,
-   "mem_peak_pct": 72.1,
-   "findings": 0,
-   "lane": "verify",
-   "matrix": {
-    "group": "race",
-    "index": 1,
-    "total": 6
-   }
-  },
-  {
-   "id": "race#2",
-   "label": "race (2)",
-   "job_ids": [
-    155230101903
-   ],
-   "status": "completed",
-   "conclusion": "success",
-   "pct": 100,
-   "duration_s": 317.0,
-   "queue_s": 253.0,
-   "cpu_avg": 70.1,
-   "mem_peak_pct": 71.5,
-   "findings": 0,
-   "lane": "verify",
-   "matrix": {
-    "group": "race",
-    "index": 2,
-    "total": 6
-   }
-  },
-  {
-   "id": "race#3",
-   "label": "race (3)",
-   "job_ids": [
-    155230102443
-   ],
-   "status": "completed",
-   "conclusion": "success",
-   "pct": 100,
-   "duration_s": 245.0,
-   "queue_s": 628.0,
-   "cpu_avg": 68.7,
-   "mem_peak_pct": 68.2,
-   "findings": 0,
-   "lane": "verify",
-   "matrix": {
-    "group": "race",
-    "index": 3,
-    "total": 6
-   }
-  },
-  {
-   "id": "race#4",
-   "label": "race (4)",
-   "job_ids": [
-    155230101966
-   ],
-   "status": "completed",
-   "conclusion": "success",
-   "pct": 100,
-   "duration_s": 209.0,
-   "queue_s": 400.0,
-   "cpu_avg": 69.3,
-   "mem_peak_pct": 68.6,
-   "findings": 0,
-   "lane": "verify",
-   "matrix": {
-    "group": "race",
-    "index": 4,
-    "total": 6
-   }
-  },
-  {
-   "id": "race#5",
-   "label": "race (5)",
-   "job_ids": [
-    155230102455
-   ],
-   "status": "completed",
-   "conclusion": "success",
-   "pct": 100,
-   "duration_s": 311.0,
-   "queue_s": 501.0,
-   "cpu_avg": 68.4,
-   "mem_peak_pct": 66.9,
-   "findings": 0,
-   "lane": "verify",
-   "matrix": {
-    "group": "race",
-    "index": 5,
-    "total": 6
-   }
-  },
-  {
-   "id": "portability#0",
-   "label": "macos 0",
-   "job_ids": [
-    155229367383
-   ],
-   "status": "completed",
-   "conclusion": "cancelled",
-   "pct": 100,
-   "duration_s": 1829.0,
-   "queue_s": 3.0,
-   "cpu_avg": 70.5,
-   "mem_peak_pct": 70.6,
-   "findings": 0,
-   "lane": "portability",
-   "matrix": {
-    "group": "portability (macos-15-intel)",
-    "index": 0,
-    "total": 3
-   }
-  },
-  {
-   "id": "portability#1",
-   "label": "macos 1",
-   "job_ids": [
-    155229366152
-   ],
-   "status": "completed",
-   "conclusion": "success",
-   "pct": 100,
-   "duration_s": 490.0,
-   "queue_s": 27.0,
-   "cpu_avg": 65.1,
-   "mem_peak_pct": 71.6,
-   "findings": 0,
-   "lane": "portability",
-   "matrix": {
-    "group": "portability (macos-15-intel)",
-    "index": 1,
-    "total": 3
-   }
-  },
-  {
-   "id": "portability#2",
-   "label": "macos 2",
-   "job_ids": [
-    155229366180
-   ],
-   "status": "completed",
-   "conclusion": "success",
-   "pct": 100,
-   "duration_s": 217.0,
-   "queue_s": 4.0,
-   "cpu_avg": 80.1,
-   "mem_peak_pct": 97.0,
-   "findings": 2,
-   "lane": "portability",
-   "top_severity": "high",
-   "matrix": {
-    "group": "portability (macos-15-intel)",
-    "index": 2,
-    "total": 3
-   }
-  },
-  {
-   "id": "portability#3",
-   "label": "windows 0",
-   "job_ids": [
-    155229366148
-   ],
-   "status": "completed",
-   "conclusion": "success",
-   "pct": 100,
-   "duration_s": 822.0,
-   "queue_s": 2.0,
-   "cpu_avg": 70.8,
-   "mem_peak_pct": 69.5,
-   "findings": 0,
-   "lane": "portability",
-   "matrix": {
-    "group": "portability (windows-latest)",
-    "index": 0,
-    "total": 4
-   }
-  },
-  {
-   "id": "portability#4",
-   "label": "windows 1",
-   "job_ids": [
-    155229366201
-   ],
-   "status": "completed",
-   "conclusion": "success",
-   "pct": 100,
-   "duration_s": 125.0,
-   "queue_s": 2.0,
-   "cpu_avg": 61.8,
-   "mem_peak_pct": 66.5,
-   "findings": 1,
-   "lane": "portability",
-   "top_severity": "high",
-   "matrix": {
-    "group": "portability (windows-latest)",
-    "index": 1,
-    "total": 4
-   }
-  },
-  {
-   "id": "portability#5",
-   "label": "windows 2",
-   "job_ids": [
-    155229366173
-   ],
-   "status": "completed",
-   "conclusion": "success",
-   "pct": 100,
-   "duration_s": 147.0,
-   "queue_s": 2.0,
-   "cpu_avg": 64.5,
-   "mem_peak_pct": 69.8,
-   "findings": 0,
-   "lane": "portability",
-   "matrix": {
-    "group": "portability (windows-latest)",
-    "index": 2,
-    "total": 4
-   }
-  },
-  {
-   "id": "portability#6",
-   "label": "windows 3",
-   "job_ids": [
-    155229366171
-   ],
-   "status": "completed",
-   "conclusion": "success",
-   "pct": 100,
-   "duration_s": 125.0,
-   "queue_s": 2.0,
-   "cpu_avg": 62.4,
-   "mem_peak_pct": 74.7,
-   "findings": 0,
-   "lane": "portability",
-   "matrix": {
-    "group": "portability (windows-latest)",
-    "index": 3,
-    "total": 4
-   }
-  },
-  {
-   "id": "test",
-   "label": "test",
-   "job_ids": [
-    155235289232
-   ],
-   "status": "completed",
-   "conclusion": "success",
-   "pct": 100,
-   "duration_s": 16.0,
-   "queue_s": 206.0,
-   "cpu_avg": 19.7,
-   "mem_peak_pct": 40.3,
-   "findings": 0,
-   "lane": "gate"
-  },
-  {
-   "id": "race-check",
-   "label": "race-check",
-   "job_ids": [
-    155239826414
-   ],
-   "status": "completed",
-   "conclusion": "success",
-   "pct": 100,
-   "duration_s": 17.0,
-   "queue_s": 115.0,
-   "cpu_avg": 23.8,
-   "mem_peak_pct": 41.2,
-   "findings": 0,
-   "lane": "gate"
-  },
-  {
-   "id": "portability-check#0",
-   "label": "portability-check (darwin)",
-   "job_ids": [
-    155249746937
-   ],
-   "status": "completed",
-   "conclusion": "failure",
-   "pct": 100,
-   "duration_s": 7.0,
-   "queue_s": 6.0,
-   "cpu_avg": 18.6,
-   "mem_peak_pct": 29.3,
-   "findings": 0,
-   "lane": "gate",
-   "matrix": {
-    "group": "portability-check",
-    "index": 0,
-    "total": 2
-   }
-  },
-  {
-   "id": "portability-check#1",
-   "label": "portability-check (windows)",
-   "job_ids": [
-    155249746959
-   ],
-   "status": "completed",
-   "conclusion": "failure",
-   "pct": 100,
-   "duration_s": 6.0,
-   "queue_s": 6.0,
-   "cpu_avg": 15.9,
-   "mem_peak_pct": 30.8,
-   "findings": 0,
-   "lane": "gate",
-   "matrix": {
-    "group": "portability-check",
-    "index": 1,
-    "total": 2
-   }
-  }
+  {"id":"changes","label":"changes","job_ids":[155229212236],"status":"completed","conclusion":"success","pct":100,"duration_s":7,"queue_s":6,"cpu_avg":14.85,"mem_peak_pct":30.746453523170203,"findings":0,"lane":"stage-1"},
+  {"id":"deps#0","label":"deps (false)","job_ids":[155229212768],"status":"completed","conclusion":"success","pct":100,"duration_s":106,"queue_s":7,"cpu_avg":17.61818181818182,"mem_peak_pct":35.33541014767252,"findings":0,"lane":"stage-1","matrix":{"group":"deps","index":0,"total":2}},
+  {"id":"check","label":"check","job_ids":[155229212801],"status":"completed","conclusion":"failure","pct":100,"duration_s":166,"queue_s":7,"cpu_avg":46.814705882352946,"mem_peak_pct":67.17184763983823,"findings":3,"top_severity":"high","lane":"stage-1"},
+  {"id":"test-plan","label":"test-plan","job_ids":[155229212802],"status":"completed","conclusion":"success","pct":100,"duration_s":71,"queue_s":5,"cpu_avg":71.24666666666666,"mem_peak_pct":74.30721921264194,"findings":0,"lane":"stage-1"},
+  {"id":"deps#1","label":"deps (true)","job_ids":[155229212864],"status":"completed","conclusion":"success","pct":100,"duration_s":104,"queue_s":6,"cpu_avg":17.61904761904762,"mem_peak_pct":41.10189552302472,"findings":1,"top_severity":"low","lane":"stage-1","matrix":{"group":"deps","index":1,"total":2}},
+  {"id":"race-plan","label":"race-plan","job_ids":[155229212958],"status":"completed","conclusion":"success","pct":100,"duration_s":73,"queue_s":6,"cpu_avg":65.49333333333334,"mem_peak_pct":67.16550453566015,"findings":0,"lane":"stage-1"},
+  {"id":"e2e-browsers","label":"e2e-browsers","job_ids":[155229365973],"status":"completed","conclusion":"success","pct":100,"duration_s":144,"queue_s":2,"cpu_avg":37.73793103448277,"mem_peak_pct":75.42079957202077,"findings":1,"top_severity":"low","lane":"stage-2"},
+  {"id":"portability#0","label":"portability (windows-latest, windows, 4, 0)","job_ids":[155229366148],"status":"completed","conclusion":"success","pct":100,"duration_s":822,"queue_s":2,"cpu_avg":70.83090909090906,"mem_peak_pct":69.54147694632411,"findings":2,"top_severity":"high","lane":"stage-2","matrix":{"group":"portability","index":0,"total":7}},
+  {"id":"portability#1","label":"portability (macos-15-intel, darwin, 3, 1)","job_ids":[155229366152],"status":"completed","conclusion":"success","pct":100,"duration_s":490,"queue_s":27,"cpu_avg":65.08181818181819,"mem_peak_pct":71.64305565612656,"findings":0,"lane":"stage-2","matrix":{"group":"portability","index":1,"total":7}},
+  {"id":"portability#3","label":"portability (windows-latest, windows, 4, 3)","job_ids":[155229366171],"status":"completed","conclusion":"success","pct":100,"duration_s":125,"queue_s":2,"cpu_avg":62.419230769230765,"mem_peak_pct":74.73501901840791,"findings":0,"lane":"stage-2","matrix":{"group":"portability","index":3,"total":7}},
+  {"id":"portability#2","label":"portability (windows-latest, windows, 4, 2)","job_ids":[155229366173],"status":"completed","conclusion":"success","pct":100,"duration_s":147,"queue_s":2,"cpu_avg":64.54333333333332,"mem_peak_pct":69.75273732095957,"findings":0,"lane":"stage-2","matrix":{"group":"portability","index":2,"total":7}},
+  {"id":"portability#4","label":"portability (macos-15-intel, darwin, 3, 2)","job_ids":[155229366180],"status":"completed","conclusion":"success","pct":100,"duration_s":217,"queue_s":4,"cpu_avg":80.13863636363635,"mem_peak_pct":96.99999999387988,"findings":1,"top_severity":"medium","lane":"stage-2","matrix":{"group":"portability","index":4,"total":7}},
+  {"id":"portability#5","label":"portability (windows-latest, windows, 4, 1)","job_ids":[155229366201],"status":"completed","conclusion":"success","pct":100,"duration_s":125,"queue_s":2,"cpu_avg":61.83846153846154,"mem_peak_pct":66.47052576299757,"findings":0,"lane":"stage-2","matrix":{"group":"portability","index":5,"total":7}},
+  {"id":"portability#6","label":"portability (macos-15-intel, darwin, 3, 0)","job_ids":[155229367383],"status":"completed","conclusion":"cancelled","pct":100,"duration_s":1829,"queue_s":3,"cpu_avg":70.4584699453552,"mem_peak_pct":70.60274352718677,"findings":5,"top_severity":"high","lane":"stage-2","matrix":{"group":"portability","index":6,"total":7}},
+  {"id":"test-shard#1","label":"test-shard (1)","job_ids":[155230070721],"status":"completed","conclusion":"success","pct":100,"duration_s":355,"queue_s":44,"cpu_avg":70.77500000000003,"mem_peak_pct":65.97614149213769,"findings":1,"top_severity":"info","lane":"stage-2","matrix":{"group":"test-shard","index":1,"total":4}},
+  {"id":"test-shard#2","label":"test-shard (2)","job_ids":[155230070725],"status":"completed","conclusion":"success","pct":100,"duration_s":341,"queue_s":9,"cpu_avg":66.99565217391306,"mem_peak_pct":66.40692532528192,"findings":0,"lane":"stage-2","matrix":{"group":"test-shard","index":2,"total":4}},
+  {"id":"test-shard#3","label":"test-shard (3)","job_ids":[155230070835],"status":"completed","conclusion":"success","pct":100,"duration_s":280,"queue_s":102,"cpu_avg":69.73333333333333,"mem_peak_pct":68.22097091353498,"findings":0,"lane":"stage-2","matrix":{"group":"test-shard","index":3,"total":4}},
+  {"id":"test-shard#0","label":"test-shard (0)","job_ids":[155230070870],"status":"completed","conclusion":"success","pct":100,"duration_s":274,"queue_s":195,"cpu_avg":69.70363636363639,"mem_peak_pct":69.34098536730744,"findings":0,"lane":"stage-2","matrix":{"group":"test-shard","index":0,"total":4}},
+  {"id":"race#2","label":"race (2)","job_ids":[155230101903],"status":"completed","conclusion":"failure","pct":100,"duration_s":317,"queue_s":253,"cpu_avg":70.059375,"mem_peak_pct":71.52084682602435,"findings":1,"top_severity":"high","lane":"stage-2","matrix":{"group":"race","index":2,"total":6}},
+  {"id":"race#1","label":"race (1)","job_ids":[155230101921],"status":"completed","conclusion":"success","pct":100,"duration_s":248,"queue_s":477,"cpu_avg":69.13400000000003,"mem_peak_pct":72.10743119940162,"findings":0,"lane":"stage-2","matrix":{"group":"race","index":1,"total":6}},
+  {"id":"race#4","label":"race (4)","job_ids":[155230101966],"status":"completed","conclusion":"success","pct":100,"duration_s":209,"queue_s":400,"cpu_avg":69.25476190476192,"mem_peak_pct":68.59672740101814,"findings":0,"lane":"stage-2","matrix":{"group":"race","index":4,"total":6}},
+  {"id":"race#0","label":"race (0)","job_ids":[155230102077],"status":"completed","conclusion":"success","pct":100,"duration_s":250,"queue_s":430,"cpu_avg":64.16666666666666,"mem_peak_pct":66.71511578606442,"findings":0,"lane":"stage-2","matrix":{"group":"race","index":0,"total":6}},
+  {"id":"race#3","label":"race (3)","job_ids":[155230102443],"status":"completed","conclusion":"success","pct":100,"duration_s":245,"queue_s":628,"cpu_avg":68.66199999999999,"mem_peak_pct":68.19714843877591,"findings":1,"top_severity":"medium","lane":"stage-2","matrix":{"group":"race","index":3,"total":6}},
+  {"id":"race#5","label":"race (5)","job_ids":[155230102455],"status":"completed","conclusion":"success","pct":100,"duration_s":311,"queue_s":501,"cpu_avg":68.40158730158731,"mem_peak_pct":66.94133889395744,"findings":1,"top_severity":"info","lane":"stage-2","matrix":{"group":"race","index":5,"total":6}},
+  {"id":"test","label":"test","job_ids":[155235289232],"status":"completed","conclusion":"success","pct":100,"duration_s":16,"queue_s":206,"cpu_avg":19.675,"mem_peak_pct":40.25771415908821,"findings":0,"lane":"stage-3"},
+  {"id":"race-check","label":"race-check","job_ids":[155239826414],"status":"completed","conclusion":"failure","pct":100,"duration_s":7,"queue_s":115,"cpu_avg":22.950000000000003,"mem_peak_pct":34.90327776526101,"findings":0,"lane":"stage-3"},
+  {"id":"portability-check#0","label":"portability-check (darwin)","job_ids":[155249746937],"status":"completed","conclusion":"failure","pct":100,"duration_s":7,"queue_s":6,"cpu_avg":18.65,"mem_peak_pct":29.294156684773043,"findings":1,"top_severity":"info","lane":"stage-3","matrix":{"group":"portability-check","index":0,"total":2}},
+  {"id":"portability-check#1","label":"portability-check (windows)","job_ids":[155249746959],"status":"completed","conclusion":"failure","pct":100,"duration_s":6,"queue_s":6,"cpu_avg":15.95,"mem_peak_pct":30.833549209637567,"findings":0,"lane":"stage-3","matrix":{"group":"portability-check","index":1,"total":2}}
  ],
  "edges": [
-  {
-   "from": "changes",
-   "to": "deps#0"
-  },
-  {
-   "from": "changes",
-   "to": "deps#1"
-  },
-  {
-   "from": "changes",
-   "to": "check"
-  },
-  {
-   "from": "changes",
-   "to": "test-plan"
-  },
-  {
-   "from": "changes",
-   "to": "race-plan"
-  },
-  {
-   "from": "changes",
-   "to": "e2e-browsers"
-  },
-  {
-   "from": "changes",
-   "to": "portability#0"
-  },
-  {
-   "from": "changes",
-   "to": "portability#1"
-  },
-  {
-   "from": "changes",
-   "to": "portability#2"
-  },
-  {
-   "from": "changes",
-   "to": "portability#3"
-  },
-  {
-   "from": "changes",
-   "to": "portability#4"
-  },
-  {
-   "from": "changes",
-   "to": "portability#5"
-  },
-  {
-   "from": "changes",
-   "to": "portability#6"
-  },
-  {
-   "from": "test-plan",
-   "to": "test-shard#0"
-  },
-  {
-   "from": "test-shard#0",
-   "to": "test"
-  },
-  {
-   "from": "test-plan",
-   "to": "test-shard#1"
-  },
-  {
-   "from": "test-shard#1",
-   "to": "test"
-  },
-  {
-   "from": "test-plan",
-   "to": "test-shard#2"
-  },
-  {
-   "from": "test-shard#2",
-   "to": "test"
-  },
-  {
-   "from": "test-plan",
-   "to": "test-shard#3"
-  },
-  {
-   "from": "test-shard#3",
-   "to": "test"
-  },
-  {
-   "from": "race-plan",
-   "to": "race#0"
-  },
-  {
-   "from": "race#0",
-   "to": "race-check"
-  },
-  {
-   "from": "race-plan",
-   "to": "race#1"
-  },
-  {
-   "from": "race#1",
-   "to": "race-check"
-  },
-  {
-   "from": "race-plan",
-   "to": "race#2"
-  },
-  {
-   "from": "race#2",
-   "to": "race-check"
-  },
-  {
-   "from": "race-plan",
-   "to": "race#3"
-  },
-  {
-   "from": "race#3",
-   "to": "race-check"
-  },
-  {
-   "from": "race-plan",
-   "to": "race#4"
-  },
-  {
-   "from": "race#4",
-   "to": "race-check"
-  },
-  {
-   "from": "race-plan",
-   "to": "race#5"
-  },
-  {
-   "from": "race#5",
-   "to": "race-check"
-  },
-  {
-   "from": "portability#0",
-   "to": "portability-check#0"
-  },
-  {
-   "from": "portability#1",
-   "to": "portability-check#0"
-  },
-  {
-   "from": "portability#2",
-   "to": "portability-check#0"
-  },
-  {
-   "from": "portability#3",
-   "to": "portability-check#1"
-  },
-  {
-   "from": "portability#4",
-   "to": "portability-check#1"
-  },
-  {
-   "from": "portability#5",
-   "to": "portability-check#1"
-  },
-  {
-   "from": "portability#6",
-   "to": "portability-check#1"
-  }
+  {"from":"changes","to":"e2e-browsers"},
+  {"from":"changes","to":"portability#0"},
+  {"from":"changes","to":"portability#1"},
+  {"from":"changes","to":"portability#2"},
+  {"from":"changes","to":"portability#3"},
+  {"from":"changes","to":"portability#4"},
+  {"from":"changes","to":"portability#5"},
+  {"from":"changes","to":"portability#6"},
+  {"from":"changes","to":"portability-check#0"},
+  {"from":"changes","to":"portability-check#1"},
+  {"from":"portability#0","to":"portability-check#0"},
+  {"from":"portability#0","to":"portability-check#1"},
+  {"from":"portability#1","to":"portability-check#0"},
+  {"from":"portability#1","to":"portability-check#1"},
+  {"from":"portability#2","to":"portability-check#0"},
+  {"from":"portability#2","to":"portability-check#1"},
+  {"from":"portability#3","to":"portability-check#0"},
+  {"from":"portability#3","to":"portability-check#1"},
+  {"from":"portability#4","to":"portability-check#0"},
+  {"from":"portability#4","to":"portability-check#1"},
+  {"from":"portability#5","to":"portability-check#0"},
+  {"from":"portability#5","to":"portability-check#1"},
+  {"from":"portability#6","to":"portability-check#0"},
+  {"from":"portability#6","to":"portability-check#1"},
+  {"from":"race#0","to":"race-check"},
+  {"from":"race#1","to":"race-check"},
+  {"from":"race#2","to":"race-check"},
+  {"from":"race#3","to":"race-check"},
+  {"from":"race#4","to":"race-check"},
+  {"from":"race#5","to":"race-check"},
+  {"from":"race-plan","to":"race#0"},
+  {"from":"race-plan","to":"race#1"},
+  {"from":"race-plan","to":"race#2"},
+  {"from":"race-plan","to":"race#3"},
+  {"from":"race-plan","to":"race#4"},
+  {"from":"race-plan","to":"race#5"},
+  {"from":"race-plan","to":"race-check"},
+  {"from":"test-plan","to":"test"},
+  {"from":"test-plan","to":"test-shard#0"},
+  {"from":"test-plan","to":"test-shard#1"},
+  {"from":"test-plan","to":"test-shard#2"},
+  {"from":"test-plan","to":"test-shard#3"},
+  {"from":"test-shard#0","to":"test"},
+  {"from":"test-shard#1","to":"test"},
+  {"from":"test-shard#2","to":"test"},
+  {"from":"test-shard#3","to":"test"}
  ],
  "lanes": [
-  {
-   "id": "setup",
-   "label": "Setup"
-  },
-  {
-   "id": "verify",
-   "label": "Verify"
-  },
-  {
-   "id": "portability",
-   "label": "Portability"
-  },
-  {
-   "id": "gate",
-   "label": "Gates"
-  }
+  {"id":"stage-1","label":"Stage 1"},
+  {"id":"stage-2","label":"Stage 2"},
+  {"id":"stage-3","label":"Stage 3"}
  ]
 }

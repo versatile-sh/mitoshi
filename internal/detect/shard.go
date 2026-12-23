@@ -13,10 +13,14 @@ func Imbalanced(maxS, meanS float64, cfg model.Config) bool {
 	return meanS > 0 && maxS/meanS > cfg.ShardRatio && maxS-meanS >= cfg.ShardMinGapS
 }
 
-// ShardSets groups started, non-skipped jobs by Job.Group and describes every group of two or more, ordered by group name, members by index then job ID, from the latest attempt.
+// ShardSets describes every job that is split into parts: a group whose numbers count up, with two or more jobs that started and were not skipped, all in this attempt.
+// Ordered by group name, members by index.
 func ShardSets(r model.Run, now time.Time, cfg model.Config) []model.ShardSet {
 	var order []string
-	groups := map[string]*model.ShardSet{}
+	groups, members, apart := map[string]*model.ShardSet{}, map[string][]model.Job{}, map[string]bool{}
+	for _, j := range r.Jobs {
+		apart[j.Group] = apart[j.Group] || j.Kept
+	}
 	jobs := append([]model.Job(nil), CurrentJobs(r)...)
 	sort.SliceStable(jobs, func(a, b int) bool {
 		if jobs[a].Group != jobs[b].Group {
@@ -28,6 +32,7 @@ func ShardSets(r model.Run, now time.Time, cfg model.Config) []model.ShardSet {
 		return jobs[a].ID < jobs[b].ID
 	})
 	for _, j := range jobs {
+		members[j.Group] = append(members[j.Group], j)
 		if j.Group == "" || j.StartedAt == nil || skippedJob(j) {
 			continue
 		}
@@ -43,7 +48,7 @@ func ShardSets(r model.Run, now time.Time, cfg model.Config) []model.ShardSet {
 	var out []model.ShardSet
 	for _, name := range order {
 		g := groups[name]
-		if len(g.JobIDs) < 2 {
+		if len(g.JobIDs) < 2 || apart[name] || !countUp(members[name]) {
 			continue
 		}
 		m := mean(g.DurationS)
@@ -61,4 +66,15 @@ func ShardSets(r model.Run, now time.Time, cfg model.Config) []model.ShardSet {
 		out = append(out, *g)
 	}
 	return out
+}
+
+// countUp tells the parts of one job from a matrix of versions or systems: the numbers of the members, in their order, go up by one from 0 or 1.
+func countUp(members []model.Job) bool {
+	first := members[0].Index
+	for i, j := range members {
+		if first > 1 || j.Index != first+i {
+			return false
+		}
+	}
+	return true
 }

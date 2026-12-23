@@ -1,0 +1,6 @@
+{
+ "prs": [
+  {"repo":"versatile-sh/orders-api","number":844,"title":"Answer the stock in one query","author":"noor","branch":"perf/stock-query","base":"main","state":"merged","draft":false,"url":"https://github.com/versatile-sh/orders-api/pull/844","created_at":"2026-12-17T12:33:40Z","updated_at":"2026-12-18T08:33:40Z","head_sha":"7f82550a35a99a1a827b2827aaf72703b7aa4d2a","checks":{"total":6,"success":6,"failure":0,"running":0,"queued":0,"skipped":0,"cancelled":0,"state":"success","required_failing":[]},"review_decision":"APPROVED","mergeable":"MERGEABLE"}
+ ],
+ "has_more": false
+}

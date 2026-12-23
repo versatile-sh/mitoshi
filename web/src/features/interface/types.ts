@@ -200,10 +200,10 @@ export type RunSurface = {
   total: Count | null
   unopened: number
   checked: number
-  problems: number | null
+  problems: SeverityCount[] | null
 }
 
-/** One workflow of a repository over the time range, with its newest and its first run. */
+/** One workflow of a repository over the time range, with its newest and its first run; `problems` of a run are null when no tool checked its pages. */
 export type FleetRepo = {
   repo: string
   workflow: string
@@ -222,16 +222,23 @@ export type FleetPoint = FleetRun & {
   partial: boolean
 }
 
-export type FleetView = FleetRun & Count & { view: string }
+/** The newest run of a workflow, which a row about it speaks of. */
+type NewestRun = FleetRun & { run_number: number; at: string }
+
+export type FleetView = NewestRun & Count & { view: string }
 
 /** A rule over the runs of a workflow: it found something in `runs` of the `checked` ones. */
-export type FleetRule = FleetRun & AccessRule & { runs: number; checked: number }
+export type FleetRule = NewestRun & AccessRule & { runs: number; checked: number }
+
+/** How long the whole lists are, of which an answer has the first rows; `untouched` are the views without a used control. */
+export type FleetCounts = { views: number; untouched: number; rules: number }
 
 export type FleetInterface = {
   repos: FleetRepo[]
   trend: FleetPoint[]
   views: FleetView[]
   rules: FleetRule[]
+  counts: FleetCounts
   runs: number
   runs_partial: number
   truncated: boolean

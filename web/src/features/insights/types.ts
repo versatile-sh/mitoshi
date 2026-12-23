@@ -97,18 +97,6 @@ export type Insight = {
   impactS: number
 }
 
-export type DetectorGroup = {
-  detector: string
-  count: number
-  repos: string[]
-  severity: Severity
-  seconds: number
-  usd: number
-  groups: FindingGroup[]
-}
-
-export type InsightTotals = { findings: number; detectors: number; seconds: number; usd: number }
-
 const severities: ReadonlySet<string> = new Set(['critical', 'high', 'medium', 'low', 'info'])
 const trends: ReadonlySet<string> = new Set(['new', 'rising', 'falling', 'steady'])
 
@@ -238,29 +226,29 @@ export const readFindings = (body: unknown): FindingsReport => {
 }
 
 export const detectorNames: Record<string, string> = {
-  PAR001: 'Shard imbalance',
-  PAR002: 'Critical path',
-  PAR004: 'Dominant step',
-  PAR005: 'Duplicate work',
-  PAR006: 'Queue time',
-  QUE001: 'Queue wait p95',
-  SET001: 'Setup overhead',
-  CAC001: 'Cache miss',
-  RES001: 'Underused runner',
-  RES002: 'CPU saturation',
-  RES003: 'Memory pressure',
-  RES004: 'I/O bound',
-  REL003: 'Timeout proximity',
-  REG001: 'Regression against history',
+  PAR001: 'Uneven split',
+  PAR002: 'Jobs that decide the end',
+  PAR004: 'One long step',
+  PAR005: 'Repeated work',
+  PAR006: 'Waiting for a machine',
+  QUE001: 'Long waits',
+  SET001: 'Getting ready',
+  CAC001: 'Cache cost',
+  RES001: 'Idle machine',
+  RES002: 'Processor at its limit',
+  RES003: 'Memory nearly full',
+  RES004: 'Waiting for the disk',
+  REL003: 'Close to the time limit',
+  REG001: 'Slower than usual',
   CST001: 'Cost',
-  FAIL001: 'Failing tests',
-  FAIL002: 'Lint failures',
-  FAIL003: 'Build failures',
-  FAIL004: 'Infrastructure failures',
-  FAIL005: 'Dependency failures',
-  FAIL006: 'Permission failures',
-  FAIL007: 'Flaky failures',
-  OPS001: 'Webhook delivery',
-  OPS002: 'Queued or offline runners',
-  VTC001: 'Hints of vtc',
+  FAIL001: 'Test failure',
+  FAIL002: 'Lint failure',
+  FAIL003: 'Build failure',
+  FAIL004: 'Machine failure',
+  FAIL005: 'Download or network failure',
+  FAIL006: 'Permission or secret failure',
+  FAIL007: 'Flaky failure',
+  OPS001: 'Event delivery',
+  OPS002: 'Machines available',
+  VTC001: 'Hint of vtc',
 }

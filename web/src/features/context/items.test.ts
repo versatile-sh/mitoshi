@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { href, parseRoute, runHref } from '../../app/route'
+import { href, parseRoute, runHref, type RunTab } from '../../app/route'
 import { logHref } from './addresses'
 import { aFollow, aJob, aStep, aSummary, aTest, aView, key } from './context.fixture'
 import { menuOf, type Entry, type Facts, type Group } from './items'
@@ -30,6 +30,8 @@ const ofRun = (more: Partial<ReturnType<typeof aSummary>> = {}): Partial<Facts> 
   return { run, origin: run }
 }
 
+const firstOf = (tab: RunTab): string | undefined => labels(menu(runHref(key, { tab }), ofRun()))[0]?.[0]
+
 const onScreen = (address: string): Partial<Facts> => {
   const at = parseRoute(address)
   return { here: address, screen: at.name === 'run' ? at : null }
@@ -55,6 +57,13 @@ describe('the menu of a run', () => {
       ['Runs of this workflow', 'Runs of this branch'],
       ['Run all jobs again', 'Run failed jobs again'],
     ])
+  })
+
+  it('says which part of the run a link opens', () => {
+    expect(firstOf('tests')).toBe('Open tests')
+    expect(firstOf('shards')).toBe('Open split jobs')
+    expect(firstOf('compare')).toBe('Open comparison')
+    expect(firstOf('summary')).toBe('Open run')
   })
 
   it('offers the failed jobs only when some failed', () => {
@@ -131,6 +140,8 @@ describe('the menu of a job', () => {
     ])
     expect(entry(menu(address), 'copy-failing')).toBeDefined()
     expect(entry(menu(address, { job: aJob(7) }), 'copy-failing')).toBeUndefined()
+    expect(entry(menu(address, ofRun({ conclusion: 'failure' })), 'copy-failing')).toBeDefined()
+    expect(entry(menu(address, ofRun({ conclusion: 'success' })), 'copy-failing')).toBeUndefined()
   })
 
   it('opens its log in the app', () => {
@@ -252,6 +263,20 @@ describe('the menu of a pull request', () => {
       ['Copy link', 'Copy branch name'],
     ])
     expect(entry(menu(address), 'copy-branch')).toBeUndefined()
+  })
+})
+
+describe('the menu of a changed file', () => {
+  it('opens its changes here and on GitHub, and copies its path', () => {
+    const groups = menu(href({ name: 'pr', repo: 'acme/web', number: 41, tab: 'files', file: 'go.mod' }))
+    expect(labels(groups)).toEqual([
+      ['Open changes', 'Open in new tab', 'Open on GitHub'],
+      ['Copy link', 'Copy path'],
+    ])
+    expect(entry(groups, 'github')?.act).toEqual({
+      kind: 'out',
+      to: 'https://github.com/acme/web/pull/41/files#diff-33ef32bf6c23acb95f5902d7097b7a1d5128ca061167ec0716715b0b9eeaa5f6',
+    })
   })
 })
 

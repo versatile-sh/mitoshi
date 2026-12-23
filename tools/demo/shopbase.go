@@ -2,24 +2,15 @@ package main
 
 import (
 	"context"
-	"slices"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
-func (w *world) upload(dir string) error {
+func (w *world) upload(dir string) {
 	w.uploads = map[int64][]upload{}
-	told := w.runs[savedCardRun].run
-	before, _ := w.RunsBefore(context.Background(), told, "main")
-	green := slices.IndexFunc(before, func(r model.Run) bool { return r.Conclusion == model.ConclusionSuccess })
-	for _, run := range append([]model.Run{told}, before[green]) {
-		held, err := shopUploads(run, dir)
-		if err != nil {
-			return err
-		}
-		w.uploads[run.ID] = held
+	for _, s := range w.repo(shopRepo).runs {
+		w.uploads[s.run.ID] = shopUploads(s, dir)
 	}
-	return nil
 }
 
 func (w *world) PullOfRun(_ context.Context, run model.Run) (model.RunPull, bool, error) {

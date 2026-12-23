@@ -1,9 +1,8 @@
 import type { KeyboardEvent } from 'react'
-import { Button } from '../../ui'
+import { Button, usesFinger } from '../../ui'
 import type { Chat } from './chat'
-import { sendQuestion, stopTurn } from './chatStore'
-import type { ChatContext } from './protocol'
-import { MAX_MESSAGE_BYTES, messageBytes, usageLine } from './usage'
+import { stopTurn } from './chatStore'
+import { tooLong } from './usage'
 
 const lastAnswer = (chat: Chat) => chat.messages.findLast((m) => m.role === 'assistant')
 
@@ -16,24 +15,26 @@ const statusText = (chat: Chat): string => {
   return last.state === 'failed' ? 'The answer failed' : ''
 }
 
+const startHere = (box: HTMLTextAreaElement | null): void => {
+  if (box && !usesFinger()) box.focus({ preventScroll: true })
+}
+
 export type ComposerProps = {
   chat: Chat
-  context: ChatContext | null
+  /** True while there is no repository to ask about. */
+  blocked: boolean
   draft: string
   onDraft: (text: string) => void
+  onAsk: (text: string) => void
 }
 
 /** The question box: Enter sends, Shift+Enter adds a line, and the send button becomes Stop while an answer streams. */
-export const Composer = ({ chat, context, draft, onDraft }: ComposerProps) => {
-  const size = messageBytes(draft)
-  const tooLong = size > MAX_MESSAGE_BYTES
-  const blocked = context === null
-  const ready = draft.trim() !== '' && !tooLong && !blocked && !chat.busy
-  const answer = lastAnswer(chat)
-  const line = usageLine(answer?.model ?? '', answer?.usage ?? null)
+export const Composer = ({ chat, blocked, draft, onDraft, onAsk }: ComposerProps) => {
+  const over = tooLong(draft)
+  const ready = draft.trim() !== '' && over === '' && !blocked && !chat.busy
   const submit = () => {
     if (!ready) return
-    sendQuestion(draft.trim(), context)
+    onAsk(draft.trim())
     onDraft('')
   }
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -51,13 +52,15 @@ export const Composer = ({ chat, context, draft, onDraft }: ComposerProps) => {
     >
       <div className="as-compose-row">
         <textarea
-          className="as-input"
+          ref={startHere}
+          id="as-question"
+          className="field-input field-textarea as-input"
           aria-label="Ask a question"
-          aria-invalid={tooLong}
+          aria-invalid={over !== ''}
+          aria-describedby="as-fine"
           placeholder={blocked ? 'Choose a repository first' : 'Ask about a run, a failure, a trend…'}
           rows={1}
           value={draft}
-          autoFocus
           spellCheck
           onChange={(e) => onDraft(e.target.value)}
           onKeyDown={onKeyDown}
@@ -72,11 +75,9 @@ export const Composer = ({ chat, context, draft, onDraft }: ComposerProps) => {
           </Button>
         )}
       </div>
-      <div className="as-foot">
-        <p className="as-usage mono muted">
-          {tooLong ? `${size} of ${MAX_MESSAGE_BYTES} bytes: shorten the question` : line}
-        </p>
-      </div>
+      <p className={over ? 'as-fine is-danger' : 'as-fine'} id="as-fine">
+        {over || 'Your question and what it reads may go to the model provider your organization chose.'}
+      </p>
       <p className="visually-hidden" role="status">
         {statusText(chat)}
       </p>

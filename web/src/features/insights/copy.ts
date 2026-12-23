@@ -2,8 +2,8 @@ import { linkTo } from '../../app/address'
 import { runHref } from '../../app/route'
 import { duration, plural, usd } from '../../lib/format'
 import type { Finding } from '../../model/types'
-import { detailsOf, plainTitle } from '../run/insight'
-import { costOf, fixOf, happenedOf, matterOf, readable, titleOf } from './explain'
+import { detailsOf, leadOf, plainTitle } from '../run/insight'
+import { costOf, fixOf, titleOf } from './explain'
 import { detectorNames, type Insight } from './types'
 
 /** What the prompt says of the page it was copied from. */
@@ -58,12 +58,7 @@ const render = (s: Subject, ctx: CopyContext): string => {
     line('Confidence', s.confidence),
   ].filter(Boolean)
   const evidence = [...s.evidence, s.seen, ...runLinks(s)].filter(Boolean)
-  const matter = f ? matterOf(f) : ''
-  const why = [matter, s.cost, s.yields].filter(Boolean).join(' ')
-  const fixBody = [
-    readable(f?.action.text ?? ''),
-    fix ? `${fix.note}\n\`\`\`${fix.lang}\n${fix.code}\n\`\`\`` : '',
-  ]
+  const fixBody = [f?.action.text, fix ? `${fix.note}\n\`\`\`${fix.lang}\n${fix.code}\n\`\`\`` : '']
     .filter(Boolean)
     .join('\n\n')
   return [
@@ -71,7 +66,7 @@ const render = (s: Subject, ctx: CopyContext): string => {
     bullets(facts),
     section('What happened:', s.happened),
     section('Evidence:', bullets(evidence)),
-    section('Why it matters:', why),
+    section('What it costs:', [s.cost, s.yields].filter(Boolean).join(' ')),
     section('Fix:', fixBody),
     INSTRUCTION,
   ]
@@ -97,7 +92,7 @@ const subjectOfInsight = (i: Insight): Subject => {
     title: titleOf(i),
     severity: i.severity,
     confidence: i.confidence,
-    happened: f ? happenedOf(f) : i.title,
+    happened: f ? leadOf(f, titleOf(i)) : '',
     evidence: f ? evidenceOf(f) : [],
     seen: `Seen ${i.count} times in ${plural(i.runs, 'run')} of ${i.workflows.join(', ')}, trend ${i.trend}.`,
     run: { repo: i.worst.repo, id: i.worst.run_id, attempt: i.worst.attempt },
@@ -117,10 +112,10 @@ export const findingMarkdown = (f: Finding, run: RunPointer, ctx: CopyContext = 
     {
       repo: run.repo,
       detector: f.detector,
-      title: readable(plainTitle(f)),
+      title: plainTitle(f),
       severity: f.severity,
       confidence: f.confidence,
-      happened: happenedOf(f),
+      happened: leadOf(f, plainTitle(f)),
       evidence: evidenceOf(f),
       seen: '',
       run,
@@ -138,7 +133,7 @@ const headerOf = (count: number, ctx: CopyContext, saving: number): string =>
     bullets(
       [
         line('Repository', ctx.repo || 'all repositories'),
-        ctx.runs === undefined ? '' : line('Analysed runs', String(ctx.runs)),
+        ctx.runs === undefined ? '' : line('Runs read', String(ctx.runs)),
         saving > 0 ? line('Estimated savings', `about ${duration(saving)} (insights can overlap)`) : '',
       ].filter(Boolean),
     ),

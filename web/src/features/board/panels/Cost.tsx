@@ -1,48 +1,56 @@
 import { useState } from 'react'
-import type { CostBy } from '../../../app/performance'
+import type { CostBy, CostList } from '../../../app/performance'
 import { useFirstLoad } from '../../../ui'
-import { Breakdown, Budgets, Days, Figures, Jobs, Lost, Month } from '../../cost/CostPage'
+import { CostOverTime } from '../../cost/CostOverTime'
+import { Figures } from '../../cost/CostPage'
+import { CostTable } from '../../cost/CostTable'
+import { LostPanel } from '../../cost/LostPanel'
 import { useCostMonth, useCostWindow } from '../../cost/windowApi'
-import { isUnread, NotRead, useOneRepo, type PanelProps } from './parts'
+import { panelOf } from '../known'
+import { isUnread, NotRead, useOneRef, useOneRepo, useOneWorkflow, type PanelProps } from './parts'
 
 const fixed = { allowed: false, open: () => undefined }
 
-const split: Readonly<Record<string, CostBy>> = {
+const lists: Readonly<Record<string, CostList>> = {
   'cost-repositories': 'repositories',
   'cost-workflows': 'workflows',
   'cost-runners': 'runners',
+  'cost-jobs': 'jobs',
 }
 
 const OfMonth = ({ panel }: PanelProps) => {
-  const month = useCostMonth(useOneRepo())
+  const repo = useOneRepo()
+  const workflow = useOneWorkflow()
+  const ref = useOneRef()
+  const month = useCostMonth(repo, ...(panelOf(panel)?.whole ? [] : [workflow, ref]))
   const { data, isLoading, error, refetch } = month
   const first = useFirstLoad(isLoading, data !== undefined)
   if (isUnread(month)) return <NotRead panel={panel} error={error} onRetry={refetch} />
+  const shared = { data: undefined, month: data, first, size: 'fill' } as const
   switch (panel) {
     case 'cost-month':
       return <Figures data={undefined} month={data} />
     case 'cost-budgets':
-      return <Budgets month={data} first={first} edit={fixed} />
+      return <CostTable {...shared} firstMonth={first} list="budgets" edit={fixed} />
     default:
-      return <Month month={data} first={first} />
+      return <CostOverTime {...shared} by="repositories" chart="month" />
   }
 }
 
 const OfRange = ({ panel }: PanelProps) => {
   const [stackedBy, setStackedBy] = useState<CostBy>('repositories')
-  const cost = useCostWindow(useOneRepo())
+  const cost = useCostWindow(useOneRepo(), useOneWorkflow(), useOneRef())
   const { data, isLoading, error, refetch } = cost
   const first = useFirstLoad(isLoading, data !== undefined)
   if (isUnread(cost)) return <NotRead panel={panel} error={error} onRetry={refetch} />
-  const by = split[panel]
-  if (by) return <Breakdown data={data} by={by} first={first} />
+  const shared = { data, month: undefined, first, size: 'fill' } as const
+  const list = lists[panel]
+  if (list) return <CostTable {...shared} firstMonth={false} list={list} edit={fixed} />
   switch (panel) {
     case 'cost-days':
-      return <Days data={data} by={stackedBy} first={first} onBy={setStackedBy} />
+      return <CostOverTime {...shared} by={stackedBy} chart="days" onBy={setStackedBy} />
     case 'cost-why-lost':
-      return <Lost data={data} first={first} />
-    case 'cost-jobs':
-      return <Jobs data={data} first={first} />
+      return <LostPanel data={data} first={first} size="fill" />
     default:
       return <Figures data={data} month={undefined} />
   }

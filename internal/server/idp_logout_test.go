@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -149,7 +150,9 @@ func TestLogoutTokensThatAreRefused(t *testing.T) {
 func assertProviderLogoutOnEveryReplica(t *testing.T, shared *state.Stores) {
 	t.Helper()
 	f := newSSOFixtureTweaked(t, ssoPolicy, func(a *auth.Auth, _ *Options) { a.State = shared })
-	f.allow("erin-gh", "o/web")
+	id := strconv.FormatInt(time.Now().UnixNano(), 36)
+	sub, sid, account := "erin-"+id, "s-"+id, "erin-gh-"+id
+	f.allow(account, "o/web")
 	second := &auth.Auth{
 		Keys: f.auth.Keys, ClientID: f.auth.ClientID, ClientSecret: f.auth.ClientSecret, PublicURL: f.auth.PublicURL, WebBase: f.auth.WebBase,
 		Secure: true, Now: f.auth.Now, StaticLinks: f.auth.StaticLinks, NewClient: f.auth.NewClient, IDP: f.auth.IDP, State: shared,
@@ -157,11 +160,11 @@ func assertProviderLogoutOnEveryReplica(t *testing.T, shared *state.Stores) {
 	other := newTestServer(t, newFakeHub(), f.store, Options{
 		Mode: core.ModeServer, Auth: second, Authz: &guard.PolicyAuthorizer{Auth: second, Policy: f.policy}, Policy: f.policy, Repos: []string{"o/*"}, SecureCookies: true,
 	}).Handler()
-	c := f.signInAt(t, "erin", "s-1", "erin-gh")
+	c := f.signInAt(t, sub, sid, account)
 	if !f.alive(f.h, c) || !f.alive(other, c) {
 		t.Fatal("a session must work on both replicas")
 	}
-	if rec := f.providerLogout(func(c map[string]any) { c["sid"] = "s-1" }); rec.Code != http.StatusOK {
+	if rec := f.providerLogout(func(c map[string]any) { c["sid"] = sid }); rec.Code != http.StatusOK {
 		t.Fatalf("logout: %d", rec.Code)
 	}
 	if f.alive(f.h, c) || f.alive(other, c) {

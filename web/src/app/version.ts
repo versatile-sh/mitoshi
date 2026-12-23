@@ -3,6 +3,8 @@ import { createExternalStore } from '../lib/externalStore'
 
 const SEEN = 'mitoshi:versions'
 const PLACES = 'mitoshi:places'
+const AGAIN = 'mitoshi:again'
+const AGAIN_MS = 60_000
 const MOST_SEEN = 20
 const LOOK_MS = 400
 const PAUSE_MS = 4000
@@ -65,6 +67,22 @@ export const loadVersion = (next: string, to: string = place()): void => {
   const kept: Kept = { at: to, places: placesNow() }
   sessionStorage.setItem(PLACES, JSON.stringify(kept))
   location.reload()
+}
+
+/** Loads this version anew, for a piece of it that never arrived. */
+export const loadAgain = (to?: string): void => {
+  sessionStorage.setItem(AGAIN, String(Date.now()))
+  loadVersion(running() ?? '', to)
+}
+
+/** Whether a page that loads anew would have the piece in `file`: it can be had now, and no page of this tab loaded anew for one in the last minute. */
+export const canLoadAgain = async (file: string | null): Promise<boolean> => {
+  if (Date.now() - Number(sessionStorage.getItem(AGAIN) ?? 0) < AGAIN_MS) return false
+  if (file === null) return navigator.onLine
+  return fetch(file).then(
+    (r) => r.ok,
+    () => false,
+  )
 }
 
 const isKept = (v: unknown): v is Kept =>

@@ -33,7 +33,8 @@ import type {
 } from './types'
 
 export type ScopeArg = TimeQuery & ResultFilter & { repo: string; org: string }
-export type TestSort = 'failing' | 'flaky' | 'slowest'
+/** An order of the tests; every one but `all` holds only the tests that have the figure behind it. */
+export type TestSort = 'all' | 'failing' | 'flaky' | 'slowest'
 
 /** What the tests over a time range are asked for: their order, and a file, a text or a band. */
 export type TestsArg = ScopeArg & Pick<ResultFocus, 'spec' | 'q' | 'severity'> & { sort: TestSort }
@@ -50,7 +51,7 @@ export const byCursor = {
   getNextPageParam: (last: { next: string }): string | undefined => last.next || undefined,
 }
 
-type PageOf<A> = { queryArg: A; pageParam: string }
+export type PageOf<A> = { queryArg: A; pageParam: string }
 
 /** The query of one page of a list. */
 export const pageOf = <A extends ScopeArg>({ queryArg, pageParam }: PageOf<A>) => ({
@@ -62,14 +63,15 @@ export const pageOf = <A extends ScopeArg>({ queryArg, pageParam }: PageOf<A>) =
 const narrowing = ['repo', 'until', 'spec', 'q', 'severity', ...resultFilters] as const
 
 /** The answer as the server gave it, or sample data narrowed here, because its files do not know the filters. */
-export const inDemo = async <T, A extends ResultFocus & { repo: string; until?: string }>(
+export const inDemo = async <T, A extends ScopeArg & ResultFocus>(
   answer: T,
-  { queryArg }: { queryArg: A },
+  page: PageOf<A>,
   narrow: (by: typeof import('./demoFilter')) => (answer: T, asked: A, fleet: E2EFleet) => T,
 ): Promise<T> => {
+  const { queryArg } = page
   if (currentTransport().mode !== 'demo' || narrowing.every((k) => !queryArg[k])) return answer
-  const file = await fetch(currentTransport().url({ path: 'e2e' }))
-  return narrow(await import('./demoFilter'))(answer, queryArg, readFleet(await file.json()))
+  const file = await fetch(currentTransport().url({ path: 'e2e', params: { repo: queryArg.repo } }))
+  return narrow(await import('./demoFilter'))(answer, pageOf(page), readFleet(await file.json()))
 }
 
 export const e2eApi = api.injectEndpoints({
@@ -101,7 +103,7 @@ export const e2eApi = api.injectEndpoints({
     e2eFleet: b.infiniteQuery<E2EFleet, ScopeArg & { step?: 'hour' }, string>({
       infiniteQueryOptions: byCursor,
       query: (page) => ({ path: 'e2e', params: pageOf(page) }),
-      transformResponse: (body: unknown, _, page) => inDemo(readFleet(body), page, (by) => by.narrowFleet),
+      transformResponse: (body: unknown, _, page) => inDemo(readFleet(body), page, (by) => by.pageOfFleet),
       providesTags: ['Live'],
     }),
     e2eSuites: b.infiniteQuery<E2ESuites, ScopeArg, string>({

@@ -20,8 +20,8 @@
 2026-12-18T13:18:18.5000000Z #11 exporting layers done
 2026-12-18T13:18:29.0000000Z ##[group]Run go test -tags integration ./...
 2026-12-18T13:18:29.0000000Z ##[endgroup]
-2026-12-18T13:19:56.6000000Z ok  	github.com/versatile-sh/orders-api/internal/config	0.538s
-2026-12-18T13:21:24.2000000Z ok  	github.com/versatile-sh/orders-api/internal/store	6.067s
-2026-12-18T13:22:51.8000000Z ok  	github.com/versatile-sh/orders-api/internal/server	14.350s
-2026-12-18T13:24:19.4000000Z ok  	github.com/versatile-sh/orders-api/cmd/orders-api	0.412s
-2026-12-18T13:25:47.0000000Z Post job cleanup.
+2026-12-18T13:20:07.0000000Z ok  	github.com/versatile-sh/orders-api/internal/config	0.590s
+2026-12-18T13:21:45.0000000Z ok  	github.com/versatile-sh/orders-api/internal/store	6.644s
+2026-12-18T13:23:23.0000000Z ok  	github.com/versatile-sh/orders-api/internal/server	15.650s
+2026-12-18T13:25:01.0000000Z ok  	github.com/versatile-sh/orders-api/cmd/orders-api	0.412s
+2026-12-18T13:26:39.0000000Z Post job cleanup.

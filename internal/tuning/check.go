@@ -7,7 +7,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/detect"
 )
 
-// MaxErrorPct is the most a model may miss the measured wall time by, in percent, before it is refused.
+// MaxErrorPct is the most a model may miss the measured duration by, in percent, before it is refused.
 const MaxErrorPct = 10.0
 
 // Check says how well a model explains the runs it was fitted on. ReplayPct is the median and WorstPct the largest miss when each run

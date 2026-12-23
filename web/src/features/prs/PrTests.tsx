@@ -1,10 +1,9 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { runHref } from '../../app/route'
 import { plural } from '../../lib/format'
 import { runIdLabel } from '../../lib/runName'
 import {
   Badge,
-  Button,
   Cell,
   ClipLink,
   CopyButton,
@@ -31,21 +30,25 @@ import {
   type GroupId,
   type TestGroup,
 } from '../e2e/compareDerive'
+import { causeParts } from '../e2e/causeText'
 import { pullForAI } from '../e2e/compareForAI'
 import type { ComparedTest, PullTests, RunComparison, ToolComparison } from '../e2e/compareTypes'
 import { ms, notOn, suiteOf, titleOf } from '../e2e/derive'
-import { OutcomeIcon } from '../e2e/parts'
+import { OutcomeIcon, setUpReports } from '../e2e/parts'
 import type { Outcome } from '../e2e/types'
-import { stackName } from '../e2e/stacks'
+import { listText, stackName } from '../e2e/stacks'
 import { PrInterface } from '../interface/PrInterface'
 import type { PullInterface, PullRunInterface } from '../interface/types'
+import { GuidedEmpty } from '../onboarding/empty'
+import { Caret } from '../run/Caret'
+import { Fold } from './Fold'
 import './prTests.css'
 
 const SHOWN = 6
 const MOST = 50
 
-const REASON =
-  'What the change did to the tests is read whole beside the workflows: new failures come first and long lists fold behind one row.'
+const INFO =
+  'Each run of the latest commit against the newest earlier run of the same workflow with test reports on the base branch. A test opens in its run.'
 
 const mark: Partial<Record<GroupId, { label: (base: string) => string; tone: Tone }>> = {
   new: { label: () => 'New', tone: 'danger' },
@@ -95,6 +98,20 @@ const stateOf = (c: RunComparison, t: ToolComparison): State => {
   return { icon: 'check', tone: 'ok', label: aside > 0 ? 'Only quarantined tests failed' : 'No test failed' }
 }
 
+/** What keeps each tool of a run from being compared whole. What several of them lack stands at the first one, with the names of the others. */
+const doubtsByTool = (c: RunComparison): string[][] => {
+  const own = c.runs.map((tool) => doubtsOf({ ...c, runs: [tool] }, tool.framework))
+  return own.map((texts, i) =>
+    texts
+      .filter((text) => !own.slice(0, i).some((said) => said.includes(text)))
+      .map((text) => {
+        const others = c.runs.filter((_, k) => k > i && own[k]?.includes(text))
+        if (others.length === 0) return text
+        return `${text} The same goes for ${listText(others.map((t) => stackName(t.framework)))}.`
+      }),
+  )
+}
+
 const Tallies = ({ tool }: { tool: ToolComparison }) => {
   const list = tallyOf(tool)
   const partial = list.every((t) => t.partial)
@@ -106,37 +123,13 @@ const Tallies = ({ tool }: { tool: ToolComparison }) => {
   ))
 }
 
-const Head = ({ c, tool, state }: { c: RunComparison; tool?: ToolComparison; state: State }) => (
-  <header className="pr-wf-head">
-    <span className={`status-icon tone-${state.tone}`} role="img" aria-label={state.label}>
-      <Icon name={state.icon} />
-    </span>
-    <h3 className="pr-wf-name">{c.workflow || 'Workflow'}</h3>
-    {tool ? <span className="pr-test-line">{stackName(tool.framework)}</span> : null}
-    <RouteLink
-      className="mono goes"
-      to={runHref({ repo: c.repo, id: c.run_id, attempt: c.run_attempt }, { tab: 'tests' })}
-    >
-      run {c.run_number > 0 ? `#${c.run_number}` : runIdLabel(c.run_id)}
-    </RouteLink>
-    {tool && !isLost(tool) ? (
-      <>
-        <Tallies tool={tool} />
-        <span className="pr-wf-stats mono muted">
-          {tool.totals.passed} of {tool.totals.tests} passed
-          {tool.duration_ms === null ? '' : ` · ${ms(tool.duration_ms)}`}
-        </span>
-      </>
-    ) : null}
-  </header>
-)
-
 const TestRow = ({ test: t, outcome, group, to, base }: Listed & { to: string; base: string }) => {
   const label = mark[group]?.label(base)
   const suite = suiteOf(t)
+  const cause = t.error ? causeParts(t.error) : null
   return (
-    <li className={group === 'new' ? 'pr-test is-failed' : 'pr-test'}>
-      <OutcomeIcon outcome={outcome} />
+    <li className="pr-test">
+      <OutcomeIcon outcome={outcome} size={14} />
       <span className="pr-test-text">
         <ClipLink
           className="pr-test-name row-link"
@@ -145,7 +138,8 @@ const TestRow = ({ test: t, outcome, group, to, base }: Listed & { to: string; b
             <span className="pr-test-tip">
               <span>{t.title_path.join(' › ')}</span>
               <span>{[t.spec, t.project].filter(Boolean).join(' · ')}</span>
-              {t.error ? <span className="mono">{t.error}</span> : null}
+              {cause ? <span className="pr-test-cause mono">{cause.name}</span> : null}
+              {cause?.about ? <span className="mono">{cause.about}</span> : null}
             </span>
           }
         >
@@ -157,24 +151,25 @@ const TestRow = ({ test: t, outcome, group, to, base }: Listed & { to: string; b
           ) : null}
           <span>{titleOf(t)}</span>
         </ClipLink>
-        {t.error ? <span className="pr-test-error mono clip">{t.error}</span> : null}
+        {cause ? (
+          <span className="pr-test-error mono clip">
+            {[cause.name, cause.about].filter(Boolean).join(' · ')}
+          </span>
+        ) : null}
         <span className="pr-test-where muted clip">{[suite, t.project].filter(Boolean).join(' · ')}</span>
       </span>
-      {label ? <Badge tone={mark[group]?.tone ?? 'neutral'}>{label}</Badge> : null}
-      {t.project ? <span className="pr-test-project muted clip">{t.project}</span> : null}
-      <span className="pr-job-time mono muted">{t.duration_ms === null ? '–' : ms(t.duration_ms)}</span>
-      <span className="pr-job-go" aria-hidden>
-        <Icon name="chevron-right" size={14} />
-      </span>
+      <span className="pr-test-project muted clip">{t.project}</span>
+      <span>{label ? <Badge tone={mark[group]?.tone ?? 'neutral'}>{label}</Badge> : null}</span>
+      <span className="fold-row-time mono">{t.duration_ms === null ? '–' : ms(t.duration_ms)}</span>
     </li>
   )
 }
 
 const Against = ({ c, tool, now }: { c: RunComparison; tool: ToolComparison; now: number }) => {
   const { base } = tool
-  if (!base) return <p className="pr-test-line muted">Nothing to compare with. {noBaseText(tool, c)}</p>
+  if (!base) return <span>Nothing to compare with. {noBaseText(tool, c)}</span>
   return (
-    <p className="pr-test-line muted">
+    <span>
       {groupsOf(tool).length === 0 && isWhole(tool) ? 'No difference from' : 'Compared with'}{' '}
       <RouteLink
         className="goes"
@@ -186,7 +181,7 @@ const Against = ({ c, tool, now }: { c: RunComparison; tool: ToolComparison; now
         {baseName(c, base)}
       </RouteLink>
       , <RelativeTime at={base.at} now={now} />
-    </p>
+    </span>
   )
 }
 
@@ -200,7 +195,7 @@ const Tests = ({ c, tool }: { c: RunComparison; tool: ToolComparison }) => {
   return (
     <>
       {rows.length > 0 ? (
-        <ul className="pr-jobs">
+        <ul className="fold-rows">
           {(open ? rows : rows.slice(0, SHOWN)).map((row) => (
             <TestRow
               key={row.test.id}
@@ -209,19 +204,24 @@ const Tests = ({ c, tool }: { c: RunComparison; tool: ToolComparison }) => {
               to={runHref(at, { tab: 'tests', tests: { ...compare, test: row.test.id } })}
             />
           ))}
+          {rows.length > SHOWN ? (
+            <li>
+              <button
+                type="button"
+                className="fold-row fold-rest"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+              >
+                <Caret open={open} />
+                <span className="fold-row-name">
+                  {open ? 'Show fewer tests' : plural(rows.length - SHOWN, 'more test')}
+                </span>
+              </button>
+            </li>
+          ) : null}
         </ul>
       ) : null}
-      {rows.length > SHOWN ? (
-        <Button
-          variant="ghost"
-          icon={open ? 'chevron-down' : 'chevron-right'}
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-        >
-          {open ? 'Show fewer tests' : `Show ${plural(rows.length - SHOWN, 'more test')}`}
-        </Button>
-      ) : null}
-      <p className="pr-test-line muted">
+      <p className="fold-why">
         {restOf(groups)}
         {cut > 0 ? `${plural(cut, 'more test')} ${cut === 1 ? 'is' : 'are'} not listed. ` : ''}
         <RouteLink className="goes" to={runHref(at, { tab: 'tests', tests: compare })}>
@@ -232,41 +232,112 @@ const Tests = ({ c, tool }: { c: RunComparison; tool: ToolComparison }) => {
   )
 }
 
-const ToolSection = ({ c, tool, now }: { c: RunComparison; tool: ToolComparison; now: number }) => {
-  const closed = closedText(c, tool)
+type EntryProps = {
+  c: RunComparison
+  tool?: ToolComparison
+  state: State
+  end?: ReactNode
+  foot?: ReactNode
+  children: ReactNode
+}
+
+const Entry = ({ c, tool, state, end, foot, children }: EntryProps) => {
+  const [open, setOpen] = useState(true)
+  const name = [c.workflow || 'Workflow', tool ? stackName(tool.framework) : ''].filter(Boolean).join(' · ')
   return (
-    <section className="pr-wf" aria-label={`${c.workflow}, ${stackName(tool.framework)}`}>
-      <Head c={c} tool={tool} state={stateOf(c, tool)} />
-      {isLost(tool) ? null : <Against c={c} tool={tool} now={now} />}
-      {doubtsOf({ ...c, runs: [tool] }, tool.framework).map((text) => (
+    <Fold
+      open={open}
+      onFold={() => setOpen(!open)}
+      label={`Tests of ${name}`}
+      leads
+      mark={
+        <span className={`status-icon tone-${state.tone}`} role="img" aria-label={state.label}>
+          <Icon name={state.icon} size={14} />
+        </span>
+      }
+      name={
+        <ClipLink
+          className="fold-name row-link"
+          to={runHref(
+            { repo: c.repo, id: c.run_id, attempt: c.run_attempt },
+            { tab: 'tests', ...(tool ? { tests: { tool: tool.framework } } : {}) },
+          )}
+          tip={name}
+        >
+          {name}
+        </ClipLink>
+      }
+      end={end}
+      foot={
+        <>
+          <span className="mono">{c.run_number > 0 ? `#${c.run_number}` : runIdLabel(c.run_id)}</span>
+          {foot}
+        </>
+      }
+    >
+      {children}
+    </Fold>
+  )
+}
+
+type ToolEntryProps = { c: RunComparison; tool: ToolComparison; doubts: readonly string[]; now: number }
+
+const ToolEntry = ({ c, tool, doubts, now }: ToolEntryProps) => {
+  const closed = closedText(c, tool)
+  const lost = isLost(tool)
+  return (
+    <Entry
+      c={c}
+      tool={tool}
+      state={stateOf(c, tool)}
+      end={
+        lost ? null : (
+          <span className="mono">
+            {tool.totals.passed} of {tool.totals.tests} passed
+            {tool.duration_ms === null ? '' : ` · ${ms(tool.duration_ms)}`}
+          </span>
+        )
+      }
+      foot={
+        lost ? null : (
+          <>
+            <Tallies tool={tool} />
+            <Against c={c} tool={tool} now={now} />
+          </>
+        )
+      }
+    >
+      {doubts.map((text) => (
         <Note key={text} icon="alert">
           {text}
         </Note>
       ))}
       {closed ? <Note icon="info">{closed}</Note> : null}
-      {isLost(tool) ? null : <Tests c={c} tool={tool} />}
-    </section>
+      {lost ? null : <Tests c={c} tool={tool} />}
+    </Entry>
   )
 }
 
-const SilentRun = ({ c }: { c: RunComparison }) => (
-  <section className="pr-wf" aria-label={c.workflow}>
-    <Head c={c} state={c.running ? GOING : MISSING} />
-    <p className="pr-test-line muted">{silentText(c)}</p>
-  </section>
-)
+const RunEntries = ({ c, now }: { c: RunComparison; now: number }) => {
+  if (c.runs.length === 0)
+    return (
+      <Entry c={c} state={c.running ? GOING : MISSING}>
+        <p className="fold-why">{silentText(c)}</p>
+      </Entry>
+    )
+  const doubts = doubtsByTool(c)
+  return c.runs.map((tool, i) => (
+    <ToolEntry key={tool.framework} c={c} tool={tool} doubts={doubts[i] ?? []} now={now} />
+  ))
+}
 
 const Body = ({ pull, now, ui }: { pull: PullTests; now: number; ui: readonly PullRunInterface[] }) => (
-  <div className="pr-wfs">
-    {pull.runs.map((c) =>
-      c.runs.length > 0 ? (
-        c.runs.map((tool) => (
-          <ToolSection key={`${c.run_id}-${tool.framework}`} c={c} tool={tool} now={now} />
-        ))
-      ) : (
-        <SilentRun key={c.run_id} c={c} />
-      ),
-    )}
+  <>
+    <ul className="folds" aria-label="Tests by run">
+      {pull.runs.map((c) => (
+        <RunEntries key={c.run_id} c={c} now={now} />
+      ))}
+    </ul>
     <PrInterface repo={pull.repo} runs={ui} />
     {pull.reading > 0 ? (
       <div className="pr-test-wait">
@@ -278,12 +349,12 @@ const Body = ({ pull, now, ui }: { pull: PullTests; now: number; ui: readonly Pu
       </div>
     ) : null}
     {pull.not_read > 0 ? (
-      <p className="pr-test-line muted">
+      <p className="folds-more pr-test-line muted">
         {plural(pull.not_read, 'more run')} of this commit {pull.not_read === 1 ? 'was' : 'were'} not checked
         for tests.
       </p>
     ) : null}
-  </div>
+  </>
 )
 
 export type PrTestsProps = {
@@ -298,22 +369,22 @@ export type PrTestsProps = {
   now: number
 }
 
-/** What a pull request did to the tests of every stack: each run of its latest commit against the base, new failures first, every row opening its test, and then what it did to the interface. Absent while nothing says that there are tests. */
+/** What a pull request did to the tests of every stack: each run of its latest commit against the base, new failures first, every row opening its test, and then what it did to the interface. Without a report it says how to send one. */
 export const PrTests = ({ answer, ui, now }: PrTestsProps) => {
   const { currentData: pull, isError, error, reading, refetch } = answer
-  const failed = !pull && isError && !reading
   const surfaces = ui?.runs ?? []
-  if (!failed && (!pull || (pull.runs.length === 0 && pull.reading === 0 && surfaces.length === 0)))
-    return null
+  const nothing = pull !== undefined && pull.runs.length === 0 && surfaces.length === 0
+  const waits = nothing ? pull.reading + pull.looking > 0 : !pull
+  const none = nothing && !waits
   const tools = pull?.runs.flatMap((c) => c.runs) ?? []
   return (
     <Cell
       id="pr-tests"
-      size="flow"
-      reason={REASON}
+      size="fill"
+      {...(none ? {} : { body: 'list' as const })}
       title="Tests"
       meta={pull && pull.runs.length > 0 ? plural(pull.runs.length, 'run') : undefined}
-      info="Each run of the latest commit against the newest earlier run of the same workflow with test reports on the base branch. A test opens in its run."
+      info={INFO}
       actions={
         pull && tools.length > 0 ? (
           <CopyButton
@@ -324,10 +395,18 @@ export const PrTests = ({ answer, ui, now }: PrTestsProps) => {
         ) : undefined
       }
     >
-      {pull ? (
+      {none ? (
+        <GuidedEmpty
+          title="No test report on this commit"
+          why={`${pull.not_read > 0 ? `${plural(pull.not_read, 'run')} of it could not be looked into. ` : ''}Upload the report of the tests as an artifact, whatever tool wrote it. This tab then says which tests this pull request broke, which ones it repaired and which ones failed before.`}
+          action={setUpReports}
+        />
+      ) : pull && (!waits || pull.reading > 0) ? (
         <Body pull={pull} now={now} ui={surfaces} />
-      ) : (
+      ) : !pull && isError && !reading ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
+      ) : (
+        <Skeleton lines={8} />
       )}
     </Cell>
   )

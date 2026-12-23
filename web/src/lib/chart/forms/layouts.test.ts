@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { cellStep, hottest, labelLeft, namedEdges, peakOf, shade, strideOf } from './grid'
+import { cellStep, hottest, labelLeft, namedEdges, peakOf, shade, shadeWithin, strideOf } from './grid'
 import { nearest, type PlacedPoint } from './Scatter'
 import { squarify } from './squarify'
-import { isRest, tileAt, TREEMAP_MAX, tilesOf } from './treemapLayout'
+import { isRest, nameIn, tileAt, tilesOf, TREEMAP_MAX } from './treemapLayout'
 
 const at = (x: number, y: number, r = 5): PlacedPoint => ({
   x,
@@ -10,6 +10,8 @@ const at = (x: number, y: number, r = 5): PlacedPoint => ({
   r,
   point: { id: `${x}`, x, y, color: 'red', label: '' },
 })
+
+const inSpans = (v: number): number => shadeWithin(v, [10, 60, 300])
 
 const node = (id: string, value: number) => ({ id, label: id, value, color: 'red' })
 
@@ -30,6 +32,16 @@ describe('a heat grid', () => {
     expect(shade(9, 9)).toBe(1)
     expect(shade(1, 9)).toBeGreaterThan(0.14)
     expect(shade(5, 0)).toBe(0)
+  })
+
+  it('gives each span of `bounds` one shade, so that one long wait does not hide the others', () => {
+    expect(inSpans(0)).toBe(0)
+    expect(inSpans(2)).toBe(inSpans(10))
+    expect(inSpans(61)).toBe(inSpans(300))
+    expect(inSpans(301)).toBe(1)
+    expect(inSpans(90_000)).toBe(1)
+    const shades = [10, 60, 300].map(inSpans)
+    expect(shades).toEqual(shades.toSorted((a, b) => a - b))
   })
 
   it('names every column that fits and keeps one step when they do not', () => {
@@ -116,5 +128,15 @@ describe('tilesOf', () => {
     const rest = tiles.find((t) => isRest(t.id))
     expect(tiles).toHaveLength(TREEMAP_MAX)
     expect(rest?.label).toBe(`${5000 - TREEMAP_MAX + 1} more`)
+  })
+})
+
+describe('nameIn', () => {
+  it('writes the whole name, then the part that tells it apart, and cuts that one last', () => {
+    const tile = { label: 'orders-api · nightly', short: 'nightly' }
+    expect(nameIn(tile, 500, 'x')).toBe('orders-api · nightly')
+    expect(nameIn(tile, 60, 'x')).toBe('nightly')
+    expect(nameIn(tile, 40, 'x')).toMatch(/^nig.*…$/)
+    expect(nameIn({ label: 'orders-api' }, 40, 'x')).toMatch(/^ord.*…$/)
   })
 })

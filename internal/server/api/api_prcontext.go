@@ -50,7 +50,7 @@ func (s *Handlers) PRFiles(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := src.PullRequestFiles(r.Context(), repo, number, head)
 	if err != nil {
-		s.log.Warn("pull request files failed", "repo", repo, "number", number, "err", err.Error())
+		s.log.WarnContext(r.Context(), "pull request files failed", "repo", repo, "number", number, "err", err.Error())
 		httpx.UpstreamProblem(s.now, w, r, err, "pull request files unavailable")
 		return
 	}
@@ -71,7 +71,7 @@ func (s *Handlers) PRContext(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := src.PullRequestContext(r.Context(), repo, number)
 	if err != nil {
-		s.log.Warn("pull request context failed", "repo", repo, "number", number, "err", err.Error())
+		s.log.WarnContext(r.Context(), "pull request context failed", "repo", repo, "number", number, "err", err.Error())
 		httpx.UpstreamProblem(s.now, w, r, err, "pull request context unavailable")
 		return
 	}
@@ -114,7 +114,7 @@ func (s *Handlers) RunWorkflow(w http.ResponseWriter, r *http.Request) {
 	}
 	text, err := wt.WorkflowText(r.Context(), v.Run)
 	if err != nil {
-		s.log.Warn("workflow text failed", "repo", v.Run.Repo, "run", v.Run.ID, "err", err.Error())
+		s.log.WarnContext(r.Context(), "workflow text failed", "repo", v.Run.Repo, "run", v.Run.ID, "err", err.Error())
 		httpx.UpstreamProblem(s.now, w, r, err, "workflow file unavailable")
 		return
 	}

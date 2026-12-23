@@ -106,6 +106,21 @@ func (s *Handlers) Config(w http.ResponseWriter, r *http.Request) {
 	if s.unread(repos, listing) {
 		doc["unread"] = true
 	}
+	if s.deps.FirstOwner != nil {
+		if owner := s.deps.FirstOwner(); owner != "" {
+			doc["first_owner"] = owner
+		}
+	}
+	if s.deps.LeftOut != nil {
+		if n := s.deps.LeftOut(); n > 0 {
+			doc["left_out"] = n
+		}
+	}
+	if s.deps.NotFollowed != nil {
+		if n := s.deps.NotFollowed(); n > 0 {
+			doc["not_followed"] = n
+		}
+	}
 	if len(repos) == 0 && emptyReason != "" {
 		doc["empty_reason"] = emptyReason
 		if s.opt.Org != "" {
@@ -113,13 +128,20 @@ func (s *Handlers) Config(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if signedIn {
+		if s.opt.GitHubWeb != "" {
+			doc["github_web"] = s.opt.GitHubWeb
+		}
 		doc["features"] = dto.FeaturesView{Features: ac.Features, AI: s.opt.AI.Assistant()}
-		doc["dashboard"] = ac.Dashboard
+		if s.settings.SharesDashboards() {
+			doc["shared_dashboards"] = true
+		}
+		panelRepos := s.panelReader(r, repos)
+		doc["dashboard"] = ac.Dashboard.For(panelRepos)
 		if x := s.extensionsView(); x != nil {
 			doc["extensions"] = x
 		}
 		if live, ok := s.settings.LiveDashboard(); ok {
-			doc["dashboard"] = live
+			doc["dashboard"] = live.For(panelRepos)
 		}
 		doc["sinks"] = dto.MaskSinks(ac.SinkSpecs(), s.sinkReader(repos))
 		if open := s.badgeViews(ac, s.sinkReader(repos)); len(open) > 0 {
@@ -134,6 +156,17 @@ func (s *Handlers) Config(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	httpx.WriteJSON(w, http.StatusOK, doc)
+}
+
+func (s *Handlers) panelReader(r *http.Request, visible []string) func(repo string) bool {
+	isVisible := s.sinkReader(visible)
+	return func(repo string) bool {
+		if isVisible(repo) {
+			return true
+		}
+		code, _ := s.G.CheckWith(r, repo, false, rbac.ActionReadRuns)
+		return code == 0
+	}
 }
 
 func (s *Handlers) unread(repos []string, listing bool) bool {
@@ -270,7 +303,7 @@ func (s *Handlers) Runs(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]model.RunSummary, 0, limit)
 	for _, rs := range inRange(s.runs(r.Context(), repo), since, until) {
-		if workflow != "" && !strings.EqualFold(rs.Workflow, workflow) {
+		if !model.OfWorkflow(rs.Workflow, workflow) {
 			continue
 		}
 		if branch != "" && rs.Branch != branch {
@@ -291,6 +324,10 @@ func (s *Handlers) view(w http.ResponseWriter, r *http.Request, actions ...rbac.
 	return s.viewWith(w, r, httpx.PlainFail, actions...)
 }
 
+func (s *Handlers) viewOfJobs(w http.ResponseWriter, r *http.Request, fail httpx.FailFunc, actions ...rbac.Action) (model.RunView, bool) {
+	return s.viewWith(w, r.WithContext(model.WithoutSteps(r.Context())), fail, actions...)
+}
+
 func (s *Handlers) viewWith(w http.ResponseWriter, r *http.Request, fail httpx.FailFunc, actions ...rbac.Action) (model.RunView, bool) {
 	repo, id, attempt, ok := RunParams(w, r, fail)
 	if !ok || !s.authorizeWith(w, r, fail, repo, actions...) {
@@ -298,7 +335,7 @@ func (s *Handlers) viewWith(w http.ResponseWriter, r *http.Request, fail httpx.F
 	}
 	v, err := s.deps.Hub.View(r.Context(), repo, id, attempt)
 	if err != nil {
-		s.log.Warn("view failed", "repo", repo, "run", id, "err", err.Error())
+		s.log.WarnContext(r.Context(), "view failed", "repo", repo, "run", id, "err", httpx.Ended(r.Context(), err).Error())
 		httpx.UpstreamProblem(s.now, w, r, err, "run unavailable")
 		return model.RunView{}, false
 	}
@@ -380,7 +417,7 @@ func (s *Handlers) Analysis(w http.ResponseWriter, r *http.Request) {
 		if wt, ok := s.deps.Workflows.(model.WorkflowTextSource); ok && !(s.opt.LocalRuns && sources.IsLocalRepo(v.Run.Repo)) {
 			text, err := wt.WorkflowText(r.Context(), v.Run)
 			if err != nil {
-				s.log.Warn("workflow text unavailable", "repo", v.Run.Repo, "run", v.Run.ID, "err", err.Error())
+				s.log.WarnContext(r.Context(), "workflow text unavailable", "repo", v.Run.Repo, "run", v.Run.ID, "err", err.Error())
 			}
 			in.WorkflowYAML = text
 		}
@@ -436,7 +473,7 @@ func (s *Handlers) Trends(w http.ResponseWriter, r *http.Request) {
 		points = append(points, trendPoint(run))
 	}
 	for _, rs := range inRange(s.runs(r.Context(), repo), since, until) {
-		if _, dup := have[rs.ID]; dup || rs.Status != model.StatusCompleted || (workflow != "" && !strings.EqualFold(rs.Workflow, workflow)) {
+		if _, dup := have[rs.ID]; dup || rs.Status != model.StatusCompleted || !model.OfWorkflow(rs.Workflow, workflow) {
 			continue
 		}
 		have[rs.ID] = struct{}{}

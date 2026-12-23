@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"cmp"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -12,9 +14,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/e2estats"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/api"
 )
@@ -32,9 +36,27 @@ Deploy preview 935 - 935 skipped:
 All checks 935 938 944 failure: Set up job 2, Check the other jobs 3, Complete job 1
 `
 
+var remembered = sync.OnceValues(func() (*writer, error) {
+	w, err := simulated()
+	if err != nil {
+		return nil, err
+	}
+	past := newWriter(w, committed).remembering(w.repo(shopRepo))
+	return past, past.err
+})
+
+func shopPast(t *testing.T) *writer {
+	t.Helper()
+	past, err := remembered()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &writer{w: past.w, handler: past.handler}
+}
+
 func shopWriter(t *testing.T) (*writer, *simRun) {
 	t.Helper()
-	w, err := simulate(committed)
+	w, err := simulated()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +154,7 @@ func TestTheShopRunTellsHitsFromMisses(t *testing.T) {
 
 func TestTheShopRunHoldsItsTests(t *testing.T) {
 	t.Parallel()
-	g, _ := shopWriter(t)
+	g := shopPast(t)
 	report := answer[model.E2ERunReport](t, g, "run/e2e")
 	totals := map[string]string{}
 	for _, r := range report.Runs {
@@ -153,6 +175,9 @@ func TestTheShopRunHoldsItsTests(t *testing.T) {
 			if media == 0 {
 				t.Errorf("%v has no picture", x.TitlePath)
 			}
+			if x.Outcome == model.E2EFailed && x.Failure != model.E2EFailureNew {
+				t.Errorf("%v is %q, though it passes on the main branch", x.TitlePath, x.Failure)
+			}
 		}
 	}
 	want := map[string]string{
@@ -163,6 +188,145 @@ func TestTheShopRunHoldsItsTests(t *testing.T) {
 	for tool, totalsOf := range want {
 		if totals[tool] != totalsOf {
 			t.Errorf("%s: %q, want %q (all: %v)", tool, totals[tool], totalsOf, totals)
+		}
+	}
+}
+
+func TestThePullRequestOfTheShopAddsOneTestAndBreaksAnother(t *testing.T) {
+	t.Parallel()
+	titles := func(d *model.E2EDelta) (out []string) {
+		if d != nil {
+			for _, x := range d.Tests {
+				out = append(out, strings.Join(x.TitlePath, " › "))
+			}
+		}
+		return out
+	}
+	for _, r := range answer[model.E2EComparison](t, shopPast(t), "run/e2e/compare").Runs {
+		var broken, added, late []string
+		if r.Framework == model.E2EPlaywright {
+			broken, added, late = []string{declinedCard.test}, []string{addedTest}, []string{lateSearch.test}
+		}
+		if got := titles(r.Failed.New); !slices.Equal(got, broken) {
+			t.Errorf("%s broke %v, want %v", r.Framework, got, broken)
+		}
+		if got := titles(r.Added); !slices.Equal(got, added) {
+			t.Errorf("%s has %v added, want %v", r.Framework, got, added)
+		}
+		if got := titles(r.Flaky.Known); !slices.Equal(got, late) || len(titles(r.Flaky.New)) > 0 {
+			t.Errorf("%s has %v flaky as on the main branch and %v flaky for the first time, want %v and none", r.Framework, got, titles(r.Flaky.New), late)
+		}
+	}
+}
+
+func TestTheShopRemembersWhatItsTestsDidBefore(t *testing.T) {
+	t.Parallel()
+	g, s := shopWriter(t)
+	past := shopPast(t)
+	rec, err := g.w.E2EReport(context.Background(), s.run, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	said := map[string]string{}
+	for _, x := range rec.Runs {
+		for _, test := range x.Tests {
+			if test.Test.Outcome == model.E2EPassed {
+				continue
+			}
+			var h model.E2EHistory
+			if err := json.Unmarshal(past.get(pastFolder, "repo", shopRepo, "test", test.Test.ID), &h); err != nil {
+				t.Fatal(err, past.err)
+			}
+			outcomes := make([]string, 0, len(h.Results))
+			for _, one := range h.Results {
+				outcomes = append(outcomes, string(one.Outcome))
+			}
+			said[strings.Join(test.Test.TitlePath, " > ")] = strings.Join(outcomes, " ")
+			if h.Results[0].RunID != savedCardRun {
+				t.Errorf("%v starts at run %d", test.Test.TitlePath, h.Results[0].RunID)
+			}
+		}
+	}
+	runs := 0
+	for _, x := range g.w.repo(shopRepo).runs {
+		if slices.ContainsFunc(g.w.uploads[x.run.ID], func(u upload) bool { return u.report != nil }) {
+			runs++
+		}
+	}
+	if got := said["Checkout > pays with a saved card"]; runs < 40 || got != "failed"+strings.Repeat(" passed", runs-1) {
+		t.Errorf("in %d runs with tests the saved card did %q", runs, got)
+	}
+	if got := said["Search > finds a product by its name"]; strings.Count(got, "flaky") < 2 || strings.Count(got, "passed") < 10 || strings.Contains(got, "failed") {
+		t.Errorf("the search did %q", got)
+	}
+}
+
+func TestTheShopTellsEveryTestOnceForTwoOrders(t *testing.T) {
+	t.Parallel()
+	past := shopPast(t)
+	g, r := &writer{w: past.w, past: past}, past.w.repo(shopRepo)
+	var fleet model.E2EFleet
+	g.read(g.whole(r, "e2e", "repo", shopRepo, "since", window), &fleet)
+	every := g.everyTest(r, []string{"repo", shopRepo, "since", window})
+	slowest := g.everyTest(r, []string{"repo", shopRepo, "since", window, "sort", e2estats.SortSlowest})
+	if g.err != nil {
+		t.Fatal(g.err)
+	}
+	if len(every.Tests) != every.Total || every.Total < 844 || fleet.RunCount != len(fleet.Runs) {
+		t.Errorf("%d of %d tests and %d of %d runs are listed", len(every.Tests), every.Total, len(fleet.Runs), fleet.RunCount)
+	}
+	took := func(s model.E2ETestStat) int64 {
+		if s.P95MS == nil {
+			return 0
+		}
+		return *s.P95MS
+	}
+	slices.SortStableFunc(every.Tests, func(a, b model.E2ETestStat) int { return cmp.Compare(took(b), took(a)) })
+	for i, s := range every.Tests {
+		if s.ID != slowest.Tests[i].ID {
+			t.Fatalf("place %d of the slowest is %v, the server says %v", i, s.TitlePath, slowest.Tests[i].TitlePath)
+		}
+	}
+}
+
+func TestThePagesAroundTheShopRunAgreeWithIt(t *testing.T) {
+	t.Parallel()
+	g, s := shopWriter(t)
+	red := 0
+	for _, j := range s.run.Jobs {
+		if j.Conclusion == model.ConclusionFailure {
+			red++
+		}
+	}
+	jobs := float64(len(s.run.Jobs))
+	want := map[string]any{
+		"repo": shopRepo, "id": float64(s.run.ID), "attempt": 1.0, "number": float64(s.run.Number), "workflow": s.run.Workflow, "title": s.run.Title, "branch": s.run.Branch,
+		"status": string(s.run.Status), "conclusion": string(s.run.Conclusion), "jobs_done": jobs, "jobs_total": jobs, "jobs_failed": float64(red),
+		"started_at": s.run.CreatedAt.Format(time.RFC3339), "ended_at": s.run.CompletedAt.Format(time.RFC3339),
+	}
+	var followed struct{ Follows []map[string]any }
+	if err := readJSON(filepath.Join(committed, "follows.json"), &followed); err != nil {
+		t.Fatal(err)
+	}
+	at := slices.IndexFunc(followed.Follows, func(f map[string]any) bool { return f["id"] == want["id"] })
+	if at < 0 {
+		t.Fatal("nobody follows the run")
+	}
+	for key, v := range want {
+		if got := followed.Follows[at][key]; got != v {
+			t.Errorf("the followed run says %s = %v, want %v", key, got, v)
+		}
+	}
+	var pull model.PRRuns
+	if err := json.Unmarshal(g.get("pr/runs", "repo", shopRepo, "number", "2301"), &pull); err != nil || g.err != nil {
+		t.Fatal(err, g.err)
+	}
+	if len(pull.Commits) != 4 || pull.More {
+		t.Fatalf("the pull request lists %+v", pull)
+	}
+	for i, c := range pull.Commits {
+		if newest := i == 0; c.Subject == "" || len(c.Runs) != 1 || c.Head != newest || (c.Runs[0].ID == s.run.ID) != newest {
+			t.Errorf("push %d is %+v", i, c)
 		}
 	}
 }
@@ -184,23 +348,19 @@ func TestTheShopSpeaksPlainWords(t *testing.T) {
 	}
 }
 
-func filesUnder(t *testing.T, dir string) map[string][]byte {
-	t.Helper()
+func filesUnder(dir string) (map[string][]byte, error) {
 	out := map[string][]byte{}
-	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir(dir, func(file string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
-		name, err := filepath.Rel(dir, path)
+		name, err := filepath.Rel(dir, file)
 		if err == nil {
-			out[filepath.ToSlash(name)], err = os.ReadFile(path)
+			out[filepath.ToSlash(name)], err = os.ReadFile(file)
 		}
 		return err
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return out
+	return out, err
 }
 
 func TestOneRepositoryLeavesTheFilesOfTheOthersAlone(t *testing.T) {
@@ -209,27 +369,33 @@ func TestOneRepositoryLeavesTheFilesOfTheOthersAlone(t *testing.T) {
 	if err := os.CopyFS(dir, os.DirFS(committed)); err != nil {
 		t.Fatal(err)
 	}
-	before := filesUnder(t, dir)
+	others := []string{"runs.json", "prs.json", "fleet/vxc/run.json", "pr/431.json"}
+	for _, name := range others {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("somebody works on it"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before, err := filesUnder(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := run(dir, "no-such-repository", io.Discard); err == nil {
 		t.Error("a repository that is not in the fleet was accepted")
 	}
 	if err := run(dir, shopName, io.Discard); err != nil {
 		t.Fatal(err)
 	}
-	g, _ := shopWriter(t)
-	names := `^(fleet/` + shopName + `/.+|(logs|samples)/` + strconv.Itoa(savedCardRun) + `\d\d\..+|(overview|findings|failures|cost|queue|stats|sync|logs)\.json|cost\.csv)$`
-	for _, p := range g.w.repo(shopRepo).pulls() {
-		names += `|^pr/(.+-)?` + strconv.Itoa(p.number) + `\.json$`
+	after, err := filesUnder(dir)
+	if err != nil {
+		t.Fatal(err)
 	}
-	mine := regexp.MustCompile(names)
-	after := filesUnder(t, dir)
 	for name, data := range before {
-		if now, ok := after[name]; !mine.MatchString(name) && (!ok || !bytes.Equal(now, data)) {
+		if !bytes.Equal(after[name], data) {
 			t.Errorf("%s changed", name)
 		}
 	}
 	for name := range after {
-		if _, ok := before[name]; !ok && !mine.MatchString(name) {
+		if _, ok := before[name]; !ok {
 			t.Errorf("%s is new", name)
 		}
 	}

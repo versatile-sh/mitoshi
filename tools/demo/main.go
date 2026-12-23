@@ -1,4 +1,5 @@
 // Command demo writes the sample data of the dashboard: it simulates a small organization, reads it with the real engine and stores the answers of the real server.
+// The newest run of vtc was recorded: its jobs, logs and samples are read from the sample itself. The context and the files of the pull requests in toldByHand were written by hand, and what the browser tests say of those in browserByHand.
 package main
 
 import (
@@ -12,7 +13,6 @@ import (
 	"log/slog"
 	"maps"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -33,6 +33,14 @@ const (
 	shortStep = 20
 
 	simulatedID = 13
+)
+
+var (
+	toldByHand    = []int{712, 709, 704, 701}
+	browserByHand = []int{712, 709}
+
+	numbered = []string{"logs", "samples"}
+	everyRun = api.Scan{PerRepo: 500, Total: 5000}
 )
 
 func main() {
@@ -64,8 +72,16 @@ func run(dir, only string, log io.Writer) error {
 		g.pulls(r)
 		fmt.Fprintln(log, r.describe(w.rows[r.full]))
 	}
+	g.flakyOfAll()
+	g.live()
 	g.logs()
-	g.sweep()
+	g.alerting()
+	g.performance(only)
+	if only == "" {
+		g.sweep("fleet", "logs", "samples", "cost", "delivery", "queue", "trends", "tuning")
+	} else {
+		g.sweep("fleet", "logs", "samples")
+	}
 	return g.err
 }
 
@@ -82,13 +98,13 @@ func simulate(dir string) (*world, error) {
 	if err := readJSON(filepath.Join(dir, "run.json"), &newest); err != nil {
 		return nil, err
 	}
-	authored := map[int]model.PRDetail{}
-	for _, n := range []int{712, 709, 704} {
-		var d model.PRDetail
-		if err := readJSON(filepath.Join(dir, "pr", strconv.Itoa(n)+".json"), &d); err != nil {
+	contexts := map[int]model.PRContext{}
+	for _, n := range toldByHand {
+		var c model.PRContext
+		if err := readJSON(filepath.Join(dir, "pr", "context-"+strconv.Itoa(n)+".json"), &c); err != nil {
 			return nil, err
 		}
-		authored[n] = d
+		contexts[n] = c
 	}
 	var repos []*simRepo
 	for _, spec := range fleet(jobsOf(newest)) {
@@ -96,38 +112,29 @@ func simulate(dir string) (*world, error) {
 		r.simulate()
 		byStart(r.runs)
 		for _, s := range r.runs {
-			if s.run.ID == newestID {
-				s.run.Status, s.run.Conclusion, s.run.CompletedAt = model.StatusInProgress, "", nil
-				s.run.Jobs, s.logs = runJobs(newest), map[int64]string{}
-				s.run.SHA = newest.Run.SHA
+			if s.run.ID != newestID {
+				continue
+			}
+			if err := s.record(dir, newest); err != nil {
+				return nil, err
 			}
 		}
 		repos = append(repos, r)
 	}
-	w, err := newWorld(repos, newest, authored)
+	w, err := newWorld(repos)
 	if err != nil {
 		return nil, err
 	}
-	return w, w.upload(dir)
-}
-
-func runJobs(v model.RunView) []model.Job {
-	out := make([]model.Job, len(v.Jobs))
-	for i, j := range v.Jobs {
-		out[i] = j.Job
-	}
-	return out
+	w.contexts = contexts
+	w.upload(dir)
+	return w, nil
 }
 
 func jobsOf(v model.RunView) []jobSpec {
-	needs := map[string]string{"test-shard": "test-plan", "race": "race-plan", "portability": "changes", "e2e-browsers": "changes", "test": "test-shard", "race-check": "race", "portability-check": "portability"}
 	out := make([]jobSpec, 0, len(v.Jobs))
 	for _, j := range v.Jobs {
-		spec := jobSpec{name: j.Name, group: j.Group, index: j.Index, labels: j.Labels, timeout: j.TimeoutMinutes}
 		base, _, _ := strings.Cut(j.Name, " (")
-		if need := needs[base]; need != "" {
-			spec.needs = []string{need}
-		}
+		spec := jobSpec{id: base, name: j.Name, group: j.Group, index: j.Index, labels: j.Labels, needs: j.Needs, timeout: j.TimeoutMinutes}
 		for _, s := range j.Steps {
 			d := 0.0
 			if s.StartedAt != nil && s.CompletedAt != nil {
@@ -140,7 +147,7 @@ func jobsOf(v model.RunView) []jobSpec {
 		}
 		out = append(out, spec)
 	}
-	slices.SortStableFunc(out, func(a, b jobSpec) int { return len(a.needs) - len(b.needs) })
+	slices.SortStableFunc(out, func(a, b jobSpec) int { return min(1, len(a.needs)) - min(1, len(b.needs)) })
 	return out
 }
 
@@ -163,20 +170,36 @@ type writer struct {
 	handler http.Handler
 	names   map[string]bool
 	kept    []string
+	past    *writer
 	err     error
 }
 
 func newWriter(w *world, dir string) *writer {
-	names := make([]string, len(w.repos))
-	for i, r := range w.repos {
-		names[i] = r.full
-	}
-	srv := server.New(server.Deps{
+	return &writer{w: w, dir: dir, handler: handlerOf(w, w, nil), names: map[string]bool{}}
+}
+
+func handlerOf(w *world, source model.Source, memory model.Store) http.Handler {
+	deps := depsOf(w)
+	deps.Source, deps.Store = source, memory
+	return server.New(deps, optionsOf(w)).Handler()
+}
+
+func depsOf(w *world) server.Deps {
+	return server.Deps{
 		Hub: w, Source: w, Samples: w, PRs: w, Workflows: w, UI: fstest.MapFS{"index.html": {Data: []byte("<!doctype html>")}},
 		Now: func() time.Time { return now }, Logger: slog.New(slog.DiscardHandler),
-	}, server.Options{Repos: names, Scan: api.Scan{PerRepo: 500, Total: 5000}})
-	return &writer{w: w, dir: dir, handler: srv.Handler(), names: map[string]bool{}}
+	}
 }
+
+func optionsOf(w *world) server.Options { return server.Options{Repos: w.names(), Scan: everyRun} }
+
+type part struct {
+	Pending int `json:"pending"`
+	Reading int `json:"reading"`
+	Looking int `json:"looking"`
+}
+
+func (p part) open() int { return p.Pending + p.Reading + p.Looking }
 
 func (g *writer) get(path string, params ...string) []byte {
 	if g.err != nil {
@@ -184,24 +207,25 @@ func (g *writer) get(path string, params ...string) []byte {
 	}
 	q := url.Values{}
 	for i := 0; i+1 < len(params); i += 2 {
-		q.Set(params[i], params[i+1])
+		q.Add(params[i], params[i+1])
 	}
-	target := "/api/" + path + "?" + q.Encode()
-	for range 200 {
-		rec := httptest.NewRecorder()
-		g.handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://127.0.0.1"+target, nil))
+	target := path + "?" + q.Encode()
+	for n := range mostAsks {
+		beforeAsk(n)
+		rec := asked(g.handler, http.MethodGet, target, "")
 		body := rec.Body.Bytes()
 		if rec.Code != http.StatusOK {
 			g.err = fmt.Errorf("%s: HTTP %d %s", target, rec.Code, bytes.TrimSpace(body))
 			return nil
 		}
-		var pending struct {
-			Pending  int `json:"pending"`
-			Coverage struct {
-				Pending int `json:"pending"`
-			} `json:"coverage"`
+		var open struct {
+			part
+			Coverage  part `json:"coverage"`
+			Reads     part `json:"reads"`
+			PullReads part `json:"pull_reads"`
+			Usage     part `json:"usage_reads"`
 		}
-		if json.Unmarshal(body, &pending) != nil || pending.Pending+pending.Coverage.Pending == 0 {
+		if json.Unmarshal(body, &open) != nil || open.open()+open.Coverage.open()+open.Reads.open()+open.PullReads.open()+open.Usage.open() == 0 {
 			return body
 		}
 	}
@@ -222,14 +246,16 @@ func (g *writer) put(name string, data []byte) {
 
 func (g *writer) keep(r *simRepo) {
 	g.kept = append(g.kept, "fleet/"+r.spec.name+"/")
-	for _, j := range shown(r).run.Jobs {
-		name := strconv.FormatInt(j.ID, 10)
-		g.names["logs/"+name+".txt"], g.names["samples/"+name+".json"] = true, true
+	for _, s := range append(open(r), shown(r)) {
+		for _, j := range s.run.Jobs {
+			name := strconv.FormatInt(j.ID, 10)
+			g.names["logs/"+name+".txt"], g.names["samples/"+name+".json"] = true, true
+		}
 	}
 }
 
-func (g *writer) sweep() {
-	for _, folder := range []string{"fleet", "logs", "samples"} {
+func (g *writer) sweep(folders ...string) {
+	for _, folder := range folders {
 		if g.err != nil {
 			return
 		}
@@ -244,7 +270,7 @@ func (g *writer) sweep() {
 			name = filepath.ToSlash(name)
 			job, _, _ := strings.Cut(d.Name(), ".")
 			mine := func(kept string) bool { return strings.HasPrefix(name, kept) }
-			if g.names[name] || slices.ContainsFunc(g.kept, mine) || folder != "fleet" && len(job) != simulatedID {
+			if g.names[name] || slices.ContainsFunc(g.kept, mine) || slices.Contains(numbered, folder) && len(job) != simulatedID {
 				return nil
 			}
 			return os.Remove(path)
@@ -271,7 +297,7 @@ func (g *writer) value(name string, v any) {
 }
 
 func (g *writer) fleet() {
-	for _, path := range []string{"overview", "findings", "failures", "cost", "queue", "stats"} {
+	for _, path := range []string{"overview", "findings", "failures", "cost", "stats"} {
 		g.json(path+".json", g.get(path, "since", window))
 	}
 	g.json("sync.json", g.get("sync"))
@@ -287,10 +313,20 @@ func (g *writer) repository(r *simRepo) {
 	g.trends(base+"trends.json", r)
 	g.json(base+"prs.json", g.get("prs", "repo", r.full, "state", "all"))
 	g.json(base+"prs/page.json", g.get("prs/page", "repo", r.full, "state", "all"))
+	for _, state := range []string{"open", "closed"} {
+		g.json(base+"prs/page-"+state+".json", g.get("prs/page", "repo", r.full, "state", state))
+	}
 	g.json(base+"prs/counts.json", g.get("prs/counts", "repo", r.full))
 	g.json(base+"repo/workflows.json", g.get("repo/workflows", "repo", r.full))
-	if base != "" {
-		g.run(base, r)
+	g.json("stats/"+r.spec.name+".json", g.get("stats", "since", window, "repo", r.full))
+	g.testLists(r)
+	if base == "" {
+		g.recorded(shown(r))
+		return
+	}
+	g.run(base, r, shown(r))
+	for _, s := range open(r) {
+		g.run(base+"running/", r, s)
 	}
 }
 
@@ -318,21 +354,40 @@ func shown(r *simRepo) *simRun {
 	return r.runs[0]
 }
 
-func (g *writer) run(base string, r *simRepo) {
-	s := shown(r)
-	ask := []string{"repo", r.full, "id", strconv.FormatInt(s.run.ID, 10), "attempt", "1"}
+func open(r *simRepo) []*simRun {
+	var out []*simRun
+	for _, s := range r.runs {
+		if s.run.Status != model.StatusCompleted {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func asking(run model.Run) []string {
+	return []string{"repo", run.Repo, "id", strconv.FormatInt(run.ID, 10), "attempt", "1"}
+}
+
+func (g *writer) run(base string, r *simRepo, s *simRun) {
+	ask := asking(s.run)
 	g.json(base+"run.json", g.get("run", ask...))
-	for _, part := range []string{"graph", "diagnosis", "attempts", "annotations", "artifacts", "workflow", "tests", "e2e", "e2e/timeline", "e2e/compare", "e2e/causes", "interface", "a11y"} {
+	for _, part := range []string{"graph", "diagnosis", "attempts", "annotations", "artifacts", "workflow", "tests", "interface", "a11y"} {
 		g.json(base+"run/"+part+".json", g.get("run/"+part, ask...))
+	}
+	for _, part := range []string{"e2e", "e2e/timeline", "e2e/compare", "e2e/causes"} {
+		g.json(base+"run/"+part+".json", g.recall(r, "run/"+part, ask...))
 	}
 	if r.spec.name == shopName {
 		g.json(base+"run/cache.json", g.get("run/cache", ask...))
-		g.tests(base, s, ask)
+		g.tests(base, r, s, ask)
+		g.results(base, r)
 	}
 	samples, _ := g.w.Samples(context.Background(), s.run)
 	for _, j := range s.run.Jobs {
 		name := strconv.FormatInt(j.ID, 10)
-		g.put("logs/"+name+".txt", []byte(s.logs[j.ID]))
+		if j.Status == model.StatusCompleted {
+			g.put("logs/"+name+".txt", []byte(s.logs[j.ID]))
+		}
 		list := samples[j.ID]
 		if list == nil {
 			list = []model.Sample{}
@@ -341,33 +396,21 @@ func (g *writer) run(base string, r *simRepo) {
 	}
 }
 
-func (g *writer) tests(base string, s *simRun, ask []string) {
-	rec, err := g.w.E2EReport(context.Background(), s.run, nil)
-	if err != nil && g.err == nil {
-		g.err = err
-	}
-	for _, r := range rec.Runs {
-		if r.Run.Framework != model.E2EPlaywright {
-			continue
-		}
-		for _, t := range r.Tests {
-			g.json(base+"run/e2e/test/"+t.Test.ID+".json", g.get("run/e2e/test", append(slices.Clone(ask), "test", t.Test.ID)...))
-		}
-	}
-}
-
 func (g *writer) pulls(r *simRepo) {
 	for _, p := range r.pulls() {
 		n := strconv.Itoa(p.number)
 		ask := []string{"repo", r.full, "number", n}
 		g.json("pr/"+n+".json", g.get("pr", ask...))
-		if _, ok := g.w.authored[p.number]; ok {
+		g.json("pr/runs-"+n+".json", g.get("pr/runs", ask...))
+		if !slices.Contains(toldByHand, p.number) {
+			g.json("pr/context-"+n+".json", g.get("pr/context", ask...))
+			g.json("pr/files-"+n+".json", g.get("pr/files", ask...))
+		}
+		if slices.Contains(browserByHand, p.number) {
 			continue
 		}
-		g.json("pr/context-"+n+".json", g.get("pr/context", ask...))
-		g.json("pr/files-"+n+".json", g.get("pr/files", ask...))
 		if p.branch == savedCard && r.spec.name == shopName {
-			g.json("pr/e2e-"+n+".json", g.get("pr/e2e", ask...))
+			g.json("pr/e2e-"+n+".json", g.recall(r, "pr/e2e", ask...))
 		} else {
 			g.value("pr/e2e-"+n+".json", map[string]any{"repo": r.full, "number": p.number, "sha": r.headOf(p), "runs": []any{}, "reading": 0, "looking": 0, "not_read": 0})
 		}

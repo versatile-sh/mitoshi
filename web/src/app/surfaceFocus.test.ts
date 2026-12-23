@@ -27,11 +27,34 @@ describe('the focus of the views about the interface', () => {
 })
 
 describe('the addresses of the interface', () => {
-  it('open the fleet, and a repository only when the address names one', () => {
+  it('open the fleet, and one repository only when the filter names it', () => {
     expect(parseRoute('/tests/interface')).toEqual({ name: 'interface' })
-    expect(parseRoute('/tests/interface/o/r')).toEqual({ name: 'interface', repo: 'o/r' })
+    expect(parseRoute('/tests/interface?var-repo=o/r')).toEqual({ name: 'interface', only: 'o/r' })
     expect(href({ name: 'interface' })).toBe('/tests/interface')
-    expect(href({ name: 'interface', repo: 'o/r' })).toBe('/tests/interface/o/r')
+    expect(href({ name: 'interface', only: 'o/r' })).toBe('/tests/interface?var-repo=o/r')
+  })
+
+  it('keep what the overview draws and what is open in a list, each in its own section', () => {
+    const at: Route[] = [
+      { name: 'interface', top: 'workflows', chart: 'problems' },
+      { name: 'interface', only: 'o/r', tab: 'workflows' },
+      {
+        name: 'interface',
+        only: 'o/r',
+        tab: 'views',
+        open: 'o/r e2e #/run/:id?tab=x&y=1',
+        picked: { control: 'c1', only: 'unused' },
+      },
+      { name: 'interface', tab: 'accessibility', open: 'o/r e2e axe color-contrast' },
+    ]
+    for (const route of at) expect(parseRoute(href(route)), href(route)).toEqual(route)
+    expect(parseRoute('/tests/interface?tab=accessibility&open=r&control=c1&top=workflows')).toEqual({
+      name: 'interface',
+      tab: 'accessibility',
+      open: 'r',
+    })
+    expect(parseRoute('/tests/interface?tab=views&control=c1')).toEqual({ name: 'interface', tab: 'views' })
+    expect(href({ name: 'interface', tab: 'overview' })).toBe('/tests/interface')
   })
 
   it('keep a view of the Tests tab with its open control', () => {

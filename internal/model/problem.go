@@ -13,9 +13,11 @@ const (
 	CodeRateLimited         = "rate_limited"
 	CodeUpstreamUnavailable = "upstream_unavailable"
 	CodeBadRequest          = "bad_request"
+	CodeTooManyValues       = "too_many_values"
 	CodeNotLinked           = "not_linked"
 	CodeConflict            = "conflict"
 	CodeInternal            = "internal"
+	CodeTimedOut            = "timed_out"
 )
 
 // Problem is the RFC 9457 problem+json body of every API error.
@@ -44,8 +46,10 @@ func ProblemCodeFor(status int) string {
 		return CodeConflict
 	case http.StatusTooManyRequests:
 		return CodeRateLimited
-	case http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+	case http.StatusBadGateway, http.StatusServiceUnavailable:
 		return CodeUpstreamUnavailable
+	case http.StatusGatewayTimeout:
+		return CodeTimedOut
 	}
 	if status >= 400 && status < 500 {
 		return CodeBadRequest

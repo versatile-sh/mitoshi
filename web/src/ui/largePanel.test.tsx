@@ -5,6 +5,7 @@ import { closeLarge, largeLink, openLarge } from '../lib/panelLink'
 import { Cell } from './Cell'
 import { restoreOnEscape } from './Restore'
 import { actOnSize } from './sdk/SizeItem'
+import { markWayTo } from './wayTo'
 import parts from './parts.css?raw'
 
 const AT_ITS_SIZE = '/trends?tab=time&range=7d'
@@ -71,9 +72,23 @@ describe('a maximised panel', () => {
     expect(html).not.toContain('Restore')
   })
 
+  it('marks the boxes around it while it is large, so that nothing has to look for it', () => {
+    const marked = new Set<string>()
+    const box = (name: string, parentElement: Element | null = null): Element =>
+      Object.assign(Object.create(null), {
+        parentElement,
+        setAttribute: (mark: string) => marked.add(`${name} ${mark}`),
+        removeAttribute: (mark: string) => marked.delete(`${name} ${mark}`),
+      })
+    const unmark = markWayTo(box('panel', box('body', box('page'))))
+    expect([...marked]).toEqual(['body data-holds-large', 'page data-holds-large'])
+    unmark()
+    expect(marked.size).toBe(0)
+  })
+
   it('hides everything of the page that does not lead to it, except what only a screen reader reads', () => {
     expect(parts).toMatch(
-      /\.page:has\(\.cell\[data-large\]\)\s+:not\(\.cell\[data-large\], \.cell\[data-large\] \*, :has\(\.cell\[data-large\]\), \.visually-hidden\) \{\s*display: none !important;/,
+      /\.page\[data-holds-large\]\s+:not\(\.cell\[data-large\], \.cell\[data-large\] \*, \[data-holds-large\], \.visually-hidden\) \{\s*display: none !important;/,
     )
   })
 })

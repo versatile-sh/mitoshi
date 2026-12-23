@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -236,26 +237,39 @@ func TestASlowReadAnswersNotReadyAndGoesOn(t *testing.T) {
 	}
 }
 
-func TestAPullRequestShowsWhatEachWorkflowChanged(t *testing.T) {
-	t.Parallel()
+var pulled = model.PRSummary{Repo: "o/r", Number: 7, HeadSHA: "head"}
+
+func hubOfPull() *hub {
 	h := &hub{runs: []model.Run{runOn(1, "e2e", "main", 1), runOn(2, "e2e", "topic", 2), runOn(3, "e2e", "topic", 3), runOn(4, "lint", "topic", 3)}}
 	for i := range h.runs[1:] {
-		h.runs[i+1].SHA = "head"
+		h.runs[i+1].SHA = pulled.HeadSHA
 	}
 	h.files = map[int64]string{1: screen("/", "Pay+"), 2: screen("/", "Old"), 3: screen("/", "Pay+", "Apply")}
-	s, _ := service(t, h, 0)
-	got, err := s.Pull(t.Context(), model.PRSummary{Repo: "o/r", Number: 7, HeadSHA: "head"})
+	return h
+}
+
+func TestAPullRequestShowsWhatEachWorkflowChanged(t *testing.T) {
+	t.Parallel()
+	s, _ := service(t, hubOfPull(), 0)
+	got, err := s.Pull(t.Context(), pulled)
 	if err != nil || len(got.Runs) != 1 || got.Runs[0].RunID != 3 || got.Runs[0].Change.Untested != 1 || got.Reading != 0 {
 		t.Fatalf("pull = %+v, %v", got, err)
 	}
-	h.hold = make(chan struct{})
-	defer close(h.hold)
-	s, _ = service(t, h, 0)
-	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
-	defer cancel()
-	if got, err := s.Pull(ctx, model.PRSummary{Repo: "o/r", Number: 7, HeadSHA: "head"}); err != nil || got.Reading != 2 || len(got.Runs) != 0 {
-		t.Errorf("pull = %+v, %v", got, err)
-	}
+}
+
+func TestAPullRequestCountsTheRunsThatAreStillRead(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		h := hubOfPull()
+		h.hold = make(chan struct{})
+		defer close(h.hold)
+		s, _ := service(t, h, 0)
+		ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+		defer cancel()
+		if got, err := s.Pull(ctx, pulled); err != nil || got.Reading != 2 || len(got.Runs) != 0 {
+			t.Errorf("pull = %+v, %v", got, err)
+		}
+	})
 }
 
 func TestASourceWithoutSuchFilesAnswersNothing(t *testing.T) {

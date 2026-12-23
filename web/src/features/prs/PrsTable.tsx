@@ -1,76 +1,82 @@
-import { useMemo, useState } from 'react'
+import { useContext, useMemo, type MouseEvent } from 'react'
+import { useRowsAhead } from '../../api/ahead'
 import { roomFor, useFirstRows } from '../../lib/firstRows'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
-import { SortButton, Table, Th } from '../../ui'
-import { DEFAULT_PR_SORT, prKey, sortPrs, toggleSort, type PrSort, type PrSortKey } from './derive'
+import { OrgScope, Table, Th } from '../../ui'
+import { columnsOf } from './columns'
+import { prKey } from './derive'
+import { toggleSort, type PrSort, type PrSortKey } from './list'
 import { PrRow, rowOf } from './PrRow'
+import { prFirst } from './tabsAhead'
 import type { PrSummary } from './types'
 import '../run/parts.css'
 
-export type PrsTableProps = { prs: readonly PrSummary[]; showRepo?: boolean }
+export type PrsTableProps = {
+  prs: readonly PrSummary[]
+  loaded: readonly PrSummary[]
+  sort: PrSort
+  onSort: (sort: PrSort) => void
+  showRepo?: boolean
+}
 
-const MAIN_KEYS: { key: PrSortKey; label: string }[] = [
-  { key: 'title', label: 'Title' },
-  { key: 'number', label: 'Number' },
-  { key: 'author', label: 'Author' },
-]
+const rowAt = ({ target }: MouseEvent): number =>
+  target instanceof Element && !target.closest('a:not(.row-link)')
+    ? (target.closest('tr')?.sectionRowIndex ?? -1)
+    : -1
 
-/** Pull requests with the state of their checks; `showRepo` adds the repository column for a list that spans repositories. Hand in the same array while nothing changed. */
-export const PrsTable = ({ prs, showRepo = false }: PrsTableProps) => {
+/** Pull requests in the order they are handed in, with how each one stands; `showRepo` adds the repository column for a list that spans repositories. Hand in the same array while nothing changed.
+ * `loaded` are all that the search and the filters chose from: they say how wide the columns are. */
+export const PrsTable = ({ prs, loaded, sort, onSort, showRepo = false }: PrsTableProps) => {
   const now = useNow(RELATIVE_TICK_MS)
-  const [sort, setSort] = useState<PrSort>(DEFAULT_PR_SORT)
-  const dirOf = (key: PrSortKey) => (sort.key === key ? sort.dir : null)
-  const mainActive = MAIN_KEYS.some((k) => k.key === sort.key)
-  const sorted = useMemo(() => sortPrs(prs, sort), [prs, sort])
-  const mixed = useMemo(() => prs.some((p) => p.state !== 'open'), [prs])
-  const { rows, waiting } = useFirstRows(sorted, prKey)
+  const org = useContext(OrgScope)
+  const columns = useMemo(() => columnsOf(loaded, org), [loaded, org])
+  const { rows, waiting } = useFirstRows(prs, prKey)
+  const aim = useRowsAhead(prKey, prFirst)
+  const head = (key: PrSortKey) => ({
+    sorted: sort.key === key ? sort.dir : null,
+    onSort: () => onSort(toggleSort(sort, key)),
+  })
   return (
-    <Table className={showRepo ? 'prs-table has-repo' : 'prs-table'} sticky stack="lines">
+    <Table
+      className={showRepo ? 'prs-table has-repo' : 'prs-table'}
+      label="Pull requests"
+      sticky
+      stack="lines"
+      style={columns}
+    >
       <thead>
         <tr>
-          <Th
-            tip="Title, number, author and the branch merging into its base"
-            className="col-main"
-            sorted={mainActive ? sort.dir : null}
-          >
-            <span className="pr-sort-label">Sort by</span>
-            <span className="pr-sort-controls">
-              {MAIN_KEYS.map((k) => (
-                <SortButton key={k.key} dir={dirOf(k.key)} onClick={() => setSort(toggleSort(sort, k.key))}>
-                  {k.label}
-                </SortButton>
-              ))}
-            </span>
-          </Th>
+          <Th className="col-main">Pull request</Th>
           {showRepo ? (
-            <Th
-              tip="The repository the pull request belongs to"
-              className="col-repo"
-              sorted={dirOf('repo')}
-              onSort={() => setSort(toggleSort(sort, 'repo'))}
-            >
+            <Th className="col-repo" {...head('repo')}>
               Repository
             </Th>
           ) : null}
           <Th
-            tip="When the pull request last changed"
-            num
-            sorted={dirOf('updated')}
-            onSort={() => setSort(toggleSort(sort, 'updated'))}
+            tip="What it needs next and why. Sorted, the ones with a failed check, a conflict or a change request come first."
+            {...head('needs')}
           >
-            Updated
+            State
           </Th>
-          <Th
-            tip="Passed checks over all checks on the latest commit; the bar splits them by outcome, and failing required checks are named"
-            className="col-checks"
-          >
+          <Th tip="The checks that passed on its latest commit, out of those that were not skipped">
             Checks
+          </Th>
+          <Th num className="col-opened" {...head('opened')}>
+            Opened
+          </Th>
+          <Th num tip="When it last changed: a commit, a comment, a label or a review" {...head('updated')}>
+            Updated
           </Th>
         </tr>
       </thead>
-      <tbody style={roomFor(waiting)}>
+      <tbody
+        style={roomFor(waiting)}
+        onPointerMove={(e) => aim(e.pointerType === 'touch' ? null : (rows[rowAt(e)] ?? null))}
+        onPointerLeave={() => aim(null)}
+        onClick={(e) => aim(rows[rowAt(e)] ?? null, true)}
+      >
         {rows.map((p) => (
-          <PrRow key={prKey(p)} {...rowOf(p, now)} showRepo={showRepo} showState={mixed} />
+          <PrRow key={prKey(p)} {...rowOf(p, now)} showRepo={showRepo} />
         ))}
       </tbody>
     </Table>

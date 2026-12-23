@@ -3,7 +3,7 @@ import { useRunsQuery } from '../../api/api'
 import { useLiveRuns } from '../../api/live'
 import { useConfig } from '../../app/config'
 import { useTimeRange } from '../../app/range'
-import { clearVariables, useVariables } from '../../app/variables'
+import { activeCount, clearVariables, useVariables } from '../../app/variables'
 import { plural } from '../../lib/format'
 import { useMedia } from '../../lib/media'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
@@ -11,7 +11,7 @@ import { Cell, ErrorState, SearchField, Segmented, Skeleton, Toolbar, useFirstLo
 import { scopeRuns } from '../fleet/derive'
 import { NARROW_BAR } from '../fleet/room'
 import { GuidedEmpty, NoRuns } from '../onboarding/empty'
-import { matchesSearch, matchesStatus, statusOptions } from './filter'
+import { countsOf, matchesSearch, matchesStatus, statusOptions } from './filter'
 import { RunsOutOfRange } from './RunsOutOfRange'
 import { RunsTable } from './RunsTable'
 import { useRunsFilter } from './useRunsFilter'
@@ -21,7 +21,8 @@ import './runs.css'
 export const RunsTab = ({ repo }: { repo: string }) => {
   const { mode } = useConfig()
   const { status: filter, search, setStatus, setSearch, clear } = useRunsFilter(repo)
-  const vars = useVariables()
+  const variables = useVariables()
+  const vars = useMemo(() => ({ ...variables, repo: [] }), [variables])
   const narrow = useMedia(NARROW_BAR)
   const time = useTimeRange()
   const now = useNow(RELATIVE_TICK_MS)
@@ -29,7 +30,7 @@ export const RunsTab = ({ repo }: { repo: string }) => {
   const first = useFirstLoad(isLoading, data !== undefined)
   useLiveRuns(repo)
   const scoped = useMemo(
-    () => scopeRuns(data ?? [], { ...vars, repo: [] }, mode === 'demo' ? null : time, now),
+    () => scopeRuns(data ?? [], vars, mode === 'demo' ? null : time, now),
     [data, vars, mode, time, now],
   )
   const found = useMemo(() => scoped.filter((r) => matchesSearch(r, search)), [scoped, search])
@@ -56,7 +57,7 @@ export const RunsTab = ({ repo }: { repo: string }) => {
           <Segmented
             label="Status"
             value={filter}
-            options={statusOptions(data ? found : undefined, narrow)}
+            options={statusOptions(data ? countsOf(found) : undefined, narrow)}
             onChange={setStatus}
           />
         </Toolbar>
@@ -67,7 +68,7 @@ export const RunsTab = ({ repo }: { repo: string }) => {
       ) : isError && data === undefined ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : runs.length === 0 ? (
-        data?.length && scoped.length === 0 ? (
+        data?.length && scoped.length === 0 && activeCount(vars) === 0 ? (
           <RunsOutOfRange runs={data} now={now} />
         ) : data?.length ? (
           <GuidedEmpty

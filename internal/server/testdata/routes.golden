@@ -7,6 +7,8 @@ GET /api/alerting/effect
 POST /api/alerting/effect
 GET /api/panel
 GET /api/runs
+GET /api/fleet/runs
+GET /api/fleet/options
 GET /api/sync
 GET /api/run
 GET /api/run/samples
@@ -119,6 +121,10 @@ POST /api/integrations/webhooks/verify
 POST /api/mcp/report
 GET /api/me/preferences
 PUT /api/me/preferences
+GET /api/dashboards
+GET /api/dashboards/{id}
+PUT /api/dashboards/{id}
+DELETE /api/dashboards/{id}
 POST /mcp
 GET /mcp
 DELETE /mcp
@@ -145,6 +151,8 @@ GET /api/alerting/effect
 POST /api/alerting/effect
 GET /api/panel
 GET /api/runs
+GET /api/fleet/runs
+GET /api/fleet/options
 GET /api/sync
 GET /api/run
 GET /api/run/samples
@@ -257,6 +265,10 @@ POST /api/integrations/webhooks/verify
 POST /api/mcp/report
 GET /api/me/preferences
 PUT /api/me/preferences
+GET /api/dashboards
+GET /api/dashboards/{id}
+PUT /api/dashboards/{id}
+DELETE /api/dashboards/{id}
 POST /mcp
 GET /mcp
 DELETE /mcp
@@ -287,6 +299,8 @@ GET /api/admin/access
 GET /api/admin/access/resolve
 PUT /api/admin/access/bindings
 POST /api/admin/access/revoke
+GET /api/admin/access/links
+POST /api/admin/access/release
 POST /api/admin/erasure/user
 POST /api/admin/erasure/repo
 POST /api/admin/erasure/org
@@ -305,6 +319,8 @@ GET /api/alerting/effect
 POST /api/alerting/effect
 GET /api/panel
 GET /api/runs
+GET /api/fleet/runs
+GET /api/fleet/options
 GET /api/sync
 GET /api/run
 GET /api/run/samples
@@ -417,6 +433,10 @@ POST /api/integrations/webhooks/verify
 POST /api/mcp/report
 GET /api/me/preferences
 PUT /api/me/preferences
+GET /api/dashboards
+GET /api/dashboards/{id}
+PUT /api/dashboards/{id}
+DELETE /api/dashboards/{id}
 POST /mcp
 GET /mcp
 DELETE /mcp
@@ -447,6 +467,8 @@ GET /api/admin/access
 GET /api/admin/access/resolve
 PUT /api/admin/access/bindings
 POST /api/admin/access/revoke
+GET /api/admin/access/links
+POST /api/admin/access/release
 POST /api/admin/erasure/user
 POST /api/admin/erasure/repo
 POST /api/admin/erasure/org
@@ -482,6 +504,8 @@ GET /api/alerting/effect
 POST /api/alerting/effect
 GET /api/panel
 GET /api/runs
+GET /api/fleet/runs
+GET /api/fleet/options
 GET /api/sync
 GET /api/run
 GET /api/run/samples
@@ -594,6 +618,10 @@ POST /api/integrations/webhooks/verify
 POST /api/mcp/report
 GET /api/me/preferences
 PUT /api/me/preferences
+GET /api/dashboards
+GET /api/dashboards/{id}
+PUT /api/dashboards/{id}
+DELETE /api/dashboards/{id}
 POST /mcp
 GET /mcp
 DELETE /mcp
@@ -624,6 +652,8 @@ GET /api/admin/access
 GET /api/admin/access/resolve
 PUT /api/admin/access/bindings
 POST /api/admin/access/revoke
+GET /api/admin/access/links
+POST /api/admin/access/release
 POST /auth/device/start
 POST /auth/device/poll
 POST /api/admin/erasure/user
@@ -644,6 +674,8 @@ GET /api/alerting/effect
 POST /api/alerting/effect
 GET /api/panel
 GET /api/runs
+GET /api/fleet/runs
+GET /api/fleet/options
 GET /api/sync
 GET /api/run
 GET /api/run/samples
@@ -756,6 +788,10 @@ POST /api/integrations/webhooks/verify
 POST /api/mcp/report
 GET /api/me/preferences
 PUT /api/me/preferences
+GET /api/dashboards
+GET /api/dashboards/{id}
+PUT /api/dashboards/{id}
+DELETE /api/dashboards/{id}
 POST /mcp
 GET /mcp
 DELETE /mcp
@@ -786,6 +822,8 @@ GET /api/admin/access
 GET /api/admin/access/resolve
 PUT /api/admin/access/bindings
 POST /api/admin/access/revoke
+GET /api/admin/access/links
+POST /api/admin/access/release
 POST /api/admin/erasure/user
 POST /api/admin/erasure/repo
 POST /api/admin/erasure/org

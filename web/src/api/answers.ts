@@ -3,7 +3,7 @@ import { useAppDispatch, useAppSelector } from '../app/hooks'
 import type { AppDispatch, RootState } from '../app/store'
 import { lookForVersion } from '../app/version'
 import { gather } from '../lib/gather'
-import { askersOf, readAs, type ReadMode } from '../lib/reads'
+import { askersOf, isEarly, readAs, type ReadMode } from '../lib/reads'
 import { isRecord } from '../lib/record'
 import type { LiveEvent } from '../model/types'
 import { api, currentTransport } from './api'
@@ -24,6 +24,7 @@ type ByName = {
   util: {
     getRunningQueryThunk: (name: string, arg: unknown) => Thunk<PromiseLike<unknown> | undefined>
     updateQueryData: (name: string, arg: unknown, change: (draft: unknown) => void) => Thunk<unknown>
+    removeQueryData: (name: string, arg: unknown, when: { onlyIfUnused: true }) => Thunk<boolean>
   }
 }
 
@@ -71,6 +72,13 @@ export const askAgain =
       readAs(how, () => dispatch(endpoint.initiate(q.arg, { subscribe: false, forceRefetch: true })))
   }
 
+/** Forgets that the query `name` was asked with `arg`, unless a page shows its answer. */
+export const forget =
+  (name: string, arg: unknown): Thunk<void> =>
+  (dispatch) => {
+    if (byName) dispatch(byName.util.removeQueryData(name, arg, { onlyIfUnused: true }))
+  }
+
 const confirm =
   (key: string, at: string | null): Thunk<Promise<void>> =>
   async (dispatch) => {
@@ -85,7 +93,7 @@ const confirm =
     )
   }
 
-/** Reads again the answers that changed, from what the server holds by now, and gives those that did not their new age. */
+/** Reads again the answers that changed, from what the server holds by now, and gives those that did not their new age. One that nobody opened yet may still cost nothing. */
 export const takeTold =
   (all: readonly Told[]): Thunk<void> =>
   (dispatch) => {
@@ -95,7 +103,7 @@ export const takeTold =
       for (const key of askersOf(told.address))
         if (told.changed) changed.add(key)
         else same.set(key, told.at)
-    for (const key of changed) void dispatch(askAgain(key, 'held'))
+    for (const key of changed) void dispatch(askAgain(key, isEarly(key) ? 'ahead' : 'held'))
     for (const [key, at] of same) if (!changed.has(key)) void dispatch(confirm(key, at))
   }
 
@@ -128,8 +136,11 @@ export const readShown =
         void dispatch(askAgain(key, null))
   }
 
-/** Takes what every stream tells besides the data of its page: a change of the followed runs, and the answers that were checked, a few times a second at most. `take` is false for anything else. */
-export const hearNews = (dispatch: AppDispatch): { take: (e: LiveEvent) => boolean; stop: () => void } => {
+/** Takes what every stream tells besides the data of its page: a change of the followed runs, and the answers that were checked, a few times a second at most. An answer that the stream `brings` itself is not read again. `take` is false for anything else. */
+export const hearNews = (
+  dispatch: AppDispatch,
+  brings: (address: string) => boolean = () => false,
+): { take: (e: LiveEvent) => boolean; stop: () => void } => {
   const told = gather<Told>(TOLD_MS, (all) => dispatch(takeTold(all)))
   const take = (e: LiveEvent): boolean => {
     if (e.type === 'follows') {
@@ -137,7 +148,7 @@ export const hearNews = (dispatch: AppDispatch): { take: (e: LiveEvent) => boole
       return true
     }
     const one = readTold(e)
-    if (one) told.add(one)
+    if (one) told.add(brings(one.address) ? { ...one, changed: false } : one)
     return one !== null
   }
   return { take, stop: () => told.stop() }

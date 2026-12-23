@@ -9,17 +9,19 @@ The kit exports in `web/src/ui/index.ts` keep their names and props. Those in th
 | `Dialog`                                              | `sdk/Dialog`       | first `open`                                                  |
 | `Drawer`                                              | `sdk/Drawer`       | first `open`                                                  |
 | `Palette`, `PaletteItem`, `PalettePlacement`          | `sdk/Palette`      | first `open`; the shell brings it while the browser is idle   |
-| `ContextMenu`                                         | `sdk/ContextMenu`  | while the browser is idle                                     |
 | `Popover`                                             | `sdk/Popover`      | hover, focus or touch of the trigger; mounts on click         |
+| `PopoverAt` (used by `Tabs`)                          | `sdk/PopoverAt`    | hover or focus of a tab with a list; mounts on open           |
 | `Picker`, `PickerOption`                              | `sdk/Picker`       | same                                                          |
 | `MultiSelect`                                         | `sdk/MultiSelect`  | same                                                          |
 | `Combobox`, `ComboOption`                             | `sdk/Combobox`     | focus of the field                                            |
-| `PanelMenu` (used by `Cell`)                          | `sdk/PanelMenu`    | same                                                          |
+| `PanelMenu` (used by `Cell`)                          | `sdk/PanelMenu`    | same; `features/context` brings it while the browser is idle  |
 | `RunPanelMenu`, `PanelTools` (used by `Cell`, `Stat`) | `sdk/RunPanelMenu` | same                                                          |
 | `Filters` (used by `VariablesBar`)                    | `sdk/Filters`      | same                                                          |
-| `ContextMenu` (used by `features/context`)            | `sdk/ContextMenu`  | first right click                                             |
+| `ContextMenu` (used by `features/context`)            | `sdk/ContextMenu`  | while the browser is idle                                     |
 
-`ui/lazy.tsx` holds the two helpers. `lazyOverlay` renders nothing until `open` is true, then mounts the lazy implementation and keeps it mounted so the exit animation can play. `lazyTrigger` renders a static trigger (same classes, same size, so no layout shift) until a click, then mounts the implementation already open (`openOnMount`). Hover, focus and touch only prefetch the chunk, so a focused trigger never loses focus to a swap; the SDK's own focus rules take over once the overlay opens.
+`ui/lazy.tsx` holds the two helpers. `lazyOverlay` renders nothing until `open` is true, then mounts the implementation once its code is here, closed and opened in the same frame, and keeps it mounted so the exit animation can play. `lazyTrigger` renders a static trigger (same classes, same size, so no layout shift) until a click, then mounts the implementation once its code is here, already open (`openOnMount`) or opened by the same click. Neither waits inside a `Suspense`: React holds back what one has waited for by 300 ms. `controls` in `app/pages.ts` brings the code of the common ones while the browser is idle; hover, focus and touch only fetch the chunk, so a focused trigger never loses focus to a swap, and the SDK's own focus rules take over once the overlay opens. The click that opens it keeps its `detail`, so that a menu lights its first item for a key and none for a pointer.
+
+`ui/pressPoint.ts` holds the point of a right click on a panel. The menu or popover that opens next takes it (`sdk/pressed.ts`) and hangs there and not from its button; it then closes when the page scrolls or changes its size. A press on the button itself leaves no point, so that what it opens stands below it.
 
 ## What stays in-house
 
@@ -46,7 +48,7 @@ Every one of them pulls the SDK core into the first load, far over the 5 KB budg
 | After                                                         | 150,941                   |
 | All wrappers static in the entry (rejected, measured earlier) | +128 KB over the baseline |
 
-Initial CSS gzip fell from 13,295 to 12,041 bytes. The SDK stylesheet (`sdk.css`, about 2.4 KB gzip) is part of the first bundle (`main.tsx`) since 2026-12-21: a stylesheet that arrives with the first overlay makes the browser style the whole page again at the click. For the same reason `registerOverlayProperties()` (`properties.ts`) registers the custom properties of the overlays while the page is still empty; the SDK would register them at the first use. `vite.config.ts` has a `ui` group so the kit modules stay in one shared chunk instead of splitting into many small ones (that split alone cost +4.6 KB).
+Initial CSS gzip fell from 13,295 to 12,041 bytes. The SDK stylesheet (`sdk.css`, about 2.4 KB gzip) is part of the first bundle (`main.tsx`) since 2026-12-21: a stylesheet that arrives with the first overlay makes the browser style the whole page again at the click. For the same reason `registerOverlayProperties()` (`properties.ts`) registers the custom properties of the overlays while the page is still empty; the SDK would register them at the first use. `adoptOverlayStyles()` (`styles.ts`) writes the rules that the SDK adds at the first popover, dialog and drawer, for a sheet with a layer that is added or changed later makes the browser lay out the whole page again; `styles.test.ts` runs the SDK's own functions and fails when they write one more time. `vite.config.ts` has a `ui` group so the kit modules stay in one shared chunk instead of splitting into many small ones (that split alone cost +4.6 KB).
 
 ## Behaviour that differs from the in-house version
 
@@ -57,6 +59,7 @@ Initial CSS gzip fell from 13,295 to 12,041 bytes. The SDK stylesheet (`sdk.css`
 - **Drawer.** `side` (`start` or `end`) and `className` work; the content carries the `drawer` class and `data-side`, so `.drawer.help-drawer` still applies.
 - **Dialog.** Class names `dialog`, `dialog-md`, `dialog-wide`, `dialog-lg`, `dialog-head`, `dialog-title`, `dialog-body` are kept on the SDK elements; the close button is the `btn btn-ghost btn-icon` with `aria-label="Close"`.
 - **Popover.** The host is `div.popover[data-slot='popover-host']`. It flips and shifts at viewport edges. `AutoHeight` animates content size changes. `placement` maps to `side` and `align`: `start` bottom-start, `end` bottom-end, `right` right-start, `right-end` right-end.
+- **PopoverAt.** A `Popover` without a trigger: a controller opens it below the element with the id `at`, which stays the one that has the press, the label and the state (`aria-expanded`), and gets the focus back. A tab can not hold a trigger of its own, because only tabs may stand in a `tablist`. A press on that element, and the focus going to it with the press, do not close the popover, so its owner can.
 - **Picker.** A Command list; filtering is `contains` on `PickerOption.text`; `mark` replaces the icon when set. Without `searchable` the input is visually hidden but focusable. Home and End move the caret, not the highlight.
 - **MultiSelect.** A multiple Listbox under the search box. ArrowDown in the search box moves to the list; Space or Enter toggles.
 - **Combobox.** Opens on focus, typing and ArrowDown; Enter chooses the highlighted option; the list is capped at 50 and filtered by us. The static field is a real input that takes the caller's `inputRef`, so a shortcut can focus it before the chunk is in.

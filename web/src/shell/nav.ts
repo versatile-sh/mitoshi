@@ -26,6 +26,9 @@ export type NavViewId =
   | 'cost'
   | 'delivery'
   | 'tuning'
+  | 'runners'
+  | 'storage'
+  | 'waste'
 
 type NavPage = { label: string; description: string; icon: IconName }
 
@@ -156,9 +159,17 @@ export const navGroups: NavGroup[] = [
         id: 'performance',
         label: 'Performance',
         description:
-          'Duration, queue time, cost and delivery of the runs over time, and what to change next.',
+          'What to change first to make CI faster, and the duration, waiting time, waste, cost and delivery behind it.',
         icon: 'trend',
         views: [
+          {
+            id: 'tuning',
+            label: 'What to change',
+            short: 'What to change',
+            description:
+              'The changes to the workflow files that save the most waiting, and where the machine time goes.',
+            icon: 'grid',
+          },
           {
             id: 'trends',
             label: 'Trends',
@@ -169,15 +180,37 @@ export const navGroups: NavGroup[] = [
           },
           {
             id: 'queue',
-            label: 'Queue time',
+            label: 'Queue',
             short: 'Queue',
             description:
-              'How long jobs wait for a runner and how full each runner pool is, across every repository.',
+              'How long jobs wait for a runner, when, and how many runners would be enough, across every repository.',
             icon: 'clock',
           },
           {
+            id: 'runners',
+            label: 'Runners',
+            short: 'Runners',
+            description: 'The processor and memory each job used, and the smallest runner that fits it.',
+            icon: 'cpu',
+          },
+          {
+            id: 'storage',
+            label: 'Caches',
+            short: 'Caches',
+            description:
+              'How close each repository is to losing caches, whether a cache pays, and what the artifacts take.',
+            icon: 'disk',
+          },
+          {
+            id: 'waste',
+            label: 'Waste',
+            short: 'Waste',
+            description: 'The machine time that bought nothing: overtaken runs, retries and repeated steps.',
+            icon: 'slash',
+          },
+          {
             id: 'cost',
-            label: 'CI cost',
+            label: 'Cost',
             short: 'Cost',
             description:
               'Cost per day by repository, workflow and runner class, the month against its budget and the money lost.',
@@ -191,14 +224,6 @@ export const navGroups: NavGroup[] = [
               'How often you deploy, how long a change takes to get there, how often it fails and how long a repair takes.',
             icon: 'merge',
           },
-          {
-            id: 'tuning',
-            label: 'Tuning',
-            short: 'Tuning',
-            description:
-              'Where the time goes, what a change to a workflow would give, runner sizes, caches and waste.',
-            icon: 'grid',
-          },
         ],
       },
       {
@@ -210,7 +235,7 @@ export const navGroups: NavGroup[] = [
       {
         id: 'alerting',
         label: 'Alerting',
-        description: 'Rules and detectors, notification sinks, and what both did lately.',
+        description: 'Rules and detectors, the destinations of alerts, and what both did lately.',
         icon: 'bell',
       },
     ],
@@ -253,6 +278,8 @@ const pageIdOf = (r: Route): NavId | NavViewId => {
       return 'repos'
     case 'pick':
       return r.tab
+    case 'tuning':
+      return r.tab === 'runners' || r.tab === 'storage' || r.tab === 'waste' ? r.tab : r.name
     default:
       return r.name
   }
@@ -268,42 +295,50 @@ export const navIdOf = (r: Route): NavId | null =>
 /** The name and icon of the page a route opens. */
 export const navPageOf = (r: Route): NavPage | undefined => navPage(pageIdOf(r))
 
+/** The entry that a page is one of the views of; nothing for a page that is the whole of its entry. */
+export const navEntryOf = (r: Route): NavPage | undefined => {
+  const id = pageIdOf(r)
+  const entry = entryOf(id)
+  return entry?.views?.some((v) => v.id === id) ? entry : undefined
+}
+
 export const navRoute = (id: NavId | NavViewId): Route => {
   switch (id) {
     case 'insights':
     case 'logs':
       return { name: 'pick', tab: id }
     case 'tests':
+    case 'e2e':
       return { name: 'e2e' }
     case 'performance':
-      return { name: 'trends' }
+      return { name: 'tuning' }
+    case 'runners':
+    case 'storage':
+    case 'waste':
+      return { name: 'tuning', tab: id }
     default:
       return { name: id }
   }
 }
 
-const scopedView = (id: NavViewId, repo: string | undefined): Route =>
-  repo && (id === 'e2e' || id === 'flaky' || id === 'profile' || id === 'interface')
-    ? { name: id, repo }
-    : navRoute(id)
-
 export type NavSwitch = {
+  id: NavId
   title: string
   value: NavViewId
   views: { value: NavViewId; label: string; route: Route }[]
 }
 
-/** The switch between the pages that share the menu entry of a route; the repository on screen stays when the other page has one too. */
+/** The switch between the pages that share the menu entry of a route. */
 export const navSwitchOf = (r: Route): NavSwitch | null => {
-  if (r.name === 'run' || r.name === 'repo' || (r.name === 'e2e' && r.test)) return null
+  if (r.name === 'run' || r.name === 'repo' || (r.name === 'e2e' && 'test' in r)) return null
   const id = pageIdOf(r)
   const entry = entryOf(id)
   const open = entry?.views?.find((v) => v.id === id)
   if (!entry?.views || !open) return null
-  const repo = 'repo' in r ? r.repo : undefined
   return {
+    id: entry.id,
     title: entry.label,
     value: open.id,
-    views: entry.views.map((v) => ({ value: v.id, label: v.short, route: scopedView(v.id, repo) })),
+    views: entry.views.map((v) => ({ value: v.id, label: v.short, route: navRoute(v.id) })),
   }
 }

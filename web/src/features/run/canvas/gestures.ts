@@ -31,8 +31,14 @@ const spreadOf = (spots: readonly Spot[]): number => {
   return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0
 }
 
+/** What hands are listened to on: an element, as far as this needs one. */
+export type Surface = Pick<
+  HTMLElement,
+  'addEventListener' | 'removeEventListener' | 'dataset' | 'isConnected' | 'setPointerCapture'
+> & { getBoundingClientRect: () => { left: number; top: number } }
+
 /** Listens to drag, pinch and wheel on a surface; a press that moved never counts as a click. Returns how to stop. */
-export const listenHands = (host: HTMLElement, hands: Hands): (() => void) => {
+export const listenHands = (host: Surface, hands: Hands): (() => void) => {
   const down = new Map<number, Spot>()
   let from: Spot | null = null
   let dragging = false

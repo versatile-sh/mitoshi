@@ -265,7 +265,7 @@ func options(in Input) []Option {
 		count[key{ByEnvironment, d.Environment}]++
 	}
 	for _, r := range in.Runs.Runs {
-		if r.Workflow != "" {
+		if r.Workflow != "" && model.WorkflowOf(r.Workflow) != model.Dependabot {
 			count[key{ByWorkflow, r.Workflow}]++
 		}
 		if r.Event == "push" && r.Branch != "" && !versionTag.MatchString(r.Branch) {

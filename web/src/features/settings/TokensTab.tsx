@@ -1,16 +1,17 @@
-import { useState } from 'react'
 import { useConfig } from '../../app/config'
-import { absoluteTime } from '../../lib/format'
-import { toProblem } from '../../lib/problem'
-import { Button, ChipList, CopyButton, Meter } from '../../ui'
+import { hhmm, until } from '../../lib/format'
+import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
+import { ChipList, CopyButton, Meter } from '../../ui'
+import { useRequestBudget } from '../fleet/requestBudget'
 import { ApiTokens } from '../tokens/ApiTokens'
 import { useRotateIngestTokenMutation } from './api'
+import { AskRow, problemIn } from './AskFirst'
 import type { SettingsDoc } from './model'
-import { Fact, Setting } from './Setting'
+import { Fact } from './Setting'
 import { Group, Sheet } from './Sheet'
 
 const LOW_REQUESTS = 100
-const HIGH_SHARE = 80
+const LOW_SHARE = 20
 
 const sourceText: Record<string, string> = {
   MITOSHI_TOKEN: 'The MITOSHI_TOKEN variable of the server',
@@ -21,22 +22,42 @@ const sourceText: Record<string, string> = {
   none: 'None. Set MITOSHI_TOKEN, or run gh auth login on the machine of the server.',
 }
 
-const Requests = ({ left, limit }: { left: number; limit: number | null }) => {
-  const used = limit ? 100 - (left / limit) * 100 : 0
+/** What GitHub still accepts this hour: the count of the menu, or, on a team server, whose menu has none, the one of the token check. */
+const RequestsLeft = ({ gh }: { gh: SettingsDoc['tokens']['github'] }) => {
+  const now = useNow(RELATIVE_TICK_MS)
+  const { data } = useRequestBudget(useConfig().mode === 'server')
+  const left = data?.remaining ?? gh.rateRemaining
+  const limit = data?.limit ?? gh.rateLimit
+  const renews = data?.resetAt ?? gh.rateResetAt
+  const share = left !== null && limit ? (left / limit) * 100 : null
   return (
-    <span className="st-meter">
-      <span>
-        <span className="mono">{left.toLocaleString('en-US')}</span>
-        {limit ? ` of ${limit.toLocaleString('en-US')} left this hour` : ' left this hour'}
-      </span>
-      {limit ? (
-        <Meter
-          value={used}
-          label="Part of the limit already used"
-          tone={left < LOW_REQUESTS ? 'danger' : used > HIGH_SHARE ? 'warn' : 'ok'}
-        />
-      ) : null}
-    </span>
+    <Fact
+      label="Requests left"
+      help="GitHub counts them by the hour."
+      note={
+        left !== null && renews && Date.parse(renews) > now
+          ? `All of them again at ${hhmm(new Date(renews))}, ${until(renews, now)}`
+          : ''
+      }
+    >
+      {left === null ? (
+        'Not known yet'
+      ) : (
+        <span className="st-meter">
+          <span>
+            <span className="mono">{left.toLocaleString('en-US')}</span>
+            {limit ? ` of ${limit.toLocaleString('en-US')}` : ' this hour'}
+          </span>
+          {share === null ? null : (
+            <Meter
+              value={share}
+              label="Part of the limit that is left"
+              tone={left < LOW_REQUESTS ? 'danger' : share < LOW_SHARE ? 'warn' : 'accent'}
+            />
+          )}
+        </span>
+      )}
+    </Fact>
   )
 }
 
@@ -69,21 +90,7 @@ const GitHub = ({ doc }: { doc: SettingsDoc }) => {
               <ChipList values={gh.scopes} />
             )}
           </Fact>
-          <Fact
-            label="Requests left"
-            help="GitHub counts them by the hour."
-            note={
-              gh.rateResetAt && gh.rateRemaining !== null
-                ? `Full again at ${absoluteTime(gh.rateResetAt).local}`
-                : ''
-            }
-          >
-            {gh.rateRemaining === null ? (
-              'Not known yet'
-            ) : (
-              <Requests left={gh.rateRemaining} limit={gh.rateLimit} />
-            )}
-          </Fact>
+          <RequestsLeft gh={gh} />
         </>
       ) : null}
     </Group>
@@ -91,20 +98,14 @@ const GitHub = ({ doc }: { doc: SettingsDoc }) => {
 }
 
 const Sampler = ({ doc }: { doc: SettingsDoc }) => {
-  const [rotate, state] = useRotateIngestTokenMutation()
-  const [asking, setAsking] = useState(false)
-  const [done, setDone] = useState(false)
+  const [rotate] = useRotateIngestTokenMutation()
   const { configured, path, canRotate } = doc.tokens.ingest
-  const go = async () => {
-    setAsking(false)
-    setDone(!('error' in (await rotate())))
-  }
   return (
     <Group title="Sampler">
       <Fact
         id="ingest-token"
-        label="Token that samplers send with"
-        help="Lets a sampler, or an MCP client, send measurements to this server."
+        label="Token of the sampler"
+        help="With it the sampler, or an AI client, may send measurements to this server."
         note={configured ? '' : 'It is written when the server starts with a sampler.'}
       >
         {path ? (
@@ -119,46 +120,22 @@ const Sampler = ({ doc }: { doc: SettingsDoc }) => {
         )}
       </Fact>
       {configured ? (
-        <Setting
+        <AskRow
           id="ingest-rotate"
           label="Replace the token"
           help="Writes a new one to the same file. A sampler reads the file again on its next call."
-          {...(canRotate
-            ? {}
-            : { off: 'It comes from the configuration of the server, so it is replaced there.' })}
-          aside={
-            state.error ? (
-              <span className="field-error" role="alert">
-                {toProblem(state.error).detail || 'The token was not replaced.'}
-              </span>
-            ) : done ? (
-              <span role="status">Replaced. The old one no longer works.</span>
-            ) : asking ? (
-              'The old one stops at once.'
-            ) : null
+          act="Replace"
+          sure="Replace now"
+          doing="Replacing"
+          off={!canRotate}
+          rest={
+            canRotate
+              ? 'The old one stops at once.'
+              : 'It comes from the configuration of the server, so it is replaced there.'
           }
-        >
-          {asking ? (
-            <>
-              <Button variant="primary" onClick={() => void go()}>
-                Replace now
-              </Button>
-              <Button variant="ghost" onClick={() => setAsking(false)}>
-                Keep it
-              </Button>
-            </>
-          ) : (
-            <Button
-              disabled={!doc.writable || !canRotate || state.isLoading}
-              onClick={() => {
-                setDone(false)
-                setAsking(true)
-              }}
-            >
-              {state.isLoading ? 'Replacing' : 'Replace'}
-            </Button>
-          )}
-        </Setting>
+          done="Replaced. The old one no longer works."
+          onDo={async () => problemIn(await rotate(), 'The token was not replaced.')}
+        />
       ) : null}
     </Group>
   )

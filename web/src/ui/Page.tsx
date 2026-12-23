@@ -12,18 +12,15 @@ export type PageProps = {
   views?: ReactNode
   tools?: ReactNode
   width?: PageWidth
+  opening?: boolean
   className?: string
   children: ReactNode
 }
 
-const Nested = createContext(false)
 const Tools = createContext<ReactNode>(null)
 const Views = createContext<{ title: string; switcher: ReactNode } | null>(null)
 const Hold = createContext<ReactNode>(null)
 const Top = createContext<HTMLElement | null>(null)
-
-/** Marks the pages mounted inside it as sections of a page that already has its own heading: each renders as a section with a second-level title. */
-export const NestedPages = Nested.Provider
 
 /** Controls the shell places beside the title of the top-level page, such as the dashboard variables. */
 export const PageTools = Tools.Provider
@@ -34,6 +31,9 @@ export const PageViews = Views.Provider
 /** What the top-level page shows under its title in place of its own content, while there is nothing true to show yet. */
 export const PageHold = Hold.Provider
 
+/** Whether the page shows that in place of its content, so that an action on the content waits as well. */
+export const useIsHeld = (): boolean => Boolean(useContext(Hold))
+
 /** The place in the top bar, right after the name of the page, that belongs to the page on screen. */
 export const PageTop = Top.Provider
 
@@ -43,7 +43,8 @@ export const InTopBar = ({ children }: { children: ReactNode }) => {
   return at ? createPortal(children, at) : children
 }
 
-/** A page with its head: the title, its `views`, the controls of the shell or its own `tools` in their place, and its `actions` at the end. */
+/** A page with its head: the title, its `views`, the controls of the shell or its own `tools` in their place, and its `actions` at the end.
+ * One that is `opening` stands in for a page whose code is on its way: the controls are in their place and wait for that page, so that none opens and goes again. */
 export const Page = ({
   title,
   subtitle,
@@ -51,30 +52,27 @@ export const Page = ({
   views: own,
   tools: ownTools,
   width = 'wide',
+  opening = false,
   className,
   children,
 }: PageProps) => {
-  const nested = useContext(Nested)
   const sharedTools = useContext(Tools)
   const tools = ownTools ?? sharedTools
   const shared = useContext(Views)
   const hold = useContext(Hold)
   const top = useContext(Top)
-  const group = nested ? null : shared
-  const shown = group?.title ?? title
-  const views = own ?? group?.switcher
-  const Root = nested ? 'section' : 'main'
-  const Title = nested ? 'h2' : 'h1'
-  const named = !nested && top !== null
+  const shown = shared?.title ?? title
+  const views = own ?? shared?.switcher
+  const named = top !== null
   const heading = (
-    <Title className={named ? 'visually-hidden' : 'page-title'} title={shown}>
+    <h1 className={named ? 'visually-hidden' : 'page-title'} title={shown}>
       {shown}
-    </Title>
+    </h1>
   )
-  const bar = Boolean(views || (tools && !nested) || actions)
+  const bar = Boolean(views || tools || actions)
   return (
-    <Root
-      className={['page', nested ? 'page-nested' : `page-${width}`, className ?? '']
+    <main
+      className={['page', `page-${width}`, opening ? 'is-opening' : '', className ?? '']
         .filter(Boolean)
         .join(' ')}
     >
@@ -93,14 +91,18 @@ export const Page = ({
             <div className="page-title-row">
               {heading}
               {views ? <div className="page-views">{views}</div> : null}
-              {tools && !nested ? <div className="page-tools">{tools}</div> : null}
+              {tools ? (
+                <div className="page-tools" inert={opening}>
+                  {tools}
+                </div>
+              ) : null}
             </div>
             {subtitle && !named ? <p className="page-sub">{subtitle}</p> : null}
           </div>
           {actions ? <div className="page-actions">{actions}</div> : null}
         </header>
       )}
-      {hold && !nested ? hold : children}
-    </Root>
+      {hold || children}
+    </main>
   )
 }

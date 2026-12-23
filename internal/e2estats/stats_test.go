@@ -46,6 +46,26 @@ func TestRankingKeepsTheTwoFlakySignsAndUnknownsApart(t *testing.T) {
 	}
 }
 
+func TestARankingHoldsOnlyTestsWithTheFigureThatOrdersIt(t *testing.T) {
+	t.Parallel()
+	one, ms := 1, int64(100)
+	broken, known := model.E2ETestStat{Failed: 2, LastOutcome: model.E2EFailed}, model.E2ETestStat{Failed: 1, LastOutcome: model.E2EFailed}
+	known.Quarantined, known.P95MS = true, &ms
+	mended, never := model.E2ETestStat{Failed: 1, LastOutcome: model.E2EPassed}, model.E2ETestStat{Flaky: &one, LastOutcome: model.E2EFlaky}
+	for sort, want := range map[string]int{SortAll: 4, SortSlowest: 1, SortFailing: 3, SortFlaky: 1} {
+		list := slices.DeleteFunc([]model.E2ETestStat{broken, known, mended, never}, func(s model.E2ETestStat) bool { return !Ranks(s, sort) })
+		if len(list) != want {
+			t.Errorf("%s holds %d tests, want %d", sort, len(list), want)
+		}
+		if got := *Failing(list); sort == SortFailing && got != (model.E2EFailing{Still: 1, Quarantined: 1}) {
+			t.Errorf("a test set aside must not count as still failing: %+v", got)
+		}
+	}
+	if ValidSort(SortAll) || !ValidSort(SortFailing) {
+		t.Error("only the tests have an order that holds every one")
+	}
+}
+
 func TestBrokenNeedsTwoFailuresAfterAPassOnTheDefaultBranch(t *testing.T) {
 	t.Parallel()
 	const f, p, s = model.E2EFailed, model.E2EPassed, model.E2ESkipped

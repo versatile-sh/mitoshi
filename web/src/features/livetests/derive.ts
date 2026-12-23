@@ -1,5 +1,4 @@
-import type { SparkPoint } from '../../ui/Sparkline'
-import type { HistoryPoint, JobTests, LiveTest, ProfileRow, RunTests, TestBatch, TestResult } from './types'
+import type { JobTests, LiveTest, ProfileRow, RunTests, TestBatch, TestResult } from './types'
 
 export const MAX_FINISHED = 2000
 export const PAGE = 100
@@ -109,13 +108,16 @@ export const shortPkg = (pkg: string): string => {
 /** Whether the job's tests come from a sampler still pushing, not from stored results or an artifact. */
 export const isLive = (job: JobTests): boolean => job.runner !== 'stored' && job.runner !== 'artifact'
 
-export const sparkOf = (h: HistoryPoint[]): SparkPoint[] =>
-  h.map((p) => ({
-    value: p.duration_s,
-    tone: p.outcome === 'fail' ? 'danger' : 'accent',
-    label: `run ${p.run_id}: ${p.duration_s.toFixed(2)}s ${p.outcome}`,
-  }))
+/** The name of a test among those of every repository, as the address has it. */
+export const speedKey = (r: Pick<ProfileRow, 'repo' | 'pkg' | 'name'>): string =>
+  `${r.repo} ${r.pkg} ${r.name}`
 
-export const rowKey = (r: ProfileRow): string => `${r.repo}\u0000${r.pkg}\u0000${r.name}`
+/** A change against the runs before as whole percent with its sign, from a share such as 0.61. */
+export const changeText = (share: number): string => {
+  const pct = Math.round(share * 100)
+  return `${pct > 0 ? '+' : pct < 0 ? '−' : ''}${Math.abs(pct)}%`
+}
 
-export const regressionLabel = (pct: number): string => `${pct >= 0 ? '+' : ''}${Math.round(pct * 100)}%`
+/** How many seconds the newest run of a test took more than the middle of its earlier runs. */
+export const slowerBy = (r: Pick<ProfileRow, 'latest_s' | 'regression_pct'>): number =>
+  r.latest_s - r.latest_s / (1 + r.regression_pct)

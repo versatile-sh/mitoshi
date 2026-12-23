@@ -20,7 +20,11 @@ const rowsPerRepo = 50
 
 var newest = time.Date(2026, 12, 18, 15, 6, 4, 0, time.UTC)
 
-const newestID = 50322554217
+const (
+	newestID    = 50322554217
+	missed      = 0.4
+	rerunsOneIn = 13
+)
 
 type plan struct {
 	flow   *workflowSpec
@@ -65,6 +69,8 @@ type simRun struct {
 	plan  plan
 	cause *causeSpec
 	logs  map[int64]string
+
+	recording *recording
 }
 
 type simRepo struct {
@@ -134,9 +140,8 @@ func (r *simRepo) plans(rng *rand.Rand) []plan {
 	for _, pr := range append(slices.Clone(r.spec.prs), r.spec.closed...) {
 		times := pushesBefore(ago(cmp.Or(pr.pushed, pr.updated)), pr.opened, pr.pushes, rng)
 		for i, at := range times {
-			p := plan{at: at, event: "pull_request", branch: pr.branch, title: pr.title, actor: pr.author, pr: pr.number, sha: shaOf(r.full, pr.branch, strconv.Itoa(i))}
+			p := plan{at: at, event: "pull_request", branch: pr.branch, title: pr.title, actor: pr.author, pr: pr.number, sha: r.pushed(pr, i)}
 			if i == 0 {
-				p.sha = r.headOf(pr)
 				p.passes = pr.fails == ""
 				p.cause = causeOf(r.spec, pr.fails)
 				p.exact = pr.exact
@@ -170,11 +175,13 @@ func (r *simRepo) plans(rng *rand.Rand) []plan {
 	return out
 }
 
-func (r *simRepo) headOf(pr prSpec) string {
-	if pr.sha != "" {
+func (r *simRepo) headOf(pr prSpec) string { return cmp.Or(pr.stuck, r.pushed(pr, 0)) }
+
+func (r *simRepo) pushed(pr prSpec, before int) string {
+	if before == 0 && pr.sha != "" {
 		return pr.sha
 	}
-	return shaOf(r.full, pr.branch, "0")
+	return shaOf(r.full, pr.branch, strconv.Itoa(before))
 }
 
 func (c causeSpec) hits(p plan) bool {
@@ -320,6 +327,11 @@ func (r *simRepo) build(p plan, id int64, rng *rand.Rand) *simRun {
 	}
 	begun := created
 	run.StartedAt = &begun
+	luck := rngOf(r.full, strconv.FormatInt(id, 10))
+	if r.spec.name != rootRepo && p.event == "pull_request" && p.cause == nil && !p.exact && !p.stops && luck.IntN(rerunsOneIn) == 0 {
+		run.Attempt, run.CreatedAt = 2, created.Add(-time.Duration(11+luck.IntN(14))*time.Minute)
+	}
+	cold := !p.exact && luck.Float64() < missed
 	ends := map[string]time.Time{}
 	bad := map[string]bool{}
 	var last time.Time
@@ -333,6 +345,9 @@ func (r *simRepo) build(p plan, id int64, rng *rand.Rand) *simRun {
 	}
 	causes := make([]*causeSpec, len(p.flow.jobs))
 	for i, spec := range p.flow.jobs {
+		if cold {
+			spec = spec.withoutCache()
+		}
 		j := model.Job{
 			ID: id*100 + int64(i), Name: spec.name, Group: spec.group, Index: spec.index, Labels: spec.labels, Needs: spec.needs, TimeoutMinutes: spec.timeout,
 			OS: model.JobOS(model.Job{Labels: spec.labels}), URL: run.URL + "/job/" + strconv.FormatInt(id*100+int64(i), 10),
@@ -393,7 +408,7 @@ func (r *simRepo) build(p plan, id int64, rng *rand.Rand) *simRun {
 			out.logs[j.ID] = p.flow.log(run, j, p.flow.jobs[i], causes[i])
 			continue
 		}
-		out.logs[j.ID] = logOf(r.full, run, j, p.flow.jobs[i], p.cause)
+		out.logs[j.ID] = logOf(r.full, run, j, p.cause)
 	}
 	return out
 }

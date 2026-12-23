@@ -1,0 +1,8 @@
+{
+ "branch": "fix/whole-names",
+ "commits": [
+  {"sha":"fa03df3ff7433cad3182bbe89b2b811bc574dd7d","subject":"Name it as the rest of the code does","head":true,"runs":[{"provider":"github","repo":"versatile-sh/mitoshi","id":50317887589,"attempt":1,"number":839,"workflow":"ci","branch":"fix/whole-names","sha":"fa03df3ff7433cad3182bbe89b2b811bc574dd7d","event":"pull_request","ref_class":"pr","title":"Whole names on a phone","actor":"ines","url":"https://github.com/versatile-sh/mitoshi/actions/runs/50317887589","status":"completed","conclusion":"success","created_at":"2026-12-15T10:50:56Z","duration_s":1150,"queue_s":7,"max_queue_s":11,"jobs_done":7,"jobs_total":7,"findings":9,"top_severity":"medium","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":0.288}]},
+  {"sha":"152d235f013fb92cf5fde32dcf4108d89c8a776a","subject":"Whole names on a phone","head":false,"runs":[{"provider":"github","repo":"versatile-sh/mitoshi","id":50316253660,"attempt":1,"number":832,"workflow":"ci","branch":"fix/whole-names","sha":"152d235f013fb92cf5fde32dcf4108d89c8a776a","event":"pull_request","ref_class":"pr","title":"Whole names on a phone","actor":"ines","url":"https://github.com/versatile-sh/mitoshi/actions/runs/50316253660","status":"completed","conclusion":"failure","created_at":"2026-12-14T08:09:03Z","duration_s":473,"queue_s":10,"max_queue_s":9,"jobs_done":7,"jobs_total":7,"findings":6,"top_severity":"high","trend":{"n":0,"p50_s":0,"p90_s":0,"delta_s":0,"delta_pct":0,"verdict":"unknown"},"cost_usd":0.072}]}
+ ],
+ "more": false
+}

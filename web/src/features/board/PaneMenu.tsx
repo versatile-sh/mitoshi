@@ -1,17 +1,18 @@
 import { useMemo, useState } from 'react'
-import { changed, folded, paneOf, scaled, without, type Node } from '../../lib/board'
+import { changed, folded, paneOf, without, type Node } from '../../lib/board'
 import { nameOf } from '../../lib/repo'
 import { Icon, Menu, MenuItem, PickerList, Popover, type PickerOption } from '../../ui'
 import { useAllRepos } from '../workspace/org'
 import { nameOfPane, saidOfSize } from './say'
 import { redraft } from './session'
-import { added, reordered } from './steps'
+import type { Stage } from './stage'
+import { added, reordered, resized } from './steps'
 
 const ALL = ''
 const STEP = 1.25
 
 const heldTo = (root: Node, id: string, repo: string): Node =>
-  changed(root, id, ({ repo: _was, ...p }) => (repo === ALL ? p : { ...p, repo }))
+  changed(root, id, ({ repo: _was, hidden: _kept, ...p }) => (repo === ALL ? p : { ...p, repo }))
 
 const twice = (root: Node, id: string): Node => {
   const pane = paneOf(root, id)
@@ -20,10 +21,10 @@ const twice = (root: Node, id: string): Node => {
   return added(root, open)
 }
 
-const resize = (id: string, by: number): void =>
+const resize = (stage: Stage, id: string, by: number): void =>
   redraft(
-    (root) => scaled(root, id, by),
-    (root) => saidOfSize(root, id),
+    (root) => resized(root, id, by, stage.laid()),
+    (root) => saidOfSize(stage, root, id),
   )
 
 const focusBeside = (id: string): void => {
@@ -53,14 +54,18 @@ type PaneMenuProps = {
   id: string
   title: string
   repo: string | undefined
+  isHidden: boolean
   isEverywhere: boolean
+  stage: Stage
   isFolded: boolean
   oneColumn: boolean
 }
 
 type Closing = { close: () => void }
 
-const RepoChoice = ({ id, title, repo, close }: Pick<PaneMenuProps, 'id' | 'title' | 'repo'> & Closing) => {
+type ChoiceProps = Pick<PaneMenuProps, 'id' | 'title' | 'repo' | 'isHidden'> & Closing
+
+const RepoChoice = ({ id, title, repo, isHidden, close }: ChoiceProps) => {
   const repos = useAllRepos()
   const options = useMemo<PickerOption[]>(
     () => [{ value: ALL, text: 'All repositories' }, ...repos.map((r) => ({ value: r, text: r }))],
@@ -72,7 +77,7 @@ const RepoChoice = ({ id, title, repo, close }: Pick<PaneMenuProps, 'id' | 'titl
       label={`Repository of ${title}`}
       placeholder="Search repositories"
       options={options}
-      value={repo ?? ALL}
+      value={isHidden ? '?' : (repo ?? ALL)}
       searchable
       onSelect={(picked) => {
         redraft(
@@ -85,9 +90,10 @@ const RepoChoice = ({ id, title, repo, close }: Pick<PaneMenuProps, 'id' | 'titl
   )
 }
 
-const Items = ({ id, title, repo, isEverywhere, isFolded, oneColumn, close }: PaneMenuProps & Closing) => {
+const Items = ({ close, ...pane }: PaneMenuProps & Closing) => {
+  const { id, title, repo, isHidden, isEverywhere, stage, isFolded, oneColumn } = pane
   const [choosing, setChoosing] = useState(false)
-  if (choosing) return <RepoChoice id={id} title={title} repo={repo} close={close} />
+  if (choosing) return <RepoChoice id={id} title={title} repo={repo} isHidden={isHidden} close={close} />
   const then = (act: () => void) => () => {
     act()
     close()
@@ -107,7 +113,7 @@ const Items = ({ id, title, repo, isEverywhere, isFolded, oneColumn, close }: Pa
       {isEverywhere ? null : (
         <MenuItem
           icon="repo"
-          trailing={<span className="board-now">{repo ? nameOf(repo) : 'All'}</span>}
+          trailing={<span className="board-now">{isHidden ? 'Hidden' : repo ? nameOf(repo) : 'All'}</span>}
           onSelect={() => setChoosing(true)}
         >
           Repository
@@ -119,25 +125,27 @@ const Items = ({ id, title, repo, isEverywhere, isFolded, oneColumn, close }: Pa
         </MenuItem>
       ) : oneColumn ? null : (
         <>
-          <MenuItem icon="plus" onSelect={() => resize(id, STEP)}>
+          <MenuItem icon="plus" onSelect={() => resize(stage, id, STEP)}>
             Bigger
           </MenuItem>
-          <MenuItem icon="minus" onSelect={() => resize(id, 1 / STEP)}>
+          <MenuItem icon="minus" onSelect={() => resize(stage, id, 1 / STEP)}>
             Smaller
           </MenuItem>
         </>
       )}
-      <MenuItem
-        icon="copy"
-        onSelect={then(() =>
-          redraft(
-            (root) => twice(root, id),
-            () => `${title} is there twice`,
-          ),
-        )}
-      >
-        Duplicate
-      </MenuItem>
+      {isHidden ? null : (
+        <MenuItem
+          icon="copy"
+          onSelect={then(() =>
+            redraft(
+              (root) => twice(root, id),
+              () => `${title} is there twice`,
+            ),
+          )}
+        >
+          Duplicate
+        </MenuItem>
+      )}
       <MenuItem icon="x" onSelect={then(() => removePane(id))}>
         Remove
       </MenuItem>

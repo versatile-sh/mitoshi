@@ -29,7 +29,7 @@ type exitClass struct {
 var exitClasses = map[int]exitClass{
 	127: {
 		model.FailDependency, "shell", "Command not found",
-		"The step ran a command this runner does not have. Install it before the step (apt-get, brew, a setup-* action or a download step), add its directory to PATH with `echo \"<dir>\" >> $GITHUB_PATH`, or build it earlier in the job; check the spelling and that every runner image of the matrix ships it.",
+		"The step ran a command this machine does not have. Install it before the step (apt-get, brew, a setup-* action or a download step), add its directory to PATH with `echo \"<dir>\" >> $GITHUB_PATH`, or build it earlier in the job; check the spelling, and that every machine this job runs on has it.",
 		[]*regexp.Regexp{reNotFoundBash, reNotFoundSh, reExecMissing, reNoSuchFile},
 	},
 	126: {
@@ -39,12 +39,12 @@ var exitClasses = map[int]exitClass{
 	},
 	143: {
 		model.FailCancelled, "runner", "Process terminated (SIGTERM)",
-		"Exit 143 is SIGTERM: the process was stopped from outside, usually by a cancelled run or a job that hit its timeout. Look for a newer run that superseded this one or a timeout in the job.",
+		"Exit 143 is SIGTERM: the process was stopped from outside, usually because the run was cancelled or the job ran into its time limit. Look for a newer run that took its place, or for the limit of the job.",
 		nil,
 	},
 	124: {
 		model.FailTimeout, "shell", "Command timed out",
-		"Exit 124 comes from `timeout(1)`: the command ran past its own limit. Find out why it is slow or stuck, or raise the limit only if the work is legitimately long.",
+		"Exit 124 comes from `timeout(1)`: the command ran past its own limit. Find out why it is slow or stuck, or raise the limit only if the work is meant to take this long.",
 		nil,
 	},
 }

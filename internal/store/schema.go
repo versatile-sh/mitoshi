@@ -29,16 +29,20 @@ func SchemaVersions() ([]string, error) {
 	return all, nil
 }
 
-// VerifyAuditChains verifies every tenant's audit chain against its anchored head, over dsn without its mitoshi_role so the whole table is visible, and applies no migration.
-func VerifyAuditChains(ctx context.Context, dsn, directDSN string) ([]ChainStatus, error) {
+func openOwner(dsn, directDSN string) (*postgres, error) {
 	if !isPostgres(dsn) {
-		return nil, errors.New("store: audit verify needs a postgres:// store")
+		return nil, errors.New("store: this needs a postgres:// store")
 	}
 	owner, _, err := pg.SplitRole(dsn)
 	if err != nil {
 		return nil, err
 	}
-	st, err := openPostgres(owner, Options{Migrate: pg.Off, DirectDSN: directDSN})
+	return openPostgres(owner, Options{Migrate: pg.Off, DirectDSN: directDSN})
+}
+
+// VerifyAuditChains verifies every tenant's audit chain against its anchored head, over dsn without its mitoshi_role so the whole table is visible, and applies no migration.
+func VerifyAuditChains(ctx context.Context, dsn, directDSN string) ([]ChainStatus, error) {
+	st, err := openOwner(dsn, directDSN)
 	if err != nil {
 		return nil, err
 	}

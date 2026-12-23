@@ -29,11 +29,11 @@ const parts: Part[] = [
     body: RulesTab,
     add: AddRule,
   },
-  { value: 'sinks', label: 'Sinks', count: (v) => v.sinks.length, body: SinksTab, add: AddSink },
+  { value: 'sinks', label: 'Destinations', count: (v) => v.sinks.length, body: SinksTab, add: AddSink },
   { value: 'lately', label: 'Lately', body: LatelyTab },
 ]
 
-/** What raises findings and where they go: rules and detectors, sinks, and what both did lately. */
+/** What raises findings and where they go: rules and detectors, destinations, and what both did lately. */
 export const AlertingPage = ({ tab }: { tab: AlertingTab }) => {
   const { data, isError, error, refetch } = useAlertingQuery()
   const effect = useAlertEffectQuery(undefined, { skip: tab === 'sinks' })

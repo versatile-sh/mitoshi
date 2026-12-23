@@ -3,6 +3,7 @@ import { Provider } from 'react-redux'
 import { describe, expect, it } from 'vite-plus/test'
 import { createStore } from '../../app/store'
 import { OrgScope } from '../../ui'
+import type { HistoryWindow, RepoHistory } from '../repos/history'
 import { runAt } from '../repos/runAt.fixture'
 import type { RepoCardData } from './types'
 import { HealthTable } from './HealthTable'
@@ -22,17 +23,22 @@ const blank: RepoCardData = {
   sparkline: [],
 }
 
+const days: HistoryWindow = { since: '2026-12-15T00:00:00Z', slot_s: 86_400, slots: 2 }
+
+const ran = (finished: number, failed: number): RepoHistory => ({
+  finished: [0, finished],
+  failed: [0, failed],
+  p50_s: [null, 125],
+  main: { workflow: 'ci', runs: finished, p50_s: 125 },
+})
+
 const card = (over: Partial<RepoCardData> = {}): RepoCardData => ({
   ...blank,
-  failed_24h: 3,
-  runs: 42,
-  success_rate_7d: 61.5,
-  p50_duration_s: 125,
+  runs: 13,
+  success_rate_7d: 100,
+  p50_duration_s: 9,
   last_run: runAt(new Date(Date.now() - 5 * 60 * 1000).toISOString()),
-  sparkline: [
-    { run_id: 1, duration_s: 60, conclusion: 'success' },
-    { run_id: 2, duration_s: 90, conclusion: 'failure' },
-  ],
+  history: ran(13, 5),
   ...over,
 })
 
@@ -40,7 +46,7 @@ const row = (c: RepoCardData, org = ''): string =>
   renderToStaticMarkup(
     <Provider store={createStore()}>
       <OrgScope.Provider value={org}>
-        <HealthTable repos={[c]} />
+        <HealthTable repos={[c]} window={days} />
       </OrgScope.Provider>
     </Provider>,
   )
@@ -70,16 +76,23 @@ describe('HealthTable', () => {
     expect(html).not.toContain('title="')
   })
 
-  it('marks failures and a low success rate with a tone', () => {
+  it('counts one set of runs in every figure, whatever the default branch did', () => {
     const html = row(card())
-    expect(html).toContain('col-num mono is-bad" data-label="Failed 24 h">3<')
-    expect(html).toContain('col-num mono is-bad" data-label="Success 7 d">62%<')
+    expect(html).toContain('data-label="Runs">13<')
+    expect(html).toContain('aria-label="13 finished runs, 5 failed"')
+    expect(html).toContain('col-num mono is-bad" data-label="Failed">5<')
+    expect(html).toContain('col-num mono is-bad" data-label="Success">62%<')
+    expect(html).toContain('data-label="Duration">2m 05s<')
+  })
+
+  it('says of how many runs when not all of them count', () => {
+    expect(row(card({ runs: 82 }))).toContain('>13 <span class="muted">of 82</span>')
   })
 
   it('keeps a quiet zero and a dash for what is unknown', () => {
     const html = row(blank)
-    expect(html).toContain('col-num mono muted" data-label="Failed 24 h">0<')
-    expect(html).toContain('data-label="Runs">–<')
+    expect(html).toContain('col-num mono muted" data-label="Failed">0<')
+    expect(html).toContain('col-num mono muted" data-label="Success">–<')
     expect(html).toContain('<span class="muted">–</span>')
   })
 
@@ -88,8 +101,9 @@ describe('HealthTable', () => {
     expect(row(blank)).not.toContain('goes')
   })
 
-  it('describes the sparkline by outcome', () => {
-    expect(row(card())).toContain('aria-label="Last 2 runs: 1 passed, 1 failed"')
+  it('names the branch that its health is about', () => {
+    const reason = { rule: 'passing', branch: 'main', runs: 1, of: 1 } as const
+    expect(row(card({ health: 'ok', reason }))).toContain('The last run on main passed')
   })
 })
 

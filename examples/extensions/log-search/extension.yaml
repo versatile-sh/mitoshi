@@ -1,7 +1,7 @@
 schema: mitoshi.extension/1
 name: log-search
 version: 1.0.0
-description: Opens the log system at the time of a run or a job.
+description: Opens the log system for a repository, a pull request, a run or a job.
 links:
   - id: run
     title: Service logs
@@ -11,3 +11,11 @@ links:
     title: Runner logs
     on: [job]
     url: https://logs.example.com/search?q=host:{runner}&from={started_ms}&to={completed_ms}
+  - id: pull-request
+    title: Preview logs
+    on: [pull_request]
+    url: https://logs.example.com/search?q=service:{name}%20env:preview-{number}
+  - id: repository
+    title: Production logs
+    on: [repository]
+    url: https://logs.example.com/search?q=service:{name}%20env:production

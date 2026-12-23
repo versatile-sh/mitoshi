@@ -54,7 +54,7 @@ func TestFailureDetectorsMapKindsToIDs(t *testing.T) {
 		}
 	}
 	flaky := byDetector(a, "FAIL007")[0]
-	if flaky.Vs != "passed on a re-run of the same commit" {
+	if flaky.Vs != "it passed when the same commit ran again" {
 		t.Errorf("flaky vs = %q", flaky.Vs)
 	}
 }
@@ -64,6 +64,14 @@ func TestFlakyFailureIsNotAlsoReportedByItsKind(t *testing.T) {
 	a := detect.Analyze(diagInput(&model.Diagnosis{Failures: []model.Failure{fail("f:1", model.FailTest, true)}}), detect.All())
 	if len(byDetector(a, "FAIL001")) != 0 || len(byDetector(a, "FAIL007")) != 1 {
 		t.Fatalf("findings: %+v", a.Findings)
+	}
+}
+
+func TestAJobThatOnlyReportsOthersIsNoFinding(t *testing.T) {
+	t.Parallel()
+	a := detect.Analyze(diagInput(&model.Diagnosis{Failures: []model.Failure{fail("f:1", model.FailTest, true), fail("f:2", model.FailGate, true)}}), detect.All())
+	if fs := byDetector(a, "FAIL007"); len(fs) != 1 || fs[0].Action.Params["failure_id"] != "f:1" {
+		t.Fatalf("findings: %+v", fs)
 	}
 }
 

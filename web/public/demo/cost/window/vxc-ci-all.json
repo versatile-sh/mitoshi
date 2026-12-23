@@ -1,0 +1,87 @@
+{
+ "since": "2026-12-04T15:57:40Z",
+ "until": "2026-12-18T15:57:40Z",
+ "micros_per_unit": 1000000,
+ "prices_version": 0,
+ "days": [
+  "2026-12-04",
+  "2026-12-05",
+  "2026-12-06",
+  "2026-12-07",
+  "2026-12-08",
+  "2026-12-09",
+  "2026-12-10",
+  "2026-12-11",
+  "2026-12-12",
+  "2026-12-13",
+  "2026-12-14",
+  "2026-12-15",
+  "2026-12-16",
+  "2026-12-17",
+  "2026-12-18"
+ ],
+ "measured_micros": [
+  0,
+  0,
+  0,
+  850000,
+  1162000,
+  864000,
+  1002000,
+  388000,
+  604000,
+  0,
+  0,
+  792000,
+  1296000,
+  1422000,
+  1572000
+ ],
+ "estimated_micros": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "runs": 39,
+ "estimated_runs": 0,
+ "total_micros": 9952000,
+ "estimated_total_micros": 0,
+ "billed_minutes": 1661,
+ "repositories": [
+  {"repo":"versatile-sh/vxc","micros":[0,0,0,850000,1162000,864000,1002000,388000,604000,0,0,792000,1296000,1422000,1572000],"total_micros":9952000}
+ ],
+ "workflows": [
+  {"repo":"versatile-sh/vxc","workflow":"ci","micros":[0,0,0,850000,1162000,864000,1002000,388000,604000,0,0,792000,1296000,1422000,1572000],"total_micros":9952000}
+ ],
+ "runners": [
+  {"runner":"macos","micros":[0,0,0,372000,496000,372000,496000,186000,248000,0,0,372000,620000,682000,744000],"total_micros":4588000},
+  {"runner":"linux","micros":[0,0,0,408000,576000,432000,426000,162000,306000,0,0,360000,576000,600000,708000],"total_micros":4554000},
+  {"runner":"windows","micros":[0,0,0,70000,90000,60000,80000,40000,50000,0,0,60000,100000,140000,120000],"total_micros":810000}
+ ],
+ "tables": {"repositories":[{"repo":"versatile-sh/vxc","runs":39,"estimated_runs":0,"cost_micros":9952000,"estimated_micros":0,"billed_minutes":1661}],"workflows":[{"repo":"versatile-sh/vxc","workflow":"ci","runs":39,"estimated_runs":0,"cost_micros":9952000,"estimated_micros":0,"billed_minutes":1661}],"runners":[{"runner":"macos","runs":39,"estimated_runs":0,"cost_micros":4588000,"estimated_micros":0,"billed_minutes":740},{"runner":"linux","runs":39,"estimated_runs":0,"cost_micros":4554000,"estimated_micros":0,"billed_minutes":759},{"runner":"windows","runs":39,"estimated_runs":0,"cost_micros":810000,"estimated_micros":0,"billed_minutes":162}]},
+ "jobs": [
+  {"repo":"versatile-sh/vxc","workflow":"ci","job":"build","jobs":117,"cost_micros":5860000,"share_bps":5888},
+  {"repo":"versatile-sh/vxc","workflow":"ci","job":"test","jobs":140,"cost_micros":3144000,"share_bps":3159},
+  {"repo":"versatile-sh/vxc","workflow":"ci","job":"golden","jobs":35,"cost_micros":660000,"share_bps":663},
+  {"repo":"versatile-sh/vxc","workflow":"ci","job":"lint","jobs":39,"cost_micros":288000,"share_bps":289}
+ ],
+ "lost": {"reruns":{"runs":1,"jobs":9,"cost_micros":196000,"share_bps":196},"cancelled":{"runs":0,"jobs":0,"cost_micros":0,"share_bps":0},"rounding":{"runs":38,"jobs":311,"cost_micros":2595327,"share_bps":2607},"cost_micros":2791327,"share_bps":2804},
+ "pulls": {"merged":9,"cost_micros":9952000,"per_pull_micros":1105777,"repositories":[{"repo":"versatile-sh/vxc","merged":9,"cost_micros":9952000,"per_pull_micros":1105777}]},
+ "pull_reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0},
+ "unpriced": 0,
+ "partial_before": null,
+ "coverage": {"runs_considered":39,"runs_analysed":39,"runs_failed":0,"truncated":false},
+ "reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0}
+}

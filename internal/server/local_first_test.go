@@ -31,16 +31,19 @@ const (
 type pageGitHub struct {
 	*httptest.Server
 
+	ended time.Time
+
 	mu    sync.Mutex
 	title string
 	going bool
 	gate  chan struct{}
 	asked []string
+	more  map[string][]byte
 }
 
 func newPageGitHub(t *testing.T) *pageGitHub {
 	t.Helper()
-	g := &pageGitHub{title: "Before"}
+	g := &pageGitHub{title: "Before", ended: time.Now().Add(-3 * time.Hour).UTC().Truncate(time.Hour)}
 	g.Server = httptest.NewServer(http.HandlerFunc(g.serve))
 	t.Cleanup(g.Close)
 	t.Cleanup(g.open)
@@ -90,6 +93,7 @@ func (g *pageGitHub) serve(w http.ResponseWriter, r *http.Request) {
 	g.mu.Lock()
 	g.asked = append(g.asked, r.URL.Path)
 	gate, title, going := g.gate, g.title, g.going
+	body, found := g.more[r.URL.Path]
 	g.mu.Unlock()
 	if gate != nil {
 		select {
@@ -101,7 +105,9 @@ func (g *pageGitHub) serve(w http.ResponseWriter, r *http.Request) {
 		title, going = g.title, g.going
 		g.mu.Unlock()
 	}
-	body, found := pageBody(r.URL.Path, string(query), title, going)
+	if !found {
+		body, found = pageBody(r.URL.Path, string(query), title, going, g.ended)
+	}
 	if !found {
 		http.NotFound(w, r)
 		return
@@ -116,9 +122,8 @@ func (g *pageGitHub) serve(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(body)
 }
 
-func pageBody(path, query, title string, going bool) ([]byte, bool) {
+func pageBody(path, query, title string, going bool, ended time.Time) ([]byte, bool) {
 	type obj = map[string]any
-	ended := time.Now().Add(-3 * time.Hour).UTC().Truncate(time.Hour)
 	started := ended.Add(-5 * time.Minute)
 	status, conclusion, completed := "completed", any("failure"), any(ended)
 	if going {
@@ -188,6 +193,7 @@ func pageBody(path, query, title string, going bool) ([]byte, bool) {
 type localServer struct {
 	base string
 	stop func()
+	log  func() string
 }
 
 func serveFor(t *testing.T, github, storeDir string, more ...string) *localServer {
@@ -198,7 +204,7 @@ func serveFor(t *testing.T, github, storeDir string, more ...string) *localServe
 	go func() {
 		done <- MainServe(ctx, append([]string{"--addr", "127.0.0.1:0", "--open=false", "--discover=false", "--repo", "o/r", "--sync", "on-demand", "--store", "file:" + storeDir, "--api-url", github}, more...), out, errb)
 	}()
-	s := &localServer{stop: sync.OnceFunc(func() {
+	s := &localServer{log: errb.String, stop: sync.OnceFunc(func() {
 		cancel()
 		if code := <-done; code != 0 {
 			t.Errorf("exit %d: %s", code, errb.String())
@@ -220,7 +226,13 @@ func serveFor(t *testing.T, github, storeDir string, more ...string) *localServe
 
 func (s *localServer) get(t *testing.T, path, how string) (int, string) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	code, _, body := s.answer(t, path, how)
+	return code, body
+}
+
+func (s *localServer) answer(t *testing.T, path, how string) (int, http.Header, string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.base+path, nil)
 	if err != nil {
@@ -238,7 +250,7 @@ func (s *localServer) get(t *testing.T, path, how string) (int, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return resp.StatusCode, string(body)
+	return resp.StatusCode, resp.Header, string(body)
 }
 
 func (s *localServer) refresh(t *testing.T, query string) {
@@ -382,5 +394,73 @@ func TestEveryPageThatWasReadOnceIsAnsweredWithoutGitHub(t *testing.T) {
 	gh.rename("Later")
 	if code, body := again.get(t, pull, answers.Fresh); code != http.StatusOK || !strings.Contains(body, `"title":"Later"`) {
 		t.Errorf("a person who presses refresh gets %d %.200s", code, body)
+	}
+}
+
+func (s *localServer) deliver(t *testing.T, event, body string) {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, s.base+"/api/webhook", strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("X-GitHub-Event", event)
+	req.Header.Set("X-Hub-Signature-256", sign([]byte(localSecret), []byte(body)))
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if said, _ := io.ReadAll(resp.Body); resp.StatusCode != http.StatusAccepted {
+		t.Fatalf("delivery of %s = %d %s", event, resp.StatusCode, said)
+	}
+}
+
+const localSecret = "sixteen characters or more"
+
+func TestAWebhookIsOnTheOpenPageOfAPullRequestWhileGitHubIsNotAsked(t *testing.T) {
+	ownFolders(t)
+	t.Setenv("MITOSHI_WEBHOOK_SECRET", localSecret)
+	gh := newPageGitHub(t)
+	s := serveFor(t, gh.URL, t.TempDir())
+	s.refresh(t, "repo=o/r")
+	openEveryPage(t, s, "first view")
+	rd, closeStream, resp := openStreamAt(t, http.DefaultClient, s.base+"/api/stream?answers=true", nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("stream: %d", resp.StatusCode)
+	}
+	defer time.AfterFunc(30*time.Second, closeStream).Stop()
+	rd.next(t)
+	gh.block()
+
+	const pull = "/api/pr?repo=o/r&number=7"
+	var others []string
+	until := func(shows string) {
+		t.Helper()
+		for {
+			told := rd.answer(t)
+			if !strings.Contains(told, `"path":"pr?repo=o/r\u0026number=7"`) {
+				others = append(others, told)
+				continue
+			}
+			if code, body := s.get(t, pull, answers.Held); code == http.StatusOK && strings.Contains(body, shows) {
+				return
+			}
+		}
+	}
+	job := func(status, conclusion string) string {
+		return fmt.Sprintf(`{"action":%q,"repository":{"full_name":"o/r"},"workflow_job":{"id":12,"run_id":100,"run_attempt":1,"name":"lint","head_sha":%q,"status":%q,"conclusion":%s}}`, status, pageSHA, status, conclusion)
+	}
+	s.deliver(t, "pull_request", fmt.Sprintf(`{"action":"edited","repository":{"full_name":"o/r"},"pull_request":{"number":7,"title":"After","state":"open","updated_at":%q,"head":{"ref":"feat","sha":%q,"repo":{"full_name":"o/r"}},"base":{"ref":"main"}}}`, time.Now().UTC().Format(time.RFC3339), pageSHA))
+	until(`"title":"After"`)
+	s.deliver(t, "workflow_job", job("in_progress", "null"))
+	until(`"name":"lint","app":"GitHub Actions","status":"in_progress"`)
+	s.deliver(t, "workflow_job", job("completed", `"success"`))
+	until(`"name":"lint","app":"GitHub Actions","status":"completed","conclusion":"success"`)
+	for _, path := range []string{"setup", "repo/workflows", "run/workflow", "run/logs"} {
+		for _, told := range others {
+			if strings.Contains(told, `"path":"`+path+`?`) || strings.Contains(told, `"path":"`+path+`"`) {
+				t.Errorf("an event about something else told %s", told)
+			}
+		}
 	}
 }

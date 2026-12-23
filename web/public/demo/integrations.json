@@ -114,11 +114,23 @@
   },
   "sinks": [
     {
-      "id": "ops",
+      "id": "webhook-1",
+      "kind": "webhook",
+      "target": "hooks.example.com",
+      "on": [
+        "failure",
+        "regression"
+      ],
+      "url_configured": true,
+      "signed": true
+    },
+    {
+      "id": "team-slack",
       "kind": "slack",
       "target": "hooks.slack.com",
       "on": [
-        "failure"
+        "failure",
+        "finding:high"
       ],
       "url_configured": true,
       "signed": false
@@ -130,6 +142,17 @@
       "on": [
         "broken_test",
         "flaky_rate:20"
+      ],
+      "url_configured": true,
+      "signed": false
+    },
+    {
+      "id": "google-chat:space",
+      "kind": "http",
+      "target": "chat.googleapis.com",
+      "on": [
+        "failure",
+        "finding:high"
       ],
       "url_configured": true,
       "signed": false

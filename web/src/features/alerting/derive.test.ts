@@ -53,7 +53,7 @@ describe('eventLabel', () => {
     ['finding:medium', 'a finding of medium or worse is raised'],
     ['finding:high', 'a high or critical finding is raised'],
     ['finding:critical', 'a critical finding is raised'],
-    ['broken_test', 'a browser test breaks'],
+    ['broken_test', 'a test breaks'],
     ['flaky_rate:20', 'the flaky rate goes above 20%'],
     ['followed', 'a followed run ends'],
     ['custom', 'custom'],

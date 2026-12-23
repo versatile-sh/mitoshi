@@ -27,7 +27,7 @@ func (setupOverhead) Detect(in model.Input) []model.Finding {
 	cfg := Resolve(in.Config)
 	minJob, share := Param(cfg, "SET001", "min_job_s", 60), Param(cfg, "SET001", "share", 0.25)
 	var out []model.Finding
-	for _, j := range in.Run.Jobs {
+	for _, j := range in.Run.Ran() {
 		jd := JobDurationS(j, now)
 		if jd < minJob {
 			continue
@@ -41,14 +41,15 @@ func (setupOverhead) Detect(in model.Input) []model.Finding {
 		if setup <= share*jd {
 			continue
 		}
-		f := newFinding(in, "SET001", jobTarget(j), "Setup steps take "+f0(setup/jd*100)+"% of the job", model.SeverityLow, "low")
+		f := newFinding(in, "SET001", jobTarget(j), "Getting ready takes "+percentOf(setup, jd)+" of this job", model.SeverityLow, "low")
 		f.JobID = j.ID
-		f.Vs = "job duration " + f0(jd) + " s; rule: setup above " + f0(share*100) + "% of a job of at least " + f0(minJob) + " s"
+		f.Happened = dur(setup) + " of " + dur(jd) + " went into setting up tools, not into the work itself."
+		f.Vs = "the whole job, " + dur(jd)
 		f.Evidence["setup_s"] = metric(setup, "s")
 		f.Evidence["job_s"] = metric(jd, "s")
 		f.Evidence["share"] = metric(setup/jd, "ratio")
-		f.Savings = model.Savings{Seconds: ptr(round2(setup)), Method: "upper bound: all setup time removed; a cache or a prebuilt image recovers part of it"}
-		f.Action = model.Action{Kind: "reduce_setup", Text: "Cache the toolchain or move setup into a prebuilt image: setup takes " + f0(setup) + " s of this " + f0(jd) + " s job."}
+		f.Savings = model.Savings{Seconds: ptr(round2(setup)), Method: "at most: all of this time gone; a cache or a prepared image wins back a part of it"}
+		f.Action = model.Action{Kind: "reduce_setup", Text: "Keep the tools in a cache or in a prepared image."}
 		f.Untrusted = map[string]string{"job": j.Name}
 		out = append(out, f)
 	}
@@ -111,17 +112,18 @@ func (cacheCost) Detect(in model.Input) []model.Finding {
 		if e.totalS < totalMin {
 			continue
 		}
-		title := "Cache step took " + f0(e.maxS) + " s"
-		if len(e.jobs) > 1 {
-			title = "Cache step took up to " + f0(e.maxS) + " s in " + itoa(len(e.jobs)) + " jobs"
+		title, said := "A cache step takes "+dur(e.maxS), ""
+		if n := len(e.jobs); n > 1 {
+			title, said = "A cache step takes up to "+dur(e.maxS)+inJobs(n), dur(e.totalS)+" in all. "
 		}
 		f := newFinding(in, "CAC001", k, title, model.SeverityLow, "low")
 		f.JobID, f.Step = e.worst.ID, e.number
-		f.Vs = "rule: cache step of at least " + f0(stepMin) + " s and " + f0(totalMin) + " s in total, one finding per step name and job group"
+		f.Happened = said + "A cache that is never found, or is too big, costs more than it saves."
+		f.Vs = "a cache step of less than " + dur(stepMin)
 		f.Evidence["jobs"] = metric(float64(len(e.jobs)), "count")
 		f.Evidence["step_s"] = metric(e.maxS, "s")
 		f.Evidence["total_step_s"] = metric(e.totalS, "s")
-		f.Action = model.Action{Kind: "review_cache", Text: "Check the cache key and size: the step took up to " + f0(e.maxS) + " s and " + f0(e.totalS) + " s in total, which often means a miss or an oversized cache."}
+		f.Action = model.Action{Kind: "review_cache", Text: "Look whether the cache is found, and how big it is."}
 		f.Untrusted = map[string]string{"job": e.worst.Name, "jobs": listJobs(e.jobs), "step": e.step}
 		out = append(out, f)
 	}
@@ -163,20 +165,25 @@ func (timeoutProximity) Detect(in model.Input) []model.Finding {
 		if timedOut || d >= limit {
 			sev = model.SeverityHigh
 		}
-		vs := "timeout " + itoa(minutes) + " min"
+		may := hoursOrMinutes(minutes)
+		title, said, vs := "A job used "+percentOf(d, limit)+" of its time limit", took(finished(j), d)+" of the "+may+" it may take. GitHub stops a job that runs longer.", "a limit of "+may
 		switch {
 		case timedOut && !known:
-			vs = "ended as timed_out; timeout-minutes is not reported by the provider"
+			title, said, vs = "A job ran into its time limit", "It ran "+dur(d)+", then GitHub stopped it.", "the time limit of the job"
 		case !known:
-			vs = "timeout " + itoa(minutes) + " min (provider default: timeout-minutes is not reported)"
+			vs = "the limit of GitHub, " + may
+			said = took(finished(j), d) + ". The limit of GitHub is " + may + ", as long as the workflow names none."
+		case timedOut || d >= limit:
+			title, said = "A job ran into its time limit", "It ran "+dur(d)+", and its limit is "+may+". GitHub stops a job that runs longer."
 		}
-		f := newFinding(in, "REL003", jobTarget(j), "Job used "+f0(d/limit*100)+"% of its timeout", sev, "high")
+		f := newFinding(in, "REL003", jobTarget(j), title, sev, "high")
 		f.JobID = j.ID
+		f.Happened = said
 		f.Vs = vs
 		f.Evidence["duration_s"] = metric(d, "s")
 		f.Evidence["timeout_s"] = metric(limit, "s")
 		f.Evidence["ratio"] = metric(d/limit, "ratio")
-		f.Action = model.Action{Kind: "raise_or_cut_timeout", Text: "Shorten the job, or raise its timeout only if the work is meant to take this long: it ran " + f0(d) + " s against a limit of " + f0(limit) + " s."}
+		f.Action = model.Action{Kind: "raise_or_cut_timeout", Text: "Make the job shorter. Raise the limit only if the work is meant to take this long."}
 		f.Untrusted = map[string]string{"job": j.Name}
 		out = append(out, f)
 	}
@@ -207,21 +214,35 @@ func (cost) Detect(in model.Input) []model.Finding {
 	if over {
 		sev = model.SeverityMedium
 	}
-	title := "Run billed " + itoa(total) + " min"
-	f := newFinding(in, "CST001", "run", title, sev, "medium")
-	f.Vs = "GitHub standard hosted runner list price; public repositories and self-hosted runners are not billed"
+	f := newFinding(in, "CST001", "run", "This run took "+minutesText(total)+" of paid machines", sev, "medium")
+	f.Happened = "It adds up to " + minutesText(total) + ", each job rounded up to a full one. GitHub bills neither public repositories nor machines of your own."
+	f.Vs = "the list price of GitHub's standard machines"
 	f.Evidence["billed_min"] = metric(float64(total), "count")
 	for _, os := range oses {
 		f.Evidence["billed_min_"+os] = metric(float64(minutes[os]), "count")
 	}
 	if usd != nil {
 		f.Evidence["cost"] = metric(*usd, "usd")
-		f.Title = title + ", about $" + f2(*usd) + " at list price"
+		f.Title = "This run cost about " + dollars(*usd) + " at list price"
+		if in.Run.Status != model.StatusCompleted {
+			f.Title = "This run has cost about " + dollars(*usd) + " so far, at list price"
+		}
 	}
 	if over {
 		f.Evidence["budget"] = metric(cfg.BudgetUSD, "usd")
-		f.Vs = "budget $" + f2(cfg.BudgetUSD)
+		f.Vs = "a budget of " + dollars(cfg.BudgetUSD)
+		f.Happened = "That is over the budget of " + dollars(cfg.BudgetUSD) + ". " + f.Happened
 	}
-	f.Action = model.Action{Kind: "review_cost", Text: "Review the longest jobs and the most expensive operating systems first."}
+	f.Action = model.Action{Kind: "review_cost", Text: "Start with the longest jobs."}
+	if minutes["macos"]+minutes["windows"] > 0 {
+		f.Action.Text += " macOS and Windows machines cost more per minute than Linux."
+	}
 	return []model.Finding{f}
+}
+
+func minutesText(n int) string {
+	if n == 1 {
+		return "1 minute"
+	}
+	return itoa(n) + " minutes"
 }

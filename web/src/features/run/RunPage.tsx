@@ -11,7 +11,6 @@ import { useMedia } from '../../lib/media'
 import { isFailedItem } from '../../model/conclusion'
 import {
   Cell,
-  Note,
   Page,
   PageBars,
   PanelSkeleton,
@@ -23,23 +22,25 @@ import {
 } from '../../ui'
 import { useDiagnosisQuery } from '../diagnosis/api'
 import { problemsOf, splitQuarantined } from '../diagnosis/derive'
-import { jobs, lanes, pickJob } from './derive'
+import { hasWorkflowFile, isFailed, jobOf, jobs, pickJob } from './derive'
 import { STACKED } from './Detail'
 import { Failures } from './Failures'
 import { keptOpen } from './groups'
 import { Insights } from './Insights'
 import { JobDetail } from './JobDetail'
 import { JobsList } from './JobsList'
+import { listedLanes } from './kept'
 import { attemptRoute, baselineOf, compareRoute, liveAttempt } from './attempts'
 import { lastPipelineView, rememberPipelineView } from './canvas/lastView'
 import { Compare } from './Compare'
 import { Moving } from './Moving'
+import { NoRun } from './NoRun'
 import { Pipeline } from './Pipeline'
 import { RunHead } from './RunHead'
 import { RunArtifacts } from './Artifacts'
 import { RunWorkflow } from './WorkflowFile'
 import { RunSummary } from './RunSummary'
-import { Shards, worstFirst } from './Shards'
+import { Shards } from './Shards'
 import {
   isPipelineView,
   paneOf,
@@ -56,7 +57,6 @@ import {
 } from './tabs'
 import { useTabsAhead } from './tabsAhead'
 import './run.css'
-import { GuidedEmpty, routeAction } from '../onboarding/empty'
 
 const go = (next: RunRoute): void => navigate(href(next))
 
@@ -65,7 +65,7 @@ const BASE = 'run'
 /** Run details with attempt-specific jobs, analysis and diagnostics. */
 export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   const key = { repo: route.repo, id: route.id, attempt: route.attempt }
-  const { currentData: view, isError } = useRunQuery(key, { refetchOnMountOrArgChange: true })
+  const { currentData: view, isError, error, refetch } = useRunQuery(key, { refetchOnMountOrArgChange: true })
   const history = useRunAttemptsQuery({ repo: route.repo, id: route.id })
   const attempts = history.currentData?.attempts ?? []
   const baseline =
@@ -73,7 +73,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   const goesOn = view !== undefined && view.run.status !== 'completed' && !baseline
   useLiveRun({ ...key, attempt: liveAttempt(key.attempt, baseline) })
   useOpenRun(key, goesOn)
-  const aim = useTabsAhead(key, view)
+  const aim = useTabsAhead(key, view, route.tab)
   const [withQueue, setWithQueue] = useState(true)
   const stacked = useMedia(STACKED)
   const diagnosisMs = useLivePollMs(15000)
@@ -86,11 +86,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
     return isError ? (
       <main className="page">
         <Cell title="Run">
-          <GuidedEmpty
-            title="This run could not be loaded"
-            why="It may be private to you, deleted, or the link is wrong."
-            action={routeAction({ name: 'repo', repo: route.repo, tab: 'runs' }, 'Open the repository runs')}
-          />
+          <NoRun repo={route.repo} error={error} onRetry={() => void refetch()} />
         </Cell>
       </main>
     ) : (
@@ -102,13 +98,14 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
       </Page>
     )
 
-  const all = jobs(view)
-  const sets = view.shards ?? []
-  const unbalanced = worstFirst(sets).filter((s) => !s.balanced).length
+  const all = view.jobs ?? []
+  const split = (view.shards ?? []).length > 0
   const findings = view.analysis.findings ?? []
   const failures = splitQuarantined(problemsOf(diagnosis.currentData?.failures ?? [], all)).active
+  const explained = diagnosis.currentData !== undefined || diagnosis.isError || !all.some(isFailed)
   const opensOnFailures = isFailedItem(view.run)
-  const tab = resolveTab(route, sets.length > 0, opensOnFailures)
+  const filed = hasWorkflowFile(view.run)
+  const tab = resolveTab(route, split, opensOnFailures, filed)
   const job = pickJob(view, route.job)
 
   const onTab = (t: RunTab) => {
@@ -117,14 +114,17 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
     go(stacked ? withTabAlone(route, t, opensOnFailures) : withTab(route, t, job?.id, opensOnFailures))
   }
   const choose = (id: number) => {
-    const groups = keptOpen({ open: route.open ?? [], shut: route.shut ?? [] }, lanes(view), job?.id ?? null)
+    const groups = keptOpen(
+      { open: route.open ?? [], shut: route.shut ?? [] },
+      listedLanes(view, attempts),
+      job?.id ?? null,
+    )
     go(withJob({ ...route, ...groups }, id, paneOf(route, job?.id)))
   }
   const showPane = (id: number) => (pane: JobPane, at?: Pick<LogFocus, 'step' | 'line'>) =>
     go(withPane(route, id, pane, at))
   const onAttempt = (n: number, latest: number) => go(attemptRoute(route, n, latest, tab))
-  const openJob = (id: number) => go(withJob(route, id))
-  const picked = route.job === undefined ? undefined : all.find((j) => j.id === route.job)
+  const picked = jobOf(view, route.job)
 
   const sections: TabSection<RunTab>[] = [
     { value: 'summary', label: runTabLabel.summary },
@@ -139,13 +139,11 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
     {
       value: 'jobs',
       label: runTabLabel.jobs,
-      count: all.length,
+      count: jobs(view).length,
       views: [
         { value: 'jobs', label: 'List' },
-        ...(sets.length > 0
-          ? [{ value: 'shards' as const, label: runTabLabel.shards, count: unbalanced }]
-          : []),
-        ...(view.run.workflow_path ? [{ value: 'workflow' as const, label: runTabLabel.workflow }] : []),
+        ...(split ? [{ value: 'shards' as const, label: runTabLabel.shards }] : []),
+        ...(filed ? [{ value: 'workflow' as const, label: runTabLabel.workflow }] : []),
       ],
     },
     { value: 'failures', label: runTabLabel.failures, count: failures.length },
@@ -162,13 +160,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
       case 'compare':
         return (
           <div className="pane fill-host">
-            {baseline ? (
-              <Compare view={view} baseline={baseline} />
-            ) : history.isLoading ? (
-              <Skeleton />
-            ) : (
-              <Note>Two attempts are needed to compare this run.</Note>
-            )}
+            <Compare view={view} baseline={baseline} reading={history.isLoading} />
           </div>
         )
       case 'canvas':
@@ -191,6 +183,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
                 <JobsList
                   id="jobs-master"
                   view={view}
+                  attempts={attempts}
                   drift={d}
                   selected={(stacked ? picked : job)?.id ?? null}
                   onSelect={choose}
@@ -235,7 +228,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
       case 'shards':
         return (
           <div className="pane fill-host">
-            <Shards view={view} />
+            <Shards view={view} route={route} />
           </div>
         )
       case 'workflow':
@@ -251,7 +244,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
           </div>
         )
       default:
-        return <RunSummary view={view} route={route} onSelect={openJob} />
+        return <RunSummary view={view} route={route} failures={explained ? failures : null} />
     }
   })()
 

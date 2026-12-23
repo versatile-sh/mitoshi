@@ -4,7 +4,7 @@ import { TREND_MIN_PCT, workflowStats } from '../trends/derive'
 
 const SLOWER_S = 10
 
-/** A workflow whose newer runs take longer than its older ones: its median over the range and by how much it grew. */
+/** A workflow whose newer runs take longer than its older ones: its usual duration over the range and by how much it grew. */
 export type Slower = { workflow: string; medianS: number; pct: number }
 
 /** One thing to look at in a repository: a workflow that fails on a branch, or one that got slower. */

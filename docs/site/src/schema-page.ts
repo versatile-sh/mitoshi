@@ -85,8 +85,8 @@ function walk(path: string, raw: Schema, root: Root, required: boolean, rows: Ro
   }
 }
 
-/** Renders the configuration schema as a reference page: one row per field with type, default, limits and meaning. */
-export function schemaPage(root: Root): { title: string; description: string; text: string } {
+/** Renders a JSON Schema as a reference page: one row per field with type, default, limits and meaning. The first sentence says which file it describes. */
+export function schemaPage(root: Root, file: string): { title: string; description: string; text: string } {
   const rows: Row[] = [];
   walk('', root, root, false, rows);
   const groups = new Map<string, Row[]>();
@@ -95,15 +95,15 @@ export function schemaPage(root: Root): { title: string; description: string; te
     groups.set(top, [...(groups.get(top) ?? []), row]);
   }
   const lines: string[] = [
-    'The file is `mitoshi.yaml` or `mitoshi.json` at the repository root, or the file given to `--config`. The schema follows JSON Schema draft 2020-12, and unknown keys are rejected at every level.',
+    `${file} The schema follows JSON Schema draft 2020-12, and unknown keys are rejected at every level.`,
     '',
     'A path with `[]` is a field of each item of the list before it.',
     '',
   ];
   for (const [top, group] of groups) {
     lines.push(`## ${top}`, '');
-    lines.push('| Path | Type | Required | Default | Allowed values | Meaning |', '| --- | --- | --- | --- | --- | --- |');
-    for (const row of group) lines.push(`| ${code(row.path)} | ${cell(row.type)} | ${row.required ? 'yes' : 'no'} | ${row.default || '-'} | ${cell(row.limits) || '-'} | ${cell(row.description) || '-'} |`);
+    lines.push('| Path | Type | Default | Allowed values | Meaning |', '| --- | --- | --- | --- | --- |');
+    for (const row of group) lines.push(`| ${code(row.path)} | ${cell(row.type)}${row.required ? ', required' : ''} | ${row.default || '-'} | ${cell(row.limits) || '-'} | ${cell(row.description) || '-'} |`);
     lines.push('');
   }
   if (root.$defs) {

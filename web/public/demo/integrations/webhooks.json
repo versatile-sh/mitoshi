@@ -62,7 +62,10 @@
       "rejected": 2,
       "signature_mismatches": 0,
       "last_mismatch_at": null,
-      "poll_interval_s": 600
+      "poll_interval_s": 600,
+      "missing_events": [
+        "pull_request_review"
+      ]
     },
     {
       "repo": "versatile-sh/orders-api",

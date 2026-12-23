@@ -1,4 +1,4 @@
-import { zoneOffset } from '../../lib/chart/chartKit'
+import { instantAt, zoneOffset } from '../../lib/chart/chartKit'
 import type { AuditEntry } from './derive'
 import { readDetail } from './detail'
 
@@ -19,11 +19,8 @@ const wall = (ms: number, zone: string): number => ms + zoneOffset(ms, zone)
 export const dayOf = (ms: number, zone: string): string => new Date(wall(ms, zone)).toISOString().slice(0, 10)
 
 /** The instant at which a date begins where the reader is, moved by whole days. */
-export const startOf = (date: string, zone: string, days = 0): string => {
-  const utc = Date.parse(`${date}T00:00:00Z`) + days * DAY_MS
-  const near = utc - zoneOffset(utc, zone)
-  return new Date(utc - zoneOffset(near, zone)).toISOString()
-}
+export const startOf = (date: string, zone: string, days = 0): string =>
+  new Date(instantAt(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS, zone)).toISOString()
 
 const written = (day: string, over: Intl.DateTimeFormatOptions): string =>
   new Date(day).toLocaleDateString('en-GB', { ...over, timeZone: 'UTC' })

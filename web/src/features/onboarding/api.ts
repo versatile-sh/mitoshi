@@ -1,7 +1,7 @@
 import { api } from '../../api/api'
 import { readGithubStatus, type GithubStatus } from './read'
 
-const setupApi = api.injectEndpoints({
+export const setupApi = api.injectEndpoints({
   endpoints: (b) => ({
     githubStatus: b.query<GithubStatus | null, void>({
       query: () => ({ path: 'setup' }),
@@ -11,3 +11,4 @@ const setupApi = api.injectEndpoints({
 })
 
 export const { useGithubStatusQuery } = setupApi
+export const { githubStatus } = setupApi.endpoints

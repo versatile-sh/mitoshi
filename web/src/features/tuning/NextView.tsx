@@ -2,15 +2,32 @@ import { useMemo, useState } from 'react'
 import { go } from '../../app/navigate'
 import type { PerformanceRoute } from '../../app/performance'
 import { href } from '../../app/route'
+import { setVariable } from '../../app/variables'
 import { Treemap } from '../../lib/chart'
-import { duration, pct, plural } from '../../lib/format'
+import { duration, microUsd, pct, plural } from '../../lib/format'
 import { useRoomForLists } from '../../lib/media'
-import { Button, Cell, Segmented, Skeleton, Table, Td, Th, useFirstLoad } from '../../ui'
-import { money } from '../cost/derive'
+import {
+  Button,
+  Cell,
+  ClipLink,
+  RepoName,
+  RouteLink,
+  Segmented,
+  Skeleton,
+  Table,
+  Td,
+  Th,
+  useFirstLoad,
+} from '../../ui'
 import { ClipText } from '../fleet/ClipText'
+import { ROOM_ROWS } from '../fleet/room'
 import { NothingInRange } from '../onboarding/empty'
 import { CsvLink } from '../performance/CsvLink'
 import { Evidence } from '../performance/Evidence'
+import { Missing } from '../performance/Missing'
+import { NothingFound } from '../performance/NothingFound'
+import { readsLine, seenJobs } from '../performance/reads'
+import { isWithoutFile, NoFile } from './NoFile'
 import {
   boxesOf,
   inScope,
@@ -18,12 +35,13 @@ import {
   kindName,
   kindsOf,
   nodeOf,
+  nodesIn,
   shareText,
   stillReading,
   type TimeNode,
   type TuningReport,
 } from './report'
-import { SuggestionItem } from './SuggestionItem'
+import { FigureHead, SuggestionItem } from './SuggestionItem'
 import { tuningCsv, type TuningRead } from './tuningApi'
 
 type TuningRoute = Extract<PerformanceRoute, { name: 'tuning' }>
@@ -35,35 +53,16 @@ const looks: { value: Look; label: string }[] = [
   { value: 'table', label: 'Table' },
 ]
 
-const scopeHref = (route: TuningRoute, repo?: string, workflow?: string): string =>
-  href({
-    name: 'tuning',
-    ...(route.tab ? { tab: route.tab } : {}),
-    ...(repo ? { only: repo } : {}),
-    ...(repo && workflow ? { workflow } : {}),
-  })
+const flowHref = (n: TimeNode): string => href({ name: 'tuning', only: n.repo, workflow: n.label })
 
-const Kinds = ({ nodes, whole }: { nodes: TimeNode[]; whole: number }) => {
-  const kinds = useMemo(() => {
-    const all: TimeNode = {
-      label: '',
-      repo: '',
-      kind: null,
-      runnerS: whole,
-      costMicros: 0,
-      n: 0,
-      medianS: 0,
-      rest: false,
-      children: nodes,
-    }
-    return kindsOf(all)
-  }, [nodes, whole])
+const Kinds = ({ nodes }: { nodes: readonly TimeNode[] }) => {
+  const kinds = useMemo(() => kindsOf(nodes), [nodes])
   return (
-    <ul className="tn-kinds" aria-label="Runner time by kind of step">
+    <ul className="tn-kinds" aria-label="Machine time by kind of step">
       {kinds.map((k) => (
         <li key={k.kind}>
           <span className="tn-swatch" style={{ ['--c' as string]: kindColor(k.kind) }} />
-          <span>{kindName[k.kind]}</span>
+          <span>{k.kind === 'other' ? 'Other kinds' : kindName[k.kind]}</span>
           <span className="mono">{shareText(k.pct)}</span>
         </li>
       ))}
@@ -71,18 +70,26 @@ const Kinds = ({ nodes, whole }: { nodes: TimeNode[]; whole: number }) => {
   )
 }
 
-const TimeTable = ({ nodes, whole, open }: { nodes: TimeNode[]; whole: number; open: boolean }) => (
-  <Table label="Runner time" className="tn-time pf-snug" density="tight" sticky stack>
+type TimeTableProps = { nodes: readonly TimeNode[]; whole: number; open: boolean }
+
+const TimeTable = ({ nodes, whole, open }: TimeTableProps) => (
+  <Table label="Machine time" className="tn-time pf-snug" density="tight" sticky stack="lines">
     <thead>
       <tr>
         <th scope="col">{open ? 'Job' : 'Workflow'}</th>
-        <Th num>Runner time</Th>
+        <Th num tip="The time of all runners added up.">
+          Machine time
+        </Th>
         <Th num>Share</Th>
         <Th
           num
-          tip={open ? 'The median time of one machine of this job.' : 'The median runner time of one run.'}
+          tip={
+            open
+              ? 'Half of the machines of this job took this long or less.'
+              : 'Half of the runs took this much machine time or less.'
+          }
         >
-          Median
+          Usual
         </Th>
         <Th num>Cost</Th>
       </tr>
@@ -91,19 +98,29 @@ const TimeTable = ({ nodes, whole, open }: { nodes: TimeNode[]; whole: number; o
       {nodes.map((n) => (
         <tr key={`${n.repo}/${n.label}`}>
           <Td className="col-main">
-            <ClipText className="dt-name">{n.repo ? `${n.repo} · ${n.label}` : n.label}</ClipText>
+            {n.repo && !n.rest ? (
+              <ClipLink className="dt-name row-link" to={flowHref(n)} tip={`${n.repo} · ${n.label}`}>
+                <RepoName repo={n.repo} /> · {n.label}
+              </ClipLink>
+            ) : (
+              <ClipText className="dt-name">{n.label}</ClipText>
+            )}
           </Td>
-          <Td className="col-num mono" label="Runner time">
+          <Td className="col-num col-lead mono" label="Machine time">
             {duration(n.runnerS)}
           </Td>
-          <Td className="col-num mono" label="Share">
+          <Td className="col-num mono" label="Share" unit="of all">
             {pct(whole > 0 ? (100 * n.runnerS) / whole : 0, 1)}
           </Td>
-          <Td className="col-num mono" label="Median">
-            {n.medianS > 0 ? duration(n.medianS) : <span className="muted">n/a</span>}
+          <Td
+            className={n.medianS > 0 ? 'col-num mono' : 'col-num mono is-none'}
+            label="Usual"
+            unit="usually"
+          >
+            {n.medianS > 0 ? duration(n.medianS) : <Missing />}
           </Td>
           <Td className="col-num mono" label="Cost">
-            {money(n.costMicros)}
+            {microUsd(n.costMicros)}
           </Td>
         </tr>
       ))}
@@ -111,53 +128,49 @@ const TimeTable = ({ nodes, whole, open }: { nodes: TimeNode[]; whole: number; o
   </Table>
 )
 
-/** The least height of the window, in rem, in which the map and the list each keep their place and scroll inside it. */
-const ROOM_ROWS = 34
+type PanelSize = 'fill' | 'grow'
 
-/** The runner time as a map or as a table. */
-export const TimePanel = ({
-  data,
-  first,
-  route,
-  lines,
-  size,
-}: {
+type TimePanelProps = {
   data: TuningReport | undefined
   first: boolean
   route: TuningRoute
   lines: string[]
-  size: 'fill' | 'grow'
-}) => {
+  size: PanelSize
+}
+
+/** The machine time as a map or as a table. */
+export const TimePanel = ({ data, first, route, lines, size }: TimePanelProps) => {
   const [look, setLook] = useState<Look>('map')
   const view = useMemo(() => {
     if (!data) return null
-    const rows = data.map.workflows.filter((w) => !route.only || w.repo === route.only)
-    const open = nodeOf(rows, { repo: route.only, workflow: route.workflow })
+    const scope = { repo: route.only, workflow: route.workflow }
+    const rows = nodesIn(data.map.workflows, scope)
+    const open = nodeOf(rows, scope)
     const nodes = open ? open.children : rows
     return {
       open,
       rows,
       nodes,
+      flows: open ? [open] : rows,
       whole: nodes.reduce((sum, n) => sum + n.runnerS, 0),
       boxes: boxesOf(rows, open),
     }
   }, [data, route.only, route.workflow])
   const pick = (id: string): void => {
     const row = view?.open ? undefined : view?.rows[Number(id.split('/')[0])]
-    if (row && !row.rest) go(scopeHref(route, row.repo, row.label))
+    if (row && !row.rest) go(flowHref(row))
   }
-  const title = view?.open ? `Where the time of ${view.open.label} goes` : 'Where the time goes'
   return (
     <Cell
       id="tuning-time"
-      title={title}
+      title={view?.open ? `Where the time of ${view.open.label} goes` : 'Where the time goes'}
       size={size}
-      info="The runner time of the range: each box is as large as its share. Workflows are cut by kind of step; open one to see its jobs and their steps."
+      info="The machine time of the range: the time of all runners added up. Each box is as large as its share. Workflows are cut by kind of step, and a large step of no known kind stands under its own name; choose a workflow to see its jobs and their steps."
       data={view?.nodes}
       actions={
         <>
           {view?.open ? (
-            <Button variant="ghost" onClick={() => go(scopeHref(route, route.only))}>
+            <Button variant="ghost" onClick={() => setVariable('workflow', [])}>
               All workflows
             </Button>
           ) : null}
@@ -169,12 +182,13 @@ export const TimePanel = ({
         <Skeleton lines={8} />
       ) : view.nodes.length === 0 ? (
         <NothingInRange
-          title={route.workflow ? 'This workflow is too small to show' : 'No job in this range'}
-          why={
-            route.workflow
-              ? 'Its time is part of “Everything else”. Choose its repository alone to see it.'
-              : 'The time is counted from the jobs of the runs in the selected time range.'
-          }
+          title="No machine time to show"
+          why={[
+            'The time is counted from the jobs of the runs in the selected time range. What is very small beside the rest is part of “Everything else”.',
+            ...lines,
+          ]
+            .filter(Boolean)
+            .join(' ')}
         />
       ) : look === 'table' ? (
         <div className="pf-slot">
@@ -186,14 +200,15 @@ export const TimePanel = ({
           <Treemap
             label={
               view.open
-                ? `Runner time of ${view.open.label} by job and step`
-                : 'Runner time by workflow and kind of step'
+                ? `Machine time of ${view.open.label} by job and step`
+                : 'Machine time by workflow and kind of step'
             }
             kind="seconds"
+            say={duration}
             nodes={view.boxes}
             {...(view.open ? {} : { onPick: pick })}
           />
-          <Kinds nodes={view.nodes} whole={view.whole} />
+          <Kinds nodes={view.flows} />
           <Evidence lines={lines} />
         </div>
       )}
@@ -201,77 +216,67 @@ export const TimePanel = ({
   )
 }
 
+type SuggestionsProps = { tuning: TuningRead; first: boolean; route: TuningRoute; size: PanelSize }
+
 /** The changes worth making, the one that saves the most first. */
-export const Suggestions = ({
-  tuning,
-  first,
-  route,
-  size,
-}: {
-  tuning: TuningRead
-  first: boolean
-  route: TuningRoute
-  size: 'fill' | 'grow'
-}) => {
+export const Suggestions = ({ tuning, first, route, size }: SuggestionsProps) => {
   const { data, arg } = tuning
-  const [open, setOpen] = useState<string | null>(null)
-  const rows = useMemo(
-    () => (data?.suggestions ?? []).filter(inScope({ repo: route.only, workflow: route.workflow })),
-    [data, route.only, route.workflow],
-  )
+  const scope = useMemo(() => ({ repo: route.only, workflow: route.workflow }), [route.only, route.workflow])
+  const rows = useMemo(() => (data?.suggestions ?? []).filter(inScope(scope)), [data, scope])
   return (
     <Cell
       id="tuning-next"
-      title="What to change next"
+      title="By waiting saved"
       size={size}
-      meta={first ? undefined : plural(rows.length, 'change')}
-      info="Changes to the workflow files, those that save the most waiting in 30 days first. Each one is measured against today, so two of them together can save less than their sum. Nothing is changed for you."
+      meta={rows.length > 0 ? plural(rows.length, 'change') : undefined}
+      info="Changes to the workflow files. Each one is measured against today, so two of them together can save less than their sum. Nothing is changed for you."
       data={rows}
-      actions={<CsvLink to={tuningCsv(arg)} part={Boolean(route.only)} />}
+      actions={
+        <>
+          <RouteLink to={href({ name: 'tuning', tab: 'what-if' })}>Try a change of your own</RouteLink>
+          <CsvLink to={tuningCsv(arg)} part={Boolean(route.only ?? route.workflow)} />
+        </>
+      }
     >
       {first || !data || (rows.length === 0 && stillReading(data) > 0) ? (
         <Skeleton lines={8} />
+      ) : isWithoutFile(route.workflow) ? (
+        <NoFile />
       ) : rows.length === 0 ? (
-        <NothingInRange
+        <NothingFound
           title="No change is worth making here"
           why="A change is listed when it saves at least 10 seconds and 5% of a run, or 5% of its cost, and enough runs back the estimate."
+          seen={seenJobs(data.coverage, readsLine(data.reads))}
         />
       ) : (
-        <ol className="tn-list">
-          {rows.map((s) => (
-            <SuggestionItem
-              key={s.id}
-              s={s}
-              open={open === s.id}
-              onToggle={() => setOpen(open === s.id ? null : s.id)}
-            />
-          ))}
-        </ol>
+        <div className="tn-changes">
+          <FigureHead />
+          <ol className="open-list">
+            {rows.map((s) => (
+              <SuggestionItem key={s.id} s={s} within={scope} columns />
+            ))}
+          </ol>
+        </div>
       )}
     </Cell>
   )
 }
 
-/** Where the runner time goes beside the changes worth making, both narrowed by the same choice of workflow. */
-export const NextView = ({
-  route,
-  tuning,
-  lines,
-}: {
-  route: TuningRoute
-  tuning: TuningRead
-  lines: string[]
-}) => {
+type NextViewProps = { route: TuningRoute; tuning: TuningRead; lines: string[] }
+
+/** The changes worth making beside the place the machine time goes, both narrowed by the same choice of workflow. */
+export const NextView = ({ route, tuning, lines }: NextViewProps) => {
   const { data, isLoading } = tuning
   const first = useFirstLoad(isLoading, data !== undefined)
   const room = useRoomForLists(ROOM_ROWS)
   const size = room ? 'fill' : 'grow'
+  const nothing =
+    !first && data !== undefined && data.suggestions.length === 0 && data.map.workflows.length === 0
+  if (nothing) return <Suggestions tuning={tuning} first={first} route={route} size="fill" />
   return (
-    <div className="fill-host">
-      <div className={`panel-frame tn-frame${room ? '' : ' is-whole'}`}>
-        <TimePanel data={data} first={first} route={route} lines={lines} size={size} />
-        <Suggestions tuning={tuning} first={first} route={route} size={size} />
-      </div>
+    <div className={`panel-frame pf-halves${room ? '' : ' is-whole'}`}>
+      <Suggestions tuning={tuning} first={first} route={route} size={size} />
+      <TimePanel data={data} first={first} route={route} lines={lines} size={size} />
     </div>
   )
 }

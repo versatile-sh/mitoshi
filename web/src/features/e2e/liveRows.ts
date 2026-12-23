@@ -3,6 +3,9 @@ import type { LiveSpec } from './liveResults'
 /** The rows the live list starts with, and adds with each click. */
 export const STEP = 100
 
+/** The rows it starts with where the page scrolls past it, so that the machines under it stay near. */
+export const FEW = 20
+
 /** The most rows the live list puts in the page, however many results come. */
 export const MAX_ROWS = 500
 
@@ -41,6 +44,6 @@ export const cutRows = (specs: readonly LiveSpec[], size: number): Cut => {
   }
 }
 
-/** How many rows to show of `total` when the reader left the `older` ones out: rows that arrive later push nothing off the end. */
-export const sizeOf = (total: number, older: number): number =>
-  Math.min(MAX_ROWS, Math.max(STEP, total - older))
+/** How many rows to show of `total`, at least `first`, when the reader left the `older` ones out: rows that arrive later push nothing off the end. */
+export const sizeOf = (total: number, older: number, first = STEP): number =>
+  Math.min(MAX_ROWS, Math.max(first, total - older))

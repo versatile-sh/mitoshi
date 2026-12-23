@@ -46,6 +46,7 @@ type standInCode struct {
 	query  url.Values
 	login  *standInLogin
 	acr    string
+	used   bool
 }
 
 type standInKey struct {
@@ -63,7 +64,7 @@ type keycloakStandIn struct {
 	factors map[string]string
 	keys    []standInKey
 	visits  map[string]url.Values
-	codes   map[string]standInCode
+	codes   map[string]*standInCode
 	logins  map[string]*standInLogin
 	out     *http.Client
 }
@@ -73,7 +74,7 @@ func newKeycloakStandIn(t *testing.T) *keycloakStandIn {
 	first, _ := testKeys(t)
 	s := &keycloakStandIn{
 		t: t, doc: readRealm(t), clients: map[string]map[string]any{}, factors: map[string]string{}, keys: []standInKey{{"key-1", first}},
-		visits: map[string]url.Values{}, codes: map[string]standInCode{}, logins: map[string]*standInLogin{}, out: ownClient(nil),
+		visits: map[string]url.Values{}, codes: map[string]*standInCode{}, logins: map[string]*standInLogin{}, out: ownClient(nil),
 	}
 	raw, err := os.ReadFile(realmFile)
 	if err != nil {
@@ -89,12 +90,8 @@ func newKeycloakStandIn(t *testing.T) *keycloakStandIn {
 		c["id"] = fmt.Sprintf("client-%d", i)
 		s.clients[c["clientId"].(string)] = c
 	}
-	for i, p := range s.doc.Users {
-		one := &standInPerson{realmPerson: p, id: fmt.Sprintf("person-%d", i), enabled: true}
-		for _, g := range p.Groups {
-			one.groups = append(one.groups, strings.TrimPrefix(g, "/"))
-		}
-		s.people = append(s.people, one)
+	for _, p := range s.doc.Users {
+		s.make(p)
 	}
 	realm := "/realms/" + s.doc.Realm
 	mux := http.NewServeMux()
@@ -109,6 +106,14 @@ func newKeycloakStandIn(t *testing.T) *keycloakStandIn {
 	s.Server = httptest.NewServer(mux)
 	t.Cleanup(s.Close)
 	return s
+}
+
+func (s *keycloakStandIn) make(p realmPerson) {
+	one := &standInPerson{realmPerson: p, id: rand.Text(), enabled: true}
+	for _, g := range p.Groups {
+		one.groups = append(one.groups, strings.TrimPrefix(g, "/"))
+	}
+	s.people = append(s.people, one)
 }
 
 func (s *keycloakStandIn) issuer() string { return s.URL + "/realms/" + s.doc.Realm }
@@ -260,7 +265,7 @@ func (s *keycloakStandIn) begin(w http.ResponseWriter, r *http.Request, q url.Va
 func (s *keycloakStandIn) grant(w http.ResponseWriter, r *http.Request, q url.Values, login *standInLogin, acr string) {
 	code := httpx.RandomToken(16)
 	login.clients[q.Get("client_id")] = true
-	s.codes[code] = standInCode{client: q.Get("client_id"), query: q, login: login, acr: acr}
+	s.codes[code] = &standInCode{client: q.Get("client_id"), query: q, login: login, acr: acr}
 	goBack(w, r, q, url.Values{"session_state": {login.sid}, "iss": {s.issuer()}, "code": {code}})
 }
 
@@ -286,16 +291,33 @@ func (s *keycloakStandIn) token(w http.ResponseWriter, r *http.Request) {
 		answerJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized_client", "error_description": "Invalid client or Invalid client credentials"})
 		return
 	}
-	code, ok := s.codes[r.PostForm.Get("code")]
-	delete(s.codes, r.PostForm.Get("code"))
-	if !ok || code.client != id || code.query.Get("redirect_uri") != r.PostForm.Get("redirect_uri") || auth.PKCEChallenge(r.PostForm.Get("code_verifier")) != code.query.Get("code_challenge") {
-		answerJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_grant", "error_description": "Code not valid"})
+	code := s.codes[r.PostForm.Get("code")]
+	if why := code.refused(id, r.PostForm); why != "" {
+		answerJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_grant", "error_description": why})
 		return
 	}
 	answerJSON(w, http.StatusOK, map[string]string{"access_token": "opaque", "token_type": "Bearer", "id_token": s.sign("JWT", s.claims(id, code))})
 }
 
-func (s *keycloakStandIn) claims(id string, code standInCode) map[string]any {
+func (c *standInCode) refused(client string, form url.Values) string {
+	if c == nil {
+		return "Code not valid"
+	}
+	if c.used {
+		delete(c.login.clients, c.client)
+		return "Code not valid"
+	}
+	c.used = true
+	if !c.login.clients[c.client] {
+		return "User session not found"
+	}
+	if c.client != client || c.query.Get("redirect_uri") != form.Get("redirect_uri") || auth.PKCEChallenge(form.Get("code_verifier")) != c.query.Get("code_challenge") {
+		return "Code not valid"
+	}
+	return ""
+}
+
+func (s *keycloakStandIn) claims(id string, code *standInCode) map[string]any {
 	now, who := time.Now(), code.login.who
 	out := map[string]any{
 		"iss": s.issuer(), "aud": id, "azp": id, "typ": "ID", "sub": who.id, "sid": code.login.sid, "nonce": code.query.Get("nonce"), "acr": code.acr,
@@ -414,6 +436,19 @@ func (s *keycloakStandIn) admin(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	case path == "groups":
 		answerJSON(w, http.StatusOK, []named{{ID: "group-" + q.Get("search"), Name: q.Get("search")}})
+	case path == "users" && r.Method == http.MethodPost:
+		var p realmPerson
+		raw, _ := json.Marshal(in)
+		if err := json.Unmarshal(raw, &p); err != nil || s.find(p.Username) != nil {
+			answerJSON(w, http.StatusConflict, map[string]string{"errorMessage": "User exists with same username"})
+			return
+		}
+		s.make(p)
+		w.WriteHeader(http.StatusCreated)
+	case len(parts) == 2 && parts[0] == "users" && r.Method == http.MethodDelete:
+		s.people = slices.DeleteFunc(s.people, func(p *standInPerson) bool { return p.id == parts[1] })
+		maps.DeleteFunc(s.logins, func(_ string, l *standInLogin) bool { return l.who.id == parts[1] })
+		w.WriteHeader(http.StatusNoContent)
 	case path == "users":
 		answerJSON(w, http.StatusOK, []named{{ID: s.find(q.Get("username")).id}})
 	case len(parts) == 2 && parts[0] == "users" && r.Method == http.MethodPut:
@@ -454,7 +489,13 @@ func (s *keycloakStandIn) admin(w http.ResponseWriter, r *http.Request) {
 // TestKeycloakScenariosWithAStandIn keeps the scenarios and the realm file working; only TestKeycloak proves anything about Keycloak.
 func TestKeycloakScenariosWithAStandIn(t *testing.T) {
 	t.Parallel()
-	runKeycloakScenarios(t, newKeycloakStandIn(t).URL)
+	first, second := sharedStates(t)
+	runKeycloakScenarios(t, newKeycloakRun(t, newKeycloakStandIn(t).URL, first, second))
+	again := newKeycloakRun(t, newKeycloakStandIn(t).URL, first, second)
+	t.Run("a realm that was imported again finds the links of the old one", func(t *testing.T) {
+		again.showsItsLog(t)
+		kcGroups(t, again)
+	})
 }
 
 func TestTheRealmFileHoldsTestValuesOnly(t *testing.T) {

@@ -7,9 +7,9 @@ export type RepoReading = {
   repo: string
   how: string
   tone?: 'warn' | 'danger'
-  /** The requests of the GitHub limit it uses in an hour. */
+  /** The requests of the GitHub limit it used in the last hour. */
   requests: number
-  /** Where the other questions of the hour went, for a person who looks closer. */
+  /** Where the other questions of that hour went, for a person who looks closer. */
   detail: string
   hook?: RepoHook
 }
@@ -17,7 +17,30 @@ export type RepoReading = {
 const every = (s: number): string =>
   s >= 90 ? `every ${plural(Math.round(s / 60), 'minute')}` : `every ${plural(Math.round(s), 'second')}`
 
+const EVENT_NAMES: Record<string, string> = {
+  workflow_run: 'runs',
+  workflow_job: 'jobs',
+  check_run: 'checks',
+  pull_request: 'pull requests',
+  pull_request_review: 'reviews',
+  push: 'pushes',
+  member: 'changes of its members',
+  repository: 'changes of its name or access',
+  membership: 'changes of teams',
+}
+
+const either = new Intl.ListFormat('en', { style: 'long', type: 'disjunction' })
+
+const eventsNamed = (events: readonly string[]): string =>
+  either.format(events.map((e) => EVENT_NAMES[e] ?? e))
+
 type How = Pick<RepoReading, 'how' | 'tone'>
+
+const howSent = (ago: string, missing: readonly string[]): string => {
+  const last = ago ? `, the last one ${ago}` : ''
+  const but = missing.length > 0 ? `, but no ${eventsNamed(missing)}` : ''
+  return `GitHub sends its events${last}${but}.`
+}
 
 const howRead = (r: RunSource, hook: RepoHook | undefined, now: number, onDemand: boolean): How => {
   const last = hook?.lastDelivery ?? r.lastDelivery
@@ -29,8 +52,7 @@ const howRead = (r: RunSource, hook: RepoHook | undefined, now: number, onDemand
   if (r.rateLimitLow)
     return { tone: 'warn', how: 'Waits, because few GitHub requests are left in this hour.' }
   if (r.state === 'no-actions') return { how: 'Has no workflow, so there is nothing to read.' }
-  if (r.source === 'webhook')
-    return { how: ago ? `GitHub sends its events, the last one ${ago}.` : 'GitHub sends its events.' }
+  if (r.source === 'webhook') return { how: howSent(ago, hook?.missingEvents ?? []) }
   if (r.pollIntervalS) return { how: `GitHub is asked ${every(r.pollIntervalS)}.` }
   return {
     how: onDemand ? 'Read when you open a page or refresh.' : 'Nothing happens there. A push wakes it.',
@@ -47,7 +69,10 @@ const detailOf = (r: RunSource): string =>
     .filter(Boolean)
     .join(' ')
 
-const rank = (r: RepoReading): number => (r.tone === 'danger' ? 0 : r.tone === 'warn' ? 1 : 2)
+const rank = (r: RepoReading): number => {
+  if (r.tone) return r.tone === 'danger' ? 0 : 1
+  return (r.hook?.missingEvents.length ?? 0) > 0 ? 2 : 3
+}
 
 /** Every repository with the way it is read, the ones with a trouble first and then by name. */
 export const readings = (
@@ -74,13 +99,16 @@ export const readings = (
 export const hookIsFine = (r: HookResult): boolean =>
   r.found && r.active && r.missingEvents.length === 0 && r.lastStatusCode < 400
 
-/** What GitHub said when the events of a repository were set up or checked. */
-export const hookAnswer = (r: HookResult): string => {
-  if (!r.found) return 'GitHub sends nothing to this server yet.'
+/** What GitHub said when the events of a repository were set up or checked; `arrives` when this server gets some of it already. */
+export const hookAnswer = (r: HookResult, arrives: boolean): string => {
+  if (!r.found)
+    return arrives
+      ? 'It has no webhook of its own. The GitHub App or the organization sends its events.'
+      : 'GitHub sends nothing to this server yet.'
   return [
     r.action === 'created' ? 'Set up.' : r.action === 'updated' ? 'Repaired.' : 'It is set up.',
     r.active ? '' : 'It is switched off at GitHub.',
-    r.missingEvents.length > 0 ? `GitHub does not send ${r.missingEvents.join(', ')}.` : '',
+    r.missingEvents.length > 0 ? `GitHub sends no ${eventsNamed(r.missingEvents)}.` : '',
     r.lastStatusCode > 0 ? `This server answered the last event with ${r.lastStatusCode}.` : '',
     r.pingSent ? 'A test event is on its way.' : '',
   ]

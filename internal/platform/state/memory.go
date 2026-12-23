@@ -1,6 +1,7 @@
 package state
 
 import (
+	"cmp"
 	"container/list"
 	"context"
 	"slices"
@@ -256,48 +257,85 @@ func (m *memoryLogins) Sweep(_ context.Context, now time.Time) (int, error) {
 	return n, nil
 }
 
+type personKey struct{ issuer, sub string }
+
 type memoryLinks struct {
-	mu       sync.Mutex
-	subLogin map[string]string
-	loginSub map[string]string
+	mu     sync.Mutex
+	rows   map[personKey]Link
+	logins map[string]personKey
 }
 
 // NewMemoryLinks returns a process-local Links.
 func NewMemoryLinks() Links {
-	return &memoryLinks{subLogin: map[string]string{}, loginSub: map[string]string{}}
+	return &memoryLinks{rows: map[personKey]Link{}, logins: map[string]personKey{}}
 }
 
-func (m *memoryLinks) Bind(_ context.Context, sub, login string) error {
-	login = strings.ToLower(login)
+func (m *memoryLinks) Bind(_ context.Context, l Link) error {
+	l.Login = strings.ToLower(l.Login)
+	who := personKey{l.Issuer, l.Subject}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if cur, ok := m.subLogin[sub]; ok && cur != login {
-		return ErrLinkConflict
+	cur, linked := m.rows[who]
+	_, taken := m.logins[l.Login]
+	switch {
+	case linked && cur.Login != l.Login:
+		return ErrSubjectLinked
+	case linked:
+		return nil
+	case taken:
+		return ErrLoginTaken
 	}
-	if cur, ok := m.loginSub[login]; ok && cur != sub {
-		return ErrLinkConflict
-	}
-	m.subLogin[sub] = login
-	m.loginSub[login] = sub
+	m.rows[who], m.logins[l.Login] = l, who
 	return nil
 }
 
+func (m *memoryLinks) Find(_ context.Context, q LinkQuery) ([]Link, error) {
+	q = q.clean()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []Link
+	for _, l := range m.rows {
+		if (q.Issuer == "" || l.Issuer == q.Issuer) && (q.Login == "" || l.Login == q.Login) &&
+			(strings.Contains(l.Login, q.Text) || strings.Contains(strings.ToLower(l.Subject), q.Text)) {
+			out = append(out, l)
+		}
+	}
+	slices.SortFunc(out, func(a, b Link) int {
+		return cmp.Or(b.Since.Compare(a.Since), cmp.Compare(a.Login, b.Login))
+	})
+	if q.Limit > 0 {
+		out = out[:min(len(out), q.Limit)]
+	}
+	return out, nil
+}
+
+func (m *memoryLinks) Release(_ context.Context, l Link) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	cur, ok := m.rows[personKey{l.Issuer, l.Subject}]
+	if !ok || !strings.EqualFold(cur.Login, l.Login) {
+		return false, nil
+	}
+	m.drop(cur)
+	return true, nil
+}
+
+func (m *memoryLinks) drop(l Link) {
+	delete(m.rows, personKey{l.Issuer, l.Subject})
+	delete(m.logins, l.Login)
+}
+
 func (m *memoryLinks) Forget(_ context.Context, sub, login string, dry bool) (int, error) {
-	sub, login = strings.TrimSpace(sub), strings.ToLower(strings.TrimSpace(login))
+	sub, login = strings.TrimSpace(sub), strings.TrimSpace(login)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	n := 0
-	if l, ok := m.subLogin[sub]; ok && sub != "" {
-		if !dry {
-			delete(m.subLogin, sub)
-			delete(m.loginSub, l)
+	for _, l := range m.rows {
+		if (sub == "" || !strings.EqualFold(l.Subject, sub)) && (login == "" || !strings.EqualFold(l.Login, login)) {
+			continue
 		}
-		n++
-	}
-	if s, ok := m.loginSub[login]; ok && login != "" {
 		if !dry {
-			delete(m.loginSub, login)
-			delete(m.subLogin, s)
+			m.drop(l)
 		}
 		n++
 	}

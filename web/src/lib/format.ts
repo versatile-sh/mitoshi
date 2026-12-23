@@ -1,5 +1,5 @@
 import { pad } from '../model/read'
-import { fixed, getPrefs } from './prefs'
+import { fixed, getPrefs, localeOf } from './prefs'
 
 export const duration = (s: number | null | undefined): string => {
   if (s == null || !Number.isFinite(s)) return '–'
@@ -11,6 +11,13 @@ export const duration = (s: number | null | undefined): string => {
   const m = Math.floor(v / 60)
   if (m < 60) return `${m}m ${pad(v % 60)}s`
   return `${Math.floor(m / 60)}h ${pad(m % 60)}m`
+}
+
+/** A span that can last days: `3d 8h` from two days on, before that as every duration. */
+export const span = (s: number): string => {
+  if (s < 2 * 86_400) return duration(s)
+  const hours = Math.round(s / 3600)
+  return `${Math.floor(hours / 24)}d ${hours % 24}h`
 }
 
 export const signedDuration = (s: number): string =>
@@ -43,9 +50,13 @@ export const microUsd = (micro: number): string => {
   return v > 0 && v < 0.01 ? `$${fixed(v, 4)}` : `$${fixed(v, 2)}`
 }
 
-/** A count with its noun, `1 run` or `3 runs`; the plural defaults to the noun and an s. */
+/** A count with its thousands apart, `1,204`, in the number format the reader chose. */
+export const count = (n: number): string =>
+  Math.abs(n) < 1000 ? `${n}` : n.toLocaleString(localeOf(getPrefs()) ?? 'en-US')
+
+/** A count with its noun, `1 run` or `3,000 runs`; the plural defaults to the noun and an s. */
 export const plural = (n: number, one: string, many: string = `${one}s`): string =>
-  `${n} ${n === 1 ? one : many}`
+  `${count(n)} ${n === 1 ? one : many}`
 
 /** A rough span for prose: seconds under 90 s, minutes under 90 min, then hours with one decimal. */
 export const approx = (s: number): string => {
@@ -165,6 +176,5 @@ export const absoluteTime = (iso: string): { local: string; utc: string } => {
   return { local: `${stamp(iso, zone)} ${name}`, utc: `${stamp(iso, 'UTC')} UTC` }
 }
 
-/** A time as HH:MM in the local time zone. */
-export const hhmm = (at: Date): string =>
-  at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
+/** A time as HH:MM in the time zone of the preferences. */
+export const hhmm = (at: Date): string => clock(at.toISOString())

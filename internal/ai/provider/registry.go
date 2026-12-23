@@ -12,6 +12,8 @@ import (
 	"sort"
 	"strings"
 	"sync"
+
+	"github.com/versatile-sh/mitoshi/internal/outbound"
 )
 
 // Entry is one provider configured in the server file; the API key is only ever named, never held.
@@ -113,7 +115,7 @@ func Build(entries []Entry, d Deps) (*Set, error) {
 		return nil, errors.New("provider: Deps.Getenv is required")
 	}
 	if d.HTTP == nil {
-		d.HTTP = &http.Client{}
+		d.HTTP = &http.Client{CheckRedirect: outbound.NoRedirect}
 	}
 	if d.Log == nil {
 		d.Log = slog.New(slog.DiscardHandler)

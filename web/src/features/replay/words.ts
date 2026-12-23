@@ -1,3 +1,4 @@
+import { count as countText } from '../../lib/format'
 import type { ReplayPart } from './types'
 
 const PLAYWRIGHT = 'playwright'
@@ -26,7 +27,7 @@ export const lackText = (part: ReplayPart, tool: string): string => {
 
 /** Says that a part holds only its first `count` items. */
 export const cutText = (part: ReplayPart, count: number): string =>
-  `Only the first ${count} ${partName[part]} are here: the recording holds more.`
+  `Only the first ${countText(count)} ${partName[part]} are here: the recording holds more.`
 
 const lead: Record<string, string> = {
   expired: 'GitHub has deleted this recording',

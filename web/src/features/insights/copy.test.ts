@@ -16,7 +16,7 @@ const finding = (over: Partial<Finding>): Finding => ({
   id: 'f1',
   detector: 'PAR001',
   target: 'ubuntu-latest',
-  title: 'Shard imbalance',
+  title: 'One of 4 jobs runs longer than the others',
   severity: 'high',
   confidence: 'high',
   provisional: false,
@@ -34,7 +34,7 @@ const insight = (g: Partial<FindingGroup>, occurrence: Finding | null): Insight 
       target: 'ubuntu-latest',
       repo: 'o/a',
       workflow: 'ci',
-      title: 'Shard imbalance',
+      title: 'One of 4 jobs runs longer than the others',
       severity: 'high',
       confidence: 'high',
       count: 3,
@@ -66,7 +66,8 @@ describe('insightMarkdown', () => {
   describe('with a failure insight pointing at a job and step', () => {
     const f = finding({
       detector: 'REL003',
-      title: 'Job near its timeout',
+      title: 'The job used 92% of its time',
+      happened: 'It ran 55m 00s of 1h 00m.',
       severity: 'critical',
       job_id: 9,
       step: 4,
@@ -76,7 +77,7 @@ describe('insightMarkdown', () => {
     const text = insightMarkdown(insight({ detector: 'REL003', severity: 'critical' }, f), ctx)
 
     it('names the repository, detector, severity and confidence', () => {
-      expect(text).toContain('## REL003 (Timeout proximity): Job near its timeout')
+      expect(text).toContain('## REL003 (Close to the time limit): The job used 92% of its time')
       expect(text).toContain('- Repository: o/a')
       expect(text).toContain('- Severity: critical')
       expect(text).toContain('- Confidence: high')
@@ -101,7 +102,12 @@ describe('insightMarkdown', () => {
   })
 
   describe('with a cost insight that has no fix and no estimate', () => {
-    const f = finding({ detector: 'CST001', title: 'Billed minutes', severity: 'info', evidence: {} })
+    const f = finding({
+      detector: 'CST001',
+      title: 'The run cost $0.19 at the list price',
+      happened: 'It adds up to 31 minutes.',
+      severity: 'info',
+    })
     const text = insightMarkdown(insight({ detector: 'CST001', severity: 'info' }, f), ctx)
 
     it('leaves out the fix and the savings lines', () => {
@@ -110,7 +116,7 @@ describe('insightMarkdown', () => {
     })
 
     it('keeps the happened section and the instruction', () => {
-      expect(text).toContain('What happened:')
+      expect(text).toContain('What happened:\nIt adds up to 31 minutes.')
       expect(text).toContain('Apply the fix')
       clean(text)
     })
@@ -119,8 +125,8 @@ describe('insightMarkdown', () => {
   describe('with a shard insight that has savings', () => {
     const f = finding({
       evidence: { max_s: { v: 600, u: 's' }, mean_s: { v: 300, u: 's' }, jobs: { v: 4, u: '' } },
-      savings: { seconds: 300, usd: 0.4, method: 'max minus mean' },
-      action: { kind: 'rebalance_shards', text: 'Rebalance the shards.' },
+      savings: { seconds: 300, usd: 0.4, method: 'what the slowest job would lose' },
+      action: { kind: 'rebalance_shards', text: 'Split the work by how long it takes.' },
     })
     const text = insightMarkdown(
       insight({ saving_s: 900, per_week_s: 3600, per_week_usd: 1.2, basis_days: 7 }, f),
@@ -141,7 +147,7 @@ describe('insightMarkdown', () => {
   describe('without an occurrence', () => {
     it('falls back to the group title and still prints no undefined', () => {
       const text = insightMarkdown(insight({}, null), ctx)
-      expect(text).toContain('Shard imbalance')
+      expect(text).toContain('One of 4 jobs runs longer than the others')
       clean(text)
     })
   })
@@ -163,7 +169,7 @@ describe('insightsMarkdown', () => {
   it('opens with a header of repository, runs and total savings', () => {
     expect(text).toContain('# 2 insights to fix')
     expect(text).toContain('- Repository: o/a')
-    expect(text).toContain('- Analysed runs: 12')
+    expect(text).toContain('- Runs read: 12')
     expect(text).toContain('- Estimated savings: about')
   })
 

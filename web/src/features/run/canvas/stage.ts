@@ -1,42 +1,43 @@
 import { createExternalStore, type ExternalStore } from '../../../lib/externalStore'
-import { createGlide } from './glide'
 import { isModalOpen } from '../../../ui'
 import { createDressing, type Part } from './dressing'
+import { createFraming, type Left, type Reading, type Step } from './framing'
 import { listenHands, listenZoomKeys } from './gestures'
+import { createGlide } from './glide'
 import type { GraphEdge } from './graph'
 import type { Flow, Layout } from './layout'
+import { createLeftViews, pictureOf } from './leftViews'
 import type { Spot } from './moves'
 import { chainOf } from './plan'
 import { createRooms } from './rooms'
-import {
-  between,
-  dotPatch,
-  fitView,
-  heldView,
-  limitsOf,
-  revealView,
-  STEP,
-  zoomAt,
-  type Area,
-  type Rect,
-  type View,
-} from './viewport'
+import { between, dotPatch, flowIn, STEP, type Area, type Rect, type View } from './viewport'
 import { chainPath } from './wires'
 import { createZooming, type Zooming } from './zooming'
 
-/** What there is to see: where the nodes and the jobs in them stand, and which of them wait for which. */
-export type Picture = { layout: Layout; spots: readonly Spot[]; links: readonly GraphEdge[] }
+/** What there is to see: where the nodes and the jobs in them stand, which of them wait for which, how to read it at the start, and how much room it takes each way. */
+export type Picture = {
+  layout: Layout
+  spots: readonly Spot[]
+  links: readonly GraphEdge[]
+  reading: Reading
+  ways: (flow: Flow) => Area
+}
 
-/** The surface the canvas lies on: it owns where the picture stands, outside React, so a gesture draws nothing again. */
+/** The surface the canvas lies on: it moves the picture outside React, so a gesture draws nothing again. */
 export type Stage = {
   zooming: ExternalStore<Zooming>
-  /** Which way the run is read, null while the room for it is not known yet. */
+  /** Which way the run is read, null while the room for it is not known yet. It is settled for the first picture and for each new size of the frame, never by a report of a run that goes on. */
   flow: ExternalStore<Flow | null>
   attach: (host: HTMLElement | null) => (() => void) | undefined
   lay: (next: Picture) => void
+  /** Leaves this box where it is on the screen when the next picture comes, whatever grows or shrinks with it. */
+  keep: (box: string) => void
   /** Lights the box under the pointer or the focus with all that leads to it and follows from it. */
   light: (box: string | null) => void
-  hold: (on: boolean) => void
+  /** Brings the picked job in sight when it is picked, and again when the room for the picture changes, until the reader moves the picture. */
+  pick: (job: number | null, at: Spot | undefined) => void
+  /** Gives the rows that were drawn since the last picture the text and the details of the zoom. */
+  dress: () => void
   zoom: (direction: 1 | -1) => void
   fit: () => void
   reveal: (part: Rect) => void
@@ -44,68 +45,76 @@ export type Stage = {
 
 const NONE: Area = { width: 0, height: 0 }
 
-const BLANK: Picture = { layout: { boxes: new Map(), wires: [], ...NONE }, spots: [], links: [] }
+const BLANK: Picture = {
+  layout: { boxes: new Map(), wires: [], ...NONE },
+  spots: [],
+  links: [],
+  reading: { least: 0, first: undefined, kind: '' },
+  ways: () => NONE,
+}
 
-const NARROW = 832
+/** The stage itself, and all that there is for it while no panel stands beside it. */
+type Rooms = { room: Area; frame: Area }
 
-const rooms = createRooms<Area>()
+const rooms = createRooms<Rooms>()
 
-let lastFlow: Flow | null = null
+const leftViews = createLeftViews<Left>()
 
 const partsIn = (world: HTMLElement, { layout, spots }: Picture): Part[] => {
   const jobs = new Map(spots.map((s) => [String(s.job), s] as const))
   return [...world.querySelectorAll<HTMLElement>('[data-box], [data-leg]')].flatMap((el) => {
     const { box, leg } = el.dataset
     const at = box === undefined ? jobs.get(leg ?? '') : layout.boxes.get(box)
-    return at ? [{ el, x: at.x, y: at.y, width: at.width, height: at.height }] : []
+    const says = box === undefined ? 'rowDetail' : 'detail'
+    return at ? [{ el, says, x: at.x, y: at.y, width: at.width, height: at.height }] : []
   })
+}
+
+const measure = (el: HTMLElement): Rooms => {
+  const room = { width: el.clientWidth, height: el.clientHeight }
+  const { clientWidth } = el.closest('.panel-frame') ?? el
+  const both = { room, frame: { width: clientWidth, height: room.height } }
+  if (clientWidth > 0) rooms.keep(el, both)
+  return both
 }
 
 export const createStage = (): Stage => {
   const { zooming, tell } = createZooming()
-  const flow = createExternalStore(lastFlow)
+  const flow = createExternalStore<Flow | null>(null)
   const dressing = createDressing()
+  const framing = createFraming()
   const glide = createGlide()
   let host: HTMLElement | null = null
   let world: HTMLElement | null = null
   let dots: HTMLElement | null = null
   let veil: HTMLElement | null = null
   let picture = BLANK
-  let room = NONE
-  let view: View = { x: 0, y: 0, z: 1 }
+  let frame = NONE
+  let drawn: View = framing.view()
   let patch: Rect = { x: 0, y: 0, width: 0, height: 0 }
   let gap = 0
-  let placed = false
-  let moved = false
-  let held = false
-  let soft = false
-  let wanted: Rect | null = null
   let lit: string | null = null
-  let goal: View | null = null
+  let gliding = false
   let moving = false
   let painted = 0
 
-  const measure = (): void => {
-    if (!host) return
-    room = { width: host.clientWidth, height: host.clientHeight }
-    const { clientWidth } = host.closest('.panel-frame') ?? host
-    if (clientWidth === 0) return
-    lastFlow = clientWidth < NARROW ? 'down' : 'across'
-    flow.set(lastFlow)
-    rooms.keep(host, room)
+  const turn = (): void => {
+    if (frame.width > 0 && picture.reading.first !== undefined)
+      flow.set(flowIn(frame, picture.reading.least, picture.ways))
   }
   const said = (): Zooming => {
-    const { least, most } = limitsOf(picture.layout, room)
-    const { z } = goal ?? view
+    const { least, most } = framing.limits()
+    const { z } = framing.view()
     return {
       percent: Math.round(z * 100),
+      start: Math.round(framing.start() * 100),
       out: z > least * 1.001,
       in: z < most * 0.999,
-      next: moved ? 'all' : null,
+      next: framing.next(),
     }
   }
   const spread = (): void => {
-    const next = dotPatch(view, room, patch, gap)
+    const next = dotPatch(drawn, framing.room(), patch, gap)
     if (!dots || !veil || next === null) return
     patch = next.rect
     gap = next.gap
@@ -113,55 +122,45 @@ export const createStage = (): Stage => {
     dots.style.cssText = `--dots:${gap}px;${cover}`
     veil.style.cssText = cover
   }
-  const dress = (): void => dressing.dress({ view, room, rests: !moving && goal === null })
+  const dress = (): void => dressing.dress({ view: drawn, room: framing.room(), rests: !moving && !gliding })
   const place = (next: View): void => {
-    view = next
+    drawn = next
     if (!host || !world) return
-    world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.z})`
+    world.style.transform = `translate(${drawn.x}px, ${drawn.y}px) scale(${drawn.z})`
     dress()
     spread()
     tell(said())
   }
-  const stand = (): View => {
-    glide.stop()
-    goal = null
-    return view
+  const settle = (el: HTMLElement): void => {
+    cancelAnimationFrame(painted)
+    delete el.dataset.settled
+    painted = requestAnimationFrame(() => {
+      painted = requestAnimationFrame(() => (el.dataset.settled = ''))
+    })
   }
-  const go = (to: View, slowly: boolean): void => {
-    const from = stand()
-    if (!slowly || host?.dataset.settled === undefined) {
+  const go = (step: Step | null): void => {
+    if (step === null) return
+    const from = drawn
+    const { to, way } = step
+    glide.stop()
+    gliding = false
+    if (host && way === 'cut') settle(host)
+    if (way !== 'glide' || host?.dataset.settled === undefined) {
       place(to)
       return
     }
-    goal = to
-    glide.run((e) => {
-      if (e === 1) goal = null
-      place(e === 1 ? to : between(from, to, e))
+    gliding = true
+    glide.run((share) => {
+      gliding = share < 1
+      place(gliding ? between(from, to, share) : to)
     })
   }
-  const ready = (): boolean => picture.layout.width > 0 && room.width > 0 && room.height > 0
-  const fit = (slowly = true): void => {
-    if (!ready()) return
-    moved = false
-    go(fitView(picture.layout, room), slowly)
-    placed = true
+  const halt = (): void => {
+    glide.stop()
+    gliding = false
+    framing.halt(drawn)
   }
-  const move = (next: View, slowly = false): void => {
-    moved = true
-    wanted = null
-    go(heldView(next, picture.layout, room), slowly)
-  }
-  const bring = (): void => {
-    if (!wanted || !placed || !ready()) return
-    const from = goal ?? view
-    const next = revealView(from, wanted, room)
-    if (next !== from) go(next, true)
-  }
-
-  const zoom = (direction: 1 | -1): void => {
-    const at = { x: room.width / 2, y: room.height / 2 }
-    move(zoomAt(goal ?? view, at, direction > 0 ? STEP : 1 / STEP, limitsOf(picture.layout, room)), true)
-  }
+  const zoom = (direction: 1 | -1): void => go(framing.zoom(direction > 0 ? STEP : 1 / STEP))
   const light = (): void => {
     if (!world) return
     const chain = lit === null ? null : chainOf(picture.links, lit)
@@ -173,17 +172,14 @@ export const createStage = (): Stage => {
       ?.setAttribute('d', chain ? chainPath(picture.layout.wires, chain) : '')
   }
   const resized = (): void => {
-    const before = room
-    const first = !placed
-    measure()
-    if (first) fit(false)
-    else if (before.width === room.width && before.height === room.height) return
-    else if (moved || held) {
-      dress()
-      spread()
-    } else fit(soft)
-    soft = false
-    bring()
+    if (!host) return
+    const before = frame
+    const now = measure(host)
+    frame = now.frame
+    if (before.width !== frame.width || before.height !== frame.height) turn()
+    go(framing.resize(now.room))
+    dress()
+    spread()
   }
 
   return {
@@ -195,22 +191,26 @@ export const createStage = (): Stage => {
       world = el.querySelector<HTMLElement>('[data-world]')
       dots = el.querySelector<HTMLElement>('[data-dots]')
       veil = el.querySelector<HTMLElement>('[data-veil]')
-      placed = false
-      room = rooms.recall(el) ?? NONE
-      painted = requestAnimationFrame(() => {
-        painted = requestAnimationFrame(() => (el.dataset.settled = ''))
-      })
+      const known = rooms.recall(el)
+      frame = known?.frame ?? NONE
+      const run = pictureOf(el)
+      framing.enter(known?.room ?? NONE, leftViews.recall(run))
+      const stopViews = leftViews.watch(run, framing.left)
+      settle(el)
       const observer = new ResizeObserver(resized)
       observer.observe(el)
       const stopHands = listenHands(el, {
         pan: (dx, dy) => {
-          const { x, y, z } = stand()
-          move({ x: x + dx, y: y + dy, z })
+          halt()
+          go(framing.pan(dx, dy))
         },
-        zoom: (factor, at) => move(zoomAt(stand(), at, factor, limitsOf(picture.layout, room))),
+        zoom: (factor, at) => {
+          halt()
+          go(framing.zoom(factor, at))
+        },
         scroll: (dx, dy) => {
-          const { x, y, z } = stand()
-          move({ x: x - dx, y: y - dy, z })
+          halt()
+          go(framing.pan(-dx, -dy))
           return true
         },
         moving: (on) => {
@@ -218,14 +218,15 @@ export const createStage = (): Stage => {
           if (!on) dress()
         },
       })
-      const stopKeys = listenZoomKeys({ zoom, fit: () => fit(), blocked: isModalOpen })
+      const stopKeys = listenZoomKeys({ zoom, fit: () => go(framing.fit()), blocked: isModalOpen })
       return () => {
-        stand()
+        halt()
         moving = false
         cancelAnimationFrame(painted)
         delete el.dataset.settled
         dressing.stop()
         observer.disconnect()
+        stopViews()
         stopHands()
         stopKeys()
         host = null
@@ -235,30 +236,27 @@ export const createStage = (): Stage => {
       }
     },
     lay: (next) => {
-      const { width, height } = picture.layout
+      const isOther = next.reading.kind !== picture.reading.kind
       picture = next
+      if (isOther || flow.get() === null) turn()
       if (world) dressing.know(partsIn(world, next))
-      if (!moved && (width !== next.layout.width || height !== next.layout.height)) fit()
-      else dress()
+      go(framing.lay(next.layout, next.reading))
+      dress()
       if (lit !== null) light()
     },
+    keep: framing.keep,
     light: (box) => {
       if (box === lit) return
       lit = box
       light()
     },
-    hold: (on) => {
-      if (held && !on) {
-        soft = true
-        wanted = null
-      }
-      held = on
+    pick: (job, at) => go(framing.pick(job, at)),
+    dress: () => {
+      if (world) dressing.know(partsIn(world, picture))
+      dress()
     },
     zoom,
-    fit: () => fit(),
-    reveal: (part) => {
-      wanted = part
-      bring()
-    },
+    fit: () => go(framing.fit()),
+    reveal: (part) => go(framing.reveal(part)),
   }
 }

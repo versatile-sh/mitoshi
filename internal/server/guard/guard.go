@@ -37,6 +37,8 @@ type Config struct {
 	Limits         Limits
 	Now            func() time.Time
 	Log            *slog.Logger
+	Page           []byte
+	OtherGitHub    bool
 }
 
 // Guard decides who may do what and applies the request-security middleware; it embeds the audit writer.
@@ -46,9 +48,14 @@ type Guard struct {
 	rotateMu sync.Mutex
 	tokenMu  sync.RWMutex
 	ingest   string
+	csp      string
 }
 
 // New builds a Guard from cfg.
 func New(cfg Config) *Guard {
-	return &Guard{Writer: cfg.Audit, cfg: cfg, ingest: cfg.IngestToken}
+	csp := PolicyFor(cfg.Page)
+	if cfg.OtherGitHub {
+		csp = WithoutPictures(csp)
+	}
+	return &Guard{Writer: cfg.Audit, cfg: cfg, ingest: cfg.IngestToken, csp: csp}
 }

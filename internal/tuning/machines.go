@@ -37,6 +37,7 @@ var verdictOrder = []string{VerdictMemory, VerdictSmaller, VerdictLarger, Verdic
 type bench struct {
 	spans   []float64
 	seen    []Reading
+	legs    int
 	runs    int
 	sampled int
 }
@@ -48,33 +49,38 @@ func Machines(flows []Flow, seen Readings, p cost.Prices) []Machine {
 	for _, f := range flows {
 		jobs := map[key]*bench{}
 		for _, r := range f.Runs {
-			had, saw := map[key]bool{}, map[key]bool{}
-			for _, j := range r.Jobs {
-				if !finished(j) {
-					continue
-				}
-				k := key{model.JobKey(j), cost.Class(j)}
-				b := jobs[k]
-				if b == nil {
-					b = &bench{}
-					jobs[k] = b
-				}
-				b.spans = append(b.spans, detect.JobDurationS(j, time.Time{}))
-				had[k] = true
-				if reading, ok := seen[r.RunRef][j.ID]; ok {
-					b.seen = append(b.seen, reading)
-					saw[k] = true
+			most, saw := map[key]int{}, map[key]bool{}
+			for _, a := range r.Attempts() {
+				legs := map[key]int{}
+				for _, j := range a.Jobs {
+					if !finished(j) {
+						continue
+					}
+					k := key{model.JobKey(j), cost.Class(j)}
+					b := jobs[k]
+					if b == nil {
+						b = &bench{}
+						jobs[k] = b
+					}
+					b.spans = append(b.spans, detect.JobDurationS(j, time.Time{}))
+					legs[k]++
+					most[k] = max(most[k], legs[k])
+					if reading, ok := seen[a.RunRef][j.ID]; ok {
+						b.seen = append(b.seen, reading)
+						saw[k] = true
+					}
 				}
 			}
-			for k := range had {
+			for k, n := range most {
 				jobs[k].runs++
+				jobs[k].legs += n
 			}
 			for k := range saw {
 				jobs[k].sampled++
 			}
 		}
 		for k, b := range jobs {
-			m := Machine{Repo: f.Repo, Workflow: f.Workflow, Job: k.job, Class: k.class, Runs: b.runs, Legs: max(1, int(math.Round(float64(len(b.spans))/float64(b.runs)))), Usage: UsageOf(b.seen, b.sampled)}
+			m := Machine{Repo: f.Repo, Workflow: f.Workflow, Job: k.job, Class: k.class, Runs: b.runs, Legs: max(1, int(math.Round(float64(b.legs)/float64(b.runs)))), Usage: UsageOf(b.seen, b.sampled)}
 			for _, s := range b.spans {
 				m.RunnerS += s * f.scale()
 			}
@@ -114,9 +120,11 @@ func (m *Model) Sampled(runs []model.Run, seen Readings) {
 		sampled := 0
 		for _, r := range runs {
 			before := len(got)
-			for _, j := range r.Jobs {
-				if reading, ok := seen[r.RunRef][j.ID]; ok && legs[j.Name] {
-					got = append(got, reading)
+			for _, a := range r.Attempts() {
+				for _, j := range a.Jobs {
+					if reading, ok := seen[a.RunRef][j.ID]; ok && legs[j.Name] {
+						got = append(got, reading)
+					}
 				}
 			}
 			if len(got) > before {

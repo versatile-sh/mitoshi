@@ -61,4 +61,9 @@ describe('Filters', () => {
     expect(draw(true)).toContain('Filters 2')
     expect(draw(false)).toContain('>Filters<')
   })
+
+  it('names what it counts in its tip', () => {
+    expect(draw(true)).toContain('aria-description="Event: push, Branch type: Pull requests +1"')
+    expect(draw(false)).not.toContain('aria-description')
+  })
 })

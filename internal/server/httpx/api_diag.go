@@ -28,6 +28,10 @@ func requestID(w http.ResponseWriter, r *http.Request) string {
 
 // DiagProblem writes a problem response with a custom title and a Retry-After header when retryAfter is positive.
 func DiagProblem(w http.ResponseWriter, r *http.Request, status int, code, title, detail string, retryAfter int) {
+	if _, late := lateFailure(r, status); late {
+		WriteProblem(w, r, status, detail)
+		return
+	}
 	p := model.NewProblem(status, code, detail, r.URL.Path, requestID(w, r))
 	p.Title = title
 	if retryAfter > 0 {

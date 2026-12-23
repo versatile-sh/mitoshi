@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { useRunTestsQuery, type RunKey } from '../../api/api'
-import { duration, plural } from '../../lib/format'
+import { runHref } from '../../app/route'
+import { count, duration, plural } from '../../lib/format'
 import { useNow } from '../../lib/now'
-import { Badge, Button, Empty, Meter, Segmented, Skeleton } from '../../ui'
+import { Badge, Button, Empty, ErrorState, Meter, RouteLink, Segmented, Skeleton } from '../../ui'
+import { openHelp } from '../help/helpStore'
 import {
   isLive,
   liveElapsed,
@@ -13,7 +15,6 @@ import {
   summarize,
   type FinishedSort,
 } from './derive'
-import { StackCommands } from '../onboarding/StackCommands'
 import type { JobTests, TestResult } from './types'
 import './live.css'
 
@@ -93,7 +94,7 @@ const Finished = ({ job }: { job: JobTests }) => {
     <section className="lt-section" aria-label="Finished tests">
       <div className="lt-bar">
         <h4 className="lt-head">
-          Finished <span className="mono muted">{finished.length}</span>
+          Finished <span className="mono muted">{count(finished.length)}</span>
         </h4>
         <Segmented<FinishedSort>
           label="Order finished tests"
@@ -121,7 +122,7 @@ const Finished = ({ job }: { job: JobTests }) => {
           {rows.length > shown ? (
             <li className="lt-more">
               <Button variant="ghost" onClick={() => setShown(shown + PAGE)}>
-                Show {Math.min(PAGE, rows.length - shown)} more of {rows.length - shown}
+                Show {Math.min(PAGE, rows.length - shown)} more of {count(rows.length - shown)}
               </Button>
             </li>
           ) : null}
@@ -143,19 +144,19 @@ const Panel = ({ job }: { job: JobTests }) => {
       <div className="lt-summary">
         <Meter
           value={s.pct}
-          label={`${s.done} of ${s.total} ${job.suite ? 'specs' : 'tests'} done`}
+          label={`${count(s.done)} of ${plural(s.total, job.suite ? 'spec' : 'test')} done`}
           tone={s.failed > 0 ? 'danger' : 'accent'}
         />
         <span className="mono">
-          {s.done}
-          {s.total > 0 ? `/${s.total}` : ''} {job.suite ? 'specs ' : ''}done
+          {count(s.done)}
+          {s.total > 0 ? `/${count(s.total)}` : ''} {job.suite ? 'specs ' : ''}done
         </span>
         {s.failed > 0 ? (
           <Badge tone="danger">
-            {job.suite ? `${plural(s.failed, 'spec')} failed` : `${s.failed} failed`}
+            {job.suite ? `${plural(s.failed, 'spec')} failed` : `${count(s.failed)} failed`}
           </Badge>
         ) : null}
-        {s.skipped > 0 ? <span className="muted">{s.skipped} skipped</span> : null}
+        {s.skipped > 0 ? <span className="muted">{count(s.skipped)} skipped</span> : null}
       </div>
       {s.slowest ? (
         <p className="lt-slowest muted">
@@ -169,20 +170,29 @@ const Panel = ({ job }: { job: JobTests }) => {
   )
 }
 
+const howToSend = () => openHelp({ view: 'guide', guide: '04-sampler-action', anchor: 'test-progress' })
+
+const NoResults = ({ run }: { run: RunKey }) => (
+  <div className="lt-none">
+    <Empty size="inline" title="This job sent no test results.">
+      A job shows its tests here while they run, once its workflow writes the results to a file and sends that
+      file. What the run uploaded as a report is in{' '}
+      <RouteLink className="goes" to={runHref(run, { tab: 'tests' })}>
+        the tests of the run
+      </RouteLink>
+      .
+    </Empty>
+    <Button onClick={howToSend}>How to send them</Button>
+  </div>
+)
+
 /** Live per-test panel of one job: what runs now with its own timer, what finished and how long it took, failures with their output. */
 export const LiveTests = ({ run, job }: { run: RunKey; job: number }) => {
-  const { data, isLoading, isError } = useRunTestsQuery(run)
+  const { data, isLoading, isError, error, refetch } = useRunTestsQuery(run)
   const jt = data?.jobs.find((j) => j.job_id === job)
   if (isLoading) return <Skeleton lines={5} />
-  if (isError) return <Empty size="inline" title="Per-test data could not be loaded." />
-  if (!jt)
-    return (
-      <Empty size="inline" title="No per-test data for this job.">
-        Write the test output of your stack to a file and give it to the sampler with{' '}
-        <span className="mono">progress-file</span>.
-        <StackCommands mode="sampler" />
-      </Empty>
-    )
+  if (isError) return <ErrorState error={error} onRetry={() => void refetch()} />
+  if (!jt) return <NoResults run={run} />
   return <Panel job={jt} />
 }
 

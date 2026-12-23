@@ -28,10 +28,13 @@ const hook = (repo: string, status: HookStatus, lastDelivery: string | null = nu
   mismatches: 0,
   lastMismatchAt: null,
   pollIntervalS: null,
+  missingEvents: [],
 })
 
 const how = (r: RunSource, h?: RepoHook, onDemand = false): string =>
   readings([r], h ? [h] : [], { now, onDemand })[0]?.how ?? ''
+
+const lacks = (...missingEvents: string[]): RepoHook => ({ ...hook('o/r', 'healthy'), missingEvents })
 
 describe('how a repository is read', () => {
   it('names the events of GitHub, and what is wrong with them', () => {
@@ -44,6 +47,19 @@ describe('how a repository is read', () => {
     expect(how(source('o/r'), hook('o/r', 'misconfigured'))).toContain('another secret')
   })
 
+  it('says which events a webhook that was set up earlier does not send', () => {
+    const hooked = source('o/r', {
+      source: 'webhook',
+      state: 'webhook',
+      lastDelivery: '2026-12-19T10:00:00Z',
+    })
+    expect(how(hooked, lacks('pull_request_review'))).toBe(
+      'GitHub sends its events, the last one 10 min ago, but no reviews.',
+    )
+    expect(how(hooked, lacks('pull_request_review', 'push'))).toContain('but no reviews or pushes.')
+    expect(how(hooked, lacks('a_new_one'))).toContain('but no a_new_one.')
+  })
+
   it('says how often GitHub is asked, or that it waits for the person', () => {
     expect(how(source('o/r', { pollIntervalS: 15 }))).toBe('GitHub is asked every 15 seconds.')
     expect(how(source('o/r', { pollIntervalS: 600 }))).toBe('GitHub is asked every 10 minutes.')
@@ -54,11 +70,15 @@ describe('how a repository is read', () => {
 
   it('puts the repositories with a trouble first, then goes by name', () => {
     const all = readings(
-      [source('o/c'), source('o/b'), source('o/a'), source('o/d')],
-      [hook('o/c', 'stale'), hook('o/d', 'misconfigured')],
+      [source('o/c'), source('o/b'), source('o/a'), source('o/d'), source('o/e', { source: 'webhook' })],
+      [
+        hook('o/c', 'stale'),
+        hook('o/d', 'misconfigured'),
+        { ...hook('o/e', 'healthy'), missingEvents: ['push'] },
+      ],
       { now, onDemand: false },
     )
-    expect(all.map((r) => r.repo)).toEqual(['o/d', 'o/c', 'o/a', 'o/b'])
+    expect(all.map((r) => r.repo)).toEqual(['o/d', 'o/c', 'o/e', 'o/a', 'o/b'])
   })
 
   it('counts only the requests that were used, and explains the rest', () => {
@@ -89,20 +109,29 @@ describe('what GitHub said about the events', () => {
   }
 
   it('is a sentence for each thing that matters', () => {
-    expect(hookAnswer(result)).toBe('Set up. A test event is on its way.')
+    expect(hookAnswer(result, false)).toBe('Set up. A test event is on its way.')
     expect(
-      hookAnswer({
-        ...result,
-        action: '',
-        active: false,
-        missingEvents: ['push'],
-        lastStatusCode: 401,
-        pingSent: false,
-      }),
+      hookAnswer(
+        {
+          ...result,
+          action: '',
+          active: false,
+          missingEvents: ['push'],
+          lastStatusCode: 401,
+          pingSent: false,
+        },
+        false,
+      ),
     ).toBe(
-      'It is set up. It is switched off at GitHub. GitHub does not send push. This server answered the last event with 401.',
+      'It is set up. It is switched off at GitHub. GitHub sends no pushes. This server answered the last event with 401.',
     )
-    expect(hookAnswer({ ...result, found: false })).toBe('GitHub sends nothing to this server yet.')
+    expect(hookAnswer({ ...result, found: false }, false)).toBe('GitHub sends nothing to this server yet.')
+  })
+
+  it('does not say that nothing comes when the events come from the App or the organization', () => {
+    expect(hookAnswer({ ...result, found: false }, true)).toBe(
+      'It has no webhook of its own. The GitHub App or the organization sends its events.',
+    )
   })
 
   it('is fine only while nothing is missing', () => {

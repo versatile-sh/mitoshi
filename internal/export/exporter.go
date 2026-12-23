@@ -228,6 +228,15 @@ func New(ctx context.Context, spec Spec, o Options) (*Exporter, error) {
 	return x, nil
 }
 
+// Ready reports whether the address and the headers that s names can be read and used now.
+func (s Spec) Ready(getenv func(string) string) error {
+	if s.OTLP == nil {
+		return nil
+	}
+	_, _, err := s.OTLP.target(getenv)
+	return err
+}
+
 func (s OTLPSpec) target(getenv func(string) string) (string, http.Header, error) {
 	raw, err := s.endpoint().Read(getenv)
 	if err != nil {

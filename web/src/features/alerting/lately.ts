@@ -34,7 +34,7 @@ const happened: Record<string, string> = {
   followed: 'A followed run ended',
   regression: 'A run got slower',
   finding: 'A finding was raised',
-  broken_test: 'A browser test broke',
+  broken_test: 'A test broke',
   flaky_rate: 'The flaky rate went over its limit',
   resolve: 'The workflow is green again',
 }

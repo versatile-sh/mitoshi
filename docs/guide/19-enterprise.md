@@ -9,7 +9,8 @@ Everything here applies to `mitoshi server`. Local mode has no sign-in: it liste
 - One binary. `mitoshi server` is the same executable as the CLI. The container image is distroless and runs without a shell.
 - State in Postgres 14 or newer. Optional S3-compatible storage (or a directory on one host) holds stored job logs; it is off by default. See [Deploy Mitoshi](../DEPLOY.md).
 - Self-hosted. Nothing is uploaded to a vendor-hosted Mitoshi service. GitHub, your identity provider and any AI client you connect have their own data flows.
-- GitHub Enterprise Server is supported through the API URL.
+- GitHub Enterprise Server and GHE.com are supported through the API URL.
+- It runs without internet access: images from your own registry, certificates of your own authority, and a test that proves which addresses the server asks. See [Without internet access](../DEPLOY.md#without-internet-access).
 - Run it with Docker Compose, Helm (network policy on by default), systemd or the Render blueprint. Several replicas work as one server with `ha.enabled` in the chart: see [Several replicas](../DEPLOY.md#several-replicas).
 
 ## Identity and access
@@ -49,6 +50,7 @@ See [Governance](../GOVERNANCE.md).
 
 - A strict Content Security Policy with no inline script and no inline style markup, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, COOP and CORP, HSTS under TLS, and `no-store` on API and auth paths.
 - Every unsafe request that carries the session cookie needs a same-origin `Origin`. Sign-in endpoints are rate limited per address.
+- Over HTTPS the names of the cookies start with `__Host-`: a browser takes them from this host only, so another site of the same domain cannot plant a session.
 - GitHub webhooks are verified with HMAC-SHA256 in constant time and deduplicated by delivery id. Samplers authenticate with the job's own Actions OIDC token.
 
 ## The AI assistant and MCP

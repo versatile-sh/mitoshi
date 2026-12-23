@@ -44,6 +44,17 @@ describe('createScrollBook', () => {
     expect(book.visit('b', 'run/1', 480)).toBe(120)
   })
 
+  it('tells the way back from a new entry and from the one on screen', () => {
+    const book = createScrollBook()
+    expect(book.knows('a')).toBe(false)
+    book.visit('a', 'logs', 0)
+    expect(book.knows('a')).toBe(false)
+    expect(book.knows('b')).toBe(false)
+    book.visit('b', 'logs', 0)
+    expect(book.knows('a')).toBe(true)
+    expect(book.knows('b')).toBe(false)
+  })
+
   it('forgets the oldest history entries past the cap', () => {
     const book = createScrollBook()
     book.visit('k0', 'p0', 0)

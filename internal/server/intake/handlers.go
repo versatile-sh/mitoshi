@@ -3,10 +3,13 @@ package intake
 
 import (
 	"context"
+	"errors"
 	"log/slog"
+	"net/http"
 	"net/netip"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
@@ -24,6 +27,9 @@ type Run struct {
 	ID         int64
 	Attempt    int
 }
+
+// ErrKeys says that the keys of the issuer cannot be read, so that no token can be checked for now.
+var ErrKeys = errors.New("the keys of the issuer cannot be read")
 
 // RunVerifier validates a bearer token and returns the run it was issued for.
 type RunVerifier interface {
@@ -48,6 +54,7 @@ type Config struct {
 	Deliveries     state.Deliveries
 	Health         *hookhealth.Tracker
 	Cache          *memo.Set
+	Heard          func(h github.Hook)
 	Log            *slog.Logger
 	Now            func() time.Time
 }
@@ -78,6 +85,7 @@ type Handlers struct {
 	deliveries state.Deliveries
 	health     *hookhealth.Tracker
 	cache      *memo.Set
+	heard      func(h github.Hook)
 	log        *slog.Logger
 	now        func() time.Time
 }
@@ -94,6 +102,7 @@ func New(c Config) *Handlers {
 		deliveries: c.Deliveries,
 		health:     c.Health,
 		cache:      c.Cache,
+		heard:      c.Heard,
 		log:        c.Log,
 		now:        c.Now,
 	}
@@ -104,4 +113,16 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("POST /api/webhook", s.Webhook)
 	mux.HandleFunc("POST /api/ingest", s.Ingest)
 	mux.HandleFunc("POST /api/ingest/tests", s.IngestTests)
+}
+
+// RefuseRun answers for a token that names no run and writes the reason: a job tries again after a 503, which stands for keys that cannot be read, and not after a 401.
+func RefuseRun(g *guard.Guard, w http.ResponseWriter, r *http.Request, action string, err error) {
+	if errors.Is(err, ErrKeys) {
+		g.Denied(r, "anonymous", action, "", "reason=issuer_unreachable")
+		w.Header().Set("Retry-After", "10")
+		httpx.WriteProblem(w, r, http.StatusServiceUnavailable, "the server cannot read the keys that GitHub signs the tokens of jobs with")
+		return
+	}
+	g.Denied(r, "anonymous", action, "", "reason=invalid_oidc_token")
+	httpx.WriteProblem(w, r, http.StatusUnauthorized, "invalid token")
 }

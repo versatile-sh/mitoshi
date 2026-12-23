@@ -1,4 +1,5 @@
 import { api, type RunKey } from '../../api/api'
+import { safeHref } from '../../lib/safeHref'
 import type { Freshness } from '../../model/types'
 import type { Annotation } from '../diagnosis/types'
 
@@ -12,8 +13,12 @@ export type RunArtifact = {
   expires_at?: string
 }
 
-/** `GET /api/run/artifacts`: `url` is the run page on the provider, where the artifacts download. */
+/** `GET /api/run/artifacts`: `url` is the list of the artifacts on the page of the run at GitHub. */
 export type RunArtifacts = Freshness & { url?: string; artifacts: RunArtifact[]; truncated: boolean }
+
+/** The page of GitHub that downloads one artifact, for a person who is signed in there; `list` is the page with all of them. */
+export const downloadUrl = (list: string | undefined, id: number): string | undefined =>
+  safeHref(list?.replace(/#.*$/, `/artifacts/${id}`))
 
 /** The annotations of one job. */
 export type JobAnnotations = { job_id: number; count: number; annotations: Annotation[] }

@@ -78,6 +78,21 @@ func TestPRRunsGroupsTheBranchByCommitWithTheLatestFirst(t *testing.T) {
 	}
 }
 
+func TestPRRunsSaysWhenALaterAttemptBegan(t *testing.T) {
+	t.Parallel()
+	first, second := listedRun(4, "head", "completed", "success"), listedRun(5, "head", "completed", "success")
+	again := second.CreatedAt.Add(time.Hour)
+	second.Attempt, second.StartedAt, second.UpdatedAt = 2, &again, again.Add(time.Minute)
+	prs := &runsPRs{pull: model.PRBranch{Name: "feat", HeadSHA: "head", Runs: []model.Run{second, first}}}
+	rows := prRuns(t, prServer(t, newFakeHub(), prs, Options{}, nil)).Commits[0].Runs
+	if !rows[0].StartedAt.Equal(again) || rows[0].DurationS != 60 {
+		t.Errorf("the second attempt = %+v, want it to begin at %s", rows[0], again)
+	}
+	if !rows[1].StartedAt.IsZero() || rows[1].DurationS != 90 {
+		t.Errorf("the first attempt = %+v, want no start beside its creation", rows[1])
+	}
+}
+
 func TestPRRunsKeepsTheFollowedRowUnlessTheListingKnowsMore(t *testing.T) {
 	t.Parallel()
 	hub := newFakeHub()

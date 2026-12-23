@@ -4,7 +4,7 @@ Three ways to run it, from one person to a team. Every example uses placeholder 
 
 | Mode | Command | Storage | Auth |
 | --- | --- | --- | --- |
-| Local | `mitoshi serve --open` or `watch <run-url>` | memory, or `file:<dir>` for history | your own token, kept inside the binary, never sent to the browser |
+| Local | `mitoshi serve --open` or `watch <run-url>` | a folder on your machine, or memory only | your own token, kept inside the binary, never sent to the browser |
 | Single host | `mitoshi server --config config.json` | Postgres | GitHub App, sessions, OIDC for samples |
 | Kubernetes | Helm chart `deploy/helm/mitoshi` | Postgres | same |
 
@@ -16,7 +16,9 @@ mitoshi serve --repo example-org/example-repo --open
 mitoshi watch https://github.com/example-org/example-repo/actions/runs/123
 ```
 
-The server listens on `127.0.0.1:7788` only. History is in memory by default and gone on exit. To keep it, give the store a directory: `file:/home/me/.local/share/mitoshi`. The directory holds one folder per `owner/name` with append-only JSONL files (`runs.jsonl`, `analyses.jsonl`, `samples/`), plus `audit.jsonl` at the root. Files are `0600`, directories `0700`. One process at a time may use a directory.
+The server listens on `127.0.0.1:7788` only. What it read is kept in `~/.local/state/mitoshi/store` and is there again after a restart. `--store file:<dir>` takes another directory, and `--store memory` keeps nothing: see [what is kept](guide/33-which-repositories-appear.md#what-is-kept). The directory holds one folder per `owner/name` with append-only JSONL files (`runs.jsonl`, `analyses.jsonl`, `samples/`), plus `audit.jsonl` at the root. Files are `0600`, directories `0700`. One process at a time may use a directory.
+
+The container image starts the server of a team. For yourself alone, give it the command `serve`: see [the quick start](guide/02-quick-start-local.md#other-ways-to-install-it).
 
 ## Configuration
 
@@ -32,7 +34,7 @@ The server listens on `127.0.0.1:7788` only. History is in memory by default and
 | `retention_days` | `samples` (default 30) and `analyses` (default 365); zero selects the default. See [Retention](SECURITY-MODEL.md#retention) |
 | `github` | API URL, App id, private key file, installation id, webhook secret and OAuth client |
 | `session_key_env` | Name of the variable holding at least 32 random bytes that sign session cookies |
-| `oidc` | Issuer and audience that sampler tokens must carry. The audience defaults to `mitoshi`; the sampler action input `audience` (flag `--audience`, variable `MITOSHI_AUDIENCE`) must equal it, or the otlp relay gets 401 and the dashboard stays empty |
+| `oidc` | Issuer and audience that sampler tokens must carry. The issuer defaults to the one that belongs to `github.api_url`, so only jobs of that GitHub can send. The audience defaults to `mitoshi`; the sampler action input `audience` (flag `--audience`, variable `MITOSHI_AUDIENCE`) must equal it, or the otlp relay gets 401 and the dashboard stays empty |
 | `ai` | Assistant providers and defaults; keys are named by environment variable. See [Configuration](CONFIG.md#ai-server-config-only) |
 
 The store DSN accepts one extra query parameter, `mitoshi_role=<role>`. The server connects as the owner of the schema, runs the embedded migrations, then issues `SET ROLE` to that role on every connection. Use `mitoshi_role=mitoshi_app` (created by the migrations): that role has no `BYPASSRLS`, so row-level security always applies to the server's own queries. Give the DSN no password; set `PGPASSWORD` (or a `~/.pgpass`) instead.
@@ -222,7 +224,7 @@ The template refuses `replicaCount` above 1 without `ha.enabled: true`, a `postg
 
 ### Shutdown, autoscaling and egress
 
-On SIGTERM the server stops accepting, cancels the context every request inherits (so each SSE stream closes cleanly) and gives in-flight requests 5 seconds to finish. The chart matches that: a `preStop` sleep of `preStop.sleepSeconds` (default 10, the native `sleep` action, Kubernetes 1.30 or newer; the image has no shell) lets the endpoint leave the Service before SIGTERM, and `terminationGracePeriodSeconds` (default 30) must cover that sleep plus the 5 second drain plus margin; the template fails below `preStop.sleepSeconds + 10`. Set `preStop.sleepSeconds: 0` to render no hook.
+On SIGTERM the server says no on `/readyz` and still answers for 3 seconds, so that a load balancer sends the next request elsewhere. Then it stops accepting, ends the live streams (a page opens its stream again at another replica) and what only reads, and gives a change that has begun up to 10 seconds to finish. So it stops within 13 seconds, and every deployment has to wait longer than that before it kills the process: Compose has `stop_grace_period: 30s`, the systemd unit `TimeoutStopSec=20s`. In the chart a `preStop` sleep of `preStop.sleepSeconds` (default 10, the native `sleep` action, Kubernetes 1.30 or newer; the image has no shell) lets the endpoint leave the Service before SIGTERM, and `terminationGracePeriodSeconds` (default 30) covers that sleep, the 13 seconds and a margin; the template fails below `preStop.sleepSeconds + 15`. Set `preStop.sleepSeconds: 0` to render no hook.
 
 `autoscaling.enabled: true` renders an `autoscaling/v2` HorizontalPodAutoscaler on CPU and memory utilization (`targetCPUUtilizationPercentage`, `targetMemoryUtilizationPercentage`; 0 drops a metric; `behavior` is passed through) and removes `spec.replicas` from the Deployment so Helm does not fight the autoscaler. It is off by default and follows the same guard as `replicaCount`: a `minReplicas` or `maxReplicas` above 1 needs `ha.enabled` and a Postgres store. Spread, anti-affinity and the PodDisruptionBudget use the larger of the two bounds. Both metrics are utilization of the pod `resources.requests`, so keep the requests set.
 
@@ -282,10 +284,12 @@ The blueprint is written to Render's documented format and has not been deployed
 
 `deploy/github-app/manifest.json` is the App manifest. Its permissions are read-only; any feature that writes to GitHub (a check run with the sampler series, a pull request comment) is a separate opt-in permission that is off in the manifest. The portal actions (rerun, cancel, dispatch, approve, merge) are one of them: leave `github.actions.write` false unless you also grant the permissions below. Review the manifest's permission list before you submit it.
 
+It is the same App that the first-run page creates. It reads Actions, Checks, Contents, Members, Metadata and Pull requests, and it subscribes to `workflow_run`, `workflow_job`, `check_run`, `pull_request`, `pull_request_review`, `push`, `member`, `repository` and `membership`. [The rights of the App](guide/06-team-server.md#the-rights-of-the-app) says what each right is for and what stops working without it. An App that was registered earlier keeps its old list: add what is missing at GitHub, in the settings of the App under **Permissions & events**.
+
 1. Replace the placeholder URLs in a copy of the manifest with your `public_url`.
 2. Open `https://github.com/settings/apps/new?state=<random>` (or the organization equivalent) and submit the manifest, or paste its fields in the form.
 3. Generate a private key, store it as the secret `github-app.pem` above, and set `app_id` and `client_id` in the config.
-4. Set the webhook URL to `<public_url>/api/webhook` and a long random webhook secret; export it as the variable named in `webhook_secret_env`. Subscribe the App to `workflow_run`, `workflow_job`, `check_run` and `pull_request` (read-only permissions Actions, Checks and Pull requests): they are the primary source of run state, and a repository with a delivery in the last 15 minutes is no longer polled, only reconciled every 10 minutes. Without them the server polls with ETag and backs off while idle. **Integrations** shows per repository whether it is fed by webhook or polling, the last delivery and the billed calls, free conditional reads and store hits per hour.
+4. Set the webhook URL to `<public_url>/api/webhook` and a long random webhook secret; export it as the variable named in `webhook_secret_env`. The manifest brings the events with it. In a form that you fill by hand, tick the rights above and subscribe the App to `workflow_run`, `workflow_job`, `check_run`, `pull_request`, `pull_request_review`, `push`, `member`, `repository` and `membership`. The first six move the open pages and are the primary source of run state: a repository with a delivery in the last 15 minutes is no longer polled, only reconciled every 10 minutes. The last three end the access of a person who lost it at once. Without events the server polls with ETag and backs off while idle. **Integrations** shows per repository whether it is fed by webhook or polling, the last delivery and the billed calls, free conditional reads and store hits per hour.
 5. Install the App on the organization and note the installation id (`installation_id`).
 
 ### Opt-in: write actions from the portal
@@ -297,6 +301,7 @@ Set `github.actions.write` to `true` in the server config and extend the App per
   "actions": "write",
   "checks": "read",
   "contents": "write",
+  "members": "read",
   "metadata": "read",
   "pull_requests": "write"
 }
@@ -316,9 +321,11 @@ mitoshi app create [--org my-org] [--web-url https://github.example.com] [--no-o
 
 `--org` creates the App under an organization, `--web-url` points at a GitHub Enterprise Server, and `--no-open` prints the URL instead of opening the browser.
 
-1. The command listens on `127.0.0.1` on a random port and opens your browser on a page that posts the App manifest to GitHub (read-only Actions, Checks, Pull requests and Metadata; no webhook). Use `--no-open` to print the URL instead.
+1. The command listens on `127.0.0.1` on a random port and opens your browser on a page that says what the App asks for: Actions, Checks, Contents, Metadata and Pull requests, all of them read only, and no webhook. [The rights of the App](guide/06-team-server.md#the-rights-of-the-app) says what stops working without one of them. **Continue to GitHub** sends the App manifest there. Use `--no-open` to print the URL instead.
 2. You approve the App on GitHub. GitHub redirects to the local callback with a one-time code; the command checks the state value, exchanges the code and stores the App id and private key under `$XDG_STATE_HOME/mitoshi` (default `~/.local/state/mitoshi`) as `app.json` and `app.pem`, both mode 0600. The key is never printed or logged, and `serve` refuses a key file readable by group or others.
 3. Install the App on each organization or account you follow (the command prints the install link). The command times out after 10 minutes; `--force` replaces a stored App.
+
+An App that you created before it asked for Contents draws pipelines without lines between the jobs. Add **Contents**, read only, at GitHub, in the settings of the App under **Permissions & events**, and accept it where the App is installed.
 
 From then on `mitoshi serve` mints an installation token per owner, caches it until 5 minutes before it expires and uses it for every repository of an owner where the App is installed. Owners without the App keep using your `gh` token, so both can coexist. With only the App stored and no `gh` token, `serve --repo` still works for installed owners. **Integrations** (`/api/integrations`) lists, for each repository, the identity in use (`app` or `token`) and its remaining quota. GitHub GraphQL calls and `/user` lookups still use the `gh` token.
 
@@ -332,18 +339,86 @@ A local `serve` has no public URL, so GitHub cannot call it. Without a webhook i
 gh extension install cli/gh-webhook
 export MITOSHI_WEBHOOK_SECRET="$(openssl rand -hex 24)"
 mitoshi serve --repo owner/name
-gh webhook forward --repo=owner/name --events=workflow_run,workflow_job,check_run,pull_request \
+gh webhook forward --repo=owner/name --events=workflow_run,workflow_job,check_run,pull_request,pull_request_review,push \
   --url=http://127.0.0.1:7788/api/webhook --secret="$MITOSHI_WEBHOOK_SECRET"
 ```
 
-Set the variable before `mitoshi serve` (at least 16 bytes) or the endpoint answers `404`. Deliveries are signed with that secret and verified like a team server's. A smee-style relay that forwards the raw body and the `X-Hub-Signature-256`, `X-GitHub-Event` and `X-GitHub-Delivery` headers works the same way. The forward runs only while the command runs; when it stops, the repository returns to polling after 15 minutes.
+Set the variable before `mitoshi serve` (at least 16 bytes) or the endpoint answers `404`. Deliveries are signed with that secret and verified like a team server's. A smee-style relay that forwards the raw body and the `X-Hub-Signature-256`, `X-GitHub-Event` and `X-GitHub-Delivery` headers works the same way. The forward runs only while the command runs; when it stops, the repository returns to polling after 15 minutes. A `serve` that reads on demand takes the deliveries too: the open pages of runs and pull requests go on by themselves, without a request to GitHub for what a delivery says.
 
 ## GitHub Enterprise Server
 
-- Set `github.api_url` to `https://<ghes-host>/api/v3`.
-- Set `oidc.issuer` to `https://<ghes-host>/_services/token` (the GHES OIDC issuer) and keep `oidc.audience` equal to the `audience` input of the sampler action (default `mitoshi`).
+- Set `github.api_url` to `https://<ghes-host>/api/v3`. For an enterprise on GHE.com it is `https://api.<name>.ghe.com`.
+- Leave `oidc.issuer` out. The server then takes the one that signs the tokens of jobs on that GitHub: `https://<ghes-host>/_services/token`, or `https://token.actions.<name>.ghe.com`. It refuses to start with the issuer of github.com beside another GitHub, because a job of anybody on github.com could then send measurements for a repository of the same name. Keep `oidc.audience` equal to the `audience` input of the sampler action (default `mitoshi`).
 - Register the App on the GHES instance, not on github.com. The server needs egress to the GHES host instead of `api.github.com`: change `networkPolicy.githubCIDRs` accordingly.
-- A GHES version older than the one that introduced OIDC for Actions cannot use the OIDC sample relay; use the `checkrun` or `none` relays.
+- A GHES version older than the one that introduced OIDC for Actions cannot use the OIDC sample relay; use the `checkrun` relay.
+- The relay `none` shows nothing on GHES: it hands the measurements over in an artifact, and the action that uploads it (`actions/upload-artifact` from version 4 on) does not work there. Use `otlp` or `checkrun`.
+- People and organizations have their initials in place of a picture. Mitoshi asks github.com for pictures only when it works with github.com, so no name leaves your network.
+
+## Without internet access
+
+Mitoshi runs in a network that is closed to the internet. It asks nobody for a license or for a newer version, it reports nothing about its use, and the dashboard brings its scripts, styles and fonts with it. `TestAServerInAClosedNetworkAsksOnlyWhomItsConfigurationNames` (`internal/server/closed_network_test.go`) proves it: a server behind a proxy that notes every host gets a sign-in, a webhook, measurements of a job and a request for every page, and it asks only the GitHub, the sign-in provider and the audit stream of its configuration.
+
+What the server has to reach:
+
+| Address | When |
+| --- | --- |
+| The host of `github.api_url` | Always |
+| With github.com also `github.com` | Sign-in with GitHub |
+| With github.com also `token.actions.githubusercontent.com` | The keys of the tokens with which jobs send their measurements (relay `otlp`) |
+| With github.com also `*.blob.core.windows.net` and `*.actions.githubusercontent.com` | Logs, reports and artifacts: GitHub answers with an address there |
+| Your Postgres | With a `postgres://` store |
+| The issuer of a sign-in provider and the addresses that it names | Sign-in with that provider |
+| What you set up in `audit.streams`, `platform.blobs.s3` and `ai.providers`, and the channels and exports of `mitoshi.yaml` | Only what you set up |
+
+The links from the dashboard to these pages lead to github.com. In a closed network read them in the folder `docs/` of the version that you run.
+
+### Images from your own registry
+
+1. On a machine with internet access [verify the image](VERIFY.md#container-image) and keep its digest.
+2. Copy it into your registry with a tool that keeps the digest, such as `skopeo copy --preserve-digests`. When no machine reaches both sides, an OCI archive carries it over. The pod then runs exactly what you verified.
+3. Take the folder `deploy/helm/mitoshi` of the same version. It needs no other chart.
+
+```yaml
+image:
+  repository: registry.example.com/mitoshi
+  digest: "sha256:<the digest that you verified>"
+imagePullSecrets:
+  - name: registry-example
+backup:
+  image:
+    repository: registry.example.com/postgres
+```
+
+The official `postgres` image of the backup job is the only other image of the chart. Compose reads its images from `.env`: `MITOSHI_IMAGE` and `MITOSHI_POSTGRES_IMAGE`, and for the high availability example `MITOSHI_MINIO_IMAGE`, `MITOSHI_MINIO_CLIENT_IMAGE` and `MITOSHI_NGINX_IMAGE`.
+
+### Certificates of your own authority
+
+The server trusts the authorities of the image, or of the host when it runs without one. Many companies sign the certificates of their GitHub, their sign-in provider or their proxy themselves. Give the server that authority too, next to the others:
+
+```sh
+kubectl create configmap company-ca --from-file=ca.crt=./company-ca.pem
+helm upgrade mitoshi deploy/helm/mitoshi -f my-values.yaml --set trustedCA.configMap=company-ca
+```
+
+The server and the migrations job use it for every connection. The backup job finds the file at `/etc/mitoshi-ca/ca.crt`: name it as `sslrootcert` in the DSN of the backup. Without Kubernetes set `SSL_CERT_FILE` to the file. Restart the server after a change. A stream of the audit log can have an authority of its own ([Audit stream](GOVERNANCE.md#audit-stream)).
+
+### Through a proxy
+
+The server takes `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` from its environment (`extraEnv` in the chart), for every connection except Postgres and syslog. Write the hosts of your own network into `NO_PROXY`. A proxy that opens TLS needs its authority in the list above.
+
+The chart lets the server out to public addresses on port 443 only. A proxy, and whatever has a private address, needs a rule: `networkPolicy.githubCIDRs` for the GitHub, `s3`, `ai` and `audit` beside it for those systems, and `networkPolicy.extraEgress` for the rest.
+
+### Runners without internet access
+
+Put the program `mitoshi` into the image of your runners and call it in the workflow, without the action: see [Without the action](guide/04-sampler-action.md#without-the-action).
+
+### Check it
+
+```sh
+kubectl exec deploy/mitoshi-mitoshi -- /mitoshi auth check --config /etc/mitoshi/config.json
+```
+
+It opens the address of every sign-in provider and the keys of the tokens of jobs from where the server runs, and says what to fix.
 
 ## TLS
 
@@ -351,18 +426,18 @@ Either terminate TLS in front (Ingress, Caddy, nginx) and list the proxy in `tru
 
 ## Backup and restore
 
-This is the runbook. The data is derived from GitHub, so a total loss costs history, trends, the audit trail, access bindings, settings and quarantine decisions, not source code or CI logs. The audit trail and the access state exist nowhere else, which is why they are backed up like a database of record.
+This is the runbook. The data is derived from GitHub, so a total loss costs history, trends, the audit trail, access bindings, settings, the dashboards people made and quarantine decisions, not source code or CI logs. The audit trail and the access state exist nowhere else, which is why they are backed up like a database of record.
 
 ### What to back up
 
 | What | Where it lives | How |
 | --- | --- | --- |
-| Database, including `audit` and its anchor `audit_head`, runs, settings and bindings (`settings_versions`), quarantine, sessions, migrations list | Postgres | `mitoshi backup` (below), or your provider's point-in-time recovery |
+| Database, including `audit` and its anchor `audit_head`, runs, settings and bindings (`settings_versions`), the dashboards that everybody sees (`shared_dashboards`) and those of each person (`user_preferences`), quarantine, sessions, migrations list | Postgres | `mitoshi backup` (below), or your provider's point-in-time recovery |
 | Blobs: stored job logs | `platform.blobs.file.dir`, or the S3 bucket | `mitoshi backup` copies a `file` directory; protect an S3 bucket with versioning and cross-region replication, and restore it from there |
 | Server config (`config.json` or the Helm `values.yaml`) | Your repository, ConfigMap or secret store | Keep it in version control; it holds names of secrets, never values |
 | Secrets | Your secret store | Never in a backup directory: the session key, `platform.session_key_previous_env`, the GitHub App private key, the App webhook and client secrets, the S3 keys and the AI provider keys |
 
-The session key (`session_key_env`) seals the GitHub token of each session, the in-flight sign-in state and device-flow codes (AES-256-GCM, key derived with HKDF; see [AUTH.md](AUTH.md)), and it signs the session cookie. Losing it invalidates every session: people sign in again and the CLI needs `mitoshi login` again. Nothing else is encrypted with it, so runs, audit rows and settings stay readable. If you restore with a new session key, expect those sign-ins; keep the old key as `session_key_previous_env` only if you want sealed rows to stay readable. The GitHub App private key and the secrets can be regenerated in the App settings, at the cost of re-registering the key and webhook secret.
+The session key (`session_key_env`) seals the GitHub token of each session and of each personal API token, the in-flight sign-in state and device-flow codes (AES-256-GCM, key derived with HKDF; see [AUTH.md](AUTH.md)), and it signs the session cookie. Losing it ends every session and every personal API token: people sign in again and make their tokens again, and the CLI needs `mitoshi login` again. Nothing else is encrypted with it, so runs, audit rows and settings stay readable. If you restore with a new session key, expect that; with the old key as `session_key_previous_env` the sealed rows stay readable. The GitHub App private key and the secrets can be regenerated in the App settings, at the cost of re-registering the key and webhook secret.
 
 ### Roles
 
@@ -388,7 +463,7 @@ The directory holds `db.dump` (custom format, one consistent snapshot of every t
 ### Schedule, RPO and RTO
 
 - **Schedule.** Daily at least; hourly if losing a day of audit rows is not acceptable. Keep the daily ones for the retention of your audit policy and at least one copy outside the failure domain (another account, region or provider).
-- **RPO** is the interval between backups. For minutes instead of hours use WAL archiving or your provider's point-in-time recovery for the database and keep `mitoshi backup` for the manifest-checked, restore-tested copy. A restore returns the audit chain to the state of the backup: rows written after it are gone, and the anchor in `audit_head` rolls back with them, so the database cannot tell. Record each tenant's chain head outside the database (the `head` field of `GET /api/admin/audit/verify`) on a schedule; after a restore, compare it with the head printed by the restore.
+- **RPO** is the interval between backups. For minutes instead of hours use WAL archiving or your provider's point-in-time recovery for the database and keep `mitoshi backup` for the manifest-checked, restore-tested copy. A restore returns the audit chain to the state of the backup: rows written after it are gone, and the anchor in `audit_head` rolls back with them. Each chain then says that it was restored, but which rows are gone only a copy outside the database can tell: an [audit stream](GOVERNANCE.md#audit-stream), or at least each tenant's chain head (the `head` field of `GET /api/admin/audit/verify`), recorded on a schedule. The restore prints the head that the backup held; compare it with yours.
 - **RTO** is the time to provision a database, `pg_restore`, apply migrations, verify the chain and copy the blobs. It grows with the dump and the blob volume: measure it in the drill and write the number down. An empty database restores in a few seconds; do not extrapolate.
 - **Retention.** The server prunes samples and analyses by `retention_days`; a backup holds what existed at its time, so an old backup can still hold rows retention has since removed. Delete backups on a schedule that matches your policy.
 
@@ -400,7 +475,7 @@ helm upgrade --install mitoshi ./deploy/helm/mitoshi -f my-values.yaml \
   --set backup.enabled=true --set backup.persistence.existingClaim=mitoshi-backups
 ```
 
-It runs `pg_dump` in the `postgres` image, checks the file with `pg_restore --list`, renames it into place and deletes dumps older than `backup.keepDays`. The dump lands on the claim: put the claim on storage that survives the cluster or copy it off, and add the blobs and the manifest through `mitoshi backup` from a job that has the client tools. Restore a CronJob dump with `pg_restore` as described below, or wrap it with `mitoshi backup` for the full set.
+It runs `pg_dump` in the `postgres` image, checks the file with `pg_restore --list`, renames it into place and deletes dumps older than `backup.keepDays`. The dump lands on the claim: put the claim on storage that survives the cluster or copy it off, and add the blobs and the manifest through `mitoshi backup` from a job that has the client tools. Restore a dump of the CronJob with `mitoshi restore --from <the file>`, as described below.
 
 ### Restore
 
@@ -414,21 +489,56 @@ MITOSHI_STORE='postgres://mitoshi_owner:...@db/mitoshi_restored?sslmode=verify-f
   mitoshi restore --from /backups/mitoshi-20261219T021700Z --blobs /var/lib/mitoshi/blobs
 ```
 
-`restore` checks the dump against the manifest checksum, reads the schema versions recorded in the dump and refuses a dump that holds a migration this binary does not know (a newer release wrote it: run the same or a newer release). It then restores in one transaction (any error leaves the target empty), applies the migrations this binary carries that the dump lacks, counts rows, walks every audit chain against its anchored head and copies the blobs. It exits non-zero on any failure, including a broken chain or a chain it cannot see in full, and prints the schema, the migrations it applied, the row counts, each tenant's chain length and head, and the blob count. `--clean` drops existing objects first instead of refusing a non-empty database.
+`restore` says first what it will do: which database goes back to which time, whether that deletes what is there, and what happens to the sessions and the API tokens. No flag leaves that text out, and when it cannot be written nothing is changed. Then it checks the dump against the manifest checksum, reads the schema versions recorded in the dump and refuses a dump that holds a migration this binary does not know (a newer release wrote it: run the same or a newer release). It restores in one transaction (any error leaves the target empty), applies the migrations this binary carries that the dump lacks, [ends the access that must not come back](#what-comes-back-with-a-backup), counts rows, walks every audit chain against its anchored head and copies the blobs. It exits non-zero on any failure, including a broken chain or a chain it cannot see in full. When that happens after the data came back, it says that no server may start on this database, and `mitoshi restore --in-place` takes up the work when the cause is gone. At the end it prints the schema, the migrations it applied, the row counts, the length of each audit chain with its head in the backup and its head now, the blob count, and what is left for you to do. `--clean` drops existing objects first instead of refusing a non-empty database. `--from` also takes one dump alone, such as that of the CronJob; there is no manifest beside it, so its checksum is not compared.
 4. **Point the server at it.** Same secrets (the session key above all), same config, `store` pointing at the restored database. Start one replica and check `GET /readyz`, then `GET /api/admin/audit/verify` as an admin: `"ok": true` for every tenant.
-5. **Compare heads** with the ones you recorded outside the database and note the gap between the backup and the incident. Runs that finished in the gap return when GitHub resends or the poller catches up within GitHub's own retention; replay missed webhook deliveries from the App's "Recent deliveries" page.
+5. **Do the steps that the command printed** before you let people in. The first is to compare the head of each chain in the backup with the one you recorded outside the database. Note the gap between the backup and the incident. Runs that finished in the gap return when GitHub resends or the poller catches up within GitHub's own retention; replay missed webhook deliveries from the App's "Recent deliveries" page.
 6. **Scale back up** and record the incident, the backup used and the measured time.
+
+### What comes back with a backup
+
+A backup holds the access of its time, so who lost it since would have it again. `restore` ends what it can end without knowing more, and prints the rest as steps for you. If the database that you replace still answers, restore into a fresh one instead of using `--clean`, and keep the old one until the steps are done: its audit log says what was taken away since.
+
+| What | After a restore |
+| --- | --- |
+| Sessions, sign-ins in progress, connected agents | Ended, so everybody signs in once more. `--keep-sessions` keeps the sessions: only for a move that was planned, with the server stopped before the backup |
+| API tokens | They work again, also one that was revoked after the backup. The command names each of them with its owner. Revoke one in the page Access, or all of them with `--revoke-tokens`. Which ones were revoked since is in the copy of the audit log outside the database, as `token.revoke` |
+| People of the directory (SCIM) | As they were, also somebody who was disabled since. The identity provider refuses their sign-in, but their API tokens work again, so look at the owners that the command names. A full synchronization at the provider ends the tokens of everybody whom it reports as disabled |
+| Bindings, linked GitHub accounts, service accounts, settings | As they were. Read the page Access and the settings |
+| What was erased since | It is back. Erase it again, from the list of requests that you keep: the audit log never holds the name of somebody who was erased |
+| Audit log | The rows since are gone. Each chain gets a row `database.restore` that names the backup and what was ended, and the rows after it have numbers above all earlier ones, so a collector never sees one number for two rows |
+
+### A database that your provider brings back
+
+Point-in-time recovery at a cloud provider runs no command of Mitoshi. Run this one before a server starts on that database; it does the same as above, except for reading a backup:
+
+```sh
+MITOSHI_STORE='postgres://mitoshi_owner:...@db/mitoshi_restored?sslmode=verify-full' mitoshi restore --in-place
+```
+
+When nobody runs it, the server notices such a database by itself. Every server writes a sign of life into its database once a minute (table `server_beat`), and two cases count as a database that was brought back:
+
+- **A server starts, and none has written for more than ten minutes.**
+- **A server goes on running, and the database is older than what this server wrote.** It looks every minute, and every five seconds while the database does not answer. A failover that lost the last writes counts too.
+
+It then ends every session, writes `database.behind` with the time of the last sign of life into every audit chain, and names in its log the API tokens that work again. A server that starts does this before it answers anybody. `mitoshi_database_behind_total` counts it, for an alert.
+
+Do not rely on that alone, because a server cannot know everything:
+
+- It cannot tell a restore from a stop. After more than ten minutes without any server everybody signs in once more, although nothing was restored.
+- It does not see a database that went back by less than ten minutes when no server went on running.
+- It cannot know which tokens were revoked and who was disabled since. Look at the page Access, or end every token with `mitoshi restore --in-place --revoke-tokens`, which may also run beside a server.
+- A `file:` store has no sign of life. Its sessions end with every restart, and its API tokens come back as in the table above.
 
 ### Restore drill, every quarter
 
 A backup that was never restored is a hope. Once a quarter, on a schedule someone owns:
 
 1. Pick the newest backup and a random older one; restore each into a scratch database with `mitoshi restore` (the same commands as above, never against production).
-2. Confirm the summary: the schema matches the release you run, the row counts are plausible against production, every chain `ok`, the head equals the one you recorded for that day.
-3. Start a server on the scratch database with a copy of the config and open the dashboard: a run page, the audit page, Settings, Access bindings.
+2. Confirm the summary: the schema matches the release you run, the row counts are plausible against production, every chain `ok`, and its head in the backup equals the one you recorded for that day.
+3. Start a server on the scratch database with a copy of the config, without `audit.streams` and `sinks` so that nothing of the drill reaches other systems, and open the dashboard: a run page, the audit page, Settings, Access bindings.
 4. Time the whole drill and compare it with your RTO; record the date, the backup, the time and what broke in your runbook, then drop the scratch database and blob directory.
 
-The repository exercises the same path on every full CI run: `go test ./internal/backup/...` seeds a database (runs, audit entries for two tenants, global and tenant settings, a quarantine entry), dumps it as the backup role, restores it into a fresh database, asserts the rows and the audit chains, and checks that a newer schema, a damaged dump, a role without `BYPASSRLS` and a tampered chain are refused. Run it locally with `mise run ci-local -- --only postgres` (it starts the CI Postgres image with Docker; it needs `pg_dump` and `pg_restore` of version 17 or newer in `PATH`, and skips the round trip otherwise).
+The repository exercises the same path on every full CI run: `go test ./internal/backup/...` seeds a database (runs, audit entries for two tenants, global and tenant settings, a quarantine entry, a shared dashboard), dumps it as the backup role, restores it into a fresh database, asserts the rows and the audit chains, and checks that a newer schema, a damaged dump, a role without `BYPASSRLS` and a tampered chain are refused. `TestAServerGoesOnWithARestoredDatabase` then runs whole servers: one is backed up and goes on, another starts on the restored database, and sessions, tokens, settings, webhooks and the numbers of the audit log are as this page says. Run it locally with `mise run ci-local -- --only postgres` (it starts the CI Postgres image with Docker; it needs `pg_dump` and `pg_restore` of version 17 or newer in `PATH`, and skips the round trip otherwise).
 
 A `file:` store is a directory: copy it while the process is stopped, or use a filesystem snapshot.
 
@@ -439,3 +549,5 @@ A `file:` store is a directory: copy it while the process is stopped, or use a f
 3. Roll out the new image or binary. Migrations are forward-only and run at startup; with several replicas the first one migrates under an advisory lock and the rest wait.
 4. Roll back by redeploying the previous version only if the release notes say the migration is backward compatible; otherwise restore the backup into a fresh database with the previous binary.
 5. Check `GET /healthz` (liveness, no database) and `GET /readyz` (readiness, pings Postgres within one second) and the audit log for the restart.
+
+Coming from a build of before 23 December 2026 that is served over HTTPS, the session cookie gets a new name, and people stay signed in ([how](AUTH.md#session-lifetime-rotation-and-logout)). While replicas of both versions run side by side, one from before does not know a person who signed in at a new one: the person may be asked to sign in once more, and a sign-in that was under way may have to begin again.

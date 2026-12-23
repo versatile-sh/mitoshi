@@ -1,1 +1,7 @@
-{"pr":{"repo":"versatile-sh/vtc","number":701,"title":"Retry flaky portability jobs","author":"sam","branch":"fix/portability-retry","base":"main","state":"open","draft":false,"url":"https://github.com/versatile-sh/vtc/pull/701","updated_at":"2026-12-17T14:50:00Z","head_sha":"e8b4a1c7d52f90368b1e4a7c5d2f9e30a8b6c147","checks":{"total":1,"success":1,"failure":0,"running":0,"queued":0,"skipped":0,"cancelled":0,"state":"success","required_failing":[]}},"runs":[],"checks":[{"id":70101,"name":".github/dependabot.yml","app":"Dependabot","status":"completed","conclusion":"success","duration_s":1,"url":"https://github.com/versatile-sh/vtc/runs/70101","required":false,"annotations_count":0}]}
+{
+ "pr": {"repo":"versatile-sh/vtc","number":701,"title":"Retry flaky portability jobs","author":"sam","branch":"fix/portability-retry","base":"main","state":"open","draft":false,"url":"https://github.com/versatile-sh/vtc/pull/701","updated_at":"2026-12-17T17:33:40Z","head_sha":"4c7be2095ad1f6830e9b57c2d4a8f61e03b9d57a","checks":{"total":1,"success":1,"failure":0,"running":0,"queued":0,"skipped":0,"cancelled":0,"state":"success","required_failing":[]}},
+ "runs": [],
+ "checks": [
+  {"id":70101,"name":"license/cla","app":"CLA assistant","status":"completed","conclusion":"success","duration_s":1,"url":"https://github.com/versatile-sh/vtc/runs/70101","required":false,"annotations_count":0}
+ ]
+}

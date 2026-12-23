@@ -91,18 +91,22 @@ func Types() []string {
 	return []string{TypeSlack, TypeTeams, TypeWebhook, TypeGeneric, TypeIncidentIO, TypePagerDuty, TypeOpsgenie}
 }
 
-// CheckEvents refuses the first of on that is no event a sink can ask for.
+// CheckEvents refuses each of on that is no event a sink can ask for.
 func CheckEvents(on []string) error {
+	var wrong []error
 	for _, o := range on {
-		if _, _, err := parseOn(o); err != nil {
-			return err
-		}
+		_, _, err := parseOn(o)
+		wrong = append(wrong, err)
 	}
-	return nil
+	return errors.Join(wrong...)
 }
 
-// Validate checks the shape of s without reading the environment.
+// Validate checks the shape of s without reading the environment; a mistake of its address hides none of its events or repositories.
 func (s Spec) Validate() error {
+	return errors.Join(s.validateAddress(), CheckEvents(s.On), CheckRepos(s.Repos))
+}
+
+func (s Spec) validateAddress() error {
 	switch s.Type {
 	case TypeWebhook, TypeSlack, TypeTeams, TypeGeneric, TypeIncidentIO, TypePagerDuty, TypeOpsgenie:
 	default:
@@ -130,14 +134,9 @@ func (s Spec) Validate() error {
 		return err
 	}
 	if s.HTTP != nil {
-		if err := s.HTTP.validate(); err != nil {
-			return err
-		}
+		return s.HTTP.validate()
 	}
-	if err := CheckEvents(s.On); err != nil {
-		return err
-	}
-	return CheckRepos(s.Repos)
+	return nil
 }
 
 func parseOn(o string) (kind, limit string, err error) {
@@ -183,7 +182,29 @@ type FindingInfo struct {
 	Detector string `json:"detector"`
 	Severity string `json:"severity"`
 	Title    string `json:"title"`
+	Happened string `json:"happened,omitempty"`
+	Place    string `json:"place,omitempty"`
 	Target   string `json:"target"`
+}
+
+func infoOf(f model.Finding) FindingInfo {
+	return FindingInfo{ID: f.ID, Detector: f.Detector, Severity: f.Severity, Title: f.Title, Happened: f.Happened, Place: detect.Place(f), Target: f.Target}
+}
+
+func (f FindingInfo) said() (what, happened string) {
+	what = f.Title
+	if f.Place != "" {
+		what += ": " + f.Place
+	}
+	if detect.DescribeOne(f.Detector).Category == detect.CategoryFailures {
+		return what, ""
+	}
+	return what, f.Happened
+}
+
+func (f FindingInfo) line() string {
+	what, happened := f.said()
+	return strings.TrimSpace(strings.TrimSuffix(what, ".") + ". " + happened)
 }
 
 // Payload is the JSON body of a webhook or generic delivery. FindingsUnread says no detector looked at the run, so Findings is empty for want of data.
@@ -208,6 +229,7 @@ const (
 	drainTimeout    = 5 * time.Second
 	errorBodyCap    = 4096
 	maxSlackFinding = 5
+	maxSlackLine    = 500
 	unreadNote      = "Mitoshi did not read the findings of this run"
 	contentJSON     = "application/json"
 )
@@ -373,6 +395,11 @@ func (n *Notifier) markSeen(key string) bool {
 	return true
 }
 
+func inWords(r model.Run) model.Run {
+	r.Workflow, r.Title = model.WorkflowInWords(r.Workflow), model.TitleOf(r.Title)
+	return r
+}
+
 func completedAt(r model.Run) time.Time {
 	if r.CompletedAt != nil {
 		return *r.CompletedAt
@@ -393,7 +420,7 @@ func payloadOf(kind string, v model.RunView, fs []model.Finding, at time.Time) P
 		if len(p.Findings) == maxFindings {
 			break
 		}
-		p.Findings = append(p.Findings, FindingInfo{ID: f.ID, Detector: f.Detector, Severity: f.Severity, Title: f.Title, Target: f.Target})
+		p.Findings = append(p.Findings, infoOf(f))
 	}
 	return p
 }
@@ -427,6 +454,7 @@ func (n *Notifier) Observe(v model.RunView) {
 	if n == nil || v.Run.Status != model.StatusCompleted {
 		return
 	}
+	v.Run = inWords(v.Run)
 	now := n.opt.Now()
 	n.list.RLock()
 	defer n.list.RUnlock()
@@ -436,7 +464,7 @@ func (n *Notifier) Observe(v model.RunView) {
 		}
 		if s.incident() {
 			if s.hearsAny(v.Run) {
-				n.enqueueAll(s, n.incidentJobs(s, v, now))
+				n.enqueueAll(s, n.incidentJobs(s, v, now, false))
 			}
 			continue
 		}
@@ -463,17 +491,19 @@ func (n *Notifier) offer(s *sink, j job, event string) {
 }
 
 // Send delivers the notifications v raises to every sink before it returns, for a one-off analysis of a finished run; failures are logged, never returned.
+// It cannot know which alerts are open, so a run that passed closes the failure alert of its workflow in each incident tool that hears of failures.
 func (n *Notifier) Send(ctx context.Context, v model.RunView) {
 	if n == nil {
 		return
 	}
+	v.Run = inWords(v.Run)
 	now := n.opt.Now()
 	for _, s := range n.current() {
 		if !s.spec.Takes(v.Run.Repo) {
 			continue
 		}
 		if s.incident() {
-			for _, j := range n.incidentJobs(s, v, now) {
+			for _, j := range n.incidentJobs(s, v, now, true) {
 				if err := n.send(ctx, s, j); err != nil {
 					n.opt.Logger.WarnContext(ctx, "notification not delivered", "sink", s.name, "event", j.kind, "error", err.Error())
 				}
@@ -491,6 +521,29 @@ func (n *Notifier) Send(ctx context.Context, v model.RunView) {
 			}
 		}
 	}
+}
+
+// Raises counts the specs that Send would tell about v; it reads no secret.
+func Raises(specs []Spec, v model.RunView) int {
+	told := 0
+	for i, sp := range specs {
+		if sp.Takes(v.Run.Repo) && newSink(i, sp, Options{}).raises(v) {
+			told++
+		}
+	}
+	return told
+}
+
+func (s *sink) raises(v model.RunView) bool {
+	if s.closesFailure(v.Run) {
+		return true
+	}
+	for kind, sev := range s.kinds {
+		if _, ok := raised(kind, sev, v); ok {
+			return true
+		}
+	}
+	return false
 }
 
 func eventName(kind, sev string) string {
@@ -692,7 +745,7 @@ func slackText(p Payload) string {
 			lines = append(lines, fmt.Sprintf("and %d more", len(p.Findings)-maxSlackFinding))
 			break
 		}
-		lines = append(lines, fmt.Sprintf("- %s %s: %s", slackClean(f.Severity, 20), slackClean(f.Detector, 40), slackClean(f.Title, 200)))
+		lines = append(lines, fmt.Sprintf("- %s %s: %s", slackClean(f.Severity, 20), slackClean(f.Detector, 40), slackClean(f.line(), maxSlackLine)))
 	}
 	if p.FindingsUnread {
 		lines = append(lines, unreadNote)

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -17,9 +18,10 @@ import (
 
 const authCheckTimeout = 45 * time.Second
 
-// MainAuth runs `mitoshi auth check`: it tests every sign-in provider of a configuration, signs nobody in, and says what to fix.
+// MainAuth runs `mitoshi auth check`: it tests every sign-in provider of a configuration and who signs the tokens of jobs, signs nobody in, and says what to fix.
 func MainAuth(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	fs := cli.New("auth check", "", "Tests the sign-in of a team server: each provider, its client, its addresses and its claims.")
+	fs := cli.New("auth check", "", "Tests the sign-in of a team server: each provider, its client, its addresses and its claims.").
+		Example("mitoshi auth check --config mitoshi.yaml", "every provider of this configuration")
 	path := fs.String("config", "", "configuration `file` of the team server")
 	only := fs.String("provider", "", "the `id` of one provider; without it every provider is tested")
 	asJSON := fs.Bool("json", false, "print the result as JSON")
@@ -53,18 +55,24 @@ func MainAuth(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 	if len(results) == 0 {
 		return fs.Misuse(stderr, "the configuration has no provider with the id "+*only+".")
 	}
+	doc, all := map[string]any{"providers": results}, results
+	if *only == "" {
+		jobs := authcheck.Jobs(ctx, cfg, opt)
+		doc["jobs"], all = jobs, append(slices.Clone(results), jobs)
+	}
 	bad := 0
-	for _, r := range results {
+	for _, r := range all {
 		if r.Failed() {
 			bad++
 		}
 	}
 	if *asJSON {
+		doc["ok"] = bad == 0
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")
-		_ = enc.Encode(map[string]any{"ok": bad == 0, "providers": results})
+		_ = enc.Encode(doc)
 	} else {
-		printAuthCheck(stdout, results, bad)
+		printAuthCheck(stdout, all, bad)
 	}
 	if bad > 0 {
 		return 1
@@ -82,7 +90,9 @@ func printAuthCheck(w io.Writer, results []authcheck.Result, bad int) {
 				say(w, text+s.Fix)
 			}
 		}
-		say(w, "  Register at the provider:")
+		if len(r.Register) > 0 {
+			say(w, "  Register at the provider:")
+		}
 		for _, a := range r.Register {
 			say(w, fmt.Sprintf("    %-32s %s", a.Use, a.URL))
 		}

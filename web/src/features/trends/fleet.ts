@@ -1,5 +1,6 @@
 import type { Series } from '../../lib/chart'
-import { plural, signedDuration, signedPct } from '../../lib/format'
+import { count, plural, signedDuration, signedPct } from '../../lib/format'
+import { ratesOf } from '../../lib/rates'
 import { asRecord, list, num, numOrNull, str, type Json } from '../../model/read'
 import { readReads, type Reads } from '../performance/reads'
 
@@ -121,9 +122,9 @@ export const readFleetTrends = (body: unknown): FleetTrends => {
 
 /** The runs of each interval by how they ended, for a stack with the failures on the baseline; cancelled and skipped runs only when there were any. */
 export const resultsOver = (buckets: readonly Bucket[]): Series[] => {
-  const of = (key: string, label: string, color: string, count: (b: Bucket) => number): Series => {
-    const values = buckets.map(count)
-    return { key, label, color, values, total: String(values.reduce((sum, v) => sum + v, 0)) }
+  const of = (key: string, label: string, color: string, runsOf: (b: Bucket) => number): Series => {
+    const values = buckets.map(runsOf)
+    return { key, label, color, values, total: count(values.reduce((sum, v) => sum + v, 0)) }
   }
   const rest = of('other', 'Cancelled or skipped', 'var(--muted)', (b) => b.cancelled + b.other)
   return [
@@ -148,7 +149,7 @@ export const resultNote = (b: Bucket | undefined): string | null => {
   const decided = b.success + b.failure
   return decided === 0
     ? 'No run succeeded or failed in this interval'
-    : `${b.success} of ${decided} succeeded in this interval`
+    : `${count(b.success)} of ${count(decided)} succeeded in this interval`
 }
 
 /** How many results one point of the success rate looks back on. */
@@ -166,9 +167,14 @@ export const rollingRate = (buckets: readonly Bucket[]): (number | null)[] => {
       good += buckets[j]!.success
       seen += buckets[j]!.success + buckets[j]!.failure
     }
-    return seen >= least ? (100 * good) / seen : null
+    return seen >= least ? ratesOf(good, seen - good).passedPct : null
   })
 }
+
+const SIDE = 5
+
+/** Whether a workflow has the runs that a step needs, five on each side of it; those of the period before count too. */
+export const isComparable = (g: Group): boolean => g.now.success + (g.before?.success ?? 0) >= 2 * SIDE
 
 /** The word for a step: a duration that went up is slower. */
 export const wayOf = (c: Change): 'slower' | 'faster' => (c.deltaPct > 0 ? 'slower' : 'faster')
@@ -194,12 +200,12 @@ export const markText = (c: Change, named: boolean): string =>
 /** How a figure moved against the period before, for the line under it. */
 export const moved = (
   g: Group,
-): { text: string; tone: 'ok' | 'danger' | 'neutral'; dir?: 'up' | 'down' } | null => {
+): { text: string; tone: 'ok' | 'warn' | 'neutral'; dir?: 'up' | 'down' } | null => {
   if (g.deltaPct === null || g.deltaS === null) return null
   if (Math.abs(g.deltaPct) < 2) return { text: 'steady', tone: 'neutral' }
   return {
     text: `${signedPct(g.deltaPct)} (${signedDuration(g.deltaS)})`,
-    tone: g.deltaPct > 0 ? 'danger' : 'ok',
+    tone: g.deltaPct > 0 ? 'warn' : 'ok',
     dir: g.deltaPct > 0 ? 'up' : 'down',
   }
 }

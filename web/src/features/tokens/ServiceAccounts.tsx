@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { plural } from '../../lib/format'
-import { toProblem } from '../../lib/problem'
+import { toProblem, wordsOf } from '../../lib/problem'
 import { Badge, Button, ErrorState, Input, Skeleton } from '../../ui'
 import { Reach } from '../access/Reach'
 import { roleMay, roleName, roleTone } from '../access/words'
-import { AskFirst, problemIn } from '../settings/AskFirst'
+import { AskRow, problemIn } from '../settings/AskFirst'
 import { Choice } from '../settings/Choice'
 import { InlineForm } from '../settings/InlineForm'
 import { OpenRow } from '../settings/OpenRow'
@@ -30,8 +30,7 @@ const LIMITS: TokenLimits = {
   scopes: ['read', 'ingest', 'metrics', 'admin'],
 }
 
-const problemOf = (error: unknown, fallback: string): string =>
-  error ? toProblem(error).detail || fallback : ''
+const problemOf = (error: unknown): string => (error ? wordsOf(toProblem(error)) : '')
 
 const formOf = (a: ServiceAccount): AccountForm => ({
   name: a.name,
@@ -65,7 +64,7 @@ const AccountFields = ({ roles, taken, account, onDone }: AccountFieldsProps) =>
       busyLabel="Saving"
       busy={putting.isLoading}
       missing={missing}
-      problem={problemOf(putting.error, 'The account was not saved.')}
+      problem={problemOf(putting.error)}
       onSubmit={() =>
         void put({ name, body: toAccountWire(form) }).then((res) => {
           if (!('error' in res)) onDone()
@@ -171,7 +170,7 @@ const Account = ({ account, roles }: { account: ServiceAccount; roles: readonly 
           limits={LIMITS}
           account={account.name}
           busy={minting.isLoading}
-          problem={problemOf(minting.error, 'The token was not created.')}
+          problem={problemOf(minting.error)}
           onCreate={(form) => void create(form)}
           onCancel={() => setDoing(null)}
         />
@@ -187,15 +186,16 @@ const Account = ({ account, roles }: { account: ServiceAccount; roles: readonly 
       {doing === 'change' ? (
         <AccountFields roles={roles} taken={[]} account={account} onDone={() => setDoing(null)} />
       ) : null}
-      <Setting id={`${row}-remove`} label="Delete the account" help="Its tokens stop at once.">
-        <AskFirst
-          label="Delete"
-          name={`Delete ${account.name}`}
-          sure="Delete it now"
-          doing="Deleting"
-          onDo={async () => problemIn(await remove(account.name), 'The account was not deleted.')}
-        />
-      </Setting>
+      <AskRow
+        id={`${row}-remove`}
+        label="Delete the account"
+        help="Its tokens stop at once."
+        act="Delete"
+        name={`Delete ${account.name}`}
+        sure="Delete it now"
+        doing="Deleting"
+        onDo={async () => problemIn(await remove(account.name), 'The account was not deleted.')}
+      />
     </OpenRow>
   )
 }

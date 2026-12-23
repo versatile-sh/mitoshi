@@ -137,7 +137,7 @@ type TestsReport struct {
 	VTC         VTCSummary    `json:"vtc"`
 }
 
-// VTCShardSet is the shard records of one run: Balance is the slowest shard over the mean wall time.
+// VTCShardSet is the shard records of one run: Balance is the slowest shard over the mean duration.
 type VTCShardSet struct {
 	Repo    string  `json:"repo"`
 	RunID   int64   `json:"run_id"`

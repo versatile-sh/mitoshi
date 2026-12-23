@@ -3,6 +3,7 @@ import { api, pendingPoll } from '../../api/api'
 import { timeQuery, useTimeRange, type TimeQuery } from '../../app/range'
 import { sameOrg } from '../../lib/workspace'
 import { ownerOf } from '../../lib/repo'
+import { onPage } from '../../lib/now'
 import { underWorkflow, workflowOf } from '../../lib/workflow'
 import type { Answer } from '../fleet/firstRead'
 import { useActiveOrg } from '../workspace/org'
@@ -56,24 +57,29 @@ export const useOverview = () => {
   return { ...result, data: result.data ? scoped(result.data, org) : result.data }
 }
 
-/** When the overview on screen was asked for and whether a newer one is on its way. */
+/** When the overview on screen was asked for, whether a newer one is on its way, and whether it knows a repository that was read. */
 export const useOverviewProgress = (): Answer => {
   const org = useActiveOrg()
   return useOverviewQuery(
     { ...timeQuery(useTimeRange()), org },
     {
-      selectFromResult: (r) => ({ started: r.startedTimeStamp ?? 0, fetching: r.isFetching }),
+      selectFromResult: (r) => ({
+        started: r.startedTimeStamp ?? 0,
+        fetching: r.isFetching,
+        holds: (r.currentData?.repos ?? []).some((card) => !card.unread),
+      }),
     },
   )
 }
 
-/** When the overview on screen was read. */
+/** When the overview on screen was read, in the time of the page. */
 export const useOverviewReadAt = (): number | undefined => {
   const org = useActiveOrg()
-  return useOverviewQuery(
+  const { at } = useOverviewQuery(
     { ...timeQuery(useTimeRange()), org },
     { selectFromResult: (r) => ({ at: r.fulfilledTimeStamp }) },
-  ).at
+  )
+  return at === undefined ? undefined : onPage(at)
 }
 
 /** Only the overview data: a reader that never shows the fetch state does not render again when a refetch starts or ends. */
@@ -88,3 +94,6 @@ export const useOverviewData = (): Overview | undefined => {
   if (reported !== pending) setPending(reported)
   return data ? scoped(data, org) : data
 }
+
+/** Whether it is known that the reader follows no repository. */
+export const useNoneFollowed = (): boolean => useOverviewData()?.repos.length === 0

@@ -59,8 +59,35 @@ func TestFindCapsDiscoveredButNeverPins(t *testing.T) {
 	if !reflect.DeepEqual(res.Repos, want) {
 		t.Fatalf("got %v, want %v", res.Repos, want)
 	}
-	if !res.Capped || res.Found != 3 {
-		t.Fatalf("capped=%v found=%d, want true and 3", res.Capped, res.Found)
+	if !res.Capped || res.Found != 3 || res.Over != 1 {
+		t.Fatalf("capped=%v found=%d over=%d, want true, 3 and 1", res.Capped, res.Found, res.Over)
+	}
+}
+
+func TestFindNamesTheRepositoryPushedToLast(t *testing.T) {
+	t.Parallel()
+	at := time.Unix(1700000000, 0)
+	list := func(context.Context, int) ([]Repo, bool, error) {
+		return []Repo{
+			{Name: "old/archive", PushedAt: at.Add(9 * time.Hour), Archived: true},
+			{Name: "ana/notes", PushedAt: at},
+			{Name: "acme/web", PushedAt: at.Add(2 * time.Hour)},
+			{Name: "beta/api", PushedAt: at.Add(3 * time.Hour)},
+			{Name: "zed/quiet"},
+		}, false, nil
+	}
+	for name, c := range map[string]struct {
+		orgs, pins []string
+		want       string
+	}{
+		"of all":                             {nil, nil, "beta/api"},
+		"among the owners that are followed": {[]string{"acme", "ana"}, nil, "acme/web"},
+		"a pin counts as well":               {[]string{"acme"}, []string{"Beta/API"}, "beta/api"},
+		"without a push there is none":       {[]string{"zed"}, nil, ""},
+	} {
+		if res, _ := New(Options{Orgs: c.orgs}).Find(t.Context(), "a", c.pins, list); res.Newest != c.want {
+			t.Errorf("%s: %q, want %q", name, res.Newest, c.want)
+		}
 	}
 }
 
@@ -105,6 +132,38 @@ func TestFindCachesPerViewerUntilTTL(t *testing.T) {
 	_, _ = f.Find(context.Background(), "a", nil, mk("a"))
 	if calls != 3 {
 		t.Fatalf("calls = %d, want a refresh after the TTL", calls)
+	}
+}
+
+func TestAnExpiredListIsAskedForAgainAndStaysWhenThatFails(t *testing.T) {
+	t.Parallel()
+	f := New(Options{})
+	names, down := []string{"o/a"}, error(nil)
+	list := func(context.Context, int) ([]Repo, bool, error) {
+		out := make([]Repo, len(names))
+		for i, name := range names {
+			out[i] = Repo{Name: name}
+		}
+		return out, false, down
+	}
+	find := func() []string {
+		res, _ := f.Find(t.Context(), "me", nil, list)
+		return res.Repos
+	}
+	f.Expire("me")
+	find()
+	names = []string{"o/a", "acme/web"}
+	if got := find(); len(got) != 1 {
+		t.Fatalf("a new list was read before the old one expired: %v", got)
+	}
+	f.Expire("me")
+	if got := find(); len(got) != 2 {
+		t.Fatalf("after it expired the list is %v", got)
+	}
+	f.Expire("me")
+	down = errors.New("no route")
+	if got := find(); len(got) != 2 {
+		t.Fatalf("a list that failed took away %v", got)
 	}
 }
 

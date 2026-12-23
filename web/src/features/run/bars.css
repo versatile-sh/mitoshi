@@ -1,0 +1,41 @@
+.bar-axis {
+  position: relative;
+  block-size: 1em;
+  font-size: var(--text-micro);
+  font-weight: 400;
+  line-height: 1;
+}
+.bar-axis > span {
+  position: absolute;
+  translate: -50%;
+  white-space: nowrap;
+}
+.bar-axis > :first-child {
+  translate: none;
+}
+.bar-track {
+  position: relative;
+  align-self: stretch;
+  background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px var(--bar-tick, 100%));
+  pointer-events: none;
+}
+.bar-track > .bar {
+  position: absolute;
+  inset-block: 0;
+  block-size: 0.75rem;
+  margin-block: auto;
+}
+.bar-work {
+  background: var(--accent);
+}
+.bar-wait,
+.bar-slow {
+  background: var(--warn-fill);
+}
+.bar-track > :is(.bar-work, .bar-slow) {
+  min-inline-size: 4px;
+  border-radius: 0 4px 4px 0;
+}
+.bar-track > .bar-wait {
+  min-inline-size: 2px;
+}

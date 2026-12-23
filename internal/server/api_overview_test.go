@@ -40,8 +40,8 @@ func TestBuildCard(t *testing.T) {
 	if c.Failed24h != 1 || c.Health != model.HealthFailing {
 		t.Fatalf("failed24h=%d health=%s", c.Failed24h, c.Health)
 	}
-	if !ptrEq(c.SuccessRate7d, 75) {
-		t.Fatalf("success rate = %v", c.SuccessRate7d)
+	if !ptrEq(c.SuccessRate7d, 75) || c.Settled7d != 4 {
+		t.Fatalf("success rate = %v of %d runs", c.SuccessRate7d, c.Settled7d)
 	}
 	if !ptrEq(c.P50DurationS, 100) || c.P50TrendPct != nil {
 		t.Fatalf("p50 = %v trend = %v", c.P50DurationS, c.P50TrendPct)

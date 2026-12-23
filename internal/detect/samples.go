@@ -62,18 +62,22 @@ func memHot(s model.Sample) bool { return memRatio(s) >= 0.9 || s.PSIMemory >= 1
 func ioHot(s model.Sample) bool { return s.CPUIOWait >= 20 || s.PSIIO >= 20 }
 
 func longestRun(win []model.Sample, hot func(model.Sample) bool) int {
-	best, cur := 0, 0
-	for _, s := range win {
-		if hot(s) {
-			cur++
-			if cur > best {
-				best = cur
-			}
+	n, _ := longestStretch(win, hot)
+	return n
+}
+
+func longestStretch(win []model.Sample, hot func(model.Sample) bool) (samples int, seconds float64) {
+	first := 0
+	for i, s := range win {
+		if !hot(s) {
+			first = i + 1
 			continue
 		}
-		cur = 0
+		if n := i - first + 1; n > samples {
+			samples, seconds = n, s.T.Sub(win[first].T).Seconds()*float64(n)/float64(max(n-1, 1))
+		}
 	}
-	return best
+	return samples, seconds
 }
 
 func oomDelta(all []model.Sample, from, to time.Time) int {

@@ -8,6 +8,15 @@ describe('Chip', () => {
     expect(html).toContain('<span class="chip-text truncate" title="feat/a-very-long-branch-name">')
   })
 
+  it('shows the whole of a cut name in the tooltip when it can be removed', () => {
+    const html = renderToStaticMarkup(
+      <Chip onRemove={() => {}} removeLabel="Remove the run">
+        fix: a very long name of a run
+      </Chip>,
+    )
+    expect(html).toContain('data-tip="" class="chip-text truncate"')
+  })
+
   it('names its remove button', () => {
     const html = renderToStaticMarkup(
       <Chip onRemove={() => {}} removeLabel="Remove main">

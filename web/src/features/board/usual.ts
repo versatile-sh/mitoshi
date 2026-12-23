@@ -1,5 +1,6 @@
-import { boardOf, MAX_PANES, type Node, type Pane, type Share } from '../../lib/board'
-import type { PanelSpec, PanelType, StatMetric } from '../overview/types'
+import { boardOf, readBoard, type Node, type Pane, type Share } from '../../lib/board'
+import { own } from '../../lib/own'
+import type { PanelSpec, StatMetric } from '../overview/types'
 import type { PanelId } from './catalog'
 import { isFigure } from './known'
 
@@ -34,21 +35,23 @@ const ofMetric: Record<StatMetric, PanelId> = {
   open_prs: 'pr-count',
 }
 
-const ofType: Record<Exclude<PanelType, 'stat'>, PanelId> = {
+const firstNames: Readonly<Record<string, PanelId>> = {
   runs: 'recent-runs',
   trend: 'duration-trend',
-  repos: 'repos',
   prs: 'open-prs',
   findings: 'insights',
 }
 
-const shareOf = ({ id, type, repo, span, metric }: PanelSpec): Share => ({
-  id,
-  panel: type === 'stat' ? ofMetric[metric ?? 'success_rate_7d'] : ofType[type],
-  span,
-  ...(repo ? { repo } : {}),
-})
+/** The panel that a `type` of the configuration means; six of them have a name from before the gallery. */
+export const panelOfType = (type: string, metric: StatMetric = 'success_rate_7d'): string =>
+  type === 'stat' ? ofMetric[metric] : (own(firstNames, type) ?? type)
+
+const shareOf = (s: PanelSpec): Share => {
+  if (s.stack) return { ...s, stack: s.stack.map(shareOf) }
+  const { type, metric, ...place } = s
+  return { ...place, panel: panelOfType(type, metric) }
+}
 
 /** The board that an operator laid out under `dashboard.panels`, of as many panels as a board holds, or null without one. */
 export const operatorBoard = (specs: readonly PanelSpec[]): Node | null =>
-  boardOf([...new Map(specs.map((s) => [s.id, shareOf(s)])).values()].slice(0, MAX_PANES), isFigure)
+  readBoard(boardOf(specs.map(shareOf), isFigure))

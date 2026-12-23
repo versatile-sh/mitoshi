@@ -2,10 +2,12 @@ import { useMemo } from 'react'
 import { useConfig } from '../../app/config'
 import { useTimeRange } from '../../app/range'
 import { HeatGrid, RankBars, TimeSeries } from '../../lib/chart'
+import { count } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { usePrefs } from '../../lib/prefs'
 import type { RunSummary } from '../../model/types'
 import { capped, Cell, Segmented, Skeleton } from '../../ui'
+import { usePickedFirst } from '../fleet/pickedFirst'
 import { GuidedEmpty } from '../onboarding/empty'
 import { windowOf } from '../trends/derive'
 import {
@@ -32,7 +34,12 @@ type ChartProps = {
   onFilter: (next: Partial<FailFilter>) => void
 }
 
-type MostProps = Omit<ChartProps, 'runs'> & { toOf?: (id: string) => string }
+type MostProps = ChartProps & { toOf?: (id: string) => string }
+
+const isFinished = (r: RunSummary): boolean => r.status === 'completed'
+
+const nothingOf = (runs: readonly RunSummary[], failed: string): string =>
+  runs.some(isFinished) ? failed : 'No run finished in the range.'
 
 /** The failed runs of the page by day and kind, or by the hour of the week they happen at. */
 export const OverTime = ({ runs, rows, filter, loading, room, onFilter }: ChartProps) => {
@@ -80,7 +87,10 @@ export const OverTime = ({ runs, rows, filter, loading, room, onFilter }: ChartP
       {loading ? (
         <Skeleton lines={5} />
       ) : drawn.length === 0 ? (
-        <GuidedEmpty title="No failed run to draw" why="Nothing failed in the range with these filters." />
+        <GuidedEmpty
+          title="No failed run to draw"
+          why={nothingOf(runs, 'Nothing failed in the range with these filters.')}
+        />
       ) : byHour ? (
         <HeatGrid
           label="Failed runs by weekday and hour"
@@ -108,20 +118,27 @@ export const OverTime = ({ runs, rows, filter, loading, room, onFilter }: ChartP
 }
 
 /** The jobs, steps or tests behind most of the failed runs. A tick filters the page; with `toOf` each is a link instead. */
-export const Most = ({ rows, filter, loading, room, onFilter, toOf }: MostProps) => {
+export const Most = ({ runs, rows, filter, loading, room, onFilter, toOf }: MostProps) => {
   const { timezone } = usePrefs()
   const ranked = useMemo(
     () => mostOf(filterRows(rows, filter, timezone, 'most'), filter.by),
     [rows, filter, timezone],
   )
-  const { rows: drawn } = capped(ranked, BARS)
+  const picked = filter.most ? [filter.most] : []
+  const [sorted, press] = usePickedFirst({
+    rows: ranked,
+    picked,
+    onPick: (id) => onFilter({ most: id === filter.most ? '' : id }),
+  })
+  const { rows: drawn, hidden } = capped(sorted, BARS)
   const noun = mostNoun[filter.by]
   return (
     <Cell
       id="failures-most"
       size={room ? 'fill' : 'grow'}
       title="What fails most"
-      info="Failed runs per job, per first failed step and per test, one count for each run. The same name in two repositories is two bars. Choose one to see only its runs."
+      info="Failed runs per job, per first failed step and per test, one count for each run. The same name in two repositories is two bars. Tick one to see only its runs."
+      meta={hidden > 0 ? `${count(drawn.length)} of ${count(sorted.length)}` : undefined}
       data={ranked.map((r) => ({ [noun]: r.label, repository: r.note ?? '', failed_runs: r.value }))}
       actions={
         <Segmented
@@ -142,9 +159,11 @@ export const Most = ({ rows, filter, loading, room, onFilter, toOf }: MostProps)
         <GuidedEmpty
           title={`No failing ${noun} known`}
           why={
-            rows.some((r) => r.read)
-              ? `No ${noun} is named by the failed runs read so far.`
-              : `The ${noun}s of a failed run are known once it was read.`
+            rows.length === 0
+              ? nothingOf(runs, 'Nothing failed in the range.')
+              : rows.some((r) => r.read)
+                ? `No ${noun} is named by the failed runs read so far.`
+                : `The ${noun}s of a failed run are known once it was read.`
           }
         />
       ) : (
@@ -152,8 +171,8 @@ export const Most = ({ rows, filter, loading, room, onFilter, toOf }: MostProps)
           label={`Failed runs by ${noun}`}
           kind="count"
           rows={toOf ? drawn.map((r) => Object.assign({ to: toOf(r.id) }, r)) : drawn}
-          picked={filter.most ? [filter.most] : []}
-          onPick={(id) => onFilter({ most: id === filter.most ? '' : id })}
+          picked={picked}
+          onPick={press}
         />
       )}
     </Cell>

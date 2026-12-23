@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from 'react'
 import { atStep, type ReplayFocus, type ReplayPane } from '../../app/replayFocus'
+import { count as countText } from '../../lib/format'
 import { useMedia } from '../../lib/media'
 import { Cell, Note, Tabs, tabIds, type TabItem } from '../../ui'
 import { badRequests, consoleErrors, differencesOf, pairSteps } from './compare'
@@ -183,7 +184,7 @@ export const Viewer = ({ main, other, focus, onFocus }: ViewerProps) => {
       />
       <div className="replay-side">
         {roomy ? (
-          <Cell title="Steps" size="fill" meta={`${now.step} of ${steps.length}`}>
+          <Cell title="Steps" size="fill" meta={`${countText(now.step)} of ${countText(steps.length)}`}>
             <StepsPane replay={replay} step={now.step} onStep={toStep} />
           </Cell>
         ) : null}

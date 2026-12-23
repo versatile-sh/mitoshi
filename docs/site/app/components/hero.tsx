@@ -1,54 +1,56 @@
-import { ArrowRight } from '@/components/icons';
-import { GitHubMark } from '@/components/logo';
+import { LiveRun } from '@/components/live-run';
+import { Stressed } from '@/components/run-rows';
 import { Link } from '@/components/site-link';
-import { LiveRun } from '@/components/screens/live';
+import { CopyLine } from '@/components/ui';
+import { installCommand, released } from '@/lib/shared';
 import { button } from '@/lib/skin';
-import { repoUrl } from '@/lib/shared';
+import { useText } from '@/lib/text';
 import { docRoutes } from '../../src/nav';
+import { aloneFor, aloneFrom, browserTests, clock } from '../../src/run';
 
-/** The two installation paths shared by the introduction and the closing section. */
+/** The two ways in: follow your own runs, or host it for a team. */
 export function StartLinks() {
+  const text = useText().hero;
   return (
     <div className="start-links">
       <Link className={button()} to={docRoutes.quickStart}>
-        Quick start <ArrowRight />
+        {text.start}
       </Link>
       <Link className={button({ variant: 'secondary' })} to={docRoutes.deploy}>
-        Deploy for a team
+        {text.deploy}
       </Link>
     </div>
   );
 }
 
-/** A family of signal traces behind the run. */
-export function Signal() {
-  return (
-    <svg className="signal" viewBox="0 0 1440 600" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke="currentColor">
-      {Array.from({ length: 28 }, (_, i) => (
-        <path key={i} d={`M-10 ${470 + i * 6} C360 ${660 - i * 6} 510 ${590 - i * 9} 785 ${380 + i * 6} S1210 ${100 + i * 16} 1450 ${40 + i * 8}`} />
-      ))}
-    </svg>
-  );
-}
-
-/** The problem and the live workflow side by side. */
+/** What Mitoshi is good for, the two ways in, and a run that shows it: why it was slow and why it failed. */
 export function Hero() {
+  const text = useText().hero;
   return (
     <section className="hero" aria-labelledby="hero-title">
-      <Signal />
-      <div className="frame hero-grid">
+      <div className="hero-words">
+        <h1 id="hero-title">{text.title}</h1>
         <div>
-          <a href={repoUrl} className="open-source">
-            <GitHubMark /> Open source on GitHub
-          </a>
-          <h1 id="hero-title">
-            See inside <span>GitHub <em>Actions.</em></span>
-          </h1>
-          <p className="lead">What’s holding up your pull request? Mitoshi shows live runs, slow steps, and the log lines behind failed checks.</p>
+          <p className="lead">{text.lead}</p>
           <StartLinks />
+          <CopyLine command={installCommand} label={text.copy} />
+          <p className="hero-note">{released ? text.platforms : `${text.platforms} ${text.builds}`}</p>
         </div>
-        <LiveRun />
       </div>
+      <LiveRun>
+        <p>
+          <strong>
+            <Stressed text={text.slow(clock(aloneFor))} />
+          </strong>{' '}
+          {text.rest(clock(aloneFrom))}
+        </p>
+        <p>
+          <strong>
+            <Stressed text={text.failed(browserTests.broken, browserTests.all)} />
+          </strong>{' '}
+          {text.broke}
+        </p>
+      </LiveRun>
     </section>
   );
 }

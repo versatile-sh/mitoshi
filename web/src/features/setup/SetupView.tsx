@@ -11,6 +11,7 @@ import {
   TextField,
 } from '../../ui'
 import type { KeyValueItem } from '../../ui'
+import { GuideLink } from '../help/GuideLink'
 import { DoorCard } from '../login/DoorCard'
 import {
   appAccess,
@@ -216,7 +217,15 @@ const facts = (info: SetupInfo, extra: KeyValueItem[] = []): KeyValueItem[] => [
     ? [{ key: info.orgs.length > 1 ? 'Organizations' : 'Organization', value: info.orgs.join(', ') }]
     : []),
   ...(info.publicUrl ? [{ key: 'Server address', value: info.publicUrl }] : []),
-  { key: 'App access', value: appAccess(info.permissions) },
+  {
+    key: 'App access',
+    value: appAccess(info.permissions),
+    hint: (
+      <GuideLink slug="06-team-server" at="the-rights-of-the-app">
+        What each right is for
+      </GuideLink>
+    ),
+  },
 ]
 
 const CreateStep = ({ p }: { p: ReadyProps }) => {

@@ -21,6 +21,10 @@ type wireRunArtifact struct {
 	ExpiresAt *time.Time `json:"expires_at"`
 }
 
+func uploadsPath(base string, runID int64) string {
+	return base + "/actions/runs/" + strconv.FormatInt(runID, 10) + "/artifacts?per_page=" + strconv.Itoa(maxArtifacts)
+}
+
 // RunArtifacts lists the artifacts of a run, one page of at most 100; the flag says more exist.
 func (d *DiagSource) RunArtifacts(ctx context.Context, repo string, runID int64) ([]model.Artifact, bool, error) {
 	base, err := repoPath(repo)
@@ -31,7 +35,7 @@ func (d *DiagSource) RunArtifacts(ctx context.Context, repo string, runID int64)
 		Total     int               `json:"total_count"`
 		Artifacts []wireRunArtifact `json:"artifacts"`
 	}
-	if err := d.c.GetJSON(ctx, base+"/actions/runs/"+strconv.FormatInt(runID, 10)+"/artifacts?per_page="+strconv.Itoa(maxArtifacts), &out); err != nil {
+	if err := d.c.GetJSON(ctx, uploadsPath(base, runID), &out); err != nil {
 		return nil, false, err
 	}
 	list := make([]model.Artifact, 0, len(out.Artifacts))

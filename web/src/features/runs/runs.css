@@ -106,7 +106,7 @@
 }
 @container dt (max-width: 52rem) {
   .runs-table {
-    --row: 5.75rem;
+    --row: 5.875rem;
   }
   .dt.is-stack.runs-table tbody tr {
     padding-inline-start: calc(var(--pad-card) + var(--icon-status) + var(--space-3));
@@ -114,7 +114,14 @@
   .dt.is-stack.runs-table td.col-main {
     margin-inline-start: calc((var(--icon-status) + var(--space-3)) * -1);
   }
-  .runs-table .col-jobs::after {
-    content: attr(data-label);
-  }
+}
+.runs-beyond > td {
+  padding: 0;
+  border: 0;
+}
+.runs-end {
+  margin: 0;
+  padding-block: var(--space-3);
+  font-size: var(--text-meta);
+  text-wrap: pretty;
 }

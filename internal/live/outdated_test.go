@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/engine"
+	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
@@ -59,6 +60,40 @@ func TestAnotherConfigurationMakesAViewAgainWithoutARead(t *testing.T) {
 	}
 	if got := src.getN.Load(); got != reads {
 		t.Errorf("%d reads of the run, want none after the first", got-reads)
+	}
+}
+
+func TestAnotherConfigurationIsSeenWhileGitHubIsAskedForTheRun(t *testing.T) {
+	t.Parallel()
+	clock, eng := newFakeClock(), flagging(1)
+	src := newAttemptSource(attemptOf(7, 1, model.StatusInProgress, clock.Now()))
+	b := newBehindPollerWith(t, eng, src, clock, &memCache{})
+	found := func() int {
+		t.Helper()
+		v, err := b.View(github.WithStale(context.Background()), repo, 7, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(v.Analysis.Findings)
+	}
+	if got := found(); got != 1 {
+		t.Fatalf("%d findings", got)
+	}
+	clock.Advance(time.Hour)
+	src.hold()
+	if got := found(); got != 1 {
+		t.Fatalf("while GitHub is asked: %d findings", got)
+	}
+	for n := 2; n < 5; n++ {
+		reflag(eng, n)
+		if got := found(); got != n {
+			t.Errorf("after change %d, while GitHub is asked: %d findings, want what the configuration of now finds", n, got)
+		}
+	}
+	src.release()
+	b.next(t)
+	if got := found(); got != 4 {
+		t.Errorf("after GitHub answered: %d findings", got)
 	}
 }
 

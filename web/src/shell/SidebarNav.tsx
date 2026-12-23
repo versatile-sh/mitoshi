@@ -1,5 +1,6 @@
 import { memo, useMemo, useRef } from 'react'
 import { useAppDispatch } from '../app/hooks'
+import { useCountedLists } from '../app/refresh'
 import { href, useRouteFact } from '../app/route'
 import { openRepoPalette } from '../app/uiSlice'
 import { toggleFavourite } from '../app/workspaceSlice'
@@ -138,6 +139,7 @@ export const SidebarNav = memo(({ expanded, repos, onNavigate }: Props) => {
   const active = useRouteFact(navIdOf)
   const favourites = useFavouriteRepos()
   const counts = useMemo(() => navCounts(repos), [repos])
+  useCountedLists(repos)
   const list = useRef<HTMLElement>(null)
   useSlide(list, '.nav-item.is-active', MARKS, active)
 

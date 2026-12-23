@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import demoRun from '../../../public/demo/run.json'
 import demo from '../../../public/demo/run/cache.json'
-import { cacheLook, cacheOfJob, cacheOfStep, cacheSizeAndTime, readRunCaches } from './cacheUses'
+import { cacheLook, cacheOfStep, cacheSizeAndTime, readRunCaches } from './cacheUses'
 
 const caches = readRunCaches(demo)
 const step = (result: string, n: number, more: object = {}) => ({ step: n, result, key: 'k', ...more })
@@ -21,15 +21,12 @@ describe('the caches of a run', () => {
       expect(seen.has(r), r).toBe(true)
   })
 
-  it('give a step its worst cache, and a job its worst restore', () => {
+  it('give a step its worst cache', () => {
     const r = run(step('exact', 2), step('missed', 2), step('partial', 3), step('saved', 9))
     expect(cacheOfStep(r, 7, 2)?.result).toBe('missed')
     expect(cacheOfStep(r, 7, 3)?.result).toBe('partial')
     expect(cacheOfStep(r, 7, 9)?.result).toBe('saved')
     expect(cacheOfStep(r, 7, 4)).toBeNull()
-    expect(cacheOfJob(r, 7)?.result).toBe('missed')
-    expect(cacheOfJob(run(step('saved', 9)), 7)).toBeNull()
-    expect(cacheOfJob(r, 8)).toBeNull()
   })
 
   it('say the size and the time only as far as the log does', () => {

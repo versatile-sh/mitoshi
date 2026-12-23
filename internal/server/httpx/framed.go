@@ -10,7 +10,7 @@ import (
 const framedCompressed = 1400
 
 // FramedHeaders marks an untrusted document: a frame of this server may show it, with an opaque origin, without scripts and with nothing loaded but
-// what policy allows.
+// what policy allows. A browser that kept it for a frame asks again before it opens it as a page.
 func FramedHeaders(h http.Header, policy string) {
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Content-Security-Policy", policy+"; frame-ancestors 'self'; sandbox")
@@ -19,6 +19,7 @@ func FramedHeaders(h http.Header, policy string) {
 	h.Set("X-DNS-Prefetch-Control", "off")
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("Cross-Origin-Resource-Policy", "same-origin")
+	h.Add("Vary", "Sec-Fetch-Dest")
 }
 
 // Framed reports whether a request may get an untrusted document: from a frame or a script of a page, never as the page a person opens.

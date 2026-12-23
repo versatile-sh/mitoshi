@@ -16,7 +16,7 @@ const names: Record<FacetField, string> = {
 
 const levelColor: Readonly<Record<string, string>> = {
   error: 'var(--failure)',
-  warn: 'var(--warn)',
+  warn: 'var(--warn-fill)',
   info: 'var(--muted)',
 }
 

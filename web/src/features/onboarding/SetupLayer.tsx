@@ -1,16 +1,23 @@
-import { lazy, Suspense, useState } from 'react'
-import { useSetupOpen } from './setupState'
+import { Suspense, useState } from 'react'
+import { part } from '../../lib/part'
+import { Boundary } from '../../ui'
+import { closeSetup, useSetupOpen } from './setupState'
 
-const SetupDrawer = lazy(() => import('./SetupDrawer').then((m) => ({ default: m.SetupDrawer })))
+const SetupDrawer = part(
+  () => import('./SetupDrawer'),
+  (m) => m.SetupDrawer,
+)
 
-/** Mounts the setup guide once, at the shell; its code loads the first time it opens. */
+/** Mounts the setup guide once, at the shell; its code loads the first time it opens. Code that cannot be loaded closes it again. */
 export const SetupLayer = () => {
   const open = useSetupOpen()
   const [seen, setSeen] = useState(open)
   if (open && !seen) setSeen(true)
   return seen ? (
-    <Suspense fallback={null}>
-      <SetupDrawer open={open} />
-    </Suspense>
+    <Boundary fallback={null} resetKey={open} onError={closeSetup}>
+      <Suspense fallback={null}>
+        <SetupDrawer open={open} />
+      </Suspense>
+    </Boundary>
   ) : null
 }

@@ -82,7 +82,9 @@ func TestRunsThatWereNotReadArePricedAsTheirWorkflow(t *testing.T) {
 
 func lostRun(attempt int, conclusion model.Conclusion, jobs ...model.Job) model.Run {
 	start := billT0
-	return model.Run{RunRef: model.RunRef{Repo: "o/r", ID: 1, Attempt: attempt}, StartedAt: &start, CreatedAt: billT0, Conclusion: conclusion, Jobs: jobs}
+	r := model.Run{RunRef: model.RunRef{Repo: "o/r", ID: 1, Attempt: attempt}, StartedAt: &start, CreatedAt: billT0, Conclusion: conclusion, Jobs: jobs}
+	r.MarkJobs()
+	return r
 }
 
 func TestAJobIsLostOnlyOnce(t *testing.T) {
@@ -91,7 +93,7 @@ func TestAJobIsLostOnlyOnce(t *testing.T) {
 	kept := billJob("linux", nil, 60)
 	early := billT0.Add(-time.Hour)
 	end := early.Add(time.Minute)
-	kept.StartedAt, kept.CompletedAt = &early, &end
+	kept.ID, kept.StartedAt, kept.CompletedAt = 7, &early, &end
 	self := billJob("linux", []string{"self-hosted"}, 61)
 	l := p.LostIn([]model.Run{
 		lostRun(2, model.ConclusionCancelled, billJob("linux", nil, 90), kept),
@@ -101,13 +103,13 @@ func TestAJobIsLostOnlyOnce(t *testing.T) {
 	if l.Reruns != (LostPart{Runs: 1, Jobs: 1, Micros: 12000, ShareBps: 2222}) {
 		t.Errorf("reruns = %+v", l.Reruns)
 	}
-	if l.Cancelled.Micros != 12000+6000 || l.Cancelled.Jobs != 2 || l.Cancelled.Runs != 2 {
+	if l.Cancelled != (LostPart{Runs: 1, Jobs: 1, Micros: 12000, ShareBps: 2222}) {
 		t.Errorf("cancelled = %+v", l.Cancelled)
 	}
 	if l.Rounding != (LostPart{Runs: 1, Jobs: 1, Micros: 3000, ShareBps: 555}) {
 		t.Errorf("rounding = %+v", l.Rounding)
 	}
-	if l.Micros != 33000 {
+	if l.Micros != 27000 {
 		t.Errorf("lost = %+v", l)
 	}
 	if none := p.LostIn(nil, nil); none != (Lost{}) {

@@ -6,11 +6,77 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/engine"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
+
+type slowParts struct {
+	fakeSource
+	takes time.Duration
+}
+
+func (s slowParts) wait(ctx context.Context) error {
+	select {
+	case <-time.After(s.takes):
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (s slowParts) JobLog(ctx context.Context, _ string, _ int64, _ bool) (model.JobLog, error) {
+	return model.JobLog{Text: goFailLog}, s.wait(ctx)
+}
+
+func (s slowParts) Annotations(ctx context.Context, _ string, _ int64) ([]model.Annotation, error) {
+	return nil, s.wait(ctx)
+}
+
+func (s slowParts) RunTests(ctx context.Context, _ string, _ int64, _ []string) (model.RunTests, error) {
+	return model.RunTests{VTC: []model.VTCRun{{WallMS: 4000}}}, s.wait(ctx)
+}
+
+func TestAViewSaysWhatItHadNoTimeFor(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name    string
+		takes   time.Duration
+		patient bool
+		took    time.Duration
+		late    []string
+	}{
+		{"in time", 4 * time.Second, false, 4 * time.Second, nil},
+		{"the test reports are late", 7 * time.Second, false, 7 * time.Second, []string{"vtc"}},
+		{"the logs too", 30 * time.Second, false, 10 * time.Second, []string{"diagnosis", "vtc"}},
+		{"nobody waits", 30 * time.Second, true, 30 * time.Second, nil},
+	} {
+		synctest.Test(t, func(t *testing.T) {
+			ctx, start := t.Context(), time.Now()
+			if tc.patient {
+				ctx = model.WithPatience(ctx)
+			}
+			v, err := engine.New(slowParts{takes: tc.takes}, nil).View(ctx, failedRun(1, model.ConclusionFailure))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var said []string
+			for _, s := range v.Analysis.Coverage.Skipped {
+				if s.ID == "diagnosis" || s.ID == "vtc" {
+					said = append(said, s.ID)
+				}
+			}
+			if took := time.Since(start); took != tc.took || v.Late != (len(tc.late) > 0) || !slices.Equal(said, tc.late) {
+				t.Errorf("%s: late %v and without %v after %s, want without %v after %s", tc.name, v.Late, said, took, tc.late, tc.took)
+			}
+			if whole := !slices.Contains(tc.late, "diagnosis"); whole != (v.Diagnosis != nil && len(v.Diagnosis.Failures) == 1) {
+				t.Errorf("%s: the diagnosis is %+v", tc.name, v.Diagnosis)
+			}
+		})
+	}
+}
 
 type meeting struct {
 	mu   sync.Mutex

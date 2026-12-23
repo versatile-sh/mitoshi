@@ -47,7 +47,7 @@ Register two redirect URIs: the provider gets `<public_url>/auth/callback`; the 
 
 1. `GET /auth/login` redirects to the provider with the authorization code flow, PKCE `S256`, a random `state` bound to a signed cookie, a random `nonce`, and `max_age=43200`.
 2. `GET /auth/callback` exchanges the code (client secret and PKCE verifier) and verifies the ID token: signature (RS256 or ES256 with the keys of `jwks_uri`, rotation supported, no key under 2048 bits), `iss`, `aud` (and `azp` when several audiences), `exp`, `nbf`, `iat`, the `nonce`, a present `sub`, `auth_time` not older than 12 h, and the level of `require` when the provider has one ([AUTH.md](AUTH.md#a-second-factor)). The result is a **pre-link session** that lasts 10 minutes and reads nothing.
-3. `GET /auth/link` starts a GitHub OAuth step bound to that pre-link session; `GET /auth/link/callback` finishes it. The server records the pair (IdP subject, GitHub login) and issues a new **linked session** with a new id. A subject can never be linked to a second login and a login can never be claimed by a second subject until the process restarts. `links` in the policy file pins pairs ahead of time (key: IdP subject or verified email; value: GitHub login).
+3. `GET /auth/link` starts a GitHub OAuth step bound to that pre-link session; `GET /auth/link/callback` finishes it. When a binding or a rule lets the account in, the server records the person (issuer and subject) with the GitHub login and issues a new **linked session** with a new id. A person can never be linked to a second login, and a login can never be claimed by a second person, until an administrator [releases the link](AUTH.md#release-a-github-account). The same subject at two issuers is two people. `links` in the policy file pins pairs ahead of time (key: IdP subject or verified email; value: GitHub login).
 4. Until the link exists every repository endpoint answers `403 account link required`, before the repository is looked at. `/api/config` reports `"linked": false`.
 5. Somebody whom a binding with `without_github` matches skips the link: they go to the dashboard with a whole session and see what that binding opens, and nothing else. When other bindings that need GitHub match them as well, the server offers the link first, and those roles wait for it.
 
@@ -103,7 +103,7 @@ A session without a GitHub account lives as long as any other one ([AUTH.md](AUT
 | Role | Actions |
 | --- | --- |
 | `viewer` | `read_runs`, `read_samples`, `read_analysis` |
-| `maintainer` | viewer plus `export`, `use_ai` and `act_github` |
+| `maintainer` | viewer plus `export`, `use_ai`, `act_github` and `share_dashboards` |
 | `admin` | maintainer plus `admin_audit`, `admin_access`, `admin_settings`, `admin_ai` and `admin_erasure` |
 | `auditor` | `admin_audit` only |
 
@@ -123,6 +123,7 @@ The role `admin` also grants `admin_settings` (`PATCH /api/settings`, token rota
 | `admin_access` | `/api/admin/access*`: read and change providers, bindings and sessions; see [AUTH.md](AUTH.md) |
 | `admin_erasure` | `/api/admin/erasure/*`: preview and run the erasure of a person, a repository or an organisation; see [GOVERNANCE.md](GOVERNANCE.md#data-erasure) |
 | `act_github` | `/api/github/*`: rerun, cancel, dispatch, approve and merge on GitHub; off unless `github.actions.write` (approve also needs `github.actions.approve`), see [CONFIG.md](CONFIG.md#github-actions) |
+| `share_dashboards` | `PUT` and `DELETE /api/dashboards/{id}`: the dashboards that everybody on the server sees (matched against `_system`, so a grant that is limited to some repositories does not give it) |
 
 The audit log also has decisions on `read_source`, for `/api/pr/runs`, `/api/pr/files`, `/api/pr/context` and `/api/run/workflow`. It is not an action of the policy: it follows `read_runs`, and is refused to somebody whose own GitHub account does not read the repository.
 
@@ -208,12 +209,13 @@ Every route the team server registers, what it requires and who gets through. "S
 | `admin_access`, `admin_settings` | `admin` |
 | `use_ai` | `maintainer`, `admin` |
 | `act_github` | `maintainer`, `admin`; never `viewer`, `auditor` or an API token of any scope |
+| `share_dashboards` | `maintainer`, `admin`; an API token needs the scope `admin` |
 | `admin_ai` | `admin` |
 | `admin_erasure` | `admin` |
 
 **A check is also what opens the data.** A request of team mode starts able to read nothing. Each check in this table that allows it adds that repository, that tenant or the whole server to what the request can reach, and the store and the reader of the GitHub App answer for nothing else ([Tenant isolation](SECURITY-MODEL.md#tenant-isolation)).
 
-**Repository scope** is the intersection of four checks, all on every request: the server allowlist (`repos`), the person's own GitHub read permission, the policy rules (owners, repository globs, topics, visibility, groups) and the repository globs of the person's binding grants. Any failure answers `404`. Audit routes check `admin_audit` against each tenant (repository owner and `_system`) and list only the tenants that allow it. Global admin routes (bindings, revoke, settings, ingest token, cache, metrics, policy check, compliance) check the action against `_system` only, so an admin whose grants are scoped to one organization's repositories never reaches them; grant the role with no `repos` globs, or write a rule whose resource covers `_system`.
+**Repository scope** is the intersection of four checks, all on every request: the server allowlist (`repos`), the person's own GitHub read permission, the policy rules (owners, repository globs, topics, visibility, groups) and the repository globs of the person's binding grants. Any failure answers `404`. Audit routes check `admin_audit` against each tenant (repository owner and `_system`) and list only the tenants that allow it. Global admin routes (bindings, revoke, settings, ingest token, cache, metrics, policy check, compliance) and changes of shared dashboards check the action against `_system` only, so an admin whose grants are scoped to one organization's repositories never reaches them; grant the role with no `repos` globs, or write a rule whose resource covers `_system`.
 
 | Route | Authentication | Action | Repository scope | Audited |
 | --- | --- | --- | --- | --- |
@@ -243,9 +245,9 @@ Every route the team server registers, what it requires and who gets through. "S
 | `GET /api/stream` | session, linked | `read_runs`, `read_samples`, `read_analysis` | one repository; rechecked every ping interval | decisions |
 | `GET /api/stream?answers=true` | session, never a token | `read_runs` on the repository of each answer | the addresses of the answers this person got, and whether they changed; that something changed in what they follow, without saying what; the session is rechecked every ping interval | none |
 | `GET /api/follows` | session, linked, never a token | `read_runs` | the runs this person follows; each repository is filtered by the same checks | decisions |
-| `POST /api/follows` | session, linked, same-origin, JSON, never a token | `read_runs` | one repository; only the sinks the operator set up that take it, and never one that opens an incident | decisions |
+| `POST /api/follows` | session, linked, same-origin, JSON, never a token | `read_runs` | one repository; only the destinations the operator set up that take it, and never one that opens an incident | decisions |
 | `DELETE /api/follows` | session, linked, same-origin, never a token | none | what this person follows, also in a repository they can no longer read | none |
-| `GET /api/overview`, `/api/sync`, `/api/logs`, `/api/findings`, `/api/failures`, `/api/stats`, `/api/queue`, `/api/queue/plan`, `/api/cost`, `/api/cost/window`, `/api/cost/month`, `/api/trends/fleet`, `/api/delivery`, `/api/tuning`, `/api/tuning/whatif`, `/api/tuning/runners`, `/api/tuning/storage`, `/api/tests` | session, linked | `read_runs` (and `read_analysis` for findings and failures) | each repository is filtered by the same checks | decisions |
+| `GET /api/fleet/runs`, `/api/fleet/options`, `/api/overview`, `/api/sync`, `/api/logs`, `/api/findings`, `/api/failures`, `/api/stats`, `/api/queue`, `/api/queue/plan`, `/api/cost`, `/api/cost/window`, `/api/cost/month`, `/api/trends/fleet`, `/api/delivery`, `/api/tuning`, `/api/tuning/whatif`, `/api/tuning/runners`, `/api/tuning/storage`, `/api/tests` | session, linked | `read_runs` (and `read_analysis` for findings and failures) | each repository is filtered by the same checks | decisions |
 | `POST /api/runs/read` | session, linked, same-origin | `read_runs` and `read_analysis` | each repository is filtered by the same checks | decisions |
 | `GET /api/tests/profile`, `/api/tests/history` | session, linked | `read_runs` | each repository is filtered by the same checks | decisions |
 | `GET /api/tests/timings` | session (or the bearer session of `mitoshi login`), linked; or the Actions job OIDC token, the verifier of `POST /api/ingest` | `read_runs` for a session; a token needs none and opens only the repository of its `repository` claim | one repository, required; a session passes the caller's own GitHub read check, a token must name its own repository and be on the allowlist, else `404`; read-only, rate limited per repository | decisions; `timings.oidc` per token use (actor `github-actions/<repo>`, detail `run=<id>`), `timings.denied` on a refusal |
@@ -256,6 +258,8 @@ Every route the team server registers, what it requires and who gets through. "S
 | `PUT` and `DELETE /api/flaky/quarantine` | session, linked, same-origin, JSON | `read_runs` and `admin_settings` on the repository | one repository | yes, `flaky.quarantine` and `flaky.unquarantine` with the suite and test; fails when the audit row cannot be written |
 | `GET /api/github/actions` | session, linked | `read_runs` and `act_github` (reports `allowed`, never an error, for a role without it) | one repository | no |
 | `POST /api/github/runs/rerun`, `/runs/rerun-failed`, `/runs/cancel`, `/workflows/dispatch`, `/pr/approve`, `/pr/merge` | session, linked, same-origin, JSON; off (404) unless `github.actions.write` | `read_runs` and `act_github` on the repository, which must be followed and readable with the person's own GitHub token, plus `push` (merge: `maintain` or `admin`) on it with that token; the action is sent with the person's own token on a team server | one repository | yes: `github.rerun`, `github.rerun_failed`, `github.cancel`, `github.dispatch`, `github.pr.approve`, `github.pr.merge` written before the call, then `.done` or `.failed`, and `.denied` for a refusal; fails closed when the first row cannot be written |
+| `GET /api/dashboards`, `/api/dashboards/{id}` | session, linked | none for the names and the layout | the repository of a panel is named only to somebody who holds `read_runs` on it; the data of a panel comes from its own route | decisions |
+| `PUT` and `DELETE /api/dashboards/{id}` | session, linked, same-origin, JSON | `share_dashboards` on `_system` | a new repository in a panel must be one the caller may read | yes, `dashboard.share`, `dashboard.update` and `dashboard.delete` with digests; fails when the audit row cannot be written |
 | `GET /api/alerting`, `/api/setup`, `/api/retention` | session | none | none | no |
 | `GET /api/alerting/effect` | session, linked | `read_runs`, `read_analysis` | each repository is filtered by the same checks | decisions |
 | `POST /api/alerting/effect` (a preview, nothing is saved) | session, linked, origin | `admin_settings` | runs are filtered by `read_runs` and `read_analysis` | denials |
@@ -275,8 +279,9 @@ Every route the team server registers, what it requires and who gets through. "S
 | `GET /api/admin/audit/export` | session, linked | `admin_audit` and `export` | tenants the person may audit | yes |
 | `GET /api/admin/policy/rules`, `/api/admin/compliance`, `/api/admin/audit/streams` | session, linked | `admin_audit` | none | decisions |
 | `POST /api/admin/policy/check` | session, linked, same-origin | `admin_audit` | none | yes |
-| `GET /api/admin/access`, `/api/admin/access/resolve` | session | `admin_access` | none | decisions, resolve is audited |
+| `GET /api/admin/access`, `/api/admin/access/links`, `/api/admin/access/resolve` | session | `admin_access` | none | decisions, resolve is audited |
 | `PUT /api/admin/access/bindings`, `POST /api/admin/access/revoke` | session, same-origin | `admin_access`; opening a repository without a GitHub account also needs the administrator's own GitHub read of it | none | yes, with digests; `access.bindings.refused` |
+| `POST /api/admin/access/release` | session, same-origin | `admin_access` | none | yes, `access.release` with the issuer and the subject; fails when the audit row cannot be written |
 | `POST /api/ingest/tests` | ingest bearer token, or the job's Actions OIDC token | none | same as `POST /api/ingest` | denials |
 | `POST /api/admin/erasure/user`, `/repo`, `/org` | session, same-origin, JSON | `admin_erasure` | none (checked against `_system`) | yes: `erasure.<scope>.preview` for a dry run; `.start`, then `.done` or `.failed` for a real run, counts only; a failed `.start` write refuses the erasure |
 | `POST /api/ingest` | ingest bearer token, or the job's Actions OIDC token | none | the repository must be allowlisted; with OIDC it must equal the token's repository, run and attempt | denials |
@@ -350,7 +355,8 @@ Every write is audited with the actor `scim`: `scim.user.create`, `scim.user.upd
 | Algorithm confusion | Only `RS256` and `ES256` are accepted; the key type must match the algorithm; `none` and `HS256` are refused |
 | Session fixation | Every sign-in and every link creates a new random session id and never adopts one presented by the browser, and a sign-in destroys the session the browser presented; the link step is bound to the pre-link session that started it, so a link callback finished from another browser session is refused |
 | Login CSRF / code injection | The callback needs the signed `state` cookie, the state is single use and expires in 10 minutes, PKCE `S256` binds the code to the browser that started the flow, the ID token nonce is compared in constant time |
-| Linking a stranger's GitHub account | The link needs the GitHub OAuth step of that account; a login already linked to another subject, or a subject already linked to another login, is refused; `links` pins known pairs |
+| Linking a stranger's GitHub account | The link needs the GitHub OAuth step of that account; a login already linked to another person, or a person already linked to another login, is refused; `links` pins known pairs. Releasing a link gives the account to nobody: the next person has to sign in to it at GitHub as well |
+| The subject of somebody else at another provider | A person is the issuer and the subject together, so the same subject at a second provider is another person with a link of their own |
 | Skipping the link | Every repository endpoint returns `403` for a pre-link session before touching the repository, and GitHub is not contacted |
 | Open redirect or discovery downgrade | The redirect targets come from the discovery document, which must repeat the configured issuer and keep its scheme on every endpoint |
 | Replay of a stolen session after logout or deprovisioning | The session is deleted server side; the signed cookie alone is useless |

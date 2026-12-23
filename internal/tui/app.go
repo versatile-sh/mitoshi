@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -14,12 +15,10 @@ import (
 	xterm "github.com/charmbracelet/x/term"
 
 	"github.com/versatile-sh/mitoshi/internal/cli"
-	"github.com/versatile-sh/mitoshi/internal/engine"
 	"github.com/versatile-sh/mitoshi/internal/github"
-	"github.com/versatile-sh/mitoshi/internal/live"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/remote"
-	"github.com/versatile-sh/mitoshi/internal/sampler"
+	"github.com/versatile-sh/mitoshi/internal/runref"
 )
 
 const (
@@ -208,6 +207,10 @@ func (s *state) applyEvent(repo string, e model.Event) {
 		if msg, ok := e.Data.(string); ok {
 			s.err = msg
 		}
+	case eventUnread:
+		if msg, ok := e.Data.(string); ok {
+			s.unread[repo] = msg
+		}
 	case model.EventRuns:
 		if rows, ok := e.Data.([]model.RunSummary); ok {
 			s.setRuns(repo, rows)
@@ -234,7 +237,7 @@ func (a *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.st.applyEvent(m.repo, m.ev)
 	case viewMsg:
 		if m.err != nil {
-			a.st.err = m.err.Error()
+			a.st.err = github.Explain(m.err).Error()
 			break
 		}
 		a.st.err = ""
@@ -245,12 +248,27 @@ func (a *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.st.setPRs(m.rows)
 		a.st.err = ""
 		if m.err != nil {
-			a.st.err = m.err.Error()
+			a.st.err = github.Explain(m.err).Error()
 		}
 	case tea.KeyMsg:
-		return a.key(m.String())
+		return a.typed(m)
 	}
 	return a, nil
+}
+
+func (a *app) typed(m tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if m.Type != tea.KeyRunes || (len(m.Runes) == 1 && !m.Paste) {
+		return a.key(m.String())
+	}
+	if m.Paste && !a.st.searching {
+		return a, nil
+	}
+	cmds := make([]tea.Cmd, 0, len(m.Runes))
+	for _, r := range m.Runes {
+		_, cmd := a.key(string(r))
+		cmds = append(cmds, cmd)
+	}
+	return a, tea.Batch(cmds...)
 }
 
 func (a *app) key(k string) (tea.Model, tea.Cmd) {
@@ -297,55 +315,79 @@ func (r *repoList) Set(v string) error {
 
 // Main runs the tui command: flags, then the same source, engine and poller as serve, in process.
 func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	fs := cli.New("tui", "[<run-url>]", "Shows the runs of one or more repositories, or one run, in the terminal.").First("repo")
+	fs := cli.New("tui", "[<run> | owner/name]", "Shows the runs of one or more repositories, or one run and why it failed, in the terminal.").
+		Example("mitoshi tui", "the runs of the repository you are in").
+		Example("mitoshi tui owner/name#12", "the newest run of a pull request, and why it failed").First("repo")
 	var repos repoList
 	fs.Var(&repos, "repo", "a repository to list, as `owner/name`; repeatable")
 	apiURL := fs.String("api-url", "", "GitHub API `URL`, for GitHub Enterprise Server")
 	server := fs.String("server", "", "read from the team server at this `URL`, with the session of mitoshi login")
 	rest, code, ok := fs.Read(args, stdout, stderr)
-	switch {
-	case !ok:
+	if !ok {
 		return code
-	case len(rest) > 1:
-		return fs.Misuse(stderr, "it opens one run at a time.")
-	case len(rest) == 0 && len(repos) == 0 && *server == "":
-		return fs.Misuse(stderr, "say what to show: --repo owner/name, or the address of a run.")
 	}
-	var start *model.RunRef
-	if len(rest) == 1 {
-		repo, id, attempt, err := github.ParseRunURL(rest[0])
-		if err != nil {
-			fmt.Fprintln(stderr, "mitoshi tui: that is not the address of a run, https://github.com/owner/name/actions/runs/123.")
-			return 2
+	var target runref.Target
+	if len(rest) > 0 || len(repos) == 0 && *server == "" {
+		var err error
+		if target, err = asked(ctx, rest, "."); err != nil {
+			return fs.Misuse(stderr, err.Error()+".")
 		}
-		start = &model.RunRef{Provider: "github", Repo: repo, ID: id, Attempt: attempt}
-		if !contains(repos, repo) {
-			repos = append(repos, repo)
+		if !slices.Contains(repos, target.Repo) {
+			repos = append(repos, target.Repo)
 		}
 	}
 	if f, ok := stdout.(*os.File); ok && !xterm.IsTerminal(f.Fd()) {
-		fmt.Fprintln(stderr, "mitoshi tui: stdout is not a terminal")
+		fmt.Fprintln(stderr, "mitoshi tui: this is not a terminal. mitoshi analyze writes one run into a file or a pipe.")
 		return 1
 	}
 	if *server != "" {
-		return mainRemote(ctx, *server, repos, start, stdout, stderr)
+		return mainRemote(ctx, *server, repos, target, stdout, stderr)
 	}
 	token, err := github.Token(ctx)
 	if err != nil {
-		fmt.Fprintln(stderr, "mitoshi: no GitHub token found. "+github.NoTokenHelp)
+		fmt.Fprintln(stderr, "mitoshi tui: no GitHub token found. "+github.NoTokenHelp)
 		return 1
 	}
 	client := github.NewClient(token, *apiURL)
-	src := github.NewSource(client)
-	eng := engine.New(src, sampler.GitHubSamples(client))
-	poller := live.New(live.Options{Repos: repos, Source: src, Engine: eng})
+	hub := newLocalHub(client, repos)
+	start, err := startOf(ctx, hub.src, target)
+	if err != nil {
+		fmt.Fprintln(stderr, "mitoshi tui:", err)
+		return 1
+	}
 	pctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	go func() { _ = poller.Run(pctx) }()
-	return run(pctx, poller, github.NewPRSource(client), repos, start, stdout, stderr)
+	go func() { _ = hub.Run(pctx) }()
+	return run(pctx, hub, github.NewPRSource(client), repos, start, stdout, stderr)
 }
 
-func mainRemote(ctx context.Context, server string, repos []string, start *model.RunRef, stdout, stderr io.Writer) int {
+func asked(ctx context.Context, words []string, dir string) (runref.Target, error) {
+	if len(words) == 0 {
+		here, err := runref.Folder(ctx, dir)
+		if err != nil {
+			return runref.Target{}, fmt.Errorf("%w; say what to show: owner/name for the runs of a repository, or a run by its address or its pull request, owner/name#12", err)
+		}
+		return runref.Target{Repo: here.Repo}, nil
+	}
+	return runref.Read(ctx, words, dir)
+}
+
+func startOf(ctx context.Context, from runref.Lister, t runref.Target) (*model.RunRef, error) {
+	if !t.Exact() && !t.Whole() {
+		found, err := runref.Find(ctx, from, t)
+		if err != nil {
+			return nil, github.Explain(err)
+		}
+		t = found.Target()
+	}
+	var start *model.RunRef
+	if t.Exact() {
+		start = &model.RunRef{Provider: "github", Repo: t.Repo, ID: t.ID, Attempt: t.Attempt}
+	}
+	return start, nil
+}
+
+func mainRemote(ctx context.Context, server string, repos []string, target runref.Target, stdout, stderr io.Writer) int {
 	c, err := remote.Open(server, os.Getenv, os.UserHomeDir, time.Now())
 	if err != nil {
 		fmt.Fprintln(stderr, "mitoshi tui:", err)
@@ -361,6 +403,11 @@ func mainRemote(ctx context.Context, server string, repos []string, start *model
 			return 1
 		}
 	}
+	start, err := startOf(ctx, c, target)
+	if err != nil {
+		fmt.Fprintln(stderr, "mitoshi tui:", err)
+		return 1
+	}
 	pctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	return run(pctx, newRemoteHub(pctx, c), remotePRs{api: c}, repos, start, stdout, stderr)
@@ -372,18 +419,12 @@ func run(ctx context.Context, hub Hub, prs model.PRSource, repos []string, start
 	p := tea.NewProgram(a, tea.WithAltScreen(), tea.WithContext(ctx), tea.WithOutput(stdout))
 	a.feed = &feed{hub: hub, send: p.Send}
 	a.feed.listen(repos)
+	if l, ok := hub.(*localHub); ok {
+		go l.tell(ctx, p.Send)
+	}
 	if _, err := p.Run(); err != nil && ctx.Err() == nil {
 		fmt.Fprintln(stderr, "mitoshi tui:", err)
 		return 1
 	}
 	return 0
-}
-
-func contains(l []string, s string) bool {
-	for _, v := range l {
-		if v == s {
-			return true
-		}
-	}
-	return false
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { prSummary } from '../prs/testData'
+import { closeHelp, readHelp } from '../help/helpStore'
 import { entryOf } from './entry'
 import { searchOf, type Source } from './search'
 import { known, run, source } from './testData'
@@ -60,6 +61,26 @@ describe('the search, once something is typed', () => {
     expect(found({}, 'theme')[0]).toBe('setting:display:theme')
   })
 
+  it('finds a page of Performance by its name, and by the one it had before', () => {
+    const names = {
+      'What to change': 'page:tuning',
+      Tuning: 'page:tuning',
+      'What if': 'tab:/tuning?tab=what-if',
+      Queue: 'page:queue',
+      'Queue time': 'page:queue',
+      Runners: 'page:runners',
+      'Runner sizes': 'page:runners',
+      Caches: 'page:storage',
+      'Caches and storage': 'page:storage',
+      Waste: 'page:waste',
+      Cost: 'page:cost',
+      'CI cost': 'page:cost',
+      Delivery: 'page:delivery',
+    }
+    const first = Object.keys(names).map((name) => [name, found({}, name.toLowerCase())[0]])
+    expect(Object.fromEntries(first)).toEqual(names)
+  })
+
   it('has the sections for administrators only for them', () => {
     expect(found({}, 'audit log')).not.toContain('setting:audit:')
     const who = { isAdmin: true, adminAi: false, isLocal: false }
@@ -89,13 +110,32 @@ describe('the search, once something is typed', () => {
     expect(found(over, 'web#69')[0]).toBe('pr:acme/web#69')
   })
 
+  it('finds a changed file of the pull request on screen by its name, its folder and its whole path', () => {
+    const files = new Map([
+      ['acme/web#69', ['go.mod', 'web/src/plan.ts', 'web/src/run/Shards.tsx']],
+      ['acme/web#70', ['web/src/planner.ts']],
+    ])
+    const over = { known: known({ files }), here: '/pr/acme/web/69?tab=files' }
+    expect(row(over, 'plan')).toMatchObject({
+      label: 'plan.ts',
+      detail: 'web/src',
+      kind: 'Changed file',
+      to: '/pr/acme/web/69?tab=files&file=web%2Fsrc%2Fplan.ts',
+    })
+    expect(found(over, 'plan')).toEqual(['file:acme/web#69:web/src/plan.ts'])
+    expect(found(over, 'run shards')[0]).toBe('file:acme/web#69:web/src/run/Shards.tsx')
+    expect(row(over, 'web/src/plan.ts')).toMatchObject({ label: 'plan.ts', detail: 'web/src' })
+    expect(row(over, 'go.mod')?.detail).toBeUndefined()
+    expect(found({ ...over, here: '/prs' }, 'plan')).toEqual([])
+  })
+
   it('puts what belongs to the repository on screen before the same in another', () => {
     const over = { known: known({ runs }) }
-    expect(found({ ...over, here: '/r/acme/api' }, '69').slice(0, 2)).toEqual([
+    expect(found({ ...over, only: 'acme/api' }, '69').slice(0, 2)).toEqual([
       'run:acme/api#4',
       'run:acme/web#2',
     ])
-    expect(found({ ...over, here: '/r/acme/web' }, '69')[0]).toBe('run:acme/web#2')
+    expect(found({ ...over, only: 'acme/web' }, '69')[0]).toBe('run:acme/web#2')
   })
 
   it('puts a favourite and a place opened lately before their equals', () => {
@@ -114,10 +154,10 @@ describe('the search, once something is typed', () => {
   })
 
   it('looks for the letters of a slip only where nothing has the word', () => {
-    const repos = ['acme/cache', 'acme/coach']
-    expect(found({ repos }, 'cche')[0]).toBe('repo:acme/cache')
-    expect(found({ repos }, 'cach')).toContain('repo:acme/cache')
-    expect(found({ repos }, 'cach')).not.toContain('repo:acme/coach')
+    const repos = ['acme/ledger', 'acme/leader']
+    expect(found({ repos }, 'ldger')[0]).toBe('repo:acme/ledger')
+    expect(found({ repos }, 'ledg')).toContain('repo:acme/ledger')
+    expect(found({ repos }, 'ledg')).not.toContain('repo:acme/leader')
   })
 
   it('never lets one action on many runs hide the rest', () => {
@@ -155,6 +195,12 @@ describe('why a result is there', () => {
     expect(row({ otherActs: [retry] }, 'retr')).toMatchObject({ id: 'act:a', detail: 'Retry' })
   })
 
+  it('is the name of its key in the configuration file, for the destinations of alerts', () => {
+    expect(found({}, 'sink')).toEqual(
+      expect.arrayContaining(['tab:/alerting/sinks', 'setting:integrations:sinks']),
+    )
+  })
+
   it('is only a word about it where nothing has the word itself', () => {
     expect(found({}, 'cost')).toContain('page:cost')
     expect(found({}, 'cost')).not.toContain('page:overview')
@@ -185,7 +231,7 @@ describe('an action that is not possible here', () => {
 
 describe('a number that nothing here has', () => {
   it('is a pull request of the repository on screen, after the runs that have it', () => {
-    const over = { known: known({ runs }), here: '/r/acme/web' }
+    const over = { known: known({ runs }), only: 'acme/web' }
     expect(found(over, '#69').slice(0, 3)).toEqual(['run:acme/web#2', 'run:acme/api#4', 'pr:acme/web#69'])
     expect(found(over, '712')).toEqual(['pr:acme/web#712'])
   })
@@ -202,7 +248,7 @@ describe('a number that nothing here has', () => {
   })
 
   it('is the id of a run when it is long', () => {
-    const [first] = searchOf(source({ here: '/r/acme/web' }))('50659250871')
+    const [first] = searchOf(source({ only: 'acme/web' }))('50659250871')
     expect(first).toMatchObject({ label: 'Run id 50659250871', to: '/run/acme/web/50659250871/0' })
   })
 })
@@ -224,19 +270,34 @@ describe('a pasted link of GitHub', () => {
 })
 
 describe('a text that names nothing', () => {
-  it('leads on to every run and to the logs, with a line that says why', () => {
+  it('leads on to every run, to the logs and to Help, with a line that says why', () => {
     const items = searchOf(source({ repos: [] }))('zzqx')
-    expect(items.map((i) => i.id)).toEqual(['further:runs', 'further:logs'])
+    expect(items.map((i) => i.id)).toEqual(['further:runs', 'further:logs', 'further:help'])
     expect(items[0]).toMatchObject({ to: '/runs?q=zzqx', group: 'Nothing here has that name' })
     expect(items[1]?.to).toBe('/logs?q=zzqx')
   })
 
-  it('has the same two ways after its results, without the line', () => {
-    const last = searchOf(source())('web').slice(-2)
+  it('has the same ways after its results, without the line', () => {
+    const last = searchOf(source())('web').slice(-3)
     expect(last.map((i) => [i.id, i.group])).toEqual([
       ['further:runs', undefined],
       ['further:logs', undefined],
+      ['further:help', undefined],
     ])
+  })
+
+  it('leads to Help first when it is a question', () => {
+    const typed = ['how do I connect slack', 'slack address?', 'however']
+    const first = typed.map((text) => searchOf(source({ repos: [] }))(text)[0]?.id)
+    expect(first).toEqual(['further:help', 'further:help', 'further:runs'])
+  })
+
+  it('hands the text over to the search of Help', () => {
+    searchOf(source({ repos: [] }))(' zzqx ')
+      .at(-1)
+      ?.onSelect?.()
+    expect(readHelp()).toMatchObject({ open: true, view: 'results', find: 'zzqx' })
+    closeHelp()
   })
 })
 

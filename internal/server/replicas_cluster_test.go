@@ -14,6 +14,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -47,6 +48,9 @@ func TestMain(m *testing.M) {
 	path := os.Getenv(replicaConfigEnv)
 	if path == "" {
 		os.Exit(m.Run())
+	}
+	if names := os.Getenv(replicaNamesEnv); names != "" {
+		net.DefaultResolver = noNames(names)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	code := MainServer(ctx, []string{"--config", path}, os.Stdout, os.Stderr)
@@ -206,14 +210,17 @@ func (s *auditSink) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 type cluster struct {
-	t      *testing.T
-	github *replicaGitHub
-	siem   *auditSink
-	sink   string
-	key    string
-	store  string
-	db     *pgx.Conn
-	dir    string
+	t       *testing.T
+	github  *replicaGitHub
+	siem    *auditSink
+	sink    string
+	key     string
+	session string
+	owner   string
+	store   string
+	db      *pgx.Conn
+	dir     string
+	change  func(config map[string]any) []string
 }
 
 func freshDatabase(t *testing.T) string {
@@ -264,7 +271,7 @@ func newCluster(t *testing.T) *cluster {
 		t.Fatal(err)
 	}
 	c := &cluster{
-		t: t, store: u.String(), db: db, dir: t.TempDir(),
+		t: t, owner: dsn, store: u.String(), db: db, dir: t.TempDir(), session: strings.Repeat("k", 32),
 		github: &replicaGitHub{lists: map[string]int{}, closed: map[string]bool{}},
 		siem:   &auditSink{rows: map[string]map[int64]auditstream.Record{}},
 	}
@@ -311,7 +318,7 @@ func (c *cluster) launch(name string) *replica {
 	c.t.Helper()
 	hub := httptest.NewServer(c.github.handler(name))
 	c.t.Cleanup(hub.Close)
-	raw, err := json.Marshal(map[string]any{
+	config := map[string]any{
 		"listen": "127.0.0.1:0", "public_url": "http://" + replicaHost, "store": c.store, "repos": []string{replicaRepo},
 		"access":          map[string]any{"default_role": "viewer", "admins": []string{"alice"}},
 		"session_key_env": "MITOSHI_SESSION_KEY",
@@ -323,7 +330,12 @@ func (c *cluster) launch(name string) *replica {
 		"audit": map[string]any{"streams": []any{map[string]any{
 			"id": "siem", "kind": "https", "address": c.sink, "token_env": "MITOSHI_AUDIT_TOKEN", "from": "start",
 		}}},
-	})
+	}
+	var env []string
+	if c.change != nil {
+		env = c.change(config)
+	}
+	raw, err := json.Marshal(config)
 	if err != nil {
 		c.t.Fatal(err)
 	}
@@ -339,8 +351,9 @@ func (c *cluster) launch(name string) *replica {
 	r.cmd = exec.Command(os.Args[0])
 	r.cmd.Env = []string{
 		replicaConfigEnv + "=" + path, "HOME=" + home, "XDG_STATE_HOME=" + home, "XDG_CACHE_HOME=" + home, "XDG_DATA_HOME=" + home, "XDG_RUNTIME_DIR=" + home, "TMPDIR=" + home,
-		"MITOSHI_SESSION_KEY=" + strings.Repeat("k", 32), "MITOSHI_CLIENT_SECRET=client-value-of-this-test", "MITOSHI_WEBHOOK_SECRET=" + replicaHook, "MITOSHI_AUDIT_TOKEN=token-of-this-test",
+		"MITOSHI_SESSION_KEY=" + c.session, "MITOSHI_CLIENT_SECRET=client-value-of-this-test", "MITOSHI_WEBHOOK_SECRET=" + replicaHook, "MITOSHI_AUDIT_TOKEN=token-of-this-test",
 	}
+	r.cmd.Env = append(r.cmd.Env, env...)
 	r.cmd.Stderr = r.logs
 	out, err := r.cmd.StdoutPipe()
 	if err != nil {
@@ -431,7 +444,7 @@ func (v *visitor) open(ctx context.Context, r *replica, method, target, body str
 func (c *cluster) signIn(t *testing.T, login string, first, second *replica) *visitor {
 	t.Helper()
 	v := &visitor{t: t, cookies: map[string]string{}}
-	resp, _ := v.ask(first, http.MethodGet, "/auth/login", "")
+	resp, _ := v.ask(first, http.MethodGet, "/auth/login/github", "")
 	at, err := url.Parse(resp.Header.Get("Location"))
 	if err != nil || resp.StatusCode != http.StatusFound {
 		t.Fatalf("sign-in on %s: %d %v", first.name, resp.StatusCode, err)

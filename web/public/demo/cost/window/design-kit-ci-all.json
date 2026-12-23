@@ -1,0 +1,86 @@
+{
+ "since": "2026-12-04T15:57:40Z",
+ "until": "2026-12-18T15:57:40Z",
+ "micros_per_unit": 1000000,
+ "prices_version": 0,
+ "days": [
+  "2026-12-04",
+  "2026-12-05",
+  "2026-12-06",
+  "2026-12-07",
+  "2026-12-08",
+  "2026-12-09",
+  "2026-12-10",
+  "2026-12-11",
+  "2026-12-12",
+  "2026-12-13",
+  "2026-12-14",
+  "2026-12-15",
+  "2026-12-16",
+  "2026-12-17",
+  "2026-12-18"
+ ],
+ "measured_micros": [
+  0,
+  0,
+  0,
+  78000,
+  168000,
+  0,
+  204000,
+  156000,
+  0,
+  0,
+  84000,
+  156000,
+  0,
+  408000,
+  84000
+ ],
+ "estimated_micros": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "runs": 17,
+ "estimated_runs": 0,
+ "total_micros": 1338000,
+ "estimated_total_micros": 0,
+ "billed_minutes": 223,
+ "repositories": [
+  {"repo":"versatile-sh/design-kit","micros":[0,0,0,78000,168000,0,204000,156000,0,0,84000,156000,0,408000,84000],"total_micros":1338000}
+ ],
+ "workflows": [
+  {"repo":"versatile-sh/design-kit","workflow":"ci","micros":[0,0,0,78000,168000,0,204000,156000,0,0,84000,156000,0,408000,84000],"total_micros":1338000}
+ ],
+ "runners": [
+  {"runner":"linux","micros":[0,0,0,78000,168000,0,204000,156000,0,0,84000,156000,0,408000,84000],"total_micros":1338000}
+ ],
+ "tables": {"repositories":[{"repo":"versatile-sh/design-kit","runs":17,"estimated_runs":0,"cost_micros":1338000,"estimated_micros":0,"billed_minutes":223}],"workflows":[{"repo":"versatile-sh/design-kit","workflow":"ci","runs":17,"estimated_runs":0,"cost_micros":1338000,"estimated_micros":0,"billed_minutes":223}],"runners":[{"runner":"linux","runs":17,"estimated_runs":0,"cost_micros":1338000,"estimated_micros":0,"billed_minutes":223}]},
+ "jobs": [
+  {"repo":"versatile-sh/design-kit","workflow":"ci","job":"visual","jobs":16,"cost_micros":474000,"share_bps":3542},
+  {"repo":"versatile-sh/design-kit","workflow":"ci","job":"test","jobs":17,"cost_micros":276000,"share_bps":2062},
+  {"repo":"versatile-sh/design-kit","workflow":"ci","job":"typecheck","jobs":17,"cost_micros":204000,"share_bps":1524},
+  {"repo":"versatile-sh/design-kit","workflow":"ci","job":"bundle-size","jobs":16,"cost_micros":192000,"share_bps":1434},
+  {"repo":"versatile-sh/design-kit","workflow":"ci","job":"lint","jobs":17,"cost_micros":192000,"share_bps":1434}
+ ],
+ "lost": {"reruns":{"runs":1,"jobs":5,"cost_micros":84000,"share_bps":627},"cancelled":{"runs":1,"jobs":5,"cost_micros":78000,"share_bps":582},"rounding":{"runs":15,"jobs":71,"cost_micros":250200,"share_bps":1869},"cost_micros":412200,"share_bps":3080},
+ "pulls": {"merged":5,"cost_micros":1338000,"per_pull_micros":267600,"repositories":[{"repo":"versatile-sh/design-kit","merged":5,"cost_micros":1338000,"per_pull_micros":267600}]},
+ "pull_reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0},
+ "unpriced": 0,
+ "partial_before": null,
+ "coverage": {"runs_considered":17,"runs_analysed":17,"runs_failed":0,"truncated":false},
+ "reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0}
+}

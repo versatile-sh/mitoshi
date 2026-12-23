@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/outbound"
 	"github.com/versatile-sh/mitoshi/internal/platform/blob"
 )
 
@@ -145,7 +146,7 @@ func New(_ context.Context, c Config) (*Store, error) {
 	}
 	hc := c.HTTPClient
 	if hc == nil {
-		hc = &http.Client{Transport: defaultTransport()}
+		hc = &http.Client{Transport: defaultTransport(), CheckRedirect: outbound.NoRedirect}
 	}
 	s := &Store{hc: hc, bucket: c.Bucket, region: region, part: c.PartSize, attempts: c.MaxAttempts, now: time.Now}
 	if s.part == 0 {

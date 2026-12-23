@@ -3,8 +3,6 @@
   --ln-age: 4.5rem;
   --ln-time: 5.5rem;
   --ln-find: 6rem;
-  --ln-flow: 10rem;
-  --ln-branch: 15rem;
   table-layout: fixed;
 }
 .ln-table td {
@@ -26,12 +24,6 @@
 }
 .ln-w-find {
   inline-size: var(--ln-find);
-}
-.ln-w-flow {
-  inline-size: var(--ln-flow);
-}
-.ln-w-branch {
-  inline-size: var(--ln-branch);
 }
 .ln-table col.ln-col-time {
   inline-size: var(--ln-time);
@@ -58,6 +50,34 @@
   font-size: var(--text-label);
   font-weight: 600;
 }
+.dt.run-lines {
+  table-layout: auto;
+}
+.run-lines th {
+  inline-size: auto;
+}
+.run-lines th:first-child {
+  inline-size: 100%;
+}
+.run-lines td {
+  block-size: calc(var(--row-height) + var(--space-4));
+}
+.run-lines td:first-child {
+  max-inline-size: 0;
+}
+.run-lines td > .dt-cell {
+  gap: var(--space-3);
+}
+.ln-what {
+  display: grid;
+  gap: var(--space-0);
+  min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ln-where {
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
 .ln-quiet {
   color: var(--fg-soft);
   font-size: var(--text-meta);
@@ -76,23 +96,8 @@
   font-size: var(--text-micro);
 }
 .ln-table .ln-opt-time,
-.ln-table .ln-opt-find,
-.ln-table .ln-opt-flow,
-.ln-table .ln-opt-branch {
+.ln-table .ln-opt-find {
   display: none;
-}
-.dt-wrap:has(> .has-branch) {
-  container: lines / inline-size;
-}
-@container lines (min-width: 60rem) {
-  .ln-table .ln-opt-branch {
-    display: table-cell;
-  }
-}
-@container lines (min-width: 44rem) {
-  .ln-table.no-flow .ln-opt-branch {
-    display: table-cell;
-  }
 }
 @container page (min-width: 40rem) {
   .ln-table .ln-opt-time {
@@ -104,8 +109,13 @@
     display: table-cell;
   }
 }
-@container page (min-width: 72rem) {
-  .ln-table .ln-opt-flow {
-    display: table-cell;
+@container page (width < 48rem) {
+  .ln-table :is(th, td):has(+ .ln-opt-find:last-child) {
+    padding-inline-end: var(--dt-end);
+  }
+}
+@container page (width < 40rem) {
+  .ln-table :is(th, td):has(+ .ln-opt-time) {
+    padding-inline-end: var(--dt-end);
   }
 }

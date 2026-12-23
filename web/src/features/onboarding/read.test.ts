@@ -9,6 +9,7 @@ describe('readGithubStatus', () => {
         connected: true,
         scopes: ['repo', 'workflow'],
         rate: { limit: 5000, remaining: 4990, reset: '2026-12-18T10:00:00Z' },
+        token_page: 'https://github.com/settings/tokens',
       },
     })
     expect(got).toEqual({
@@ -17,7 +18,13 @@ describe('readGithubStatus', () => {
       scopes: ['repo', 'workflow'],
       rate: { limit: 5000, remaining: 4990, reset: '2026-12-18T10:00:00Z' },
       problem: '',
+      tokenPage: 'https://github.com/settings/tokens',
     })
+  })
+
+  it('takes no page of a token that is not an address', () => {
+    const got = readGithubStatus({ github: { source: 'none', connected: false, token_page: 'javascript:1' } })
+    expect(got?.tokenPage).toBe('')
   })
 
   it('keeps unreported scopes as null so the UI does not say "none"', () => {
@@ -43,7 +50,7 @@ describe('readGithubStatus', () => {
 describe('sourceLabel', () => {
   it('names an environment variable, the CLI and the absence of a token', () => {
     expect(sourceLabel('GH_TOKEN')).toBe('the GH_TOKEN environment variable')
-    expect(sourceLabel('gh')).toBe('the GitHub CLI (gh auth token)')
+    expect(sourceLabel('gh')).toBe('the GitHub CLI, gh')
     expect(sourceLabel('none')).toBe('nowhere')
   })
 })

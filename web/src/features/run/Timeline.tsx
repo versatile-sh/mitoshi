@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react'
 import { flushSync } from 'react-dom'
+import { useFonts } from '../../lib/chart/textWidth'
 import { duration } from '../../lib/format'
 import { focusedByKeyboard } from '../../lib/keyboardFocus'
 import { usePrefs } from '../../lib/prefs'
@@ -18,25 +19,27 @@ import { Cell, Empty, Switch } from '../../ui'
 import { byKeyboard, CONTEXT } from '../context/target'
 import { ClipText } from '../fleet/ClipText'
 import { contextOfHit, contextOfRow } from './canvas/context'
+import { faultsOf, reasonsByJob } from './canvas/faults'
 import { headlineOf } from './canvas/headline'
 import { waitShows, type Scene } from './canvas/ink'
 import { marksOf } from './canvas/legend'
 import { Legend } from './canvas/Legend'
 import { momentsOf } from './canvas/moments'
 import { PieceTips, type Tip, type TipHands } from './canvas/PieceTips'
-import { NO_PLAN, planOf } from './canvas/plan'
+import { NO_PLAN, planOf, ranPlanOf } from './canvas/plan'
 import { cacheCount, pieceText, stepOfPiece, type CacheCount, type Piece } from './canvas/strip'
 import { TimeName, wordsOf } from './canvas/TimeNames'
 import { TimePlot } from './canvas/TimePlot'
 import { isWhole } from './canvas/heldRows'
 import { TimeRows } from './canvas/TimeRows'
 import { createTimeStage, type TimeStage, type Under } from './canvas/timeStage'
+import { causeOfWait } from './canvas/words'
 import { useAddressGroups } from './canvas/useAddressGroups'
 import { useRunFacts } from './canvas/useRunFacts'
 import { ZoomTools } from './canvas/ZoomTools'
-import { drift, wallOf } from './derive'
+import { isFailed, isWaiting, wallOf } from './derive'
 import { flipGroup, writeGroups, type Groups } from './groups'
-import { Moving } from './Moving'
+import { Moving, useSeconds } from './Moving'
 import {
   entriesOf,
   groupKey,
@@ -48,6 +51,7 @@ import {
   stopsOf,
   stretchOf,
   tabStopOf,
+  widthOfNames,
   type Entry,
 } from './timeline'
 import './parts.css'
@@ -77,8 +81,10 @@ const tipOf = (at: Under | null, wordsOfRow: (entry: Entry) => Words): Tip | nul
   if (hit.on === 'group')
     return { key: entry.key, box, title: wordsOfRow(entry).title, text: 'Click to see each job' }
   const { name, id } = hit.job
-  if (hit.on === 'wait')
-    return { key: `${id} wait`, box, title: `Waited ${duration(hit.seconds)} for a runner`, text: name }
+  if (hit.on === 'wait') {
+    const title = `${isWaiting(hit.job) ? 'Waiting' : 'Waited'} ${duration(hit.seconds)} ${causeOfWait(hit.job)}`
+    return { key: `${id} wait`, box, title, text: name }
+  }
   const { title, text } = pieceText(hit.piece)
   const words = entry.type === 'group' ? { title: name, text: `${title} · ${text}` } : { title, text }
   return { key: `${id} ${hit.piece.key}`, box, ...words }
@@ -162,12 +168,15 @@ export const Timeline = ({
   const [steps, setSteps] = useState<ReadonlySet<number>>(NO_STEPS)
   const [remembered, setRemembered] = useState<string | null>(null)
   const count = (view.jobs ?? []).length
-  const { graph, caches, ready } = useRunFacts(view, withCaches)
+  const { jobs, graph, caches, ready } = useRunFacts(view, withCaches)
 
-  const { boxes } = useMemo(
-    () => (ready ? planOf(view.jobs ?? [], graph) : NO_PLAN),
-    [ready, view.jobs, graph],
-  )
+  const plan = useMemo(() => planOf(jobs, graph), [jobs, graph])
+  const ran = useMemo(() => ranPlanOf(plan, jobs, graph), [plan, jobs, graph])
+  const { boxes } = ready ? ran : NO_PLAN
+  const faults = useMemo(() => faultsOf(plan), [plan])
+  const why = useMemo(() => reasonsByJob(plan.boxes, faults), [plan, faults])
+  const fonts = useFonts()
+  const side = useMemo(() => widthOfNames(ran.boxes), [ran])
   const momentAt = useMemo(() => momentsOf(view, caches, withQueue), [view, caches, withQueue])
   const { chart, strips } = useMemo(() => momentAt(0), [momentAt])
   const rows = [...chart.rows.values()]
@@ -185,10 +194,12 @@ export const Timeline = ({
         span: now.chart.span,
         now: now.chart.now,
         waits: withQueue,
+        why,
         picked: selected,
+        fonts,
       }
     },
-    [momentAt, entries, atFirst, boxes, groups, steps, withQueue, selected],
+    [momentAt, entries, atFirst, boxes, groups, steps, withQueue, why, selected, fonts],
   )
   const counts = useMemo(
     () =>
@@ -213,20 +224,19 @@ export const Timeline = ({
     ],
   )
   const { cacheHits } = usePrefs()
-  const hits = withCaches
-    ? {
-        count: caches ? cacheCount(caches, [...chart.rows.keys()]).hit : null,
-        pending: (caches?.pending ?? 0) > 0,
-      }
-    : undefined
-  const headline = headlineOf(boxes)
+  const seconds = useSeconds(view)
+  const known = caches ? cacheCount(caches, [...chart.rows.keys()]).hit : null
+  const hits = withCaches ? known : undefined
+  const headline = ready ? headlineOf(plan.boxes, faults.line) : ''
   const tabStop = tabStopOf(entries, remembered, selected)
   const pickedRow = rowOf(entries, selected)
   const wall = chart.now === null ? wallOf(view, 0) : 0
 
+  const whyOf = (entry: Entry): string | undefined =>
+    entry.type === 'job' ? why.get(entry.job.id) : undefined
   const wordsOfRow = (entry: Entry | undefined): Words =>
     entry
-      ? wordsOf(entry, counts.get(entry.key) ?? NO_CACHES, drift(view, Date.now()), wall)
+      ? wordsOf(entry, counts.get(entry.key) ?? NO_CACHES, seconds(), wall, whyOf(entry))
       : { title: '', text: '' }
   const pieceOf = (job: number, piece: number): Piece | undefined =>
     strips.get(job)?.pieces.find((p) => p.key === piece)
@@ -279,7 +289,9 @@ export const Timeline = ({
     setRemembered(row)
     if (!focusedByKeyboard(e.target)) return
     bringIn(row)
-    if (isLow(rowUnder(e.target))) tips.focus(wordsOfRow(entries.find((x) => x.key === row)), e)
+    const entry = entries.find((x) => x.key === row)
+    if (isLow(rowUnder(e.target)) || (entry?.type === 'job' && isFailed(entry.job)))
+      tips.focus(wordsOfRow(entry), e)
   }
   const aim = (e: PointerEvent<HTMLElement>, tips: TipHands) => {
     const el = e.currentTarget
@@ -336,6 +348,8 @@ export const Timeline = ({
             {(tips) => (
               <div
                 className="tl-stage"
+                data-side={side}
+                style={{ ['--tl-side' as string]: `${side}px` }}
                 ref={stage.attach}
                 onClick={press}
                 onKeyDown={(e) => moveOn(e, entries, (key) => flushSync(() => setRemembered(key)))}
@@ -372,11 +386,12 @@ export const Timeline = ({
                         caches={counts.get(entry.key) ?? NO_CACHES}
                         picked={entry.key === pickedRow}
                         wall={wall}
+                        why={whyOf(entry)}
                         stop={tabStop === entry.key}
                       />
                     )}
                   </TimeRows>
-                  <TimePlot />
+                  <TimePlot live={rows.some((r) => r.job.status === 'in_progress')} />
                 </div>
               </div>
             )}

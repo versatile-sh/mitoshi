@@ -1,0 +1,15 @@
+##[group]Run go test ./...
+go test ./...
+shell: /usr/bin/bash -e {0}
+##[endgroup]
+# github.com/acme/orders/store
+store/store.go:3:8: "strings" imported and not used
+store/store.go:6:2: declared and not used: total
+store/store.go:8:10: undefined: ErrMissing
+# github.com/acme/orders/log
+# [github.com/acme/orders/log]
+log/log.go:6:14: fmt.Printf format %d has arg name of wrong type string
+FAIL	github.com/acme/orders/log [build failed]
+FAIL	github.com/acme/orders/store [build failed]
+FAIL
+##[error]Process completed with exit code 1.

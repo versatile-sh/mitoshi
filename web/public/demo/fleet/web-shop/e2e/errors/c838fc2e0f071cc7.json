@@ -1,0 +1,8 @@
+{
+ "error": {"repo":"versatile-sh/web-shop","id":"c838fc2e0f071cc7","rule":3,"frameworks":["playwright"],"message":"Error: expect(locator).toHaveCount(expected) failed\nLocator: getByRole('listitem')\nExpected: 2","count":10,"tests":1,"runs":5,"duration_ms":117500,"first_at":"2026-12-09T01:45:40Z","last_at":"2026-12-17T15:15:40Z","last_run":{"run_id":50321095209,"run_attempt":1,"run_number":3397,"workflow":"ci","branch":"main","sha":"e5f09f38c1c75b16541b4fa69762a4923db40b09"}},
+ "tests": [
+  {"id":"a1b2a046ed1975169895179519e4c463","spec":"tests/basket.spec.ts","project":"","title_path":["Basket","keeps the products after a reload"],"framework":"playwright","runs":5,"first_at":"2026-12-09T01:45:40Z","last_at":"2026-12-17T15:15:40Z","last_run":{"run_id":50321095209,"run_attempt":1,"run_number":3397,"workflow":"ci","branch":"main","sha":"e5f09f38c1c75b16541b4fa69762a4923db40b09"}}
+ ],
+ "total": 1,
+ "coverage": {"repos":1,"runs":144,"runs_limited":48,"runs_missing_shards":0,"truncated":false,"runs_per_repo":5000,"stored_history":true}
+}

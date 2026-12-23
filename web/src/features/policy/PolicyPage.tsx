@@ -4,9 +4,9 @@ import { plural } from '../../lib/format'
 import { isNotFound } from '../../lib/problem'
 import { sessionOf } from '../../shell/session'
 import { useConfig } from '../../app/config'
-import { Badge, Button, RouteLink, SearchField } from '../../ui'
+import { Badge, RouteLink, SearchField } from '../../ui'
 import { actionsText, actionText, roleMay, roleName, roleTone } from '../access/words'
-import { openHelp } from '../help/helpStore'
+import { GuideLink } from '../help/GuideLink'
 import { useLock } from '../settings/lock'
 import { Notice } from '../settings/Notice'
 import { Fact } from '../settings/Setting'
@@ -19,13 +19,9 @@ import './policy.css'
 const SEARCH_FROM = 8
 
 const ReadHow = ({ children }: { children: string }) => (
-  <Button
-    variant="ghost"
-    className="st-back"
-    onClick={() => openHelp({ view: 'guide', guide: '07-auth-and-access' })}
-  >
+  <GuideLink slug="07-auth-and-access" at="roles-and-policy">
     {children}
-  </Button>
+  </GuideLink>
 )
 
 const Conditions = ({ label, all, none }: { label: string; all: readonly string[]; none: string }) => (

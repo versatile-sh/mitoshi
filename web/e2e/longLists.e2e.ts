@@ -50,9 +50,10 @@ const showAll = async (page: Page) => {
   }
 }
 
-const isLight = async (page: Page) => {
-  await expect(page.getByText(/^The first 300 (of \d+ )?rows are shown/)).toBeVisible()
-  expect(await page.locator('tbody tr').count()).toBeLessThanOrEqual(MOST_ROWS)
+/** `list` is where the long list has its rows, for a page that shows others beside or under them. */
+const isLight = async (page: Page, list = 'tbody tr') => {
+  await expect(page.getByText(/^The first 300 (of [\d,]+ )?rows are shown/)).toBeVisible()
+  expect(await page.locator(list).count()).toBeLessThanOrEqual(MOST_ROWS)
   expect(await page.evaluate(() => document.querySelectorAll('*').length)).toBeLessThan(MOST_NODES)
 }
 
@@ -68,11 +69,11 @@ test.describe('a list of thousands of rows', () => {
     ['suites', '/tests?tab=suites', 'e2e/suites', 'suites'],
     ['runs', '/tests?tab=runs', 'e2e', 'runs'],
     ['files', '/tests?tab=specs', 'e2e/specs', 'specs'],
-    ['tests', '/tests?tab=tests', 'e2e/tests-failing', 'tests'],
+    ['tests', '/tests?tab=tests', 'e2e/tests', 'tests'],
     ['errors', '/tests?tab=errors', 'e2e/errors', 'errors'],
     [
       'tests of one error',
-      `/tests/results/${REPO}?tab=errors&error=${ERROR}`,
+      `/tests?tab=errors&open=${REPO}/${ERROR}&var-repo=${REPO}`,
       `e2e/errors/${ERROR}`,
       'tests',
     ],
@@ -81,7 +82,7 @@ test.describe('a list of thousands of rows', () => {
       await endless(page, path, key)
       await page.goto(at(place))
       await showAll(page)
-      await isLight(page)
+      await isLight(page, name === 'tests of one error' ? '#e2e-error-tests tbody tr' : undefined)
     })
   }
 
@@ -90,7 +91,7 @@ test.describe('a list of thousands of rows', () => {
       await answer(page, 'run/e2e', allFailed)
       await page.goto(at(`/run/${RUN}?tab=tests&view=${view}`))
       await showAll(page)
-      await isLight(page)
+      await isLight(page, view === 'specs' ? 'tr.e2e-row-spec' : undefined)
     })
   }
 })

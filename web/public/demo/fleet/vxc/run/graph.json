@@ -4,14 +4,31 @@
   {"id":"build#0","label":"build (ubuntu-latest)","job_ids":[5032226412901],"status":"completed","conclusion":"success","pct":100,"duration_s":67,"queue_s":5,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-1","matrix":{"group":"build","index":0,"total":3}},
   {"id":"build#1","label":"build (windows-latest)","job_ids":[5032226412902],"status":"completed","conclusion":"success","pct":100,"duration_s":95,"queue_s":5,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-1","matrix":{"group":"build","index":1,"total":3}},
   {"id":"build#2","label":"build (macos-latest)","job_ids":[5032226412903],"status":"completed","conclusion":"success","pct":100,"duration_s":72,"queue_s":23,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-1","matrix":{"group":"build","index":2,"total":3}},
-  {"id":"test#0","label":"test (1)","job_ids":[5032226412904],"status":"completed","conclusion":"success","pct":100,"duration_s":218,"queue_s":5,"cpu_avg":null,"mem_peak_pct":null,"findings":2,"top_severity":"info","lane":"stage-1","matrix":{"group":"test","index":0,"total":4}},
-  {"id":"test#1","label":"test (2)","job_ids":[5032226412905],"status":"completed","conclusion":"success","pct":100,"duration_s":162,"queue_s":8,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-1","matrix":{"group":"test","index":1,"total":4}},
-  {"id":"test#2","label":"test (3)","job_ids":[5032226412906],"status":"completed","conclusion":"success","pct":100,"duration_s":202,"queue_s":5,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-1","matrix":{"group":"test","index":2,"total":4}},
-  {"id":"test#3","label":"test (4)","job_ids":[5032226412907],"status":"completed","conclusion":"success","pct":100,"duration_s":177,"queue_s":10,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-1","matrix":{"group":"test","index":3,"total":4}},
-  {"id":"golden","label":"golden","job_ids":[5032226412908],"status":"completed","conclusion":"failure","pct":100,"duration_s":128,"queue_s":3,"cpu_avg":null,"mem_peak_pct":null,"findings":1,"top_severity":"high","lane":"stage-1"}
+  {"id":"test#1","label":"test (1)","job_ids":[5032226412904],"status":"completed","conclusion":"success","pct":100,"duration_s":218,"queue_s":5,"cpu_avg":null,"mem_peak_pct":null,"findings":2,"top_severity":"info","lane":"stage-2","matrix":{"group":"test","index":1,"total":4}},
+  {"id":"test#2","label":"test (2)","job_ids":[5032226412905],"status":"completed","conclusion":"success","pct":100,"duration_s":162,"queue_s":8,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-2","matrix":{"group":"test","index":2,"total":4}},
+  {"id":"test#3","label":"test (3)","job_ids":[5032226412906],"status":"completed","conclusion":"success","pct":100,"duration_s":202,"queue_s":5,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-2","matrix":{"group":"test","index":3,"total":4}},
+  {"id":"test#4","label":"test (4)","job_ids":[5032226412907],"status":"completed","conclusion":"success","pct":100,"duration_s":177,"queue_s":10,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-2","matrix":{"group":"test","index":4,"total":4}},
+  {"id":"golden","label":"golden","job_ids":[5032226412908],"status":"completed","conclusion":"failure","pct":100,"duration_s":128,"queue_s":3,"cpu_avg":null,"mem_peak_pct":null,"findings":1,"top_severity":"high","lane":"stage-2"}
  ],
- "edges": [],
+ "edges": [
+  {"from":"build#0","to":"golden"},
+  {"from":"build#0","to":"test#1"},
+  {"from":"build#0","to":"test#2"},
+  {"from":"build#0","to":"test#3"},
+  {"from":"build#0","to":"test#4"},
+  {"from":"build#1","to":"golden"},
+  {"from":"build#1","to":"test#1"},
+  {"from":"build#1","to":"test#2"},
+  {"from":"build#1","to":"test#3"},
+  {"from":"build#1","to":"test#4"},
+  {"from":"build#2","to":"golden"},
+  {"from":"build#2","to":"test#1"},
+  {"from":"build#2","to":"test#2"},
+  {"from":"build#2","to":"test#3"},
+  {"from":"build#2","to":"test#4"}
+ ],
  "lanes": [
-  {"id":"stage-1","label":"Stage 1"}
+  {"id":"stage-1","label":"Stage 1"},
+  {"id":"stage-2","label":"Stage 2"}
  ]
 }

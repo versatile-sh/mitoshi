@@ -1,0 +1,9 @@
+{
+ "suites": [
+  {"repo":"versatile-sh/web-shop","framework":"playwright","runs":48,"failed":8,"flaky":10,"failure_rate":0.1667,"flaky_rate":0.2083,"p50_ms":584000,"p95_ms":697000,"tests":148,"last_outcome":"failed","last_at":"2026-12-18T15:38:20Z","last_run_id":50322593997,"last_run_attempt":1},
+  {"repo":"versatile-sh/web-shop","framework":"jest","runs":48,"failed":0,"flaky":0,"failure_rate":0,"flaky_rate":0,"p50_ms":146200,"p95_ms":166200,"tests":612,"last_outcome":"passed","last_at":"2026-12-18T15:38:20Z","last_run_id":50322593997,"last_run_attempt":1},
+  {"repo":"versatile-sh/web-shop","framework":"node","runs":48,"failed":0,"flaky":null,"failure_rate":0,"flaky_rate":null,"p50_ms":null,"p95_ms":null,"tests":84,"last_outcome":"passed","last_at":"2026-12-18T15:38:20Z","last_run_id":50322593997,"last_run_attempt":1}
+ ],
+ "total": 3,
+ "coverage": {"repos":1,"runs":144,"runs_limited":48,"runs_missing_shards":0,"truncated":false,"runs_per_repo":5000,"stored_history":true}
+}

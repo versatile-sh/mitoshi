@@ -20,8 +20,8 @@ export const scopeLabel: Record<TokenScope, string> = {
 }
 
 export const scopeHint: Record<TokenScope, string> = {
-  read: 'View runs, samples and analysis. Never writes.',
-  ingest: 'Send sampler data. Reads no run.',
+  read: 'Read runs, their measurements and what to fix in them. Changes nothing.',
+  ingest: 'Send measurements, as the sampler does. Reads no run.',
   metrics: 'Read /metrics for a monitoring system. Nothing else.',
   admin: 'Everything your own role allows, writes included.',
 }
@@ -41,7 +41,7 @@ export const parseRepos = (text: string): string[] => [
 /** The first problem with a token form, or an empty string when it can be sent. */
 export const formProblem = (form: TokenForm, limits: TokenLimits): string => {
   if (form.name.trim() === '') return 'Name the token so you can tell it apart later.'
-  if (form.scopes.length === 0) return 'Pick at least one scope.'
+  if (form.scopes.length === 0) return 'Choose at least one thing it may do.'
   if (form.days < 1 || form.days > limits.maxDays) return `Expiry is 1 to ${limits.maxDays} days.`
   const bad = parseRepos(form.repos).find((r) => !REPO_LIMIT.test(r))
   return bad ? `"${bad}" is not owner/name or owner/*.` : ''

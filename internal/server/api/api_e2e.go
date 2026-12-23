@@ -21,20 +21,19 @@ import (
 )
 
 const (
-	e2eWait          = 20 * time.Second
-	e2eRetryAfter    = 5
-	e2eMediaDeadline = 10 * time.Minute
-	e2eMediaRate     = 10
-	e2eMediaBurst    = 120
-	e2eRunsPerRepo   = 200
-	e2eRangeRuns     = 5000
-	e2eHistoryRuns   = 1000
-	e2eReadLimit     = 30 * time.Second
-	e2eHistoryLimit  = 200
-	e2ePage          = 50
-	e2eMaxPage       = 200
-	e2eMaxProjects   = 50
-	e2eMediaCSP      = "default-src 'none'; sandbox"
+	e2eWait         = 20 * time.Second
+	e2eRetryAfter   = 5
+	e2eMediaRate    = 10
+	e2eMediaBurst   = 120
+	e2eRunsPerRepo  = 200
+	e2eRangeRuns    = 5000
+	e2eHistoryRuns  = 1000
+	e2eReadLimit    = 30 * time.Second
+	e2eHistoryLimit = 200
+	e2ePage         = 50
+	e2eMaxPage      = 200
+	e2eMaxProjects  = 50
+	e2eMediaCSP     = "default-src 'none'; sandbox"
 )
 
 func (s *Handlers) e2eProblem(w http.ResponseWriter, r *http.Request, run model.Run, err error) {
@@ -42,11 +41,11 @@ func (s *Handlers) e2eProblem(w http.ResponseWriter, r *http.Request, run model.
 		httpx.DiagProblem(w, r, http.StatusServiceUnavailable, "not_ready", "Still reading", "the reports of this run are still being read from its artifacts", e2eRetryAfter)
 		return
 	}
-	s.log.WarnContext(r.Context(), "browser test results failed", "repo", run.Repo, "run", run.ID, "err", err.Error())
-	httpx.UpstreamProblem(s.now, w, r, err, "browser test results unavailable")
+	s.log.WarnContext(r.Context(), "test results failed", "repo", run.Repo, "run", run.ID, "err", err.Error())
+	httpx.UpstreamProblem(s.now, w, r, err, "test results unavailable")
 }
 
-// RunE2E serves the browser tests of one run attempt; the text of errors stays out without the export permission.
+// RunE2E serves the tests of one run attempt; the text of errors stays out without the export permission.
 func (s *Handlers) RunE2E(w http.ResponseWriter, r *http.Request) {
 	asCSV, ok := csvFormat(w, r)
 	if !ok {
@@ -167,8 +166,6 @@ func (s *Handlers) RunE2EMedia(w http.ResponseWriter, r *http.Request) {
 		httpx.DiagProblem(w, r, http.StatusTooManyRequests, "rate_limited", "Too many media requests", "wait a moment before opening more media", 1)
 		return
 	}
-	rc := http.NewResponseController(w)
-	_ = rc.SetWriteDeadline(time.Now().Add(e2eMediaDeadline))
 	m, err := s.e2e.Media(r.Context(), v.Run, id)
 	if err != nil {
 		s.mediaProblem(w, r, v.Run, err)
@@ -463,11 +460,15 @@ func pageOf[T any](list []T, scan e2eScan) (page []T, next string, ok bool) {
 
 func e2eSort(w http.ResponseWriter, r *http.Request, def string) (string, bool) {
 	sort := cmp.Or(r.URL.Query().Get("sort"), def)
-	if !e2estats.ValidSort(sort) {
-		httpx.WriteProblem(w, r, http.StatusBadRequest, "sort must be slowest, failing or flaky")
-		return "", false
+	if e2estats.ValidSort(sort) || sort == def {
+		return sort, true
 	}
-	return sort, true
+	orders := "slowest, failing or flaky"
+	if !e2estats.ValidSort(def) {
+		orders = def + ", " + orders
+	}
+	httpx.WriteProblem(w, r, http.StatusBadRequest, "sort must be "+orders)
+	return "", false
 }
 
 // E2ESpecs serves the spec files ranked over the window.
@@ -505,13 +506,13 @@ func e2eNamed(t model.E2ETestStat, q string) bool {
 	return q == "" || strings.Contains(strings.ToLower(t.Spec+" "+strings.Join(t.TitlePath, " ")), q)
 }
 
-// E2ETests serves the tests ranked over the window, optionally of one spec file, with a text in their name or of one band; the flaky ranking holds only tests with a flaky sign.
+// E2ETests serves the tests over the window, optionally of one spec file, with a text in their name or of one band; a ranking holds only the tests that have what orders it: a failure, a flaky sign or a duration.
 func (s *Handlers) E2ETests(w http.ResponseWriter, r *http.Request) {
 	asCSV, ok := csvFormat(w, r)
 	if !ok {
 		return
 	}
-	sort, ok := e2eSort(w, r, e2estats.SortFailing)
+	sort, ok := e2eSort(w, r, e2estats.SortAll)
 	if !ok {
 		return
 	}
@@ -530,7 +531,7 @@ func (s *Handlers) E2ETests(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	tests := slices.DeleteFunc(all.tests, func(t model.E2ETestStat) bool {
-		return spec != "" && t.Spec != spec || sort == e2estats.SortFlaky && !e2estats.IsFlaky(t) || !e2eNamed(t, text)
+		return spec != "" && t.Spec != spec || !e2estats.Ranks(t, sort) || !e2eNamed(t, text)
 	})
 	var bands *model.E2ESeverity
 	if sort == e2estats.SortFlaky {
@@ -540,6 +541,10 @@ func (s *Handlers) E2ETests(w http.ResponseWriter, r *http.Request) {
 		tests = slices.DeleteFunc(tests, func(t model.E2ETestStat) bool { return t.Severity != band })
 	}
 	s.markE2EQuarantined(r.Context(), scan.repos, tests)
+	var failing *model.E2EFailing
+	if sort == e2estats.SortFailing {
+		failing = e2estats.Failing(tests)
+	}
 	e2estats.SortTests(tests, sort)
 	if asCSV {
 		writeCSV(w, e2eTestCSVName[sort], e2eTestCSV, tests)
@@ -550,7 +555,7 @@ func (s *Handlers) E2ETests(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid cursor")
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, model.E2ETests{Tests: page, Total: len(tests), Sort: sort, Severity: bands, Coverage: scan.coverage(all.runs, all.more), Next: next})
+	httpx.WriteJSON(w, http.StatusOK, model.E2ETests{Tests: page, Total: len(tests), Sort: sort, Severity: bands, Failing: failing, Coverage: scan.coverage(all.runs, all.more), Next: next})
 }
 
 func (s *Handlers) markE2EQuarantined(ctx context.Context, repos []string, tests []model.E2ETestStat) {

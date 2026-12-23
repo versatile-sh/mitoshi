@@ -9,6 +9,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/redact"
+	"github.com/versatile-sh/mitoshi/internal/textx"
 )
 
 const (
@@ -138,7 +139,7 @@ func took(ms *int64) string {
 	if ms == nil {
 		return "n/a"
 	}
-	return fmtDur(float64(*ms) / 1000)
+	return textx.Duration(float64(*ms) / 1000)
 }
 
 func writeTotals(b *strings.Builder, tool, run string, t model.E2ETotals, ms *int64) {
@@ -204,7 +205,7 @@ func writeTests(b *strings.Builder, p picked, errors bool) {
 	for _, t := range shown {
 		b.WriteString("- " + testName(t))
 		if errors && t.Error != "" {
-			b.WriteString(lineBreak + "  " + code(redact.Redact(t.Error), errorCap))
+			b.WriteString(lineBreak + "  " + code(strings.ReplaceAll(redact.Redact(t.Error), "\n", " · "), errorCap))
 		}
 		if t.Quarantine.Holds() {
 			b.WriteString(lineBreak + "  " + quarantineText(t.Quarantine))

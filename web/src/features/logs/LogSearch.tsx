@@ -28,8 +28,8 @@ const missingEndpoint = {
   status: 404,
   data: {
     code: 'not_found',
-    title: 'Log search is not available on this server',
-    detail: 'Log search needs a server version that serves /api/logs.',
+    title: 'This server cannot search logs',
+    detail: 'It is older than this page. The search needs a newer Mitoshi.',
   },
 }
 

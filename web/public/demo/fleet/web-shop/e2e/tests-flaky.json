@@ -1,0 +1,10 @@
+{
+ "tests": [
+  {"repo":"versatile-sh/web-shop","framework":"playwright","id":"2887a0e195385de09f57cbc745aec4f1","spec":"tests/search.spec.ts","project":"","title_path":["Search","finds a product by its name"],"runs":48,"failed":0,"flaky":10,"skipped":0,"failure_rate":0,"flaky_rate":0.2083,"p50_ms":3724,"p95_ms":11500,"last_outcome":"flaky","last_at":"2026-12-18T15:38:20Z","last_run_id":50322593997,"last_run_attempt":1,"mixed_commits":0,"severity":"often"},
+  {"repo":"versatile-sh/web-shop","framework":"playwright","id":"a1b2a046ed1975169895179519e4c463","spec":"tests/basket.spec.ts","project":"","title_path":["Basket","keeps the products after a reload"],"runs":48,"failed":5,"flaky":0,"skipped":0,"failure_rate":0.1042,"flaky_rate":0,"p50_ms":3109,"p95_ms":23500,"last_outcome":"passed","last_at":"2026-12-18T15:38:20Z","last_run_id":50322593997,"last_run_attempt":1,"mixed_commits":5,"severity":"sometimes"}
+ ],
+ "total": 2,
+ "sort": "flaky",
+ "severity": {"often":1,"sometimes":1,"rarely":0},
+ "coverage": {"repos":1,"runs":144,"runs_limited":48,"runs_missing_shards":0,"truncated":false,"runs_per_repo":200,"stored_history":true}
+}

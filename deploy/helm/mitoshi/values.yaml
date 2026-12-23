@@ -8,6 +8,15 @@ image:
   digest: ""
   pullPolicy: IfNotPresent
 
+# -- Secrets that a private registry needs, one `- name: my-registry` per entry. The server, the migrations job and the backup job use them.
+imagePullSecrets: []
+
+trustedCA:
+  # -- ConfigMap with the certificates (PEM) of an authority of your own. The server and the migrations job trust it next to the public ones for every connection; the backup job finds the file in /etc/mitoshi-ca, for sslrootcert in its DSN.
+  configMap: ""
+  # -- Key of the ConfigMap that holds them.
+  key: ca.crt
+
 # -- Replicas. More than one needs ha.enabled: without it each pod polls GitHub on its own and keeps its own sessions, so people are signed out at random and miss events that land on another pod.
 replicaCount: 1
 
@@ -22,7 +31,7 @@ strategy:
     maxSurge: 0
     maxUnavailable: 1
 
-# -- Seconds before the kubelet kills the pod. Must cover preStop.sleepSeconds plus the 5 seconds the server takes to drain and close its SSE streams, plus margin; the template fails below sleepSeconds plus 10.
+# -- Seconds before the kubelet kills the pod. Must cover preStop.sleepSeconds plus the 13 seconds the server may take to stop, plus margin; the template fails below sleepSeconds plus 15.
 terminationGracePeriodSeconds: 30
 
 preStop:
@@ -165,8 +174,8 @@ config:
     # -- OAuth client id of the App, for sign-in.
     clientID: ""
   oidc:
-    # -- Issuer of the job tokens samplers send; GHES: https://HOST/_services/token.
-    issuer: "https://token.actions.githubusercontent.com"
+    # -- Issuer of the job tokens samplers send. Empty takes the one that belongs to github.apiURL.
+    issuer: ""
     # -- Audience the tokens must carry; the sampler action input `audience` must equal it. Empty uses mitoshi.
     audience: ""
   # -- Any other server config keys (identity, auth, session, policy_file, actions_config, ai, tls_cert, tls_key, retention). Deep-merged over the keys above and wins on conflict.

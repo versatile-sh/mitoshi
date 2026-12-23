@@ -16,7 +16,7 @@ type NoteProps = {
 const several = { miss: 'cache misses', hit: 'cache hits' }
 
 const Note = ({ kind, count, at, nameOf, run }: NoteProps) => {
-  if (!at) return null
+  if (!at || count === 0) return null
   const name = nameOf(at.job)
   return (
     <span

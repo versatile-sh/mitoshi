@@ -1,6 +1,6 @@
 import { memo } from 'react'
 import { duration, plural } from '../../../lib/format'
-import type { RunView } from '../../../model/types'
+import type { JobView, RunView } from '../../../model/types'
 import { stepLabel } from '../../../model/read'
 import { StatusIcon, statusLook } from '../../../ui'
 import { Caret } from '../Caret'
@@ -10,7 +10,7 @@ import { Moving } from '../Moving'
 import type { Entry, GroupEntry, JobEntry, StepEntry } from '../timeline'
 import { CacheNotes } from './CacheNotes'
 import { contextOfRow } from './context'
-import type { CacheCount } from './strip'
+import { failedStep, type CacheCount } from './strip'
 
 const ranOf = (row: JobRow, drift: number): number => (row.kind === 'ran' ? jobDuration(row.job, drift) : 0)
 
@@ -80,27 +80,46 @@ const groupText = (entry: GroupEntry, caches: CacheCount, drift: number): string
     .join(', ')
 }
 
-const jobText = ({ job, row }: JobEntry, caches: CacheCount, drift: number | null, wall: number): string =>
+const spentText = (row: JobRow, drift: number | null, wall: number): string => {
+  if (row.kind === 'skipped') return ''
+  return row.kind === 'cancelled' ? 'before it started' : readout(row, drift, wall)
+}
+
+const endText = (job: JobView, why: string): string => {
+  const step = failedStep(job)
+  return [statusLook(job.status, job.conclusion).label, step ? `in ${stepLabel(step.name).text}` : '', why]
+    .filter(Boolean)
+    .join(' ')
+}
+
+const jobText = (
+  { job, row }: JobEntry,
+  caches: CacheCount,
+  drift: number | null,
+  wall: number,
+  why: string,
+): string =>
   [
-    [statusLook(job.status, job.conclusion).label, readout(row, drift, wall)].filter(Boolean).join(', '),
+    [endText(job, why), spentText(row, drift, wall)].filter(Boolean).join(', '),
     row.critical ? 'on the longest path' : '',
     missedText(caches),
   ]
     .filter(Boolean)
     .join(' · ')
 
-/** What a row is and how it went, in the words of its tooltip. Without `drift` a job that still runs says no time, for a row that counts it. */
+/** What a row is and how it went, in the words of its tooltip, with `why` a job did not do its work. Without `drift` a job that still runs says no time, for a row that counts it. */
 export const wordsOf = (
   entry: Entry,
   caches: CacheCount,
   drift: number | null,
   wall: number,
+  why = '',
 ): { title: string; text: string } => {
   switch (entry.type) {
     case 'group':
       return { title: entry.lane.label, text: groupText(entry, caches, drift ?? 0) }
     case 'job':
-      return { title: entry.job.name, text: jobText(entry, caches, drift, wall) }
+      return { title: entry.job.name, text: jobText(entry, caches, drift, wall, why) }
     default:
       return { title: stepLabel(entry.bar.name).full, text: stepTime(entry, drift ?? 0) }
   }
@@ -125,6 +144,8 @@ type NameProps<E extends Entry> = {
   caches: CacheCount
   picked: boolean
   wall: number
+  /** Why its job did not do its work. */
+  why?: string | undefined
   stop: boolean
 }
 
@@ -183,7 +204,7 @@ const GroupName = ({ entry, view, caches, picked, wall, stop, ...place }: NamePr
   )
 }
 
-const JobName = ({ entry, view, caches, picked, wall, stop, ...place }: NameProps<JobEntry>) => {
+const JobName = ({ entry, view, caches, picked, wall, why, stop, ...place }: NameProps<JobEntry>) => {
   const { job, name, expandable, expanded } = entry
   return (
     <li
@@ -217,14 +238,14 @@ const JobName = ({ entry, view, caches, picked, wall, stop, ...place }: NameProp
           tabIndex={stop ? 0 : -1}
           aria-pressed={picked}
           aria-controls={picked ? 'job-detail' : undefined}
-          aria-label={`${job.name}. ${wordsOf(entry, caches, 0, wall).text}`}
+          aria-label={`${job.name}. ${wordsOf(entry, caches, 0, wall, why).text}`}
         >
           <StatusIcon status={job.status} conclusion={job.conclusion} size={14} />
           <span className="tl-what">
             <span
               className="tl-text"
               data-full={job.name}
-              data-note={wordsOf(entry, caches, null, wall).text}
+              data-note={wordsOf(entry, caches, null, wall, why).text}
             >
               {name}
             </span>
@@ -315,6 +336,7 @@ export const isSameName = (a: TimeNameProps, b: TimeNameProps): boolean =>
   a.picked === b.picked &&
   a.stop === b.stop &&
   a.wall === b.wall &&
+  a.why === b.why &&
   sameEntry(a.entry, b.entry) &&
   sameCaches(a.caches, b.caches) &&
   (a.view === b.view || !isCounting(a.entry))

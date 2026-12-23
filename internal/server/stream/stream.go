@@ -3,16 +3,14 @@ package stream
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/follow"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -115,19 +113,7 @@ func nonNilRuns(r []model.RunSummary) []model.RunSummary {
 	return r
 }
 
-func writeEvent(w http.ResponseWriter, ev model.Event) error {
-	b, err := json.Marshal(ev)
-	if err != nil {
-		return err
-	}
-	if ev.Seq > 0 {
-		if _, err := fmt.Fprintf(w, "id: %s\n", strconv.FormatInt(ev.Seq, 10)); err != nil {
-			return err
-		}
-	}
-	_, err = fmt.Fprintf(w, "data: %s\n\n", b)
-	return err
-}
+func send(sse *httpx.SSEWriter, ev model.Event) error { return sse.Send("", ev.Seq, ev) }
 
 func (s *Handlers) join(w http.ResponseWriter, r *http.Request, count *atomic.Int64, limit int) bool {
 	if count.Add(1) > int64(limit) {
@@ -138,33 +124,16 @@ func (s *Handlers) join(w http.ResponseWriter, r *http.Request, count *atomic.In
 	return true
 }
 
-func begin(w http.ResponseWriter) *http.ResponseController {
-	rc := http.NewResponseController(w)
-	_ = rc.SetWriteDeadline(time.Time{})
-	h := w.Header()
-	h.Set("Content-Type", "text/event-stream")
-	h.Set("X-Accel-Buffering", "no")
-	w.WriteHeader(http.StatusOK)
-	return rc
-}
-
-func comment(w http.ResponseWriter, rc *http.ResponseController, text string) error {
-	if _, err := fmt.Fprint(w, ": "+text+"\n\n"); err != nil {
-		return err
-	}
-	return rc.Flush()
-}
-
-func (s *Handlers) tell(w http.ResponseWriter, r *http.Request, rc *http.ResponseController, told *trail.Sub) error {
+func (s *Handlers) tell(sse *httpx.SSEWriter, r *http.Request, told *trail.Sub) error {
 	for _, ev := range told.Take() {
 		if !s.mayKnow(r, ev.Path) {
 			continue
 		}
-		if err := writeEvent(w, answers.EventOf(ev, s.now())); err != nil {
+		if err := send(sse, answers.EventOf(ev, s.now())); err != nil {
 			return err
 		}
 	}
-	return rc.Flush()
+	return nil
 }
 
 func (s *Handlers) followsOf(r *http.Request) *follow.Sub {
@@ -174,11 +143,8 @@ func (s *Handlers) followsOf(r *http.Request) *follow.Sub {
 	return s.deps.Follows(r)
 }
 
-func (s *Handlers) tellFollows(w http.ResponseWriter, rc *http.ResponseController) error {
-	if err := writeEvent(w, model.Event{T: s.now(), Type: model.EventFollows}); err != nil {
-		return err
-	}
-	return rc.Flush()
+func (s *Handlers) tellFollows(sse *httpx.SSEWriter) error {
+	return send(sse, model.Event{T: s.now(), Type: model.EventFollows})
 }
 
 func (s *Handlers) mayKnow(r *http.Request, path string) bool {
@@ -209,8 +175,8 @@ func (s *Handlers) pageStream(w http.ResponseWriter, r *http.Request) {
 	defer told.Close()
 	followed := s.followsOf(r)
 	defer followed.Close()
-	rc := begin(w)
-	if comment(w, rc, "open") != nil {
+	sse := httpx.NewSSE(w)
+	if sse.Comment("open") != nil {
 		return
 	}
 	ping := time.NewTicker(s.opt.PingEvery)
@@ -220,15 +186,15 @@ func (s *Handlers) pageStream(w http.ResponseWriter, r *http.Request) {
 		case <-r.Context().Done():
 			return
 		case <-told.Ready():
-			if s.tell(w, r, rc, told) != nil {
+			if s.tell(sse, r, told) != nil {
 				return
 			}
 		case <-followed.Ready():
-			if s.tellFollows(w, rc) != nil {
+			if s.tellFollows(sse) != nil {
 				return
 			}
 		case <-ping.C:
-			if now, still := s.deps.Answers.Reader(r); !still || now != reader || comment(w, rc, "ping") != nil {
+			if now, still := s.deps.Answers.Reader(r); !still || now != reader || sse.Comment("ping") != nil {
 				return
 			}
 		}
@@ -236,7 +202,11 @@ func (s *Handlers) pageStream(w http.ResponseWriter, r *http.Request) {
 }
 
 // Stream serves one SSE subscription to the run list or a single run view, together with what the page is told about its answers and the followed runs; with answers=true it carries only the latter two.
+// It waits for what comes, so there is no reading it ahead.
 func (s *Handlers) Stream(w http.ResponseWriter, r *http.Request) {
+	if ahead.Miss(r.Context()) {
+		return
+	}
 	q := r.URL.Query()
 	if q.Get("answers") == "true" {
 		s.pageStream(w, r)
@@ -275,8 +245,8 @@ func (s *Handlers) Stream(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusBadGateway, "run unavailable")
 		return
 	}
-	rc := begin(w)
-	if writeEvent(w, first) != nil || rc.Flush() != nil {
+	sse := httpx.NewSSE(w)
+	if send(sse, first) != nil {
 		return
 	}
 	ping := time.NewTicker(s.opt.PingEvery)
@@ -292,19 +262,19 @@ func (s *Handlers) Stream(w http.ResponseWriter, r *http.Request) {
 			if id != 0 && ev.Type == model.EventRunView && ev.Rev < first.Rev {
 				continue
 			}
-			if writeEvent(w, ev) != nil || rc.Flush() != nil {
+			if send(sse, ev) != nil {
 				return
 			}
 		case <-ready:
-			if s.tell(w, r, rc, told) != nil {
+			if s.tell(sse, r, told) != nil {
 				return
 			}
 		case <-followed.Ready():
-			if s.tellFollows(w, rc) != nil {
+			if s.tellFollows(sse) != nil {
 				return
 			}
 		case <-ping.C:
-			if s.streamRevoked(r, repo) || comment(w, rc, "ping") != nil {
+			if s.streamRevoked(r, repo) || sse.Comment("ping") != nil {
 				return
 			}
 		}

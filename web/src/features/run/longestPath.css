@@ -1,0 +1,124 @@
+.path {
+  --path-ran: 4.25rem;
+  container: path / inline-size;
+}
+.path.is-compared {
+  --path-ran: 6.5rem;
+}
+.path-head,
+.path-row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 3fr) minmax(7rem, 2fr) 4.25rem var(--path-ran);
+  align-items: center;
+  column-gap: var(--space-3);
+  padding-inline: var(--space-2);
+}
+.path-head {
+  position: sticky;
+  inset-block-start: var(--dt-sticky-top, 0px);
+  z-index: var(--z-lift);
+  block-size: var(--control-height);
+  border-block-end: 1px solid var(--line);
+  background: var(--canvas);
+  color: var(--muted);
+  font-size: var(--text-meta);
+  font-weight: 500;
+}
+.path-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.path-row {
+  grid-template-areas: '. track waited ran' 'job track waited ran' 'step track waited ran' '. track waited ran';
+  grid-template-rows: var(--space-2) auto auto var(--space-2);
+  border-block-end: 1px solid var(--line);
+  font-size: var(--text-label);
+}
+.path-row:last-child {
+  border-block-end: 0;
+}
+.path-job {
+  display: flex;
+  grid-area: job;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.path-step {
+  display: flex;
+  grid-area: step;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding-inline-start: calc(14px + var(--space-2));
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+.path-step > .mono {
+  flex: none;
+}
+.path-track {
+  grid-area: track;
+}
+.path-track > .bar-work {
+  border-inline-start: 2px solid var(--canvas);
+}
+.path-waited,
+.path-ran {
+  justify-self: end;
+  font-size: var(--text-meta);
+  white-space: nowrap;
+}
+.path-row > .path-waited {
+  grid-area: waited;
+  color: var(--muted);
+}
+.path-row > .path-ran {
+  display: grid;
+  grid-area: ran;
+  justify-items: end;
+}
+.path.is-compared .path-row > :is(.path-waited, .path-ran) {
+  align-content: start;
+  min-block-size: 2lh;
+}
+.path-ran.is-slower > .mono {
+  color: var(--queued);
+}
+.path-usual {
+  color: var(--muted);
+}
+@container path (inline-size >= 44rem) {
+  .path-head,
+  .path-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 4.25rem var(--path-ran);
+    column-gap: var(--space-4);
+  }
+}
+@container path (inline-size < 30rem) {
+  .path-head,
+  .path-row {
+    grid-template-columns: minmax(0, 1fr) 3.25rem var(--path-ran);
+  }
+  .path-head > .bar-axis {
+    display: none;
+  }
+  .path-row {
+    grid-template-areas: 'job waited ran' 'step step ran' 'track track track';
+    grid-template-rows: none;
+    padding-block: var(--space-2);
+    row-gap: var(--space-1);
+  }
+  .path > .path-list > .path-row > :is(.path-waited, .path-ran) {
+    align-self: start;
+    min-block-size: auto;
+  }
+  .path-row > .path-track {
+    block-size: 0.5rem;
+    margin-block: var(--space-0);
+    background: var(--sunken);
+  }
+  .path-track > .bar {
+    block-size: 100%;
+  }
+}

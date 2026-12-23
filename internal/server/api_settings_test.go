@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -253,6 +254,26 @@ func TestSettingsPatchValidationNamesEveryField(t *testing.T) {
 	}
 	if len(fk.followed)+len(fk.unfollowed)+len(fk.reconfigure) != 0 {
 		t.Fatal("a rejected patch changed the running server")
+	}
+}
+
+func TestSettingsFollowsWhatAPersonPasted(t *testing.T) {
+	t.Parallel()
+	fk := &liveFake{repos: []string{"o/r"}}
+	hooks := fk.hooks(filepath.Join(t.TempDir(), "mitoshi.yaml"))
+	hooks.Found = func() []string { return []string{"acme/web"} }
+	s, _ := newSettingsServer(t, hooks, Options{Mode: core.ModeLocal})
+	body := `{"general":{"repos":{"add":["https://github.com/o/new/actions/runs/12?pr=3#summary"," git@github.com:o/ssh.git "]}}}`
+	if rec := send(s.Handler(), http.MethodPatch, "/api/settings", body); rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
+	}
+	general, _ := decode(t, send(s.Handler(), http.MethodGet, "/api/settings", ""))["general"].(map[string]any)
+	if got := fmt.Sprint(general["repos"], general["found"]); got != "[o/r o/new o/ssh] [acme/web]" {
+		t.Errorf("Settings lists %s", got)
+	}
+	rec := send(s.Handler(), http.MethodPatch, "/api/settings", `{"general":{"repos":{"add":["https://github.com/acme"]}}}`)
+	if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "write owner/name, or the address of the repository") {
+		t.Errorf("status %d: %s", rec.Code, rec.Body.String())
 	}
 }
 

@@ -43,6 +43,16 @@ describe('SectionTabs', () => {
     expect(html).toMatch(/checked=""[^>]*value="graph"|value="graph"[^>]*checked=""/)
   })
 
+  it('writes a count with its thousands apart', () => {
+    const views = [
+      { value: 'jobs' as const, label: 'List', count: 1204 },
+      { value: 'graph' as const, label: 'Timeline' },
+    ]
+    const html = strip('jobs', [{ value: 'jobs', label: 'Jobs', count: 2160, views }])
+    expect(html).toContain('>2,160</span>')
+    expect(html).toContain('List 1,204')
+  })
+
   it('has no switch for a section with one view', () => {
     expect(strip('summary')).not.toContain('radiogroup')
     expect(
@@ -60,7 +70,12 @@ describe('SectionTabs', () => {
 })
 
 const FEATURES = join(import.meta.dirname, '../features')
-const SHARES_ITS_ROW = new Set(['e2e/E2EPage.tsx', 'tuning/TuningPage.tsx'])
+const SHARES_ITS_ROW = new Set([
+  'e2e/E2EPage.tsx',
+  'flaky/FlakyPage.tsx',
+  'livetests/ProfilePage.tsx',
+  'tuning/TuningPage.tsx',
+])
 
 /** The props a file gives to `Page`, without what stands inside braces. */
 const pageProps = (source: string): string[] =>

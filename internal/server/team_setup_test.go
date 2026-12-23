@@ -88,6 +88,23 @@ func TestServerSetupModeServesOnlySetup(t *testing.T) {
 	}
 }
 
+func TestServerWithoutAConfigurationSaysWhatToDo(t *testing.T) {
+	t.Parallel()
+	missing := filepath.Join(t.TempDir(), "config.json")
+	for _, args := range [][]string{{"--config", missing}, {"--config", missing, "--setup"}} {
+		var out, errOut syncBuffer
+		got := MainServer(context.Background(), args, &out, &errOut)
+		if said := errOut.String(); got != 2 || !strings.Contains(said, "no configuration at "+missing) || !strings.Contains(said, "20-quick-start-team.md") {
+			t.Errorf("%v: exit %d, says %q", args, got, said)
+		}
+	}
+	for boxed, want := range map[bool]string{false: "\n  mitoshi serve", true: "<image> serve --addr 0.0.0.0:7788 --allow-remote"} {
+		if said := withoutConfig("/etc/mitoshi/config.json", boxed); !strings.HasSuffix(said, want) {
+			t.Errorf("in a container %v: %q", boxed, said)
+		}
+	}
+}
+
 func TestServerSetupRefusedWhenConfigured(t *testing.T) {
 	t.Parallel()
 	cfg := filepath.Join(t.TempDir(), "server.yaml")

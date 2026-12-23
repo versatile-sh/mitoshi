@@ -48,9 +48,15 @@ describe('RunLines', () => {
     expect(html).toContain('<span class="mono">3</span>')
   })
 
-  it('shows a dash for a run without findings', () => {
-    const html = render([run({ id: 1, findings: 0 })])
+  it('shows a dash for a run without findings beside one that has some', () => {
+    const html = render([run({ id: 1, findings: 0 }), run({ id: 2 })])
     expect(html).toContain('<span class="muted">–</span>')
+  })
+
+  it('gives the names the room of the findings when no run has any', () => {
+    const html = render([run({ id: 1, findings: 0 }), run({ id: 2, findings: 0 })])
+    expect(html).not.toContain('Findings')
+    expect(html).not.toContain('ln-opt-find')
   })
 
   it('leaves the status icon out when every row would show the same one', () => {
@@ -60,23 +66,20 @@ describe('RunLines', () => {
 
   it('hides the optional columns by their class so a narrow panel keeps title and age', () => {
     const html = render([run({ id: 1 })])
-    expect(html).toContain('ln-opt-flow')
     expect(html).toContain('ln-opt-time')
     expect(html).toContain('ln-opt-find')
   })
 
-  it('tells the branch only where it is asked for', () => {
-    const one = [run({ id: 1 })]
-    const asked = renderToStaticMarkup(<RunLines runs={one} label="Recent runs" branch />)
-    expect(asked).toMatch(/ln-opt-branch[^>]*>Branch/)
-    expect(asked).toContain('feat/shards')
-    expect(render(one)).not.toContain('ln-opt-branch')
+  it('tells the workflow and the branch under the title, so that the title has the width of its panel', () => {
+    const html = render([run({ id: 1, number: 7 })])
+    expect(html).toContain('ln-where">ci #7 · feat/shards<')
+    expect(html).not.toMatch(/<th[^>]*>(Workflow|Branch)/)
   })
 
   it('leaves out the workflow when every row has the same one', () => {
     const html = renderToStaticMarkup(
       <RunLines runs={[run({ id: 1 })]} label="Runs of ci" workflow={false} />,
     )
-    expect(html).not.toContain('ln-opt-flow')
+    expect(html).toContain('ln-where">feat/shards<')
   })
 })

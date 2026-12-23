@@ -15,6 +15,7 @@ describe('readWebhooks', () => {
           last_delivery: '2026-12-19T10:00:00Z',
           accepted: 3,
           poll_interval_s: 600,
+          missing_events: ['push'],
         },
         { repo: 'o/q', status: 'weird' },
         7,
@@ -24,6 +25,7 @@ describe('readWebhooks', () => {
     expect(doc?.totals).toEqual({ accepted: 3, rejected: 1, mismatches: 2 })
     expect(doc?.repos.map((r) => r.status)).toEqual(['healthy', 'none'])
     expect(doc?.repos[0]?.pollIntervalS).toBe(600)
+    expect(doc?.repos.map((r) => r.missingEvents)).toEqual([['push'], []])
   })
 
   it('refuses a body that is not a health document', () => {

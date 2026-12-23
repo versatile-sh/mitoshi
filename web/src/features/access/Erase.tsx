@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { plural } from '../../lib/format'
-import { toProblem } from '../../lib/problem'
+import { toProblem, wordsOf } from '../../lib/problem'
 import { Input, Segmented } from '../../ui'
 import { InlineForm } from '../settings/InlineForm'
 import { OpenRow } from '../settings/OpenRow'
@@ -29,7 +29,7 @@ const scopeText: Record<ErasureScope, ScopeText> = {
   repo: {
     box: 'Repository',
     example: 'acme/web',
-    goes: 'Its runs, jobs, samples, logs, diagnosis and flaky tests go.',
+    goes: 'Its runs, jobs, measurements, logs, diagnosis and flaky tests go.',
     stays: 'While this server follows it, the next read of GitHub brings the recent runs back.',
   },
   org: {
@@ -131,7 +131,7 @@ export const Erase = () => {
   const [erase, erasing] = useEraseMutation()
   const locked = useLocked()
   const text = scopeText[target.scope]
-  const problem = erasing.error ? toProblem(erasing.error).detail || toProblem(erasing.error).title : ''
+  const problem = erasing.error ? wordsOf(toProblem(erasing.error)) : ''
   const change = (patch: Partial<ErasureTarget>) => {
     setTarget({ ...target, ...patch })
     erasing.reset()

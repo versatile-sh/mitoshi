@@ -21,7 +21,6 @@
   },
   "session_key_env": "MITOSHI_SESSION_KEY",
   "oidc": {
-    "issuer": "https://token.actions.githubusercontent.com",
     "audience": "mitoshi"
   },
   "platform": {

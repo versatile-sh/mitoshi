@@ -1,23 +1,28 @@
 import { plural } from '../../../lib/format'
-import { didRun, isWaiting } from '../derive'
+import { didRun, isKept, isWaiting } from '../derive'
+import { notAgain } from '../kept'
 import type { Box } from './plan'
 
-/** The one line beside the title: what still runs or waits, or the jobs that set how long the run took. */
-export const headlineOf = (boxes: readonly Box[]): string => {
+const said = (...parts: string[]): string => parts.filter(Boolean).join(' ')
+
+/** The one line beside the title: what went `wrong`, what still runs or waits, or else the jobs that set how long the run took; and how many jobs were not run again. */
+export const headlineOf = (boxes: readonly Box[], wrong = ''): string => {
   const all = boxes.flatMap((b) =>
     b.legs.map((l) => ({ job: l.job, name: b.legs.length > 1 ? `${b.name} ${l.name}` : l.name })),
   )
+  const again = notAgain(all.filter((l) => isKept(l.job)).length)
   const running = all.filter((l) => l.job.status === 'in_progress').length
   const waiting = all.filter((l) => isWaiting(l.job)).length
-  if (running + waiting > 0)
-    return [
+  if (running + waiting > 0) {
+    const going = [
       running > 0 ? `${plural(running, 'job')} running` : '',
       waiting > 0 ? `${running > 0 ? waiting : plural(waiting, 'job')} waiting` : '',
     ]
-      .filter(Boolean)
-      .join(', ')
+    return said(wrong, `${going.filter(Boolean).join(', ')}${again ? '.' : ''}`, again)
+  }
   const path = all
     .filter((l) => l.job.critical && didRun(l.job))
     .toSorted((a, b) => Date.parse(a.job.started_at ?? '') - Date.parse(b.job.started_at ?? ''))
-  return path.length < 2 ? '' : `Longest path: ${path.map((l) => l.name).join(', then ')}`
+  if (wrong || path.length < 2) return said(wrong, again)
+  return said(again, `Longest path: ${path.map((l) => l.name).join(', then ')}`)
 }

@@ -5,7 +5,7 @@ import { useAppDispatch, useAppSelector, useAppStore } from '../../app/hooks'
 import { go } from '../../app/navigate'
 import { setTimeRange } from '../../app/range'
 import { useRefreshNow } from '../../app/refresh'
-import { parseRoute, repoOf } from '../../app/route'
+import { useOnlyRepo } from '../../app/pageFilters'
 import { setHelp, setPalette, toggleSidebar, toggleTheme } from '../../app/uiSlice'
 import { toggleFavourite } from '../../app/workspaceSlice'
 import { sessionOf } from '../../shell/session'
@@ -86,7 +86,8 @@ export const Search = ({ typed }: { typed: () => string }) => {
   const repos = useRepoList()
   const favourites = useFavouriteRepos()
   const org = useActiveOrg()
-  const known = useKnown(nearest(repoOf(parseRoute(here)) ?? remembered, favourites, repos))
+  const only = useOnlyRepo()
+  const known = useKnown(nearest(only ?? remembered, favourites, repos))
   const { data: settings } = useSettingsQuery()
   const quarantining = useQuarantining()
   const act = useActs()
@@ -99,6 +100,7 @@ export const Search = ({ typed }: { typed: () => string }) => {
       queries: store.getState().api.queries,
       known,
       here,
+      only,
       org,
       isFavourite: (name: string) => starred.has(name),
       quarantining,
@@ -110,6 +112,7 @@ export const Search = ({ typed }: { typed: () => string }) => {
       favourites,
       org,
       here,
+      only,
       lastRepo: remembered,
       who: { isAdmin, adminAi, isLocal: mode === 'local' },
       settings,
@@ -125,6 +128,7 @@ export const Search = ({ typed }: { typed: () => string }) => {
     favourites,
     org,
     here,
+    only,
     remembered,
     isAdmin,
     adminAi,

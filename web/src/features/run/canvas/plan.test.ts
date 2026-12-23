@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { job } from '../testViews'
 import { NO_GRAPH, readRunGraph, type RunGraph } from './graph'
-import { boxesWith, chainOf, planOf, withoutShortcuts } from './plan'
+import { chainOf, pathOf, planOf, ranPlanOf, withoutShortcuts } from './plan'
 
 const node = (id: string, jobs: number[], group = '') => ({ id, jobs, group })
 const edge = (from: string, to: string) => ({ from, to })
@@ -28,11 +28,6 @@ describe('the plan of a canvas', () => {
     const { boxes } = planOf(shards, graph)
     expect(boxes.map((b) => b.name)).toEqual(['build', 'test', 'gate'])
     expect(boxes[1]?.legs.map((l) => l.name)).toEqual(['2', '10'])
-  })
-
-  it('knows how many boxes hold the first jobs, the one they end in included', () => {
-    const { boxes } = planOf(shards, graph)
-    expect([1, 2, 3, 4, 40].map((jobs) => boxesWith(boxes, jobs))).toEqual([1, 2, 2, 3, 3])
   })
 
   it('draws one link between two boxes and leaves out the one another way implies', () => {
@@ -67,6 +62,39 @@ describe('the plan of a canvas', () => {
   })
 })
 
+describe('the longest path', () => {
+  const started_at = '2026-12-18T00:00:10Z'
+  const jobs = [
+    job({ id: 1, name: 'build', started_at, critical: true }),
+    job({ id: 2, name: 'image', started_at }),
+    job({ id: 3, name: 'e2e', started_at, critical: true, conclusion: 'failure' }),
+    job({ id: 4, name: 'preview', conclusion: 'skipped' }),
+    job({ id: 5, name: 'notes', conclusion: 'skipped' }),
+    job({ id: 6, name: 'gate', started_at, critical: true }),
+  ]
+  const nodes = jobs.map((j) => node(j.name, [j.id]))
+  const edges = [
+    edge('build', 'image'),
+    edge('build', 'e2e'),
+    edge('image', 'preview'),
+    edge('e2e', 'preview'),
+    edge('e2e', 'notes'),
+    edge('preview', 'gate'),
+  ]
+  const path = (of = jobs) => [...pathOf(planOf(of, { nodes, edges }))].toSorted()
+
+  it('leads on through a job that was skipped, and through none beside it', () => {
+    expect(path()).toEqual(['build', 'e2e', 'gate', 'preview'])
+  })
+
+  it('does not lead through a job that ran, nor through one that still waits', () => {
+    const ran = jobs.map((j) => (j.id === 4 ? job({ id: 4, name: 'preview', started_at }) : j))
+    const waits = jobs.map((j) => (j.id === 4 ? job({ id: 4, name: 'preview', status: 'queued' }) : j))
+    expect(path(ran)).toEqual(['build', 'e2e', 'gate'])
+    expect(path(waits)).toEqual(['build', 'e2e', 'gate'])
+  })
+})
+
 describe('links', () => {
   it('drops every shortcut of a chain', () => {
     const links = [edge('a', 'b'), edge('b', 'c'), edge('c', 'd'), edge('a', 'c'), edge('a', 'd')]
@@ -80,6 +108,26 @@ describe('links', () => {
   it('finds what ran before and after a box, and not its neighbours', () => {
     const links = [edge('a', 'b'), edge('b', 'c'), edge('a', 'x'), edge('y', 'c')]
     expect([...chainOf(links, 'b')].toSorted()).toEqual(['a', 'b', 'c'])
+  })
+})
+
+describe('the plan of what an attempt ran', () => {
+  const jobs = [job({ id: 1, name: 'build', kept: true }), job({ id: 2, name: 'test' })]
+  const graph: RunGraph = {
+    nodes: [node('build', [1]), node('test', [2])],
+    edges: [edge('build', 'test')],
+  }
+
+  it('leaves out the jobs that were not run again, which have no place on its time axis', () => {
+    const plan = planOf(jobs, graph)
+    expect(plan.boxes.map((b) => b.name)).toEqual(['build', 'test'])
+    expect(ranPlanOf(plan, jobs, graph)).toMatchObject({ boxes: [{ name: 'test' }], links: [] })
+  })
+
+  it('is the same plan when every job ran', () => {
+    const all = [job({ id: 1, name: 'build' }), job({ id: 2, name: 'test' })]
+    const plan = planOf(all, graph)
+    expect(ranPlanOf(plan, all, graph)).toBe(plan)
   })
 })
 

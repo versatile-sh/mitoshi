@@ -19,7 +19,8 @@ const metricsTokenEnv = "MITOSHI_METRICS_TOKEN"
 
 // MainSupportBundle writes one file to send to a maintainer: the version, the shape of the settings, the health and the figures of the server, the database and its log, without a secret or a chosen name.
 func MainSupportBundle(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	fs := cli.New("support-bundle", "", "Writes one file to send to a maintainer: the version, the settings, the health and the log of a team server, without its secrets and its names.").First("config", "out", "log")
+	fs := cli.New("support-bundle", "", "Writes one file to send to a maintainer: the version, the settings, the health and the log of a team server, without its secrets and its names.").
+		Example("mitoshi support-bundle --config mitoshi.yaml --out mitoshi-support.zip", "look into the file before you send it").First("config", "out", "log")
 	path := fs.String("config", "", "configuration `file` of the team server")
 	out := fs.String("out", "", "new `file` for the bundle, a ZIP archive; - writes it to the standard output")
 	logs := fs.String("log", "", "`file` with the log of the server; - reads the standard input")

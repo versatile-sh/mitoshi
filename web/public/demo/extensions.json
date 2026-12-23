@@ -71,11 +71,11 @@
         "ms": 611,
         "recent": [
           {
-            "at": "2026-12-18T14:52:00Z",
+            "at": "2026-12-18T15:37:44Z",
             "kind": "sink",
             "part": "space",
             "repo": "versatile-sh/vtc",
-            "run_id": 50322550471,
+            "run_id": 50322554217,
             "what": "failure",
             "count": 1,
             "ms": 96
@@ -87,9 +87,9 @@
     {
       "name": "log-search",
       "version": "1.0.0",
-      "description": "Opens the log system at the time of a run or a job.",
+      "description": "Opens the log system for a repository, a pull request, a run or a job.",
       "state": "ok",
-      "digest": "sha256:544c30288ff201f16f0f05e7ffc3dc69b321033e229d9ff4c67a122e1e1a1c2c",
+      "digest": "sha256:0b677082e2a0afb2a2a70d76546989c3af7f9d0fc30d2c763f00bf91737e3d2a",
       "loaded_at": "2026-12-18T14:41:00Z",
       "adds": [
         {
@@ -101,6 +101,16 @@
           "kind": "link",
           "id": "job",
           "title": "Runner logs"
+        },
+        {
+          "kind": "link",
+          "id": "pull-request",
+          "title": "Preview logs"
+        },
+        {
+          "kind": "link",
+          "id": "repository",
+          "title": "Production logs"
         }
       ],
       "programs": false,
@@ -143,11 +153,11 @@
         "ms": 640,
         "recent": [
           {
-            "at": "2026-12-18T14:52:00Z",
+            "at": "2026-12-18T15:37:44Z",
             "kind": "detector",
             "part": "one-long-step",
             "repo": "versatile-sh/vtc",
-            "run_id": 50322550471,
+            "run_id": 50322554217,
             "what": "finding",
             "count": 1,
             "ms": 54
@@ -210,11 +220,11 @@
         "ms": 38,
         "recent": [
           {
-            "at": "2026-12-18T14:52:00Z",
+            "at": "2026-12-18T15:37:44Z",
             "kind": "test-reader",
             "part": "output",
             "repo": "versatile-sh/vtc",
-            "run_id": 50322550471,
+            "run_id": 50322554217,
             "what": "output.xml",
             "count": 69,
             "ms": 6
@@ -249,11 +259,11 @@
         "ms": 1,
         "recent": [
           {
-            "at": "2026-12-18T14:52:00Z",
+            "at": "2026-12-18T15:37:44Z",
             "kind": "detector",
             "part": "TESTS001",
             "repo": "versatile-sh/vtc",
-            "run_id": 50322550471,
+            "run_id": 50322554217,
             "what": "finding",
             "count": 1,
             "ms": 0

@@ -3,6 +3,7 @@ import { setVariable, useVariables } from '../../../app/variables'
 import { nameOf } from '../../../lib/repo'
 import { useFirstLoad } from '../../../ui'
 import { useRepoList } from '../../fleet/api'
+import { ticked } from '../../fleet/pickedFirst'
 import { useInsights } from '../../insights/api'
 import { rankInsights } from '../../insights/derive'
 import {
@@ -24,8 +25,6 @@ const toDetector = (id: string): string => {
   writeInsightFilter(query, { detectors: [id] })
   return `/insights?${query.toString()}`
 }
-
-const pickRepo = (id: string): void => setVariable('repo', [id])
 
 type Insights = ReturnType<typeof useInsights>
 type Drawn = PanelProps & { read: Insights; loading: boolean }
@@ -51,6 +50,7 @@ const Impact = ({ read: { data }, loading }: Drawn) => {
 const Savings = ({ panel, read: { data, everywhere }, loading }: Drawn) => {
   const { repo } = useVariables()
   const byRepo = panel === 'insights-by-repository'
+  const coverage = data?.coverage ?? noCoverage
   const rows = useMemo(
     () =>
       byRepo ? rankSavings(everywhere, (g) => g.repo) : rankSavings(data?.groups ?? [], (g) => g.detector),
@@ -60,24 +60,26 @@ const Savings = ({ panel, read: { data, everywhere }, loading }: Drawn) => {
     <SavingsBars
       id="insights-by-repository"
       title="Savings by repository"
-      info="What the largest finding of each workflow would win back a week, by repository. Choose one to see only its runs on the dashboard."
+      info="How much time a week comes back when the largest finding of each workflow is fixed. Choose a repository to see only its runs on the dashboard."
       rows={rows}
       noun="repository"
       picked={repo}
       loading={loading}
+      coverage={coverage}
       size="fill"
       labelOf={nameOf}
-      onPick={pickRepo}
+      onPick={(id) => setVariable('repo', ticked(repo, id))}
     />
   ) : (
     <SavingsBars
       id="insights-by-detector"
       title="Savings by detector"
-      info="What the largest finding of each detector in each workflow would win back a week. Detectors can point at the same minutes, so read each bar alone. Open one to see its insights."
+      info="How much time a week comes back when the largest finding of a detector is fixed in each workflow. Two detectors can name the same minutes, so read each bar alone. Open one to see its insights."
       rows={rows}
       noun="detector"
       picked={[]}
       loading={loading}
+      coverage={coverage}
       size="fill"
       labelOf={(id) => detectorNames[id] ?? id}
       toOf={toDetector}
@@ -96,6 +98,7 @@ const Headline = ({ read: { data }, loading }: Drawn) => {
       insights={insights}
       bars={bars}
       groups={groups}
+      coverage={data?.coverage ?? noCoverage}
       followed={repo.length || followed.length}
       loading={loading}
     />

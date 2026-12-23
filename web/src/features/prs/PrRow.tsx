@@ -1,37 +1,38 @@
 import { memo } from 'react'
 import { href } from '../../app/route'
 import { relative } from '../../lib/format'
-import { Chip, ClipLink, Icon, Moment, RepoName, Td, Tooltip } from '../../ui'
+import { Badge, Chip, ClipLink, Icon, Moment, RepoName, RollupBar, Td, Tooltip, type Tone } from '../../ui'
+import { ClipText } from '../fleet/ClipText'
 import { RepoMark } from '../fleet/RepoMark'
-import { PrRollup, PrStateBadge } from './PrBits'
+import { countedChecks, rollupParts, rollupSummary, rollupText } from './derive'
+import { standingOf } from './needs'
 import type { CheckTally, PrSummary } from './types'
 
 /** What a row says of a pull request, in plain values: a list that comes in again draws only the rows that say something new. */
-export type PrRowProps = Pick<
-  PrSummary,
-  'repo' | 'number' | 'title' | 'author' | 'branch' | 'base' | 'state' | 'draft'
-> &
+export type PrRowProps = Pick<PrSummary, 'repo' | 'number' | 'title' | 'author' | 'branch' | 'base'> &
   Omit<CheckTally, 'required_failing'> & {
-    at: string
+    label: string
+    tone: Tone
+    why: string
+    openedAt: string
+    opened: string
+    updatedAt: string
     updated: string
-    required: string
     showRepo: boolean
-    showState: boolean
   }
 
-const BETWEEN = '\n'
-
 /** A pull request as its row says it at an instant. */
-export const rowOf = (p: PrSummary, now: number): Omit<PrRowProps, 'showRepo' | 'showState'> => ({
+export const rowOf = (p: PrSummary, now: number): Omit<PrRowProps, 'showRepo'> => ({
   repo: p.repo,
   number: p.number,
   title: p.title,
   author: p.author,
   branch: p.branch,
   base: p.base,
-  state: p.state,
-  draft: p.draft,
-  at: p.updated_at,
+  ...standingOf(p),
+  openedAt: p.created_at ?? '',
+  opened: p.created_at ? relative(p.created_at, now) : '',
+  updatedAt: p.updated_at,
   updated: relative(p.updated_at, now),
   total: p.checks.total,
   success: p.checks.success,
@@ -40,7 +41,6 @@ export const rowOf = (p: PrSummary, now: number): Omit<PrRowProps, 'showRepo' | 
   queued: p.checks.queued,
   skipped: p.checks.skipped,
   cancelled: p.checks.cancelled,
-  required: p.checks.required_failing.join(BETWEEN),
 })
 
 const Branches = ({ from, into }: { from: string; into: string }) => (
@@ -60,8 +60,20 @@ const Branches = ({ from, into }: { from: string; into: string }) => (
   </Tooltip>
 )
 
-/** One pull request in a list: its title, who wants to merge what into what, and how its checks went. `showState` is for a list that holds more than open ones. */
-export const PrRow = memo(({ showRepo, showState, required, ...p }: PrRowProps) => (
+const Checks = ({ checks }: { checks: Omit<CheckTally, 'required_failing'> }) => {
+  const tally = { ...checks, required_failing: [] }
+  if (countedChecks(tally) === 0)
+    return <span className="muted">{checks.total === 0 ? 'None' : 'All skipped'}</span>
+  return (
+    <>
+      <RollupBar segments={rollupParts(tally)} label={rollupSummary(tally)} />
+      <span className="mono">{rollupText(tally)}</span>
+    </>
+  )
+}
+
+/** One pull request in a list: what it changes and who wants it, how it stands and why, and how its checks went. */
+export const PrRow = memo(({ showRepo, ...p }: PrRowProps) => (
   <tr>
     <Td className="col-pr col-main">
       <div className="row-text">
@@ -73,7 +85,6 @@ export const PrRow = memo(({ showRepo, showState, required, ...p }: PrRowProps) 
           {p.title}
         </ClipLink>
         <span className="row-meta">
-          {showState || p.draft ? <PrStateBadge pr={p} /> : null}
           <span className="mono">#{p.number}</span>
           <span className="pr-author truncate">{p.author}</span>
           <Branches from={p.branch} into={p.base} />
@@ -82,19 +93,30 @@ export const PrRow = memo(({ showRepo, showState, required, ...p }: PrRowProps) 
     </Td>
     {showRepo ? (
       <Td label="Repository" className="col-repo">
-        <span className="dt-name pr-repo">
+        <span className="dt-name">
           <RepoMark repo={p.repo} size="sm" />
-          <ClipLink to={href({ name: 'repo', repo: p.repo, tab: 'prs' })} tip={p.repo}>
+          <ClipLink className="goes" to={href({ name: 'repo', repo: p.repo, tab: 'prs' })} tip={p.repo}>
             <RepoName repo={p.repo} />
           </ClipLink>
         </span>
       </Td>
     ) : null}
-    <Td label="Updated" className="col-num mono muted">
-      <Moment at={p.at}>{p.updated}</Moment>
+    <Td label="State" className="col-stands">
+      <Badge tone={p.tone}>{p.label}</Badge>
+      {p.why ? (
+        <ClipText className="pr-why" tabbable={false}>
+          {p.why}
+        </ClipText>
+      ) : null}
     </Td>
-    <Td label="Checks" className="col-checks col-line">
-      <PrRollup checks={{ ...p, required_failing: required ? required.split(BETWEEN) : [] }} />
+    <Td label="Checks" className="col-checks">
+      <Checks checks={p} />
+    </Td>
+    <Td label="Opened" className={p.opened ? 'col-num col-opened mono muted' : 'col-num is-none muted'}>
+      {p.opened ? <Moment at={p.openedAt}>{p.opened}</Moment> : '–'}
+    </Td>
+    <Td label="Updated" className="col-num mono muted">
+      <Moment at={p.updatedAt}>{p.updated}</Moment>
     </Td>
   </tr>
 ))

@@ -1,14 +1,16 @@
-import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration } from 'react-router';
+import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration, useLocation, useMatches } from 'react-router';
 import { RootProvider } from 'fumadocs-ui/provider/react-router';
 import type { Route } from './+types/root';
 import './app.css';
-import displayLatin from '@fontsource/space-grotesk/files/space-grotesk-latin-700-normal.woff2?url';
+import displayLatin from '@fontsource/space-grotesk/files/space-grotesk-latin-500-normal.woff2?url';
 import bodyLatin from '@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff2?url';
 import bodyBoldLatin from '@fontsource/noto-sans/files/noto-sans-latin-600-normal.woff2?url';
 import { PrefetchLink } from '@/components/prefetch-link';
 import { SkipLink } from '@/components/skip-link';
 import { InputModality } from '@/components/input-modality';
 import SearchDialog from '@/components/search-lazy';
+import { layoutWords, TextContext, textOf } from '@/lib/text';
+import { languageOf } from '../src/languages';
 import NotFound from './routes/not-found';
 
 export const links: Route.LinksFunction = () => [
@@ -27,31 +29,30 @@ export const links: Route.LinksFunction = () => [
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
+  const { tag } = languageOf(useLocation().pathname);
+  const text = textOf(useMatches());
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang={tag} suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
-        <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f5f2" />
+        <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#010101" />
+        <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
         <Meta />
         <Links />
       </head>
       <body className="flex flex-col min-h-screen">
-        <SkipLink />
-        <RootProvider components={{ Link: PrefetchLink }} search={{ SearchDialog }} theme={{ disableTransitionOnChange: false }}>
-          {children}
-        </RootProvider>
+        <TextContext value={text}>
+          <SkipLink />
+          <RootProvider components={{ Link: PrefetchLink }} search={{ SearchDialog }} theme={{ disableTransitionOnChange: false }} i18n={{ locale: tag, translations: layoutWords(text) }}>
+            {children}
+          </RootProvider>
+        </TextContext>
         <ScrollRestoration />
         <Scripts />
       </body>
     </html>
   );
-}
-
-/** Keeps the SPA fallback out of search results while the router loads. */
-export function HydrateFallback() {
-  return <NotFound />;
 }
 
 export default function App() {
@@ -65,6 +66,5 @@ export default function App() {
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   if (isRouteErrorResponse(error) && error.status === 404) return <NotFound />;
-  const details = isRouteErrorResponse(error) ? error.statusText : import.meta.env.DEV && error instanceof Error ? error.message : 'An unexpected error occurred.';
-  return <NotFound error={details} />;
+  return <NotFound broken={import.meta.env.DEV && error instanceof Error ? error.message : true} />;
 }

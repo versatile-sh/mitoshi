@@ -2,10 +2,12 @@ import { useMemo } from 'react'
 import { api, currentTransport } from '../../api/api'
 import { untilRead } from '../performance/reads'
 import { usePending, useWindowArg, type WindowArg } from '../performance/useWindow'
-import { readDelivery, type Delivery } from './delivery'
+import { pendingOf, readDelivery, type Delivery } from './delivery'
 import type { Named } from './named'
 
-export type DeliveryArg = WindowArg & { deploy?: string | readonly string[] | undefined }
+export type DeliveryArg = Omit<WindowArg, 'workflow' | 'ref'> & {
+  deploy?: string | readonly string[] | undefined
+}
 
 const deliveryApi = api.injectEndpoints({
   endpoints: (b) => ({
@@ -19,6 +21,8 @@ const deliveryApi = api.injectEndpoints({
 
 const { useDeliveryQuery } = deliveryApi
 
+const noDeployYet = (d: Delivery): boolean => pendingOf(d) > 0 && d.measured === 0
+
 /** The delivery of every followed repository, or of one; `deploy` is what counts as a deploy of the one, `named` what this browser keeps for all of them. */
 export const useDelivery = (repo: string | undefined, deploy: string | undefined, named: Named) => {
   const window = useWindowArg(repo)
@@ -28,8 +32,9 @@ export const useDelivery = (repo: string | undefined, deploy: string | undefined
   )
   const { options, report } = usePending()
   const result = useDeliveryQuery(arg, options)
-  report((result.data?.reads.pending ?? 0) + (result.data?.pullReads.pending ?? 0))
-  return { ...untilRead(result, (d: Delivery) => d.reads.pending > 0 && d.measured === 0), arg }
+  const d = result.data
+  report((d?.reads.pending ?? 0) + (d?.pullReads.pending ?? 0), d?.reads, d?.pullReads)
+  return { ...untilRead(result, noDeployYet, (v) => (v.measured === 0 ? v.reads : null)), arg }
 }
 
 /** URL of the CSV of the figures, or of the deploys or the changes of the one repository asked for. */

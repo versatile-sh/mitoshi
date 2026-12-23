@@ -45,7 +45,9 @@ describe('what a rule says about the last runs', () => {
     expect(sumOf([2, 0, null, 1])).toEqual({ runs: 4, judged: 3, flagged: 2 })
     expect(effectText([2, 0, 0, 1])).toBe('Flags 2 of the last 4 runs')
     expect(effectText([2, 0, null, 1])).toBe('Flags 2 of 3 runs')
-    expect(unjudgedText([2, 0, null, 1])).toBe('1 run without samples or enough earlier runs is left out')
+    expect(unjudgedText([2, 0, null, 1])).toBe(
+      '1 run left out: no measurements, or too few earlier runs to compare with',
+    )
     expect(unjudgedText([2, 0])).toBe('')
   })
 

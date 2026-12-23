@@ -1,7 +1,8 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { roomFor, useFirstRows } from '../../lib/firstRows'
 import { relative } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
+import { useNearView } from '../../lib/useNearView'
 import { isFailedItem } from '../../model/conclusion'
 import type { RunSummary } from '../../model/types'
 import { Table, Th } from '../../ui'
@@ -47,16 +48,38 @@ const Line = ({ line, now, showRepo, open, onToggle }: LineProps) => {
   )
 }
 
-/** Workflow runs, the updates of Dependabot in one repository as one line; `showRepo` adds the repository column for a list that spans repositories. Hand in the same array while nothing changed. */
-export const RunsTable = ({
-  runs,
-  showRepo = false,
-  className,
-}: {
+const Beyond = ({ count, onNear }: { count: number; onNear: () => void }) => {
+  const row = useRef<HTMLTableRowElement>(null)
+  const near = useNearView(row, false)
+  useEffect(
+    function askForMore() {
+      if (near) onNear()
+    },
+    [near, onNear],
+  )
+  return (
+    <tr
+      ref={row}
+      className="runs-beyond"
+      aria-hidden="true"
+      style={{ blockSize: `calc(${count} * var(--row))` }}
+    >
+      <td />
+    </tr>
+  )
+}
+
+type Props = {
   runs: readonly RunSummary[]
   showRepo?: boolean
   className?: string
-}) => {
+  beyond?: number
+  onMore?: () => void
+}
+
+/** Workflow runs, the updates of Dependabot in one repository as one line; `showRepo` adds the repository column for a list that spans repositories. Hand in the same array while nothing changed.
+ * `beyond` is how many more there are than `runs`: their room is kept, and `onMore` hears when the reader comes near it. */
+export const RunsTable = ({ runs, showRepo = false, className, beyond = 0, onMore }: Props) => {
   const now = useNow(RELATIVE_TICK_MS)
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
   const lines = useMemo(() => linesOf(runs), [runs])
@@ -80,7 +103,7 @@ export const RunsTable = ({
           {showRepo ? <Th className="col-repo">Repository</Th> : null}
           <Th num>Started</Th>
           <Th
-            tip="Wall time so far, and the change against the median of earlier runs of the same workflow"
+            tip="How long the run took, or takes so far. The change is against the usual time of its workflow: the middle one of its earlier runs"
             num
           >
             Duration
@@ -89,14 +112,14 @@ export const RunsTable = ({
             Jobs
           </Th>
           <Th
-            tip="Findings and the most severe one. A run is analysed when you open it, so a dash can also mean not analysed yet."
+            tip="How many findings the run has, and the most severe one. A run is read when somebody opens it, so a dash can also mean that it was not read yet"
             num
           >
             Findings
           </Th>
         </tr>
       </thead>
-      <tbody style={roomFor(waiting)}>
+      <tbody style={roomFor(waiting > 0 ? waiting + beyond : 0)}>
         {rows.map((line) => (
           <Line
             key={line.key}
@@ -107,6 +130,9 @@ export const RunsTable = ({
             onToggle={toggle}
           />
         ))}
+        {waiting === 0 && beyond > 0 && onMore ? (
+          <Beyond key={runs.length} count={beyond} onNear={onMore} />
+        ) : null}
       </tbody>
     </Table>
   )

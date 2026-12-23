@@ -1,10 +1,10 @@
 import type { Finding, JobView, Saturation } from '../../model/types'
-import { jobDuration, queueOf } from './derive'
+import { jobDuration, queueOf, type Lane } from './derive'
 import { jobMetrics, type Metrics } from './metrics'
 
 export type JobFacts = Metrics & { duration_s: number; queue_s: number }
 
-/** The numbers the job detail shows: wall and queue time with the sampled resource use. */
+/** The numbers the job detail shows: duration and waiting time with the sampled resource use. */
 export const jobFacts = (job: JobView, drift: number): JobFacts => ({
   ...jobMetrics(job),
   duration_s: jobDuration(job, drift),
@@ -38,12 +38,19 @@ export const satHint: Record<Exclude<Saturation, ''>, string> = {
 
 const named = (target: string, name: string): boolean => target === name || target.startsWith(`${name} ·`)
 
-/** The number of a job in its group. The server leaves the number out when it is zero. */
-export const shardLabel = (job: JobView): string => `shard ${job.index ?? 0}`
+const inBrackets = (name: string): string => /\((.*)\)$/.exec(name)?.[1] ?? name
 
-/** The findings that point at a job: by id, by its name or shard label as target, or by the job name in the untrusted block. */
+/** What a job of a group is called under the name of its group: its place among the parts of a split job, else the values it ran with. */
+export const nameInLane = ({ label, ratio, jobs }: Lane, at: number): string => {
+  if (ratio !== undefined) return `part ${at + 1}`
+  const values = inBrackets(jobs[at]?.name ?? '')
+  const said = `${inBrackets(label)}, `
+  return values.startsWith(said) ? values.slice(said.length) : values
+}
+
+/** The findings that point at a job: by id, by its name or its number in its group as target, or by the job name in the untrusted block. */
 export const findingsOfJob = (all: readonly Finding[], job: JobView): Finding[] => {
-  const names = [job.name, ...(job.group ? [`${job.group} · ${shardLabel(job)}`] : [])]
+  const names = [job.name, ...(job.group ? [`${job.group} · shard ${job.index ?? 0}`] : [])]
   return all.filter(
     (f) =>
       f.job_id === job.id ||

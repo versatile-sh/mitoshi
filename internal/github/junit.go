@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/e2ereport"
 	"github.com/versatile-sh/mitoshi/internal/junit"
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -25,7 +26,6 @@ const (
 	samplesFile      = "mitoshi-samples.ndjson"
 	maxSampleLine    = 64 << 10
 	samplesArtifact  = "mitoshi-samples-"
-	maxRunArtifacts  = 100
 	maxScanArtifact  = 128 << 20
 	maxArtifactPages = 5
 	maxArtifactReads = 8
@@ -42,8 +42,11 @@ type wireArtifacts struct {
 
 func (d *DiagSource) listArtifacts(ctx context.Context, base string, runID int64) ([]wireRunArtifact, int, error) {
 	var out []wireRunArtifact
+	if first, err := d.c.resolve(uploadsPath(base, runID)); err == nil {
+		ctx = context.WithValue(ctx, groupKey{}, first)
+	}
 	for page := 1; ; page++ {
-		path := base + "/actions/runs/" + strconv.FormatInt(runID, 10) + "/artifacts?per_page=" + strconv.Itoa(maxRunArtifacts)
+		path := uploadsPath(base, runID)
 		if page > 1 {
 			path += "&page=" + strconv.Itoa(page)
 		}
@@ -210,8 +213,11 @@ func (t *turn) ask(ctx context.Context, _ int64) error { return t.take(ctx) }
 func (t *turn) decode(ctx context.Context) error { return t.take(ctx) }
 
 func (t *turn) take(ctx context.Context) error {
-	if t.held {
+	if t.try() {
 		return nil
+	}
+	if ahead.Miss(ctx) {
+		return ahead.ErrNotHeld
 	}
 	select {
 	case t.slots <- struct{}{}:

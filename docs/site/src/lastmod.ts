@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { groups } from './nav';
+import { documents, originalOf } from './translations';
 
 const datesFile = join(import.meta.dir, '../content-dates.json');
 const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -31,11 +31,6 @@ export function hasHistory(repo: string): boolean {
   return git(repo, ['rev-parse', '--is-shallow-repository']) === 'false';
 }
 
-/** Every docs source path listed in the navigation. */
-export function docSources(): string[] {
-  return [...new Set(groups.flatMap((group) => group.entries.map((entry) => entry.source)))].sort();
-}
-
 /** The committed dates, keyed by source path. */
 export function committedDates(): Record<string, string> {
   if (!existsSync(datesFile)) return {};
@@ -47,6 +42,12 @@ export function committedDates(): Record<string, string> {
 /** The last modification date of a docs source: from git when it has the full history, else from the committed dates file. */
 export function lastModified(repo: string, path: string): string | undefined {
   return (hasHistory(repo) ? gitDate(repo, path) : undefined) ?? committedDates()[path];
+}
+
+/** The day on which the English document changed, when that is later than the last change of its translation. */
+export function newerOriginal(dateOf: (source: string) => string | undefined, source: string): string | undefined {
+  const [original, own] = [dateOf(originalOf(source)), dateOf(source)];
+  return original && own && original > own ? original : undefined;
 }
 
 export { datesFile };

@@ -136,6 +136,26 @@ func TestTwoServersOfOneHostKeepTheirOwnBrowsers(t *testing.T) {
 	}
 }
 
+func TestACookieOverHTTPSHasThePrefixOfItsHost(t *testing.T) {
+	t.Parallel()
+	g, b := NewAccessGate("once", AccessOptions{Secure: true}), &browser{host: "ci.example.com:8443"}
+	b.open(g, http.MethodGet, "/?access=once")
+	if len(b.cookies) != 1 {
+		t.Fatalf("%d cookies", len(b.cookies))
+	}
+	c := b.cookies[0]
+	if c.Name != "__Host-mitoshi_access_8443" || !c.Secure || c.Path != "/" || c.Domain != "" {
+		t.Errorf("a browser refuses this cookie: %s", c.Raw)
+	}
+	if rec := b.open(g, http.MethodGet, "/"); rec.Code != http.StatusNoContent {
+		t.Errorf("the browser that was let in: %d", rec.Code)
+	}
+	b.cookies = []*http.Cookie{{Name: "mitoshi_access_8443", Value: c.Value}}
+	if rec := b.open(g, http.MethodGet, "/"); rec.Code != http.StatusUnauthorized {
+		t.Errorf("the same value under a name that every host of the domain may set: %d", rec.Code)
+	}
+}
+
 func TestWhoIsNotSignedInIsToldHow(t *testing.T) {
 	t.Parallel()
 	g := NewAccessGate("once", AccessOptions{})

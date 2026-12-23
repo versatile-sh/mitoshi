@@ -41,13 +41,13 @@ dashboard:
 features: { prs: true, logs: true, diagnosis: true, graph: true, cards: true }
 ```
 
-Check it without starting anything long:
+Check it before you save it anywhere:
 
 ```sh
-mitoshi analyze <run-url> --config mitoshi.yaml
+mitoshi config check
 ```
 
-A bad file exits with status 2 and the list of problems.
+[It](10-cli-tui-mcp.md#config) names every mistake by its line and exits with 1, and it lists the variables that the file names and this machine does not have.
 
 ## Thresholds
 
@@ -55,17 +55,27 @@ A bad file exits with status 2 and the list of problems.
 
 | Detector | Keys | Default |
 |---|---|---|
-| PAR001 shard imbalance | `ratio`, `gap_s` | 1.25, 30 |
-| PAR004 dominant step | `ratio`, `min_s` | 0.5, 120 |
-| PAR006 queue wait | `min_s` | 60 |
-| QUE001 queue wait p95 | `p95_s`, `min_jobs` | 120, 3 |
-| REL003 timeout proximity | `ratio` | 0.85 |
-| REG001 regression | `pct`, `min_s`, `history_runs` | 15, 20, 10 |
+| PAR001 uneven split | `ratio`, `gap_s` | 1.25, 30 |
+| PAR004 one long step | `ratio`, `min_s` | 0.5, 120 |
+| PAR006 waiting for a machine | `min_s` | 60 |
+| QUE001 long waits, of the slowest 5% of the jobs | `p95_s`, `min_jobs` | 120, 3 |
+| REL003 close to the time limit | `ratio` | 0.85 |
+| REG001 slower than usual | `pct`, `min_s`, `history_runs` | 15, 20, 10 |
+| REG001, severity high | `high_s`, `high_pct`, `high_pct_s` | 300, 100, 60 |
+| REG001, severity medium | `medium_s`, `medium_pct`, `medium_pct_s` | 120, 50, 20 |
 | CST001 cost | `budget_usd` (0 is off) | 0 |
 | CAC001 cache cost | `step_min_s`, `total_min_s` | 30, 60 |
-| RES001 idle runner | `min_job_s`, `cpu_avg_pct`, `min_cores` | 120, 25, 4 |
-| SET001 setup overhead | `share`, `min_job_s` | 0.25, 60 |
+| RES001 idle machine | `min_job_s`, `cpu_avg_pct`, `min_cores` | 120, 25, 4 |
+| SET001 getting ready | `share`, `min_job_s` | 0.25, 60 |
 | any detector | `min_saving_s`: drop findings that save fewer seconds | off |
+
+A job or step that is slower than usual gets its severity from the time it lost, now minus usual, and the percentage only helps:
+
+- `high` when it lost `high_s` seconds or more, or when it took at least `high_pct` percent longer than usual and lost `high_pct_s` seconds or more.
+- `medium` by the same two ways, with `medium_s`, or `medium_pct` and `medium_pct_s`.
+- `low` for the rest of what passes `pct` and `min_s`.
+
+So a step that went from 2 s to 47 s is `medium`, and a job that lost ten minutes at 40% is `high`.
 
 `disable` takes detector ids, including your own rules and external detectors.
 
@@ -86,16 +96,18 @@ The program receives one JSON line on stdin (`mitoshi/external/1`) and prints on
 
 ## Extensions
 
-A folder in the directory of [extensions](31-extensions.md) adds rules, detector programs, test readers, sinks, panels, prices or links, and is in force without a restart. The section `extensions` of the file says where that directory is and what an extension may do.
+A folder in the directory of [extensions](31-extensions.md) adds rules, detector programs, test readers, destinations of alerts (`sinks`), panels, prices or links, and is in force without a restart. The section `extensions` of the file says where that directory is and what an extension may do.
 
-## Sinks
+## Destinations
+
+The places that hear of a run are the list `sinks`.
 
 ```yaml
 sinks:
   - { type: webhook, url_env: MITOSHI_HOOK_URL, secret_env: MITOSHI_HOOK_SECRET, on: [failure, regression] }
 ```
 
-`type` is `webhook` (signed JSON), `slack`, `teams`, `generic`, or an incident tool (`incident_io`, `pagerduty`, `opsgenie`) that opens an alert on failure and resolves it when the workflow goes green; set up the incident tools, Prometheus CI metrics and OTLP export as in [EXPORT.md](../EXPORT.md). The URL is a secret, so it is read from the environment variable named by `url_env` and must be `https`. `on` takes `failure`, `regression`, `finding:<severity>`, `broken_test` and `flaky_rate:<0-99>`. Each event is sent once per sink and run attempt, with retries and a signature header; details and the body format are in [CONFIG.md](../CONFIG.md#sinks). `analyze` never sends notifications.
+`type` is `webhook` (signed JSON), `slack`, `teams`, `generic`, or an incident tool (`incident_io`, `pagerduty`, `opsgenie`) that opens an alert on failure and resolves it when the workflow goes green; set up the incident tools, Prometheus CI metrics and OTLP export as in [EXPORT.md](../EXPORT.md). The URL is a secret, so it is read from the environment variable named by `url_env` and must be `https`. `on` takes `failure`, `regression`, `finding:<severity>`, `broken_test` and `flaky_rate:<0-99>`. Each event is sent once per destination and run attempt, with retries and a signature header; details and the body format are in [CONFIG.md](../CONFIG.md#sinks). [`analyze`](10-cli-tui-mcp.md#tell-the-team-when-a-run-ends) tells the destinations too, from a job of GitHub Actions or with `--notify`.
 
 ## Issues and badges
 
@@ -115,4 +127,4 @@ delivery:
 
 ## Dashboard and features
 
-`dashboard.panels` lays out the **Dashboard** tab of Home for everybody. The panels fill rows of 12 columns from left to right and share the height of the window, figures in low rows, so the page never scrolls; without any, the tab shows a layout of its own. A panel has a lowercase unique `id`, a `type` (`runs`, `trend`, `repos`, `prs`, `findings`, `stat`), an optional `repo` (`owner/name`) and a `span` of 1 to 12 (default 12); at most 50 panels. `features` turns parts off: the pages `prs`, `logs`, `diagnosis` and `graph`, and `cards`, the [picture that a link shows in a chat](03-the-portal.md#the-card-of-a-link). All are true by default.
+`dashboard.panels` lays out the **Dashboard** tab of Home for everybody. **Arrange a dashboard in the browser, open the list behind its name in the tab and choose Copy as configuration**: that is this part of the file, ready to paste. The panels fill rows of 12 columns from left to right and share the height of the window, so the page never scrolls; without any, the tab shows a layout of its own. A panel has a lowercase unique `id`, a `type` ([one of about 100 panels](../CONFIG.md#dashboardpanels)), an optional `repo` (`owner/name`), a `span` of 1 to 12 (default 12) and an optional `height` in percent; a `stack` puts rows of panels in the place of one. On a team server, maintainers and administrators can share [more dashboards](03-the-portal.md) with everybody from the portal, without this file. `features` turns parts off: the pages `prs`, `logs`, `diagnosis` and `graph`, and `cards`, the [picture that a link shows in a chat](03-the-portal.md#the-card-of-a-link). All are true by default.

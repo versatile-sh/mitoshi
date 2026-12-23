@@ -99,7 +99,8 @@ func (h *remoteHub) pollRuns(ctx context.Context, repo string, ch chan<- model.E
 		rows, err := h.fetchRuns(ctx, repo)
 		switch {
 		case err != nil && ctx.Err() == nil:
-			if !send(ctx, ch, errorEvent(err)) || errors.Is(err, remote.ErrUnauthorized) {
+			first = true
+			if !send(ctx, ch, model.Event{Type: eventUnread, Data: err.Error()}) || errors.Is(err, remote.ErrUnauthorized) {
 				return
 			}
 		case err == nil && (first || !reflect.DeepEqual(rows, last)):

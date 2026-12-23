@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { count } from '../../lib/format'
 import { ms, oneLine } from '../e2e/derive'
 import { TermText } from '../e2e/parts'
 import { Empty, Icon, Note, Segmented, type IconName } from '../../ui'
@@ -48,8 +49,8 @@ export const ConsoleList = ({ replay, now, onSeek }: ListProps) => {
             label="Messages"
             value={shown}
             options={[
-              { value: 'all', label: `All ${all.length}` },
-              { value: 'errors', label: `Problems ${errors.length}` },
+              { value: 'all', label: `All ${count(all.length)}` },
+              { value: 'errors', label: `Problems ${count(errors.length)}` },
             ]}
             onChange={setShown}
           />

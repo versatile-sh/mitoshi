@@ -24,7 +24,7 @@ type ChoicesProps = {
 export const IssueChoices = ({ facts, jira, evidence, close }: ChoicesProps) => {
   const [copied, copy] = useClipboard()
   return (
-    <>
+    <div className="e2e-issue-new">
       <p className="e2e-issue-note">
         Opens a form with the text filled in. Nothing is sent until you submit it.{without[evidence]}
       </p>
@@ -41,6 +41,6 @@ export const IssueChoices = ({ facts, jira, evidence, close }: ChoicesProps) => 
           {copied ? 'Copied' : 'Copy the text'}
         </MenuItem>
       </Menu>
-    </>
+    </div>
   )
 }

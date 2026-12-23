@@ -1,0 +1,77 @@
+{
+  "id": "team-status",
+  "name": "Team status",
+  "version": 1,
+  "updated_at": "2026-11-30T09:12:00Z",
+  "root": {
+    "dir": "column",
+    "size": 1,
+    "parts": [
+      {
+        "dir": "row",
+        "size": 0.16,
+        "parts": [
+          {
+            "id": "failure-rate-1",
+            "panel": "failure-rate",
+            "size": 0.25
+          },
+          {
+            "id": "branch-health-1",
+            "panel": "branch-health",
+            "size": 0.25
+          },
+          {
+            "id": "in-flight-1",
+            "panel": "in-flight",
+            "size": 0.25
+          },
+          {
+            "id": "time-to-green-1",
+            "panel": "time-to-green",
+            "size": 0.25
+          }
+        ]
+      },
+      {
+        "dir": "row",
+        "size": 0.84,
+        "parts": [
+          {
+            "id": "attention-1",
+            "panel": "attention",
+            "size": 0.42
+          },
+          {
+            "dir": "column",
+            "size": 0.58,
+            "parts": [
+              {
+                "id": "runs-trend-1",
+                "panel": "runs-trend",
+                "size": 0.5
+              },
+              {
+                "dir": "row",
+                "size": 0.5,
+                "parts": [
+                  {
+                    "id": "open-prs-1",
+                    "panel": "open-prs",
+                    "size": 0.5
+                  },
+                  {
+                    "id": "recent-runs-1",
+                    "panel": "recent-runs",
+                    "repo": "versatile-sh/web-shop",
+                    "size": 0.5
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

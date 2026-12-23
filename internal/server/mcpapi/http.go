@@ -10,6 +10,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -33,7 +34,17 @@ const (
 	mcpSessionIdle = time.Hour
 )
 
-var errMCPNotFound = mcp.Public("not found")
+var (
+	errMCPNotFound = mcp.Public("not found")
+	errMCPTooLate  = mcp.Public("this took too long, ask for less or retry in a moment")
+)
+
+func unavailable(ctx context.Context, what string) error {
+	if httpx.Overdue(ctx) {
+		return errMCPTooLate
+	}
+	return mcp.Public(what)
+}
 
 // Mount registers the MCP HTTP endpoint on every method it serves.
 func (s *Handlers) Mount(mux httpx.Router) {
@@ -65,18 +76,44 @@ func (b *mcpBackend) allow(repo string, actions ...rbac.Action) error {
 	}
 	b.s.G.Audit(b.r.Context(), b.actor, "mcp.read", repo, verdict)
 	if !ok {
-		return errMCPNotFound
+		return b.absent(repo)
 	}
 	return nil
+}
+
+func (b *mcpBackend) absent(repo string) error {
+	if b.s.opt.Auth != nil {
+		return mcp.Public("not found: " + repo + " is not on this server, or you may not read it")
+	}
+	return mcp.Public("not found: this server does not follow " + repo + "; add it in Settings, General, Repositories, or start mitoshi serve with --repo " + repo)
+}
+
+func (b *mcpBackend) unread(ctx context.Context, err error) error {
+	var said *github.Explanation
+	var refused *github.APIError
+	switch {
+	case b.s.opt.Auth == nil && errors.As(github.Explain(err), &said):
+		return mcp.Public(said.Text)
+	case errors.As(err, &refused) && refused.Status == http.StatusNotFound:
+		return mcp.Public("GitHub has no such run")
+	}
+	return unavailable(ctx, "the run could not be read; try again in a moment")
 }
 
 func (b *mcpBackend) ListRuns(_ context.Context, repo string, opt model.ListOptions) ([]model.RunSummary, error) {
 	if err := b.allow(repo, rbac.ActionReadRuns); err != nil {
 		return nil, err
 	}
+	rows := b.s.deps.Hub.Runs(repo)
+	if err := knownWorkflow(repo, opt.Workflow, rows); err != nil {
+		return nil, err
+	}
 	out := make([]model.RunSummary, 0, opt.Limit)
-	for _, rs := range b.s.deps.Hub.Runs(repo) {
-		if opt.Workflow != "" && !strings.EqualFold(rs.Workflow, opt.Workflow) {
+	for _, rs := range rows {
+		if !model.OfWorkflow(rs.Workflow, opt.Workflow) {
+			continue
+		}
+		if opt.Status != "" && opt.Status != string(rs.Status) && opt.Status != string(rs.Conclusion) {
 			continue
 		}
 		if opt.Branch != "" && rs.Branch != opt.Branch {
@@ -90,10 +127,26 @@ func (b *mcpBackend) ListRuns(_ context.Context, repo string, opt model.ListOpti
 	return out, nil
 }
 
+func knownWorkflow(repo, name string, rows []model.RunSummary) error {
+	var names []string
+	for _, r := range rows {
+		if model.OfWorkflow(r.Workflow, name) {
+			return nil
+		}
+		if own := model.WorkflowOf(r.Workflow); !slices.Contains(names, own) {
+			names = append(names, own)
+		}
+	}
+	if name == "" || len(names) == 0 {
+		return nil
+	}
+	return mcp.Choices(fmt.Sprintf("%s has no recent run of a workflow %q; untrusted.names lists the workflows it has runs of", repo, name), names)
+}
+
 func (b *mcpBackend) RunView(ctx context.Context, runURL string) (model.RunView, error) {
 	repo, id, attempt, err := github.ParseRunURL(runURL)
 	if err != nil {
-		return model.RunView{}, mcp.Public("not a GitHub Actions run URL")
+		return model.RunView{}, mcp.Public("that is not the address of a run, https://github.com/owner/name/actions/runs/123")
 	}
 	if err := b.allow(repo, rbac.ActionReadRuns); err != nil {
 		return model.RunView{}, err
@@ -101,7 +154,7 @@ func (b *mcpBackend) RunView(ctx context.Context, runURL string) (model.RunView,
 	v, err := b.s.deps.Hub.View(ctx, repo, id, attempt)
 	if err != nil {
 		b.s.log.Warn("mcp view failed", "repo", repo, "run", id, "err", err.Error())
-		return model.RunView{}, mcp.Public("run unavailable")
+		return model.RunView{}, b.unread(ctx, err)
 	}
 	if b.s.opt.Auth != nil {
 		if code, _ := b.s.G.Check(b.r, repo, rbac.ActionReadAnalysis); code != 0 {
@@ -131,11 +184,18 @@ func (o *mcpObserver) Called(tool string) {
 	o.s.G.Audit(o.ctx, o.actor, "mcp.tool_call", tool, "")
 }
 
+func wrongToken(sent bool) string {
+	if sent {
+		return "this token is not the one of this server; it changes each time mitoshi serve starts, and mitoshi token prints the new one"
+	}
+	return "a token is required: send the one that mitoshi token prints, as Authorization: Bearer <token>"
+}
+
 func (s *Handlers) mcpActor(w http.ResponseWriter, r *http.Request) (string, bool) {
 	if s.opt.Auth == nil {
 		if !s.G.IngestTokenOK(r) {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="mitoshi"`)
-			httpx.WriteProblem(w, r, http.StatusUnauthorized, "token required")
+			httpx.WriteProblem(w, r, http.StatusUnauthorized, wrongToken(r.Header.Get("Authorization") != ""))
 			return "", false
 		}
 		if o := r.Header.Get("Origin"); o != "" {

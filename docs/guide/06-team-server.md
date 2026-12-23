@@ -24,7 +24,7 @@ The full reference with every command is [DEPLOY.md](../DEPLOY.md). This page is
     "client_secret_env": "MITOSHI_CLIENT_SECRET"
   },
   "session_key_env": "MITOSHI_SESSION_KEY",
-  "oidc": { "issuer": "https://token.actions.githubusercontent.com", "audience": "mitoshi" },
+  "oidc": { "audience": "mitoshi" },
   "actions_config": "/etc/mitoshi/mitoshi.yaml"
 }
 ```
@@ -44,9 +44,9 @@ The file is JSON or YAML (the same subset as `mitoshi.yaml`, decoded strictly: a
 | `discover` | Per-person repository discovery, on unless `enabled` is `false` (`discover.orgs` fixes the organization scope); see [Repository discovery](#repository-discovery) |
 | `retention_days` | `samples` (default 30) and `analyses` (default 365) |
 | `github` | API URL, App id and key, installation id, webhook secret, OAuth client |
-| `oidc` | Issuer and audience that sampler tokens must carry; the action input `audience` must equal it (default `mitoshi`) |
+| `oidc` | Issuer and audience that sampler tokens must carry. The issuer follows from `github.api_url`; the action input `audience` must equal it (default `mitoshi`) |
 | `identity`, `policy_file` | Sign-in provider and access policy: [auth and access](07-auth-and-access.md) |
-| `actions_config` | Path of a `mitoshi.yaml` for [detectors, rules and sinks](08-configuration.md) |
+| `actions_config` | Path of a `mitoshi.yaml` for [detectors, rules and destinations (`sinks`)](08-configuration.md) |
 
 ## Storage
 
@@ -58,7 +58,7 @@ The file is JSON or YAML (the same subset as `mitoshi.yaml`, decoded strictly: a
 
 ## Webhooks and the GitHub App
 
-`deploy/github-app/manifest.json` is the App manifest. Its permissions are read-only (actions, checks, metadata, pull requests) and its events are `workflow_run`, `workflow_job` and `check_run`.
+`deploy/github-app/manifest.json` is the App manifest. It asks for [six rights](#the-rights-of-the-app), all of them read only, and its events are `workflow_run`, `workflow_job`, `check_run`, `pull_request`, `pull_request_review`, `push`, `member`, `repository` and `membership`. An App that was registered earlier keeps its old list: add what is missing at GitHub, in the settings of the App under **Permissions & events**.
 
 1. Copy the manifest and replace the placeholder URL with your `public_url`.
 2. Create the App from it and generate a private key.
@@ -66,6 +66,28 @@ The file is JSON or YAML (the same subset as `mitoshi.yaml`, decoded strictly: a
 4. Install the App on the organization and note the installation id.
 
 Every delivery is checked by HMAC.
+
+### The rights of the App
+
+What each right is for, and what stops working without it, also when you take it away from the App at GitHub later. If your rules ask for less, leave out a right together with its events: GitHub sends an event only to an App that has the right for it.
+
+The App that [`mitoshi app create`](../DEPLOY.md#own-github-app-for-a-local-serve) makes for one machine asks for the same rights without **Members**, and gets no events.
+
+| Right | What it is for | Its events | Without it |
+|---|---|---|---|
+| **Actions** | Runs with their jobs, steps, logs, artifacts and caches | `workflow_run`, `workflow_job` | There is nothing to show: every page is made from the runs |
+| **Checks** | The checks of a pull request, the annotations of a job, the samples that a job keeps in a check run, and the signs of a run that never started | `check_run` | Pull requests show no checks, and the reason for a failure comes from the log alone |
+| **Contents** | One file: the workflow file of a run, as it was at its commit. GitHub grants the right for the whole repository; Mitoshi asks for no other file | `push` | The pipeline has no lines between its jobs, the time limit of a job is not known, **Workflow file** is empty, and **What to change** works out the order of the jobs from their times. A push reaches an open pull request with the next look at GitHub |
+| **Members** (organization) | Roles that you give to a GitHub team, for people who sign in through this App | `member`, `membership` | Nobody gets a role by team. A person who lost access keeps it for up to 60 seconds; with the events it ends at once |
+| **Metadata** | The names, visibility and topics of the repositories, and whether a person may read them | `repository` | It cannot be left out: GitHub gives it to every App |
+| **Pull requests** | Pull requests with their files and reviews | `pull_request`, `pull_request_review` | There are no pull requests, no run is compared with the branch it goes into, and **Delivery** has no lead time |
+
+The App does not ask for the rights below. Add one at GitHub when you want what it brings.
+
+- **Deployments**, read: **Delivery** counts the deploys to a GitHub environment. Without it, name a workflow or a branch there.
+- **Administration**, read: which checks a branch requires, and the self-hosted runners of a repository.
+- **Self-hosted runners** of the organization, read: how many of them are busy.
+- The rights to write that the [actions of the portal](../DEPLOY.md#opt-in-write-actions-from-the-portal) need. They are off, and `deploy/github-app/manifest.json` never has them.
 
 ## Deploy
 
@@ -81,7 +103,7 @@ Check it:
 curl -fsS https://actions.example.org/healthz
 ```
 
-`GET /metrics` serves Prometheus text. For GitHub Enterprise Server set `github.api_url` to `https://<ghes-host>/api/v3` and `oidc.issuer` to `https://<ghes-host>/_services/token`.
+`GET /metrics` serves Prometheus text. For GitHub Enterprise Server set `github.api_url` to `https://<ghes-host>/api/v3`; see [GitHub Enterprise Server](../DEPLOY.md#github-enterprise-server) and [without internet access](../DEPLOY.md#without-internet-access).
 
 ## Samplers pushing to the server
 

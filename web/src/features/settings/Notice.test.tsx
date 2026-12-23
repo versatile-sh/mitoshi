@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Provider } from 'react-redux'
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createStore } from '../../app/store'
 import { Notice } from './Notice'
 
@@ -12,6 +12,7 @@ const html = (guide?: Parameters<typeof Notice>[0]['guide']): string =>
   )
 
 beforeEach(() => vi.stubGlobal('location', { pathname: '/settings/ai', search: '', href: '' }))
+afterEach(() => vi.unstubAllGlobals())
 
 describe('a section that has nothing to show', () => {
   it('says why, and offers no button that does nothing', () => {

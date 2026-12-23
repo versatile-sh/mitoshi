@@ -197,6 +197,10 @@ type sink struct {
 	cancel context.CancelFunc
 }
 
+type hearing func(kind string, run model.Run) bool
+
+func always(string, model.Run) bool { return true }
+
 func (s *sink) hears(kind string, run model.Run) bool { return !completedAt(run).Before(s.since[kind]) }
 
 func (s *sink) hearsAny(run model.Run) bool {

@@ -1,19 +1,34 @@
-import { copyFileSync, existsSync, globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, globSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { readPosts, type Post } from '../src/blog';
 import { aiCrawlers } from '../src/crawlers';
-import { headersFile } from '../src/headers';
-import { groupRedirects, groups, routeOf } from '../src/nav';
+import { docsUrls } from '../src/docs-urls';
+import { groups, routeOf } from '../src/nav';
 import { installScript } from '../src/install';
+import { languages, missingPages, pathIn, plainPath } from '../src/languages';
 import { markdown, readPages } from '../src/pages';
+import { languagesOf } from '../src/translations';
 import { installCommand, rawUrl, repoBlob, repoUrl, siteUrl, skillPath, skillUrl } from '../src/site';
 
 const out = join(import.meta.dir, '../build/client');
-const pages = readPages(join(import.meta.dir, '../content/docs'));
+const content = join(import.meta.dir, '../content');
+const [english, ...others] = languages;
+const pages = readPages(join(content, 'docs'));
+const translated = new Map(others.map((language) => [language.id as string, readPages(join(content, 'translations', language.id), language)]));
+const pagesIn = ({ id }: { id: string }) => translated.get(id) ?? pages;
+const everyPage = languages.flatMap(pagesIn);
 const posts = readPosts(join(import.meta.dir, '..'));
 if (posts.length === 0) throw new Error('content/blog has no posts');
 
-const prerendered = globSync('**/*.html', { cwd: out }).filter((file) => file !== '__spa-fallback.html');
+rmSync(join(out, '__spa-fallback.html'));
+for (const path of missingPages) {
+  const page = join(out, path);
+  renameSync(join(page, 'index.html'), `${page}.html`);
+  rmSync(page, { recursive: true });
+  rmSync(`${page}.data`, { force: true });
+}
+const drawn = globSync('**/*.html', { cwd: out });
+const prerendered = drawn.filter((file) => !file.endsWith('404.html'));
 if (!prerendered.includes('index.html')) throw new Error('Missing prerendered home page');
 const modulePreload = /<link rel="modulepreload"[^>]*\/>/g;
 const bootScript = /<script type="module" async="">([\s\S]*?)<\/script>/;
@@ -30,16 +45,13 @@ const deferHydration = (html: string) =>
     if (/^import\s/m.test(dynamic)) throw new Error('boot script keeps a static import');
     return `<script type="module">${afterLoad}${dynamic}</script>`;
   });
-for (const file of [...prerendered, '__spa-fallback.html']) {
+for (const file of drawn) {
   const path = join(out, file);
   const html = readFileSync(path, 'utf8');
   writeFileSync(path, deferHydration(html.replace(modulePreload, '')));
 }
-for (const page of pages) {
-  const file = `${page.url.slice(1)}/index.html`;
-  if (!prerendered.includes(file)) throw new Error(`Missing prerendered page ${file}`);
-}
-for (const file of ['blog/index.html', ...posts.map((p) => `${p.url.slice(1)}/index.html`)]) {
+for (const url of [...docsUrls(), ...languages.flatMap((language) => ['/blog', ...posts.map((post) => post.url)].map((path) => pathIn(language, path)))]) {
+  const file = `${url.slice(1)}/index.html`;
   if (!prerendered.includes(file)) throw new Error(`Missing prerendered page ${file}`);
 }
 for (const file of prerendered) {
@@ -49,19 +61,14 @@ for (const file of prerendered) {
   if (!/<meta\b[^>]*\sname="description"/i.test(head)) throw new Error(`${file}: missing description`);
   if (/<meta\b(?=[^>]*\sname=["']robots["'])[^>]*\scontent=["'][^"']*\bnoindex\b/i.test(head)) throw new Error(`${file}: unexpected noindex`);
 }
-const fallback = readFileSync(join(out, '__spa-fallback.html'), 'utf8');
-for (const tag of ['<title>Mitoshi · Page not found</title>', '<meta name="robots" content="noindex"/>']) {
-  if (!fallback.includes(tag)) throw new Error(`__spa-fallback.html is missing ${tag}`);
-}
-
-for (const page of pages) {
+for (const page of everyPage) {
   const file = join(out, `${page.url}.md`);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, markdown(page));
 }
 
 const postMarkdown = (post: Post) => {
-  const text = readFileSync(join(import.meta.dir, '../content/blog', `${post.slug}.mdx`), 'utf8');
+  const text = readFileSync(join(content, 'blog', `${post.slug}.mdx`), 'utf8');
   const body = text.replace(/^---\n[\s\S]*?\n---\n?/, '').trim();
   return `# ${post.title}\n\n> ${post.description}\n\n${post.date} · ${post.author}\n\n${body}\n`;
 };
@@ -117,15 +124,20 @@ writeFileSync(join(out, 'llms-full.txt'), pages.map((p) => `${markdown(p)}\nSour
 
 const newest = (dates: (string | undefined)[]) => dates.filter((d): d is string => !!d).sort().at(-1);
 const docsNewest = newest(pages.map((p) => p.updated));
-const urls = [
-  { path: '', lastmod: newest([docsNewest, posts[0]!.date]) },
-  ...pages.map((p) => ({ path: p.url, lastmod: p.updated || (p.url === '/docs' ? docsNewest : undefined) })),
-  { path: '/blog', lastmod: posts[0]!.date },
-  ...posts.map((p) => ({ path: p.url, lastmod: p.date })),
-];
+const addressOf = (path: string) => `${siteUrl}${path === '/' ? '' : path}`;
+const urls = languages.flatMap((language) => [
+  { path: pathIn(language, '/'), lastmod: newest([docsNewest, posts[0]!.date]) },
+  ...pagesIn(language).map((p) => ({ path: p.url, lastmod: p.updated || (plainPath(p.url) === '/docs' ? docsNewest : undefined) })),
+  { path: pathIn(language, '/blog'), lastmod: posts[0]!.date },
+  ...(language === english ? posts.map((p) => ({ path: p.url, lastmod: p.date })) : []),
+]);
+const inLanguages = (path: string) => {
+  const written = languagesOf(plainPath(path));
+  return written.length > 1 ? written.map((language) => `<xhtml:link rel="alternate" hreflang="${language.tag}" href="${addressOf(pathIn(language, path))}"/>`).join('') : '';
+};
 writeFileSync(
   join(out, 'sitemap.xml'),
-  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${siteUrl}${u.path}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`,
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.map((u) => `<url><loc>${addressOf(u.path)}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}${inLanguages(u.path)}</url>`).join('\n')}\n</urlset>\n`,
 );
 writeFileSync(join(out, 'robots.txt'), `User-agent: *\nAllow: /\n\n${aiCrawlers.map((bot) => `User-agent: ${bot}\nAllow: /\n`).join('\n')}\nSitemap: ${siteUrl}/sitemap.xml\n`);
 
@@ -191,18 +203,8 @@ const expires = new Date(Date.now() + 180 * 24 * 3600 * 1000).toISOString();
 mkdirSync(join(out, '.well-known'), { recursive: true });
 writeFileSync(
   join(out, '.well-known/security.txt'),
-  `Contact: ${repoUrl}/security/advisories/new\nExpires: ${expires}\nPreferred-Languages: en\nPolicy: ${repoBlob}SECURITY.md\nCanonical: ${siteUrl}/.well-known/security.txt\n`,
+  `Contact: ${repoUrl}/security/advisories/new\nExpires: ${expires}\nPreferred-Languages: en, pt\nPolicy: ${repoBlob}SECURITY.md\nCanonical: ${siteUrl}/.well-known/security.txt\n`,
 );
-
-copyFileSync(join(out, '__spa-fallback.html'), join(out, '404.html'));
-const htmlFiles = globSync('**/*.html', { cwd: out }).filter((f) => f !== '__spa-fallback.html');
-const routes = htmlFiles.map((f) => {
-  const route = f === 'index.html' ? '/' : f === '404.html' ? '/404.html' : `/${f.replace(/\/index\.html$/, '')}`;
-  return { route, html: readFileSync(join(out, f), 'utf8') };
-});
-writeFileSync(join(out, '_headers'), headersFile(routes, ['/*.md', '/*.data', '/*.txt', '/*.xml', '/*.png', '/*.svg', '/install', '/api/search']));
-
-writeFileSync(join(out, '_redirects'), `${Object.entries(groupRedirects).map(([from, to]) => `${from} ${to} 302`).join('\n')}\n`);
 
 let installed = false;
 if (existsSync(installScript)) {
@@ -212,4 +214,4 @@ if (existsSync(installScript)) {
   console.warn(`postbuild: ${installScript} does not exist; /install is not served`);
 }
 if (!existsSync(join(import.meta.dir, '../../../', skillPath))) console.warn(`postbuild: ${rawUrl}${skillPath} has no source in this checkout`);
-console.log(`postbuild: ${pages.length} Markdown pages, llms.txt, llms-full.txt, sitemap.xml (${urls.length} URLs), robots.txt, blog/rss.xml, blog/feed.xml, ${posts.length} post .md, security.txt, 404.html, _headers (${routes.length} pages), _redirects (${Object.keys(groupRedirects).length} groups)${installed ? ', install' : ''}`);
+console.log(`postbuild: ${everyPage.length} Markdown pages, llms.txt, llms-full.txt, sitemap.xml (${urls.length} URLs), robots.txt, blog/rss.xml, blog/feed.xml, ${posts.length} post .md, security.txt, 404.html${installed ? ', install' : ''}`);

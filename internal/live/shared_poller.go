@@ -59,7 +59,7 @@ func (p *Poller) reload(ctx context.Context, r *repoState) {
 		p.report(err)
 		return
 	}
-	p.storeRows(r, p.rowsOf(r, runs))
+	p.listed(r, runs)
 }
 
 func (p *Poller) stored(r *repoState, ref model.RunRef) (model.Run, bool) {
@@ -127,7 +127,7 @@ func (p *Poller) applyStored(ctx context.Context, r *repoState, run model.Run) {
 		}
 	}
 	r.mu.Unlock()
-	p.finishHook(r, rows)
+	p.finishHook(r, run.SHA, rows)
 	if p.follower() {
 		for _, w := range ws {
 			if err := p.refreshWatch(ctx, r, w, modeLight); err != nil {

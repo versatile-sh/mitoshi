@@ -61,7 +61,7 @@ describe('the search of the gallery', () => {
   })
 
   it('needs every word, wherever it stands', () => {
-    expect(names(matching('median wait'))).toEqual(['wait'])
+    expect(names(matching('usual wait'))).toEqual(['wait'])
     expect(matching('failure penguin')).toEqual([])
   })
 
@@ -109,15 +109,23 @@ describe('the filters that a panel does not follow', () => {
   it('are all but one repository for a panel that asks the server for a sum', () => {
     expect(leftOut('cost-total', 'var-repo=a/b')).toEqual([])
     expect(leftOut('cost-total', 'var-repo=a/b&var-repo=a/c')).toEqual(['repo'])
-    expect(leftOut('cost-total', 'var-repo=a/b&var-branch=main')).toEqual(['branch'])
+    expect(leftOut('queue-hours', 'var-repo=a/b&var-branch=main')).toEqual(['branch'])
   })
 
   it('do not name the repository for a panel that compares all of them', () => {
     expect(leftOut('queue-repos', 'var-repo=a/b&var-event=push')).toEqual(['event'])
   })
 
-  it('leave a workflow of one repository to the trends', () => {
+  it('are not the one workflow of a panel whose page is narrowed by it', () => {
     expect(leftOut('trends-p50', 'var-repo=a/b&var-workflow=ci')).toEqual([])
-    expect(leftOut('trends-p50', 'var-workflow=ci')).toEqual(['workflow'])
+    expect(leftOut('tuning-next', 'var-workflow=ci')).toEqual([])
+    expect(leftOut('trends-p50', 'var-workflow=ci&var-workflow=lint')).toEqual(['workflow'])
+    expect(leftOut('tuning-usage', 'var-repo=a/b&var-workflow=ci')).toEqual(['workflow'])
+    expect(leftOut('cost-total', 'var-repo=a/b&var-workflow=ci&var-ref=pr')).toEqual([])
+  })
+
+  it('are all but the repository for a budget, which is for every run of it', () => {
+    expect(leftOut('cost-budgets', 'var-repo=a/b')).toEqual([])
+    expect(leftOut('cost-budgets', 'var-repo=a/b&var-workflow=ci&var-ref=pr')).toEqual(['workflow', 'ref'])
   })
 })

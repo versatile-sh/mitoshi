@@ -13,7 +13,7 @@
 2026-12-18T13:17:31.5000000Z done in 11.0s
 2026-12-18T13:17:37.0000000Z ##[group]Run docker build .
 2026-12-18T13:17:37.0000000Z ##[endgroup]
-2026-12-18T13:18:20.7500000Z #1 [internal] load build definition from Dockerfile
-2026-12-18T13:19:04.5000000Z #5 [build 2/6] COPY go.mod go.sum ./
-2026-12-18T13:19:48.2500000Z #11 exporting layers done
-2026-12-18T13:20:32.0000000Z Post job cleanup.
+2026-12-18T13:18:26.0000000Z #1 [internal] load build definition from Dockerfile
+2026-12-18T13:19:15.0000000Z #5 [build 2/6] COPY go.mod go.sum ./
+2026-12-18T13:20:04.0000000Z #11 exporting layers done
+2026-12-18T13:20:53.0000000Z Post job cleanup.

@@ -6,8 +6,8 @@ export type Cloth = {
   style: { setProperty: (name: string, value: string) => void }
 }
 
-/** Something of the picture with a look of its own: a node, or the row of one job in it. */
-export type Part = Rect & { el: Cloth }
+/** Something of the picture with a look of its own: a node, or the row of one job in it. Each says its level of detail under a name of its own, so that the browser does not look for a change of a node in every row. */
+export type Part = Rect & { el: Cloth; says: 'detail' | 'rowDetail' }
 
 export type Dressing = {
   know: (parts: readonly Part[]) => void
@@ -30,10 +30,10 @@ export const createDressing = (): Dressing => {
     const detail = detailAt(view.z)
     const look = `${text} ${detail}`
     const wear = (some: readonly Part[]): void => {
-      for (const { el } of some) {
+      for (const { el, says } of some) {
         worn.set(el, look)
         el.style.setProperty('--text', text)
-        el.dataset['detail'] = detail
+        el.dataset[says] = detail
       }
     }
     wear(parts.filter((p) => !worn.has(p.el)))

@@ -72,7 +72,7 @@ func TestProgramsRunFromACopyThatNobodyChanges(t *testing.T) {
 	if !gone(home) {
 		t.Error("the copy of the old version is still there")
 	}
-	if fs := first.Extra.Detectors[0].Detect(Sample()); len(fs) != 1 || !strings.Contains(fs[0].Title, "was replaced") {
+	if fs := first.Extra.Detectors[0].Detect(Sample()); len(fs) != 1 || !strings.Contains(fs[0].Happened, "was replaced") {
 		t.Errorf("a version that is gone answered %+v", fs)
 	}
 	home = h.entries["hosts"].live.home.dir
@@ -96,7 +96,7 @@ func TestAProgramThatFailsSaysWhy(t *testing.T) {
 	keep(h, p)
 	s, in := h.Current(), Sample()
 	for range 3 {
-		if fs := s.Extra.Detectors[0].Detect(in); len(fs) != 1 || fs[0].Severity != model.SeverityInfo || !strings.Contains(fs[0].Title, "exit status 3") || strings.Contains(fs[0].Title, "table") {
+		if fs := s.Extra.Detectors[0].Detect(in); len(fs) != 1 || fs[0].Severity != model.SeverityInfo || !strings.Contains(fs[0].Happened, "exit status 3") || strings.Contains(fs[0].Title+fs[0].Happened, "table") {
 			t.Errorf("findings = %+v", fs)
 		}
 	}

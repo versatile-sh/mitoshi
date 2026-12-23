@@ -1,7 +1,5 @@
 import { isPlainRecord } from '../../lib/record'
 
-export const CHAT_SCHEMA = 'mitoshi.chat/1'
-
 export const turnErrorCodes = [
   'budget_exceeded',
   'provider_unavailable',

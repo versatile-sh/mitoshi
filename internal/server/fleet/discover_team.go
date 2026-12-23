@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/discover"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
@@ -138,7 +139,14 @@ func (v *Resolver) Mode(sess *auth.Session) string {
 
 func discoveryKey(sess *auth.Session) string { return "team:" + strings.ToLower(sess.Login()) }
 
-// DiscoveredFor lists the repositories sess can read inside the allowlist and org, following the new ones.
+func (d *TeamDiscovery) follow(repos []string) {
+	for _, repo := range repos {
+		d.note(repo, d.Follow != nil && d.Follow(repo))
+	}
+	d.Sweep()
+}
+
+// DiscoveredFor lists the repositories sess can read inside the allowlist and org, following the new ones unless the request reads ahead.
 func (v *Resolver) DiscoveredFor(r *http.Request, sess *auth.Session, org string) []string {
 	d := v.Discover
 	if d == nil {
@@ -148,9 +156,11 @@ func (v *Resolver) DiscoveredFor(r *http.Request, sess *auth.Session, org string
 	if v.Mode(sess) == DiscoveryGitHub {
 		res, err := d.Finder.Find(r.Context(), discoveryKey(sess), nil, d.List(sess.Token()))
 		if err != nil {
-			v.Log.Warn("repository discovery failed", "err", err.Error())
+			v.Log.WarnContext(r.Context(), "repository discovery failed", "err", err.Error())
 		}
-		notePushes(d.Push, res)
+		if !ahead.Is(r.Context()) {
+			notePushes(d.Push, res)
+		}
 		found = append(found, res.Repos...)
 	}
 	out := make([]string, 0, len(found))
@@ -158,14 +168,11 @@ func (v *Resolver) DiscoveredFor(r *http.Request, sess *auth.Session, org string
 		if !httpx.ValidRepo(repo) || !v.Scope.Allows(repo) || !inOrg(repo, org) {
 			continue
 		}
-		added := false
-		if d.Follow != nil {
-			added = d.Follow(repo)
-		}
-		d.note(repo, added)
 		out = append(out, repo)
 	}
-	d.Sweep()
+	if !ahead.Is(r.Context()) {
+		d.follow(out)
+	}
 	return out
 }
 

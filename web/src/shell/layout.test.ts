@@ -21,7 +21,7 @@ describe('navModeOf', () => {
 describe('readsTimeRange', () => {
   it('offers the range where it changes what is shown', () => {
     expect(readsTimeRange({ name: 'e2e' })).toBe(true)
-    expect(readsTimeRange({ name: 'e2e', repo: 'a/b', tab: 'tests' })).toBe(true)
+    expect(readsTimeRange({ name: 'e2e', only: 'a/b', tab: 'tests' })).toBe(true)
   })
 
   it('offers none over the history of one test, which has its newest results whatever their date', () => {

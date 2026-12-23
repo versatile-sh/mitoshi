@@ -19,6 +19,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/mcp"
 	"github.com/versatile-sh/mitoshi/internal/reach"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
@@ -34,6 +35,7 @@ const (
 	chatListMax    = 100
 	turnLeaseSlack = 30 * time.Second
 	sweepEvery     = time.Hour
+	refRows        = 100
 )
 
 type chatContext struct {
@@ -234,7 +236,7 @@ func (s *Handlers) handleChat(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusTooManyRequests, "too many active turns")
 		return
 	}
-	defer func() { _ = s.opt.AI.Chats.EndTurn(context.WithoutCancel(ctx), c.Tenant, turnID) }()
+	defer s.endTurn(ctx, c.Tenant, turnID)
 	var history []conv.Message
 	if existing {
 		if history, err = s.opt.AI.Chats.Messages(ctx, c.Tenant, actor, c.ID); err != nil {
@@ -254,6 +256,12 @@ func (s *Handlers) handleChat(w http.ResponseWriter, r *http.Request) {
 		Sink:   &chatSink{s: s, actor: actor, tenant: c.Tenant, owner: actor, convID: c.ID},
 		Tenant: c.Tenant, User: actor, Context: c.Context, History: history, Message: msg, Now: s.now,
 	}, c, turnID)
+}
+
+func (s *Handlers) endTurn(ctx context.Context, tenant, turnID string) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), core.StateTimeout)
+	defer cancel()
+	_ = s.opt.AI.Chats.EndTurn(ctx, tenant, turnID)
 }
 
 func (s *Handlers) chatTarget(w http.ResponseWriter, r *http.Request, body chatRequest, tenants []string, actor, msg string) (conv.Conversation, bool, bool) {
@@ -325,7 +333,7 @@ func (s *Handlers) streamChat(w http.ResponseWriter, r *http.Request, turn agent
 		case <-r.Context().Done():
 			return
 		case <-ping.C:
-			if sse.Ping() != nil {
+			if sse.Comment("ping") != nil {
 				return
 			}
 		case ev, open := <-events:
@@ -336,7 +344,7 @@ func (s *Handlers) streamChat(w http.ResponseWriter, r *http.Request, turn agent
 				inputs[ev.CallID] = ev.Input
 			}
 			name, data := s.chatEvent(ev, c, inputs[ev.CallID])
-			if sse.Send(name, ev.Seq, data) != nil {
+			if sse.Send(name, int64(ev.Seq), data) != nil {
 				return
 			}
 		}
@@ -398,6 +406,9 @@ func RefFor(tool string, input json.RawMessage) *ChatRef {
 					q[k] = v
 				}
 			case float64:
+				if k == "limit" {
+					v = min(max(v, 1), refRows)
+				}
 				q[k] = strconv.FormatInt(int64(v), 10)
 			}
 		}
@@ -417,7 +428,11 @@ func RefFor(tool string, input json.RawMessage) *ChatRef {
 	case "get_delivery":
 		return &ChatRef{Path: "/api/delivery", Query: pick("repo", "deploy", "since", "until")}
 	case "search_logs":
-		return &ChatRef{Path: "/api/logs", Query: pick("query", "repo", "limit", "since", "until")}
+		q := pick("query", "limit", "since", "until")
+		if repo, _ := in["repo"].(string); repo != "" {
+			q["query"] += ` repo:"` + repo + `"`
+		}
+		return &ChatRef{Path: "/api/logs", Query: q}
 	case "get_pr":
 		return &ChatRef{Path: "/api/pr", Query: pick("repo", "number")}
 	}
@@ -494,7 +509,8 @@ func (s *Handlers) handleChatDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor := auth.ActorOf(user)
-	ctx := context.WithoutCancel(r.Context())
+	ctx, done := httpx.Finish(r.Context())
+	defer done()
 	c, found := s.findChat(ctx, s.assistantTenants(ctx, user), actor, r.PathValue("id"))
 	if !found {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")

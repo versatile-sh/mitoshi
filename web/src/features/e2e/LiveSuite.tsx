@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
 import { href, runHref, type TestsFocus } from '../../app/route'
-import { plural } from '../../lib/format'
+import { count, plural } from '../../lib/format'
 import { useMedia, useRoomForLists } from '../../lib/media'
 import { Cell, Empty, Segmented, Stat, StatGrid } from '../../ui'
 import { withPane, type RunRoute } from '../run/tabs'
 import { useLiveClock } from './liveClock'
 import { LiveMachines } from './LiveMachines'
+import { FEW, STEP } from './liveRows'
 import { LiveSpecs, NotListed, type Links } from './LiveSpecs'
 import { isAtWork, type LiveMachine, type LiveTotals, type LiveView } from './liveView'
 import './liveSuite.css'
@@ -30,10 +31,11 @@ const specsText = (
     [over ? of((m) => m.specs.left) : 0, 'not ended'],
     [of((m) => m.carried), 'earlier'],
   ]
-  const said = facts.filter(([n]) => n > 0).map(([n, what]) => `${n} ${what}`)
+  const said = facts.filter(([n]) => n > 0).map(([n, what]) => `${count(n)} ${what}`)
+  const doing = said.slice(0, 2).join(', ') || (over ? 'all it was given' : 'no spec runs now')
   return {
-    value: known ? `${ended} of ${of((m) => m.planned ?? 0)}${more}` : String(ended),
-    sub: said.slice(0, 2).join(', ') || (over ? 'all it was given' : 'no spec runs now'),
+    value: count(ended),
+    sub: known ? `of ${count(of((m) => m.planned ?? 0))}${more}, ${doing}` : doing,
   }
 }
 
@@ -82,7 +84,7 @@ const Totals = ({ view, over, when }: { view: LiveView; over: boolean; when: str
           id="live-failed"
           title={`Failed ${when}`}
           info="Tests that failed on their last attempt, and spec files that failed without a failed test. A test in a machine's report and in what came live counts once."
-          value={String(t.failed + t.whole)}
+          value={count(t.failed + t.whole)}
           tone={t.failed + t.whole > 0 ? 'danger' : 'neutral'}
           sub={failedText(t)}
         />
@@ -93,7 +95,7 @@ const Totals = ({ view, over, when }: { view: LiveView; over: boolean; when: str
           {...(untold || deaf
             ? { off: untold ? NO_TESTS : 'Not available: a JUnit file does not tell which tests are flaky.' }
             : {
-                value: String(t.flaky),
+                value: count(t.flaky),
                 tone: t.flaky > 0 ? ('warn' as const) : ('neutral' as const),
                 sub: flakyText(t),
               })}
@@ -102,7 +104,7 @@ const Totals = ({ view, over, when }: { view: LiveView; over: boolean; when: str
           id="live-passed"
           title={`Passed ${when}`}
           info="Tests that passed on their first attempt, of every test that a spec which ended told. A spec without tests ended, but its runner did not list them."
-          {...(untold ? { off: NO_TESTS } : { value: String(t.passed), sub: passedText(t) })}
+          {...(untold ? { off: NO_TESTS } : { value: count(t.passed), sub: passedText(t) })}
         />
         <Ended machines={view.machines} over={over} />
       </StatGrid>
@@ -175,7 +177,7 @@ export const LiveSuite = ({
       <div className={`panel-frame${room ? '' : ' is-whole'} live-frame`}>
         <Cell
           id="live-specs"
-          size={room || narrow ? 'fill' : 'grow'}
+          size={room ? 'fill' : 'grow'}
           body="list"
           scroll
           title={`Specs ${when}`}
@@ -197,7 +199,14 @@ export const LiveSuite = ({
           }
         >
           {shown.length > 0 ? (
-            <LiveSpecs key={kept} specs={shown} hidden={hidden} newest={view.specs[0]?.at ?? 0} to={to} />
+            <LiveSpecs
+              key={kept}
+              specs={shown}
+              hidden={hidden}
+              newest={view.specs[0]?.at ?? 0}
+              to={to}
+              first={narrow ? FEW : STEP}
+            />
           ) : (
             <>
               <Nothing kept={kept} over={over} />

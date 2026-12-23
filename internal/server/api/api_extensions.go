@@ -182,7 +182,7 @@ func (s *Handlers) panelRows(ctx context.Context, from string, repos []string, s
 			RunsConsidered: c.RunsConsidered, RunsAnalysed: c.RunsAnalysed, RunsFailed: c.RunsFailed, Truncated: c.Truncated || c.RunsUnread > 0, Pending: c.Pending,
 		}
 	}
-	refs, truncated := s.statsTargets(repos, since, until, "", "", false)
+	refs, truncated := s.statsTargets(repos, since, until, "", "")
 	if from == extension.FromTests {
 		if len(refs) > testsRunsTotal {
 			refs, truncated = refs[:testsRunsTotal], true
@@ -190,8 +190,8 @@ func (s *Handlers) panelRows(ctx context.Context, from string, repos []string, s
 		runs, failed, pending := s.scanTestsLoaded(ctx, refs)
 		return eachOf(runs, s.testRows), coverageOf(refs, len(runs), failed, pending, truncated)
 	}
-	views, failed, pending := s.timedRuns(ctx, refs)
-	return eachOf(views, s.jobRows(s.prices())), coverageOf(refs, len(views), failed, pending, truncated)
+	attempts, read, failed, pending := s.timedRuns(ctx, refs)
+	return eachOf(attempts, s.jobRows(s.prices())), coverageOf(refs, read, failed, pending, truncated)
 }
 
 func coverageOf(refs []scanRef, analysed, failed, pending int, truncated bool) model.StatsCoverage {
@@ -212,7 +212,7 @@ func broke(c model.Conclusion) bool {
 func (s *Handlers) runRow(ref scanRef) extension.Row {
 	rs := ref.rs
 	row := extension.Row{
-		At: rs.CreatedAt, Failed: broke(rs.Conclusion),
+		At: rs.CreatedAt, Passed: rs.Conclusion == model.ConclusionSuccess, Failed: broke(rs.Conclusion),
 		Text: map[string]string{
 			"repo": ref.repo, "workflow": rs.Workflow, "branch": rs.Branch, "event": rs.Event, "ref": s.RefOf(ref.repo, rs),
 			"actor": rs.Actor, "conclusion": string(rs.Conclusion),
@@ -241,16 +241,19 @@ func (s *Handlers) textOf(run model.Run, more ...string) map[string]string {
 func (s *Handlers) jobRows(prices cost.Table) func(v model.RunView) iter.Seq[extension.Row] {
 	return func(v model.RunView) iter.Seq[extension.Row] {
 		return func(yield func(extension.Row) bool) {
-			for _, j := range v.Jobs {
+			for _, j := range v.Ran() {
 				if j.Status != model.StatusCompleted || j.Conclusion == model.ConclusionSkipped {
 					continue
 				}
 				row := extension.Row{
-					At: v.Run.CreatedAt, Failed: broke(j.Conclusion), Number: map[string]float64{},
+					At: v.Run.CreatedAt, Passed: j.Conclusion == model.ConclusionSuccess, Failed: broke(j.Conclusion), Number: map[string]float64{},
 					Text: s.textOf(v.Run, "job", model.JobKey(j.Job), "runner", cost.Class(j.Job), "conclusion", string(j.Conclusion)),
 				}
 				if j.StartedAt != nil {
-					row.Number["duration"], row.Number["queue"], row.Number["cost"] = j.DurationS, j.QueueS, prices.Job(j.Job, v.At)
+					row.Number["duration"], row.Number["cost"] = j.DurationS, prices.Job(j.Job, v.At)
+					if !j.CreatedAt.After(*j.StartedAt) {
+						row.Number["queue"] = j.QueueS
+					}
 				}
 				if !yield(row) {
 					return
@@ -274,7 +277,7 @@ func (s *Handlers) testRows(t runTests) iter.Seq[extension.Row] {
 	return func(yield func(extension.Row) bool) {
 		for _, c := range t.Tests.Cases {
 			row := extension.Row{
-				At: t.Run.CreatedAt, Failed: c.Failing(), Flaky: c.Flaky, Number: map[string]float64{},
+				At: t.Run.CreatedAt, Passed: c.Status == model.TestPassed, Failed: c.Failing(), Flaky: c.Flaky, Number: map[string]float64{},
 				Text: s.textOf(t.Run, "test", c.Name, "suite", c.Suite, "file", c.File, "status", string(c.Status)),
 			}
 			if c.Status != model.TestSkipped && !c.Cached {

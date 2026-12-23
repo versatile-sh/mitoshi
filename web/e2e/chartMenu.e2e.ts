@@ -52,7 +52,7 @@ test.describe('the charts of a panel', () => {
     const { file, body } = await saved(page, 'Run duration', 'Download CSV')
     expect(file.suggestedFilename()).toMatch(/^mitoshi-run-duration-[\dT-]+Z\.csv$/)
     const [head, ...rows] = body.toString().trimEnd().split('\r\n')
-    expect(head).toBe('From (UTC),To (UTC),Median (s),p95 (s)')
+    expect(head).toBe('From (UTC),To (UTC),Usual (s),Slowest 5% (s)')
     expect(rows.length).toBeGreaterThan(10)
     for (const row of rows) expect(row).toMatch(/^[\d-]+T[\d:.]+Z,[\d-]+T[\d:.]+Z(,[\d.]*){2}$/)
     expect(rows.some((row) => /,\d+(\.\d+)?,/.test(row))).toBe(true)
@@ -108,7 +108,7 @@ test.describe('the charts of a panel', () => {
     }
     expect(await files('Download CSV')).toMatch(/^Time \(UTC\),CPU \(%\),Memory \(%\)/)
     const svg = await files('Download picture (SVG)')
-    expect(svg).toContain('>90% saturation line</text>')
+    expect(svg).toContain('>90%, nearly full</text>')
     expect(svg).toMatch(/<line [^>]*stroke-dasharray="3 2"/)
   })
 

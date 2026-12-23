@@ -32,6 +32,28 @@ describe('headlineOf', () => {
     expect(headlineOf(boxes(waiting))).toBe('1 job waiting')
   })
 
+  it('says first what went wrong, and that instead of the longest path', () => {
+    const running = { name: 'a', status: 'in_progress' as const, started_at: at(0) }
+    expect(headlineOf(boxes(running), 'b failed.')).toBe('b failed. 1 job running')
+    const path = [
+      { name: 'a', started_at: at(0), critical: true },
+      { name: 'b', started_at: at(1), critical: true },
+    ]
+    expect(headlineOf(boxes(...path), 'b failed.')).toBe('b failed.')
+  })
+
+  it('says how many jobs were not run again, after what went wrong or still runs and before the path', () => {
+    const old = { name: 'old', started_at: at(0), kept: true }
+    const running = { name: 'a', status: 'in_progress' as const, started_at: at(1) }
+    const path = [
+      { name: 'a', started_at: at(1), critical: true },
+      { name: 'b', started_at: at(2), critical: true },
+    ]
+    expect(headlineOf(boxes(old, ...path))).toBe('1 job did not run again. Longest path: a, then b')
+    expect(headlineOf(boxes(old, ...path), 'b failed.')).toBe('b failed. 1 job did not run again.')
+    expect(headlineOf(boxes(old, running))).toBe('1 job running. 1 job did not run again.')
+  })
+
   it('says nothing when one job was the whole path', () => {
     expect(headlineOf(boxes({ name: 'a', started_at: at(0), critical: true }))).toBe('')
     expect(headlineOf([])).toBe('')

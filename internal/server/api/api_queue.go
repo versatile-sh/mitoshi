@@ -14,50 +14,21 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/queue"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
-	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
-// Queue serves queue wait per runner label and repository, and saturation over the selected time range.
+// Queue serves waiting time per runner label and repository, and saturation from the moment on since which every run was read.
 func (s *Handlers) Queue(w http.ResponseWriter, r *http.Request) {
-	if !s.requireLinked(w, r) {
-		return
-	}
-	since, until, ok := timeRange(w, r, s.now())
+	ask, ok := s.tuningAsk(w, r, false)
 	if !ok {
 		return
 	}
-	org, ok := orgParam(w, r)
-	if !ok {
-		return
-	}
-	repos, ok := s.readableRepos(w, r, org, rbac.ActionReadRuns)
-	if !ok {
-		return
-	}
-	refs, truncated := s.statsTargets(repos, since, until, "", "", true)
-	actx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
+	ctx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()
-	views, failed, pending := s.lightRuns(actx, refs)
-	now := s.now()
-	if until.IsZero() {
-		until = now
-	}
-	inv, status := s.runnerInventory(actx, refs)
-	rep := BuildQueue(views, since, until, now, inv)
-	rep.Runners = status
-	rep.Coverage = model.StatsCoverage{RunsConsidered: len(refs), RunsAnalysed: len(views), RunsFailed: failed, Truncated: truncated, Pending: pending}
+	q := s.queueRuns(ctx, ask)
+	inv, status := s.runnerInventory(ctx, q.refs)
+	rep := queue.Build(q.jobsSince(time.Time{}), q.whole, ask.until, s.now(), inv)
+	rep.Runners, rep.Reads, rep.Coverage = status, q.reads, q.coverage
 	httpx.WriteJSON(w, http.StatusOK, rep)
-}
-
-// BuildQueue builds the queue report of the given runs.
-func BuildQueue(views []model.RunView, since, until, now time.Time, inv queue.Inventory) model.QueueReport {
-	var entries []queue.Entry
-	for _, v := range views {
-		for _, jv := range v.Jobs {
-			entries = append(entries, queue.Entry{Repo: v.Run.Repo, Job: jv.Job})
-		}
-	}
-	return queue.Build(entries, since, until, now, inv)
 }
 
 const runnerWorkers = 4

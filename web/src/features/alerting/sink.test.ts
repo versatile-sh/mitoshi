@@ -64,7 +64,7 @@ describe('the form of a sink', () => {
     const draft = { ...sinkDraft(undefined), name: 'Team Hook', flaky: '250', repos: 'acme/shop storefront' }
     expect(Object.keys(sinkMistakes(draft, []))).toEqual(['name', 'flaky', 'repos'])
     expect(sinkMistakes({ ...draft, name: 'slack' }, ['slack'])['name']).toBe(
-      'There is a sink with this name.',
+      'There is a destination with this name.',
     )
     expect(sinkMistakes({ ...draft, name: 'team', flaky: '0', repos: 'acme/*' }, ['slack'])).toEqual({})
   })

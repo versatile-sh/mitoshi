@@ -35,7 +35,15 @@ const html = (config: AppConfig): string =>
   )
 
 const local = (status: Partial<GithubStatus>) => {
-  github = { source: 'gh', connected: true, scopes: null, rate: null, problem: '', ...status }
+  github = {
+    source: 'gh',
+    connected: true,
+    scopes: null,
+    rate: null,
+    problem: '',
+    tokenPage: 'https://ghes.example.org/settings/tokens',
+    ...status,
+  }
   return html({ mode: 'local', repos: [], empty_reason: 'signed_out' })
 }
 
@@ -149,12 +157,30 @@ describe('NoFollowedRepos', () => {
       expect(out).not.toContain('Sign in to see your repositories')
     })
 
-    it('says that GitHub is not connected when no token was found, with the command that signs in', () => {
+    it('says that nobody is signed in, with the command that does it', () => {
       const out = local({ source: 'none', connected: false })
       expect(out).toContain('GitHub is not connected')
-      expect(out).toContain('found no token')
+      expect(out).toContain('you are not signed in there yet')
       expect(out).toContain('gh auth login')
       expect(out).not.toContain('placeholder="owner/repo"')
+    })
+
+    it('says where gh and a token come from, on the GitHub it reads', () => {
+      const out = local({ source: 'none', connected: false })
+      expect(out).toMatch(/href="https:\/\/cli\.github\.com"[^>]*>Get it from GitHub</)
+      expect(out).toMatch(/href="https:\/\/ghes\.example\.org\/settings\/tokens"[^>]*>make a token</)
+      expect(out).toContain('export MITOSHI_TOKEN=')
+    })
+
+    it('offers sample data to somebody who has nothing to see yet', () => {
+      for (const status of [
+        {},
+        { source: 'none', connected: false },
+        { connected: false, problem: 'unreachable' },
+      ])
+        expect(local(status)).toMatch(
+          /<a class="btn[^>]*href="\/\?demo=?" target="_blank"[^>]*><span[^>]*>See an example</,
+        )
     })
 
     it('says that the network failed, and does not ask to sign in', () => {
@@ -168,6 +194,7 @@ describe('NoFollowedRepos', () => {
       const out = local({ source: 'MITOSHI_TOKEN', connected: false, problem: 'bad_credentials' })
       expect(out).toContain('Set MITOSHI_TOKEN to a new token, then start Mitoshi again')
       expect(out).toContain('export MITOSHI_TOKEN=')
+      expect(out).toMatch(/href="https:\/\/ghes\.example\.org\/settings\/tokens"[^>]*>Make a new token</)
       expect(out).not.toContain('gh auth login')
     })
   })

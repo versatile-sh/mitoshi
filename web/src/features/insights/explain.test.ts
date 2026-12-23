@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { Finding, Metric } from '../../model/types'
-import { costOf, fixOf, happenedOf, matterOf, titleOf } from './explain'
+import { costOf, fixOf, titleOf } from './explain'
 
 const finding = (
   detector: string,
@@ -34,74 +34,25 @@ const shards = finding('PAR001', 'rebalance_shards', {
   jobs: 4,
 })
 
-describe('happenedOf', () => {
-  it('states what the detector saw from its own numbers', () => {
-    expect(happenedOf(shards)).toBe(
-      'The slowest of 4 jobs in this matrix ran 13m 42s against a mean of 5m 05s, 2.70× the mean.',
-    )
-    expect(
-      happenedOf(finding('PAR006', 'add_runner_capacity', { jobs: 10, total_s: 3307, worst_s: 628 })),
-    ).toBe('10 jobs waited for a runner: 55m 07s in total, the longest 10m 28s.')
-    expect(happenedOf(finding('QUE001', 'add_runner_capacity', { jobs: 12, p50_s: 20, p95_s: 400 }))).toBe(
-      '12 jobs on one runner label waited for a runner: the p95 wait was 6m 40s, the median 20s.',
-    )
-    expect(happenedOf(finding('REL003', 'raise_or_cut_timeout', { duration_s: 1829, timeout_s: 1800 }))).toBe(
-      'The job ran 30m 29s against a timeout of 30m 00s, 102% of the limit.',
-    )
-  })
-
-  it('never claims a chain longer than the run it is part of', () => {
-    expect(
-      happenedOf(finding('PAR002', 'shorten_critical_path', { jobs: 7, path_s: 2400, wall_s: 1478 })),
-    ).toBe(
-      '7 jobs ran one after another up to the end of the 24m 38s run. Only these jobs decide when the run ends.',
-    )
-    expect(
-      happenedOf(finding('PAR002', 'shorten_critical_path', { jobs: 3, path_s: 600, wall_s: 900 })),
-    ).toBe(
-      '3 jobs ran one after another up to the end of the 15m 00s run, 10m 00s of work in all. Only these jobs decide when the run ends.',
-    )
-  })
-
-  it('names out-of-memory kills and counts one as one', () => {
-    expect(happenedOf(finding('RES003', 'reduce_memory', { oom_kills: 1 }))).toContain('1 time')
-  })
-
-  it('falls back to the title when a number is missing', () => {
-    expect(happenedOf(finding('PAR001', 'rebalance_shards', {}))).toBe('title of PAR001')
-    expect(happenedOf(finding('FAIL001', 'fix_failure', {}))).toBe('title of FAIL001')
-  })
-})
-
-const said = (title: string): string => titleOf({ occurrence: null, title })
-
 describe('titleOf', () => {
-  it('counts one as one and tells time as the rest of the page does', () => {
-    expect(said('1 jobs waited for a runner: 334 s in total')).toBe(
-      '1 job waited for a runner: 5m 34s in total',
-    )
-    expect(said('11 jobs waited for a runner: 45 s in total')).toBe(
-      '11 jobs waited for a runner: 45s in total',
+  it('is the title of the newest finding, else the one of the group', () => {
+    expect(titleOf({ occurrence: shards, title: 'An older title' })).toBe('title of PAR001')
+    expect(titleOf({ occurrence: null, title: '3 jobs waited for a free machine' })).toBe(
+      '3 jobs waited for a free machine',
     )
   })
 
-  it('says how often the same step ran', () => {
-    expect(said('12x the same install step: 1177 s of runner time')).toBe(
-      'The same install step 12 times, 19m 37s in all',
+  it('names what took longer than usual', () => {
+    const slow = finding(
+      'REG001',
+      'investigate_regression',
+      {},
+      {
+        title: 'Took 47s, usually 2s',
+        untrusted: { job: 'build', step: 'Install' },
+      },
     )
-  })
-
-  it('never says a word twice', () => {
-    expect(said('shards shards are unbalanced')).toBe('Shards are unbalanced')
-  })
-})
-
-describe('matterOf', () => {
-  it('has a reason for each built-in detector and none for others', () => {
-    for (const id of ['PAR001', 'PAR005', 'RES003', 'REL003', 'REG001']) {
-      expect(matterOf(finding(id, 'x', {})).length).toBeGreaterThan(20)
-    }
-    expect(matterOf(finding('FAIL001', 'fix_failure', {}))).toBe('')
+    expect(titleOf({ occurrence: slow, title: slow.title })).toBe('Install took 47s, usually 2s (job build)')
   })
 })
 
@@ -120,9 +71,9 @@ describe('costOf', () => {
     expect(costOf(f)).toEqual({ text: '8m 38s of time and $0.40', method: 'to the mean' })
   })
 
-  it('names runner time for duplicate work', () => {
+  it('names machine time for duplicate work', () => {
     const f = finding('PAR005', 'share_step_result', {}, { savings: { seconds: 600, usd: null } })
-    expect(costOf(f)?.text).toBe('10m 00s of runner time')
+    expect(costOf(f)?.text).toBe('10m 00s of machine time')
   })
 })
 
@@ -161,11 +112,20 @@ describe('fixOf', () => {
     expect(fixOf(finding('ORG001', 'custom_rule', {}))).toBeNull()
   })
 
+  it('does not offer more machines for a job the run does not wait for', () => {
+    const fix = fixOf(
+      finding('PAR004', 'speed_up_step', { path_jobs: 0 }, { untrusted: { step: 'Run the unit tests' } }),
+    )
+    expect(fix?.code).toContain('name: "Run the unit tests"')
+    expect(fix?.code).not.toContain('matrix')
+  })
+
   it('covers every action kind a built-in detector emits', () => {
     const kinds = [
       'rebalance_shards',
       'shorten_critical_path',
       'split_step',
+      'speed_up_step',
       'share_step_result',
       'add_runner_capacity',
       'reduce_setup',

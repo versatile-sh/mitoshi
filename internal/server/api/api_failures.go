@@ -84,7 +84,7 @@ func (s *Handlers) failuresOf(ctx context.Context, refs []scanRef) model.Failure
 			if jobs == nil {
 				jobs = []string{}
 			}
-			run.Hits = append(run.Hits, model.CauseHit{Cause: n, Jobs: jobs, Flaky: c.flaky})
+			run.Hits = append(run.Hits, model.CauseHit{Cause: n, Jobs: jobs, Lines: c.lines, Flaky: c.flaky})
 		}
 		rep.Runs = append(rep.Runs, run)
 	}

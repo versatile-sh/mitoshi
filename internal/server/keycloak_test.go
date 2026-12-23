@@ -1,11 +1,14 @@
 package server
 
 import (
+	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -42,13 +45,17 @@ type keycloakRun struct {
 	public string
 	second string
 	github string
+	mark   string
 	admin  *realmAdmin
 	store  model.Store
+	log    syncBuffer
 	ahead  atomic.Int64
 	seats  atomic.Int64
 }
 
 func (k *keycloakRun) now() time.Time { return time.Now().Add(time.Duration(k.ahead.Load())) }
+
+func (k *keycloakRun) gitHubAccount(person string) string { return person + "-" + k.mark }
 
 func (k *keycloakRun) provider(t *testing.T, id string, change func(*oidc.IDP)) *oidc.IDP {
 	t.Helper()
@@ -105,8 +112,9 @@ func gitHubStandIn(t *testing.T) string {
 	return s.URL
 }
 
-func (k *keycloakRun) replica(t *testing.T, shared *state.Stores) http.Handler {
+func (k *keycloakRun) replica(t *testing.T, name string, shared *state.Stores) http.Handler {
 	t.Helper()
+	log := slog.New(slog.NewTextHandler(&k.log, nil)).With("replica", name)
 	bindings, err := rbac.NewBindingStore([]rbac.Binding{
 		{Provider: byGroup, Group: "platform", Role: "admin"},
 		{Provider: byGroup, Group: "quality", Role: "viewer"},
@@ -117,11 +125,11 @@ func (k *keycloakRun) replica(t *testing.T, shared *state.Stores) http.Handler {
 	}
 	a := &auth.Auth{
 		Keys: secrets.FixedRing(testKey), ClientID: "cid", ClientSecret: secrets.Fixed("csecret"), PublicURL: k.public, WebBase: k.github,
-		Now: k.now, State: shared, Bindings: bindings, NewClient: func(token string) core.RepoReader { return signedReader(token) },
+		Now: k.now, State: shared, Log: log, Bindings: bindings, NewClient: func(token string) core.RepoReader { return signedReader(token) },
 		IDPs: map[string]auth.IdentityProvider{byGroup: k.provider(t, byGroup, nil), byFactor: k.provider(t, byFactor, nil)},
 	}
 	policy := rbac.BindingsPolicy()
-	return New(Deps{Hub: newFakeHub(), UI: testUI, Now: k.now, Store: k.store}, Options{
+	return New(Deps{Hub: newFakeHub(), UI: testUI, Now: k.now, Logger: log, Store: k.store}, Options{
 		Mode: core.ModeServer, Auth: a, Policy: policy, Authz: &guard.PolicyAuthorizer{Auth: a, Policy: policy}, PublicURL: k.public, State: shared,
 		Repos: []string{"o/web"}, SCIMToken: secrets.Fixed(ssoScimToken), SCIMProvider: byGroup, TrustedProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")},
 	}).Handler()
@@ -136,10 +144,10 @@ func sharedStates(t *testing.T) (first, second *state.Stores) {
 	return one, one
 }
 
-func newKeycloakRun(t *testing.T, server string) *keycloakRun {
+func newKeycloakRun(t *testing.T, server string, first, second *state.Stores) *keycloakRun {
 	t.Helper()
 	doc := readRealm(t)
-	k := &keycloakRun{realm: doc, server: strings.TrimRight(server, "/"), github: gitHubStandIn(t)}
+	k := &keycloakRun{realm: doc, server: strings.TrimRight(server, "/"), github: gitHubStandIn(t), mark: strings.ToLower(rand.Text()[:8])}
 	k.admin = &realmAdmin{server: k.server, realm: doc.Realm, who: doc.person(t, "root"), client: ownClient(nil)}
 	var err error
 	if k.store, err = store.Open("memory"); err != nil {
@@ -147,8 +155,7 @@ func newKeycloakRun(t *testing.T, server string) *keycloakRun {
 	}
 	one, two := httptest.NewUnstartedServer(nil), httptest.NewUnstartedServer(nil)
 	k.public, k.second = "http://"+one.Listener.Addr().String(), "http://"+two.Listener.Addr().String()
-	first, second := sharedStates(t)
-	one.Config.Handler, two.Config.Handler = k.replica(t, first), k.replica(t, second)
+	one.Config.Handler, two.Config.Handler = k.replica(t, "first", first), k.replica(t, "second", second)
 	one.Start()
 	two.Start()
 	t.Cleanup(one.Close)
@@ -159,8 +166,18 @@ func newKeycloakRun(t *testing.T, server string) *keycloakRun {
 	return k
 }
 
-func (k *keycloakRun) browser(github string) *testBrowser {
-	return newTestBrowser(k.public, fmt.Sprintf("198.51.100.%d", k.seats.Add(1)), github)
+func (k *keycloakRun) browser(person string) *testBrowser {
+	return newTestBrowser(k.public, fmt.Sprintf("198.51.100.%d", k.seats.Add(1)), k.gitHubAccount(person))
+}
+
+func (k *keycloakRun) showsItsLog(t *testing.T) {
+	t.Helper()
+	before := len(k.log.String())
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Logf("the servers wrote:\n%s", k.log.String()[before:])
+		}
+	})
 }
 
 func (k *keycloakRun) signIn(t *testing.T, b *testBrowser, provider, name string) testPage {
@@ -171,9 +188,9 @@ func (k *keycloakRun) signIn(t *testing.T, b *testBrowser, provider, name string
 
 func (k *keycloakRun) enter(t *testing.T, provider, name string) *testBrowser {
 	t.Helper()
-	b := k.browser(name + "-gh")
+	b := k.browser(name)
 	if p := k.signIn(t, b, provider, name); p.at.String() != k.public+"/" || p.code != http.StatusOK {
-		t.Fatalf("%s did not arrive: %d at %s, error %q", name, p.code, p.at.Path, p.at.Query().Get("error"))
+		t.Fatalf("%s did not arrive: %d at %s, error %q, reason %q", name, p.code, p.at.Path, p.at.Query().Get("error"), p.at.Query().Get("reason"))
 	}
 	return b
 }
@@ -181,6 +198,16 @@ func (k *keycloakRun) enter(t *testing.T, provider, name string) *testBrowser {
 func (k *keycloakRun) asks(t *testing.T, b *testBrowser, replica, path string) testPage {
 	t.Helper()
 	p, _ := b.once(t, http.MethodGet, replica+path, strings.TrimPrefix(k.public, "http://"), nil)
+	return p
+}
+
+func (k *keycloakRun) tells(t *testing.T, b *testBrowser, replica, path string, body map[string]any) testPage {
+	t.Helper()
+	raw, err := json.Marshal(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, _ := b.send(t, http.MethodPost, replica+path, strings.TrimPrefix(k.public, "http://"), "application/json", bytes.NewReader(raw))
 	return p
 }
 
@@ -223,7 +250,7 @@ func (k *keycloakRun) holds(t *testing.T, b *testBrowser, role string, admin int
 		if err := json.Unmarshal([]byte(k.asks(t, b, replica, "/api/config").body), &doc); err != nil {
 			t.Fatal(err)
 		}
-		if !slices.Equal(doc.Roles, []string{role}) || !slices.Equal(doc.Repos, []string{"o/web"}) || !strings.HasSuffix(doc.User, "-gh") {
+		if !slices.Equal(doc.Roles, []string{role}) || !slices.Equal(doc.Repos, []string{"o/web"}) || !strings.HasSuffix(doc.User, "-"+k.mark) {
 			t.Fatalf("role %v, repositories %v, user %q; want the role %s", doc.Roles, doc.Repos, doc.User, role)
 		}
 		if got := k.asks(t, b, replica, "/api/admin/access").code; got != admin {
@@ -264,13 +291,16 @@ var keycloakScenarios = []struct {
 	{"a rotated key is picked up", kcRotation},
 	{"a disabled person cannot renew", kcDisabled},
 	{"a directory that takes a person off wins over the provider", kcDirectory},
+	{"a person who was made again gets the GitHub account once it is released", kcMadeAgain},
 }
 
-func runKeycloakScenarios(t *testing.T, server string) {
+func runKeycloakScenarios(t *testing.T, k *keycloakRun) {
 	t.Helper()
-	k := newKeycloakRun(t, server)
 	for _, s := range keycloakScenarios {
-		t.Run(s.name, func(t *testing.T) { s.run(t, k) })
+		t.Run(s.name, func(t *testing.T) {
+			k.showsItsLog(t)
+			s.run(t, k)
+		})
 	}
 }
 
@@ -294,7 +324,8 @@ func TestKeycloak(t *testing.T) {
 			t.Fatalf("no realm at %s: %v", address, err)
 		}
 	}
-	runKeycloakScenarios(t, server)
+	first, second := sharedStates(t)
+	runKeycloakScenarios(t, newKeycloakRun(t, server, first, second))
 }
 
 func failed(steps []auth.CheckStep) []string {
@@ -327,18 +358,20 @@ func kcCheck(t *testing.T, k *keycloakRun) {
 }
 
 func kcCode(t *testing.T, k *keycloakRun) {
-	b, idp := k.browser("vera-gh"), k.provider(t, byGroup, nil)
-	verifier := strings.Repeat("v", 64)
-	good := k.code(t, b, idp, "vera", "nonce-1", verifier)
+	idp, verifier := k.provider(t, byGroup, nil), strings.Repeat("v", 64)
+	good := k.code(t, k.browser("vera"), idp, "vera", "nonce-1", verifier)
 	if _, err := idp.Exchange(t.Context(), good, verifier, "nonce-1"); err != nil {
 		t.Fatalf("a good code: %v", err)
 	}
-	for _, c := range []struct{ name, code, verifier, nonce, want string }{
-		{"used twice", good, verifier, "nonce-1", auth.ReasonCode},
-		{"another nonce", k.code(t, b, idp, "vera", "nonce-2", verifier), verifier, "nonce-3", auth.ReasonNonce},
-		{"another verifier", k.code(t, k.browser("vera-gh"), idp, "vera", "nonce-4", verifier), strings.Repeat("w", 64), "nonce-4", auth.ReasonCode},
+	if _, err := idp.Exchange(t.Context(), good, verifier, "nonce-1"); auth.ReasonOf(err) != auth.ReasonCode {
+		t.Errorf("a code that is used twice: %v, want %s", err, auth.ReasonCode)
+	}
+	for _, c := range []struct{ name, verifier, nonce, want string }{
+		{"another nonce", verifier, "nonce-3", auth.ReasonNonce},
+		{"another verifier", strings.Repeat("w", 64), "nonce-2", auth.ReasonCode},
 	} {
-		if _, err := idp.Exchange(t.Context(), c.code, c.verifier, c.nonce); auth.ReasonOf(err) != c.want {
+		code := k.code(t, k.browser("vera"), idp, "vera", "nonce-2", verifier)
+		if _, err := idp.Exchange(t.Context(), code, c.verifier, c.nonce); auth.ReasonOf(err) != c.want {
 			t.Errorf("%s: %v, want %s", c.name, err, c.want)
 		}
 	}
@@ -361,7 +394,7 @@ func tokenPart(t *testing.T, token string, part int) map[string]any {
 func kcClaims(t *testing.T, k *keycloakRun) {
 	idp := k.provider(t, byGroup, nil)
 	verifier := strings.Repeat("c", 64)
-	who, err := idp.Exchange(t.Context(), k.code(t, k.browser("ada-gh"), idp, "ada", "n", verifier), verifier, "n")
+	who, err := idp.Exchange(t.Context(), k.code(t, k.browser("ada"), idp, "ada", "n", verifier), verifier, "n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -381,7 +414,7 @@ func kcClaims(t *testing.T, k *keycloakRun) {
 	if age := k.now().Sub(who.AuthTime); age < -time.Minute || age > 5*time.Minute {
 		t.Errorf("signed in %s ago", age)
 	}
-	roles, err := k.provider(t, byFactor, nil).Exchange(t.Context(), k.code(t, k.browser("tess-gh"), k.provider(t, byFactor, nil), "tess", "n", verifier), verifier, "n")
+	roles, err := k.provider(t, byFactor, nil).Exchange(t.Context(), k.code(t, k.browser("tess"), k.provider(t, byFactor, nil), "tess", "n", verifier), verifier, "n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -411,7 +444,7 @@ func (k *keycloakRun) refusal(t *testing.T, p testPage) url.Values {
 }
 
 func kcOutside(t *testing.T, k *keycloakRun) {
-	b := k.browser("otto-gh")
+	b := k.browser("otto")
 	if q := k.refusal(t, k.signIn(t, b, byGroup, "otto")); q.Get("error") != "no_access" || q.Get("request") == "" {
 		t.Fatalf("refusal = %v", q)
 	}
@@ -422,7 +455,7 @@ func kcOutside(t *testing.T, k *keycloakRun) {
 
 func kcFactor(t *testing.T, k *keycloakRun) {
 	k.holds(t, k.enter(t, byFactor, "tess"), "viewer", http.StatusNotFound)
-	b := k.browser("vera-gh")
+	b := k.browser("vera")
 	if q := k.refusal(t, k.signIn(t, b, byFactor, "vera")); q.Get("error") != "login_failed" || q.Get("reason") != auth.ReasonLevel {
 		t.Fatalf("a password alone: %v", q)
 	}
@@ -484,7 +517,7 @@ func kcSignOutThere(t *testing.T, k *keycloakRun) {
 func kcRotation(t *testing.T, k *keycloakRun) {
 	idp, verifier := k.provider(t, byGroup, nil), strings.Repeat("r", 64)
 	key := func() string {
-		who, err := idp.Exchange(t.Context(), k.code(t, k.browser("vera-gh"), idp, "vera", "n", verifier), verifier, "n")
+		who, err := idp.Exchange(t.Context(), k.code(t, k.browser("vera"), idp, "vera", "n", verifier), verifier, "n")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -514,7 +547,7 @@ func kcDisabled(t *testing.T, k *keycloakRun) {
 	}
 	k.admin.signOut(t, "dora")
 	k.ends(t, b)
-	another := k.browser("dora-gh")
+	another := k.browser("dora")
 	p := k.signIn(t, another, byGroup, "dora")
 	if got := k.signedIn(t, another); got != [2]bool{} {
 		t.Fatalf("a disabled person signs in from another browser: %v", got)
@@ -557,9 +590,34 @@ func kcDirectory(t *testing.T, k *keycloakRun) {
 	}
 	active(false)
 	k.ends(t, b)
-	if q := k.refusal(t, k.signIn(t, k.browser("vera-gh"), byGroup, "vera")); q.Get("reason") != auth.ReasonBlocked {
+	if q := k.refusal(t, k.signIn(t, k.browser("vera"), byGroup, "vera")); q.Get("reason") != auth.ReasonBlocked {
 		t.Fatalf("Keycloak signs the person in and Mitoshi says %v", q)
 	}
 	active(true)
 	k.holds(t, k.enter(t, byGroup, "vera"), "viewer", http.StatusNotFound)
+}
+
+func kcMadeAgain(t *testing.T, k *keycloakRun) {
+	old, ada := k.enter(t, byGroup, "vera"), k.enter(t, byGroup, "ada")
+	k.admin.makeAgain(t, k.realm.person(t, "vera"))
+	b := k.browser("vera")
+	if q := k.refusal(t, k.signIn(t, b, byGroup, "vera")); q.Get("error") != "link_refused" || q.Get("reason") != auth.ReasonTaken {
+		t.Fatalf("the same name with a new id: %v", q)
+	}
+	var doc struct {
+		Links []map[string]any `json:"links"`
+	}
+	list := k.asks(t, ada, k.second, "/api/admin/access/links?q="+k.gitHubAccount("vera"))
+	if err := json.Unmarshal([]byte(list.body), &doc); err != nil || len(doc.Links) != 1 || doc.Links[0]["issuer"] != k.provider(t, byGroup, nil).Issuer {
+		t.Fatalf("links: %d %s %v", list.code, list.body, err)
+	}
+	link := map[string]any{"login": doc.Links[0]["login"], "issuer": doc.Links[0]["issuer"], "sub": doc.Links[0]["sub"]}
+	if p := k.tells(t, ada, k.second, "/api/admin/access/release", link); p.code != http.StatusOK {
+		t.Fatalf("the release: %d %s", p.code, p.body)
+	}
+	k.ends(t, old)
+	if p := b.open(t, http.MethodGet, k.public+"/auth/link?account=choose", nil); p.at.String() != k.public+"/" || p.code != http.StatusOK {
+		t.Fatalf("the link after the release: %d at %s, reason %q", p.code, p.at.Path, p.at.Query().Get("reason"))
+	}
+	k.holds(t, b, "viewer", http.StatusNotFound)
 }

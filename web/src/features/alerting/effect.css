@@ -15,7 +15,7 @@
   background: var(--line);
 }
 .fx-mark[data-state='flagged'] {
-  background: var(--warn);
+  background: var(--warn-fill);
 }
 .fx-mark[data-state='unread'] {
   background: none;

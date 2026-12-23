@@ -12,8 +12,8 @@ export type ZoomToolsProps = {
 
 /** How far in the reader is, then zoom out, zoom in and everything at once; the same three keys do it. */
 export const ZoomTools = ({ zooming, zoom, fit }: ZoomToolsProps) => {
-  const { percent, out, in: closer, next } = useExternalStore(zooming)
-  const whole = next === 'start' ? 'Back to 100%' : 'Show everything'
+  const { percent, start, out, in: closer, next } = useExternalStore(zooming)
+  const whole = next === 'start' ? `Back to ${start}%` : 'Show everything'
   return (
     <div className="zoom-tools" role="group" aria-label="Zoom">
       <output className="zoom-level mono" aria-label="Zoom level">

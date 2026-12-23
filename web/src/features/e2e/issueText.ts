@@ -1,6 +1,7 @@
 import type { RunKey } from '../../api/api'
 import { runHref } from '../../app/route'
 import { plural } from '../../lib/format'
+import { repoWeb } from '../../lib/githubWeb'
 import { isLoopback } from '../../lib/loopback'
 import { safeHref } from '../../lib/safeHref'
 import { titleOf, type RunForAI } from './derive'
@@ -199,7 +200,7 @@ export const githubIssue = (f: IssueFacts): string => {
   return longestThatFits((room) => {
     const words = wordsOf(f, error, room, code)
     const query = new URLSearchParams({ title: words.title, body: markdown(words) })
-    return `https://github.com/${f.run.repo}/issues/new?${query.toString()}`
+    return `${repoWeb(f.run)}/issues/new?${query.toString()}`
   })
 }
 

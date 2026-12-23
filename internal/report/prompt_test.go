@@ -64,7 +64,7 @@ func TestPromptOrdersFailuresThenFindingsBySaving(t *testing.T) {
 		}
 		pos += 1 + i
 	}
-	for _, want := range []string{"- NOW: ratio 2.7 ratio", "- IDEAL: 305 s (mean of 4)", "- duration: 2m05s", "Produce a patch for .github/workflows/ci.yml"} {
+	for _, want := range []string{"- NOW: ratio 2.7 ratio", "- IDEAL: 305 s (mean of 4)", "- duration: 2m 05s", "Produce a patch for .github/workflows/ci.yml"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q", want)
 		}

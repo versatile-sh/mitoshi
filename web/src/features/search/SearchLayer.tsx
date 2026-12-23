@@ -10,6 +10,11 @@ import { holdKeys, takeKeys } from './early'
 const load = () => import('./Search')
 const Search = part(load, (m) => m.Search)
 
+/** Brings all the code of the search, which is drawn only then and in one go: what a Suspense has waited for, React holds back for 300 ms more. */
+const bring = async (): Promise<void> => {
+  await Promise.all([Search.warm(), Palette.warm()])
+}
+
 /** Tells one opening from the next, so that each reads anew what is on screen, also while the one before it still fades out. */
 const useOpening = (open: boolean): number => {
   const [last, setLast] = useState({ open, count: 0 })
@@ -26,11 +31,8 @@ export const SearchLayer = () => {
   const open = useAppSelector((s) => s.ui.paletteOpen)
   const shown = useLinger(open, MOTION.out)
   const opening = useOpening(open)
+  const [here, setHere] = useState(Search.isWarm)
   const close = useCallback(() => dispatch(setPalette(false)), [dispatch])
-  const giveUp = (): void => {
-    close()
-    void Search.warm().catch(() => undefined)
-  }
   useEffect(
     function openWhatWasAskedBefore() {
       takeKeys((text) => {
@@ -45,10 +47,11 @@ export const SearchLayer = () => {
       let stop: (() => void) | null = null
       let gone = false
       const cancel = whenIdle(() => {
-        Palette.preload()
-        void Promise.all([load(), Search.warm()]).then(
+        void Promise.all([load(), bring()]).then(
           ([m]) => {
-            if (!gone) stop = m.keepPlaces(store)
+            if (gone) return
+            stop = m.keepPlaces(store)
+            setHere(true)
           },
           () => undefined,
         )
@@ -64,7 +67,7 @@ export const SearchLayer = () => {
   useEffect(
     function bringTheFieldAndKeepWhatIsTyped() {
       if (!open) return undefined
-      Palette.preload()
+      void bring().then(() => setHere(true), close)
       const stop = holdKeys(
         early.current,
         (text) => {
@@ -79,8 +82,8 @@ export const SearchLayer = () => {
     },
     [open, close],
   )
-  return shown ? (
-    <Boundary fallback={null} resetKey={open} onError={giveUp}>
+  return shown && here ? (
+    <Boundary fallback={null} resetKey={open} onError={close}>
       <Suspense fallback={null}>
         <Search key={opening} typed={typed} />
       </Suspense>

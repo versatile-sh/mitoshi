@@ -67,7 +67,6 @@ func (s *Handlers) openReplay(w http.ResponseWriter, r *http.Request) (*e2e.Repl
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), e2eWait)
 	defer cancel()
-	_ = http.NewResponseController(w).SetWriteDeadline(s.now().Add(e2eMediaDeadline))
 	rep, err := s.e2e.Replay(ctx, v.Run, of)
 	if err != nil {
 		s.replayProblem(w, r, v.Run, err)

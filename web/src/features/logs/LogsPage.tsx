@@ -1,3 +1,4 @@
+import { useVariables } from '../../app/variables'
 import { Cell, Page } from '../../ui'
 import { useFailedReads } from '../failures/fleetApi'
 import { useRepoList } from '../fleet/api'
@@ -13,6 +14,7 @@ const verb = { done: 'have their logs here', doing: 'Reading', ask: 'Read' }
 export const LogsPage = () => {
   const repos = useRepoList()
   const failed = useFailedReads()
+  const { repo } = useVariables()
   const unread = failed.reading > 0 || failed.read < failed.total
   return (
     <Page
@@ -27,7 +29,7 @@ export const LogsPage = () => {
           </Cell>
         ) : (
           <LogSearch
-            fleet
+            fleet={repo.length !== 1}
             fallback={NEWEST_ERRORS}
             reading={failed.reading}
             reader={

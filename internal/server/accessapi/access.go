@@ -1,8 +1,7 @@
-// Package accessapi serves the admin access API: users, bindings, resolve and revoke.
+// Package accessapi serves the admin access API: users, bindings, resolve, revoke and the links to GitHub accounts.
 package accessapi
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -98,6 +97,8 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/admin/access/resolve", s.handleAccessResolve)
 	mux.HandleFunc("PUT /api/admin/access/bindings", s.handleBindingsPut)
 	mux.HandleFunc("POST /api/admin/access/revoke", s.handleAccessRevoke)
+	mux.HandleFunc("GET /api/admin/access/links", s.handleLinks)
+	mux.HandleFunc("POST /api/admin/access/release", s.handleRelease)
 	if s.auth.Device != nil && s.auth.GitHubLoginAllowed() {
 		mux.HandleFunc("POST /auth/device/start", s.sessions.DeviceStart)
 		mux.HandleFunc("POST /auth/device/poll", s.sessions.DevicePoll)
@@ -269,7 +270,9 @@ func (s *Handlers) handleBindingsPut(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, status, why)
 		return
 	}
-	_, err := a.Bindings.Edit(context.WithoutCancel(r.Context()), body.Bindings, expected, actor, func(before, after settings.Record) error {
+	ctx, done := httpx.Finish(r.Context())
+	defer done()
+	_, err := a.Bindings.Edit(ctx, body.Bindings, expected, actor, func(before, after settings.Record) error {
 		detail := "before=" + strconv.Itoa(len(prior)) + " after=" + strconv.Itoa(len(body.Bindings)) +
 			" before_digest=" + httpx.DigestOf(prior) + " after_digest=" + httpx.DigestOf(body.Bindings) +
 			" persisted=" + strconv.FormatBool(a.Bindings.Persistent()) + " version=" + strconv.Itoa(after.Version)

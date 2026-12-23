@@ -181,7 +181,8 @@ func TestMCPHTTPRanksTestsAndTellsTheirCauses(t *testing.T) {
 	h := s.Handler()
 	for _, call := range [][2]string{
 		{`get_e2e_causes {"repo":"o/r","run_id":1}`, `"message":"secret text"`},
-		{`list_e2e_tests {"repo":"o/r","framework":"playwright"}`, `"total":2`},
+		{`list_e2e_tests {"repo":"o/r","framework":"playwright","sort":"all"}`, `"total":2`},
+		{`list_e2e_tests {"repo":"o/r","framework":"playwright"}`, `"sort":"failing"`},
 		{`list_e2e_tests {"repo":"o/r","framework":"go"}`, `"total":0`},
 		{`list_e2e_runs {"repo":"o/r","framework":"go"}`, `"total":0`},
 		{`get_e2e_run {"repo":"o/r","run_id":1,"framework":"playwright"}`, payID},

@@ -11,6 +11,25 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
+func TestHeldPullRequestIsFoundInThePagesOfTheList(t *testing.T) {
+	t.Parallel()
+	for state, limit := range map[string]int{"open": 100, "closed": 50} {
+		p := newPRTestSource(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if !strings.HasSuffix(r.URL.Path, "/pulls") {
+				http.Error(w, `{"message":"Not Found"}`, http.StatusNotFound)
+				return
+			}
+			_, _ = fmt.Fprint(w, `[{"number":8,"title":"in the list","state":"open","head":{"ref":"feat","sha":"abc1234"},"base":{"ref":"main"},"updated_at":"2026-12-20T09:00:00Z"}]`)
+		}))
+		if _, err := p.PullRequestsPage(t.Context(), "o/r", state, limit, ""); err != nil {
+			t.Fatal(err)
+		}
+		if pr, _, ok := p.HeldPullRequest(t.Context(), "o/r", 8); !ok || pr.Title != "in the list" {
+			t.Errorf("%d %s ones: %+v, %v", limit, state, pr, ok)
+		}
+	}
+}
+
 func TestHeldPullRequestAnswersFromWhatWasReadAndNeverAsks(t *testing.T) {
 	t.Parallel()
 	const sha = "0123456789abcdef0123456789abcdef01234567"

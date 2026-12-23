@@ -133,6 +133,11 @@ func (f *fileStore) PutCache(_ context.Context, kind, key string, e model.CacheE
 	if err := packCache(&packed, key, e); err != nil {
 		return err
 	}
+	f.keeping.RLock()
+	defer f.keeping.RUnlock()
+	if f.closed {
+		return os.ErrClosed
+	}
 	if err := os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
 		return err
 	}

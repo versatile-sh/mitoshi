@@ -1,7 +1,6 @@
 package tokenapi
 
 import (
-	"context"
 	"net/http"
 	"strings"
 	"time"
@@ -75,7 +74,9 @@ func (s *Handlers) handleAccountPut(w http.ResponseWriter, r *http.Request) {
 	if created {
 		action, status = "serviceaccount.create", http.StatusCreated
 	}
-	if !s.G.Required(w, r, context.WithoutCancel(r.Context()), actor, action, sa.Name, "role="+sa.Role+" repos="+strings.Join(sa.Repos, ",")) {
+	ctx, done := httpx.Finish(r.Context())
+	defer done()
+	if !s.G.Required(w, r, ctx, actor, action, sa.Name, "role="+sa.Role+" repos="+strings.Join(sa.Repos, ",")) {
 		return
 	}
 	httpx.WriteJSON(w, status, accountOf(sa))
@@ -91,7 +92,9 @@ func (s *Handlers) handleAccountDelete(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	if !s.G.Required(w, r, context.WithoutCancel(r.Context()), actor, "serviceaccount.delete", name, "tokens=revoked") {
+	ctx, done := httpx.Finish(r.Context())
+	defer done()
+	if !s.G.Required(w, r, ctx, actor, "serviceaccount.delete", name, "tokens=revoked") {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

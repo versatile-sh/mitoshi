@@ -22,7 +22,7 @@ func All() []model.Detector {
 	}, append(failureDetectors(), vtcHints{})...)
 }
 
-// CriticalPath returns the job IDs, in time order, of the chain that sets the run end.
+// CriticalPath returns the job IDs, in time order, of the chain that sets the run end, among the jobs that the attempt ran itself.
 // It starts at the last-finishing job and repeatedly steps back to the latest-finishing job that ended before the current one started; it ignores needs.
 func CriticalPath(r model.Run) []int64 {
 	type node struct {
@@ -30,7 +30,7 @@ func CriticalPath(r model.Run) []int64 {
 		start, end time.Time
 	}
 	var nodes []node
-	for _, j := range r.Jobs {
+	for _, j := range r.Ran() {
 		if j.StartedAt == nil || skippedJob(j) {
 			continue
 		}
@@ -91,16 +91,16 @@ func missingInput(in model.Input, d model.Detector) string {
 	for _, n := range d.Needs() {
 		switch n {
 		case "jobs":
-			if len(in.Run.Jobs) == 0 {
+			if len(in.Run.Ran()) == 0 {
 				return "no jobs"
 			}
 		case "samples":
 			if !hasSamples(in.Samples) {
-				return "no runner samples"
+				return "nothing was measured on the machines"
 			}
 		case "history":
 			if len(in.History) == 0 {
-				return "no run history"
+				return "there is no earlier run to compare with"
 			}
 		}
 	}
@@ -114,6 +114,11 @@ func savingsOf(f model.Finding) float64 {
 	return *f.Savings.Seconds
 }
 
+func offPath(f model.Finding) bool {
+	jobs, counted := f.Evidence["path_jobs"]
+	return counted && jobs.V == 0
+}
+
 func sortFindings(fs []model.Finding) {
 	sort.SliceStable(fs, func(a, b int) bool {
 		ra, rb := model.SeverityRank(fs[a].Severity), model.SeverityRank(fs[b].Severity)
@@ -123,11 +128,14 @@ func sortFindings(fs []model.Finding) {
 		if sa, sb := savingsOf(fs[a]), savingsOf(fs[b]); sa != sb {
 			return sa > sb
 		}
+		if oa, ob := offPath(fs[a]), offPath(fs[b]); oa != ob && fs[a].Detector == fs[b].Detector {
+			return ob
+		}
 		return fs[a].ID < fs[b].ID
 	})
 }
 
-// TotalsOf sums a run into wall clock, runner time, queue, billed minutes, cost, critical path and the savings of fs without counting a job twice.
+// TotalsOf sums a run into duration, machine time, waiting time, billed minutes, cost, longest path and the savings of fs without counting a job twice.
 func TotalsOf(in model.Input, fs []model.Finding) model.Totals {
 	now := Clock(in)
 	t := model.Totals{CriticalPath: CriticalPath(in.Run)}
@@ -138,7 +146,7 @@ func TotalsOf(in model.Input, fs []model.Finding) model.Totals {
 		t.WallS = round2(w)
 	}
 	var runner, queue float64
-	for _, j := range in.Run.Jobs {
+	for _, j := range in.Run.Ran() {
 		if !skippedJob(j) {
 			runner += JobDurationS(j, now)
 		}

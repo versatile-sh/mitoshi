@@ -38,6 +38,10 @@ type fileStore struct {
 
 	e2eStep sync.Mutex
 	localFollows
+	localBoards
+
+	keeping sync.RWMutex
+	closed  bool
 }
 
 type fileAudit struct {
@@ -61,6 +65,7 @@ func openFile(dir string) (*fileStore, error) {
 	}
 	f := &fileStore{dir: abs, repos: map[string]*repoIndex{}}
 	f.localFollows = localFollows{edit: f.editFollows}
+	f.localBoards = localBoards{edit: f.editBoards}
 	return f, nil
 }
 
@@ -326,8 +331,7 @@ func (f *fileStore) index(repo string) (*repoIndex, error) {
 	}
 	idx := &repoIndex{runs: map[model.RunRef]model.Run{}}
 	err = readLines(filepath.Join(dir, "runs.jsonl"), func(line []byte) {
-		var r model.Run
-		if json.Unmarshal(line, &r) == nil && validRef(r.RunRef) == nil {
+		if r, err := runOf(line); err == nil && validRef(r.RunRef) == nil {
 			idx.runs[r.RunRef] = r
 			idx.lines++
 		}
@@ -778,4 +782,9 @@ func (f *fileStore) PruneAnalyses(ctx context.Context, before time.Time) (int, e
 	return total, err
 }
 
-func (f *fileStore) Close() error { return nil }
+func (f *fileStore) Close() error {
+	f.keeping.Lock()
+	defer f.keeping.Unlock()
+	f.closed = true
+	return nil
+}

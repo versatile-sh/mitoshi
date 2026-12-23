@@ -12,7 +12,7 @@
   "runs": 6,
   "duration_ms": 9826,
   "first_at": "2026-12-10T02:55:00Z",
-  "last_at": "2026-12-18T13:40:00Z",
+  "last_at": "2026-12-18T13:55:16Z",
   "last_run": {
    "run_id": 50322550099,
    "run_attempt": 1,
@@ -33,7 +33,7 @@
    "framework": "java",
    "runs": 6,
    "first_at": "2026-12-10T02:55:00Z",
-   "last_at": "2026-12-18T13:40:00Z",
+   "last_at": "2026-12-18T13:55:16Z",
    "last_run": {
     "run_id": 50322550099,
     "run_attempt": 1,
@@ -53,7 +53,7 @@
    "framework": "java",
    "runs": 6,
    "first_at": "2026-12-10T02:55:00Z",
-   "last_at": "2026-12-18T13:40:00Z",
+   "last_at": "2026-12-18T13:55:16Z",
    "last_run": {
     "run_id": 50322550099,
     "run_attempt": 1,

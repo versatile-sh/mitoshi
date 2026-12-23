@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { href, parseRoute, type Route } from '../app/route'
-import { navGroups, navIdOf, navPageOf, navPages, navRoute, navSwitchOf, settingsItem } from './nav'
+import {
+  navEntryOf,
+  navGroups,
+  navIdOf,
+  navPageOf,
+  navPages,
+  navRoute,
+  navSwitchOf,
+  settingsItem,
+} from './nav'
 
 const entries = navGroups.flatMap((g) => g.items)
 
@@ -41,11 +50,12 @@ describe('the menu', () => {
       [{ name: 'local' }, 'runs'],
       [{ name: 'run', repo: 'o/r', id: 1, attempt: 0 }, 'runs'],
       [{ name: 'e2e', repo: 'o/r', test: 'ab12' }, 'tests'],
-      [{ name: 'flaky', repo: 'o/r' }, 'tests'],
+      [{ name: 'flaky', only: 'o/r' }, 'tests'],
       [{ name: 'profile' }, 'tests'],
       [{ name: 'trends' }, 'performance'],
       [{ name: 'delivery', only: 'o/r' }, 'performance'],
       [{ name: 'tuning', tab: 'what-if' }, 'performance'],
+      [{ name: 'tuning', tab: 'waste' }, 'performance'],
       [{ name: 'repo', repo: 'o/r', tab: 'trends' }, 'repos'],
       [{ name: 'repo', repo: 'o/r', tab: 'runs' }, 'repos'],
       [{ name: 'queue', only: 'o/r' }, 'performance'],
@@ -69,10 +79,13 @@ describe('the pages of the menu', () => {
       'Flaky tests',
       'Test speed',
       'Interface',
-      'Queue time',
-      'CI cost',
+      'What to change',
+      'Queue',
+      'Runners',
+      'Caches',
+      'Waste',
+      'Cost',
       'Delivery',
-      'Tuning',
     ])
       expect(names).toContain(name)
   })
@@ -96,6 +109,9 @@ describe('the pages of the menu', () => {
       'cost',
       'delivery',
       'tuning',
+      'tuning?tab=runners',
+      'tuning?tab=storage',
+      'tuning?tab=waste',
       'alerting/rules',
       'settings',
     ]
@@ -106,7 +122,14 @@ describe('the pages of the menu', () => {
 
   it('name the page on screen, not the entry it is behind', () => {
     expect(navPageOf({ name: 'flaky' })?.label).toBe('Flaky tests')
-    expect(navPageOf({ name: 'cost' })?.label).toBe('CI cost')
+    expect(navPageOf({ name: 'cost' })?.label).toBe('Cost')
+    expect(navPageOf({ name: 'tuning', tab: 'runners' })?.label).toBe('Runners')
+  })
+
+  it('know the entry they are a view of, when they are one', () => {
+    expect(navEntryOf({ name: 'tuning', tab: 'waste' })?.label).toBe('Performance')
+    expect(navEntryOf({ name: 'flaky' })?.label).toBe('Tests')
+    expect(navEntryOf({ name: 'failures' })).toBeUndefined()
   })
 })
 
@@ -115,16 +138,49 @@ describe('navSwitchOf', () => {
     const s = navSwitchOf({ name: 'queue' })
     expect(s?.title).toBe('Performance')
     expect(s?.value).toBe('queue')
-    expect(s?.views.map((v) => v.label)).toEqual(['Trends', 'Queue', 'Cost', 'Delivery', 'Tuning'])
+    expect(s?.views.map((v) => v.label)).toEqual([
+      'What to change',
+      'Trends',
+      'Queue',
+      'Runners',
+      'Caches',
+      'Waste',
+      'Cost',
+      'Delivery',
+    ])
   })
 
-  it('keeps the repository when the other page can show one', () => {
-    const s = navSwitchOf({ name: 'flaky', repo: 'o/r' })
+  it('opens Performance on what to change first', () => {
+    expect(navRoute('performance')).toEqual({ name: 'tuning' })
+    expect(navSwitchOf({ name: 'tuning' })?.value).toBe('tuning')
+  })
+
+  it('keeps the view a change is tried in under the page it was opened from', () => {
+    expect(navSwitchOf({ name: 'tuning', tab: 'what-if', only: 'o/r', workflow: 'ci' })?.value).toBe('tuning')
+    expect(navSwitchOf({ name: 'tuning', tab: 'waste' })?.value).toBe('waste')
+  })
+
+  it('leaves the filters to the part of the address that every page has in common', () => {
+    const s = navSwitchOf({ name: 'trends', only: 'o/r', workflow: 'ci' })
     expect(s?.views.map((v) => href(v.route))).toEqual([
-      '/tests/results/o/r',
-      '/tests/flaky/o/r',
-      '/tests/speed/o/r',
-      '/tests/interface/o/r',
+      '/tuning',
+      '/trends',
+      '/queue',
+      '/tuning?tab=runners',
+      '/tuning?tab=storage',
+      '/tuning?tab=waste',
+      '/cost',
+      '/delivery',
+    ])
+  })
+
+  it('names the pages of the tests by what they show', () => {
+    const s = navSwitchOf({ name: 'flaky', only: 'o/r' })
+    expect(s?.views.map((v) => href(v.route))).toEqual([
+      '/tests',
+      '/tests/flaky',
+      '/tests/speed',
+      '/tests/interface',
     ])
     expect(s?.views.map((v) => v.label)).toEqual(['Results', 'Flaky', 'Speed', 'Interface'])
   })

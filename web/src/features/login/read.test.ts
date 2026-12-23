@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { AppConfig } from '../../model/types'
-import { loginProblem, loginRequired, readProviders, readSignOut } from './read'
+import { linkAddress, loginProblem, loginRequired, readProviders, readSignOut } from './read'
 
 describe('readProviders', () => {
   it('keeps well formed providers and names them', () => {
@@ -52,8 +52,30 @@ describe('loginProblem', () => {
   ])('answers %s with a line of its own', (_name, said, text) => {
     expect(loginProblem(said, [])?.text).toContain(text)
   })
+  it.each([
+    ['github_account_taken', 'already linked to another sign-in'],
+    ['another_github_account', 'You are linked to another GitHub account'],
+    ['github_account_pinned', 'An administrator named another GitHub account'],
+    ['sign_in_expired', 'took too long'],
+    ['github_refused', 'GitHub did not finish'],
+    ['unknown', 'cannot be linked to your company identity'],
+  ])('says why a GitHub account was not linked: %s', (reason, text) => {
+    expect(loginProblem({ error: 'link_refused', reason }, [])?.text).toContain(text)
+  })
   it('drops a request id that is not one', () => {
     expect(loginProblem({ error: 'login_failed', request: '<img src=x>' }, [])?.request).toBeNull()
+  })
+})
+
+describe('linkAddress', () => {
+  it('lets GitHub answer at once the first time', () => {
+    expect(linkAddress({})).toBe('/auth/link')
+  })
+  it('makes GitHub ask for the account after a refusal', () => {
+    expect(linkAddress({ error: 'link_refused', reason: 'github_account_taken' })).toBe(
+      '/auth/link?account=choose',
+    )
+    expect(linkAddress({ error: 'no_access' })).toBe('/auth/link?account=choose')
   })
 })
 

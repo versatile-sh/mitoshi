@@ -2,11 +2,14 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/mcpapi"
@@ -59,11 +62,11 @@ func toolText(t *testing.T, rec *httptest.ResponseRecorder) (string, bool) {
 func TestMCPHTTPRequiresCredentialInLocalMode(t *testing.T) {
 	t.Parallel()
 	h, _, _ := localMCP(t)
-	if rec := mcpPostReq(h, mcpInit, nil); rec.Code != http.StatusUnauthorized {
-		t.Fatalf("no token: %d", rec.Code)
+	if rec := mcpPostReq(h, mcpInit, nil); rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "a token is required") || !strings.Contains(rec.Body.String(), "mitoshi token") {
+		t.Fatalf("no token: %d %s", rec.Code, rec.Body)
 	}
-	if rec := mcpPostReq(h, mcpInit, func(r *http.Request) { r.Header.Set("Authorization", "Bearer nope") }); rec.Code != http.StatusUnauthorized {
-		t.Fatalf("wrong token: %d", rec.Code)
+	if rec := mcpPostReq(h, mcpInit, func(r *http.Request) { r.Header.Set("Authorization", "Bearer nope") }); rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "changes each time") {
+		t.Fatalf("wrong token: %d %s", rec.Code, rec.Body)
 	}
 }
 
@@ -120,8 +123,74 @@ func TestMCPHTTPDeniesReposOutsideTheAllowlist(t *testing.T) {
 	h, _, _ := localMCP(t)
 	call := `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_runs","arguments":{"repo":"x/y"}}}`
 	text, isErr := toolText(t, mcpPostReq(h, call, withToken))
-	if !isErr || !strings.Contains(text, "not found") {
+	if !isErr || !strings.Contains(text, "not found") || !strings.Contains(text, "--repo x/y") {
 		t.Fatalf("call = %s err=%v", text, isErr)
+	}
+}
+
+func TestMCPHTTPListRunsTakesAStateAndAWorkflowName(t *testing.T) {
+	t.Parallel()
+	const update = "npm_and_yarn in /web for vite - Update #1810799602"
+	h, hub, _ := localMCP(t)
+	hub.runs["o/r"] = []model.RunSummary{
+		{RunRef: model.RunRef{Repo: "o/r", ID: 1}, Workflow: "ci", Status: model.StatusCompleted, Conclusion: model.ConclusionFailure},
+		{RunRef: model.RunRef{Repo: "o/r", ID: 2}, Workflow: "ci", Status: model.StatusCompleted, Conclusion: model.ConclusionSuccess},
+		{RunRef: model.RunRef{Repo: "o/r", ID: 3}, Workflow: "docs", Status: model.StatusInProgress},
+		{RunRef: model.RunRef{Repo: "o/r", ID: 4}, Workflow: update, Title: update, Status: model.StatusCompleted, Conclusion: model.ConclusionCancelled},
+		{RunRef: model.RunRef{Repo: "o/r", ID: 5}, Workflow: "go_modules in /. - Update #1810799401", Status: model.StatusQueued},
+	}
+	for args, want := range map[string]string{
+		`{"repo":"o/r","status":"failure"}`:                 `[1]`,
+		`{"repo":"o/r","status":"in_progress"}`:             `[3]`,
+		`{"repo":"o/r","status":"completed"}`:               `[1 2 4]`,
+		`{"repo":"o/r","workflow":"CI","status":"success"}`: `[2]`,
+		`{"repo":"o/r","workflow":"Dependabot"}`:            `[4 5]`,
+		`{"repo":"o/r","workflow":"` + update + `"}`:        `[4 5]`,
+	} {
+		text, isErr := toolText(t, mcpPostReq(h, mcpCall("list_runs", args), withToken))
+		var out struct {
+			Runs []struct {
+				ID int64 `json:"id"`
+			} `json:"runs"`
+		}
+		if err := json.Unmarshal([]byte(text), &out); err != nil || isErr {
+			t.Fatalf("%s: %s, %v", args, text, err)
+		}
+		ids := make([]int64, len(out.Runs))
+		for i, r := range out.Runs {
+			ids[i] = r.ID
+		}
+		if fmt.Sprint(ids) != want {
+			t.Errorf("%s = %v, want %s", args, ids, want)
+		}
+	}
+	if text, _ := toolText(t, mcpPostReq(h, mcpCall("list_runs", `{"repo":"o/r","status":"cancelled"}`), withToken)); !strings.Contains(text, `"title":"npm in /web for vite"`) || !strings.Contains(text, `"workflow":"Dependabot"`) {
+		t.Errorf("an update of Dependabot: %s", text)
+	}
+	text, isErr := toolText(t, mcpPostReq(h, mcpCall("list_runs", `{"repo":"o/r","workflow":"ci.yml"}`), withToken))
+	if !isErr || !strings.Contains(text, `no recent run of a workflow \"ci.yml\"`) || !strings.Contains(text, `"untrusted":{"names":["ci","docs","Dependabot"]}`) {
+		t.Errorf("a workflow without runs: %s", text)
+	}
+}
+
+func TestMCPHTTPSaysWhyARunCannotBeRead(t *testing.T) {
+	t.Parallel()
+	h, hub, _ := localMCP(t)
+	args := `{"url":"https://github.com/o/r/actions/runs/9"}`
+	for name, tc := range map[string]struct {
+		err  error
+		want string
+	}{
+		"a run that is gone": {&github.APIError{Status: http.StatusNotFound, Message: "Not Found"}, "GitHub knows no such run"},
+		"a wrong token":      {&github.APIError{Status: http.StatusUnauthorized, Message: "Bad credentials"}, "GitHub refused the token"},
+		"a defect of ours":   {errors.New("pq: relation runs does not exist"), "the run could not be read; try again in a moment"},
+	} {
+		hub.viewErr = tc.err
+		for _, tool := range []string{"get_run", "get_diagnosis"} {
+			if text, isErr := toolText(t, mcpPostReq(h, mcpCall(tool, args), withToken)); !isErr || !strings.Contains(text, tc.want) || strings.Contains(text, "pq:") {
+				t.Errorf("%s, %s: %s", name, tool, text)
+			}
+		}
 	}
 }
 

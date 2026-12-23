@@ -15,7 +15,8 @@ const migrateDSNEnv = "MITOSHI_STORE"
 
 // MainMigrate applies the pending Postgres migrations with the schema-owner credential and exits; run it as a job before the servers start in verify mode.
 func MainMigrate(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	fs := cli.New("migrate", "", "Applies the pending migrations of the database with the credential of the schema owner, before the servers start.")
+	fs := cli.New("migrate", "", "Applies the pending migrations of the database with the credential of the schema owner, before the servers start.").
+		Example("mitoshi migrate --config mitoshi.yaml", "run it before you start the new version of the servers")
 	path := fs.String("config", "", "configuration `file` of the server")
 	dsn := fs.String("store", "", "postgres:// `DSN` of the schema owner (default $"+migrateDSNEnv+")")
 	if _, code, ok := fs.Read(args, stdout, stderr); !ok {

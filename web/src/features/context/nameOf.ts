@@ -17,6 +17,8 @@ export const nameOf = (thing: Thing, { run, job, step, test }: Held): string => 
       return test ? `test ${testName(test)}` : 'this test'
     case 'pr':
       return `pull request ${thing.number}`
+    case 'file':
+      return `file ${thing.file}`
     case 'workflow':
       return `workflow ${thing.workflow}`
     case 'repo':

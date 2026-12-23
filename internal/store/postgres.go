@@ -182,11 +182,8 @@ func (p *postgres) GetRun(ctx context.Context, ref model.RunRef) (model.Run, boo
 	if err != nil {
 		return model.Run{}, false, err
 	}
-	var r model.Run
-	if err := json.Unmarshal(raw, &r); err != nil {
-		return model.Run{}, false, err
-	}
-	return r, true, nil
+	r, err := runOf(raw)
+	return r, err == nil, err
 }
 
 func (p *postgres) ListRuns(ctx context.Context, repo string, opt model.ListOptions) ([]model.Run, error) {
@@ -212,8 +209,8 @@ func (p *postgres) ListRuns(ctx context.Context, repo string, opt model.ListOpti
 			if err := rows.Scan(&raw); err != nil {
 				return err
 			}
-			var r model.Run
-			if err := json.Unmarshal(raw, &r); err != nil {
+			r, err := runOf(raw)
+			if err != nil {
 				return err
 			}
 			out = append(out, r)
@@ -369,27 +366,29 @@ func (p *postgres) Audit(ctx context.Context, e model.AuditEntry) error {
 	if err != nil {
 		return err
 	}
+	return p.db.InTx(ctx, tenant, func(tx pgx.Tx) error { return appendAudit(ctx, tx, tenant, e) })
+}
+
+func appendAudit(ctx context.Context, tx pgx.Tx, tenant string, e model.AuditEntry) error {
 	e = normalizeAudit(e)
-	return p.db.InTx(ctx, tenant, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "audit:"+tenant); err != nil {
-			return err
-		}
-		var prev string
-		err := tx.QueryRow(ctx, "SELECT hash FROM audit WHERE tenant = $1 ORDER BY id DESC LIMIT 1", tenant).Scan(&prev)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return err
-		}
-		ref, err := ensureActorRef(ctx, tx, tenant, e.Actor)
-		if err != nil {
-			return err
-		}
-		hashed := e
-		hashed.Actor = "ref:" + ref
-		_, err = tx.Exec(ctx, `INSERT INTO audit (tenant, t, actor, action, target, detail, prev_hash, hash, actor_ref)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-			tenant, e.T, e.Actor, e.Action, e.Target, e.Detail, prev, ChainHash(prev, tenant, hashed), ref)
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "audit:"+tenant); err != nil {
 		return err
-	})
+	}
+	var prev string
+	err := tx.QueryRow(ctx, "SELECT hash FROM audit WHERE tenant = $1 ORDER BY id DESC LIMIT 1", tenant).Scan(&prev)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	ref, err := ensureActorRef(ctx, tx, tenant, e.Actor)
+	if err != nil {
+		return err
+	}
+	hashed := e
+	hashed.Actor = "ref:" + ref
+	_, err = tx.Exec(ctx, `INSERT INTO audit (tenant, t, actor, action, target, detail, prev_hash, hash, actor_ref)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+		tenant, e.T, e.Actor, e.Action, e.Target, e.Detail, prev, ChainHash(prev, tenant, hashed), ref)
+	return err
 }
 
 func ensureActorRef(ctx context.Context, tx pgx.Tx, tenant, actor string) (string, error) {

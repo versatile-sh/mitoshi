@@ -222,22 +222,26 @@ type UITrendPoint struct {
 
 // UIViewStat is a view of the newest run of a workflow.
 type UIViewStat struct {
-	Repo       string `json:"repo"`
-	Workflow   string `json:"workflow"`
-	RunID      int64  `json:"run_id"`
-	RunAttempt int    `json:"run_attempt"`
+	Repo       string    `json:"repo"`
+	Workflow   string    `json:"workflow"`
+	RunID      int64     `json:"run_id"`
+	RunAttempt int       `json:"run_attempt"`
+	RunNumber  int       `json:"run_number"`
+	At         time.Time `json:"at"`
 	UIViewCount
 }
 
 // A11yRuleStat is a rule over the runs of a workflow in the window: in how many of the Checked runs it found something. The counts of the rule are those
 // of the newest run, 0 when it found nothing there.
 type A11yRuleStat struct {
-	Repo       string `json:"repo"`
-	Workflow   string `json:"workflow"`
-	RunID      int64  `json:"run_id"`
-	RunAttempt int    `json:"run_attempt"`
-	Runs       int    `json:"runs"`
-	Checked    int    `json:"checked"`
+	Repo       string    `json:"repo"`
+	Workflow   string    `json:"workflow"`
+	RunID      int64     `json:"run_id"`
+	RunAttempt int       `json:"run_attempt"`
+	RunNumber  int       `json:"run_number"`
+	At         time.Time `json:"at"`
+	Runs       int       `json:"runs"`
+	Checked    int       `json:"checked"`
 	A11yRuleCount
 }
 
@@ -251,7 +255,7 @@ type UIFleet struct {
 }
 
 // UIFleetNote says what a fleet answer was computed over: Partial counts runs that may lack something, and Truncated means that older runs of the
-// window were left out.
+// window were left out. Views, Untouched (those without a used control) and Rules count the whole lists, of which the answer has the first rows.
 type UIFleetNote struct {
 	Repos         int  `json:"repos"`
 	Runs          int  `json:"runs"`
@@ -259,4 +263,7 @@ type UIFleetNote struct {
 	Truncated     bool `json:"truncated"`
 	RunsPerRepo   int  `json:"runs_per_repo"`
 	StoredHistory bool `json:"stored_history"`
+	Views         int  `json:"views"`
+	Untouched     int  `json:"views_untouched"`
+	Rules         int  `json:"rules"`
 }

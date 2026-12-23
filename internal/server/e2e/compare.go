@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/e2ebase"
 	"github.com/versatile-sh/mitoshi/internal/e2estats"
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -107,6 +108,7 @@ func (s *Service) changes(ctx context.Context, repo string, pull int) *e2estats.
 
 func late(ctx context.Context, err error) error {
 	if ctx.Err() != nil {
+		ahead.Miss(ctx)
 		return ErrReading
 	}
 	return err

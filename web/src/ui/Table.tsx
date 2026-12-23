@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react'
+import { useRef, type CSSProperties, type ReactNode } from 'react'
 import { Icon } from './Icon'
 import { useRows } from './rows'
 import { Tip } from './Tip'
@@ -10,12 +10,13 @@ export type TableProps = {
   density?: 'default' | 'roomy' | 'tight'
   sticky?: boolean | 'wide'
   stack?: boolean | 'lines'
+  style?: CSSProperties
   children: ReactNode
 }
 
 /**
  * The one data table: its rows glide to their new place when it is sorted, filtered or refreshed. It scrolls sideways inside its own wrapper; `stack` lays rows on `--dt-cols` and folds each into a labelled card when narrow.
- * With `stack="lines"` a narrow row is lines of plain facts instead: for a list whose facts need no label. `--row` is the height of a row that is not drawn yet.
+ * With `stack="lines"` a narrow row is lines of plain facts instead, each with its `unit` behind it; the cells `col-lead` stand first. `--row` is the height of a row that is not drawn yet.
  * `sticky` pins the head and lets the table overflow, so it must fit; `sticky="wide"` pins it above a 56rem page and scrolls sideways below.
  */
 export const Table = ({
@@ -25,6 +26,7 @@ export const Table = ({
   density = 'default',
   sticky = false,
   stack = false,
+  style,
   children,
 }: TableProps) => {
   const table = useRef<HTMLTableElement>(null)
@@ -51,7 +53,7 @@ export const Table = ({
         .filter(Boolean)
         .join(' ')}
     >
-      <table ref={table} className={cls} {...(label ? { 'aria-label': label } : {})}>
+      <table ref={table} className={cls} style={style} {...(label ? { 'aria-label': label } : {})}>
         {children}
       </table>
     </div>
@@ -107,13 +109,18 @@ export const Th = ({ tip, num = false, className, sorted, onSort, children }: Th
 
 export type TdProps = {
   label?: string
+  unit?: string | undefined
   className?: string
   children?: ReactNode
 }
 
-/** A body cell; `label` names its column and shows above the value when the stacked table folds a row into a card. */
-export const Td = ({ label, className, children }: TdProps) => (
-  <td {...(className ? { className } : {})} {...(label ? { 'data-label': label } : {})}>
+/** A body cell; `label` names its column and shows above the value when the stacked table folds a row into a card, and `unit` stands behind the value when it folds into lines. */
+export const Td = ({ label, unit, className, children }: TdProps) => (
+  <td
+    {...(className ? { className } : {})}
+    {...(label ? { 'data-label': label } : {})}
+    {...(unit ? { 'data-unit': unit } : {})}
+  >
     {children}
   </td>
 )

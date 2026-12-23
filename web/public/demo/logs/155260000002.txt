@@ -1,0 +1,15 @@
+2026-12-18T15:07:29.3333333Z Current runner version: '2.335.1'
+2026-12-18T15:07:29.6666666Z Runner Image Provisioner
+2026-12-18T15:07:30.0000000Z Prepare all required actions
+2026-12-18T15:07:30.3333333Z Getting action download info
+2026-12-18T15:07:30.6666666Z Complete job name: ci
+2026-12-18T15:07:31.0000000Z ##[group]Run actions/checkout@v4
+2026-12-18T15:07:31.0000000Z ##[endgroup]
+2026-12-18T15:07:31.7500000Z Syncing repository: versatile-sh/vtc
+2026-12-18T15:07:32.5000000Z Fetching the repository
+2026-12-18T15:07:33.2500000Z HEAD is now at 4f1c0a7 feat: pay as a guest
+2026-12-18T15:07:34.0000000Z ##[group]Run Unit tests
+2026-12-18T15:07:34.0000000Z ##[endgroup]
+2026-12-18T15:07:55.7500000Z ok  	github.com/versatile-sh/vtc/internal/cart	12.418s
+2026-12-18T15:08:17.5000000Z ok  	github.com/versatile-sh/vtc/internal/orders	31.902s
+2026-12-18T15:08:39.2500000Z 214 tests passed

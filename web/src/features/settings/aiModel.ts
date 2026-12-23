@@ -6,13 +6,19 @@ export type DataClass = (typeof dataClasses)[number]
 
 export const classCopy: Readonly<Record<DataClass, { label: string; hint: string }>> = {
   run_metadata: {
-    label: 'Run metadata',
-    hint: 'Repository, workflow, branch, status, timings and costs of runs.',
+    label: 'Facts of a run',
+    hint: 'Repository, workflow, branch, how it ended, how long it took and what it cost.',
   },
-  findings: { label: 'Findings', hint: 'What the detectors flagged, with their evidence and hints.' },
-  diagnostics: { label: 'Diagnostics', hint: 'Failure diagnoses and fix prompts built from a failed run.' },
-  log_excerpts: { label: 'Log excerpts', hint: 'Lines of job logs, after secret redaction.' },
-  samples: { label: 'Samples', hint: 'Per-job and per-step resource samples of a run.' },
+  findings: { label: 'Findings', hint: 'What to fix in a run, with the figures behind it.' },
+  diagnostics: {
+    label: 'Why a run failed',
+    hint: 'The diagnosis of a failed run and the text to fix it with.',
+  },
+  log_excerpts: {
+    label: 'Pieces of logs',
+    hint: 'Lines from the log of a job, with every secret taken out.',
+  },
+  samples: { label: 'CPU and memory', hint: 'How much of the machine each job and each step used.' },
 }
 
 export type AiProvider = { id: string; kind: string; locality: string; models: string[] }
@@ -260,7 +266,3 @@ export const localityText = (locality: string): string =>
 /** The organization the portal asks the server about; empty lets a server with one organization answer for it. */
 export const tenantParam = (org: string, localOrg: string): string =>
   org === '' || org.toLowerCase() === localOrg ? '' : org.toLowerCase()
-
-/** True when the problem of a rejected save says the stored setting moved on since it was read. */
-export const isStale = (status: number, detail: string): boolean =>
-  status === 409 && /changed since/i.test(detail)

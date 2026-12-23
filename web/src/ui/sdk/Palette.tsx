@@ -3,7 +3,7 @@ import {
   memo,
   startTransition,
   useContext,
-  useDeferredValue,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -18,6 +18,7 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
+  createCommandController,
   type CommandProps,
 } from '@ui-sdk/react/command'
 import { Dialog as Root, DialogBackdrop, DialogContent, DialogTitle } from '@ui-sdk/react/dialog'
@@ -167,12 +168,15 @@ const Body = ({
   onMenu,
   onItemKey,
 }: BodyProps) => {
+  const [command] = useState(() => createCommandController())
   const [early] = useState(() => before?.() ?? '')
   const [text, setText] = useState(early)
   const asked = useMemo(() => readQuery(text), [text])
   const [turn, setTurn] = useState<Turn>({ now: asked, was: asked })
   if (turn.now !== asked) setTurn({ now: asked, was: turn.now })
-  const items = useMemo(() => find(text), [find, text])
+  const found = useMemo(() => find(text), [find, text])
+  const [still, setStill] = useState<readonly PaletteItem[] | null>(null)
+  const items = still ?? found
   const { rows, heads } = useMemo(() => rowsOf(items), [items])
   const data = useMemo(
     () => items.map((i) => ({ value: i.id, label: i.label, disabled: i.disabled === true })),
@@ -190,6 +194,14 @@ const Body = ({
   const kept = picked?.among === asked ? items.find((i) => i.id === picked.id) : undefined
   const marked = kept ?? items.find(canChoose)
   const place = rows.find((r) => r.item === marked)
+
+  useLayoutEffect(
+    function takeWhatCameWhileItWasDrawn() {
+      const all = before?.() ?? early
+      if (typed.current === early && all !== early) command.setQuery(all)
+    },
+    [before, command, early],
+  )
 
   const reveal = (id: string): void => {
     const row = rows.find((r) => r.item.id === id)
@@ -217,6 +229,7 @@ const Body = ({
     if (box.current) box.current.scrollTop = 0
     startTransition(() => {
       setTold(null)
+      setStill(null)
       setText(next)
     })
   }
@@ -224,7 +237,9 @@ const Body = ({
   const current = (): PaletteItem | undefined =>
     readQuery(typed.current).whole === asked.whole ? marked : find(typed.current).find(canChoose)
 
-  const wait = async ({ id, done }: PaletteItem, work: Promise<void>): Promise<void> => {
+  const wait = async (item: PaletteItem, work: Promise<void>): Promise<void> => {
+    const { id, done } = item
+    setStill(items.includes(item) ? items : find(typed.current))
     try {
       await work
       if (done) {
@@ -290,6 +305,7 @@ const Body = ({
 
   return (
     <Command
+      controller={command}
       items={data}
       filter={false}
       defaultQuery={early}
@@ -380,16 +396,12 @@ const Body = ({
 const pressedInside = (selector: string, target: EventTarget | null | undefined): boolean =>
   target instanceof Node && (document.querySelector(selector)?.contains(target) ?? false)
 
-/** Closed for the first moment: a popover of the kit takes the keyboard when it opens, and never when it is mounted open. */
-const useOpensOnceMounted = (open: boolean): boolean => useDeferredValue(true, false) && open
-
 const Floating = ({ open, placement, ...body }: PaletteProps & { placement: PalettePlacement }) => {
-  const shown = useOpensOnceMounted(open)
   const sheet = placement.kind === 'sheet'
   const anchor = placement.kind === 'anchored' ? placement.to : null
   return (
     <FloatingRoot
-      open={shown}
+      open={open}
       presentation={sheet ? 'sheet' : 'popover'}
       {...(sheet ? {} : { modal: 'trap-focus' as const })}
       onOpenChange={(next, details) => {

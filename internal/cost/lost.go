@@ -24,9 +24,26 @@ type Lost struct {
 	ShareBps  int      `json:"share_bps"`
 }
 
-// Redone reports whether j ran because the run was started again: jobs kept from an earlier attempt did not.
-func Redone(r model.Run, j model.Job) bool {
-	return r.Attempt > 1 && r.StartedAt != nil && j.StartedAt != nil && !j.StartedAt.Before(*r.StartedAt)
+// Again names by id the jobs of r that had already run in an attempt before the one that ran them.
+// While an earlier attempt is not known, each job of a later one is taken for such a job.
+func Again(r model.Run) map[int64]bool {
+	again := map[int64]bool{}
+	if r.Attempt < 2 {
+		return again
+	}
+	ran, known := map[string]bool{}, 0
+	for _, a := range r.Attempts() {
+		for _, j := range a.Jobs {
+			if a.Attempt > 1 && (ran[j.Name] || known < a.Attempt-1) {
+				again[j.ID] = true
+			}
+		}
+		for _, j := range a.Jobs {
+			ran[j.Name] = ran[j.Name] || j.StartedAt != nil && j.Conclusion != model.ConclusionSkipped
+		}
+		known += min(a.Attempt, 1)
+	}
+	return again
 }
 
 // Weight says for how many runs each one that was read stands, by repository and workflow; nil counts each once.
@@ -47,32 +64,34 @@ func (l lostSum) part(total float64) LostPart {
 
 // LostIn finds what the finished jobs of runs cost for nothing at p; a self-hosted job has no rounding, since nobody bills its minute.
 func (p Prices) LostIn(runs []model.Run, weight Weight) Lost {
-	var again, stopped, unused lostSum
+	var redone, stopped, unused lostSum
 	total := 0.0
 	for _, r := range runs {
-		w := weight.of(r)
+		w, again := weight.of(r), Again(r)
 		hit := map[*lostSum]bool{}
 		add := func(l *lostSum, micros int64) {
 			l.jobs += w
 			l.micros += w * float64(micros)
 			hit[l] = true
 		}
-		for _, j := range r.Jobs {
-			if j.Status != model.StatusCompleted {
-				continue
-			}
-			c := p.Charge(j, time.Time{})
-			total += w * float64(c.CostMicros)
-			switch {
-			case c.CostMicros == 0:
-			case Redone(r, j):
-				add(&again, c.CostMicros)
-			case r.Conclusion == model.ConclusionCancelled:
-				add(&stopped, c.CostMicros)
-			case !c.SelfHosted:
-				used := model.Span(j.StartedAt, j.CompletedAt, time.Time{})
-				if left := c.CostMicros - int64(used*1000)*p.RateOf(c.Class).RateMicros/60_000; left > 0 {
-					add(&unused, left)
+		for _, a := range r.Attempts() {
+			for _, j := range a.Jobs {
+				if j.Status != model.StatusCompleted {
+					continue
+				}
+				c := p.Charge(j, time.Time{})
+				total += w * float64(c.CostMicros)
+				switch {
+				case c.CostMicros == 0:
+				case again[j.ID]:
+					add(&redone, c.CostMicros)
+				case a.Conclusion == model.ConclusionCancelled:
+					add(&stopped, c.CostMicros)
+				case !c.SelfHosted:
+					used := model.Span(j.StartedAt, j.CompletedAt, time.Time{})
+					if left := c.CostMicros - int64(used*1000)*p.RateOf(c.Class).RateMicros/60_000; left > 0 {
+						add(&unused, left)
+					}
 				}
 			}
 		}
@@ -80,7 +99,7 @@ func (p Prices) LostIn(runs []model.Run, weight Weight) Lost {
 			l.runs += w
 		}
 	}
-	out := Lost{Reruns: again.part(total), Cancelled: stopped.part(total), Rounding: unused.part(total)}
+	out := Lost{Reruns: redone.part(total), Cancelled: stopped.part(total), Rounding: unused.part(total)}
 	out.Micros = out.Reruns.Micros + out.Cancelled.Micros + out.Rounding.Micros
 	out.ShareBps = int(10000 * float64(out.Micros) / math.Max(1, total))
 	return out

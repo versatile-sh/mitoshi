@@ -1,5 +1,6 @@
 import type { CostBy } from '../../app/performance'
 import type { Series } from '../../lib/chart'
+import { shortRepo } from '../../lib/repo'
 import { asRecord, list, num, numOrNull, str, texts, type Json } from '../../model/read'
 import { colorsOf, REST_COLOR } from '../performance/colors'
 import { readReads, readSampled, type Reads, type Sampled } from '../performance/reads'
@@ -141,6 +142,9 @@ export const readCostWindow = (body: unknown): CostWindow => {
   }
 }
 
+/** Whether the runs of a window have no price because none of their jobs was read, so that its sums say nothing. */
+export const noJobRead = (w: CostWindow): boolean => w.runs > 0 && w.coverage.analysed === 0
+
 /** How many parts one stack may have before its colours stop telling them apart. */
 export const STACK_PARTS = 5
 
@@ -161,13 +165,13 @@ export const foldBands = (bands: readonly Band[], most = STACK_PARTS): Band[] =>
   ]
 }
 
-/** The daily bands as stacked series in dollars, each name with its own colour and the rest grey. */
-export const costSeries = (w: CostWindow, by: CostBy): Series[] => {
+/** The daily bands as stacked series in dollars, each name with its own colour and the rest grey; the names leave out the owner inside `org`. */
+export const costSeries = (w: CostWindow, by: CostBy, org = ''): Series[] => {
   const bands = foldBands(w.bands[by])
   const colors = colorsOf(bands.filter((b) => b.other === 0).map((b) => b.name))
   return bands.map((b) => ({
     key: b.other > 0 ? 'other' : b.name,
-    label: b.name,
+    label: shortRepo(b.name, org),
     color: colors.get(b.name) ?? REST_COLOR,
     values: b.micros.map((v) => v / w.microsPerUnit),
   }))
@@ -239,12 +243,14 @@ const spend = (r: Json): Spend => ({
   budget: budget(r.budget),
 })
 
-export const readCostMonth = (body: unknown): CostMonth => {
+/** The month as the server says it; `repo` is the one repository it was asked for. */
+export const readCostMonth = (body: unknown, repo = ''): CostMonth => {
   const r = asRecord(body)
   const measured = numbers(r.measured_micros)
   const guessed = numbers(r.estimated_micros)
   return {
     ...spend(r),
+    repo,
     month: str(r.month),
     microsPerUnit: num(r.micros_per_unit) || 1_000_000,
     days: texts(r.days),
@@ -258,7 +264,7 @@ export const readCostMonth = (body: unknown): CostMonth => {
   }
 }
 
-/** The budgets of a month: the one for everything first, then the repositories by the part of theirs that is used. */
+/** The budgets of a month: the one for everything that was asked for first, then the repositories by the part of theirs that is used. */
 export const budgetsOf = (m: CostMonth): Spend[] => [
   ...(m.budget ? [m] : []),
   ...m.repositories.toSorted((a, b) => (b.budget?.usedPct ?? 0) - (a.budget?.usedPct ?? 0)),

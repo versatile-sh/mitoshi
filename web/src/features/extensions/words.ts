@@ -15,10 +15,13 @@ export const extensionAt = (name: string): string => `x-${name}`
 export const kindLabel: Record<ExtensionKind, { label: string; adds: string }> = {
   detector: { label: 'Detector', adds: 'Raises findings on a run, from a rule or a program.' },
   'test-reader': { label: 'Test reader', adds: 'Reads test results from a report of any format.' },
-  sink: { label: 'Sink', adds: 'Sends a message to a tool by an HTTP request you describe.' },
+  sink: { label: 'Destination', adds: 'Sends a message to a tool by an HTTP request you describe.' },
   panel: { label: 'Panel', adds: 'Draws a chart on Home, a repository or a run.' },
-  prices: { label: 'Prices', adds: 'Says what your runners cost.' },
-  link: { label: 'Link', adds: 'Opens another tool from a run, a job, a test or a pull request.' },
+  prices: { label: 'Prices', adds: 'Says what your own machines cost.' },
+  link: {
+    label: 'Link',
+    adds: 'Opens another tool from a repository, a pull request, a run, a job or a test.',
+  },
 }
 
 /** What an extension adds, as a count for each kind. */

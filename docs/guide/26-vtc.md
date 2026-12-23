@@ -26,7 +26,7 @@ The server reads the artifact once per run, like a JUnit report, and keeps what 
 
 | Where | What comes from the records |
 |---|---|
-| **Tests** (Insights) | The tests of the records join the JUnit ones, counted once when both name the same test. A `vtc` badge marks a test read from a record. Cached tests are left out of the p50 and p95. The flaky list gains a **Retries** column. The panel notes read `vtc cache 82% hit, 1m 12s saved` |
+| **Tests** (Insights) | The tests of the records join the JUnit ones, counted once when both name the same test. A `vtc` badge marks a test read from a record. Cached tests are left out of the usual time and of the slowest 5%. The flaky list gains a **Retries** column. The panel notes read `vtc cache 82% hit, 1m 12s saved` |
 | **Flaky** | A test vtc labelled `flaky` (it failed and then passed on a rerun) is an exact flake signal for its run; the commit heuristics stay as the fallback |
 | **Findings** | vtc's hints become `VTC001` findings: one per kind and subject in a run, at most 10, with the impact vtc estimated as the saving. See the [detector catalog](09-detectors-and-diagnosis.md) |
 | `GET /api/tests` | `vtc` totals (records, cache hit rate, time saved, CPU, peak memory) and the shard sets with their balance (slowest shard over the mean of the shards of one run) |
@@ -48,7 +48,7 @@ The server reads the artifact once per run, like a JUnit report, and keeps what 
 
 ## Give the timings back to vtc
 
-vtc balances shards from a timing file (`--times`, default `.vtc/times.json`). Mitoshi can build one from the records of the last 20 completed runs of a branch: the median time of each package and test, in the same format vtc writes, so vtc reads it unchanged.
+vtc balances shards from a timing file (`--times`, default `.vtc/times.json`). Mitoshi can build one from the records of the last 20 completed runs of a branch: the usual time of each package and test, in the same format vtc writes, so vtc reads it unchanged.
 
 A workflow needs no stored secret: the job asks GitHub for its own OIDC token, with the audience of your server (`mitoshi` by default, the `oidc.audience` of the server), and sends it as the bearer.
 

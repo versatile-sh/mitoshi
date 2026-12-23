@@ -56,7 +56,7 @@ func Build(in model.Input, findings []model.Finding) model.RunView {
 	if v.Shards == nil {
 		v.Shards = []model.ShardSet{}
 	}
-	if run.Status == model.StatusCompleted {
+	if run.Status == model.StatusCompleted && !run.Partial() {
 		v.Trend = trend(v.ElapsedS, hist.Runs)
 	}
 
@@ -79,7 +79,18 @@ func hasSamples(m map[int64][]model.Sample) bool {
 	return false
 }
 
+func keptView(j model.Job, findings []model.Finding) model.JobView {
+	jv := model.JobView{Job: j, StepViews: make([]model.StepView, 0, len(j.Steps)), Progress: &model.StepProgress{Level: model.ProgressDone, Pct: 100, Basis: "completed in an earlier attempt"}}
+	for _, s := range j.Steps {
+		jv.StepViews = append(jv.StepViews, model.StepView{Step: s, Kind: detect.StepKind(s.Name), Progress: jv.Progress, Findings: stepFindings(findings, j.ID, s.Number)})
+	}
+	return jv
+}
+
 func jobView(in model.Input, j model.Job, runStart, now time.Time, critical bool, hist detect.History, findings []model.Finding) model.JobView {
+	if j.Kept {
+		return keptView(j, findings)
+	}
 	dur := detect.JobDurationS(j, now)
 	all := detect.OrderedSamples(in.Samples[j.ID])
 	jv := model.JobView{
@@ -227,7 +238,7 @@ func estimate(elapsed float64, hist []float64) *model.StepProgress {
 	med := detect.Median(hist)
 	sp := &model.StepProgress{
 		Level: model.ProgressEstimated,
-		Basis: "median of " + strconv.Itoa(len(hist)) + " earlier runs",
+		Basis: "from " + strconv.Itoa(len(hist)) + " earlier runs",
 		ETAS:  math.Max(0, med-elapsed),
 	}
 	if med > 0 {

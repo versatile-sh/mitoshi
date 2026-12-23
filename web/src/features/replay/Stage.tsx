@@ -59,7 +59,7 @@ export const Stage = ({ sheet, label, actual, why }: StageProps) => {
   const front = shown ?? coming
   const width = side(front?.width ?? 0, 1280)
   const height = side(front?.height ?? 0, 720)
-  const scale = actual || size.w === 0 ? 1 : Math.min(1, size.w / width, size.h / height)
+  const scale = actual ? 1 : Math.min(1, size.w / width, size.h / height)
   const point = shown && sheet?.url === shown.url ? sheet.point : null
   return (
     <div

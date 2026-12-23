@@ -8,7 +8,7 @@ x-server-env: &server-env
 
 services:
   postgres:
-    image: postgres:17
+    image: ${MITOSHI_POSTGRES_IMAGE:-postgres:17}
     restart: unless-stopped
     environment:
       POSTGRES_USER: mitoshi_owner
@@ -33,7 +33,7 @@ services:
       - no-new-privileges:true
 
   minio:
-    image: minio/minio:latest
+    image: ${MITOSHI_MINIO_IMAGE:-minio/minio:latest}
     restart: unless-stopped
     command: ["server", "/data"]
     environment:
@@ -52,7 +52,7 @@ services:
       - no-new-privileges:true
 
   minio-init:
-    image: minio/mc:latest
+    image: ${MITOSHI_MINIO_CLIENT_IMAGE:-minio/mc:latest}
     restart: "no"
     depends_on:
       minio:
@@ -123,7 +123,7 @@ services:
       - no-new-privileges:true
 
   edge:
-    image: nginx:1.27-alpine
+    image: ${MITOSHI_NGINX_IMAGE:-nginx:1.27-alpine}
     restart: unless-stopped
     depends_on:
       server:

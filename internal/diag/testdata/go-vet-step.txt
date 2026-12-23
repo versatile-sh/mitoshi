@@ -1,0 +1,8 @@
+##[group]Run go vet ./...
+go vet ./...
+shell: /usr/bin/bash -e {0}
+##[endgroup]
+# github.com/acme/orders/store
+vet: store/store.go:8:10: undefined: ErrMissing
+log/log.go:6:14: fmt.Printf format %d has arg name of wrong type string
+##[error]Process completed with exit code 1.

@@ -4,7 +4,7 @@
   --control-height-lg: 2.5rem;
   --pad-card: var(--space-3);
   --gutter-card: var(--space-3);
-  --gutter-page: var(--space-4);
+  --gutter-page: var(--space-3);
   --col-gap: var(--space-3);
 }
 @media (max-width: 48rem), (pointer: coarse) {

@@ -1,20 +1,29 @@
 import { useRef, useState } from 'react'
-import { Button } from '../../ui'
+import { useMedia } from '../../lib/media'
+import { Button, useIsHeld } from '../../ui'
+import { PopoverAt } from '../../ui/PopoverAt'
 import type { PanelSpec } from '../overview/types'
-import { useHomeBoard } from './home'
-import { startEditing, stopEditing, useDraft } from './session'
+import { useHomeBoards, type Done, type HomeBoards } from './home'
+import { Refused } from './Refused'
+import { isChanged } from './session'
+import type { Refusal } from './shared'
 import { setWhole } from './whole'
 import './board.css'
 
-const Cancel = ({ changes, onCancel }: { changes: number; onCancel: () => void }) => {
+const PHONE = '(max-width: 40rem)'
+const MAIN = 'board-main-act'
+
+type CancelProps = { asksFirst: boolean; isShort: boolean; onCancel: () => void }
+
+const Cancel = ({ asksFirst, isShort, onCancel }: CancelProps) => {
   const [isAsked, setAsked] = useState(false)
-  const asks = isAsked && changes > 0
+  const asks = isAsked && asksFirst
   return (
     <Button
       className={asks ? 'board-cancel board-drop' : 'board-cancel'}
-      {...(asks ? {} : { icon: 'x' })}
+      {...(isShort && !asks ? { icon: 'x' } : {})}
       onClick={() => {
-        if (changes > 0 && !asks) setAsked(true)
+        if (asksFirst && !asks) setAsked(true)
         else onCancel()
       }}
       onBlur={() => setAsked(false)}
@@ -31,36 +40,63 @@ const hasTwoRows = (from: Element | null): boolean => {
   return views !== undefined && tools !== undefined && tools.bottom <= views.top + 1
 }
 
-/** What starts to edit the dashboard. While it is edited the same button saves it, with the one that drops the changes beside it, which asks once more when there are any. */
+const actOf = ({ draft, isShared, mayEdit }: HomeBoards): string => {
+  if (draft) return isShared ? 'Save for all' : 'Save'
+  return mayEdit === false ? 'Edit a copy' : 'Edit'
+}
+
+/** What starts to edit the dashboard that is open. While it is edited the same button saves it, with the one that drops the changes beside it, which asks once more when there are any. When it cannot be saved, a note below says why and what can be done. */
 export const BoardActions = ({ panels }: { panels: readonly PanelSpec[] }) => {
-  const { root, save } = useHomeBoard(panels)
-  const draft = useDraft()
+  const home = useHomeBoards(panels)
+  const { draft, presence, mayEdit, giveUp } = home
+  const isHeld = useIsHeld()
+  const isShort = useMedia(PHONE)
   const host = useRef<HTMLSpanElement>(null)
-  const next = draft?.root
+  const [isSaving, setSaving] = useState(false)
+  const [refusal, setRefusal] = useState<Refusal | null>(null)
+  const save = async (inPlaceOfTheirs?: boolean): Done => {
+    if (isSaving) return null
+    setSaving(true)
+    const refused = await home.save(inPlaceOfTheirs)
+    setSaving(false)
+    setRefusal(refused)
+    return refused
+  }
+  const edit = (): void => {
+    setWhole(null)
+    setRefusal(home.edit(hasTwoRows(host.current)))
+  }
   const cancel = (): void => {
     host.current?.querySelector<HTMLElement>(':scope > :last-child')?.focus()
-    stopEditing()
+    giveUp()
   }
+  const icon = draft ? 'check' : mayEdit === false ? 'copy' : 'pencil'
+  const isOff = draft ? draft.root === null : presence !== 'there' || mayEdit === null || isHeld
   return (
     <span ref={host} className="toolbar">
-      {draft ? <Cancel changes={draft.past.length} onCancel={cancel} /> : null}
+      {draft ? <Cancel asksFirst={isChanged(draft)} isShort={isShort} onCancel={cancel} /> : null}
       <Button
         key="edit"
+        id={MAIN}
         variant={draft ? 'primary' : 'secondary'}
-        icon={draft ? 'check' : 'pencil'}
-        disabled={draft !== null && !next}
+        {...(draft && !isShort ? {} : { icon })}
+        aria-disabled={isOff || isSaving || undefined}
         onClick={() => {
-          if (!draft) {
-            setWhole(null)
-            startEditing(root, hasTwoRows(host.current))
-          } else if (next) {
-            save(next)
-            stopEditing()
-          }
+          if (isOff) return
+          if (draft) void save()
+          else edit()
         }}
       >
-        {draft ? 'Save' : 'Edit'}
+        {actOf(home)}
       </Button>
+      <PopoverAt
+        open={refusal !== null}
+        at={MAIN}
+        label={draft ? 'Not saved' : 'Not copied'}
+        onClose={() => setRefusal(null)}
+      >
+        {(close) => (refusal ? <Refused home={home} refusal={refusal} save={save} close={close} /> : null)}
+      </PopoverAt>
     </span>
   )
 }

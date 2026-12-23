@@ -31,6 +31,16 @@ const Nodes = ({ nodes }: { nodes: Inline[] }): ReactNode =>
     }
   })
 
+const SHORT = 12
+
+const lengthOf = (nodes: Inline[]): number =>
+  nodes.reduce(
+    (n, node) => n + (node.t === 'text' || node.t === 'code' ? node.v.length : lengthOf(node.c)),
+    0,
+  )
+
+const short = (cell: Inline[]): string | undefined => (lengthOf(cell) <= SHORT ? 'is-short' : undefined)
+
 const Piece = ({ block }: { block: Block }): ReactNode => {
   switch (block.t) {
     case 'heading':
@@ -65,7 +75,7 @@ const Piece = ({ block }: { block: Block }): ReactNode => {
           <thead>
             <tr>
               {block.head.map((cell, j) => (
-                <th key={j} scope="col">
+                <th key={j} scope="col" className={short(cell)}>
                   <Nodes nodes={cell} />
                 </th>
               ))}
@@ -75,7 +85,7 @@ const Piece = ({ block }: { block: Block }): ReactNode => {
             {block.rows.map((row, r) => (
               <tr key={r}>
                 {row.map((cell, j) => (
-                  <td key={j}>
+                  <td key={j} className={short(cell)}>
                     <Nodes nodes={cell} />
                   </td>
                 ))}

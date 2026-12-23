@@ -83,7 +83,7 @@ func (d *decoder) jiraNumber(it *node, f map[string]pair, key string) int {
 	}
 	v, ok := d.integer(p, "issues.jira "+key)
 	if ok && v < 1 {
-		d.fail(p.line, "issues.jira %s must be its number in Jira", key)
+		d.mustBe(p, "issues.jira "+key, "its number in Jira")
 	}
 	return v
 }

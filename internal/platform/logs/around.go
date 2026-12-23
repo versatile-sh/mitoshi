@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/versatile-sh/mitoshi/internal/diag"
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -13,8 +14,15 @@ const maxTwins = 50
 
 var folds = []string{"##[endgroup]", "##[start-action", "##[end-action"}
 
+func isSaid(r rune) bool {
+	if unicode.IsSpace(r) || strings.ContainsRune("|+=_*#-", r) {
+		return false
+	}
+	return (r < '\u2010' || r > '\u2015') && (r < '\u2500' || r > '\u259f')
+}
+
 func saysNothing(text string) bool {
-	return strings.TrimSpace(text) == "" || slices.ContainsFunc(folds, func(f string) bool { return strings.HasPrefix(text, f) })
+	return strings.IndexFunc(text, isSaid) < 0 || slices.ContainsFunc(folds, func(f string) bool { return strings.HasPrefix(text, f) })
 }
 
 // Place names a line of a job log by its number, or by the time it was written when the number is 0.
@@ -32,7 +40,7 @@ func (p Place) has(n int, t time.Time) bool {
 }
 
 // Around returns the lines at a place of a job log with up to span lines before and after them, or false when the log has none there.
-// Blank lines and the marks around a folded block are not among the lines before and after.
+// Blank lines, lines that only draw a rule or a frame, and the marks around a folded block are not among the lines before and after.
 func Around(jl model.JobLog, at Place, span int) (model.LogAround, bool) {
 	var out model.LogAround
 	var before []model.NumberedLine

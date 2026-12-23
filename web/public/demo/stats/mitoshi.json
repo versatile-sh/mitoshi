@@ -1,0 +1,13 @@
+{
+ "jobs": [
+  {"repo":"versatile-sh/mitoshi","workflow":"ci","job":"layout","runs":123,"failed":0,"cancelled":0,"p50_s":400,"p95_s":783,"queue_p50_s":6,"billed_min":1086},
+  {"repo":"versatile-sh/mitoshi","workflow":"ci","job":"go","runs":49,"failed":2,"cancelled":0,"p50_s":440,"p95_s":481,"queue_p50_s":5,"billed_min":378},
+  {"repo":"versatile-sh/mitoshi","workflow":"ci","job":"web","runs":49,"failed":8,"cancelled":0,"p50_s":194,"p95_s":209,"queue_p50_s":6,"billed_min":186},
+  {"repo":"versatile-sh/mitoshi","workflow":"ci","job":"lighthouse","runs":41,"failed":0,"cancelled":0,"p50_s":166,"p95_s":189,"queue_p50_s":6,"billed_min":127},
+  {"repo":"versatile-sh/mitoshi","workflow":"ci","job":"security","runs":49,"failed":0,"cancelled":0,"p50_s":67,"p95_s":73,"queue_p50_s":5,"billed_min":96}
+ ],
+ "runners": [
+  {"runner":"linux","os":"linux","jobs":311,"runner_s":101916,"billed_min":1873,"cost_usd":11.238,"queue_p50_s":6}
+ ],
+ "coverage": {"runs_considered":49,"runs_analysed":49,"runs_failed":0,"truncated":false}
+}

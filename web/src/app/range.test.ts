@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vite-plus/test'
 import {
   DEFAULT_RANGE,
   SAMPLE_RANGE,
+  fieldOf,
   inTimeRange,
+  instantOf,
   isRange,
   readTimeRange,
   timeLabel,
@@ -84,5 +86,32 @@ describe('inTimeRange', () => {
     const t = { kind: 'custom', from: '2026-12-18T08:00:00Z', to: '2026-12-18T10:00:00Z' } as const
     expect(inTimeRange('2026-12-18T09:00:00Z', t, now)).toBe(true)
     expect(inTimeRange('2026-12-18T11:00:00Z', t, now)).toBe(false)
+  })
+})
+
+describe('the dates of a custom range', () => {
+  const at = Date.parse('2026-12-18T14:05:00.000Z')
+
+  it('stand in the fields by the clock of the chosen time zone, and are read back by the same one', () => {
+    const fields = {
+      UTC: '2026-12-18T14:05',
+      'America/Sao_Paulo': '2026-12-18T11:05',
+      'Asia/Tokyo': '2026-12-18T23:05',
+    }
+    for (const [zone, field] of Object.entries(fields)) {
+      expect(fieldOf(at, zone)).toBe(field)
+      expect(instantOf(field, zone)).toBe(at)
+    }
+    expect(instantOf(fieldOf(at, 'local'), 'local')).toBe(at)
+  })
+
+  it('keep the hour on both sides of a change of the clock', () => {
+    expect(instantOf('2026-10-24T09:00', 'Europe/Berlin')).toBe(Date.parse('2026-10-24T07:00:00Z'))
+    expect(instantOf('2026-10-26T09:00', 'Europe/Berlin')).toBe(Date.parse('2026-10-26T08:00:00Z'))
+  })
+
+  it('name no instant while a field is empty', () => {
+    expect(instantOf('', 'UTC')).toBeNaN()
+    expect(instantOf('', 'local')).toBeNaN()
   })
 })

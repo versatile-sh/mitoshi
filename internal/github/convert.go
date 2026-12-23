@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"path"
-	"strconv"
 	"strings"
 	"time"
 
@@ -34,11 +33,23 @@ type wireRun struct {
 	Repository struct {
 		FullName string `json:"full_name"`
 	} `json:"repository"`
+	HeadCommit struct {
+		Message string `json:"message"`
+	} `json:"head_commit"`
 }
 
 func (w wireRun) workflowPath() string {
 	path, _, _ := strings.Cut(w.Path, "@")
 	return path
+}
+
+func (w wireRun) title() string {
+	start, isCut := strings.CutSuffix(w.DisplayTitle, "…")
+	subject, _, _ := strings.Cut(w.HeadCommit.Message, "\n")
+	if isCut && strings.HasPrefix(subject, start) {
+		return strings.TrimSpace(subject)
+	}
+	return w.DisplayTitle
 }
 
 type wireStep struct {
@@ -79,7 +90,7 @@ func convertRun(w wireRun, observed time.Time) model.Run {
 		Event:        w.Event,
 		Branch:       w.HeadBranch,
 		SHA:          w.HeadSHA,
-		Title:        w.DisplayTitle,
+		Title:        w.title(),
 		Actor:        w.Actor.Login,
 		URL:          w.HTMLURL,
 		Status:       model.Status(w.Status),
@@ -114,7 +125,7 @@ func convertJob(w wireJob) model.Job {
 		CompletedAt: w.CompletedAt,
 		URL:         w.HTMLURL,
 	}
-	j.Group, j.Index = groupIndex(w.Name)
+	j.Group, j.Index = model.PartOf(w.Name)
 	for _, s := range w.Steps {
 		j.Steps = append(j.Steps, model.Step{
 			Number:      s.Number,
@@ -135,28 +146,6 @@ func osFromLabels(labels []string) string {
 		}
 	}
 	return ""
-}
-
-func groupIndex(name string) (string, int) {
-	open := strings.Index(name, " (")
-	if open < 0 || !strings.HasSuffix(name, ")") {
-		return "", 0
-	}
-	parts := strings.Split(name[open+2:len(name)-1], ",")
-	for i := range parts {
-		parts[i] = strings.TrimSpace(parts[i])
-	}
-	idx, err := strconv.Atoi(parts[len(parts)-1])
-	if err != nil {
-		return "", 0
-	}
-	group := name[:open]
-	if len(parts) >= 2 {
-		if _, isNum := strconv.Atoi(parts[0]); isNum != nil {
-			group += " (" + parts[0] + ")"
-		}
-	}
-	return group, idx
 }
 
 // ConvertRun builds a model.Run from a workflow run JSON object and the jobs JSON ({"jobs":[...]}) of one attempt.
@@ -188,6 +177,7 @@ func attachJobs(r *model.Run, jobsJSON []byte) error {
 	for _, j := range jw.Jobs {
 		r.Jobs = append(r.Jobs, convertJob(j))
 	}
+	r.MarkJobs()
 	return nil
 }
 

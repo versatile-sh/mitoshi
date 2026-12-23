@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
@@ -109,6 +110,24 @@ func TestGitHubSamplesFallsBackToArtifactsForCompletedRuns(t *testing.T) {
 	got, _ = newGitHubSamples(api).Samples(context.Background(), run)
 	if len(got) != 0 {
 		t.Fatal("artifacts are only read for completed runs")
+	}
+}
+
+func TestTheChecksOfACommitAreAskedForMoreOftenWhileASamplerWritesThere(t *testing.T) {
+	t.Parallel()
+	relayed := checkRunsJSON(t, [3]string{CheckRunPrefix + "build", "99/1/7/build", ""})
+	for name, test := range map[string]struct {
+		held string
+		want time.Duration
+	}{
+		"a sampler writes":            {relayed, checkRunEvery},
+		"with its sign written plain": {strings.ReplaceAll(relayed, "·", `\u00b7`), checkRunEvery},
+		"other checks only":           {checkRunsJSON(t, [3]string{"build", "", ""}), 2 * time.Minute},
+		"nothing":                     {"", 2 * time.Minute},
+	} {
+		if got := relayAge([]byte(test.held)); got != test.want {
+			t.Errorf("%s: asked again after %v, want %v", name, got, test.want)
+		}
 	}
 }
 

@@ -169,6 +169,12 @@ func (d *DiagSource) RunsOf(ctx context.Context, repo, sha string) ([]model.Run,
 	return out, nil
 }
 
+// HeadOf returns the newest commit of a pull request, the one its runs are of.
+func (d *DiagSource) HeadOf(ctx context.Context, repo string, pull int) (string, error) {
+	pr, err := d.pulls().pullRequest(ctx, repo, pull)
+	return pr.HeadSHA, err
+}
+
 // ChangedFiles returns the paths a pull request changes, with the old path of a renamed file; whole is false when GitHub lists more than it gives.
 func (d *DiagSource) ChangedFiles(ctx context.Context, repo string, pull int) (paths []string, whole bool, err error) {
 	got, err := d.pulls().PullRequestFiles(ctx, repo, pull, "")

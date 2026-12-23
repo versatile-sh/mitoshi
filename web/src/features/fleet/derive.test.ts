@@ -6,11 +6,10 @@ import {
   isFailed,
   isLocalRepo,
   joinLists,
+  newestFirst,
   rateTone,
-  recentFailures,
   scopeRuns,
   slowestWorkflows,
-  totalsOf,
 } from './derive'
 
 const run = (over: Partial<RunSummary>): RunSummary => ({
@@ -77,25 +76,14 @@ describe('isFailed', () => {
   })
 })
 
-describe('recentFailures', () => {
-  it('lists the newest failures first and caps the list', () => {
-    const runs = [
-      run({ id: 1, conclusion: 'failure', created_at: '2026-12-18T08:00:00Z' }),
-      run({ id: 2, conclusion: 'failure', created_at: '2026-12-18T09:00:00Z' }),
-      run({ id: 3, conclusion: 'success', created_at: '2026-12-18T10:00:00Z' }),
-    ]
-    expect(recentFailures(runs, 1).map((r) => r.id)).toEqual([2])
-    expect(recentFailures(runs, 5).map((r) => r.id)).toEqual([2, 1])
-  })
-})
-
 describe('slowestWorkflows', () => {
-  it('ranks workflows by median duration and ignores running runs', () => {
+  it('ranks workflows by their usual duration and ignores runs that did not pass or fail', () => {
     const runs = [
       run({ id: 1, workflow: 'ci', duration_s: 300 }),
       run({ id: 2, workflow: 'ci', duration_s: 500 }),
       run({ id: 3, workflow: 'lint', duration_s: 40 }),
       run({ id: 4, workflow: 'ci', status: 'in_progress', conclusion: '', duration_s: 9000 }),
+      ...[5, 6, 7].map((id) => run({ id, workflow: 'ci', conclusion: 'cancelled', duration_s: 2 })),
     ]
     const stats = slowestWorkflows(runs, 5)
     expect(stats.map((s) => s.workflow)).toEqual(['ci', 'lint'])
@@ -134,23 +122,6 @@ describe('facets', () => {
   })
 })
 
-describe('totalsOf', () => {
-  it('derives the failure rate and the median from finished runs', () => {
-    const t = totalsOf([
-      run({ duration_s: 100 }),
-      run({ duration_s: 200, conclusion: 'failure' }),
-      run({ status: 'in_progress', conclusion: '' }),
-    ])
-    expect(t.runs).toBe(3)
-    expect(t.failed).toBe(1)
-    expect(t.failureRate).toBe(50)
-    expect(t.p50_s).toBe(100)
-  })
-  it('reports no rate without finished runs', () => {
-    expect(totalsOf([]).failureRate).toBeNull()
-  })
-})
-
 describe('rateTone', () => {
   it.each([
     [null, 'muted'],
@@ -167,11 +138,7 @@ describe('rateTone', () => {
 
 describe('unreadable dates', () => {
   it('sort last instead of breaking the comparator', () => {
-    const failing = { conclusion: 'failure' as const }
-    const list = [
-      run({ id: 1, created_at: 'bad', ...failing }),
-      run({ id: 2, created_at: '2026-12-18T10:00:00Z', ...failing }),
-    ]
-    expect(recentFailures(list, 5).map((r) => r.id)).toEqual([2, 1])
+    const list = [run({ id: 1, created_at: 'bad' }), run({ id: 2, created_at: '2026-12-18T10:00:00Z' })]
+    expect(newestFirst(list).map((r) => r.id)).toEqual([2, 1])
   })
 })

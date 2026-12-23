@@ -24,29 +24,6 @@
    }
   },
   {
-   "repo": "versatile-sh/shinsoku",
-   "id": "6ca223b12faca12d",
-   "rule": 3,
-   "frameworks": [
-    "cypress"
-   ],
-   "message": "AssertionError: Timed out retrying after 4000ms: expected '\u003cimg.avatar\u003e' to have attribute 'src'",
-   "count": 21,
-   "tests": 1,
-   "runs": 7,
-   "duration_ms": null,
-   "first_at": "2026-12-16T07:08:00Z",
-   "last_at": "2026-12-18T15:08:00Z",
-   "last_run": {
-    "run_id": 50322554217,
-    "run_attempt": 1,
-    "run_number": 1117,
-    "workflow": "e2e",
-    "branch": "main",
-    "sha": "b6589fc6ab0dc82cf12099d1c2d40ab994e8410c"
-   }
-  },
-  {
    "repo": "versatile-sh/vtc",
    "id": "bb8253d5d158fe64",
    "rule": 3,
@@ -59,37 +36,37 @@
    "runs": 7,
    "duration_ms": 156450,
    "first_at": "2026-12-16T07:08:00Z",
-   "last_at": "2026-12-18T15:08:00Z",
+   "last_at": "2026-12-18T15:06:04Z",
    "last_run": {
     "run_id": 50322554217,
     "run_attempt": 1,
     "run_number": 1117,
-    "workflow": "e2e",
-    "branch": "main",
-    "sha": "b6589fc6ab0dc82cf12099d1c2d40ab994e8410c"
+    "workflow": "ci",
+    "branch": "fix/674-playwright-jest-batch",
+    "sha": "86271be4e0bd239209735b83766360d287082791"
    }
   },
   {
    "repo": "versatile-sh/shinsoku",
-   "id": "db6d087f54cf55bc",
+   "id": "6ca223b12faca12d",
    "rule": 3,
    "frameworks": [
     "cypress"
    ],
-   "message": "AssertionError: Timed out retrying after 4000ms: Expected to find element: `[data-test=result]`, but never found it.",
-   "count": 17,
-   "tests": 2,
+   "message": "AssertionError: Timed out retrying after 4000ms: expected '\u003cimg.avatar\u003e' to have attribute 'src'",
+   "count": 21,
+   "tests": 1,
    "runs": 7,
    "duration_ms": null,
-   "first_at": "2026-12-13T02:08:00Z",
-   "last_at": "2026-12-18T15:08:00Z",
+   "first_at": "2026-12-16T07:08:00Z",
+   "last_at": "2026-12-17T20:08:00Z",
    "last_run": {
-    "run_id": 50322554217,
+    "run_id": 50322554218,
     "run_attempt": 1,
-    "run_number": 1117,
-    "workflow": "e2e",
-    "branch": "main",
-    "sha": "b6589fc6ab0dc82cf12099d1c2d40ab994e8410c"
+    "run_number": 412,
+    "workflow": "browser tests",
+    "branch": "feat/profile",
+    "sha": "84a516841ba77a5b4648de2cd0dfcb30ea46dbb4"
    }
   },
   {
@@ -105,14 +82,37 @@
    "runs": 7,
    "duration_ms": 95710,
    "first_at": "2026-12-13T02:08:00Z",
-   "last_at": "2026-12-18T15:08:00Z",
+   "last_at": "2026-12-18T15:06:04Z",
    "last_run": {
     "run_id": 50322554217,
     "run_attempt": 1,
     "run_number": 1117,
-    "workflow": "e2e",
-    "branch": "main",
-    "sha": "b6589fc6ab0dc82cf12099d1c2d40ab994e8410c"
+    "workflow": "ci",
+    "branch": "fix/674-playwright-jest-batch",
+    "sha": "86271be4e0bd239209735b83766360d287082791"
+   }
+  },
+  {
+   "repo": "versatile-sh/shinsoku",
+   "id": "db6d087f54cf55bc",
+   "rule": 3,
+   "frameworks": [
+    "cypress"
+   ],
+   "message": "AssertionError: Timed out retrying after 4000ms: Expected to find element: `[data-test=result]`, but never found it.",
+   "count": 17,
+   "tests": 2,
+   "runs": 7,
+   "duration_ms": null,
+   "first_at": "2026-12-13T02:08:00Z",
+   "last_at": "2026-12-17T20:08:00Z",
+   "last_run": {
+    "run_id": 50322554218,
+    "run_attempt": 1,
+    "run_number": 412,
+    "workflow": "browser tests",
+    "branch": "feat/profile",
+    "sha": "84a516841ba77a5b4648de2cd0dfcb30ea46dbb4"
    }
   },
   {
@@ -128,7 +128,7 @@
    "runs": 6,
    "duration_ms": 9826,
    "first_at": "2026-12-10T02:55:00Z",
-   "last_at": "2026-12-18T13:40:00Z",
+   "last_at": "2026-12-18T13:55:16Z",
    "last_run": {
     "run_id": 50322550099,
     "run_attempt": 1,
@@ -197,11 +197,11 @@
    "runs": 8,
    "duration_ms": 736,
    "first_at": "2026-12-12T11:10:00Z",
-   "last_at": "2026-12-18T13:40:00Z",
+   "last_at": "2026-12-18T13:55:16Z",
    "last_run": {
     "run_id": 50322550471,
     "run_attempt": 1,
-    "run_number": 1113,
+    "run_number": 1116,
     "workflow": "ci",
     "branch": "feat/vtc-shards",
     "sha": "1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5"
@@ -220,14 +220,14 @@
    "runs": 6,
    "duration_ms": 18720,
    "first_at": "2026-12-13T02:08:00Z",
-   "last_at": "2026-12-18T15:08:00Z",
+   "last_at": "2026-12-18T15:06:04Z",
    "last_run": {
     "run_id": 50322554217,
     "run_attempt": 1,
     "run_number": 1117,
-    "workflow": "e2e",
-    "branch": "main",
-    "sha": "b6589fc6ab0dc82cf12099d1c2d40ab994e8410c"
+    "workflow": "ci",
+    "branch": "fix/674-playwright-jest-batch",
+    "sha": "86271be4e0bd239209735b83766360d287082791"
    }
   },
   {
@@ -243,11 +243,11 @@
    "runs": 7,
    "duration_ms": 4506,
    "first_at": "2026-12-08T12:10:00Z",
-   "last_at": "2026-12-18T13:40:00Z",
+   "last_at": "2026-12-18T13:55:16Z",
    "last_run": {
     "run_id": 50322550471,
     "run_attempt": 1,
-    "run_number": 1113,
+    "run_number": 1116,
     "workflow": "ci",
     "branch": "feat/vtc-shards",
     "sha": "1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5"
@@ -266,11 +266,11 @@
    "runs": 4,
    "duration_ms": 7084,
    "first_at": "2026-12-06T03:10:00Z",
-   "last_at": "2026-12-18T13:40:00Z",
+   "last_at": "2026-12-18T13:55:16Z",
    "last_run": {
     "run_id": 50322550471,
     "run_attempt": 1,
-    "run_number": 1113,
+    "run_number": 1116,
     "workflow": "ci",
     "branch": "feat/vtc-shards",
     "sha": "1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5"
@@ -380,12 +380,12 @@
    "tests": 2,
    "runs": 1,
    "duration_ms": 414,
-   "first_at": "2026-12-18T13:40:00Z",
-   "last_at": "2026-12-18T13:40:00Z",
+   "first_at": "2026-12-18T13:55:16Z",
+   "last_at": "2026-12-18T13:55:16Z",
    "last_run": {
     "run_id": 50322550471,
     "run_attempt": 1,
-    "run_number": 1113,
+    "run_number": 1116,
     "workflow": "ci",
     "branch": "feat/vtc-shards",
     "sha": "1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5"
@@ -403,12 +403,12 @@
    "tests": 1,
    "runs": 1,
    "duration_ms": 9,
-   "first_at": "2026-12-18T13:40:00Z",
-   "last_at": "2026-12-18T13:40:00Z",
+   "first_at": "2026-12-18T13:55:16Z",
+   "last_at": "2026-12-18T13:55:16Z",
    "last_run": {
     "run_id": 50322550471,
     "run_attempt": 1,
-    "run_number": 1113,
+    "run_number": 1116,
     "workflow": "ci",
     "branch": "feat/vtc-shards",
     "sha": "1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5"

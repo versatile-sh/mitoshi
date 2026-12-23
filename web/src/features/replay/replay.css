@@ -3,9 +3,6 @@
   --replay-details: 24rem;
   --replay-side: clamp(24rem, 30%, 34rem);
 }
-.replay-screen .page-actions > .field-input {
-  inline-size: auto;
-}
 .page .panel-frame.replay-frame {
   --frame-cols: minmax(0, 1fr) var(--replay-side);
   flex: 1 1 auto;
@@ -53,11 +50,27 @@
   min-inline-size: 0;
 }
 .replay-stages {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  background: var(--sunken);
+}
+.replay-figures {
   display: grid;
   flex: 1 1 auto;
   grid-auto-rows: minmax(8rem, 1fr);
   grid-template-columns: minmax(0, 1fr);
-  background: var(--sunken);
+}
+@container page (min-width: 52rem) {
+  .replay-stages {
+    container: stages / size;
+    min-block-size: 8rem;
+  }
+}
+@container stages (min-aspect-ratio: 3 / 2) {
+  .replay-figures.is-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .replay-figure {
   display: flex;
@@ -94,11 +107,6 @@
     flex: none;
     aspect-ratio: var(--replay-ratio);
     max-block-size: 45dvh;
-  }
-}
-@container page (min-width: 64rem) {
-  .replay-stages.is-pair {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 .replay-canvas {
@@ -226,7 +234,7 @@
   fill: var(--control-line);
 }
 .replay-lane > .is-warn {
-  fill: var(--warn);
+  fill: var(--warn-fill);
 }
 .replay-lane > .is-bad {
   fill: var(--failure);
@@ -295,15 +303,18 @@
 
 .replay-panes > .cell-head {
   align-items: flex-end;
-  padding: var(--space-2) var(--space-2) 0;
+  padding: 0;
 }
 .replay-panes > .cell-head > .tabs {
   flex: 1 1 0;
   min-inline-size: 0;
-  box-shadow: none;
+  padding-inline: calc(var(--pad-card) - var(--space-2)) var(--space-1);
 }
 .replay-panes .tab {
   padding-inline: var(--space-2);
+}
+.replay-panes .tab.is-active::after {
+  inset-inline: var(--space-2);
 }
 .replay-pane {
   display: flex;
@@ -344,6 +355,8 @@
   min-block-size: calc(var(--row-height) * 2);
   overflow: hidden auto;
   scrollbar-color: var(--scroll-thumb) transparent;
+}
+.is-network > .replay-rows {
   scrollbar-gutter: stable;
 }
 .replay-rows.is-code {

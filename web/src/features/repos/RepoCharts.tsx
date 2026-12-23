@@ -4,6 +4,7 @@ import { Scatter, TimeSeries } from '../../lib/chart'
 import { nameOf } from '../../lib/repo'
 import { sum } from '../../lib/stats'
 import { Cell, Skeleton } from '../../ui'
+import { useIdleRepos } from '../fleet/firstRead'
 import { GuidedEmpty } from '../onboarding/empty'
 import type { Health, RepoCardData } from '../overview/types'
 import { slotEdges, type HistoryWindow, type RepoHistory } from './history'
@@ -15,7 +16,7 @@ const MARK = { least: 4, most: 14 }
 
 const inkOf: Record<Health, string> = {
   failing: 'var(--failure)',
-  warn: 'var(--warn)',
+  warn: 'var(--warn-fill)',
   ok: 'var(--success)',
   unknown: 'var(--skipped)',
 }
@@ -56,12 +57,15 @@ const axisOf = (window: HistoryWindow) => ({
   size: window.slot_s * 1000,
 })
 
-const Quiet = () => (
-  <GuidedEmpty
-    title="No finished run to draw"
-    why="Nothing finished in the time range. Choose a longer one above."
-  />
-)
+const Quiet = () => {
+  const idle = useIdleRepos()
+  return (
+    <GuidedEmpty
+      title="No finished run to draw"
+      why={idle ? 'Nothing has run yet.' : 'Nothing finished in the time range. Choose a longer one above.'}
+    />
+  )
+}
 
 const markOf = (runs: number, most: number): number =>
   MARK.least + (MARK.most - MARK.least) * Math.sqrt(runs / Math.max(1, most))
@@ -92,7 +96,7 @@ export const SlowAndFragile = ({ cards, window, loading }: ChartProps) => {
     if (few && window)
       return (
         <TimeSeries
-          label="Median duration"
+          label="Usual duration"
           form="line"
           kind="seconds"
           {...axisOf(window)}
@@ -107,7 +111,7 @@ export const SlowAndFragile = ({ cards, window, loading }: ChartProps) => {
     return (
       <Scatter
         label="Repositories by duration and failed runs"
-        x={{ kind: 'seconds', label: 'Median duration' }}
+        x={{ kind: 'seconds', label: 'Usual duration' }}
         y={{ kind: 'percent', label: 'Failed runs' }}
         points={points}
         named
@@ -131,7 +135,7 @@ export const SlowAndFragile = ({ cards, window, loading }: ChartProps) => {
       meta={drawn.length < known.length ? `${drawn.length} of ${known.length}` : undefined}
       info={
         few
-          ? 'The median duration of the workflow that takes most of the run time of each repository.'
+          ? 'How long the workflow that takes most of the run time of each repository usually takes.'
           : 'Each mark is a repository: the further right, the longer its main workflow takes; the higher, the more of its runs fail; the larger, the more it ran. Start with the ones at the top right. Of a large fleet the sixty that are both slow and fragile the most are drawn.'
       }
       data={known.map((k) => ({

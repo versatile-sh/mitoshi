@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"strings"
+
+	"github.com/versatile-sh/mitoshi/internal/outbound"
 )
 
 type httpReporter struct {
@@ -19,7 +21,7 @@ type httpReporter struct {
 // It is best effort: a missing token or an unreachable server drops the snapshot silently.
 func NewHTTPReporter(endpoint string, token func() string, client *http.Client) Reporter {
 	if client == nil {
-		client = &http.Client{}
+		client = &http.Client{CheckRedirect: outbound.NoRedirect}
 	}
 	return &httpReporter{endpoint: strings.TrimRight(endpoint, "/"), token: token, client: client}
 }

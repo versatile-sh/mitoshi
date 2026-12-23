@@ -1,5 +1,5 @@
-import type { Node, Pane } from '../../lib/board'
-import { laidOut, type Box, type Laid, type Measures, type Room } from '../../lib/boardLayout'
+import type { Node } from '../../lib/board'
+import { laidOut, type Box, type Kinds, type Laid, type Measures, type Room } from '../../lib/boardLayout'
 import { EASE, MOTION, prefersReducedMotion } from '../../lib/motion'
 
 const ONE_COLUMN_REM = 52
@@ -8,7 +8,7 @@ export type Scene = { root: Node; whole: string | null }
 
 type Keep = (el: HTMLElement | null) => (() => void) | undefined
 
-/** Puts the panes and the lines of a board where its layout says, straight into their styles and never through React. `mark` shows where a pane that is carried would land. */
+/** Puts the panes and the lines of a board where its layout says, straight into their styles and never through React. `would` is where another board has them, and `mark` shows where a pane that is carried would land. */
 export type Stage = {
   host: Keep
   landing: Keep
@@ -20,6 +20,7 @@ export type Stage = {
   corner: () => Box
   root: () => Node | null
   laid: () => Laid
+  would: (root: Node) => Laid
   room: () => Room
 }
 
@@ -51,9 +52,9 @@ const reveal = (el: HTMLElement, from: Box, { w, h }: Room): Animation | null =>
     { clipPath: 'inset(0)' },
   ])
 
-/** `leastOf` is the least room of a pane in rem. `onOneColumn` hears whether the board is too narrow for more than one column, where the page lays its panes out itself; `onCovering` hears which pane covers all the others, once nothing of them can be seen. */
+/** `kinds` says in rem what room a pane needs. `onOneColumn` hears whether the board is too narrow for more than one column, where the page lays its panes out itself; `onCovering` hears which pane covers all the others, once nothing of them can be seen. */
 export const createStage = (
-  leastOf: (p: Pane) => Room,
+  kinds: Kinds,
   onOneColumn: (oneColumn: boolean) => void,
   onCovering: (id: string | null) => void,
 ): Stage => {
@@ -65,7 +66,7 @@ export const createStage = (
   let room: Room = { w: 0, h: 0 }
   let oneColumn = false
   let growing: Animation | null = null
-  let measures: Measures = { floor: leastOf, gap: 1, bar: 40 }
+  let measures: Measures = { ...kinds, gap: 1, bar: 40 }
 
   const whole = (): Box => ({ x: 0, y: 0, ...room })
 
@@ -103,10 +104,9 @@ export const createStage = (
     measures = {
       gap: Number.parseFloat(rowGap) || 0,
       bar: Number.parseFloat(gridAutoRows) || 40,
-      floor: (p) => {
-        const least = leastOf(p)
-        return { w: least.w * rem, h: least.h * rem }
-      },
+      narrowest: (p) => kinds.narrowest(p) * rem,
+      lowest: (p, width) => kinds.lowest(p, width / rem) * rem,
+      isFigure: kinds.isFigure,
     }
     const narrow = w < ONE_COLUMN_REM * rem
     if (narrow !== oneColumn) {
@@ -175,6 +175,7 @@ export const createStage = (
     },
     root: () => scene?.root ?? null,
     laid: () => laid,
+    would: (next) => laidOut(next, room, measures),
     room: () => room,
   }
 }
