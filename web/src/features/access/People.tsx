@@ -87,7 +87,7 @@ export const People = ({ users, providers }: { users: UserRow[]; providers: Prov
             tools: (
               <SearchField
                 label="Search the people"
-                placeholder="Search by name or role"
+                placeholder="Name or role"
                 value={query}
                 onChange={setQuery}
               />
