@@ -1,12 +1,16 @@
 import { api, currentTransport } from '../../api/api'
-import { endedSince, withFollow, withoutFollow } from './derive'
-import { announce } from './notices'
+import { isRecord } from '../../lib/record'
+import { toProblem } from '../../lib/problem'
+import { endedSince, findFollow, withFollow, withoutFollow } from './derive'
+import { announce, announceRefusal } from './notices'
 import { readFollow, readFollows } from './read'
 import type { Follow, Follows } from './types'
 
 const demo = (): boolean => currentTransport().mode === 'demo'
 
-const followApi = api.injectEndpoints({
+const whyOf = (thrown: unknown): string => toProblem(isRecord(thrown) ? thrown['error'] : undefined).detail
+
+export const followApi = api.injectEndpoints({
   endpoints: (b) => ({
     follows: b.query<Follows, void>({
       query: () => ({ path: 'follows' }),
@@ -25,15 +29,20 @@ const followApi = api.injectEndpoints({
         const answer = await ask({ path: 'follows', method: 'POST', body })
         return answer.error ? { error: answer.error } : { data: readFollow(answer.data) }
       },
-      async onQueryStarted(f, { dispatch, queryFulfilled }) {
+      async onQueryStarted(f, { dispatch, queryFulfilled, ...now }) {
+        const had = findFollow(followApi.endpoints.follows.select()(now.getState()).data, f)
         const put = (one: Follow) =>
           dispatch(followApi.util.updateQueryData('follows', undefined, (all) => withFollow(all, one)))
         const shown = put(f)
         try {
           const { data } = await queryFulfilled
           if (data) put(data)
-        } catch {
+        } catch (e) {
           shown.undo()
+          announceRefusal(f, {
+            what: had ? 'Nothing was changed' : 'Could not follow this run',
+            why: whyOf(e),
+          })
         }
       },
     }),
@@ -43,11 +52,15 @@ const followApi = api.injectEndpoints({
         const answer = await ask({ path: 'follows', method: 'DELETE', params: { repo, id } })
         return answer.error ? { error: answer.error } : { data: null }
       },
-      async onQueryStarted(run, { dispatch, queryFulfilled }) {
+      async onQueryStarted(run, { dispatch, queryFulfilled, ...now }) {
+        const had = findFollow(followApi.endpoints.follows.select()(now.getState()).data, run)
         const shown = dispatch(
           followApi.util.updateQueryData('follows', undefined, (all) => withoutFollow(all, run)),
         )
-        await queryFulfilled.catch(() => shown.undo())
+        await queryFulfilled.catch((e: unknown) => {
+          shown.undo()
+          if (had) announceRefusal(had, { what: 'Still following this run', why: whyOf(e) })
+        })
       },
     }),
   }),
