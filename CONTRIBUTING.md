@@ -66,7 +66,7 @@ tools/gate/on-github.sh layout-integrity menu.e2e.ts palette.e2e.ts
 
 It starts the workflow with `only`, waits for the end, and prints the address of each red job with the tests that failed
 in it. With files of `web/e2e`, `layout-integrity` runs these and no other, in every size, on two machines. Such a run has
-no `ci-ok`, so it never stands for the whole CI.
+no `ci-ok`, so it never stands for the whole CI. With `all` in place of the names, every job runs, and `ci-ok` too.
 
 ### A check that does not run again
 
