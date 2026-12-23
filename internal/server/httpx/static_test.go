@@ -34,6 +34,28 @@ func TestStaticCacheControl(t *testing.T) {
 	}
 }
 
+func TestStaticOpensEveryPage(t *testing.T) {
+	h := newStatic()
+	cases := map[string]int{
+		"/":                                     http.StatusOK,
+		"/runs":                                 http.StatusOK,
+		"/run/acme/web/12/1":                    http.StatusOK,
+		"/r/acme/app.js":                        http.StatusOK,
+		"/tests/results/acme/site/test/cart.ts": http.StatusOK,
+		"/no-such-page":                         http.StatusOK,
+		"/no-such-page/app.js":                  http.StatusNotFound,
+		"/assets/gone-AbCd1234.js":              http.StatusNotFound,
+		"/favicon.ico":                          http.StatusNotFound,
+	}
+	for url, want := range cases {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, url, nil))
+		if page := rec.Body.String() == "<html></html>"; rec.Code != want || page != (want == http.StatusOK) {
+			t.Errorf("%s: %d %q, want %d", url, rec.Code, rec.Body, want)
+		}
+	}
+}
+
 func TestStaticGzip(t *testing.T) {
 	h := newStatic()
 	req := httptest.NewRequest(http.MethodGet, "/assets/app-AbCd1234.js", nil)

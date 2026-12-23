@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -20,6 +21,7 @@ import (
 
 const (
 	accessCookie = "mitoshi_access"
+	accessParam  = "access"
 	accessTTL    = 30 * 24 * time.Hour
 	accessKept   = 64
 	signInCSP    = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
@@ -166,7 +168,14 @@ func refuse(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(signInPage)
 }
 
-// Wrap lets through a browser it knows, turns the one-time link into a cookie, and answers the rest with 401: a page for a browser, a problem for a program.
+func withoutLink(u url.URL) string {
+	q := u.Query()
+	q.Del(accessParam)
+	u.RawQuery = q.Encode()
+	return u.RequestURI()
+}
+
+// Wrap lets through a browser it knows, turns the one-time link to any page into a cookie, and answers the rest with 401: a page for a browser, a problem for a program.
 func (g *AccessGate) Wrap(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if gateExempt(r.URL.Path) {
@@ -175,8 +184,8 @@ func (g *AccessGate) Wrap(next http.Handler) http.Handler {
 		}
 		known := g.valid(r)
 		link := ""
-		if r.Method == http.MethodGet && r.URL.Path == "/" {
-			link = r.URL.Query().Get("access")
+		if r.Method == http.MethodGet && isPage(r.URL.Path) {
+			link = r.URL.Query().Get(accessParam)
 		}
 		if known && link == "" {
 			next.ServeHTTP(w, r)
@@ -196,6 +205,6 @@ func (g *AccessGate) Wrap(next http.Handler) http.Handler {
 				Secure: g.secure, SameSite: http.SameSiteStrictMode,
 			})
 		}
-		http.Redirect(w, r, "/", http.StatusSeeOther)
+		http.Redirect(w, r, withoutLink(*r.URL), http.StatusSeeOther)
 	})
 }
