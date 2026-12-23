@@ -883,6 +883,13 @@ h1.page-title {
 .toolbar .segmented {
   max-inline-size: 100%;
 }
+@media (min-width: 48.01rem) {
+  .toolbar > .search-field {
+    flex: 1 1 10rem;
+    min-inline-size: 8rem;
+    max-inline-size: var(--search-width);
+  }
+}
 .cell-actions:has(.toolbar) {
   flex: 1 1 20rem;
   min-inline-size: 0;
