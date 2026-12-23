@@ -385,6 +385,12 @@ label.st-row {
   background: var(--canvas);
   box-shadow: 0 0 0 1px var(--line);
 }
+.cell > .st-foot {
+  border-block-start: 1px solid var(--line);
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
+  box-shadow: none;
+}
 .st-foot-grid {
   display: grid;
   grid-template-columns: var(--st-side) minmax(0, 1fr);
