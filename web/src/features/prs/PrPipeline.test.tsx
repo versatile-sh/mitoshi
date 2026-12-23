@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { Provider } from 'react-redux'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import view from '../../../public/demo/run.json'
+import type { PrFocus } from '../../app/route'
 import { createStore } from '../../app/store'
 import { NO_GRAPH } from '../run/canvas/graph'
 import { graphApi } from '../run/canvas/graphApi'
@@ -9,7 +10,12 @@ import { PrPipeline } from './PrPipeline'
 import { inConflictContext, listedRun, prCommit, prSummary, sha } from './testData'
 import type { PrRuns } from './types'
 
-const answer = vi.hoisted(() => ({ runs: undefined as unknown, failed: false, view: undefined as unknown }))
+const answer = vi.hoisted(() => ({
+  runs: undefined as unknown,
+  failed: false,
+  view: undefined as unknown,
+  narrow: false,
+}))
 
 vi.mock('./api', async (original) => ({
   ...(await original<typeof import('./api')>()),
@@ -28,6 +34,11 @@ vi.mock('../../api/api', async (original) => ({
 
 vi.mock('../../api/live', () => ({ useLiveRun: () => 'closed' }))
 
+vi.mock('../../lib/media', async (original) => ({
+  ...(await original<typeof import('../../lib/media')>()),
+  useMedia: () => answer.narrow,
+}))
+
 vi.mock('../../app/route', async (original) => ({
   ...(await original<typeof import('../../app/route')>()),
   usePlace: () => '/',
@@ -45,11 +56,12 @@ const now = Date.parse('2026-12-18T12:00:00Z')
 
 const draw = (
   runs: PrRuns | undefined,
-  over: { wanted?: number; failed?: boolean; jobs?: unknown } = {},
+  over: { at?: PrFocus; failed?: boolean; jobs?: unknown; narrow?: boolean } = {},
 ): string => {
   answer.runs = runs
   answer.failed = over.failed ?? false
-  answer.view = over.jobs === undefined ? undefined : over.jobs
+  answer.view = over.jobs
+  answer.narrow = over.narrow ?? false
   const store = createStore()
   const { repo, id, attempt } = view.run
   store.dispatch(
@@ -59,7 +71,12 @@ const draw = (
   )
   return renderToStaticMarkup(
     <Provider store={store}>
-      <PrPipeline pr={pr} context={inConflictContext} wanted={over.wanted} now={now} />
+      <PrPipeline
+        pr={pr}
+        context={inConflictContext}
+        route={{ name: 'pr', repo: pr.repo, number: pr.number, tab: 'timeline', ...over.at }}
+        now={now}
+      />
     </Provider>,
   )
 }
@@ -95,24 +112,26 @@ const many = (n: number): PrRuns => ({
   })),
 })
 
+const failedJob = view.jobs.find((j) => j.name === 'portability-check (windows)')?.id ?? 0
+
 describe('PrPipeline', () => {
   describe('on a branch whose latest commit has no run', () => {
     const out = draw(runs)
 
     it('says why under that commit and marks it as the latest', () => {
       expect(out).toContain('latest')
-      expect(out).toContain('No CI run on this commit')
+      expect(out).toContain('No CI run')
       expect(out).toContain('The branch conflicts with main')
     })
     it('opens on the newest run that did something and lists one run for each workflow', () => {
-      expect(out).toMatch(/run=515" class="[^"]*is-selected"/)
-      expect(out.match(/aria-current="true"/g)).toHaveLength(1)
+      expect(out.match(/<li class="commit-run is-picked">/g)).toHaveLength(1)
+      expect(out).toMatch(/run=515"[^>]*aria-current="page"/)
       expect(out).toContain('Show 2 other runs')
       expect(out).not.toContain('run=514')
     })
     it('shows the folded runs when the address asks for one of them', () => {
-      const folded = draw(runs, { wanted: 514 })
-      expect(folded).toMatch(/run=514" class="[^"]*is-selected"/)
+      const folded = draw(runs, { at: { run: 514 } })
+      expect(folded).toMatch(/run=514"[^>]*aria-current="page"/)
       expect(folded).not.toContain('Show 2 other runs')
     })
   })
@@ -120,9 +139,18 @@ describe('PrPipeline', () => {
   describe('with the jobs of the selected run', () => {
     it('draws them on the time axis under the name of the run, with the way to its page', () => {
       const out = draw(runs, { jobs: view })
-      expect(out).toContain('ci #1117')
+      expect(out).toContain('ci #515')
       expect(out).toContain('Open run')
-      expect(out).toContain('portability-check (windows)')
+      expect(out).toContain('id="timeline"')
+    })
+    it('opens the job of the address beside them, on the same page', () => {
+      const out = draw(runs, { jobs: view, at: { run: 515, job: failedJob } })
+      expect(out).toContain('has-detail')
+      expect(out).toContain('aria-label="Job portability-check (windows)"')
+      expect(out).toContain('id="timeline"')
+    })
+    it('names the run around its jobs, so that a menu on one of them knows which run it is of', () => {
+      expect(draw(runs, { jobs: view })).toContain(`data-context-run="/run/${view.run.repo}/${view.run.id}/`)
     })
     it('does not promise jobs to a run that ended without one', () => {
       const ended = { ...view, jobs: [], run: { ...view.run, status: 'completed', conclusion: 'cancelled' } }
@@ -150,26 +178,42 @@ describe('PrPipeline', () => {
     it('holds the place of both panels', () => {
       const out = draw(undefined)
       expect(out).toContain('id="pr-runs"')
-      expect(out).toContain('id="timeline"')
+      expect(out).toContain('id="run-canvas"')
+    })
+    it('names the run that opens before its jobs are there', () => {
+      expect(draw(runs)).toMatch(/id="run-canvas-title"[^>]*>ci #515</)
     })
     it('still shows the run of the address when the list of runs cannot be read', () => {
-      const out = draw(undefined, { failed: true, wanted: 515, jobs: view })
+      const out = draw(undefined, { failed: true, at: { run: 515 }, jobs: view })
       expect(out).toContain('error-state')
       expect(out).toContain('ci #1117')
     })
   })
 
-  describe('with more commits than fit', () => {
-    it('folds the older ones', () => {
+  describe('on a branch with many commits', () => {
+    it('lists every one, since the list scrolls, and says how many runs there are', () => {
       const out = draw(many(12))
-      expect(out.match(/class="pr-commit"/g)).toHaveLength(8)
-      expect(out).toContain('Show 4 older commits')
-    })
-    it('never folds a single one', () => {
-      expect(draw(many(9)).match(/class="pr-commit"/g)).toHaveLength(9)
+      expect(out.match(/<li class="commit">/g)).toHaveLength(12)
+      expect(out).toContain('60 on 12 commits')
     })
     it('leads to the host for the runs beyond the ones it reads', () => {
       expect(draw(many(3))).toContain('Older runs on GitHub')
+    })
+  })
+
+  describe('in a narrow window', () => {
+    it('lists the runs first, without one of them open', () => {
+      const out = draw(runs, { narrow: true, jobs: view })
+      expect(out).toContain('id="pr-runs"')
+      expect(out).not.toContain('id="timeline"')
+      expect(out).not.toContain('is-picked')
+    })
+    it('puts the pipeline of the run that was picked in the place of the list, with the way back', () => {
+      const out = draw(runs, { narrow: true, jobs: view, at: { run: 515 } })
+      expect(out).not.toContain('id="pr-runs"')
+      expect(out).toContain('id="timeline"')
+      expect(out).toMatch(/href="\/pr\/o\/r\/7\?tab=timeline"[^>]*>All runs</)
+      expect(out).toContain('ci #515')
     })
   })
 })
