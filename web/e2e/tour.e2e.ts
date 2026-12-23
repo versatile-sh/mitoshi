@@ -16,7 +16,7 @@ const openHelp = async (page: Page) => {
   const button = page.locator('#help-button')
   if (await button.isVisible()) return button.click()
   await page.getByRole('button', { name: 'Open menu' }).click()
-  await page.getByRole('button', { name: /^Account:/ }).click()
+  await page.getByRole('button', { name: /^Demo session/ }).click()
   return page.getByRole('menuitem', { name: 'Documentation' }).click()
 }
 
@@ -42,7 +42,7 @@ for (const id of ['home', 'run'] as const)
     const stops = stopsOf(id)
     await open(page, places[id])
     await openHelp(page)
-    await page.getByRole('button', { name: 'Page tour' }).click()
+    await page.getByRole('button', { name: 'Page tour', exact: true }).click()
     for (const [at, targets] of stops.entries()) {
       await expect.poll(() => readStop(page, targets)).toEqual([`${at + 1} of ${stops.length}`, 'in sight'])
       await page.locator('[data-tour-next]').click()
