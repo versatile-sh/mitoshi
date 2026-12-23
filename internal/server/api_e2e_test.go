@@ -69,7 +69,7 @@ func browserRecord(run model.Run, outcome model.E2EOutcome, expires *time.Time) 
 			Run: model.E2ERun{
 				Framework: "playwright", Source: model.E2ESourcePlaywrightBlob, Unavailable: []string{}, Totals: model.E2ETotals{Tests: 2, Passed: 2 - failed, Failed: failed, Flaky: &zero},
 				Projects: []model.E2EProject{{Name: "chromium"}, {Name: "firefox"}}, Specs: []model.E2ESpec{}, Tests: []model.E2ETest{card, other},
-				FailureGroups: []model.E2EFailureGroup{{ID: "g", Rule: 1, Message: "secret text", Count: 1, Tests: []string{card.ID}}},
+				FailureGroups: []model.E2EFailureGroup{{ID: "g", Rule: 3, Message: "secret text", Others: map[string]string{other.ID: "secret text of another"}, Count: 1, Tests: []string{card.ID}}},
 			},
 			Tests: []model.E2ETestRecord{
 				{Test: card, Attempts: []model.E2EAttempt{{

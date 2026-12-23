@@ -19,7 +19,7 @@ versatile-sh/vtc,50322554217,1,playwright,89404d79672818c1b97354cec667ebb9,tests
 versatile-sh/vtc,50322554217,1,playwright,dd5d4830f4968c945d86e544f43c2846,tests/sign-in.spec.ts,firefox,Sign in > rejects a wrong password,,,passed,passed,1675,0,,false,,
 versatile-sh/vtc,50322554217,1,playwright,8028ff9be05fbbdd7676c82cde7e0a0d,tests/sign-in.spec.ts,firefox,Sign in > keeps the session after a reload,,,passed,passed,2607,0,,false,,
 versatile-sh/vtc,50322554217,1,playwright,b0137c3a8c4627fd1d7f952432270555,tests/cart.spec.ts,firefox,Cart > adds a product,smoke,,passed,passed,1947,0,,false,,
-versatile-sh/vtc,50322554217,1,playwright,9dfa2ec86c9f9c35a6307b106fa2df0d,tests/cart.spec.ts,firefox,Cart > applies a discount code,,,flaky,passed,8438,1,,false,"retry_in_run, mixed_on_commit","TimeoutError: locator.click: Timeout <duration> exceeded.
+versatile-sh/vtc,50322554217,1,playwright,9dfa2ec86c9f9c35a6307b106fa2df0d,tests/cart.spec.ts,firefox,Cart > applies a discount code,,,flaky,passed,8438,1,,false,"retry_in_run, mixed_on_commit","TimeoutError: locator.click: Timeout 5000ms exceeded.
 waiting for getByRole('button', { name: 'Apply' })"
 versatile-sh/vtc,50322554217,1,playwright,d56c49664bc60037daaf78046333d44d,tests/cart.spec.ts,firefox,Cart > keeps the items after sign in,,,passed,passed,3681,0,,false,,
 versatile-sh/vtc,50322554217,1,playwright,73e01f0ecd3a682530c511500987d346,tests/checkout.spec.ts,firefox,Checkout > pays with a saved card,"smoke, payments",,passed,passed,5026,0,,false,,

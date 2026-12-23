@@ -10,10 +10,14 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/textx"
 )
 
-// FingerprintRule is the version of the rule behind a failure group id; a change of the rule changes the version.
-const FingerprintRule = 2
+// FingerprintRule is the version of the rule behind a failure group. Rule 3 groups like rule 2, so the ids are the same, and it keeps the text of a failure.
+const FingerprintRule = 3
 
-const maxGroup = 512
+const (
+	maxGroup     = 512
+	maxOtherText = 256
+	maxOthers    = 500
+)
 
 var (
 	ownTimeout = regexp.MustCompile(`^(?:Error: )?(?:Test|"[^"]+" hook|Fixture "[^"]+"|Worker teardown) timeout of \S+ exceeded`)
@@ -140,9 +144,9 @@ func subject(first, text string) (lines []string, named bool) {
 	return lines, named
 }
 
-func causeOf(errs []model.E2EError, media []model.E2EMedia) string {
+func told(errs []model.E2EError, media []model.E2EMedia) (text, file string, named bool) {
 	if len(errs) == 0 {
-		return ""
+		return "", "", false
 	}
 	e := errs[max(0, slices.IndexFunc(errs, func(e model.E2EError) bool {
 		first, _ := headline(e)
@@ -150,18 +154,28 @@ func causeOf(errs []model.E2EError, media []model.E2EMedia) string {
 	}))]
 	first, details := headline(e)
 	if first == "" {
-		return ""
+		return "", "", false
 	}
 	lines, named := subject(first, details)
 	if i := slices.IndexFunc(media, func(m model.E2EMedia) bool { return m.Role == model.E2ERoleDiff }); i >= 0 && picture.MatchString(e.Message) &&
 		!slices.ContainsFunc(lines, func(l string) bool { return strings.HasPrefix(l, "Snapshot:") }) {
 		lines, named = append(lines, "Snapshot: "+media[i].Group), true
 	}
-	cause := steady(textx.Clip(strings.Join(append([]string{first}, lines...), "\n"), 4*maxGroup))
-	if !named && e.File != "" && vague.MatchString(cause) {
-		cause = textx.Clip(cause, maxGroup/2) + "\nin " + path.Base(e.File)
+	return strings.Join(append([]string{first}, lines...), "\n"), e.File, named
+}
+
+func causeOf(errs []model.E2EError, media []model.E2EMedia) string {
+	text, file, named := told(errs, media)
+	cause := steady(textx.Clip(text, 4*maxGroup))
+	if !named && file != "" && vague.MatchString(cause) {
+		cause = textx.Clip(cause, maxGroup/2) + "\nin " + path.Base(file)
 	}
 	return textx.Clip(cause, maxGroup)
+}
+
+func textOf(a model.E2EAttempt) string {
+	text, _, _ := told(a.Errors, a.Media)
+	return textx.Clip(once(text), maxGroup)
 }
 
 func fingerprint(cause string) string {

@@ -512,6 +512,13 @@ export const allowlist: Allow[] = [
     reason: 'On a phone the button shows its icon and the word stays for a screen reader.',
   },
   {
+    file: 'src/ui/media.css',
+    rule: 'viewport-unit',
+    selector: '.ic-large',
+    reason:
+      'The width of the large picture follows the height of the screen, so a picture of its shape is seen whole; one that is much taller has no such limit and scrolls.',
+  },
+  {
     file: 'src/features/e2e/history.css',
     rule: 'viewport-unit',
     selector: '.e2e-history .e2e-strip:not(.is-timeless)',
@@ -570,6 +577,74 @@ export const allowlist: Allow[] = [
     selector: '.st-list > li',
     reason:
       'A list may hold a thousand repositories: a row off the screen is not drawn and keeps the height it had (contain-intrinsic-block-size), so nothing moves.',
+  },
+  {
+    file: 'src/features/board/board.css',
+    rule: 'min-height-zero',
+    selector: '.board',
+    reason:
+      'The board is what is left of the window: its panels share that room and scroll inside, so the page does not.',
+  },
+  {
+    file: 'src/features/board/board.css',
+    rule: 'min-height-zero',
+    selector: '.board:not([data-column]) .board-content > :is(.cell, .stat, .ci-metrics)',
+    reason:
+      'A panel of the board is exactly as tall as its place, which never gets smaller than the least room of its kind; its body scrolls.',
+  },
+  {
+    file: 'src/features/board/board.css',
+    rule: 'min-height-zero',
+    selector: '.board-content > .ci-metrics, .board-pane .stat-tiles',
+    reason:
+      'A panel of the board is exactly as tall as its place, which never gets smaller than the least room of its kind; its body scrolls.',
+  },
+  {
+    file: 'src/features/board/board.css',
+    rule: 'min-height-zero',
+    selector: '.board-pane .cell > .cell-body',
+    reason:
+      'A panel of the board is exactly as tall as its place, which never gets smaller than the least room of its kind; its body scrolls.',
+  },
+  {
+    file: 'src/features/board/board.css',
+    rule: 'min-height-zero',
+    selector: '.board-pane .stat',
+    reason: 'A figure in a low place leaves out its curve and then its second line, so nothing of it is cut.',
+  },
+  {
+    file: 'src/features/board/board.css',
+    rule: 'min-height-zero',
+    selector: '.board-pane .stat > .spark',
+    reason: 'The curve of a figure is a drawing without text that takes the height that is left.',
+  },
+  {
+    file: 'src/features/board/gallery.css',
+    rule: 'negative-margin',
+    selector: '.gallery-head',
+    reason:
+      'The search and the groups stay at the top while the panels scroll below them: the head covers the inset of the dialog and adds it back, so no picture shows beside it.',
+  },
+  {
+    file: 'src/features/board/gallery.css',
+    rule: 'ragged-grid',
+    selector: '.gallery-grid',
+    reason:
+      'The pictures of the gallery have one size, so that panels can be compared; a short last row must not make two of them wider.',
+  },
+  {
+    file: 'src/features/board/gallery.css',
+    rule: 'clip-fixed-size',
+    selector: '.gallery-view.board',
+    reason:
+      'A small picture of a panel, cut like a picture; its name and its question stand below it in full.',
+  },
+  {
+    file: 'src/ui/parts.css',
+    rule: 'clip-fixed-size',
+    selector: '.page-head:has(.page-views > .tabs) > .page-actions .icon + .btn-label:last-child',
+    reason:
+      'On a phone the action beside the tabs is its icon; its word stays for a screen reader in a clipped 1px box.',
   },
   {
     file: 'src/ui/parts.css',

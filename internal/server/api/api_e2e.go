@@ -67,7 +67,7 @@ func (s *Handlers) RunE2E(w http.ResponseWriter, r *http.Request) {
 	if !rep.CanReadDetail {
 		for i := range rep.Runs {
 			for j := range rep.Runs[i].FailureGroups {
-				rep.Runs[i].FailureGroups[j].Message = ""
+				rep.Runs[i].FailureGroups[j].Message, rep.Runs[i].FailureGroups[j].Others = "", nil
 			}
 		}
 	}
