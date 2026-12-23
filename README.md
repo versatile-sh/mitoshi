@@ -38,12 +38,12 @@ Mitoshi lets you see every GitHub Actions run, before it ends. It is a live x-ra
 Mitoshi is one static binary, for Linux and macOS on amd64 and arm64. Windows builds it from source.
 
 ```sh
-curl -fsSL mitoshi.versatile.sh/install | sh
+curl -fsSL https://mitoshi.versatile.sh/install | sh
 ```
 
-It installs into `~/.local/bin` without sudo. From a release it checks the archive against `checksums.txt` and, when `gh` is signed in, its attestation. Another directory or version: `curl -fsSL mitoshi.versatile.sh/install | sh -s -- -b /usr/local/bin v0.1.0`.
+It goes into `~/.local/bin` without sudo. Until the first release the build takes a few minutes and needs [Go](https://go.dev/dl) 1.21 or later and [Node](https://nodejs.org) 22.18 or later; when one is missing, the installer says so before it begins. From a release it checks the archive against `checksums.txt` and, when `gh` is signed in, its attestation. Another directory or version: `curl -fsSL https://mitoshi.versatile.sh/install | sh -s -- -b /usr/local/bin v0.1.0`.
 
-**Until the first release exists** that line compiles `main` with Go 1.27.3 or later and says so, and the result has no dashboard, because its files are generated and not committed. To have it, build from a clone with Go and pnpm:
+To build it by hand, also on Windows, with Go 1.27 and pnpm:
 
 ```sh
 git clone https://github.com/versatile-sh/mitoshi
@@ -203,7 +203,7 @@ Give the setup to the agent that already works in your repository. It installs M
    ```
 2. Or paste this prompt into any agent:
 
-   > Install Mitoshi in this repository and wire it. Run `curl -fsSL mitoshi.versatile.sh/install | sh`, then read https://raw.githubusercontent.com/versatile-sh/mitoshi/main/skills/mitoshi-setup/SKILL.md and follow it: ask me which repositories to follow, write `mitoshi.yaml` only if I want to tune something, add the sampler step to the workflows I pick in a pull request without changing any trigger, register the MCP server with `claude mcp add mitoshi -- mitoshi mcp`, and verify with `mitoshi serve` and `/api/config`.
+   > Install Mitoshi in this repository and wire it. Run `curl -fsSL https://mitoshi.versatile.sh/install | sh`, then read https://raw.githubusercontent.com/versatile-sh/mitoshi/main/skills/mitoshi-setup/SKILL.md and follow it: ask me which repositories to follow, write `mitoshi.yaml` only if I want to tune something, add the sampler step to the workflows I pick in a pull request without changing any trigger, register the MCP server with `claude mcp add mitoshi -- mitoshi mcp`, and verify with `mitoshi serve` and `/api/config`.
 
 The skill is [`skills/mitoshi-setup/SKILL.md`](skills/mitoshi-setup/SKILL.md); agents that read `llms.txt` find the commands, API and configuration in [`llms.txt`](llms.txt). Both commands above need the repository to be public and the skill on `main`.
 

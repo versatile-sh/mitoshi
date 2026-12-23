@@ -1,107 +1,92 @@
 import { useState, type ComponentProps, type ReactNode } from 'react';
-import { useLocation } from 'react-router';
-import { List, MagnifyingGlass, X } from '@/components/icons';
 import { useSearchContext } from 'fumadocs-ui/contexts/search';
+import { List, MagnifyingGlass, X } from '@/components/icons';
+import { LanguageLinks } from '@/components/language-links';
+import { GitHubMark, Logo } from '@/components/logo';
 import { preloadSearch } from '@/components/search-lazy';
 import { Link } from '@/components/site-link';
-import { GitHubMark, Logo } from '@/components/logo';
 import { ThemeToggle } from '@/components/theme-toggle';
-import { docRoutes } from '../../src/nav';
-import { button } from '@/lib/skin';
+import { usePage } from '@/lib/page';
 import { repoUrl } from '@/lib/shared';
+import { button } from '@/lib/skin';
+import { useText } from '@/lib/text';
+import { plainPath } from '../../src/languages';
+import { docRoutes } from '../../src/nav';
 
 const links = [
-  { to: docRoutes.home, label: 'Docs', prefix: '/docs', not: ['/docs/deploy', '/docs/security'] },
-  { to: '/blog', label: 'Blog', prefix: '/blog', not: [] },
-  { to: docRoutes.deploy, label: 'Deploy', prefix: '/docs/deploy', not: [] },
-  { to: docRoutes.security, label: 'Security', prefix: '/docs/security', not: [] },
+  { name: 'product', to: '/#system' },
+  { name: 'enterprise', to: '/#enterprise' },
+  { name: 'docs', to: docRoutes.home },
+  { name: 'security', to: docRoutes.security },
+  { name: 'blog', to: '/blog' },
 ] as const;
 
-const sections = [
-  ['insights', 'Insights'],
-  ['how', 'Sampler'],
-  ['agent', 'AI & MCP'],
-  ['enterprise', 'Enterprise'],
-  ['faq', 'FAQ'],
-] as const;
+type Place = (typeof links)[number]['name'];
 
-function NavLinks({ home, onPick }: { home: boolean; onPick?: () => void }) {
-  const { pathname } = useLocation();
-  if (home) {
-    return sections.map(([id, label]) => (
-      <a key={id} className="site-nav-link" href={`#${id}`} onClick={onPick}>
-        {label}
-      </a>
-    ));
-  }
-  const on = (prefix: string, not: readonly string[]) => (pathname.startsWith(prefix) && !not.some((n) => pathname.startsWith(n))) || undefined;
-  return (
-    <>
-      {links.map((link) => (
-        <Link key={link.to} className="site-nav-link" data-active={on(link.prefix, link.not)} to={link.to} onClick={onPick}>
-          {link.label}
-        </Link>
-      ))}
-      <a className="site-nav-link" href={repoUrl}>
-        Source
-      </a>
-    </>
-  );
+/** The link of the header that a page belongs to. */
+export function placeOf(address: string): Place | undefined {
+  const path = plainPath(address);
+  if (path.startsWith('/docs/security')) return 'security';
+  if (path.startsWith('/docs')) return 'docs';
+  return path.startsWith('/blog') ? 'blog' : undefined;
 }
 
-/** Shared navigation with section links on the landing page. */
-export function SiteHeader({ home = false, docs = false, leading, ...props }: ComponentProps<'header'> & { home?: boolean; docs?: boolean; leading?: ReactNode }) {
+function NavLinks({ onPick }: { onPick?: () => void }) {
+  const text = useText().header;
+  const here = placeOf(usePage());
+  return links.map(({ name, to }) => (
+    <Link key={name} className="site-nav-link" data-active={name === here || undefined} to={to} onClick={onPick}>
+      {text[name]}
+    </Link>
+  ));
+}
+
+/** The one header of the site: the brand, five links, search, the source, the language, the theme and the way to start. */
+export function SiteHeader({ docs = false, leading, ...props }: ComponentProps<'header'> & { docs?: boolean; leading?: ReactNode }) {
+  const text = useText().header;
   const { setOpenSearch } = useSearchContext();
   const [menu, setMenu] = useState(false);
+  const search = { onPointerEnter: preloadSearch, onFocus: preloadSearch, onClick: () => setOpenSearch(true) };
   return (
     <header {...props} className="site-header" data-docs={docs || undefined}>
       <div className="site-header-inner">
         <div className="site-brand">
           {leading}
-          <Link to="/" aria-label="Mitoshi, home">
+          <Link to="/" aria-label={text.home}>
             <Logo />
           </Link>
         </div>
-        <nav className="site-nav" aria-label="Main">
-          <NavLinks home={home} />
+        <nav className="site-nav" aria-label={text.main}>
+          <NavLinks />
         </nav>
         <div className="site-tools">
-          <Link className={`${button({ size: 'sm' })} site-cta`} to={docRoutes.home}>
-            Read the docs
-          </Link>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label="Search"
-            onPointerEnter={preloadSearch}
-            onFocus={preloadSearch}
-            onClick={() => setOpenSearch(true)}
-          >
-            <MagnifyingGlass aria-hidden="true" />
+          {docs && (
+            <button type="button" className="search-field" {...search}>
+              <MagnifyingGlass /> {text.searchDocs}
+            </button>
+          )}
+          <button type="button" className="icon-button" aria-label={text.search} title={text.search} {...search}>
+            <MagnifyingGlass />
           </button>
-          <a className="icon-button" href={repoUrl} aria-label="GitHub" title="GitHub">
+          <a className="icon-button site-source" href={repoUrl} aria-label="GitHub" title="GitHub">
             <GitHubMark />
           </a>
+          <LanguageLinks className="site-nav-link site-language" />
           <ThemeToggle />
-          <button
-            type="button"
-            className="icon-button site-menu-button"
-            aria-expanded={menu}
-            aria-label={menu ? 'Close the menu' : 'Open the menu'}
-            onClick={() => setMenu((v) => !v)}
-          >
-            {menu ? <X aria-hidden="true" /> : <List aria-hidden="true" />}
+          <Link className={`${button({ variant: 'secondary', size: 'sm' })} site-start`} to={docRoutes.quickStart}>
+            {text.quickStart}
+          </Link>
+          <button type="button" className="icon-button site-menu-button" aria-expanded={menu} aria-label={menu ? text.closeMenu : text.openMenu} onClick={() => setMenu((open) => !open)}>
+            {menu ? <X /> : <List />}
           </button>
         </div>
       </div>
-      <div className="site-menu" hidden={!menu}>
-        {home && (
-          <Link className="site-nav-link" to={docRoutes.home} onClick={() => setMenu(false)}>
-            Read the docs
-          </Link>
-        )}
-        <NavLinks home={home} onPick={() => setMenu(false)} />
-      </div>
+      <nav className="site-menu" aria-label={text.menu} hidden={!menu}>
+        <NavLinks onPick={() => setMenu(false)} />
+        <a className="site-nav-link site-menu-source" href={repoUrl}>
+          GitHub
+        </a>
+      </nav>
     </header>
   );
 }

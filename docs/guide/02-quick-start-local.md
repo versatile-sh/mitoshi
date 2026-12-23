@@ -2,11 +2,17 @@
 
 Goal: see your repository's runs on `127.0.0.1:7788` in a few minutes.
 
-Three steps: build it, sign in to GitHub, start it.
+Three steps: install it, sign in to GitHub, start it.
 
-## 1. Build
+## 1. Install it
 
-There is no published release yet, and only a release holds the dashboard ready to use. Build from source with Go 1.27 and pnpm:
+```sh
+curl -fsSL https://mitoshi.versatile.sh/install | sh
+```
+
+There is no published release yet, so the installer gets the newest code and builds it on your machine. That takes a few minutes and needs [Go 1.21](https://go.dev/dl) or later and [Node 22.18](https://nodejs.org) or later. When something is missing, it names it before it begins. It is for Linux and macOS and needs no sudo. You get one file, `~/.local/bin/mitoshi`.
+
+To build it by hand instead, also on Windows, with Go 1.27 and pnpm:
 
 ```sh
 git clone https://github.com/versatile-sh/mitoshi
@@ -33,7 +39,7 @@ To stop sharing the quota of your personal token, run `mitoshi app create` once:
 ## 3. Serve
 
 ```sh
-./mitoshi serve --open
+mitoshi serve --open
 ```
 
 It opens the browser and says what it does:
@@ -45,7 +51,7 @@ mitoshi listening on http://127.0.0.1:7788
   to stop       Ctrl+C
 ```
 
-The server listens on this machine only. For a few repositories, name them: `./mitoshi serve --open --discover=false --repo owner/name --repo owner/other`.
+The server listens on this machine only. For a few repositories, name them: `mitoshi serve --open --discover=false --repo owner/name --repo owner/other`.
 
 ### Which repositories show up
 
@@ -71,7 +77,7 @@ Your GitHub quota stays yours: Mitoshi's own reads (and, with `--sync=background
 To open one run directly:
 
 ```sh
-./mitoshi watch https://github.com/owner/name/actions/runs/123
+mitoshi watch https://github.com/owner/name/actions/runs/123
 ```
 
 **The first opening fills in by itself.** The page says which repositories it is reading ("Reading 3 of 12" in the top bar), lists their runs first and reads the jobs behind waits and costs after that. A repository GitHub refuses, for example a mistyped name, is named at the top of the page with the reason.
@@ -87,8 +93,8 @@ Open `http://127.0.0.1:7788`. Home lists the followed repositories; open **Runs*
 History is kept by default in the file store `file:$XDG_STATE_HOME/mitoshi/store` (`~/.local/state/mitoshi/store` when `XDG_STATE_HOME` is unset). To use another place, or to keep nothing, pass `--store`:
 
 ```sh
-./mitoshi serve --store file:$HOME/.local/share/mitoshi
-./mitoshi serve --store memory
+mitoshi serve --store file:$HOME/.local/share/mitoshi
+mitoshi serve --store memory
 ```
 
 `memory` is gone on exit. One process at a time may use a store directory.
@@ -96,14 +102,14 @@ History is kept by default in the file store `file:$XDG_STATE_HOME/mitoshi/store
 ## GitHub Enterprise Server
 
 ```sh
-./mitoshi serve --api-url https://ghes.example.org/api/v3
+mitoshi serve --api-url https://ghes.example.org/api/v3
 ```
 
 ## Other ways to look
 
 ```sh
-./mitoshi tui --repo owner/name       # terminal dashboard
-./mitoshi analyze <run-url> --format md
+mitoshi tui --repo owner/name       # terminal dashboard
+mitoshi analyze <run-url> --format md
 ```
 
 Problems: [troubleshooting](13-troubleshooting.md).

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { languages, pathIn } from '../src/languages';
 import { handle } from '../src/main';
 
 type Shift = { value: number; parts: string[] };
@@ -10,6 +11,7 @@ const { collect, assert } = JSON.parse(read('lighthouserc.json')).ci;
 const limit: number = assert.assertions['cumulative-layout-shift'][1].maxNumericValue;
 const measured: string[] = collect.url.map((url: string) => new URL(url).pathname);
 const post = read('build/client/sitemap.xml').match(/\/blog\/[^<]+/)![0];
+const wide = ['/docs/start/troubleshooting', '/docs/guides/integrations'];
 const screens = [{ width: 1350, height: 940, mobile: false }, { width: 412, height: 823, mobile: true }];
 const piece = 2048;
 
@@ -51,7 +53,7 @@ await view.cdp('Network.enable');
 await view.cdp('Network.setCacheDisabled', { cacheDisabled: true });
 
 let failed = false;
-for (const path of [...measured, '/blog', post]) {
+for (const path of [...measured, ...languages.slice(1).map((language) => pathIn(language, '/')), ...wide, '/blog', post]) {
   for (const screen of screens) {
     await view.cdp('Emulation.setDeviceMetricsOverride', { ...screen, deviceScaleFactor: 1 });
     const arrival = new Promise<Arrival>((arrive) => (next = { path, arrive }));

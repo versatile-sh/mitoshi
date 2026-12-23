@@ -1,6 +1,7 @@
 import './blog.css';
-import { ArrowRight } from '@/components/icons';
+import { CaretDown } from '@/components/icons';
 import { HomeLayout } from 'fumadocs-ui/layouts/home';
+import { useLocation } from 'react-router';
 import { Link } from '@/components/site-link';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
@@ -9,9 +10,9 @@ import { baseOptions } from '@/lib/layout.shared';
 import { blogSource } from '@/lib/blog-source';
 import { seo } from '@/lib/seo';
 import { siteUrl } from '@/lib/shared';
-
-const title = 'Mitoshi · Blog';
-const description = 'Notes from the Mitoshi team on CI observability, governance and audit, and using Mitoshi from a coding agent.';
+import { textOf, useText } from '@/lib/text';
+import { dayIn, languageOf, languages, pathIn } from '../../src/languages';
+import type { Route } from './+types/blog';
 
 export function loader() {
   return blogSource
@@ -20,44 +21,47 @@ export function loader() {
     .sort((a, b) => b.date.localeCompare(a.date));
 }
 
-export function meta() {
+export function meta({ matches, location }: Route.MetaArgs) {
+  const text = textOf(matches);
+  const language = languageOf(location.pathname);
+  const path = pathIn(language, '/blog');
   return seo({
-    path: '/blog',
-    title,
-    description,
+    path,
+    text,
+    title: text.blog.title,
+    description: text.blog.text,
     crumbs: [
-      { name: 'Mitoshi', path: '' },
-      { name: 'Blog', path: '/blog' },
+      { name: 'Mitoshi', path: language.prefix },
+      { name: text.header.blog, path },
     ],
-    extra: [{ '@type': 'Blog', name: 'Mitoshi blog', url: `${siteUrl}/blog`, description, inLanguage: 'en' }],
+    extra: [{ '@type': 'Blog', name: text.blog.name, url: `${siteUrl}${path}`, description: text.blog.text, inLanguage: language.tag }],
   });
 }
 
-const format = (date: string) => new Date(date).toLocaleDateString('en', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
-
-export default function Blog({ loaderData: posts }: { loaderData: ReturnType<typeof loader> }) {
+export default function Blog({ loaderData: posts }: Route.ComponentProps) {
+  const text = useText();
+  const language = languageOf(useLocation().pathname);
+  const lang = language === languages[0] ? undefined : languages[0].tag;
   return (
     <HomeLayout {...baseOptions()} slots={{ header: SiteHeader, container: PageShell }}>
-      <main id="main" className="frame page-main blog">
+      <main id="main" className="page-main">
         <header className="blog-head">
-          <h1>Blog</h1>
-          <p className="lead">{description}</p>
+          <h1>{text.header.blog}</h1>
+          <p className="lead">{text.blog.text}</p>
+          {lang && <p className="as-written">{text.blog.english}</p>}
         </header>
         <ul className="blog-list">
           {posts.map((post) => (
             <li key={post.url}>
               <article>
-                <p className="blog-meta">
-                  <time dateTime={post.date}>{format(post.date)}</time>
-                  <span>{post.author}</span>
-                </p>
-                <div>
+                <time dateTime={post.date}>{dayIn(language, post.date)}</time>
+                <div lang={lang}>
                   <h2>
                     <Link to={post.url}>{post.title}</Link>
                   </h2>
                   <p>{post.description}</p>
                 </div>
-                <ArrowRight aria-hidden="true" />
+                <CaretDown aria-hidden="true" />
               </article>
             </li>
           ))}

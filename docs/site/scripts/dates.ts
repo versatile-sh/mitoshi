@@ -1,11 +1,12 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { datesFile, docSources, gitDate, hasHistory } from '../src/lastmod';
+import { datesFile, gitDate, hasHistory } from '../src/lastmod';
+import { documents } from '../src/translations';
 
 const repo = join(import.meta.dir, '../../..');
 if (!hasHistory(repo)) throw new Error('dates: needs the full git history');
 const dates: Record<string, string> = {};
-for (const source of docSources()) {
+for (const source of documents()) {
   const date = gitDate(repo, source);
   if (date) dates[source] = date;
 }

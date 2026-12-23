@@ -1,61 +1,75 @@
 export type Theme = 'dark' | 'light';
 export type Format = 'avif' | 'webp';
-export type ShotId =
-  | 'fleet'
-  | 'overview'
-  | 'pipeline'
-  | 'insights'
-  | 'failures'
-  | 'tests'
-  | 'pr'
-  | 'files'
-  | 'workflows'
-  | 'flaky'
-  | 'trends'
-  | 'cost'
-  | 'queue'
-  | 'logs'
-  | 'alerting'
-  | 'access';
 
-type Crop = { x: number; y: number; width: number; height: number };
+type Size = { width: number; height: number };
 
-export type ShotFile = { source: string; width: number; height: number; crop?: Crop };
+export type ShotFile = { place: string; window: Size; from?: string; part: Size; widths: number[]; shows: string };
 
-const screen = { width: 1440, height: 900 } as const;
+/** The five screens of the product that the landing page shows as a whole. */
+export const screens = ['pipeline', 'failures', 'insights', 'tests', 'home'] as const;
+export type Screen = (typeof screens)[number];
 
-/** The portal captures behind every product image: the page of `web/e2e/pages.ts` it shows and the crop that frames it. */
-export const shotFiles: Record<ShotId, ShotFile> = {
-  fleet: { source: 'fleet-home', ...screen },
-  overview: { source: 'repo-overview', ...screen },
-  pipeline: { source: 'run-graph', ...screen },
-  insights: { source: 'run-insights', ...screen },
-  failures: { source: 'failures', ...screen },
-  tests: { source: 'run-test-failed', ...screen },
-  trends: { source: 'repo-trends', ...screen },
-  cost: { source: 'fleet-cost', ...screen },
-  queue: { source: 'fleet-queue', ...screen },
-  logs: { source: 'logs', ...screen },
-  alerting: { source: 'alerting-rules', ...screen },
-  pr: { source: 'pr-709', ...screen },
-  files: { source: 'pr-709-files', ...screen },
-  workflows: { source: 'repo-workflows', ...screen },
-  flaky: { source: 'repo-flaky', ...screen },
-  access: { source: 'access', ...screen },
+const run = '/run/versatile-sh/web-shop/50322593997/1';
+const failures = `${run}?tab=failures`;
+const test = `${run}?tab=tests&test=72695b65294d80f8b1ed0ae66554c456`;
+
+const address: Record<Screen, string> = {
+  pipeline: `${run}?tab=graph`,
+  failures,
+  insights: `${run}?tab=insights&open=PAR004%3A6252704d`,
+  tests: test,
+  home: '/',
 };
 
-const steps = [0.5, 0.75, 1] as const;
+const words: Record<Screen, string> = {
+  pipeline: 'Browser tests',
+  failures: 'Received: "Card declined"',
+  insights: 'A job cannot finish faster than its longest step.',
+  tests: 'Screenshot comparison',
+  home: 'Pay with a saved card',
+};
 
-/** The pixel widths encoded for one image: half, three quarters and the full capture. */
-export const shotWidths = (id: ShotId): number[] => steps.map((step) => Math.round(shotFiles[id].width * step));
+const desk = { width: 1344, height: 756 };
+const hand = { width: 390, height: 844 };
 
-/** The widths that also ship as WebP, the fallback for browsers without AVIF. */
-export const webpWidths = (id: ShotId): number[] => shotWidths(id).slice(0, 2);
+const whole = (screen: Screen, window: Size, place = address[screen]): ShotFile => ({ place, window, part: window, widths: window === hand ? [780] : [1344, 2688], shows: words[screen] });
+
+/** The pictures of the product: the address in its demo, the window it is taken in, the part that is kept with the element whose corner it begins at, the widths written and the words that stand there once the picture is complete. */
+export const shotFiles = {
+  pipeline: whole('pipeline', desk),
+  'pipeline-phone': whole('pipeline', hand),
+  failures: whole('failures', desk),
+  'failures-phone': whole('failures', hand, `${failures}&job=5032259399707&open=f%3A441ee6ce133b`),
+  insights: whole('insights', desk),
+  'insights-phone': whole('insights', hand),
+  tests: whole('tests', desk),
+  'tests-phone': whole('tests', hand),
+  home: whole('home', desk),
+  'home-phone': whole('home', hand),
+  timeline: { place: address.pipeline, window: { width: 900, height: 640 }, from: '.section-tabs', part: { width: 828, height: 548 }, widths: [828, 1242, 1656], shows: words.pipeline },
+  'timeline-phone': { place: address.pipeline, window: hand, from: '.tl-stage', part: { width: 390, height: 505 }, widths: [780, 1170], shows: words.pipeline },
+  test: { place: test, window: { width: 2513, height: 1100 }, from: '.e2e-one', part: { width: 1344, height: 630 }, widths: [1008, 1344, 2688], shows: words.tests },
+  'test-phone': { place: test, window: { width: 391, height: 844 }, from: '.e2e-attempt > .cell', part: { width: 390, height: 612 }, widths: [780, 1170], shows: words.tests },
+} satisfies Record<string, ShotFile>;
+
+export type ShotId = keyof typeof shotFiles;
+
+/** The width that also ships as WebP, for browsers without AVIF and for the guides. */
+export function webpWidth(id: ShotId): number {
+  const widths = shotFiles[id].widths;
+  return widths.at(widths.length > 1 ? -2 : -1)!;
+}
 
 export const shotPath = (id: ShotId, theme: Theme, width: number, format: Format): string => `/shots/${id}-${theme}-${width}.${format}`;
 
-/** The srcset of one image in one theme and format. */
+/** The pictures that stand in a guide, taken at the width of its text pane. */
+const guideShots = ['timeline'] as const satisfies readonly ShotId[];
+
+/** The picture of the product that an address of a guide names, before and after the build gave the file a hash. */
+export const guideShot = (src: string): (typeof guideShots)[number] | undefined => guideShots.find((id) => new RegExp(`/${id}-dark-\\d+[-.]`).test(src));
+
+/** The srcset of one picture in one theme and format. */
 export function shotSrcSet(id: ShotId, theme: Theme, format: Format): string {
-  const widths = format === 'avif' ? shotWidths(id) : webpWidths(id);
+  const widths = format === 'avif' ? shotFiles[id].widths : [webpWidth(id)];
   return widths.map((width) => `${shotPath(id, theme, width, format)} ${width}w`).join(', ');
 }

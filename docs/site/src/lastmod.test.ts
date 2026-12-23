@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { committedDates, lastModified } from './lastmod';
+import { committedDates, lastModified, newerOriginal } from './lastmod';
 
 const [source, recorded] = Object.entries(committedDates())[0];
 const box = mkdtempSync(join(tmpdir(), 'lastmod-'));
@@ -37,5 +37,30 @@ describe.skipIf(!Bun.which('git'))('lastModified', () => {
 
   it('takes the recorded date in a shallow clone, where git gives every source the date of its one commit', () => {
     expect(lastModified(shallow, source)).toBe(recorded);
+  });
+});
+
+describe('newerOriginal', () => {
+  const guide = 'docs/pt-br/guide/01-start.md';
+  const later = (dates: Record<string, string>) => newerOriginal((path) => dates[path], guide);
+
+  it('gives the day on which the English page changed after its translation', () => {
+    expect(later({ 'docs/guide/01-start.md': '2026-12-24', [guide]: '2026-12-23' })).toBe('2026-12-24');
+  });
+
+  it('gives nothing when both changed on the same day', () => {
+    expect(later({ 'docs/guide/01-start.md': '2026-12-23', [guide]: '2026-12-23' })).toBeUndefined();
+  });
+
+  it('gives nothing when the translation is the newer one', () => {
+    expect(later({ 'docs/guide/01-start.md': '2026-12-23', [guide]: '2026-12-24' })).toBeUndefined();
+  });
+
+  it('gives nothing when a date is not known', () => {
+    expect(later({ [guide]: '2026-12-23' })).toBeUndefined();
+  });
+
+  it('gives nothing for the English page itself', () => {
+    expect(newerOriginal(() => '2026-12-23', 'docs/guide/01-start.md')).toBeUndefined();
   });
 });

@@ -1,10 +1,5 @@
-import { globSync } from 'node:fs';
-import { join } from 'node:path';
+import { languages, pathIn } from './languages';
+import { groups, routeOf } from './nav';
 
-/** The route of every page generated under content/docs. */
-export function docsUrls(root: string): string[] {
-  return globSync('**/*.mdx', { cwd: join(root, 'content/docs') })
-    .map((file) => file.replaceAll('\\', '/').replace(/\.mdx$/, '').replace(/(^|\/)index$/, ''))
-    .map((slug) => (slug ? `/docs/${slug}` : '/docs'))
-    .sort();
-}
+/** The address of every page of the docs, in every language. */
+export const docsUrls = (): string[] => languages.flatMap((language) => ['/docs', ...groups.flatMap((group) => group.entries.map((entry) => routeOf(group, entry)))].map((path) => pathIn(language, path)));
