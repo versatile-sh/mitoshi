@@ -133,6 +133,8 @@ GET /metrics
 GET /demo/run/e2e/replay/
 GET /card/mitoshi.png
 GET /card/run/{owner}/{repo}/{id}/{file}
+GET /card/pr/{owner}/{repo}/{file}
+GET /card/repo/{owner}/{file}
 GET /card/
 GET /
 # server-auth
@@ -291,6 +293,8 @@ POST /api/admin/erasure/org
 GET /demo/run/e2e/replay/
 GET /card/mitoshi.png
 GET /card/run/{owner}/{repo}/{id}/{file}
+GET /card/pr/{owner}/{repo}/{file}
+GET /card/repo/{owner}/{file}
 GET /card/
 GET /
 # server-auth-scim
@@ -466,6 +470,8 @@ DELETE /scim/v2/Groups/{id}
 GET /demo/run/e2e/replay/
 GET /card/mitoshi.png
 GET /card/run/{owner}/{repo}/{id}/{file}
+GET /card/pr/{owner}/{repo}/{file}
+GET /card/repo/{owner}/{file}
 GET /card/
 GET /
 # server-auth-device
@@ -626,6 +632,8 @@ POST /api/admin/erasure/org
 GET /demo/run/e2e/replay/
 GET /card/mitoshi.png
 GET /card/run/{owner}/{repo}/{id}/{file}
+GET /card/pr/{owner}/{repo}/{file}
+GET /card/repo/{owner}/{file}
 GET /card/
 GET /
 # server-auth-idp
@@ -788,5 +796,7 @@ POST /auth/backchannel-logout/{provider}
 GET /demo/run/e2e/replay/
 GET /card/mitoshi.png
 GET /card/run/{owner}/{repo}/{id}/{file}
+GET /card/pr/{owner}/{repo}/{file}
+GET /card/repo/{owner}/{file}
 GET /card/
 GET /

@@ -33,8 +33,14 @@ export const Tabs = <T extends string>({ label, base, value, tabs, onChange, onA
   const counts = tabs.map((t) => t.count ?? 0).join()
   useEffect(
     function keepActiveTabInStrip() {
-      const active = list.current?.querySelector<HTMLElement>('[aria-selected="true"]')
-      if (list.current && active) revealInline(list.current, active)
+      const strip = list.current
+      if (!strip) return undefined
+      const seen = new ResizeObserver(() => {
+        const active = strip.querySelector<HTMLElement>('[aria-selected="true"]')
+        if (active) revealInline(strip, active)
+      })
+      seen.observe(strip)
+      return () => seen.disconnect()
     },
     [value, counts],
   )

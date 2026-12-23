@@ -67,6 +67,10 @@ const groupsOf = (r: RunRoute): Pick<RunRoute, 'open' | 'shut'> =>
 export const withTab = (r: RunRoute, tab: RunTab, onScreen?: number, opensOnFailures = false): RunRoute =>
   build(r, { tab, job: r.job ?? (tab === 'jobs' ? onScreen : undefined), explicit: opensOnFailures })
 
+/** Switches the tab and leaves the picked job behind: where an open job lies over its list, only a tap opens one. */
+export const withTabAlone = (r: RunRoute, tab: RunTab, opensOnFailures = false): RunRoute =>
+  build(r, { tab, explicit: opensOnFailures })
+
 /** Opens a job on the Jobs tab, on its steps unless the caller keeps the pane the reader was on; the matrix groups the reader opened or shut stay as they were. */
 export const withJob = (r: RunRoute, job: number, pane?: JobPane): RunRoute => ({
   ...build(r, { tab: 'jobs', job, pane }),

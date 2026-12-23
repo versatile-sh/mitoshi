@@ -132,3 +132,28 @@ describe('reading a stored document', () => {
     expect(isEmpty(prefs())).toBe(false)
   })
 })
+
+describe('the dashboards of a person', () => {
+  const boards = { open: 'default', list: [{ id: 'default', name: 'Dashboard', root: {} }] }
+
+  it('are kept as they were stored, for the board to read', () => {
+    expect(readPreferences({ org: 'acme', favourites: [], boards })?.boards).toEqual(boards)
+  })
+
+  it('are left out when they are not a list, and then not sent', () => {
+    for (const bad of [null, 'x', [], { list: 'x' }]) {
+      const read = readPreferences({ org: 'acme', favourites: [], boards: bad })
+      expect(read).toEqual({ org: 'acme', favourites: [] })
+      expect(read && bodyOf(read)).not.toHaveProperty('boards')
+    }
+  })
+
+  it('are sent, also when the last one was removed, so that the server forgets it', () => {
+    expect(bodyOf(prefs({ boards })).boards).toEqual(boards)
+    expect(bodyOf(prefs({ boards: { open: 'default', list: [] } }))).toHaveProperty('boards')
+  })
+
+  it('make a document that is worth sending to a server that has none', () => {
+    expect(isEmpty({ ...emptyPreferences(), boards })).toBe(false)
+  })
+})

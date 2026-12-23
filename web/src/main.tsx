@@ -20,6 +20,7 @@ import './ui/sdk/sdk.css'
 import { registerOverlayProperties } from './ui/sdk/properties'
 import { setRemote } from './app/workspaceSlice'
 import { firstRepoOf, orgsOf, resolveOrg } from './lib/workspace'
+import { returnToAsked } from './features/login/redirect'
 import { setupFallback } from './features/setup/fallback'
 
 const mount = () => {
@@ -45,6 +46,7 @@ const boot = async (root: Root) => {
   })
   if (!config) return
   await painted
+  returnToAsked()
   setTransport(createTransport(config.mode))
   const store = createStore()
   setupListeners(store.dispatch)

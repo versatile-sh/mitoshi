@@ -1,8 +1,10 @@
 package card
 
 import (
+	"cmp"
 	"image/color"
 	"math"
+	"strings"
 )
 
 const (
@@ -25,10 +27,12 @@ type poster struct {
 	repo, branch  string
 	title, detail string
 	state         state
-	took, count   string
+	value, count  string
 	total         float64
 	rows          []row
 	columns       []column
+	fork          fork
+	headline      float64
 }
 
 func (p poster) draw(c *canvas) {
@@ -38,9 +42,12 @@ func (p poster) draw(c *canvas) {
 	}
 	p.head(c)
 	f := field{left: margin, top: p.titles(c), right: finish, bottom: Height - margin, total: p.total}
-	if len(p.columns) > 0 {
+	switch {
+	case p.fork != noFork:
+		c.fork(f, p.fork, p.state.ink)
+	case len(p.columns) > 0:
 		c.history(f, p.columns)
-	} else {
+	default:
 		c.timeline(f, p.rows)
 	}
 	c.box(finish, f.top, finish+6, f.bottom, p.state.ink)
@@ -62,7 +69,7 @@ func (p poster) head(c *canvas) {
 func (p poster) titles(c *canvas) (below float64) {
 	const wide = Width - 2*margin
 	f := headline(p.title)
-	size, lines := 92.0, []string{p.title}
+	size, lines := cmp.Or(p.headline, 92), []string{p.title}
 	switch {
 	case p.detail != "":
 		for size = 76; size > 46 && f.width(p.title, size) > wide; size -= 2 {
@@ -91,22 +98,47 @@ func (p poster) titles(c *canvas) (below float64) {
 	return math.Round(below + 36)
 }
 
+func (f face) shrunk(s string, from, least, room float64) float64 {
+	left, right := f.ink(s, from)
+	return math.Max(least, math.Min(from, math.Floor(from*room/math.Max(1, right-left))))
+}
+
 func (p poster) verdict(c *canvas, f field) {
 	const x, room = finish + afterLine, Width - margin - finish - afterLine
-	big := display().tracked(-0.02)
-	size, word := small, 94.0
-	for plain().width(p.count, size) > room && size > 26 {
-		size--
+	big, y := display().tracked(-0.02), f.bottom
+	if p.count != "" {
+		size := plain().shrunk(p.count, small, 26, room)
+		c.flush(plain(), size, x, y-1, muted, plain().cut(p.count, size, room))
+		y -= 46
 	}
-	for l, r := big.ink(p.state.word, word); r-l > room; l, r = big.ink(p.state.word, word) {
-		word--
+	if p.value != "" {
+		size := big.shrunk(p.value, 64, 40, room)
+		if y == f.bottom {
+			y -= 7
+		}
+		c.flush(big, size, x, y, bright, big.cut(p.value, size, room))
+		y -= 76
 	}
-	c.flush(plain(), size, x, f.bottom-1, muted, plain().cut(p.count, size, room))
-	c.flush(big, 64, x, f.bottom-46, bright, p.took)
-	c.flush(big, word, x, f.bottom-122, p.state.ink, p.state.word)
-	free := f.bottom - 122 - 0.7*94 - 26 - f.top
-	icon := math.Min(96, free*16/11.6)
-	c.icon(p.state.icon, x-icon*2.2/16+2, f.top-icon*2.2/16, icon, icon*0.15, p.state.ink)
+	if y == f.bottom {
+		y -= 14
+	}
+	lines, size := []string{p.state.word}, big.shrunk(p.state.word, 94, 40, room)
+	if last := strings.LastIndexByte(p.state.word, ' '); last > 0 && size < 60 {
+		lines = []string{p.state.word[:last], p.state.word[last+1:]}
+		size = math.Min(big.shrunk(lines[0], 70, 40, room), big.shrunk(lines[1], 70, 40, room))
+	}
+	for i, line := range lines {
+		c.flush(big, size, x, y-size*float64(len(lines)-1-i), p.state.ink, line)
+	}
+	above := y - size*(float64(len(lines))-0.3) - 26
+	left, upper, lower := p.state.icon.edges()
+	if icon := math.Min(96, (above-f.top)*16/(lower-upper)); icon >= 40 {
+		top := f.top
+		if p.value == "" {
+			top = above - icon*(lower-upper)/16
+		}
+		c.icon(p.state.icon, x-icon*left/16, top-icon*upper/16, icon, icon*0.15, p.state.ink)
+	}
 }
 
 func (c *canvas) history(f field, columns []column) {
@@ -115,7 +147,7 @@ func (c *canvas) history(f field, columns []column) {
 		most = math.Max(most, one.seconds)
 	}
 	c.box(f.left, f.bottom-1, f.right, f.bottom, hairline)
-	pitch := math.Min(48, (f.right-14-f.left)/float64(len(columns)))
+	pitch := math.Min(100, (f.right-14-f.left)/float64(len(columns)))
 	wide := pitch * 0.72
 	for i, one := range columns {
 		x := f.right - 14 - pitch*float64(len(columns)-i) + pitch - wide

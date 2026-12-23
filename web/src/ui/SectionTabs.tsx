@@ -62,6 +62,19 @@ export const SectionTabs = <T extends string>({
   const open = sections.find((s) => holds(s, value))
   const views = open?.views ?? []
   const end = useCallback((el: HTMLElement | null) => keepEnd(base, el), [base])
+  const switches =
+    open && views.length > 1 ? (
+      <Segmented
+        key={open.label}
+        label={`${open.label}: view`}
+        value={value}
+        options={views.map((v) => ({
+          value: v.value,
+          label: v.count ? `${v.label} ${v.count}` : v.label,
+        }))}
+        onChange={onChange}
+      />
+    ) : null
   return (
     <div className={short ? 'section-tabs is-short' : tools ? 'section-tabs has-tools' : 'section-tabs'}>
       <Tabs
@@ -73,19 +86,9 @@ export const SectionTabs = <T extends string>({
         onAim={onAim}
       />
       <div className="section-tools">
+        {short ? switches : null}
         {tools}
-        {open && views.length > 1 ? (
-          <Segmented
-            key={open.label}
-            label={`${open.label}: view`}
-            value={value}
-            options={views.map((v) => ({
-              value: v.value,
-              label: v.count ? `${v.label} ${v.count}` : v.label,
-            }))}
-            onChange={onChange}
-          />
-        ) : null}
+        {short ? null : switches}
         <span className="section-tabs-end" ref={end} />
       </div>
     </div>

@@ -1,3 +1,5 @@
+import { addressOf } from '../app/address'
+
 /** What only reads something out under the pointer; `parts.css` lifts it above the link that covers its row. */
 export const READOUTS = ['[data-tip]', '[title]', "[role='img']"] as const
 
@@ -18,12 +20,15 @@ type Press = Pick<MouseEvent, 'button' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'd
 
 const isPlain = (e: Press): boolean => e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey
 
+const addressIn = (link: HTMLAnchorElement): string =>
+  link.matches('.route-link') ? addressOf(link.href) : link.href
+
 const followRow = (e: Press): void => {
   if (e.defaultPrevented || e.button > 1 || !(e.target instanceof Element)) return
   const link = rowLinkOf(e.target)
   if (!link || getSelection()?.isCollapsed === false) return
   if (isPlain(e) || !(link instanceof HTMLAnchorElement)) link.click()
-  else window.open(link.href, '_blank', 'noopener')
+  else window.open(addressIn(link), '_blank', 'noopener')
 }
 
 /** Takes a click on a readout where a click beside it goes: to the link of its row, or to the nearest row around it that has one. Returns how to stop. */

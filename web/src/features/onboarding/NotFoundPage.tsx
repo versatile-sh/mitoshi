@@ -11,7 +11,7 @@ export const NotFoundPage = ({ path }: { path: string }) => (
           why={
             <>
               <span className="mono">{path}</span> is not a page of this dashboard. Check the address, or
-              search for the page from the top bar.
+              search for the page from the menu.
             </>
           }
           action={routeAction({ name: 'overview' }, 'Open the overview')}

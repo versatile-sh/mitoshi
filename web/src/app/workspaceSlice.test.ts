@@ -4,6 +4,7 @@ import {
   hydrate,
   initialWorkspace,
   selectFavourite,
+  setBoards,
   setOrg,
   syncSaved,
   toggleFavourite,
@@ -87,5 +88,20 @@ describe('saving', () => {
     s = reduce(s, syncSaved({ rev: s.rev }))
     expect(s.dirty).toBe(false)
     expect(s.sync).toBe('idle')
+  })
+})
+
+describe('dashboards', () => {
+  const boards = { open: 'default', list: [{ id: 'default', name: 'Dashboard' }] }
+
+  it('are kept and mark the document as changed', () => {
+    const s = reduce(start(), setBoards(boards))
+    expect(s.prefs.boards).toEqual(boards)
+    expect(s.dirty).toBe(true)
+  })
+
+  it('are not lost to an older answer of the server while they wait to be saved', () => {
+    const s = reduce(reduce(start(), setBoards(boards)), hydrate(server({ org: 'acme' })))
+    expect(s.prefs.boards).toEqual(boards)
   })
 })

@@ -2,7 +2,7 @@
  "error": {
   "repo": "versatile-sh/vtc",
   "id": "65da532c34dc877d",
-  "rule": 2,
+  "rule": 3,
   "frameworks": [
    "go"
   ],

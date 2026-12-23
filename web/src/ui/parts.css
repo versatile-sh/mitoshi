@@ -685,6 +685,44 @@ h1.page-title {
   margin-inline-start: calc(var(--space-3) * -1);
   box-shadow: none;
 }
+.page-head:has(.page-views > .tabs) > .page-actions {
+  align-self: flex-end;
+  padding-block: calc(var(--space-3) / 2);
+}
+@container main (max-width: 40rem) {
+  .page-head:has(.page-views > .tabs):has(> .page-actions) {
+    display: grid;
+    row-gap: 0;
+    grid-template: 'tools tools' auto 'views actions' auto / minmax(0, 1fr) auto;
+  }
+  .page-head:has(.page-views > .tabs):has(> .page-actions) :is(.page-titles, .page-title-row) {
+    display: contents;
+  }
+  .page-head:has(> .page-actions) .page-views:has(> .tabs) {
+    margin-inline-end: 0;
+    grid-area: views;
+  }
+  .page-head:has(> .page-actions) .page-views:has(> .tabs) + .page-tools {
+    grid-area: tools;
+  }
+  .page-head:has(.page-views > .tabs) > .page-actions {
+    grid-area: actions;
+    align-self: center;
+  }
+  .page-head:has(.page-views > .tabs) > .page-actions .btn:has(> .icon + .btn-label:last-child) {
+    gap: 0;
+    inline-size: var(--control-height);
+    padding: 0;
+  }
+  .page-head:has(.page-views > .tabs) > .page-actions .icon + .btn-label:last-child {
+    position: absolute;
+    overflow: hidden;
+    inline-size: 1px;
+    block-size: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 .page-title {
   overflow: hidden;
   text-overflow: ellipsis;

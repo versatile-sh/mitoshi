@@ -10,6 +10,7 @@ import {
 import { Icon } from '../Icon'
 import type { OpenOnMount } from '../lazy'
 import type { PickerOption, PickerProps } from '../Picker'
+import type { PickerListProps } from '../PickerList'
 import { Popover } from './Popover'
 import './sdk.css'
 
@@ -25,12 +26,19 @@ const grouped = (options: PickerOption[]): Group[] =>
     return acc
   }, [])
 
-type ListProps = Pick<
-  PickerProps,
-  'label' | 'options' | 'value' | 'onSelect' | 'searchable' | 'placeholder' | 'emptyText'
-> & { close: () => void }
+type ListProps = Omit<PickerListProps, 'open'> & { close: () => void; takesFocus?: boolean }
 
-const List = ({ label, options, value, onSelect, searchable, placeholder, emptyText, close }: ListProps) => {
+const List = ({
+  label,
+  options,
+  value,
+  onSelect,
+  searchable,
+  placeholder,
+  emptyText,
+  close,
+  takesFocus = false,
+}: ListProps) => {
   const reserve = options.some((o) => o.hint)
   return (
     <Command
@@ -47,6 +55,7 @@ const List = ({ label, options, value, onSelect, searchable, placeholder, emptyT
           placeholder={placeholder ?? 'Search'}
           autoComplete="off"
           spellCheck={false}
+          autoFocus={takesFocus}
         />
       </div>
       <CommandEmpty>{emptyText ?? 'Nothing matches'}</CommandEmpty>
@@ -78,6 +87,13 @@ const List = ({ label, options, value, onSelect, searchable, placeholder, emptyT
     </Command>
   )
 }
+
+const stay = (): void => undefined
+
+/** The list of a picker in a place that is open already; it takes the focus from what it replaces. */
+export const PickerList = ({ open: _open, ...list }: PickerListProps) => (
+  <List {...list} close={stay} takesFocus />
+)
 
 export const Picker = ({
   trigger,
