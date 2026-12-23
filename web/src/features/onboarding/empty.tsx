@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { setTimeRange, useTimeRange, type Range } from '../../app/range'
+import { editPlace } from '../../app/address'
 import { useConfig } from '../../app/config'
 import { href, runHref, type Route } from '../../app/route'
 import { plural } from '../../lib/format'
@@ -85,7 +86,7 @@ export const GuidedEmpty = (props: GuidedEmptyProps) => {
         <div className="ge-action">
           <Action action={action} />
           {example ? (
-            <LinkButton href={`?demo${example}`} apart>
+            <LinkButton href={editPlace(example, (q) => q.set('demo', ''))} apart>
               See an example
             </LinkButton>
           ) : null}

@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vite-plus/test'
 import { RoutePage } from './App'
 import { parseRoute, repoTabs } from './route'
 
-const open = (hash: string): ReactElement => {
-  const node = RoutePage({ route: parseRoute(hash), mode: 'server' })
-  if (!isValidElement(node)) throw new Error(`no page for ${hash}`)
+const open = (at: string): ReactElement => {
+  const node = RoutePage({ route: parseRoute(at), mode: 'server' })
+  if (!isValidElement(node)) throw new Error(`no page for ${at}`)
   return node
 }
 

@@ -117,8 +117,8 @@ func TestBrowserLearnsWhyTheSignInWasRefused(t *testing.T) {
 			r.Header.Set("Accept", "text/html")
 			r.AddCookie(c)
 		})
-		_, frag, _ := strings.Cut(out.Header().Get("Location"), "/#/login?")
-		got, _ := url.ParseQuery(frag)
+		_, said, _ := strings.Cut(out.Header().Get("Location"), "/login?")
+		got, _ := url.ParseQuery(said)
 		if out.Code != http.StatusSeeOther || got.Get("request") == "" {
 			t.Fatalf("callback: %d %q", out.Code, out.Header().Get("Location"))
 		}

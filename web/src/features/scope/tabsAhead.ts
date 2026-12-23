@@ -5,7 +5,6 @@ import { api } from '../../api/api'
 import { useConfig } from '../../app/config'
 import { timeQuery, useTimeRange, type TimeRange } from '../../app/range'
 import type { RepoTab } from '../../app/route'
-import { useSearch } from '../../app/urlState'
 import { useVariables, type Variables } from '../../app/variables'
 import { useMedia } from '../../lib/media'
 import { diagnosisApi } from '../diagnosis/api'
@@ -18,7 +17,7 @@ import { BESIDE } from '../fleet/room'
 import type { FleetData } from '../fleet/types'
 import { findingsArg, insightsApi } from '../insights/api'
 import { logsApi, logsArg } from '../logs/api'
-import { queryIn, scopedQuery } from '../logs/scope'
+import { scopedQuery } from '../logs/scope'
 import { pageOf, prsApi } from '../prs/api'
 import { repoRunsApi } from '../trends/api'
 import { useActiveOrg, useAllRepos } from '../workspace/org'
@@ -29,7 +28,6 @@ type Place = {
   time: TimeRange
   org: string
   vars: Variables
-  query: string
   sample: boolean
   beside: boolean
 }
@@ -37,7 +35,7 @@ type Place = {
 const on = (tab: RepoTab) => ({ tab })
 
 /** What the tabs of a repository ask for, with the log lines of the failure that stands open beside its list. The lists of runs and the failures cost no request to GitHub; the rest can, when nobody read it before. */
-export const repoTabs = ({ repo, time, org, vars, query, sample, beside }: Place): Needed => {
+export const repoTabs = ({ repo, time, org, vars, sample, beside }: Place): Needed => {
   const runs = ahead(fleetApi.endpoints.fleet, { repos: [repo] })
   const why = ahead(fleetFailuresApi.endpoints.failures, failuresArg(time, org))
   const plain = [
@@ -52,7 +50,7 @@ export const repoTabs = ({ repo, time, org, vars, query, sample, beside }: Place
     why,
     ahead(insightsApi.endpoints.findings, findingsArg(time, org, repo), on('insights')),
     ahead(repoRunsApi.endpoints.repoRuns, { repo, ...timeQuery(time) }),
-    ahead(logsApi.endpoints.logSearch, logsArg(scopedQuery(query, vars), time, org), on('logs')),
+    ahead(logsApi.endpoints.logSearch, logsArg(scopedQuery('', vars), time, org), on('logs')),
   ]
   const logIn = weakMapMemoize((data: FleetData | undefined, report: FailuresReport | undefined) => {
     if (!data || !report || !beside) return null
@@ -76,13 +74,12 @@ export const useTabsAhead = (repo: string): Aim => {
   const time = useTimeRange()
   const org = useActiveOrg()
   const vars = useVariables()
-  const query = queryIn(useSearch())
   const sample = useConfig().mode === 'demo'
   const beside = useMedia(BESIDE)
   return useAhead(
     useMemo(
-      () => (known ? repoTabs({ repo, time, org, vars, query, sample, beside }) : nothing),
-      [known, repo, time, org, vars, query, sample, beside],
+      () => (known ? repoTabs({ repo, time, org, vars, sample, beside }) : nothing),
+      [known, repo, time, org, vars, sample, beside],
     ),
   )
 }
