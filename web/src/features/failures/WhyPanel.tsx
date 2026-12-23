@@ -16,7 +16,6 @@ import {
 } from '../../ui'
 import { PickList } from '../fleet/PickList'
 import { ReadMore } from '../fleet/ReadMore'
-import { pageBase } from '../insights/copy'
 import { docsAction, GuidedEmpty, NothingInRange } from '../onboarding/empty'
 import { CauseItem } from './CauseItem'
 import { FailedRuns } from './FailedRuns'
@@ -151,7 +150,7 @@ const Rows = ({ asRuns, causes, runs, one = false, picked = null }: RowsProps) =
   return (
     <ol className={one ? 'ins-list is-fleet is-one' : 'ins-list is-fleet'}>
       {causes.map((c) => (
-        <CauseItem key={c.id} c={c} base={pageBase()} one={one} />
+        <CauseItem key={c.id} c={c} one={one} />
       ))}
     </ol>
   )

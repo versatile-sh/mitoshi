@@ -8,7 +8,6 @@ import { saveCsv } from '../fleet/csv'
 import { OPEN, usePicked } from '../fleet/pick'
 import { BESIDE } from '../fleet/room'
 import { usePlaceQuery } from '../fleet/usePlaceQuery'
-import { pageBase } from '../insights/copy'
 import { SCOPE } from '../scope/tabs'
 import { CauseBody, CopyCause } from './CauseItem'
 import { OpenFailedRun, RunBody } from './FailedRuns'
@@ -42,7 +41,7 @@ const OpenCause = ({ c }: { c: CauseRow }) => {
       size="fill"
       title={causeName(c.cause)}
       data={{ ...c.cause, kind: failKindLabel[c.kind], jobs: c.jobs, runs: c.rows.map((r) => r.run.id) }}
-      actions={<CopyCause c={c} base={pageBase()} />}
+      actions={<CopyCause c={c} />}
     >
       <div className="pick-open">
         <CauseBody c={c} now={now} />
