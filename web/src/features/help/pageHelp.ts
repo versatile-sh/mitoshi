@@ -215,7 +215,7 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       },
       {
         name: 'Pipeline, Timeline',
-        text: 'The jobs on one time axis, with the longest path marked and the time each one waited for a runner. Zoom in down to single seconds; open a matrix to see its jobs and a job to see its steps.',
+        text: 'The jobs on one time axis, with the longest path marked and the time each one waited for a runner. Zoom out, or press 0, until every row is on the screen; zoom in down to single seconds and the names of the steps. Open a matrix to see its jobs and a job to see its steps.',
       },
       {
         name: 'Jobs, List',
@@ -633,13 +633,23 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
   settings: {
     title: 'Settings',
     summary:
-      'How this server is configured and what it reports about itself, in four tabs: General, Detection, Connections and, for administrators, Security. A switch at the end of the tabs moves between the pages of the open one.',
+      'What this server reads, looks for and is connected to, and how this browser shows it. Find a setting looks through all of it and opens the right section.',
     panels: [
-      { name: 'Session', text: 'Your mode, user, GitHub link and whether the sampler is on.' },
-      { name: 'Followed repositories', text: 'The repositories this server polls or receives webhooks for.' },
       {
-        name: 'Detector thresholds',
-        text: 'The limits a run is compared against before a finding is raised.',
+        name: 'Saving',
+        text: 'A switch works at once. A number or a text waits for Save at the foot of its section, and stays there while you look at another one.',
+      },
+      {
+        name: 'Signing in',
+        text: 'On your own machine there is no account and no password. When the server may act on GitHub, it opens your browser once with a link that works one time, and this browser stays signed in for 30 days. A sign-in page exists only when a company connects its own provider to a team server.',
+      },
+      {
+        name: 'Detectors',
+        text: 'What Mitoshi looks for in every run, with a switch and the numbers from which it speaks up. A strip shows what a number would say about the last runs before you save it.',
+      },
+      {
+        name: 'Security',
+        text: 'Only on a team server, and only for its administrators: who may read what, the rules, the audit log and what this build is made of.',
       },
       {
         name: 'Assistant',
@@ -664,11 +674,19 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
   },
   integrations: {
     title: 'Integrations',
-    summary: 'The outside services this server talks to and their health.',
+    summary: 'What is connected to this server, and how it learns that a run moved.',
     panels: [
       {
-        name: 'Services',
-        text: 'One card per integration with its status and one key number. Select a card to open its details, setup snippets and settings.',
+        name: 'AI clients',
+        text: 'Choose your coding agent and copy what connects it. It can read runs, findings and fix prompts, and change nothing.',
+      },
+      {
+        name: 'GitHub',
+        text: 'The App of a team server, and the events GitHub sends. With events a run shows at once and costs no requests.',
+      },
+      {
+        name: 'How each repository is read',
+        text: 'By events or by asking GitHub, with the requests it uses in an hour. The ones with a trouble stand first.',
       },
     ],
   },

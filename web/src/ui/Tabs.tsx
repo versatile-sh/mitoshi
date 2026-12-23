@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { focusedByKeyboard } from '../lib/keyboardFocus'
 import { useFade } from './fade'
 import { revealInline } from './reveal'
 import { useSlide } from './slide'
@@ -11,6 +12,7 @@ export type TabsProps<T extends string> = {
   value: T
   tabs: TabItem<T>[]
   onChange: (v: T) => void
+  onAim?: ((tabs: T[], pressed?: boolean) => void) | undefined
 }
 
 export const tabIds = (base: string, value: string) => ({
@@ -20,7 +22,11 @@ export const tabIds = (base: string, value: string) => ({
 
 const MARK = ['::after'] as const
 
-export const Tabs = <T extends string>({ label, base, value, tabs, onChange }: TabsProps<T>) => {
+const beside = <T extends string>(tabs: TabItem<T>[], at: number): T[] =>
+  [tabs.at(at - 1), tabs[(at + 1) % tabs.length]].flatMap((t) => (t ? [t.value] : []))
+
+/** A strip of tabs; `onAim` hears which ones somebody is about to open, so that a page can have their data ready: the one under the pointer or pressed, and those beside the one that the keyboard is on. */
+export const Tabs = <T extends string>({ label, base, value, tabs, onChange, onAim }: TabsProps<T>) => {
   const list = useRef<HTMLDivElement>(null)
   useSlide(list, '.tab.is-active', MARK, value)
   useFade(value, () => document.getElementById(tabIds(base, value).panel))
@@ -52,7 +58,7 @@ export const Tabs = <T extends string>({ label, base, value, tabs, onChange }: T
   }
   return (
     <div className="tabs" role="tablist" aria-label={label} ref={list} onKeyDown={move}>
-      {tabs.map((t) => {
+      {tabs.map((t, i) => {
         const ids = tabIds(base, t.value)
         const on = t.value === value
         return (
@@ -66,6 +72,12 @@ export const Tabs = <T extends string>({ label, base, value, tabs, onChange }: T
             tabIndex={on ? 0 : -1}
             className={on ? 'tab is-active' : 'tab'}
             onClick={() => onChange(t.value)}
+            onPointerEnter={() => onAim?.([t.value])}
+            onPointerLeave={() => onAim?.([])}
+            onPointerDown={() => onAim?.([t.value], true)}
+            onFocus={(e) => {
+              if (focusedByKeyboard(e.currentTarget)) onAim?.(beside(tabs, i))
+            }}
           >
             {t.label}
             {t.count ? <span className="tab-count mono">{t.count}</span> : null}

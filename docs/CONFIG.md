@@ -59,7 +59,7 @@ dashboard:
     - { id: runs, type: runs, span: 8 }
     - { id: trend, type: trend, repo: acme/app, span: 4 }
 
-features: { prs: true, logs: true, diagnosis: true, graph: true }
+features: { prs: true, logs: true, diagnosis: true, graph: true, cards: true }
 
 repos: [acme/app]
 polling: { fast_s: 3, slow_s: 15, reconcile_s: 600, idle_max_s: 300, hook_window_s: 900, sync: on-demand }
@@ -542,9 +542,11 @@ Anthropic requests never send `thinking`, `budget_tokens`, `temperature` or a fo
 
 ## dashboard and features
 
-`GET /api/config` returns `features` (`prs`, `logs`, `diagnosis`, `graph`; all true unless the file turns one off) and `dashboard.panels`.
+`GET /api/config` returns `features` (`prs`, `logs`, `diagnosis`, `graph`, `cards`; all true unless the file turns one off) and `dashboard.panels`.
 
-A panel has `id` (lowercase, unique), `type` (`runs`, `trend`, `repos`, `prs`, `findings`, `stat`), optional `repo` (`owner/name`) and `span` (1 to 12, default 12). At most 50 panels.
+`features.cards` is the [card of a link](guide/03-the-portal.md#the-card-of-a-link): the words and the picture that a chat shows for a link to this server. With `false` the pages stay as they are for robots too, and every address under `/card/` is a `404`. A change needs no restart.
+
+`dashboard.panels` is the board of the Dashboard tab of Home for everybody who has none of their own. A panel has `id` (lowercase, unique), `type` (`runs`, `trend`, `repos`, `prs`, `findings`, `stat`), optional `repo` (`owner/name`) and `span` (1 to 12, default 12). At most 50 panels; the board shows the first 24. The panels fill rows of 12 columns, and the rows share the height of the window.
 
 ## Server platform keys
 

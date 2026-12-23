@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { deliverySummary, readIntegrations } from './read'
+import { readIntegrations } from './read'
 
 describe('readIntegrations', () => {
   it('reads clients, tools, snippets and sinks', () => {
@@ -7,7 +7,7 @@ describe('readIntegrations', () => {
       mode: 'local',
       mcp: {
         stdio: { command: 'mitoshi mcp', reporting: true },
-        http: null,
+        http: { url: 'http://127.0.0.1:7788/mcp', auth: 'bearer' },
         tools: [{ name: 'list_runs', description: 'List runs.' }, 5],
         clients: [
           {
@@ -33,9 +33,9 @@ describe('readIntegrations', () => {
         },
       ],
       github: {
-        configured: false,
-        oauth: true,
-        webhook: { configured: true, deliveries: { accepted: 3, bad_signature: 1 } },
+        configured: true,
+        app_id: 7,
+        installation_id: 9,
       },
       sources: [
         {
@@ -59,7 +59,7 @@ describe('readIntegrations', () => {
         },
       ],
     })
-    expect(doc?.mcp.httpOffered).toBe(false)
+    expect(doc?.mcp.address).toBe('http://127.0.0.1:7788/mcp')
     expect(doc?.mcp.tools).toEqual([{ name: 'list_runs', description: 'List runs.' }])
     expect(doc?.mcp.clients[0]).toMatchObject({
       name: 'claude-code',
@@ -69,7 +69,7 @@ describe('readIntegrations', () => {
     })
     expect(doc?.mcp.clients[1]).toMatchObject({ calls: 0, active: false, lastCallAt: null })
     expect(doc?.snippets[0]?.text).toContain('claude mcp add')
-    expect(doc?.github.deliveries).toEqual({ accepted: 3, bad_signature: 1 })
+    expect(doc?.github).toEqual({ configured: true, appId: 7, installationId: 9 })
     expect(doc?.sinks[0]?.urlConfigured).toBe(false)
     expect(doc?.sources[0]).toEqual({
       repo: 'o/a',
@@ -88,12 +88,5 @@ describe('readIntegrations', () => {
 
   it.each([[null], [{}], [{ mcp: 3 }]])('rejects %j', (input) => {
     expect(readIntegrations(input)).toBeNull()
-  })
-})
-
-describe('deliverySummary', () => {
-  it('puts accepted first', () => {
-    expect(deliverySummary({ bad_signature: 1, accepted: 3 })).toBe('3 accepted, 1 bad signature')
-    expect(deliverySummary({})).toBe('No delivery yet')
   })
 })

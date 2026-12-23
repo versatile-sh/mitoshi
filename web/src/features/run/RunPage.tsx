@@ -75,7 +75,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   const goesOn = view !== undefined && view.run.status !== 'completed' && !baseline
   useLiveRun({ ...key, attempt: liveAttempt(key.attempt, baseline) })
   useOpenRun(key, goesOn)
-  useTabsAhead(key, view)
+  const aim = useTabsAhead(key, view)
   const [withQueue, setWithQueue] = useState(true)
   const stacked = useMedia(STACKED)
   const diagnosisMs = useLivePollMs(15000)
@@ -295,9 +295,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
       default:
         return (
           <Moving view={view}>
-            {(d) => (
-              <RunSummary view={view} route={route} drift={d} selected={job?.id ?? null} onSelect={openJob} />
-            )}
+            {(d) => <RunSummary view={view} route={route} drift={d} onSelect={openJob} />}
           </Moving>
         )
     }
@@ -315,7 +313,14 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
           onCompare={(a, b) => go(compareRoute(route, a, b))}
           onAttempt={onAttempt}
         />
-        <SectionTabs label="Run sections" base={BASE} value={tab} sections={sections} onChange={onTab} />
+        <SectionTabs
+          label="Run sections"
+          base={BASE}
+          value={tab}
+          sections={sections}
+          onChange={onTab}
+          onAim={aim}
+        />
       </PageBars>
       <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} className="run-panel" key={tab}>
         {pane}

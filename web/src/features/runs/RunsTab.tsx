@@ -1,37 +1,39 @@
+import { useMemo } from 'react'
 import { useRunsQuery } from '../../api/api'
 import { useLiveRuns } from '../../api/live'
 import { useConfig } from '../../app/config'
 import { useTimeRange } from '../../app/range'
 import { clearVariables, useVariables } from '../../app/variables'
+import { plural } from '../../lib/format'
+import { useMedia } from '../../lib/media'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { Cell, ErrorState, SearchField, Segmented, Skeleton, Toolbar, useFirstLoad } from '../../ui'
 import { scopeRuns } from '../fleet/derive'
+import { NARROW_BAR } from '../fleet/room'
 import { GuidedEmpty, NoRuns } from '../onboarding/empty'
-import { filterRuns, type StatusFilter } from './filter'
+import { matchesSearch, matchesStatus, statusOptions } from './filter'
 import { RunsOutOfRange } from './RunsOutOfRange'
 import { RunsTable } from './RunsTable'
 import { useRunsFilter } from './useRunsFilter'
 import './runs.css'
-
-const statusOptions: { value: StatusFilter; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'running', label: 'Running' },
-  { value: 'failed', label: 'Failed' },
-  { value: 'success', label: 'Passed' },
-]
 
 /** Workflow runs of the open repository, live, with search and a status filter. */
 export const RunsTab = ({ repo }: { repo: string }) => {
   const { mode } = useConfig()
   const { status: filter, search, setStatus, setSearch, clear } = useRunsFilter(repo)
   const vars = useVariables()
+  const narrow = useMedia(NARROW_BAR)
   const time = useTimeRange()
   const now = useNow(RELATIVE_TICK_MS)
   const { data, isLoading, isError, error, refetch } = useRunsQuery({ repo }, { skip: !repo })
   const first = useFirstLoad(isLoading, data !== undefined)
   useLiveRuns(repo)
-  const scoped = scopeRuns(data ?? [], { ...vars, repo: [] }, mode === 'demo' ? null : time, now)
-  const runs = filterRuns(scoped, filter, search)
+  const scoped = useMemo(
+    () => scopeRuns(data ?? [], { ...vars, repo: [] }, mode === 'demo' ? null : time, now),
+    [data, vars, mode, time, now],
+  )
+  const found = useMemo(() => scoped.filter((r) => matchesSearch(r, search)), [scoped, search])
+  const runs = useMemo(() => found.filter((r) => matchesStatus(r, filter)), [found, filter])
 
   return (
     <Cell
@@ -42,20 +44,19 @@ export const RunsTab = ({ repo }: { repo: string }) => {
       title="Workflow runs"
       info="Every run of this repository in the selected time range, newest first."
       data={runs}
-      meta={data ? `${runs.length} of ${scoped.length} in range` : undefined}
-      metaReserve="000 of 000 in range"
+      meta={
+        data
+          ? `${found.length < scoped.length ? `${found.length} of ` : ''}${plural(scoped.length, 'run')}`
+          : undefined
+      }
+      metaReserve="000 of 000 runs"
       actions={
         <Toolbar>
-          <SearchField
-            label="Search runs"
-            placeholder="Search runs"
-            value={search}
-            onChange={setSearch}
-          />
+          <SearchField label="Search runs" placeholder="Search runs" value={search} onChange={setSearch} />
           <Segmented
             label="Status"
             value={filter}
-            options={statusOptions}
+            options={statusOptions(data ? found : undefined, narrow)}
             onChange={setStatus}
           />
         </Toolbar>

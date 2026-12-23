@@ -110,6 +110,12 @@ func ClientIP(r *http.Request, trustedProxies []netip.Prefix) string {
 	return host
 }
 
+// TrustedPeer reports whether the direct caller of r is a trusted proxy.
+func TrustedPeer(r *http.Request, trustedProxies []netip.Prefix) bool {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	return err == nil && trusted(trustedProxies, host)
+}
+
 func trusted(proxies []netip.Prefix, ip string) bool {
 	a, err := netip.ParseAddr(ip)
 	if err != nil {

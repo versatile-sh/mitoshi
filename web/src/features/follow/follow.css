@@ -28,10 +28,25 @@
 .nav-pin .nav-item:has(> .follow-count) {
   padding-inline-end: 3.75rem;
 }
-.nav-pin:hover .follow-count,
 .nav-pin:has(> .pin-btn:focus-visible) .follow-count,
 .sidebar[data-nav='rail'] .follow-count {
   opacity: 0;
+}
+@media (hover: hover) {
+  .nav-pin:hover .follow-count {
+    opacity: 0;
+  }
+}
+@media (hover: none) {
+  .nav-item .follow-count {
+    inset-inline-end: calc(var(--pin-slot) + var(--space-1));
+  }
+  .nav-pin .nav-item:has(> .follow-count) {
+    padding-inline-end: calc(var(--pin-slot) + 3.25rem);
+  }
+  .nav-pin:has(> .pin-btn:focus-visible) .follow-count {
+    opacity: 1;
+  }
 }
 .popover-trigger.is-following > .icon:first-child {
   fill: currentColor;

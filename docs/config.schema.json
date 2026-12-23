@@ -389,7 +389,8 @@
         "prs": { "type": "boolean", "default": true },
         "logs": { "type": "boolean", "default": true },
         "diagnosis": { "type": "boolean", "default": true },
-        "graph": { "type": "boolean", "default": true }
+        "graph": { "type": "boolean", "default": true },
+        "cards": { "type": "boolean", "default": true }
       }
     }
   },

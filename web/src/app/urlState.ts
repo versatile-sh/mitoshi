@@ -1,28 +1,8 @@
 import { useSyncExternalStore } from 'react'
+import { onShared, replaceShared, shared } from './address'
 
-const hearers = new Set<() => void>()
+/** The part of the address every page has in common, such as the time range, the refresh and the variables. A change of the page wakes nobody here. */
+export const useSearch = (): string => useSyncExternalStore(onShared, shared)
 
-const tell = (): void => {
-  for (const hear of hearers) hear()
-}
-
-if (typeof window !== 'undefined') addEventListener('popstate', tell)
-
-const subscribe = (hear: () => void) => {
-  hearers.add(hear)
-  return () => {
-    hearers.delete(hear)
-  }
-}
-
-/** The current `location.search`, shared by every URL-backed setting (time range, refresh, variables). */
-export const useSearch = (): string => useSyncExternalStore(subscribe, () => location.search)
-
-/** Rewrites the query string in place, keeping the path and the hash, and wakes every `useSearch` reader. */
-export const replaceSearch = (edit: (q: URLSearchParams) => void): void => {
-  const q = new URLSearchParams(location.search)
-  edit(q)
-  const s = q.toString()
-  history.replaceState(history.state, '', `${location.pathname}${s ? `?${s}` : ''}${location.hash}`)
-  tell()
-}
+/** Edits the part of the address every page has in common, and wakes every `useSearch` reader. */
+export const replaceSearch = replaceShared

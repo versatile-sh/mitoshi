@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react'
+import { memo, type ReactNode } from 'react'
+import { editPlace } from '../../app/address'
 import { usePlace } from '../../app/route'
+import { roomFor, useFirstRows } from '../../lib/firstRows'
 import { RouteLink, Tooltip } from '../../ui'
 import { OPEN } from './pick'
-import { editPlace } from './usePlaceQuery'
 import './pick.css'
 
 /** One row: its title on two lines at most, what else to know under it, a mark at its start and its figures at its end. */
@@ -19,7 +20,9 @@ export type PickListProps = { label: string; items: readonly PickItem[]; picked:
 
 const isCut = (el: HTMLElement): boolean => el.scrollHeight > el.clientHeight + 1
 
-const Row = ({ item, picked, to }: { item: PickItem; picked: boolean; to: string }) => (
+const itemKey = (item: PickItem): string => item.key
+
+const Row = memo(({ item, picked, to }: { item: PickItem; picked: boolean; to: string }) => (
   <li className={picked ? 'is-picked' : undefined}>
     <Tooltip title={item.title} description={item.about}>
       {({ onPointerEnter, ...bind }) => (
@@ -42,19 +45,21 @@ const Row = ({ item, picked, to }: { item: PickItem; picked: boolean; to: string
       <span className="pick-figures">{item.figures}</span>
     </span>
   </li>
-)
+))
+Row.displayName = 'PickRow'
 
-/** A list whose rows open in the panel beside it. Each row is a link, so the address keeps the choice and a new tab opens on it. */
+/** A list whose rows open in the panel beside it. Each row is a link, so the address keeps the choice and a new tab opens on it. Hand in the same `items` while nothing changed. */
 export const PickList = ({ label, items, picked }: PickListProps) => {
-  const hash = usePlace()
+  const at = usePlace()
+  const { rows, waiting } = useFirstRows(items, itemKey)
   return (
-    <ul className="pick-list" aria-label={label}>
-      {items.map((item) => (
+    <ul className="pick-list" aria-label={label} style={roomFor(waiting)}>
+      {rows.map((item) => (
         <Row
           key={item.key}
           item={item}
           picked={item.key === picked}
-          to={editPlace(hash, (q) => q.set(OPEN, item.key))}
+          to={editPlace(at, (q) => q.set(OPEN, item.key))}
         />
       ))}
     </ul>

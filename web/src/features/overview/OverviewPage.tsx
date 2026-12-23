@@ -16,7 +16,7 @@ import { FleetPanels } from './FleetPanels'
 import '../repos/fleetRepos.css'
 import '../run/parts.css'
 import '../runs/runs.css'
-import { defaultPanels, readPanels } from './panelConfig'
+import { readPanels } from './panelConfig'
 import { Tiles } from './Tiles'
 import type { PanelSpec } from './types'
 import './overview.css'
@@ -30,15 +30,21 @@ const tabs: TabItem<HomeView>[] = [
   { value: 'trends', label: 'Trends' },
   { value: 'health', label: 'Health' },
   { value: 'breakdown', label: 'Breakdown' },
+  { value: 'dashboard', label: 'Dashboard' },
 ]
 
-const dashboardTab: TabItem<HomeView> = { value: 'dashboard', label: 'Dashboard' }
 const extensionsTab: TabItem<HomeView> = { value: 'extensions', label: 'Extensions' }
+
+const waiting = (
+  <Cell title="Dashboard" body="list" size="fill">
+    <Skeleton lines={6} />
+  </Cell>
+)
 
 const FleetExports = () => <ExportsBanner runs={useFleetRuns().runs} />
 
 /** The panels of the configuration the page was opened with until a newer answer comes; not known yet in the sample data, which has them in a file. */
-const usePanels = (): PanelSpec[] | undefined => {
+const usePanels = (): readonly PanelSpec[] | undefined => {
   const config = useConfig()
   const { data } = usePanelsQuery()
   const opened = useMemo(() => (config.mode === 'demo' ? undefined : readPanels(config)), [config])
@@ -52,11 +58,9 @@ const open = (tab: HomeView): void =>
 export const OverviewPage = ({ tab }: { tab: HomeView }) => {
   const panels = usePanels()
   const time = useTimeRange()
-  const custom = panels !== defaultPanels
   const extended = useExtensionParts().panels.some((p) => p.on.includes('home'))
   const first = useFirstStart()
-  const shown = tab === 'dashboard' && !custom ? 'overview' : tab
-  const ids = tabIds(BASE, shown)
+  const ids = tabIds(BASE, tab)
   return (
     <Page
       title="Home"
@@ -65,24 +69,14 @@ export const OverviewPage = ({ tab }: { tab: HomeView }) => {
         <Tabs
           label="Home sections"
           base={BASE}
-          value={shown}
-          tabs={[
-            ...tabs,
-            ...(custom ? [dashboardTab] : []),
-            ...(extended || shown === 'extensions' ? [extensionsTab] : []),
-          ]}
+          value={tab}
+          tabs={[...tabs, ...(extended || tab === 'extensions' ? [extensionsTab] : [])]}
           onChange={open}
         />
       }
     >
-      <div
-        key={shown}
-        className="page-body fill-host"
-        role="tabpanel"
-        id={ids.panel}
-        aria-labelledby={ids.tab}
-      >
-        {shown === 'overview' && !first ? (
+      <div key={tab} className="page-body fill-host" role="tabpanel" id={ids.panel} aria-labelledby={ids.tab}>
+        {tab === 'overview' && !first ? (
           <>
             <SetupGuide />
             <OrgScopePrompt />
@@ -90,19 +84,11 @@ export const OverviewPage = ({ tab }: { tab: HomeView }) => {
             <Tiles />
           </>
         ) : null}
-        {shown === 'overview' && first ? (
+        {tab === 'overview' && first ? (
           <FirstSetup />
-        ) : shown === 'dashboard' ? (
-          <Suspense
-            fallback={
-              <Cell title="Dashboard" body="list">
-                <Skeleton lines={6} />
-              </Cell>
-            }
-          >
-            <Dashboard panels={panels ?? defaultPanels} />
-          </Suspense>
-        ) : shown === 'extensions' ? (
+        ) : tab === 'dashboard' ? (
+          <Suspense fallback={waiting}>{panels ? <Dashboard panels={panels} /> : waiting}</Suspense>
+        ) : tab === 'extensions' ? (
           extended ? (
             <ExtensionPanels on="home" />
           ) : (
@@ -111,7 +97,7 @@ export const OverviewPage = ({ tab }: { tab: HomeView }) => {
             </Empty>
           )
         ) : (
-          <FleetPanels view={shown} />
+          <FleetPanels view={tab} />
         )}
       </div>
     </Page>

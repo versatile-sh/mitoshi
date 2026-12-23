@@ -1,11 +1,30 @@
-import { place } from '../app/address'
-const queryOf = (hash: string): URLSearchParams => new URLSearchParams(hash.split('?')[1] ?? '')
+import { useSyncExternalStore } from 'react'
+import { editPlace, linkTo, onPlace, place, queryOf, replacePlace } from '../app/address'
 
-export const panelParam = (): string | null => queryOf(place()).get('panel')
+const NAMED = 'panel'
+const LARGE = 'viewPanel'
 
-export const shareLink = (id: string): string => {
-  const path = place().split('?')[0] ?? ''
-  const q = queryOf(place())
-  q.set('panel', id)
-  return `${location.origin}${location.pathname}${location.search}${path}?${q.toString()}`
-}
+const withPanel = (param: string, id: string): string => editPlace(place(), (q) => q.set(param, id))
+
+/** The panel the address leads to, which opens where it stands. */
+export const panelParam = (): string | null => queryOf(place()).get(NAMED)
+
+/** The link that leads to a panel of this page. */
+export const shareLink = (id: string): string => linkTo(withPanel(NAMED, id))
+
+/** Whether this panel has the whole page for itself. */
+export const useLarge = (id: string | undefined): boolean =>
+  useSyncExternalStore(
+    onPlace,
+    () => id !== undefined && queryOf(place()).get(LARGE) === id,
+    () => false,
+  )
+
+/** Gives a panel the whole page, without an entry of the history. */
+export const openLarge = (id: string): void => replacePlace(withPanel(LARGE, id))
+
+/** Puts the panel that has the whole page back in its place. */
+export const closeLarge = (): void => replacePlace(editPlace(place(), (q) => q.delete(LARGE)))
+
+/** The link that opens the page with this panel on all of it. */
+export const largeLink = (id: string): string => linkTo(withPanel(LARGE, id))

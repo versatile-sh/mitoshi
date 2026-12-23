@@ -70,19 +70,27 @@
   max-inline-size: 100%;
   block-size: var(--spark-height);
 }
-.sparkline > .spark-bar {
+.sparkline > svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+.sparkline:hover .spark-bar:not(.is-at) {
+  opacity: 0.45;
+}
+.sparkline .spark-bar {
   fill: var(--skipped);
 }
-.sparkline > .spark-bar.tone-ok {
+.sparkline .spark-bar.tone-ok {
   fill: var(--chart-passed);
 }
-.sparkline > .spark-bar.tone-danger {
+.sparkline .spark-bar.tone-danger {
   fill: var(--failure);
 }
-.sparkline > .spark-bar.tone-accent {
+.sparkline .spark-bar.tone-accent {
   fill: var(--running);
 }
-.sparkline > .spark-bar.tone-warn {
+.sparkline .spark-bar.tone-warn {
   fill: var(--warn);
 }
 .rollup {
@@ -432,6 +440,32 @@
   .page .panel-frame:not(.is-whole) .cell[data-panel-size='fill'] > .cell-body {
     flex: 1 1 0;
   }
+}
+.page:has(.cell[data-large])
+  :not(.cell[data-large], .cell[data-large] *, :has(.cell[data-large]), .visually-hidden) {
+  display: none !important;
+}
+.page:has(.cell[data-large]),
+.page :has(.cell[data-large]) {
+  display: flex !important;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-block-size: 0;
+  max-inline-size: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.page .cell[data-large] {
+  flex: 1 1 0;
+  min-block-size: 0;
+  max-block-size: none;
+}
+.page .cell[data-large] > .cell-body {
+  flex: 1 1 0;
+  min-block-size: 0;
+  max-block-size: none;
+  overflow-y: auto;
 }
 .page-narrow {
   max-inline-size: var(--page-narrow);
@@ -968,9 +1002,15 @@ a.row-link {
   position: relative;
 }
 :where(.dt tbody tr, li, article, .stat):where(:has(.row-link))
-  :where(.btn, a, button, label, input, select, [role='button']):not(.row-link) {
+  :where(.btn, a, button, label, input:not([role='switch']), select, [role='button']):not(.row-link) {
   position: relative;
   z-index: var(--z-float);
+}
+:where(.dt tbody tr, li, article, .stat):where(:has(.row-link))
+  :where([data-tip], [title], [role='img']):where(:not(.row-link, :has(.row-link))) {
+  position: relative;
+  z-index: var(--z-float);
+  cursor: pointer;
 }
 :where(.dt tbody tr, li, article, .stat):where(:hover:has(.row-link)) {
   background: var(--wash);
@@ -1087,35 +1127,16 @@ a.row-link {
 .cell[data-panel-size='flow'] > .cell-body {
   --dt-sticky-top: var(--page-stick, 0px);
 }
-.cell-body:has(> .section-nav:first-child) {
-  --dt-sticky-top: 0px;
-  --bar-h: calc(var(--control-height) + var(--space-2) * 2 + 1px);
-  padding-block-start: 0;
-}
-.section-nav {
-  position: sticky;
-  inset-block-start: var(--dt-sticky-top, 0px);
-  z-index: var(--z-sticky);
-  display: flex;
-  min-inline-size: 0;
-  margin-inline: calc(var(--pad-card) * -1) calc(var(--pad-end, var(--pad-card)) * -1);
-  margin-block-end: var(--space-3);
-  padding: var(--space-2) var(--pad-end, var(--pad-card)) var(--space-2) var(--pad-card);
-  border-block-end: 1px solid var(--line);
-  background: var(--canvas);
-}
 @container page (min-width: 40rem) {
   .cell[data-panel-size='flow']:has(> .cell-head .segmented-host) > .cell-head {
     position: sticky;
     inset-block-start: var(--page-stick, 0px);
     z-index: var(--z-sticky);
+    background: var(--canvas);
   }
   .cell[data-panel-size='flow']:has(> .cell-head .segmented-host) > .cell-body {
     --bar-h: calc(var(--control-height) + var(--space-2) * 2 + 1px);
   }
-}
-.section-anchor {
-  scroll-margin-block-start: calc(var(--bar-h, 0px) + var(--space-3));
 }
 .dt.is-sticky:not(.is-stack) th {
   block-size: var(--dt-head);
@@ -1154,7 +1175,7 @@ a.row-link {
 }
 .dt.is-stack tbody tr {
   content-visibility: auto;
-  contain-intrinsic-block-size: auto 3.25rem;
+  contain-intrinsic-block-size: auto var(--row, 3.25rem);
 }
 .dt.is-stack tbody tr:last-child {
   border-block-end: 0;
@@ -1204,7 +1225,7 @@ a.row-link {
     padding-block: var(--space-3);
   }
   .dt.is-stack tbody tr {
-    contain-intrinsic-block-size: auto 9rem;
+    contain-intrinsic-block-size: auto var(--row, 9rem);
   }
   .dt.is-stack.is-roomy td {
     padding-block: 0;
@@ -1230,6 +1251,30 @@ a.row-link {
   }
   .dt.is-stack td[data-label].col-figure > * {
     justify-self: start;
+  }
+  .dt.is-stack.is-lines tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
+  }
+  .dt.is-stack.is-lines td {
+    padding-block: 0;
+  }
+  .dt.is-stack.is-lines td:is(.col-main, .col-line) {
+    flex: 1 0 100%;
+  }
+  .dt.is-stack.is-lines td[data-label] {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--space-1);
+    font-size: var(--text-meta);
+  }
+  .dt.is-stack.is-lines td[data-label]::before {
+    content: none;
+  }
+  .dt.is-stack.is-lines td.is-none {
+    display: none;
   }
 }
 .dt-cell {

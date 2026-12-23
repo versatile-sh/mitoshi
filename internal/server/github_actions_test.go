@@ -654,10 +654,10 @@ func TestLocalWritesGateTheLoopbackServerBehindTheAccessToken(t *testing.T) {
 			t.Errorf("localNeedsAccessToken(%v, %v) = %v", tc.loopback, tc.writes, got)
 		}
 	}
-	if got := openURL("http://127.0.0.1:1", "#/runs", "tok"); got != "http://127.0.0.1:1/?access=tok#/runs" {
+	if got := openURL("http://127.0.0.1:1", "runs", "tok"); got != "http://127.0.0.1:1/runs?access=tok" {
 		t.Errorf("openURL = %s", got)
 	}
-	if got := openURL("http://127.0.0.1:1", "#/runs", ""); got != "http://127.0.0.1:1/#/runs" {
+	if got := openURL("http://127.0.0.1:1", "runs", ""); got != "http://127.0.0.1:1/runs" {
 		t.Errorf("openURL = %s", got)
 	}
 }

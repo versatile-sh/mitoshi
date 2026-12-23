@@ -1,4 +1,5 @@
 import { refClassOf } from '../../lib/refClass'
+import { DEPENDABOT, streamOf, updateOf } from '../../lib/workflow'
 import type { RunSummary } from '../../model/types'
 import { isFailed } from '../fleet/derive'
 import { percentile } from './derive'
@@ -18,25 +19,39 @@ const endedAt = (r: RunSummary): number => Date.parse(r.created_at) + Math.max(0
 export type Episode = {
   repo: string
   workflow: string
+  stream: string
+  update?: string
   startedAt: number
   endedAt: number | null
   seconds: number | null
 }
 
-/** Red spells of the default branch per workflow: from the first failed run to the next success; a spell with no success yet is open. */
+const startOf = (r: RunSummary): Omit<Episode, 'endedAt' | 'seconds'> => {
+  const update = r.workflow === DEPENDABOT ? updateOf(r.title) : null
+  return {
+    repo: r.repo,
+    workflow: r.workflow,
+    stream: streamOf(r),
+    startedAt: endedAt(r),
+    ...(update ? { update: update.text } : {}),
+  }
+}
+
+/** Red spells of the default branch per workflow: from the first failed run to the next success; a spell with no success yet is open.
+ * Each update of Dependabot is followed on its own: `stream` tells them apart and `update` says which one it is. */
 export const redEpisodes = (runs: RunSummary[]): Episode[] => {
   const groups = new Map<string, RunSummary[]>()
   for (const r of runs) {
     if (refClassOf(r) !== 'default' || !isSettled(r)) continue
-    const key = `${r.repo}\u0000${r.workflow}`
+    const key = `${r.repo}\u0000${streamOf(r)}`
     groups.set(key, [...(groups.get(key) ?? []), r])
   }
   const out: Episode[] = []
   for (const group of groups.values()) {
-    let open: { repo: string; workflow: string; startedAt: number } | null = null
+    let open: Omit<Episode, 'endedAt' | 'seconds'> | null = null
     for (const r of group.toSorted((a, b) => endedAt(a) - endedAt(b))) {
       if (isFailed(r)) {
-        open ??= { repo: r.repo, workflow: r.workflow, startedAt: endedAt(r) }
+        open ??= startOf(r)
       } else if (open) {
         const end = endedAt(r)
         out.push({ ...open, endedAt: end, seconds: Math.max(0, (end - open.startedAt) / 1000) })
@@ -46,6 +61,16 @@ export const redEpisodes = (runs: RunSummary[]): Episode[] => {
     if (open) out.push({ ...open, endedAt: null, seconds: null })
   }
   return out.toSorted((a, b) => a.startedAt - b.startedAt)
+}
+
+/** The workflows whose default branch is red now, the one that broke first at the top. */
+export const redNow = (runs: RunSummary[]): Episode[] => {
+  const red = new Map<string, Episode>()
+  for (const e of redEpisodes(runs)) {
+    const key = `${e.repo}\u0000${e.workflow}`
+    if (e.endedAt === null && !red.has(key)) red.set(key, e)
+  }
+  return [...red.values()]
 }
 
 export type DefaultHealth = {
@@ -63,11 +88,11 @@ export const defaultHealth = (runs: RunSummary[]): DefaultHealth => {
   const green = settled.filter(isSuccess).length
   const latest = new Map<string, RunSummary>()
   for (const r of settled) {
-    const key = `${r.repo}\u0000${r.workflow}`
+    const key = `${r.repo}\u0000${streamOf(r)}`
     const seen = latest.get(key)
     if (!seen || endedAt(r) > endedAt(seen)) latest.set(key, r)
   }
-  const open = redEpisodes(runs).filter((e) => e.endedAt === null)
+  const open = redNow(runs)
   return {
     finished: settled.length,
     green,

@@ -112,6 +112,18 @@ The files about [the interface and its accessibility](guide/30-interface-and-acc
 - **Browser.** `Content-Security-Policy: default-src 'none'; sandbox`, `nosniff`, no cookie and no CORS header. `Cross-Origin-Resource-Policy` is `cross-origin` for this route only, because a README is another site.
 - **Known limit.** The class of a run comes from its event: `workflow_run` and `issue_comment` runs count as the branch they run on, so a workflow that tests the code of a pull request there can change the badge of that branch.
 
+## The card of a link
+
+A chat reads a link with a robot that has no session, and shows what it read to everybody in the chat. So the [card of a link](guide/03-the-portal.md#the-card-of-a-link), the tags in the head of a page and the picture under `/card/`, is public on every server.
+
+- **What is open.** A run is shown only where `GET /api/run` answers for it without a session and without the one-time URL of a local server: in local mode, when no such URL is asked for, for a repository the server follows. A card closes when the repository is unfollowed, also the picture that was drawn before. In team mode every card is the general one, for a public repository and for a signed-in reader too, because the reader of a card is not the person who sent the link.
+- **Finding out names.** For every other address the page and the picture are the general ones: same status, headers and bytes. That is decided from the address alone, before a store, a list, a policy or GitHub is asked, and it writes no audit row, so neither the answer nor its time tells whether a repository or a run exists. An address of another form under `/card/` is one and the same `404`.
+- **The one-time URL.** A robot of a link preview gets the general card before the `access` parameter is looked at, so a URL sent in a chat still works for the person. It stays out of `/api/`. The `User-Agent` that names a robot opens nothing: it leads to the general card.
+- **Text from CI.** Titles, branches and names of jobs lose control and direction characters, are cut to 300 signs and escaped as HTML. In the picture they are only outlines from the fonts in the binary; a sign those fonts do not have is left out. Nothing is loaded from outside, and no part of a request is a file name.
+- **Cost.** Nothing is read from GitHub, and a run is not watched for its card. A card is kept for 5 seconds and pictures for an hour within 16 MiB; at most four runs are read and two pictures drawn at once, and a request waits at most 5 seconds for each. A picture shows at most 1,000 jobs.
+- **Browser.** The pictures have `Content-Security-Policy: default-src 'none'; sandbox`, `nosniff`, no cookie, no CORS header, and `Cross-Origin-Resource-Policy: cross-origin`.
+- **Known limit.** The address in a card comes from the request when the server has no `public_url`. A proxy on the same machine that passes on an `X-Forwarded-Host` of its caller lets that caller choose it, for the one answer that the caller gets; it is never kept.
+
 ## Assistant retrieval
 
 `search_logs` in the assistant uses `internal/ai/retrieval` over `log_chunks` and, when embeddings are on, `chunk_embeddings`.
@@ -185,7 +197,7 @@ What each table of the database holds, and what ends a row of it. The erasure of
 | `api_tokens` | Name, owner, scopes and SHA-256 of each token | `audit_days` after it was revoked or expired |
 | `service_accounts` | Accounts for automation | When an administrator deletes them |
 | `settings_versions` | Every version of the settings and bindings, with who changed them | Kept, because it is the way back to an older version |
-| `user_preferences` | Followed repositories and view settings of a person, under a hash of the login | When the person is erased |
+| `user_preferences` | Followed repositories, view settings and dashboards of a person, under a hash of the login | When the person is erased |
 | `run_follows` | Which runs a person follows, what was last seen of each and the sinks that hear how it ends, under a hash of the login | A day after the run ended, or when the person stops following it |
 | `webhook_deliveries` | Ids of handled deliveries | 48 hours |
 | `jobs` | Background work: ids, never content | When done; a failed one after 14 days |

@@ -248,6 +248,19 @@ func TestJobWithoutAnyEvidence(t *testing.T) {
 	}
 }
 
+func TestAStepWithoutALineInTheLogIsNamedAndNoOtherStepIsBlamed(t *testing.T) {
+	t.Parallel()
+	job := model.Job{ID: 11, Status: model.StatusCompleted, Conclusion: model.ConclusionFailure, Steps: []model.Step{
+		step(1, "Set up job", model.ConclusionSuccess), step(2, "Lint", model.ConclusionSuccess), step(3, "Deploy", model.ConclusionFailure),
+	}}
+	for name, log := range map[string]string{"no log": "", "a log of the other steps": "Current runner version\n##[group]Run make lint\n##[endgroup]\nclean\n"} {
+		got := Diagnose(Input{Job: job, Log: model.JobLog{Text: log}})
+		if len(got) != 1 || got[0].Title != `Step "Deploy" failed` || got[0].StepNumber != 3 || got[0].LogLine != 0 {
+			t.Errorf("%s: failures = %+v", name, got)
+		}
+	}
+}
+
 func TestJUnitFeedsDiagnosis(t *testing.T) {
 	t.Parallel()
 	job := model.Job{ID: 12, Status: model.StatusCompleted, Conclusion: model.ConclusionFailure}

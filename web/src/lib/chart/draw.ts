@@ -298,7 +298,7 @@ const pictureOf = (figures: readonly HTMLElement[], title: string, head: Element
   return {
     width: all.right - all.left + PAD * 2,
     height: all.bottom - all.top + above + PAD,
-    paper: inkOf(root.getPropertyValue('--raised').trim(), pen).color,
+    paper: inkOf(root.getPropertyValue('--canvas').trim(), pen).color,
     marks: page.marks,
     words: [
       {

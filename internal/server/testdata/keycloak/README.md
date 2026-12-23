@@ -18,7 +18,7 @@ Run it against a server that you started:
 ```sh
 docker run --rm --network host \
   --volume "$PWD/internal/server/testdata/keycloak/mitoshi-test-realm.json:/opt/keycloak/data/import/mitoshi-test-realm.json:ro" \
-  quay.io/keycloak/keycloak:26.8.4@sha256:2fb894a2f22d48cecaf538fa7c552e6cbd8958dbd4f39f5c2718fbdf37778b17 \
+  "$(cat .github/actions/container/keycloak.image)" \
   start-dev --import-realm
 MITOSHI_TEST_KEYCLOAK_URL=http://127.0.0.1:8080 go test -count=1 -run '^TestKeycloak$' -v ./internal/server/
 ```

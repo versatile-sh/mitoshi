@@ -12,7 +12,7 @@ const files = import.meta.glob('../../../public/demo/run/interface/view/*.json',
 })
 
 const maps = new Map(
-  Object.entries(files).map(([file, body]) => [file.replace(/.*\/public\//, ''), readViewMap(body)] as const),
+  Object.entries(files).map(([file, body]) => [file.replace(/.*\/public/, ''), readViewMap(body)] as const),
 )
 
 const fileOf = (view: string): string =>

@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { isFailedConclusion } from '../../model/conclusion'
-import type { Run } from '../../model/types'
+import type { Run, RunView } from '../../model/types'
 import { Button, Field, Icon, Menu, MenuItem, Picker, Popover, Textarea, TextField, Tip } from '../../ui'
-import { ActionDialog, ActionNote } from './ActionDialog'
+import { ActionDialog } from './ActionDialog'
 import { parseInputs, validRef, workflowFile, type Gate } from './derive'
-import { RunConfirm, type RunAsk } from './RunConfirm'
+import { RunConfirm } from './RunConfirm'
+import type { RunAsk } from './runQuestion'
 import { useGitHubActions } from './useGitHubActions'
 import './actions.css'
 
@@ -109,8 +110,8 @@ export const RunButtons = ({ run, gate, onOpen }: RunButtonsProps) => (
   </span>
 )
 
-/** Rerun, cancel and dispatch for the run page, each behind a confirmation; the server audits and enforces them. */
-export const RunActions = ({ run }: { run: Run }) => {
+/** Rerun, cancel and dispatch for the run page, each behind a question that is answered in place; `view` is absent when the attempt on screen is not the newest. */
+export const RunActions = ({ run, view }: { run: Run; view?: RunView | undefined }) => {
   const gh = useGitHubActions(run.repo)
   const [open, setOpen] = useState<RunDialog | null>(null)
   const [ref, setRef] = useState(run.branch ?? '')
@@ -122,26 +123,24 @@ export const RunActions = ({ run }: { run: Run }) => {
     gh.clear()
     setOpen(d)
   }
-  const dispatch = async (): Promise<void> => {
+  const dispatch = (): void => {
     const body = { repo: run.repo, workflow: file, ref: ref.trim(), inputs: parsed.inputs }
-    const done = 'Workflow dispatched. Its run will appear shortly.'
-    if (await gh.run('github/workflows/dispatch', body, done)) close()
+    const done = `GitHub starts ${file} on ${ref.trim()}. Its run appears under Runs in a moment.`
+    void gh.run('github/workflows/dispatch', body, done)
   }
-  const error = gh.status?.kind === 'error' ? gh.status.message : null
   return (
     <>
       <RunButtons run={run} gate={gh.runGate} onOpen={ask} />
-      <ActionNote status={open ? null : gh.status} onDismiss={gh.clear} />
-      <RunConfirm ask={open === 'dispatch' ? null : open} run={run} gh={gh} onClose={close} />
+      <RunConfirm ask={open === 'dispatch' ? null : open} run={run} view={view} gh={gh} onClose={close} />
       <ActionDialog
         open={open === 'dispatch'}
         title="Run workflow"
         confirm="Run workflow"
         busy={gh.busy}
-        error={error}
+        status={gh.status}
         disabled={!validRef(ref) || parsed.error !== null}
         onCancel={close}
-        onConfirm={() => void dispatch()}
+        onConfirm={dispatch}
       >
         <p>
           Start <span className="mono">{file}</span> on a branch or tag. GitHub refuses it unless the workflow

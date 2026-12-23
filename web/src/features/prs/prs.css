@@ -1,4 +1,5 @@
 .prs-table {
+  --row: 3.75rem;
   --dt-cols: minmax(0, 1fr) 5.5rem 13rem;
 }
 .prs-table.has-repo {
@@ -81,11 +82,11 @@
   }
 }
 @container dt (max-width: 52rem) {
-  .prs-table .col-checks {
-    grid-column: 1 / -1;
+  .prs-table {
+    --row: 6rem;
   }
-  .prs-table td.col-checks {
-    justify-items: stretch;
+  .prs-table .pr-rollup {
+    inline-size: 100%;
   }
 }
 
@@ -488,7 +489,14 @@
   margin-block-start: var(--space-1);
 }
 .prs-table .row-meta .chip {
+  min-inline-size: 0;
   max-inline-size: 22rem;
+}
+.pr-branches {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
 }
 
 .pr-verdict {

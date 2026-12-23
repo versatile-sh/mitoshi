@@ -48,7 +48,7 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/run/graph` | Jobs and `needs:` edges of a run |
 | `GET /api/trends` | Duration points per run, oldest first |
 | `GET /api/overview` | Repository cards and a summary; each card says its health with the rule behind it and what its runs did slot by slot; `org=` keeps one organization |
-| `GET /api/me/preferences`, `PUT /api/me/preferences` | The signed-in person's workspace: organization and favourites |
+| `GET /api/me/preferences`, `PUT /api/me/preferences` | The signed-in person's workspace: organization, favourites and dashboards |
 | `GET /api/follows`, `POST /api/follows`, `DELETE /api/follows` | The runs the signed-in person [follows](03-the-portal.md#follow-a-run): how far each one is and how it ended, and the sinks that can be told; `POST` takes `{"repo","id","sinks"}` |
 | `GET /api/prs`, `GET /api/pr` | Pull requests with check rollups |
 | `GET /api/pr/runs` | The workflow runs of the branch of a pull request, commit by commit |
@@ -79,6 +79,7 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `POST /api/ingest` | Sampler push (NDJSON) |
 | `POST /api/webhook` | GitHub webhook, server mode only |
 | `GET /badge/{owner}/{repo}.svg` | The [badge](27-end-to-end-tests.md#a-badge-for-a-readme) of the browser tests: public, for the repositories the configuration lists |
+| `GET /card/run/{owner}/{repo}/{id}/{attempt}.png`, `/card/mitoshi.png` | The picture of the [card of a link](03-the-portal.md#the-card-of-a-link): of a run that anybody who reaches the server may read, and the general one for every other |
 | `GET /healthz`, `GET /readyz`, `GET /metrics` | Liveness, readiness (database ping) and Prometheus text |
 
 ## How fresh an answer is

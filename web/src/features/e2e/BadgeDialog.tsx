@@ -43,7 +43,7 @@ export const BadgeSnippet = ({ badge }: { badge: OpenBadge }) => {
         </div>
       ) : null}
       <img className="e2e-badge-now" src={badgePicture(repo, pick)} alt="The badge now" />
-      <CodeBlock code={badgeMarkdown(repo, pick, location)} label="Markdown of the badge" />
+      <CodeBlock code={badgeMarkdown(repo, pick, location.origin)} label="Markdown of the badge" />
       {isLoopback(location.hostname) ? (
         <Note icon="alert" tone="warn">
           Only this machine reaches {location.hostname}, so GitHub cannot show the picture. Copy the Markdown

@@ -5,7 +5,7 @@ import type { Conclusion, Severity, RunSummary, Status } from '../../model/types
 import {
   OPEN_PRS_LIMIT,
   type Check,
-  type CheckRollup,
+  type CheckTally,
   type PrDetail,
   type PrFinding,
   type PrCounts,
@@ -28,12 +28,31 @@ const byRecent = (a: PrSummary, b: PrSummary): number => stamp(b.updated_at) - s
 export const selectPrs = (prs: PrSummary[], repo: string, view: PrView): PrSummary[] =>
   prs.filter((p) => p.repo === repo && matchesView(p.state, view)).toSorted(byRecent)
 
-/** The open pull requests of several repositories as one list, most recently updated first. */
-export const mergeOpenPrs = (lists: PrSummary[][]): PrSummary[] =>
-  lists
-    .flat()
-    .filter((p) => matchesView(p.state, 'open'))
-    .toSorted((a, b) => byRecent(a, b) || a.repo.localeCompare(b.repo) || b.number - a.number)
+/** What one repository answered when it was asked for its open pull requests. */
+export type OpenPrsAnswer = { repo: string; prs: PrSummary[] | null; error?: unknown }
+
+/** The open pull requests of several repositories, most recently updated first, with the repositories that have more of them than one answer holds and those without an answer. */
+export type OpenPrs = { prs: PrSummary[]; truncated: string[]; unreachable: string[] }
+
+/** The answers of the repositories as one, or what went wrong when none of them could be read. */
+export const joinOpenPrs = (answers: readonly OpenPrsAnswer[]): { data: OpenPrs } | { error: unknown } => {
+  const missing = answers.filter((a) => a.prs === null)
+  const error = missing.length === answers.length ? missing[0]?.error : undefined
+  if (error) return { error }
+  return {
+    data: {
+      prs: answers
+        .flatMap((a) => a.prs ?? [])
+        .filter((p) => matchesView(p.state, 'open'))
+        .toSorted((a, b) => byRecent(a, b) || a.repo.localeCompare(b.repo) || b.number - a.number),
+      truncated: answers.filter((a) => (a.prs?.length ?? 0) >= OPEN_PRS_LIMIT).map((a) => a.repo),
+      unreachable: missing.map((a) => a.repo),
+    },
+  }
+}
+
+/** What tells one pull request from another in a list. */
+export const prKey = (p: PrSummary): string => `${p.repo}#${p.number}`
 
 export type PrSortKey = 'updated' | 'repo' | 'title' | 'number' | 'author'
 export type PrSort = { key: PrSortKey; dir: 'asc' | 'desc' }
@@ -58,7 +77,7 @@ const compareBy = (key: PrSortKey, a: PrSummary, b: PrSummary): number => {
 }
 
 /** The pull requests ordered by one column; ties fall back to repository then number so the order is stable. */
-export const sortPrs = (prs: PrSummary[], sort: PrSort): PrSummary[] => {
+export const sortPrs = (prs: readonly PrSummary[], sort: PrSort): PrSummary[] => {
   const sign = sort.dir === 'asc' ? 1 : -1
   return prs.toSorted(
     (a, b) => sign * compareBy(sort.key, a, b) || a.repo.localeCompare(b.repo) || b.number - a.number,
@@ -71,15 +90,12 @@ export const toggleSort = (sort: PrSort, key: PrSortKey): PrSort => {
   return { key, dir: key === 'updated' || key === 'number' ? 'desc' : 'asc' }
 }
 
-/** True when a repository returned a full page of open pull requests, so older ones may be missing. */
-export const isTruncatedOpen = (count: number): boolean => count >= OPEN_PRS_LIMIT
-
-/** The pull requests whose title, repository or author contains every word of the query. */
+/** The pull requests whose title, repository, author, branch or number contains every word of the query. */
 export const searchPrs = (prs: PrSummary[], query: string): PrSummary[] => {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   if (words.length === 0) return prs
   return prs.filter((p) => {
-    const hay = `${p.title} ${p.repo} ${p.author} #${p.number}`.toLowerCase()
+    const hay = `${p.title} ${p.repo} ${p.author} ${p.branch} #${p.number}`.toLowerCase()
     return words.every((w) => hay.includes(w))
   })
 }
@@ -106,7 +122,7 @@ export const segmentLabel = (name: string, counts: PrCounts | undefined, view: P
 
 export type RollupPart = { tone: Tone; count: number; label: string }
 
-export const rollupParts = (r: CheckRollup): RollupPart[] => [
+export const rollupParts = (r: CheckTally): RollupPart[] => [
   { tone: 'ok', count: r.success, label: 'passed' },
   { tone: 'danger', count: r.failure, label: 'failed' },
   { tone: 'info', count: r.running, label: 'running' },
@@ -114,9 +130,9 @@ export const rollupParts = (r: CheckRollup): RollupPart[] => [
   { tone: 'neutral', count: r.skipped + r.cancelled, label: 'skipped or cancelled' },
 ]
 
-export const rollupText = (r: CheckRollup): string => `${r.success}/${r.total}`
+export const rollupText = (r: CheckTally): string => `${r.success}/${r.total}`
 
-export const rollupSummary = (r: CheckRollup): string => {
+export const rollupSummary = (r: CheckTally): string => {
   if (r.total === 0) return 'No checks reported yet'
   const parts = rollupParts(r)
     .filter((p) => p.count > 0)

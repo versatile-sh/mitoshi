@@ -97,7 +97,7 @@ const splitList = (prelude: string): string[] => {
 
 const subjectsOf = (prelude: string): string[] =>
   splitList(prelude)
-    .filter((selector) => !selector.includes(':fullscreen'))
+    .filter((selector) => !selector.includes('.cell[data-large]'))
     .map(lastCompound)
 
 const panelFinding = (prelude: string, d: Decl): boolean => {

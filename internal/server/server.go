@@ -27,6 +27,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/auditlog"
 	"github.com/versatile-sh/mitoshi/internal/server/auditstream"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
+	"github.com/versatile-sh/mitoshi/internal/server/cards"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/e2e"
 	"github.com/versatile-sh/mitoshi/internal/server/erasure"
@@ -165,6 +166,7 @@ type Server struct {
 	integrationsH *integrations.Handlers
 	ghActionsH    *ghactions.Handlers
 	followH       *followapi.Handlers
+	cards         *cards.Handlers
 	draining      atomic.Bool
 	readiness     readiness
 	streamH       *stream.Handlers
@@ -255,6 +257,7 @@ func New(deps Deps, opt Options) *Server {
 	s.integrationsH = integrations.New(integrations.Config{G: s.guard, MCP: s.mcpH, Hub: deps.Hub, Identity: deps.Identity, Actions: s.configNow, Auth: opt.Auth, WebhookSecret: opt.WebhookSecret, Mode: opt.Mode, App: s.settings.App, Metrics: s.metrics, Health: s.health, HookClient: deps.HookClient, PublicURL: opt.PublicURL, Repos: s.repos})
 	s.followH = s.newFollowAPI()
 	s.streamH = s.newStream()
+	s.cards = cards.New(cards.Config{Hub: deps.Hub, Open: s.openToAll, On: s.cardsOn, Local: opt.Auth == nil, PublicURL: opt.PublicURL, TrustedProxies: opt.TrustedProxies, Log: s.log, Now: s.now})
 	if deps.Export != nil {
 		deps.Export.SetRates(func() map[string]int { return s.api.CiRates(context.Background()) })
 		deps.Export.SetInFlight(func() []export.InFlight { return s.api.InFlight() })
@@ -263,7 +266,7 @@ func New(deps Deps, opt Options) *Server {
 		opt.Retention.SetAudit(s.auditW.Audit)
 	}
 	if opt.AccessToken != "" {
-		s.gate = httpx.NewAccessGate(opt.AccessToken, httpx.AccessOptions{File: opt.AccessFile, Secure: opt.SecureCookies})
+		s.gate = httpx.NewAccessGate(opt.AccessToken, httpx.AccessOptions{File: opt.AccessFile, Secure: opt.SecureCookies, Guest: s.cards.Guest})
 	}
 	return s
 }
@@ -455,7 +458,17 @@ func (s *Server) routes(mux httpx.Router) {
 		s.scimH.Mount(mux)
 	}
 	mux.Handle("GET /demo/run/e2e/replay/", api.DemoReplay(s.ui))
-	mux.Handle("GET /", s.ui)
+	s.cards.Mount(mux)
+	mux.Handle("GET /", s.cards.Pages(s.ui))
+}
+
+func (s *Server) openToAll(repo string) bool {
+	return s.opt.Auth == nil && s.gate == nil && s.repos.Allows(repo)
+}
+
+func (s *Server) cardsOn() bool {
+	c := s.configNow()
+	return c == nil || c.Features.Cards
 }
 
 type apiSettings struct{ s *Server }

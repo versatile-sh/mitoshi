@@ -11,6 +11,7 @@ import { Group } from '../settings/Sheet'
 import { Ticks } from '../settings/Ticks'
 import { useSave } from '../settings/useSave'
 import { refreshAlerting } from './api'
+import { AsYaml } from './AsYaml'
 import { sinkBlurb, sinkLabel } from './derive'
 import { Remove } from './Remove'
 import { Side } from './Side'
@@ -30,7 +31,7 @@ import {
   type SinkDraft,
   type SinkSecret,
 } from './sink'
-import { AsYaml, Trouble } from './SinkFacts'
+import { Trouble } from './SinkFacts'
 import { SinkTest } from './SinkTest'
 import { sinkKinds, type AlertingEdit, type AlertSink, type Delivery, type OwnSinkKind } from './types'
 
@@ -298,6 +299,8 @@ export type SinkPanelProps = {
   sink?: AlertSink | undefined
   edit: AlertingEdit
   taken: readonly string[]
+  /** Why this person can save nothing: the form is then there to read, without its foot. */
+  locked: string
   last: Delivery | undefined
   /** What the last save did with it, until a test message is sent. */
   saved: 'made' | 'changed' | undefined
@@ -312,7 +315,7 @@ export type SinkPanelProps = {
 
 /** A sink with everything it is made of in one form, a new one or one that exists: where it sends, when, about what, and a message to try it. */
 export const SinkPanel = (props: SinkPanelProps) => {
-  const { sink, edit, taken, last, saved, picked, asked, onClose, onSaved, onRemoved, onSent } = props
+  const { sink, edit, taken, locked, last, saved, picked, asked, onClose, onSaved, onRemoved, onSent } = props
   const dispatch = useAppDispatch()
   const saver = useSave()
   const key = sink?.id ?? NEW
@@ -330,8 +333,8 @@ export const SinkPanel = (props: SinkPanelProps) => {
   }
   const send = async (value: ReturnType<typeof sinkOf> | null) => {
     if (!(await saver.save({ sinks: { [name]: value } }))) return
-    forget(key)
     await refreshAlerting(dispatch)
+    forget(key)
     if (value) onSaved(name)
     else onRemoved()
   }
@@ -346,24 +349,27 @@ export const SinkPanel = (props: SinkPanelProps) => {
     <Side
       title={sink ? sink.id : 'New sink'}
       picked={picked}
+      locked={locked}
       first={asked ? firstRow(d.type) : saved === 'made' ? 'sink-test' : undefined}
       onClose={onClose}
       onSave={() => {
-        if (wrong === 0 && lacks === '') void send(sinkOf(d))
+        if (locked === '' && wrong === 0 && lacks === '') void send(sinkOf(d))
       }}
       foot={
-        <SaveBar
-          changes={sink ? changes : 0}
-          wrong={wrong}
-          missing={lacks}
-          saving={saver.saving}
-          saved={saved === 'made' ? 'Saved. Now send a test message.' : saved ? 'Saved' : ''}
-          rest={sink ? 'No changes' : 'Ready to save'}
-          fresh={sink === undefined && (asked || changes > 0)}
-          {...(problem ? { problem } : {})}
-          {...(sink ? {} : { labels: { save: 'Save sink', drop: asked ? 'Cancel' : 'Clear' } })}
-          onDiscard={drop}
-        />
+        locked ? null : (
+          <SaveBar
+            changes={sink ? changes : 0}
+            wrong={wrong}
+            missing={lacks}
+            saving={saver.saving}
+            saved={saved === 'made' ? 'Saved. Now send a test message.' : saved ? 'Saved' : ''}
+            rest={sink ? 'No changes' : 'Ready to save'}
+            fresh={sink === undefined && (asked || changes > 0)}
+            {...(problem ? { problem } : {})}
+            {...(sink ? {} : { labels: { save: 'Save sink', drop: asked ? 'Cancel' : 'Clear' } })}
+            onDiscard={drop}
+          />
+        )
       }
     >
       <Where
