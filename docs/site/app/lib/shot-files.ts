@@ -4,13 +4,13 @@ export type Format = 'avif' | 'webp';
 type Size = { width: number; height: number };
 type Box = Size & { x: number; y: number };
 
-export type ShotFile = { hash: string; window: Size; part: Box; widths: number[] };
+export type ShotFile = { place: string; window: Size; part: Box; widths: number[] };
 
 /** The five screens of the product that the landing page shows as a whole. */
 export const screens = ['pipeline', 'failures', 'insights', 'tests', 'home'] as const;
 export type Screen = (typeof screens)[number];
 
-const run = '#/run/versatile-sh/vtc/50322554217/0';
+const run = '/run/versatile-sh/vtc/50322554217/0';
 const canvas = `${run}?tab=canvas`;
 const test = `${run}?tab=tests&tool=playwright&test=3894cdafc802da9e7090e580471f10a5`;
 
@@ -19,13 +19,13 @@ const address: Record<Screen, string> = {
   failures: `${run}?tab=failures`,
   insights: `${run}?tab=insights`,
   tests: test,
-  home: '#/',
+  home: '/',
 };
 
 const desk = { width: 1344, height: 756 };
 const hand = { width: 390, height: 844 };
 
-const whole = (hash: string, window: Size): ShotFile => ({ hash, window, part: { x: 0, y: 0, ...window }, widths: window === hand ? [780] : [1344, 2688] });
+const whole = (place: string, window: Size): ShotFile => ({ place, window, part: { x: 0, y: 0, ...window }, widths: window === hand ? [780] : [1344, 2688] });
 
 const wide = { width: 1904, height: 945 };
 
@@ -41,10 +41,10 @@ export const shotFiles = {
   'tests-phone': whole(address.tests, hand),
   home: whole(address.home, desk),
   'home-phone': whole(address.home, hand),
-  canvas: { hash: canvas, window: wide, part: { x: 272, y: 136, width: 1632, height: 809 }, widths: [1088, 1632, 2448] },
-  'canvas-phone': { hash: canvas, window: hand, part: { x: 0, y: 350, width: 390, height: 494 }, widths: [780, 1170] },
-  test: { hash: test, window: wide, part: { x: 272, y: 268, width: 1632, height: 562 }, widths: [1088, 1632, 2448] },
-  'test-phone': { hash: test, window: { width: 390, height: 908 }, part: { x: 0, y: 0, width: 390, height: 908 }, widths: [780, 1170] },
+  canvas: { place: canvas, window: wide, part: { x: 272, y: 136, width: 1632, height: 809 }, widths: [1088, 1632, 2448] },
+  'canvas-phone': { place: canvas, window: hand, part: { x: 0, y: 350, width: 390, height: 494 }, widths: [780, 1170] },
+  test: { place: test, window: wide, part: { x: 272, y: 268, width: 1632, height: 562 }, widths: [1088, 1632, 2448] },
+  'test-phone': { place: test, window: { width: 390, height: 908 }, part: { x: 0, y: 0, width: 390, height: 908 }, widths: [780, 1170] },
 } satisfies Record<string, ShotFile>;
 
 export type ShotId = keyof typeof shotFiles;

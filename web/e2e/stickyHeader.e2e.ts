@@ -4,9 +4,9 @@ import { REPO } from './pages'
 
 const HEIGHT = 600
 const PAGES: [string, number][] = [
-  ['#/runs', 1],
-  [`#/r/${REPO}/runs`, 1],
-  ['#/cost', 0],
+  ['/runs', 1],
+  [`/r/${REPO}/runs`, 1],
+  ['/cost', 0],
 ]
 
 type Probe = { id: string; scrolled: boolean; gap: number }
@@ -65,24 +65,24 @@ test.describe('sticky table header', () => {
     test.skip(info.project.name !== '1280x720', 'one desktop size is enough for a scroll position check')
   })
 
-  for (const hash of ['#/runs', '#/tests?tab=tests', '#/tests?tab=errors']) {
-    test(`hides the rows that go by under it on ${hash}`, async ({ page }) => {
+  for (const place of ['/runs', '/tests?tab=tests', '/tests?tab=errors']) {
+    test(`hides the rows that go by under it on ${place}`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: HEIGHT })
-      await page.goto(at(hash))
+      await page.goto(at(place))
       await page.waitForLoadState('networkidle')
       await page.locator('.dt.is-sticky th').first().waitFor()
       expect(await showsThrough(page)).toEqual([])
     })
   }
 
-  for (const [hash, minStuck] of PAGES) {
-    test(`pins to the top of its panel body on ${hash}`, async ({ page }) => {
+  for (const [place, minStuck] of PAGES) {
+    test(`pins to the top of its panel body on ${place}`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: HEIGHT })
-      await page.goto(at(hash))
+      await page.goto(at(place))
       await page.waitForLoadState('networkidle')
       await page.locator('.dt.is-sticky th').first().waitFor()
       const stuck = (await probe(page)).filter((p) => p.scrolled)
-      expect(stuck.length, `panels whose header reached the top on ${hash}`).toBeGreaterThanOrEqual(minStuck)
+      expect(stuck.length, `panels whose header reached the top on ${place}`).toBeGreaterThanOrEqual(minStuck)
       for (const p of stuck) {
         expect(Math.abs(p.gap), `${p.id} header sits ${p.gap}px from the panel top`).toBeLessThanOrEqual(1)
       }

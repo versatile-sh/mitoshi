@@ -94,22 +94,22 @@ const pick = (list: string) => async (page: Page) => {
 export const replayPages = (tests: string): PageCase[] => {
   const at = (query: string) => `${tests}&test=${TEST}&${query}`
   return [
-    { id: 'run-test-replay', hash: at('retry=2&replay=0') },
-    { id: 'run-test-replay-source', hash: at('retry=2&replay=15&show=source') },
+    { id: 'run-test-replay', place: at('retry=2&replay=0') },
+    { id: 'run-test-replay-source', place: at('retry=2&replay=15&show=source') },
     {
       id: 'run-test-replay-network',
-      hash: at('retry=2&replay=15&side=before&show=network'),
+      place: at('retry=2&replay=15&side=before&show=network'),
       prepare: pick('Requests of the page'),
     },
     {
       id: 'run-test-replay-console',
-      hash: at('retry=2&replay=15&show=console'),
+      place: at('retry=2&replay=15&show=console'),
       prepare: pick('Messages of the console'),
     },
-    { id: 'run-test-replay-compare', hash: at('retry=1&replay=0&with=0&show=differences') },
-    { id: 'run-test-replay-long', hash: at('retry=2&replay=1200&show=steps'), mock: edited(long) },
-    { id: 'run-test-replay-long-network', hash: at('retry=2&replay=0&show=network'), mock: edited(long) },
-    { id: 'run-test-replay-bare', hash: at('retry=2&replay=0&show=console'), mock: edited(bare) },
-    { id: 'run-test-replay-none', hash: at('retry=2&replay=0'), mock: unrecorded },
+    { id: 'run-test-replay-compare', place: at('retry=1&replay=0&with=0&show=differences') },
+    { id: 'run-test-replay-long', place: at('retry=2&replay=1200&show=steps'), mock: edited(long) },
+    { id: 'run-test-replay-long-network', place: at('retry=2&replay=0&show=network'), mock: edited(long) },
+    { id: 'run-test-replay-bare', place: at('retry=2&replay=0&show=console'), mock: edited(bare) },
+    { id: 'run-test-replay-none', place: at('retry=2&replay=0'), mock: unrecorded },
   ]
 }

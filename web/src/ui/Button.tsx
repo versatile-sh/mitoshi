@@ -52,7 +52,7 @@ export type LinkButtonProps = Omit<HTMLAttributes<HTMLElement>, 'children'> & {
 
 const isRoute = (href: string, external: boolean | undefined): boolean => !external && href.startsWith('#')
 
-/** A button that navigates (ghost unless `variant` says otherwise): a router button for `#/` targets, a real link for external and server addresses; `apart` opens a page of this server in a new tab. */
+/** A button that navigates (ghost unless `variant` says otherwise): a router button for `/` targets, a real link for external and server addresses; `apart` opens a page of this server in a new tab. */
 export const LinkButton = ({
   href,
   icon,

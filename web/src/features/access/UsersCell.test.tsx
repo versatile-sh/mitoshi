@@ -17,7 +17,7 @@ vi.mock('../../lib/externalStore', async (original) => ({
   useExternalStore: <T,>(store: { get: () => T }) => store.get(),
 }))
 
-vi.stubGlobal('location', { hash: '', search: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 const user: UserRow = {
   login: 'ana',

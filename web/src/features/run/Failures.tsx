@@ -1,7 +1,8 @@
 import { Suspense, useState, type ReactNode } from 'react'
+import { replacePlace } from '../../app/address'
 import { go } from '../../app/navigate'
 import { BrowserFailures } from '../../app/pages'
-import { href, replaceHash, runHref, type LogFocus } from '../../app/route'
+import { href, runHref, type LogFocus } from '../../app/route'
 import { plural } from '../../lib/format'
 import { useMedia } from '../../lib/media'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
@@ -201,7 +202,7 @@ const OpenFailure = ({ f, list, view, route, picked, onOpen }: OpenFailureProps)
       title={f.title}
       data={f}
       picked={picked}
-      onClose={() => replaceHash(href(withoutFailure(route)))}
+      onClose={() => replacePlace(href(withoutFailure(route)))}
       views={
         stacked && reads ? (
           <Segmented<Shown>
