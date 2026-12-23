@@ -259,6 +259,7 @@ describe('a view on its map', () => {
     run_attempt: 1,
     runs: [e2eRun({ tests: [e2eTest({ id: 't1' })] })],
     coverage: [],
+    base_branch: '',
     can_read_detail: true,
     jira: null,
   }

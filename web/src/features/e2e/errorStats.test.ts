@@ -13,8 +13,8 @@ describe('readErrors', () => {
       repo: 'versatile-sh/vtc',
       frameworks: ['playwright'],
       count: 26,
-      tests: 2,
-      runs: 10,
+      tests: 5,
+      runs: 6,
     })
     expect(got.errors[0]?.last_run.run_number).toBeGreaterThan(0)
   })
