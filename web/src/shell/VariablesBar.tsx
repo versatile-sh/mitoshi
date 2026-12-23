@@ -29,6 +29,8 @@ export const readsVariables = (tab: RepoTab): boolean => filtered.has(tab)
 
 const KEYS: Partial<Record<Route['name'], VarKey[]>> = {
   repos: ['repo'],
+  prs: ['repo'],
+  runs: [...variableKeys],
   failures: ['repo', 'workflow'],
   pick: ['repo', 'workflow'],
   overview: [...variableKeys],
