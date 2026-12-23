@@ -59,12 +59,12 @@ describe('drift', () => {
   })
 })
 
-describe('totalQueue', () => {
-  const waited = (jobsList: Parameters<typeof view>[0], queue_s: number) => {
-    const v = view(jobsList)
-    return { ...v, analysis: { ...v.analysis, totals: { ...v.analysis.totals, queue_s } } }
-  }
+const waited = (jobsList: Parameters<typeof view>[0], queue_s: number) => {
+  const v = view(jobsList)
+  return { ...v, analysis: { ...v.analysis, totals: { ...v.analysis.totals, queue_s } } }
+}
 
+describe('totalQueue', () => {
   it('goes on for the jobs that still wait, so it is never less than the longest wait', () => {
     const v = waited(
       [job({ queue_s: 5, started_at: 'x' }), job({ id: 2, status: 'queued', queue_s: 300 })],
