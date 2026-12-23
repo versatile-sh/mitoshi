@@ -1,6 +1,7 @@
 package e2estats
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -131,10 +132,9 @@ func inRepo(spec string) string {
 func firstErrors(run model.E2ERun) map[string]string {
 	out := map[string]string{}
 	for _, g := range run.FailureGroups {
-		message, _, _ := strings.Cut(g.Message, "\n")
 		for _, id := range g.Tests {
 			if out[id] == "" {
-				out[id] = message
+				out[id], _, _ = strings.Cut(cmp.Or(g.Others[id], g.Message), "\n")
 			}
 		}
 	}

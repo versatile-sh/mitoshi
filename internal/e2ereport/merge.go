@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/textx"
 )
 
 const (
@@ -692,18 +693,19 @@ func (m *merger) status(complete bool) string {
 	return ""
 }
 
-func once(cause string) string {
-	first, rest, _ := strings.Cut(cause, "\n")
+func once(text string) string {
+	first, rest, _ := strings.Cut(text, "\n")
 	if again, left, _ := strings.Cut(rest, "\n"); again == first {
 		return strings.TrimSuffix(first+"\n"+left, "\n")
 	}
-	return cause
+	return text
 }
 
 func groups(records []model.E2ETestRecord) []model.E2EFailureGroup {
 	index := map[string]*model.E2EFailureGroup{}
+	others := 0
 	for _, t := range records {
-		for _, a := range t.Attempts {
+		for _, a := range slices.Backward(t.Attempts) {
 			if a.Fingerprint == "" {
 				continue
 			}
@@ -712,13 +714,21 @@ func groups(records []model.E2ETestRecord) []model.E2EFailureGroup {
 				g = &model.E2EFailureGroup{ID: a.Fingerprint, Rule: FingerprintRule}
 				index[a.Fingerprint] = g
 			}
-			if g.Message == "" {
-				g.Message = once(causeOf(a.Errors, a.Media))
-			}
 			g.Count++
 			g.DurationMS = plus(g.DurationMS, a.DurationMS)
-			if n := len(g.Tests); n == 0 || g.Tests[n-1] != t.Test.ID {
-				g.Tests = append(g.Tests, t.Test.ID)
+			if n := len(g.Tests); n > 0 && g.Tests[n-1] == t.Test.ID {
+				continue
+			}
+			g.Tests = append(g.Tests, t.Test.ID)
+			switch text := textOf(a); {
+			case g.Message == "":
+				g.Message = text
+			case text != g.Message && others < maxOthers:
+				if g.Others == nil {
+					g.Others = map[string]string{}
+				}
+				g.Others[t.Test.ID] = textx.Clip(text, maxOtherText)
+				others++
 			}
 		}
 	}

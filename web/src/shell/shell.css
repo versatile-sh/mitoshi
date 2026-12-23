@@ -468,7 +468,7 @@
   --pin-slot: var(--nav-row);
   position: relative;
 }
-.nav-pin .nav-item {
+.sidebar:not([data-nav='rail']) .nav-pin .nav-item {
   padding-inline-end: var(--pin-slot);
 }
 .nav-glyph {
@@ -930,6 +930,7 @@ a.crumb:hover {
   align-items: center;
   gap: var(--space-1);
   inline-size: 100%;
+  min-inline-size: 0;
   min-block-size: var(--vars-height);
   padding: var(--space-2) var(--gutter-page);
 }
@@ -952,8 +953,15 @@ a.crumb:hover {
     flex: 0 1 auto;
     min-inline-size: 0;
   }
-  .vars > .popover:last-child .chip-key {
+  .vars > .popover:last-of-type .chip-key {
     display: none;
+  }
+  .vars > .popover .chip-btn.is-set > .chip-key:has(+ .chip-value) {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 

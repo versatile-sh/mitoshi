@@ -2,7 +2,7 @@
  "error": {
   "repo": "acme/api-gateway",
   "id": "862f25adcd4d9f7b",
-  "rule": 2,
+  "rule": 3,
   "frameworks": [
    "java"
   ],

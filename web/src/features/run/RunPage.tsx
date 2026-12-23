@@ -1,5 +1,5 @@
 import type { Mode } from '../../model/types'
-import { Suspense, useState, type KeyboardEvent } from 'react'
+import { Suspense, useState } from 'react'
 import { useLiveRun } from '../../api/live'
 import { poll, useRunAttemptsQuery, useRunQuery } from '../../api/api'
 import { replacePlace } from '../../app/address'
@@ -11,7 +11,6 @@ import { useMedia } from '../../lib/media'
 import { isFailedItem } from '../../model/conclusion'
 import {
   Cell,
-  isModalOpen,
   Note,
   Page,
   PageBars,
@@ -31,10 +30,10 @@ import { Insights } from './Insights'
 import { JobDetail } from './JobDetail'
 import { JobsList } from './JobsList'
 import { attemptRoute, baselineOf, compareRoute, liveAttempt } from './attempts'
-import { JobCanvas } from './canvas/Canvas'
 import { lastPipelineView, rememberPipelineView } from './canvas/lastView'
 import { Compare } from './Compare'
 import { Moving } from './Moving'
+import { Pipeline } from './Pipeline'
 import { RunHead } from './RunHead'
 import { RunArtifacts } from './Artifacts'
 import { RunWorkflow } from './WorkflowFile'
@@ -48,15 +47,13 @@ import {
   runTabLabel,
   withJob,
   withPane,
-  withPipelineJob,
   withTab,
+  withTabAlone,
   withoutJob,
   type RunRoute,
   type RunTab,
 } from './tabs'
 import { useTabsAhead } from './tabsAhead'
-import { Timeline } from './Timeline'
-import { jobKey } from './timeline'
 import './run.css'
 import { GuidedEmpty, routeAction } from '../onboarding/empty'
 
@@ -115,7 +112,8 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
 
   const onTab = (t: RunTab) => {
     if (isPipelineView(t)) rememberPipelineView(t)
-    if (t !== 'compare') go(withTab(route, t, job?.id, opensOnFailures))
+    if (t === 'compare') return
+    go(stacked ? withTabAlone(route, t, opensOnFailures) : withTab(route, t, job?.id, opensOnFailures))
   }
   const choose = (id: number) => go(withJob(route, id, paneOf(route, job?.id)))
   const showPane = (id: number) => (pane: JobPane, at?: Pick<LogFocus, 'step' | 'line'>) =>
@@ -123,26 +121,6 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   const onAttempt = (n: number, latest: number) => go(attemptRoute(route, n, latest, tab))
   const openJob = (id: number) => go(withJob(route, id))
   const picked = route.job === undefined ? undefined : all.find((j) => j.id === route.job)
-  const pick = (id: number | undefined, step?: number) => {
-    const next = withPipelineJob(route, id, step, paneOf(route, picked?.id))
-    if (picked) replacePlace(href(next))
-    else go(next)
-  }
-  const togglePick = (id: number, step?: number) =>
-    pick(id === picked?.id && step === undefined ? undefined : id, step)
-  const closePick = (e: KeyboardEvent<HTMLElement>) => {
-    if (e.key !== 'Escape' || !picked || isModalOpen()) return
-    if (!(e.target instanceof Node) || !e.currentTarget.contains(e.target)) return
-    e.preventDefault()
-    ;[
-      ...document.querySelectorAll<HTMLElement>(
-        `[data-tl-key="${jobKey(picked.id)}"], #run-canvas [data-job="${picked.id}"]`,
-      ),
-    ]
-      .at(-1)
-      ?.focus()
-    pick(undefined)
-  }
 
   const sections: TabSection<RunTab>[] = [
     { value: 'summary', label: runTabLabel.summary },
@@ -192,38 +170,14 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
       case 'canvas':
       case 'graph':
         return (
-          <div className={`panel-frame pane-graph${picked ? ' has-detail' : ''}`} onKeyDown={closePick}>
-            {tab === 'canvas' ? (
-              <JobCanvas view={view} picked={picked?.id ?? null} onPick={togglePick} />
-            ) : (
-              <Timeline
-                view={view}
-                selected={picked?.id ?? null}
-                onSelect={togglePick}
-                withQueue={withQueue}
-                onQueue={setWithQueue}
-                withCaches
-              />
-            )}
-            {picked ? (
-              <Moving view={picked.status === 'completed' ? null : view}>
-                {(d) => (
-                  <JobDetail
-                    key={picked.id}
-                    view={view}
-                    job={picked}
-                    drift={d}
-                    mode={mode}
-                    route={route}
-                    picked
-                    closes
-                    onPane={showPane(picked.id)}
-                    onClose={() => pick(undefined)}
-                  />
-                )}
-              </Moving>
-            ) : null}
-          </div>
+          <Pipeline
+            view={view}
+            mode={mode}
+            route={route}
+            onRoute={(next, instead) => (instead ? replacePlace(href(next)) : go(next))}
+            withQueue={withQueue}
+            onQueue={setWithQueue}
+          />
         )
       case 'jobs':
         return (

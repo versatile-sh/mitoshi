@@ -2,11 +2,11 @@
  "error": {
   "repo": "versatile-sh/vtc",
   "id": "b9ce8449c82e8390",
-  "rule": 2,
+  "rule": 3,
   "frameworks": [
    "vitest"
   ],
-  "message": "Error: Test timed out in \u003cduration\u003e.",
+  "message": "Error: Test timed out in 500ms.",
   "count": 2,
   "tests": 1,
   "runs": 2,

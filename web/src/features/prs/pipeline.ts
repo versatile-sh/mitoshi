@@ -1,10 +1,62 @@
 import type { RunKey } from '../../api/api'
-import type { Conclusion, RunSummary, Status } from '../../model/types'
+import type { PrFocus, PrTab, Route } from '../../app/route'
+import type { Conclusion, RunRef, RunSummary, Status } from '../../model/types'
+import { lastPipelineView, rememberPipelineView } from '../run/canvas/lastView'
+import { runTabLabel, type RunRoute } from '../run/tabs'
 import { jobRank } from './derive'
 import type { PrCommit, PrContext, PrDetail, PrRuns, PrSummary } from './types'
 
-/** Commits shown before the older ones fold behind one row. */
-export const COMMITS_SHOWN = 8
+export type PrRoute = Extract<Route, { name: 'pr' }>
+
+export type PipelineTab = Extract<PrTab, 'pipeline' | 'timeline'>
+
+/** True for the two pictures of the pipeline: the canvas and the one on a time axis. */
+export const isPipelineTab = (tab: string | undefined): tab is PipelineTab =>
+  tab === 'pipeline' || tab === 'timeline'
+
+const viewOf = { pipeline: 'canvas', timeline: 'graph' } as const
+const tabOf = { canvas: 'pipeline', graph: 'timeline' } as const
+
+/** The picture of a pipeline that the reader used last, here or on the page of a run. */
+export const lastPipelineTab = (): PipelineTab => tabOf[lastPipelineView()]
+
+/** Keeps the picture of the pipeline for the next pull request and the next run. */
+export const rememberPipelineTab = (tab: PipelineTab): void => rememberPipelineView(viewOf[tab])
+
+/** The two pictures of a pipeline, under the names that the page of a run gives them. */
+export const pipelineViews: { value: PipelineTab; label: string }[] = [
+  { value: 'pipeline', label: runTabLabel.canvas },
+  { value: 'timeline', label: runTabLabel.graph },
+]
+
+type JobFocus = Pick<PrFocus, 'job' | 'step' | 'line' | 'pane'>
+
+const openJob = ({ job, step, line, pane }: JobFocus): JobFocus => ({
+  ...(job === undefined ? {} : { job }),
+  ...(step === undefined ? {} : { step }),
+  ...(line === undefined ? {} : { line }),
+  ...(pane === undefined ? {} : { pane }),
+})
+
+/** The run that a pull request shows as the page of that run would name it, so that both move between jobs, steps and logs by the same rules. */
+export const runRouteOf = (r: PrRoute, run: Pick<RunRef, 'id' | 'attempt'>): RunRoute => ({
+  name: 'run',
+  repo: r.repo,
+  id: run.id,
+  attempt: run.attempt,
+  tab: viewOf[isPipelineTab(r.tab) ? r.tab : 'pipeline'],
+  ...openJob(r),
+})
+
+/** The address of the pull request that shows the same place of a run. */
+export const prRouteOf = (r: PrRoute, at: RunRoute): PrRoute => ({
+  name: 'pr',
+  repo: r.repo,
+  number: r.number,
+  tab: isPipelineTab(r.tab) ? r.tab : 'pipeline',
+  run: at.id,
+  ...openJob(at),
+})
 
 /** The runs of one commit: `main` has one run for each workflow, `rest` the ones that were cancelled, skipped or run again. */
 export type CommitRuns = PrCommit & { main: RunSummary[]; rest: RunSummary[] }

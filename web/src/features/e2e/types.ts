@@ -82,9 +82,11 @@ export type E2ETest = {
   quarantine: Quarantine | null
 }
 
+/** One cause in the report of a tool: `message` is the text of the failure of the first test, `others` has by test id the texts that differ from it. */
 export type FailureGroup = {
   id: string
   message: string
+  others: Readonly<Record<string, string>>
   count: number
   tests: string[]
   framework: Framework

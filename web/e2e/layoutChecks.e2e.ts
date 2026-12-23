@@ -30,6 +30,15 @@ test.describe('layoutChecks', () => {
     expect(result.violations.filter((v) => v.check === 'clipped-text')).toEqual([])
   })
 
+  test('a sheet that lies over the page has the window as its box, not the page', async ({ page }) => {
+    const sheet = (position: string) =>
+      `<div id="content" class="shell-content"><div class="run-panel" style="block-size:150px"><div style="position:${position};inset:0"><section class="drawer" style="block-size:400px"><p style="margin:0">opened</p></section></div></div></div>`
+    const escapes = async (position: string) =>
+      (await run(page, sheet(position))).violations.filter((v) => v.check === 'escapes-container')
+    expect(await escapes('fixed')).toEqual([])
+    expect(await escapes('relative')).not.toEqual([])
+  })
+
   const panelCss =
     '<style>:root{--panel-max-l:32rem}.cell{--panel-max:var(--panel-max-l);display:flex;flex-direction:column;border:1px solid #888}.cell-head{block-size:3rem}.cell-body{flex:1;max-block-size:var(--panel-max);overflow-y:auto}</style>'
   const rows = '<div style="block-size:3000px"><p style="margin:0">rows</p></div>'
@@ -222,5 +231,15 @@ test.describe('layoutChecks', () => {
       violations.filter((v) => v.check === 'covered-readout')
     expect(covered((await run(page, row(''))).violations)).toHaveLength(1)
     expect(covered((await run(page, row('position:relative;z-index:2'))).violations)).toEqual([])
+  })
+
+  test('the menu of a panel beside the second line of its head is reported, on the line of the title it is not', async ({
+    page,
+  }) => {
+    const panel = (top: number) =>
+      `<header class="cell-head" style="position:relative;block-size:60px"><h2 class="cell-title" style="margin:0;font-size:16px;line-height:20px">Rules</h2><span class="cell-meta">24 of 25 active</span><div class="panel-menu" style="position:absolute;inset-inline-end:0;inset-block-start:${top}px"><button type="button" style="block-size:20px">Menu</button></div></header>`
+    const off = (violations: { check: string }[]) => violations.filter((v) => v.check === 'menu-off-title')
+    expect(off((await run(page, panel(20))).violations)).toHaveLength(1)
+    expect(off((await run(page, panel(0))).violations)).toEqual([])
   })
 })

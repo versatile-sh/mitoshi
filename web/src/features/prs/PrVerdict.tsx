@@ -62,7 +62,7 @@ const Excerpt = ({ check, attempt, repo }: { check: Check; attempt: number; repo
   )
   if (runId !== undefined && isLoading)
     return (
-      <div className="pr-fail-body">
+      <div className="pr-fail-body is-waiting">
         <Skeleton lines={3} />
       </div>
     )
@@ -165,7 +165,7 @@ export const PrVerdict = ({ verdict, detail }: { verdict: Verdict; detail: PrDet
       </div>
       {shown.length > 0 ? (
         <section className="pr-fails" aria-label="Failing checks">
-          <ul className="pr-fail-list fill-grid">
+          <ul className="pr-fail-list">
             {shown.map((c) => (
               <FailingCheck key={c.id} check={c} detail={detail} />
             ))}
