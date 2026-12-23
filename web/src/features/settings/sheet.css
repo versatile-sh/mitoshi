@@ -151,6 +151,10 @@
   opacity: 0;
   pointer-events: none;
 }
+p.st-row {
+  grid-template-columns: minmax(0, 1fr);
+  font-size: var(--text-label);
+}
 .st-text {
   display: grid;
   gap: var(--space-0);
