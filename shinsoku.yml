@@ -49,7 +49,7 @@ gates:
 
       - id: test
         run: tools/gate/reads.py test go test -race -count=1 ./...
-        inputs: &go
+        inputs:
           - "**/*.go"
           - "cmd/**"
           - "internal/**"
@@ -71,7 +71,20 @@ gates:
           - test -n "$MITOSHI_TEST_POSTGRES_DSN"
           - tools/gate/reads.py postgres go test -race -count=1 ./internal/store/...
           - tools/gate/reads.py postgres go test -race -count=1 -v ./internal/backup/...
-        inputs: *go
+        inputs:
+          - "internal/ai/**"
+          - "internal/atomicfile/**"
+          - "internal/backup/**"
+          - "internal/diag/**"
+          - "internal/httpretry/**"
+          - "internal/model/**"
+          - "internal/platform/**"
+          - "internal/redact/**"
+          - "internal/settings/**"
+          - "internal/store/**"
+          - "internal/textx/**"
+          - go.mod
+          - go.sum
         outputs: []
       - id: cross
         needs: [program]
