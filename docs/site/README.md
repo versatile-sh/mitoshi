@@ -3,7 +3,7 @@
 The website of Mitoshi: a landing page and the documentation, as a prerendered single-page app.
 
 - Landing page: `app/routes/home.tsx`, with one component per section in `app/components/`. English at `/`, Brazilian Portuguese at `/pt-br`.
-- Docs: generated from the Markdown of this repository at build time, so a page is edited where it already lives (`docs/guide/`, `docs/*.md`, `docs/config.schema.json`).
+- Docs: generated from the Markdown of this repository at build time, so a page is edited where it already lives (`docs/guide/`, `docs/*.md`, `docs/config.schema.json`). A translation stands under `docs/<language>/`, at the same path; a page without one shows the English text inside the words of the language.
 - `/install` serves the repository's `install.sh` as plain text.
 - `/llms.txt`, `/llms-full.txt`, `/sitemap.xml` and `/robots.txt` are written at build time, and every docs page also exists as Markdown (`<page>.md`).
 
@@ -29,8 +29,9 @@ The build fails when one of its checks fails:
 - the tests in `src/` pass, and the patches are applied
 - no internal link is broken, and every entry of the docs menu has its mark
 - the client bundle holds no `process` reference, and no route reads the docs source in the browser
-- the first answer for each page in `lighthouserc.json`, and for the landing page in every language, fits in 14,600 bytes (`scripts/check-weight.ts`)
+- the first answer for each page in `lighthouserc.json` fits in 14,600 bytes, in every language (`scripts/check-weight.ts`)
 - the landing page repeats no claim held back in the claims policy and no word of the trade, in any language (`scripts/check-claims.ts`). For the docs, which mirror the repository sources, this check only warns
+- a translated page has the headings, the commands, the options, the links and the table rows of its English page (`src/translations.test.ts`)
 - every page has its search metadata, with its language and its other languages, and `content-dates.json` matches git (`bun run dates` writes it again)
 
 Two checks need Chrome and run after a build (`BUN_CHROME_PATH=/usr/bin/chromium` names another one):
@@ -45,23 +46,26 @@ The look of the site and its rules are in `DESIGN.md`.
 | Path | Holds |
 | --- | --- |
 | `app/routes/` | The routes: `home`, `docs`, `blog`, `blog-post`, `not-found`, `search`, and one small file for each language that has a prefix |
-| `app/messages/` | Every sentence of the landing page, the header, the footer, the search and the missing page, one file for each language |
+| `app/messages/` | Every sentence that is not in a document: the landing page, the header, the footer, the menu of the docs, the search, the share cards and the missing page. One file for each language |
 | `app/components/` | Site chrome, one file for each section of the landing page and the pieces they share: `run-rows` (the rows of a run and their legend), `run-icons` (an icon for each job and step), `minutes` (the axis), `shot` (a picture of the application) |
 | `app/lib/` | The pictures of the application (`shot-files.ts`), the sentences of a page (`text.ts`), the button skin, the copy hook, SEO helpers |
 | `app/*.css` | Tokens and base (`app.css`), frame and controls (`frame.css`), the panes of the docs (`docs.css`), their text and its bands (`prose.css`), and the landing page: its ground (`landing.css`), the drawing of a run (`run.css`), the connected tools (`works-with.css`), the tabs and the premise (`system.css`), the stories (`story.css`) and the band for a company (`enterprise.css`) |
 | `src/run.ts` | The example of the landing page: the jobs of one run with their steps and times, and what is counted from them |
 | `src/languages.ts` | The languages of the site and the address of a page in each of them |
+| `src/translations.ts` | Which documents are translated, and where a translation stands |
 | `src/plain-words.ts` | The words that the landing page never uses |
 | `src/nav.ts` | The one source of the docs navigation: groups, entries, descriptions, the route of each source file |
 | `src/markdown.ts` | Link rewriting, MDX escaping and image handling for the generated pages |
 | `src/table-widths.ts` | The widths of the columns of a table, counted from its text while the page is built |
 | `src/site.ts` | The constants of the site: URLs, the install command, the skill path, the `released` switch |
 | `scripts/` | Generation, post-build files and the checks |
-| `content/pages/` | The hand-written docs home |
+| `content/pages/` | The hand-written docs home, one file for each language |
 
 ## The docs are generated
 
-`scripts/generate.ts` reads the sources named in `src/nav.ts`, rewrites their links (a repository file becomes a site route when it has one, a GitHub link otherwise), drops images that do not exist and writes `content/docs/` (ignored by git). To add a page, add an entry to `src/nav.ts` with its source, group and description.
+`scripts/generate.ts` reads the sources named in `src/nav.ts`, rewrites their links (a repository file becomes a site route when it has one, a GitHub link otherwise), drops images that do not exist and writes `content/docs/` and `content/translations/` (ignored by git). To add a page, add an entry to `src/nav.ts` with its source, group and description.
+
+To translate a page, write `docs/<language>/<path of the English file>`, for example `docs/pt-br/guide/24-faq.md`. Its first heading becomes the title. A comment under it, `<!-- description: ... -->`, becomes the text under the title and in a search result. Commands, options and file names stay as they are; a comment inside a command is translated. A heading keeps the address of its English heading, so a link to a part of a page works in every language. Only a whole document can be translated, not one section of it. A change of the English page changes its translation in the same commit: the tests name what is missing.
 
 The schema reference is built from `docs/config.schema.json`.
 
@@ -74,9 +78,10 @@ The page draws one invented run of an online shop. `src/run.ts` lists its jobs, 
 1. Add a line to `languages` in `src/languages.ts`: its id, prefix, tag and own name.
 2. Copy `app/messages/en.ts` to `app/messages/<id>.ts` and translate it. The type `Messages` names every key that is missing.
 3. Add `app/routes/<id>.ts`, two lines like `app/routes/pt-br.ts`.
-4. Add its share card in `scripts/brand-assets.ts` and its entry in `src/messages.test.ts`.
+4. Add it to `app/messages/index.ts` and to `src/messages.test.ts`.
+5. Copy `content/pages/index.mdx` to `content/pages/index.<id>.mdx` and translate its title and description.
 
-The route, the links in the header and the footer, `lang`, `hreflang`, the canonical address and the site map follow by themselves. Then look at the page at 390, 1280 and 1440 pixels and run the check with a browser.
+The routes, the menu of the docs, the search, the share cards, the links in the header and the footer, `lang`, `hreflang`, the canonical address and the site map follow by themselves. Then look at the page at 390, 1280 and 1440 pixels and run the check with a browser.
 
 ## Pictures of the application
 

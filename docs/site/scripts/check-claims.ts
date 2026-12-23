@@ -1,8 +1,9 @@
 import { Glob } from 'bun';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { languages } from '../src/languages';
+import { languages, pathIn, plainPath } from '../src/languages';
 import { tradeWords } from '../src/plain-words';
+import { languagesOf } from '../src/translations';
 
 const root = join(import.meta.dir, '../build/client');
 
@@ -75,10 +76,13 @@ for (const { prefix } of languages) {
 for (const problem of problems) console.error(problem);
 
 let warned = 0;
-for (const file of new Glob('docs/**/index.html').scanSync(root)) {
-  for (const hit of hits(readFileSync(join(root, file), 'utf8'))) {
-    console.warn(`warning: ${file} repeats a held claim of the repository docs: ${hit}`);
-    warned++;
+for (const language of languages) {
+  for (const file of new Glob(`${pathIn(language, '/docs').slice(1)}/**/index.html`).scanSync(root)) {
+    if (!languagesOf(plainPath(`/${file.replace(/\/index\.html$/, '')}`)).includes(language)) continue;
+    for (const hit of hits(readFileSync(join(root, file), 'utf8'))) {
+      console.warn(`warning: ${file} repeats a held claim of the repository docs: ${hit}`);
+      warned++;
+    }
   }
 }
 

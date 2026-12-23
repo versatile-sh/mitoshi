@@ -1,5 +1,4 @@
 import { useState, type ComponentProps, type ReactNode } from 'react';
-import { useLocation } from 'react-router';
 import { useSearchContext } from 'fumadocs-ui/contexts/search';
 import { List, MagnifyingGlass, X } from '@/components/icons';
 import { LanguageLinks } from '@/components/language-links';
@@ -7,6 +6,7 @@ import { GitHubMark, Logo } from '@/components/logo';
 import { preloadSearch } from '@/components/search-lazy';
 import { Link } from '@/components/site-link';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { usePage } from '@/lib/page';
 import { repoUrl } from '@/lib/shared';
 import { button } from '@/lib/skin';
 import { useText } from '@/lib/text';
@@ -33,7 +33,7 @@ export function placeOf(address: string): Place | undefined {
 
 function NavLinks({ onPick }: { onPick?: () => void }) {
   const text = useText().header;
-  const here = placeOf(useLocation().pathname);
+  const here = placeOf(usePage());
   return links.map(({ name, to }) => (
     <Link key={name} className="site-nav-link" data-active={name === here || undefined} to={to} onClick={onPick}>
       {text[name]}

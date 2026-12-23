@@ -99,13 +99,14 @@ On a phone the name of a row stands above its bar.
 - **Search.** A field in the header of the docs, an icon on a phone and on the other pages. The window is one flush list, and a hit is violet.
 - **Phone.** The menu is a drawer of full height. Its close button stands exactly where the button that opened it was.
 - **Height of the header.** The docs layout computes its rows from `--fd-header-height`. Our header does not set it, so `#nd-notebook-layout` takes it from `--header-h`.
-- **Folder addresses.** `/docs/<group>` has no page of its own. The server and `_redirects` send it to the first page of the group.
+- **Folder addresses.** `/docs/<group>` has no page of its own. The server sends it to the first page of the group.
 
 ## Languages
 
 English stands at the root and Brazilian Portuguese under `/pt-br`. Nobody is sent to another language: the header names the other one, and the name is violet when the browser asks for it.
 
-- Every sentence of the landing page, the header, the footer, the search and the missing page is in `app/messages/`, one file for each language. A component never writes a sentence.
+- Every sentence that is not in a document is in `app/messages/`, one file for each language. A component never writes a sentence.
+- The docs and the blog have an address in every language. A page that nobody translated stands there in English: the menu, the header and the footer keep the language of the reader, one quiet line under the title says that the page is in English, and a search engine is sent to the English address.
 - Translate the meaning, not the words. Names that stand on the screen of Mitoshi stay as they are, because the application is in English.
 - Portuguese is about a fifth longer. Look at every heading, button and row at 390, 1280 and 1440 pixels after a change.
 - Numbers, dates and durations go through `Intl`.
@@ -132,7 +133,7 @@ One command takes every picture again, in both themes, for a wide window and for
 
 ## The card of a shared link
 
-`scripts/social-card.ts` draws the same run under the words of the page: one card for the landing page in each language, one for the docs, one for the blog. It takes its colours from the dark theme in `app/app.css` and its words from `app/messages/`. The build writes the cards again each time. Only `public/og.png` and `public/favicon-32.png` are kept in the repository.
+`scripts/social-card.ts` draws the same run under the words of the page: one card for the landing page, one for the docs and one for the blog, in each language. It takes its colours from the dark theme in `app/app.css` and its words from `app/messages/`. The build writes the cards again each time. Only `public/og.png` and `public/favicon-32.png` are kept in the repository.
 
 ## What every change keeps
 

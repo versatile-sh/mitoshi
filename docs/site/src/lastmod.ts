@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { groups } from './nav';
+import { documents } from './translations';
 
 const datesFile = join(import.meta.dir, '../content-dates.json');
 const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -29,11 +29,6 @@ export function gitDate(repo: string, path: string): string | undefined {
 /** True when git can report the full history of the repository. */
 export function hasHistory(repo: string): boolean {
   return git(repo, ['rev-parse', '--is-shallow-repository']) === 'false';
-}
-
-/** Every docs source path listed in the navigation. */
-export function docSources(): string[] {
-  return [...new Set(groups.flatMap((group) => group.entries.map((entry) => entry.source)))].sort();
 }
 
 /** The committed dates, keyed by source path. */

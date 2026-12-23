@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { rewriteLinks, siteLink, type Registry } from './markdown';
+import { descriptionOf, headingsOf, rewriteLinks, siteLink, withAnchors, type Registry } from './markdown';
 import { repoBlob } from './site';
 
 const guide = 'docs/guide/01-what-is-mitoshi.md';
@@ -31,5 +31,27 @@ describe('rewriteLinks', () => {
 
   test('leaves code alone', () => {
     expect(rewriteLinks('`[a](../CONTRACT.md)`', guide, registry)).toBe('`[a](../CONTRACT.md)`');
+  });
+});
+
+const steps = ['## Start', 'A line.', '```sh', '# a comment, no heading', '```', '### Stop', 'Another line.'];
+
+describe('headingsOf', () => {
+  test('names every heading below the title and none in code', () => {
+    expect(headingsOf(['# Title', ...steps].join('\n'))).toEqual(['Start', 'Stop']);
+  });
+});
+
+describe('descriptionOf', () => {
+  test('reads the comment under the title', () => {
+    expect(descriptionOf('# Title\n\n<!-- description: What it says. -->\n\nText.')).toBe('What it says.');
+    expect(descriptionOf('# Title\n\nText.')).toBeUndefined();
+  });
+});
+
+describe('withAnchors', () => {
+  test('gives the headings of a translation the addresses of the original', () => {
+    const [start, line, open, comment, close, stop, last] = steps;
+    expect(withAnchors(steps.join('\n'), ['start', 'stop'])).toBe([`${start} [#start]`, line, open, comment, close, `${stop} [#stop]`, last].join('\n'));
   });
 });

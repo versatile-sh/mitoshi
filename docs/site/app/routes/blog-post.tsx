@@ -3,6 +3,7 @@ import './blog.css';
 import type { Route } from './+types/blog-post';
 import { use } from 'react';
 import { HomeLayout } from 'fumadocs-ui/layouts/home';
+import { useLocation } from 'react-router';
 import { DocsBody } from 'fumadocs-ui/layouts/notebook/page';
 import { Link } from '@/components/site-link';
 import { SiteHeader } from '@/components/site-header';
@@ -12,6 +13,10 @@ import { useMDXComponents } from '@/components/mdx';
 import { baseOptions } from '@/lib/layout.shared';
 import { blogDocs, blogSource } from '@/lib/blog-source';
 import { seo } from '@/lib/seo';
+import { textOf, useText } from '@/lib/text';
+import { dayIn, languageOf, languages, pathIn } from '../../src/languages';
+
+const [english] = languages;
 
 function postData(slug: string | undefined) {
   const page = blogSource.getPage([slug ?? '']);
@@ -29,22 +34,24 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   return data;
 }
 
-export function meta({ loaderData: data }: Route.MetaArgs) {
+export function meta({ loaderData: data, matches, location }: Route.MetaArgs) {
   if (!data) return [{ title: 'Mitoshi' }];
+  const text = textOf(matches);
+  const language = languageOf(location.pathname);
   return seo({
-    path: data.url,
-    title: `Mitoshi blog · ${data.title}`,
+    path: pathIn(language, data.url),
+    text,
+    written: [english.id],
+    title: `${text.blog.name} · ${data.title}`,
     description: data.description,
     post: { published: data.date, author: data.author },
     crumbs: [
-      { name: 'Mitoshi', path: '' },
-      { name: 'Blog', path: '/blog' },
-      { name: data.title, path: data.url },
+      { name: 'Mitoshi', path: language.prefix },
+      { name: text.header.blog, path: pathIn(language, '/blog') },
+      { name: data.title, path: pathIn(language, data.url) },
     ],
   });
 }
-
-const format = (date: string) => new Date(date).toLocaleDateString('en', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
 
 function Body({ path }: { path: string }) {
   const page = blogDocs.getPage(path);
@@ -59,15 +66,22 @@ function Body({ path }: { path: string }) {
 }
 
 export default function Post({ loaderData: post }: Route.ComponentProps) {
+  const { blog: text, docs } = useText();
+  const language = languageOf(useLocation().pathname);
   return (
     <HomeLayout {...baseOptions()} slots={{ header: SiteHeader, container: PageShell }}>
       <main id="main" className="page-main">
-        <article className="post">
+        <article className="post" lang={language === english ? undefined : english.tag}>
           <h1>{post.title}</h1>
           <p>{post.description}</p>
-          <p className="post-meta">
-            <time dateTime={post.date}>{format(post.date)}</time>, {post.author}. <Link to="/blog">All posts</Link>
+          <p className="post-meta" lang={language.tag}>
+            <time dateTime={post.date}>{dayIn(language, post.date)}</time>, {post.author}. <Link to="/blog">{text.all}</Link>
           </p>
+          {language !== english && (
+            <p className="as-written" lang={language.tag}>
+              {docs.english}
+            </p>
+          )}
           <Body path={post.path} />
         </article>
       </main>

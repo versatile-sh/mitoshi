@@ -1,10 +1,10 @@
-import { useLocation } from 'react-router';
 import { LanguageLinks } from '@/components/language-links';
 import { Logo } from '@/components/logo';
 import { Link } from '@/components/site-link';
 import { org, repoBlob, repoUrl } from '@/lib/shared';
+import { usePage } from '@/lib/page';
 import { useText } from '@/lib/text';
-import { inEveryLanguage, languageOf } from '../../src/languages';
+import { languageOf } from '../../src/languages';
 import { docRoutes } from '../../src/nav';
 import type { Messages } from '@/messages/en';
 
@@ -29,11 +29,9 @@ const targets: { [Column in keyof Columns]: Record<keyof Columns[Column]['links'
 const columns = Object.keys(targets) as (keyof Columns)[];
 
 function Languages() {
-  const { pathname } = useLocation();
-  if (!inEveryLanguage(pathname)) return null;
   return (
     <p className="footer-languages">
-      <span>{languageOf(pathname).name}</span> <LanguageLinks />
+      <span>{languageOf(usePage()).name}</span> <LanguageLinks />
     </p>
   );
 }

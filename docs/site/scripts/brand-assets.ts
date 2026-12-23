@@ -1,7 +1,7 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { en } from '../app/messages/en';
-import { ptBr } from '../app/messages/pt-br';
+import { messages } from '../app/messages';
+import { languages, suffixOf } from '../src/languages';
 import { siteUrl } from '../src/site';
 import { socialCard } from './social-card';
 
@@ -44,13 +44,15 @@ export function generateBrandAssets(site: string) {
   };
   const word = /<path\b[^>]*\bd="([^"]+)"/.exec(readFileSync(join(site, '../assets/brand/wordmark.svg'), 'utf8'))?.[1];
   if (!word) throw new Error('Wordmark has no path: docs/assets/brand/wordmark.svg');
-  const home = { corner: new URL(siteUrl).host };
-  const cards = [
-    { name: 'home', said: en, ...home, title: en.hero.title, description: en.meta.card },
-    { name: 'home-pt-br', said: ptBr, ...home, title: ptBr.hero.title, description: ptBr.meta.card },
-    { name: 'docs', said: en, corner: 'Documentation', title: 'What do you want to see first?', description: 'Pick a starting point and follow it to a result you can check on your own runs.' },
-    { name: 'blog', said: en, corner: 'Blog', title: 'Notes from the Mitoshi team', description: 'CI observability, governance and audit, and using Mitoshi from a coding agent.' },
-  ];
+  const cards = languages.flatMap((language) => {
+    const said = messages[language.id];
+    const { docs, blog } = said.cards;
+    return [
+      { name: `home${suffixOf(language)}`, said, corner: new URL(siteUrl).host, title: said.hero.title, description: said.meta.card },
+      { name: `docs${suffixOf(language)}`, said, corner: docs.corner, title: docs.title, description: docs.text },
+      { name: `blog${suffixOf(language)}`, said, corner: blog.corner, title: blog.title, description: blog.text },
+    ];
+  });
   for (const { name, said, ...card } of cards) {
     const { ground, texts } = socialCard(site, { mark: bars, word }, card, said);
     const written = texts.flatMap(({ font, size, fill, under = 'none', x, y, words }) => ['-font', fonts[font], '-undercolor', under, '-kerning', font === 'title' ? String(size * -0.035) : '0', '-fill', fill, '-pointsize', String(size), '-annotate', `+${x}+${y}`, words]);

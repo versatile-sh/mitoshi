@@ -394,3 +394,7 @@ html:not(.dark) .shot[data-theme='dark'],
   letter-spacing: var(--tracking-display);
   text-wrap: balance;
 }
+.as-written {
+  color: var(--muted);
+  font-size: var(--text-small);
+}

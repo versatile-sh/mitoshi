@@ -8,7 +8,6 @@ const links: { from: string; path: string; fragment: string }[] = [];
 const broken = new Map<string, Set<string>>();
 
 for (const file of new Glob('**/*.html').scanSync(root)) {
-  if (file === '__spa-fallback.html') continue;
   const html = readFileSync(join(root, file), 'utf8');
   const route = `/${file}`.replace(/\/index\.html$/, '') || '/';
   pages.set(route, new Set(Array.from(html.matchAll(/\sid="([^"]+)"/g), (m) => m[1]!)));

@@ -1,10 +1,11 @@
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { aiCrawlers } from '../src/crawlers';
-import { inEveryLanguage, languageOf, languages, pathIn, plainPath } from '../src/languages';
+import { languageOf, languages, missingIn, pathIn, plainPath, searchFile, suffixOf } from '../src/languages';
 import { handle } from '../src/main';
 import { groupRedirects } from '../src/nav';
 import { siteUrl } from '../src/site';
+import { languagesOf } from '../src/translations';
 
 const out = join(import.meta.dir, '../build/client');
 const problems: string[] = [];
@@ -19,8 +20,10 @@ const metaContent = (head: string, key: 'name' | 'property', value: string) => {
   return tag === undefined ? undefined : decode(attr(tag, 'content') ?? '');
 };
 
-const files = globSync('**/*.html', { cwd: out }).filter((f) => f !== '__spa-fallback.html' && f !== '404.html').sort();
+const files = globSync('**/*.html', { cwd: out }).filter((f) => !f.endsWith('404.html')).sort();
 const routeOf = (file: string) => (file === 'index.html' ? '' : `/${file.replace(/\/index\.html$/, '')}`);
+const address = (path: string) => `${siteUrl}${path === '/' ? '' : path}`;
+const isOwn = (file: string) => languagesOf(plainPath(routeOf(file) || '/')).includes(languageOf(routeOf(file) || '/'));
 const titles = new Map<string, string>();
 const descriptions = new Map<string, string>();
 
@@ -38,9 +41,11 @@ for (const file of files) {
   const where = route || '/';
   const html = readFileSync(join(out, file), 'utf8');
   const head = html.slice(0, html.indexOf('</head>'));
-  const url = `${siteUrl}${route}`;
   const page = plainPath(where);
   const language = languageOf(where);
+  const written = languagesOf(page);
+  const own = isOwn(file) ? language : languages[0];
+  const url = address(pathIn(own, where));
   const isArticle = page.startsWith('/docs') || page.startsWith('/blog/');
 
   if (!html.trimStart().slice(0, 60).toLowerCase().startsWith(`<!doctype html><html lang="${language.tag.toLowerCase()}"`)) fail(where, `html lang is not "${language.tag}"`);
@@ -51,27 +56,26 @@ for (const file of files) {
   const description = metaContent(head, 'name', 'description') ?? '';
   if (!description) fail(where, 'missing description');
   else if (description.length > 160) fail(where, `description is ${description.length} characters, the limit is 160`);
-  else if (descriptions.has(description)) fail(where, `duplicate description with ${descriptions.get(description)}`);
-  else descriptions.set(description, where);
+  else if (isOwn(file) && descriptions.has(description)) fail(where, `duplicate description with ${descriptions.get(description)}`);
+  else if (isOwn(file)) descriptions.set(description, where);
 
   const canonical = links(head).filter((l) => attr(l, 'rel') === 'canonical');
   if (canonical.length !== 1) fail(where, `${canonical.length} canonical links`);
   else if (attr(canonical[0]!, 'href') !== url) fail(where, `canonical ${attr(canonical[0]!, 'href')} is not ${url}`);
 
   const spoken = Object.fromEntries(links(head).filter((l) => attr(l, 'hrefLang') ?? attr(l, 'hreflang')).map((l) => [attr(l, 'hrefLang') ?? attr(l, 'hreflang'), attr(l, 'href')]));
-  const address = (path: string) => `${siteUrl}${path === '/' ? '' : path}`;
-  const wanted = inEveryLanguage(where) ? { ...Object.fromEntries(languages.map((l) => [l.tag, address(pathIn(l, where))])), 'x-default': address(page) } : {};
+  const wanted = written.length > 1 ? { ...Object.fromEntries(written.map((l) => [l.tag, address(pathIn(l, where))])), 'x-default': address(page) } : {};
   if (!Bun.deepEquals(spoken, wanted)) fail(where, `the links to its languages are ${JSON.stringify(spoken)}, not ${JSON.stringify(wanted)}`);
 
   const og = (property: string) => metaContent(head, 'property', property);
-  if (og('og:locale') !== language.locale) fail(where, `og:locale ${og('og:locale')} is not ${language.locale}`);
+  if (og('og:locale') !== own.locale) fail(where, `og:locale ${og('og:locale')} is not ${own.locale}`);
   for (const property of ['og:title', 'og:description', 'og:url', 'og:image', 'og:type', 'og:site_name']) if (!og(property)) fail(where, `missing ${property}`);
   if (og('og:url') !== url) fail(where, `og:url ${og('og:url')} is not ${url}`);
   if (og('og:type') !== (isArticle ? 'article' : 'website')) fail(where, `og:type ${og('og:type')}`);
   if (og('og:image:width') !== '1200') fail(where, 'og:image:width is not 1200');
   if (og('og:image:height') !== '630') fail(where, 'og:image:height is not 630');
   const section = page === '/docs' || page.startsWith('/docs/') ? 'docs' : page === '/blog' || page.startsWith('/blog/') ? 'blog' : 'home';
-  const card = `og-${section}${language.prefix.replace('/', '-')}.png`;
+  const card = `og-${section}${suffixOf(language)}.png`;
   const socialImage = `${siteUrl}/${card}`;
   if (!existsSync(join(out, card))) fail(where, `its share card ${card} does not exist`);
   if (og('og:image') !== socialImage) fail(where, `og:image does not use the ${section} card`);
@@ -110,8 +114,16 @@ for (const name of ['favicon.svg', 'favicon.ico', 'favicon-16.png', 'favicon-32.
   if (!existsSync(join(out, name))) fail(name, 'missing generated brand asset');
 }
 
-const fallback = readFileSync(join(out, '404.html'), 'utf8');
-if (!fallback.includes('<meta name="robots" content="noindex"/>')) fail('404.html', 'is not noindex');
+for (const language of languages) {
+  for (const place of ['/nowhere', '/docs/nowhere', '/blog/nowhere']) {
+    const url = address(pathIn(language, place));
+    const answer = await handle(new Request(url));
+    const html = await answer.text();
+    if (answer.status !== 404) fail(url, `answers ${answer.status} for a page that does not exist`);
+    if (!html.includes(`<html lang="${language.tag}"`)) fail(url, `does not say in ${language.name} that the page is missing`);
+    if (!html.includes('<meta name="robots" content="noindex"/>')) fail(url, 'is not noindex');
+  }
+}
 
 const read = (name: string) => readFileSync(join(out, name), 'utf8');
 const status = async (url: string) => {
@@ -131,7 +143,7 @@ for (const e of entries) {
   if (res.status !== 200) fail('sitemap.xml', `${e.loc} answers ${res.status}`);
   if (Object.keys(groupRedirects).some((g) => e.loc === `${siteUrl}${g}`)) fail('sitemap.xml', `${e.loc} is a redirect`);
 }
-for (const file of files) if (!listed.has(`${siteUrl}${routeOf(file)}`)) fail('sitemap.xml', `misses ${routeOf(file) || '/'}`);
+for (const file of files) if (listed.has(`${siteUrl}${routeOf(file)}`) !== isOwn(file)) fail('sitemap.xml', `${isOwn(file) ? 'misses' : 'lists, although it is written in English only,'} ${routeOf(file) || '/'}`);
 if (entries.some((e) => e.lastmod === undefined && e.loc.includes('/blog'))) fail('sitemap.xml', 'a blog URL has no lastmod');
 
 const robots = read('robots.txt');
@@ -171,6 +183,8 @@ const types: [string, string][] = [
   ['/blog/rss.xml', 'application/rss+xml'],
   ['/blog/feed.xml', 'application/atom+xml'],
   ['/docs/start/faq.md', 'text/markdown'],
+  ['/pt-br/docs/start/faq.md', 'text/markdown'],
+  ...languages.map((language): [string, string] => [searchFile(language), 'application/json']),
   ['/.well-known/security.txt', 'text/plain'],
 ];
 for (const [path, type] of types) {
@@ -183,4 +197,4 @@ if (problems.length > 0) {
   console.error(problems.join('\n'));
   throw new Error(`seo: ${problems.length} problem(s)`);
 }
-console.log(`seo: ${files.length} pages, ${entries.length} sitemap URLs, ${llmsLinks.length} llms.txt links, 0 problems`);
+console.log(`seo: ${files.length} pages in ${languages.length} languages, ${entries.length} sitemap URLs, ${llmsLinks.length} llms.txt links, 0 problems`);

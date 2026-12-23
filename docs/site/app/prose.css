@@ -31,6 +31,9 @@ article:is([id='nd-page'], .post) h1 + p {
   font-size: var(--text-lead);
   line-height: 1.5;
 }
+article:is([id='nd-page'], .post) > .as-written {
+  margin-top: var(--space-4);
+}
 article > .prose {
   grid-column: full;
   display: grid;

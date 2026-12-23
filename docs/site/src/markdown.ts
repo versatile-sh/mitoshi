@@ -90,6 +90,9 @@ export function describe(text: string, limit = 158): string {
   return '';
 }
 
+/** The description that a document carries in a comment under its title, where GitHub does not show it. */
+export const descriptionOf = (text: string): string | undefined => /^<!-- description: (.+) -->$/m.exec(text)?.[1];
+
 export type Registry = Map<string, string>;
 
 const served = 'docs/site/public/';
@@ -118,4 +121,23 @@ export function dropMissingImages(text: string, from: string, exists: (repoPath:
     const target = decodeURI(new URL(match[1]!, `file:///${from}`).pathname.slice(1));
     return exists(target) ? line : '';
   });
+}
+
+const heading = /^#{2,6} (.+)$/;
+
+/** Every heading below the title, without the ones in code. */
+export function headingsOf(text: string): string[] {
+  const found: string[] = [];
+  outsideFences(text, (line) => {
+    const name = heading.exec(line)?.[1];
+    if (name) found.push(name.trim());
+    return line;
+  });
+  return found;
+}
+
+/** Gives each heading of a translation the address of the same heading in the original, so that a link to a place in a page works in every language. */
+export function withAnchors(text: string, anchors: readonly string[]): string {
+  let next = 0;
+  return outsideFences(text, (line) => (heading.test(line) ? `${line} [#${anchors[next++]}]` : line));
 }

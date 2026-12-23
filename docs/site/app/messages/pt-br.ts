@@ -22,6 +22,17 @@ export const ptBr: Messages = {
     brokenText: 'Carregue de novo. Se continuar assim, avise no GitHub.',
     openDocs: 'Abrir as docs',
   },
+  cards: {
+    docs: { corner: 'Documentação', title: 'O que você quer ver primeiro?', text: 'Escolha um ponto de partida e siga até um resultado que você confere nas suas execuções.', alt: 'A documentação do Mitoshi' },
+    blog: { corner: 'Blog', title: 'Notas do time do Mitoshi', text: 'Observabilidade de CI, governança e auditoria, e o Mitoshi usado por um agente de código.', alt: 'Blog do Mitoshi: notas sobre observabilidade de CI, governança e agentes de código' },
+  },
+  blog: {
+    name: 'Blog do Mitoshi',
+    title: 'Mitoshi · Blog em português',
+    text: 'Notas do time do Mitoshi sobre observabilidade de CI, governança e auditoria, e o uso do Mitoshi por um agente de código.',
+    all: 'Todos os textos',
+    english: 'Os textos estão em inglês.',
+  },
   docs: {
     name: 'Docs do Mitoshi',
     menu: 'Abrir o menu das docs',
@@ -30,7 +41,11 @@ export const ptBr: Messages = {
     next: 'Próxima página',
     find: 'O que você procura?',
     nothing: 'Nada encontrado',
+    failed: 'A busca não respondeu',
+    older: 'A busca não respondeu. Estes resultados são de {query}',
     closeSearch: 'Fechar a busca',
+    link: 'Copiar o endereço desta parte',
+    linked: 'Endereço copiado',
     english: 'Esta página está em inglês.',
     groups: {
       start: 'Primeiros passos',

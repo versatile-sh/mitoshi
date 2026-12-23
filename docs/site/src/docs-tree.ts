@@ -1,3 +1,5 @@
+import type { SlimNode } from '../app/lib/slim-tree';
+import { pathIn, type Language } from './languages';
 import { routeOf, type Group } from './nav';
 
 const front = (page: string, key: string): string => {
@@ -25,5 +27,16 @@ export function docsTree(groups: readonly Group[], titles: ReadonlyMap<string, s
         icon: group.icon,
       })),
     ],
+  };
+}
+
+/** The same tree as another language shows it: its own addresses, and its own names where it has them, by the id of the page or folder. */
+export function treeIn(node: SlimNode, language: Language, names: Readonly<Record<string, string>>): SlimNode {
+  const { $id, name, url, children } = node;
+  return {
+    ...node,
+    name: names[String($id)] ?? name,
+    ...(typeof url === 'string' ? { url: pathIn(language, url) } : {}),
+    ...(Array.isArray(children) ? { children: children.map((child) => treeIn(child, language, names)) } : {}),
   };
 }

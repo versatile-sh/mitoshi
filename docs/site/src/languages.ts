@@ -25,9 +25,12 @@ export function pathIn({ prefix }: { prefix: string }, path: string): string {
   return prefix && /^\/(#|$)/.test(plain) ? `${prefix}${plain.slice(1)}` : `${prefix}${plain}`;
 }
 
-const everywhere = /^\/(#|$)/;
+/** Where the missing page of a language stands. */
+export const missingIn = (language: { prefix: string }): string => pathIn(language, '/404');
 
-/** Whether a page stands in every language; the other pages are in English only. */
+const everywhere = /^\/(#|$|(docs|blog)(\/|#|$))/;
+
+/** Whether a page has an address in every language. What nobody translated yet stands there in English, inside the words of that language. */
 export const inEveryLanguage = (path: string): boolean => everywhere.test(plainPath(path));
 
 /** Where a link leads from a page in one language: to the same language when the target has it. */
@@ -38,3 +41,12 @@ export function wantedOf(asked: readonly string[]): Language | undefined {
   const known = asked.map((tag) => languages.find((language) => language.tag.split('-')[0] === tag.toLowerCase().split('-')[0]));
   return known.find((language) => language !== undefined);
 }
+
+/** The end of the name of a file that exists once for each language, such as a share card. */
+export const suffixOf = ({ prefix }: { prefix: string }): string => prefix.replace('/', '-');
+
+/** Where the search index of the docs in one language is served. */
+export const searchFile = (language: { prefix: string }): string => `/api/search${suffixOf(language)}`;
+
+/** A day as a reader of a language writes it. */
+export const dayIn = ({ tag }: Language, date: string): string => new Date(date).toLocaleDateString(tag, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });

@@ -9,7 +9,7 @@ import { PrefetchLink } from '@/components/prefetch-link';
 import { SkipLink } from '@/components/skip-link';
 import { InputModality } from '@/components/input-modality';
 import SearchDialog from '@/components/search-lazy';
-import { TextContext, textOf } from '@/lib/text';
+import { layoutWords, TextContext, textOf } from '@/lib/text';
 import { languageOf } from '../src/languages';
 import NotFound from './routes/not-found';
 
@@ -44,7 +44,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <body className="flex flex-col min-h-screen">
         <TextContext value={text}>
           <SkipLink />
-          <RootProvider components={{ Link: PrefetchLink }} search={{ SearchDialog }} theme={{ disableTransitionOnChange: false }}>
+          <RootProvider components={{ Link: PrefetchLink }} search={{ SearchDialog }} theme={{ disableTransitionOnChange: false }} i18n={{ locale: tag, translations: layoutWords(text) }}>
             {children}
           </RootProvider>
         </TextContext>
@@ -55,7 +55,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Keeps the SPA fallback out of search results while the router loads. */
+/** Holds the missing page that the server sent, until the router knows whether the docs or the blog have the address. */
 export function HydrateFallback() {
   return <NotFound />;
 }

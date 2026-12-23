@@ -20,6 +20,17 @@ export const en = {
     brokenText: 'Load it again. If it stays like this, tell us on GitHub.',
     openDocs: 'Open the docs',
   },
+  cards: {
+    docs: { corner: 'Documentation', title: 'What do you want to see first?', text: 'Pick a starting point and follow it to a result you can check on your own runs.', alt: 'The documentation of Mitoshi' },
+    blog: { corner: 'Blog', title: 'Notes from the Mitoshi team', text: 'CI observability, governance and audit, and using Mitoshi from a coding agent.', alt: 'Mitoshi blog: notes on CI observability, governance and coding agents' },
+  },
+  blog: {
+    name: 'Mitoshi blog',
+    title: 'Mitoshi · Blog',
+    text: 'Notes from the Mitoshi team on CI observability, governance and audit, and using Mitoshi from a coding agent.',
+    all: 'All posts',
+    english: 'The posts are in English.',
+  },
   docs: {
     name: 'Mitoshi docs',
     menu: 'Open the menu of the docs',
@@ -28,7 +39,11 @@ export const en = {
     next: 'Next page',
     find: 'What are you looking for?',
     nothing: 'Nothing found',
+    failed: 'The search did not answer',
+    older: 'The search did not answer. These results are for {query}',
     closeSearch: 'Close the search',
+    link: 'Copy the address of this part',
+    linked: 'Address copied',
     english: 'This page is in English.',
     groups: {
       start: 'Getting started',
