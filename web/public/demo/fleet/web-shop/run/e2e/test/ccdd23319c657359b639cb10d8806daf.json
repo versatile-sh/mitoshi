@@ -1,0 +1,12 @@
+{
+ "framework": "playwright",
+ "source": "playwright-blob",
+ "unavailable": [
+  "shards"
+ ],
+ "test": {"id":"ccdd23319c657359b639cb10d8806daf","spec":"tests/checkout.spec.ts","project":"","title_path":["Checkout","refuses a wrong security code"],"line":83,"outcome":"passed","expected":"passed","duration_ms":2766,"retries":0,"media_count":0,"pictures":0},
+ "attempts": [
+  {"retry":0,"status":"passed","started_at":"2026-12-18T15:47:56.27Z","duration_ms":2766,"worker":2,"parallel":0,"machine":"browser-tests","errors":[],"steps":[{"title":"Before Hooks","category":"hook","depth":0,"offset_ms":58,"duration_ms":210},{"title":"Navigate to \"/checkout\"","category":"pw:api","depth":0,"offset_ms":326,"duration_ms":740},{"title":"Expect \"toBeVisible\"","category":"expect","depth":0,"offset_ms":1124,"duration_ms":1366},{"title":"After Hooks","category":"hook","depth":0,"offset_ms":2548,"duration_ms":160}],"media":[]}
+ ],
+ "spec_media": []
+}

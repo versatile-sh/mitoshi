@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { useLiveRun } from '../../api/live'
 import { useRunQuery } from '../../api/api'
 import { go } from '../../app/navigate'
+import { useOpenRun } from '../../app/refresh'
 import { href, runHref } from '../../app/route'
 import { runLink } from '../../app/runLink'
 import { duration, plural, shortSha } from '../../lib/format'
@@ -130,6 +131,7 @@ const Jobs = ({ repo, id }: { repo: string; id: number }) => {
   const key = latestAttempt(repo, id)
   const { currentData: view, isError, error, refetch } = useRunQuery(key, { refetchOnMountOrArgChange: true })
   useLiveRun(key)
+  useOpenRun(key, view !== undefined && view.run.status !== 'completed')
   const [withQueue, setWithQueue] = useState(false)
   const [groups, setGroups] = useState(NO_GROUPS)
   if (!view)

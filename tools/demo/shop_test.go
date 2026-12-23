@@ -1,0 +1,236 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/api"
+)
+
+const shopTimes = `
+Install 0 6 78 success: Set up job 2, Get the code 4, Set up Node 5, Install packages 58, Save the cache 2, Complete job 1
+Lint 78 82 134 success: Set up job 2, Get the code 3, Set up Node 4, Restore packages 6, Run the linter 35, Complete job 2
+Type check 78 83 147 success: Set up job 2, Get the code 3, Set up Node 4, Restore packages 6, Check the types 47, Complete job 2
+Unit tests 78 82 248 success: Set up job 2, Get the code 3, Set up Node 4, Restore packages 6, Run the unit tests 148, Save the report 2, Complete job 1
+Build 78 84 222 success: Set up job 2, Get the code 3, Set up Node 4, Restore packages 6, Build the shop 114, Save the build 8, Complete job 1
+API tests 222 263 448 success: Set up job 2, Get the code 3, Set up Node 4, Restore packages 6, Start the database 21, Run the API tests 146, Save the report 2, Complete job 1
+Docker image 222 230 381 success: Set up job 2, Get the code 3, Set up Docker 9, Build the image 129, Save the image 7, Complete job 1
+Browser tests 222 227 935 failure: Set up job 2, Get the code 5, Set up Node 4, Install packages 61, Install the browser 33, Start the shop 11, Run the browser tests 583, Save the report 8, Complete job 1
+Deploy preview 935 - 935 skipped:
+All checks 935 938 944 failure: Set up job 2, Check the other jobs 3, Complete job 1
+`
+
+func shopWriter(t *testing.T) (*writer, *simRun) {
+	t.Helper()
+	w, err := simulate(committed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := w.runs[savedCardRun]
+	if s == nil {
+		t.Fatalf("no run has the id %d", savedCardRun)
+	}
+	return newWriter(w, committed), s
+}
+
+func answer[V any](t *testing.T, g *writer, path string, params ...string) V {
+	t.Helper()
+	var out V
+	body := g.get(path, append([]string{"repo", shopRepo, "id", strconv.Itoa(savedCardRun), "attempt", "1"}, params...)...)
+	if g.err != nil {
+		t.Fatal(g.err)
+	}
+	if err := json.Unmarshal(body, &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestTheShopRunKeepsItsTimes(t *testing.T) {
+	t.Parallel()
+	_, s := shopWriter(t)
+	at := func(moment *time.Time) string {
+		if moment == nil {
+			return "-"
+		}
+		return strconv.FormatFloat(moment.Sub(s.run.CreatedAt).Seconds(), 'f', -1, 64)
+	}
+	got := "\n"
+	for _, j := range s.run.Jobs {
+		var steps []string
+		for _, step := range j.Steps {
+			steps = append(steps, fmt.Sprintf("%s %g", step.Name, lasted(step)))
+		}
+		got += strings.TrimSpace(fmt.Sprintf("%s %s %s %s %s: %s", j.Name, at(&j.CreatedAt), at(j.StartedAt), at(j.CompletedAt), j.Conclusion, strings.Join(steps, ", "))) + "\n"
+	}
+	if got != shopTimes {
+		t.Errorf("the jobs are\n%s\nwant\n%s", got, shopTimes)
+	}
+	r := s.run
+	if r.Number != 3406 || r.Title != "Pay with a saved card" || r.Branch != savedCard || r.Actor != "ines" || at(r.CompletedAt) != "944" || r.Conclusion != model.ConclusionFailure {
+		t.Errorf("run %d %q of %s on %s ended %s after %s s", r.Number, r.Title, r.Actor, r.Branch, r.Conclusion, at(r.CompletedAt))
+	}
+}
+
+func TestTheShopRunSaysWhatBrokeFirst(t *testing.T) {
+	t.Parallel()
+	g, s := shopWriter(t)
+	names := map[int64]string{}
+	for _, j := range s.run.Jobs {
+		names[j.ID] = j.Name
+	}
+	got := answer[model.Diagnosis](t, g, "run/diagnosis").Failures
+	if len(got) != 2 {
+		t.Fatalf("%d failures, want 2: %+v", len(got), got)
+	}
+	first, after := got[0], got[1]
+	if first.Kind != model.FailTest || first.Tool != "playwright" || first.Test != declinedCard.test || first.File != "tests/checkout.spec.ts" || first.Line != 41 || names[first.JobID] != "Browser tests" {
+		t.Errorf("first = %s %s %q at %s:%d in %s", first.Kind, first.Tool, first.Test, first.File, first.Line, names[first.JobID])
+	}
+	for _, said := range []string{"Order confirmed", "Card declined"} {
+		if !strings.Contains(first.Message, said) {
+			t.Errorf("message %q does not say %q", first.Message, said)
+		}
+	}
+	if after.Kind != model.FailGate || names[after.JobID] != "All checks" || !slices.Equal(after.Upstream, []string{first.ID}) {
+		t.Errorf("then = %s of %s after %v, want the gate after %s", after.Kind, names[after.JobID], after.Upstream, first.ID)
+	}
+}
+
+func TestTheShopRunTellsHitsFromMisses(t *testing.T) {
+	t.Parallel()
+	g, _ := shopWriter(t)
+	got := map[string][]string{}
+	for _, j := range answer[api.RunCaches](t, g, "run/cache").Jobs {
+		for _, u := range j.Uses {
+			got[j.Name] = append(got[j.Name], string(u.Result))
+		}
+	}
+	for _, name := range []string{"Lint", "Type check", "Unit tests", "Build", "API tests"} {
+		if !slices.Equal(got[name], []string{"exact"}) {
+			t.Errorf("%s: %v, want one hit", name, got[name])
+		}
+	}
+	for _, name := range []string{"Browser tests", "Docker image"} {
+		if !slices.Equal(got[name], []string{"missed"}) {
+			t.Errorf("%s: %v, want one miss", name, got[name])
+		}
+	}
+}
+
+func TestTheShopRunHoldsItsTests(t *testing.T) {
+	t.Parallel()
+	g, _ := shopWriter(t)
+	report := answer[model.E2ERunReport](t, g, "run/e2e")
+	totals := map[string]string{}
+	for _, r := range report.Runs {
+		flaky := 0
+		if r.Totals.Flaky != nil {
+			flaky = *r.Totals.Flaky
+		}
+		totals[r.Framework] = fmt.Sprintf("%d tests, %d passed, %d failed, %d flaky", r.Totals.Tests, r.Totals.Passed, r.Totals.Failed, flaky)
+		for _, x := range r.Tests {
+			if r.Framework != model.E2EPlaywright || x.Outcome == model.E2EPassed {
+				continue
+			}
+			d := answer[model.E2ETestDetail](t, g, "run/e2e/test", "test", x.ID)
+			media := 0
+			for _, a := range d.Attempts {
+				media += len(a.Media)
+			}
+			if media == 0 {
+				t.Errorf("%v has no picture", x.TitlePath)
+			}
+		}
+	}
+	want := map[string]string{
+		model.E2EPlaywright: "148 tests, 146 passed, 1 failed, 1 flaky",
+		"jest":              "612 tests, 612 passed, 0 failed, 0 flaky",
+		"node":              "84 tests, 84 passed, 0 failed, 0 flaky",
+	}
+	for tool, totalsOf := range want {
+		if totals[tool] != totalsOf {
+			t.Errorf("%s: %q, want %q (all: %v)", tool, totals[tool], totalsOf, totals)
+		}
+	}
+}
+
+func TestTheShopSpeaksPlainWords(t *testing.T) {
+	t.Parallel()
+	_, s := shopWriter(t)
+	plain := regexp.MustCompile(`^[A-Z][A-Za-z ]+$`)
+	for _, j := range s.run.Jobs {
+		names := []string{j.Name}
+		for _, step := range j.Steps {
+			names = append(names, step.Name)
+		}
+		for _, name := range names {
+			if !plain.MatchString(name) {
+				t.Errorf("%q is no plain name", name)
+			}
+		}
+	}
+}
+
+func filesUnder(t *testing.T, dir string) map[string][]byte {
+	t.Helper()
+	out := map[string][]byte{}
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		name, err := filepath.Rel(dir, path)
+		if err == nil {
+			out[filepath.ToSlash(name)], err = os.ReadFile(path)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestOneRepositoryLeavesTheFilesOfTheOthersAlone(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	if err := os.CopyFS(dir, os.DirFS(committed)); err != nil {
+		t.Fatal(err)
+	}
+	before := filesUnder(t, dir)
+	if err := run(dir, "no-such-repository", io.Discard); err == nil {
+		t.Error("a repository that is not in the fleet was accepted")
+	}
+	if err := run(dir, shopName, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	g, _ := shopWriter(t)
+	names := `^(fleet/` + shopName + `/.+|(logs|samples)/` + strconv.Itoa(savedCardRun) + `\d\d\..+|(overview|findings|failures|cost|queue|stats|sync|logs)\.json|cost\.csv)$`
+	for _, p := range g.w.repo(shopRepo).pulls() {
+		names += `|^pr/(.+-)?` + strconv.Itoa(p.number) + `\.json$`
+	}
+	mine := regexp.MustCompile(names)
+	after := filesUnder(t, dir)
+	for name, data := range before {
+		if now, ok := after[name]; !mine.MatchString(name) && (!ok || !bytes.Equal(now, data)) {
+			t.Errorf("%s changed", name)
+		}
+	}
+	for name := range after {
+		if _, ok := before[name]; !ok && !mine.MatchString(name) {
+			t.Errorf("%s is new", name)
+		}
+	}
+}
