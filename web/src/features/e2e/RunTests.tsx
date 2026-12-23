@@ -1,6 +1,7 @@
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { Suspense, useMemo, useState } from 'react'
 import { useRunTestsQuery, type RunKey } from '../../api/api'
 import { go } from '../../app/navigate'
+import { RunSurface } from '../../app/pages'
 import { useLivePollMs } from '../../app/refresh'
 import { replaceHash, runHref, type TestsFocus } from '../../app/route'
 import type { RunSummary } from '../../model/types'
@@ -19,8 +20,6 @@ import { Browser } from './RunBrowser'
 import { LIVE, sourcesOf, UNIT } from './sources'
 import { ALL_TOOLS } from './stacks'
 import { UnitTests } from './UnitTests'
-
-const RunSurface = lazy(() => import('../interface/RunSurface').then((m) => ({ default: m.RunSurface })))
 
 const TABS = 'run'
 const DUE_POLL_MS = 30_000

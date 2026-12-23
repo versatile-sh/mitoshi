@@ -5,7 +5,6 @@ import (
 	"strconv"
 	"sync"
 
-	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
@@ -37,7 +36,8 @@ func (s *Handlers) RunArtifacts(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return
 	}
-	list, truncated, err := as.RunArtifacts(github.WithStale(r.Context()), v.Run.Repo, v.Run.ID)
+	ctx := model.WithEnded(r.Context(), v.Run.CompletedAt)
+	list, truncated, err := as.RunArtifacts(ctx, v.Run.Repo, v.Run.ID)
 	if err != nil {
 		s.log.Warn("run artifacts failed", "repo", v.Run.Repo, "run", v.Run.ID, "err", err.Error())
 		httpx.UpstreamProblem(s.now, w, r, err, "artifacts unavailable")
@@ -50,8 +50,9 @@ func (s *Handlers) RunArtifacts(w http.ResponseWriter, r *http.Request) {
 	if runHost(v.Run) != "" {
 		link = v.Run.URL + "#artifacts"
 	}
-	w.Header().Set("Cache-Control", runExtrasMaxAge)
-	httpx.WriteJSON(w, http.StatusOK, model.RunArtifacts{URL: link, Artifacts: list, Truncated: truncated})
+	out := model.RunArtifacts{URL: link, Artifacts: list, Truncated: truncated}
+	out.Freshness = freshness(ctx)
+	writeExtras(w, out.Freshness, out)
 }
 
 type jobNotes struct {
@@ -81,7 +82,7 @@ func (s *Handlers) RunAnnotations(w http.ResponseWriter, r *http.Request) {
 		jobs = jobs[:maxAnnotationJobs]
 	}
 	got := make([]jobNotes, len(jobs))
-	ctx := github.WithStale(r.Context())
+	ctx := r.Context()
 	sem := make(chan struct{}, annotationLanes)
 	var wg sync.WaitGroup
 	for i, j := range jobs {
@@ -90,7 +91,7 @@ func (s *Handlers) RunAnnotations(w http.ResponseWriter, r *http.Request) {
 		go func() {
 			defer wg.Done()
 			defer func() { <-sem }()
-			notes, err := d.Annotations(ctx, v.Run.Repo, j.ID)
+			notes, err := d.Annotations(model.WithEnded(ctx, j.CompletedAt), v.Run.Repo, j.ID)
 			got[i] = jobNotes{notes: notes, err: err}
 		}()
 	}
@@ -119,8 +120,16 @@ func (s *Handlers) RunAnnotations(w http.ResponseWriter, r *http.Request) {
 	if failed != nil {
 		out.Truncated = true
 	}
-	w.Header().Set("Cache-Control", runExtrasMaxAge)
-	httpx.WriteJSON(w, http.StatusOK, out)
+	out.Freshness = freshness(ctx)
+	writeExtras(w, out.Freshness, out)
+}
+
+// writeExtras lets the browser keep v for a minute, unless GitHub is being asked behind it: then it may be outdated in a moment.
+func writeExtras(w http.ResponseWriter, f model.Freshness, v any) {
+	if f.Reading == 0 {
+		w.Header().Set("Cache-Control", runExtrasMaxAge)
+	}
+	httpx.WriteJSON(w, http.StatusOK, v)
 }
 
 func noteURL(run model.Run, a model.Annotation) string {

@@ -28,8 +28,8 @@ export const toFirstRow = (): void =>
   document.getElementById(LIST)?.querySelector('.cell-body')?.scrollTo({ top: 0 })
 
 /** True while the rows on screen are those of the last choice and the ones of the new choice are on their way. */
-export const isSwapping = (q: { data?: unknown; currentData?: unknown; isFetching: boolean }): boolean =>
-  q.isFetching && q.currentData === undefined && q.data !== undefined
+export const isSwapping = (q: { data?: unknown; currentData?: unknown; isError: boolean }): boolean =>
+  q.currentData === undefined && q.data !== undefined && !q.isError
 
 /** One list over the time range with its paging, waiting, failed and empty states; `csv` saves all of its rows, also the ones past `MOST_ROWS`. */
 export const StatList = ({

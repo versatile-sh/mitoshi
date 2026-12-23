@@ -11,8 +11,10 @@ import {
   roleText,
   shareOf,
   shareText,
+  viewTitle,
+  viewWords,
 } from './derive'
-import { MarkKey, tipOf, ViewName } from './parts'
+import { MarkKey, tipOf } from './parts'
 import type { ControlRow, Count, Unopened, ViewRow } from './types'
 
 const Share = ({ count }: { count: Count }) => {
@@ -38,9 +40,15 @@ const ViewFacts = ({ view: v }: { view: ViewRow }) => (
       </>
     ) : null}
     {usedText(v)}
-    {v.problems ? ` · ${plural(v.problems, 'problem')}` : ''}
   </>
 )
+
+const viewMeta = (v: ViewRow): string =>
+  [
+    `${countText(v)} in use`,
+    `opened by ${plural(v.tests, 'test')}`,
+    ...(v.problems ? [plural(v.problems, 'accessibility problem')] : []),
+  ].join(', ')
 
 /** What tells the new view from the others: the tests of the base run did not open it. */
 export const NewView = ({ view }: { view: Pick<ViewRow, 'state'> | undefined }) =>
@@ -94,9 +102,10 @@ export const ViewList = ({ views, shared, unopened, open, to, toShared }: ViewLi
             <ListRow
               key={v.view}
               label="View"
-              name={<ViewName view={v.view} />}
+              name={viewTitle(v.view)}
               to={to(v.view)}
-              tip={tipOf(v.view, `${countText(v)} used, opened by ${plural(v.tests, 'test')}`)}
+              tip={tipOf(v.view, viewMeta(v))}
+              tipSaysMore
               current={v.view === open}
               marks={v.state === 'new' ? <NewView view={v} /> : undefined}
               place={<ViewFacts view={v} />}
@@ -121,15 +130,19 @@ export const ViewList = ({ views, shared, unopened, open, to, toShared }: ViewLi
         ) : null}
         {unopened.length > 0 ? (
           <tbody>
-            <Group>Never opened by a test, though a link leads there</Group>
+            <Group>Never opened by a test</Group>
             {unopened.map((u) => (
               <ListRow
                 key={u.view}
                 label="View"
-                name={<ViewName view={u.view} />}
+                name={viewTitle(u.view)}
                 to={null}
                 tip={tipOf(u.view, linkedFrom(u))}
-                place={linkedFrom(u)}
+                place={
+                  <>
+                    <span className="mono">{u.view}</span> · {linkedFrom(u)}
+                  </>
+                }
               />
             ))}
           </tbody>
@@ -140,9 +153,9 @@ export const ViewList = ({ views, shared, unopened, open, to, toShared }: ViewLi
   )
 }
 
-/** The name of a control; one without a name is called by where it leads, whose end tells it from the others. */
-export const ControlName = ({ control: c }: { control: ControlRow }) =>
-  !c.name && c.to ? <ViewName view={c.to} /> : controlTitle(c)
+/** The name of a control in a list; one without a name is called by where it leads. */
+export const controlName = (c: ControlRow): string =>
+  !c.name && c.to ? `Leads to ${viewWords(c.to)}` : controlTitle(c)
 
 const signsOf = (c: ControlRow): string[] => [
   ...(c.state === 'new' ? ['New'] : []),
@@ -177,24 +190,19 @@ export const ControlList = ({ controls, rest, open, to }: ControlListProps) => {
         <tbody>
           {shown.map((c) => {
             const role = roleText(c.role)
-            const where = c.view || plural(c.views, 'view')
+            const shared = c.view ? '' : plural(c.views, 'view')
             const signs = signsOf(c)
             return (
               <ListRow
                 key={c.id}
                 label="Control"
                 icon={<MarkKey mark={markOf(c)} />}
-                name={<ControlName control={c} />}
+                name={controlName(c)}
                 to={to(c)}
-                tip={tipOf(`${controlTitle(c)}, ${role}`, `${where}, in ${placeText(c)}`)}
+                tip={tipOf(`${controlTitle(c)}, ${role}`, `${shared || c.view}, in ${placeText(c)}`)}
                 current={c.id === open}
                 marks={signs.length > 0 ? <ControlSigns control={c} /> : undefined}
-                place={
-                  <span className="ui-where">
-                    <span>{role} · </span>
-                    {c.view ? <ViewName view={c.view} /> : <span>{where}</span>}
-                  </span>
-                }
+                place={`${role} · ${shared || viewTitle(c.view)}`}
                 end={c.tests > 0 ? plural(c.tests, 'test') : undefined}
                 endLabel="Tests"
               />

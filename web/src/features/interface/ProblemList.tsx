@@ -3,8 +3,8 @@ import { plural } from '../../lib/format'
 import { Button, Table, Th } from '../../ui'
 import { ListRow } from '../e2e/ListRow'
 import { RowTip, usePaged } from '../e2e/parts'
-import { byRule, criteriaOf, elementText, type RuleGroup, type RuleTexts } from './derive'
-import { SeverityMark, StateMark, tipOf, ViewName } from './parts'
+import { byRule, criteriaOf, elementText, viewTitle, type RuleGroup, type RuleTexts } from './derive'
+import { SeverityMark, StateMark, tipOf } from './parts'
 import type { AccessProblem } from './types'
 
 /** Finds the texts of the rule of a problem. */
@@ -12,10 +12,8 @@ export type TextsOf = (p: Pick<AccessProblem, 'rule' | 'tool'>) => RuleTexts
 
 const FIRST = 8
 
-const Where = ({ places }: Pick<AccessProblem, 'places'>) => {
-  const [first] = places
-  return places.length === 1 && first ? <ViewName view={first.view} /> : plural(places.length, 'view')
-}
+const whereText = ([first, ...others]: AccessProblem['places']): string =>
+  first && others.length === 0 ? viewTitle(first.view) : plural(first ? others.length + 1 : 0, 'view')
 
 type RowProps = { problem: AccessProblem; group: RuleGroup; open: boolean; to: string }
 
@@ -37,7 +35,7 @@ const Row = ({ problem: p, group, open, to }: RowProps) => {
           </>
         ) : undefined
       }
-      place={<Where places={p.places} />}
+      place={whereText(p.places)}
     />
   )
 }

@@ -7,7 +7,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/answers"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
@@ -25,6 +27,17 @@ func (s *Handlers) syncOf(repo string) (model.RepoSync, bool) {
 	return reader.Sync(repo)
 }
 
+type syncTeller interface {
+	SyncFor(ctx context.Context, repo string) (model.RepoSync, bool)
+}
+
+func (s *Handlers) syncFor(ctx context.Context, repo string) (model.RepoSync, bool) {
+	if hub, ok := s.deps.Hub.(syncTeller); ok {
+		return hub.SyncFor(ctx, repo)
+	}
+	return s.syncOf(repo)
+}
+
 // Sync serves, per visible repository, when its stored runs were last refreshed from GitHub and whether the first refresh is still pending; it never calls GitHub.
 func (s *Handlers) Sync(w http.ResponseWriter, r *http.Request) {
 	if !s.requireLinked(w, r) {
@@ -36,7 +49,7 @@ func (s *Handlers) Sync(w http.ResponseWriter, r *http.Request) {
 	}
 	out := []model.RepoSync{}
 	for _, repo := range s.visibleRepos(r, false, org) {
-		if st, found := s.syncOf(repo); found {
+		if st, found := s.syncFor(r.Context(), repo); found {
 			st.Repo = repo
 			out = append(out, st)
 		}
@@ -54,11 +67,38 @@ const (
 	refreshTimeout  = 25 * time.Second
 )
 
-// Refresh syncs the given repositories from GitHub once and answers their freshness; with no repo it re-runs repository discovery. Local mode only.
+func (s *Handlers) refreshRun(w http.ResponseWriter, r *http.Request, hub core.RunRefresher) {
+	repo, id, attempt, ok := RunParams(w, r, httpx.PlainFail)
+	if !ok || !s.Authorize(w, r, repo, rbac.ActionReadRuns) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), refreshTimeout)
+	defer cancel()
+	if answers.Pressed(r) {
+		ctx = github.WithAsk(ctx)
+	}
+	if _, err := hub.RefreshRun(ctx, repo, id, attempt); err != nil {
+		s.log.WarnContext(ctx, "refresh of a run failed", "repo", repo, "run", id, "err", err.Error())
+		httpx.UpstreamProblem(s.now, w, r, err, "run unavailable")
+		return
+	}
+	out := []model.RepoSync{}
+	if st, found := s.syncOf(repo); found {
+		st.Repo = repo
+		out = append(out, st)
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+// Refresh asks GitHub once, for one run when an id is given and else for the runs of the given repositories, and answers how fresh these repositories are; with no repo it re-runs repository discovery. Local mode only.
 func (s *Handlers) Refresh(w http.ResponseWriter, r *http.Request) {
 	reader, ok := s.deps.Hub.(refresher)
 	if s.opt.Mode != core.ModeLocal || !ok {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "refresh is available on a local server only")
+		return
+	}
+	if hub, ok := s.deps.Hub.(core.RunRefresher); ok && r.URL.Query().Has("id") {
+		s.refreshRun(w, r, hub)
 		return
 	}
 	var repos []string

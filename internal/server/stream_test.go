@@ -51,15 +51,20 @@ func (r *sseReader) next(t *testing.T) []string {
 
 func openStream(t *testing.T, ts *httptest.Server, path string, hdr map[string]string) (*sseReader, context.CancelFunc, *http.Response) {
 	t.Helper()
+	return openStreamAt(t, ts.Client(), ts.URL+path, hdr)
+}
+
+func openStreamAt(t *testing.T, client *http.Client, address string, hdr map[string]string) (*sseReader, context.CancelFunc, *http.Response) {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+path, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for k, v := range hdr {
 		req.Header.Set(k, v)
 	}
-	resp, err := ts.Client().Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		cancel()
 		t.Fatal(err)

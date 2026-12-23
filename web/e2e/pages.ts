@@ -105,15 +105,14 @@ const unitJob = {
   finished: unitTests,
 }
 
-/** Picks an option of a switch by its label, also where a narrow screen shows it as a select. */
+/** Picks an option of a switch by its label, also where a narrow screen folds it into a picker. */
 export const choose = (label: string, option: string) => async (page: Page) => {
   const host = page.locator('.segmented-host').filter({ has: page.locator(`[aria-label="${label}"]`) })
   await host.waitFor()
-  if (await host.evaluate((el) => el.classList.contains('is-compact')))
-    await host.locator('select').selectOption({
-      label: (await host.locator('option', { hasText: option }).first().textContent()) ?? option,
-    })
-  else await host.locator('.segmented-item', { hasText: option }).click()
+  if (await host.evaluate((el) => el.classList.contains('is-compact'))) {
+    await host.getByRole('button').click()
+    await page.getByRole('dialog', { name: label }).getByRole('option', { name: option }).first().click()
+  } else await host.locator('.segmented-item', { hasText: option }).click()
 }
 
 const edited = (path: string, edit: (body: Record<string, unknown>) => unknown) => (page: Page) =>

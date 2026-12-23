@@ -46,7 +46,7 @@ describe('findingTitle', () => {
   it('leaves the place out, and does not say shard twice', () => {
     const slow = finding({ detector: 'REG001', title: '22% slower', untrusted: { job: 'check' } })
     expect(findingTitle(slow)).toBe('22% slower')
-    expect(findingTitle(finding({ target: 'test-shard' }))).toBe('The split of test-shard is uneven')
+    expect(findingTitle(finding({ target: 'test-shard' }))).toBe('test-shard is unbalanced')
   })
 })
 

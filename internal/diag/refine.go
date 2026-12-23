@@ -2,6 +2,7 @@ package diag
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -10,11 +11,11 @@ import (
 )
 
 const (
-	maxGateNames    = 4
-	maxGateUpstream = 12
-	cancelWindow    = 90 * time.Second
-	failFastWindow  = 120 * time.Second
-	gateTitle       = "Gate failed"
+	maxGateNames   = 4
+	maxUpstream    = 12
+	cancelWindow   = 90 * time.Second
+	failFastWindow = 120 * time.Second
+	gateTitle      = "Gate failed"
 )
 
 var reGate = regexp.MustCompile(`(?i)(\bsucceeded\b|\bgate\b|\bci[- ]ok\b|\ball (?:checks|jobs|tests)\b|\brequired (?:checks|jobs)\b|\baggregate\b)`)
@@ -26,12 +27,14 @@ type RefineInput struct {
 	Failures []model.Failure
 }
 
-// Refine turns per-job failures into per-run ones: it explains cancelled jobs, collapses identical failures of sibling jobs into one with JobIDs, turns gate-job failures into FailGate failures linked to the failures they aggregate, and ranks gates last.
+// Refine turns per-job failures into per-run ones: it explains cancelled jobs, collapses identical failures of sibling jobs into one with JobIDs,
+// turns gate-job failures into FailGate failures, links each failure to the ones that came before it, and ranks them with Order.
 func Refine(in RefineInput) []model.Failure {
 	fs := explainCancelled(in, in.Failures)
 	fs = collapse(fs)
-	fs = markGates(in.Run, fs)
-	return gatesLast(fs)
+	g := graphOf(in.Run)
+	fs = markGates(g, fs)
+	return Order(in.Run, linkEarlier(g, fs))
 }
 
 func collapseKey(f model.Failure) string { return strconv.Itoa(f.StepNumber) + "|" + failureKey(f) }
@@ -101,30 +104,17 @@ func failedJob(j model.Job) bool {
 	return j.Conclusion == model.ConclusionFailure || j.Conclusion == model.ConclusionTimedOut || j.Conclusion == model.ConclusionCancelled
 }
 
-func needed(j model.Job, needs []string) bool {
-	for _, n := range needs {
-		if j.Name == n || j.Group == n || strings.HasPrefix(j.Name, n+" (") {
-			return true
+func (g needGraph) behindGate(f model.Failure, gates map[int64]bool) []model.Job {
+	var out []model.Job
+	for _, id := range jobsHit(f) {
+		j, _ := jobByID(g.run, id)
+		failed, known := g.failedNeeds(j, gates)
+		if len(failed) == 0 && !known {
+			return slices.DeleteFunc(slices.Clone(g.run.Jobs), func(j model.Job) bool { return gates[j.ID] || !failedJob(j) })
 		}
+		out = append(out, failed...)
 	}
-	return false
-}
-
-func upstreamJobs(run model.Run, gate model.Job, gates map[int64]bool) []model.Job {
-	var all, listed []model.Job
-	for _, j := range run.Jobs {
-		if j.ID == gate.ID || gates[j.ID] || !failedJob(j) {
-			continue
-		}
-		all = append(all, j)
-		if needed(j, gate.Needs) {
-			listed = append(listed, j)
-		}
-	}
-	if len(listed) > 0 {
-		return listed
-	}
-	return all
+	return out
 }
 
 func gateNames(jobs []model.Job) string {
@@ -152,10 +142,10 @@ func gateNames(jobs []model.Job) string {
 	return out
 }
 
-func markGates(run model.Run, fs []model.Failure) []model.Failure {
+func markGates(g needGraph, fs []model.Failure) []model.Failure {
 	gates := map[int64]bool{}
 	for _, f := range fs {
-		j, ok := jobByID(run, f.JobID)
+		j, ok := jobByID(g.run, f.JobID)
 		if ok && failureIsGeneric(f) && looksLikeGate(j, f) {
 			gates[j.ID] = true
 			for _, id := range f.JobIDs {
@@ -172,8 +162,7 @@ func markGates(run model.Run, fs []model.Failure) []model.Failure {
 		if !gates[f.JobID] || !failureIsGeneric(f) {
 			continue
 		}
-		gate, _ := jobByID(run, f.JobID)
-		up := upstreamJobs(run, gate, gates)
+		up := g.behindGate(f, gates)
 		ids := upstreamIDs(fs, up, gates)
 		if len(up) == 0 || len(ids) == 0 {
 			continue
@@ -203,24 +192,60 @@ func upstreamIDs(fs []model.Failure, up []model.Job, gates map[int64]bool) []str
 		for _, id := range f.JobIDs {
 			hit = hit || want[id]
 		}
-		if hit && len(ids) < maxGateUpstream {
+		if hit && len(ids) < maxUpstream {
 			ids = append(ids, f.ID)
 		}
 	}
 	return ids
 }
 
-func gatesLast(fs []model.Failure) []model.Failure {
-	out := make([]model.Failure, 0, len(fs))
-	var gates []model.Failure
+func earlierSteps(fs []model.Failure, f model.Failure, job int64) []string {
+	var ids []string
+	for _, e := range fs {
+		if e.Kind != model.FailGate && e.StepNumber > 0 && e.StepNumber < f.StepNumber && hasJob(jobsHit(e), job) {
+			ids = append(ids, e.ID)
+		}
+	}
+	return ids
+}
+
+func linkEarlier(g needGraph, fs []model.Failure) []model.Failure {
+	gates := map[int64]bool{}
 	for _, f := range fs {
 		if f.Kind == model.FailGate {
-			gates = append(gates, f)
-			continue
+			for _, id := range jobsHit(f) {
+				gates[id] = true
+			}
 		}
-		out = append(out, f)
 	}
-	return append(out, gates...)
+	out := slices.Clone(fs)
+	for i, f := range out {
+		if f.Kind != model.FailGate {
+			out[i].Upstream = g.earlier(fs, f, gates)
+		}
+	}
+	return out
+}
+
+func (g needGraph) earlier(fs []model.Failure, f model.Failure, gates map[int64]bool) []string {
+	var out []string
+	for _, id := range jobsHit(f) {
+		ids := earlierSteps(fs, f, id)
+		if len(ids) == 0 {
+			j, _ := jobByID(g.run, id)
+			failed, _ := g.failedNeeds(j, gates)
+			ids = upstreamIDs(fs, failed, gates)
+		}
+		if len(ids) == 0 {
+			return nil
+		}
+		for _, id := range ids {
+			if !slices.Contains(out, id) {
+				out = append(out, id)
+			}
+		}
+	}
+	return out[:min(len(out), maxUpstream)]
 }
 
 func absDuration(d time.Duration) time.Duration {

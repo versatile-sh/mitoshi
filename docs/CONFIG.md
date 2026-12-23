@@ -186,7 +186,7 @@ sinks:
 
 Delivery:
 
-- A run notifies when it completes, whether or not somebody has it open. A local `serve` reads GitHub on demand by default, and there only the runs somebody opens notify; `--sync background` reports every run.
+- A run notifies when it completes, whether or not somebody has it open. A local `serve` reads GitHub on demand by default, and there only the runs somebody opens notify; `--sync background` reports every run. How a [followed run](#followed-runs) ended is told in both modes.
 - Only runs that complete after the process started notify, each event once per sink and run attempt, so a restart does not replay history.
 - While the [GitHub budget](#a-completed-run) is low, a failed run nobody opened still notifies, with what GitHub's listing says of it. Its findings are then not read: the body carries `"findings_unread": true`, and `regression` and `finding:<severity>` send nothing for it.
 - Analysis never waits for a sink: events go to a bounded queue per sink and are dropped when it is full.
@@ -213,6 +213,15 @@ Webhook body (`mitoshi/notify/1`):
 
 `tests` has at most ten entries and `total` counts all of them. `url` is there when the server has a `public_url`, `project` when the test has one.
 
+`followed` says how a [followed run](#followed-runs) ended; its `findings` are empty too:
+
+```json
+"followed":{"number":1117,"started_at":"2026-12-22T21:10:00Z","ended_at":"2026-12-22T21:31:40Z","duration_s":1300,"jobs_total":28,"jobs_failed":1,
+  "first_failure":"test (28), step Run the tests","page":"https://mitoshi.example.com/#/run/acme/app/50322554217/1"}
+```
+
+`first_failure` is there when a job failed, and `page` is the address of the run in this Mitoshi.
+
 Headers: `X-Versatile-Event`, `X-Versatile-Delivery` (same value on every retry, use it to deduplicate), `X-Versatile-Timestamp` (Unix seconds) and `X-Versatile-Signature: sha256=<hex>`, the HMAC-SHA256 of `<timestamp>.<body>` with the secret. Verify in constant time and reject old timestamps:
 
 ```go
@@ -230,6 +239,15 @@ ok := notify.Verify(secret, r.Header.Get("X-Versatile-Timestamp"), body, r.Heade
 - What was sent follows from the stored results, so a restart repeats nothing. The runs that a server catches up after it was off do count here, unlike for the other events. Without a store that lasts (`--store memory`), the runs that ended before the start are only the history of the next ones.
 - A run whose results are read more than 6 hours after it ended is stored and sends nothing. While the GitHub budget is low the results of a run are not read, and that run counts for nothing here.
 - Neither event costs a GitHub request: the results are read and stored anyway.
+
+### Followed runs
+
+Somebody who [follows a run](CONTRACT.md#following-a-run) can choose sinks that hear how it ends. The message says the result, the workflow, how long the run took, which job failed first, and links to the run in Mitoshi and on GitHub.
+
+- It goes only to the chosen sinks, whatever their `on` says, and `on` cannot name it: following is a wish of one person for one run.
+- A sink can be chosen when it takes the repository of the run. The incident sinks (`incident_io`, `pagerduty`, `opsgenie`) cannot: the end of a run is no incident.
+- It is sent on a server that reads GitHub on demand too.
+- One message leaves for each sink and run attempt, whoever chose the sink, also after a restart and with several replicas. When it cannot be delivered it is tried again every five minutes for an hour, and the follow says so.
 
 ### Microsoft Teams
 
@@ -443,7 +461,7 @@ Only `serve`, `watch` and `server` load extensions; `analyze`, `tui`, `mcp` and 
 
 ## repos and polling
 
-`polling.sync` (`on-demand`, the default, or `background`; the flag `--sync` wins) decides whether a local `serve` or `watch` polls GitHub on a timer. On demand, nothing is read in the background: GitHub is read when a view has no stored data, when the person presses refresh, or when they pick an auto-refresh interval in the UI (default off), and `fast_s`, `slow_s`, `reconcile_s`, `idle_max_s` apply only to `background`. A refresh of a repository within 5 seconds of its last sync is answered from the store. `GET /api/config` reports the mode as `sync` on a local server (absent on the team server, which keeps webhooks plus reconcile polling). `repos` lists the repositories a local `serve` follows (at most 200, `owner/name`), merged with `--repo`. `polling` sets `fast_s` (running runs) and `slow_s` (idle repositories), each 1 to 3600 with `fast_s` not above `slow_s`; the flags `--fast` and `--slow` win. `reconcile_s` (default 600) is the only poll of a repository whose webhook is healthy, and `idle_max_s` (default 300) is where the idle backoff of a polled repository stops; `hook_window_s` (default 900) is how long a repository stays webhook-fed after its last verified delivery before polling resumes; all three are 1 to 3600 and `reconcile_s` and `idle_max_s` are not below `fast_s`. See "Data path" in [CONTRACT.md](CONTRACT.md#data-path).
+`polling.sync` (`on-demand`, the default, or `background`; the flag `--sync` wins) decides whether a local `serve` or `watch` polls GitHub on a timer. On demand, GitHub is read for the pages somebody opens and for nothing else: a page that was read before is answered at once from the store and checked behind the answer, one that was never read waits for GitHub, and a refresh, by the button or by the auto-refresh interval of the UI (default off), always asks. `fast_s`, `slow_s`, `reconcile_s`, `idle_max_s` apply only to `background`. A refresh of a repository within 5 seconds of its last sync is answered from the store. `GET /api/config` reports the mode as `sync` on a local server (absent on the team server, which keeps webhooks plus reconcile polling). `repos` lists the repositories a local `serve` follows (at most 200, `owner/name`), merged with `--repo`. `polling` sets `fast_s` (running runs) and `slow_s` (idle repositories), each 1 to 3600 with `fast_s` not above `slow_s`; the flags `--fast` and `--slow` win. `reconcile_s` (default 600) is the only poll of a repository whose webhook is healthy, and `idle_max_s` (default 300) is where the idle backoff of a polled repository stops; `hook_window_s` (default 900) is how long a repository stays webhook-fed after its last verified delivery before polling resumes; all three are 1 to 3600 and `reconcile_s` and `idle_max_s` are not below `fast_s`. See "Data path" in [CONTRACT.md](CONTRACT.md#data-path).
 
 ## Organization scope
 

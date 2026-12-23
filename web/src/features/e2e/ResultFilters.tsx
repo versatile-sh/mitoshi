@@ -1,14 +1,7 @@
 import { useState } from 'react'
 import { currentTransport } from '../../api/api'
 import { go } from '../../app/navigate'
-import {
-  href,
-  replaceHash,
-  resultFilters,
-  useAddressShown,
-  type ResultFilter,
-  type Route,
-} from '../../app/route'
+import { href, replaceHash, resultFilters, useCaughtUp, type ResultFilter, type Route } from '../../app/route'
 import { Button, SearchField } from '../../ui'
 import { ChipPicker } from './ChipPicker'
 import { stackName } from './stacks'
@@ -64,10 +57,10 @@ export const withoutFilters = ({ repo, tab }: ResultsRoute): ResultsRoute => ({
 
 /** The text that the names of the listed tests have in them. */
 export const TestSearch = ({ route }: { route: ResultsRoute }) => {
-  const shown = useAddressShown()
+  const caughtUp = useCaughtUp()
   const asked = route.q ?? ''
   const [text, setText] = useState(asked)
-  if (shown && asked !== text) setText(asked)
+  if (caughtUp && asked !== text) setText(asked)
   return (
     <SearchField
       label="Search tests"

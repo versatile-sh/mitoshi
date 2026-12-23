@@ -105,6 +105,9 @@
 .ch-marks {
   overflow: hidden;
 }
+.ch-rise {
+  animation: ch-rise var(--duration-morph) var(--ease-settle) backwards;
+}
 .ch-layer {
   transition: opacity var(--duration-settle) var(--ease-settle);
 }
@@ -246,6 +249,11 @@
   font-size: var(--text-micro);
   text-wrap: pretty;
   overflow-wrap: anywhere;
+}
+@keyframes ch-rise {
+  from {
+    transform: scaleY(0);
+  }
 }
 @keyframes ch-in {
   from {
@@ -501,6 +509,7 @@ button.ch-rank-name {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .ch-rise,
   .ch-tip {
     animation: none;
   }

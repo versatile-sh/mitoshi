@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -121,7 +122,7 @@ func TestApplyTimeoutsCachedPerSHA(t *testing.T) {
 	s.now = func() time.Time { return time.Unix(0, 0) }
 	for range 3 {
 		r := timeoutRun()
-		s.askTimeouts(context.Background(), r)(&r)
+		s.askDefs(context.Background(), r)(&r)
 		if r.Jobs[0].TimeoutMinutes != 10 || r.Jobs[1].TimeoutMinutes != 30 || r.Jobs[2].TimeoutMinutes != 0 {
 			t.Fatalf("timeouts %+v", r.Jobs)
 		}
@@ -139,7 +140,7 @@ func TestApplyTimeoutsFetchErrorTolerated(t *testing.T) {
 		t.Cleanup(srv.Close)
 		s := NewSource(NewClient("t", srv.URL)).(*source)
 		r := timeoutRun()
-		s.askTimeouts(context.Background(), r)(&r)
+		s.askDefs(context.Background(), r)(&r)
 		for _, j := range r.Jobs {
 			if j.TimeoutMinutes != 0 {
 				t.Fatalf("status %d: timeout set %+v", status, j)
@@ -205,6 +206,27 @@ func TestParseJobDefsNeeds(t *testing.T) {
 	}
 }
 
+func TestSetNeedsNamesTheJobsOfTheRun(t *testing.T) {
+	t.Parallel()
+	defs := parseJobDefs(needsWorkflow)
+	defs[0].Name = "Build it"
+	jobs := []model.Job{
+		{Name: "Build it"}, {Name: "lint"}, {Name: "test (1)", Group: "test"}, {Name: "test (2)", Group: "test"},
+		{Name: "integ"}, {Name: "deploy / ship"}, {Name: "from elsewhere"},
+	}
+	setNeeds(defs, jobs)
+	want := [][]string{nil, {"Build it"}, {"Build it", "lint"}, {"Build it", "lint"}, {"test", "lint"}, {"integ"}, nil}
+	for i, j := range jobs {
+		if !slices.Equal(j.Needs, want[i]) {
+			t.Errorf("%s needs %q, want %q", j.Name, j.Needs, want[i])
+		}
+	}
+	alone := []model.Job{{Name: "lint"}}
+	if setNeeds(defs, alone); !slices.Equal(alone[0].Needs, []string{"build"}) {
+		t.Errorf("a need without a job yet = %q, want its id", alone[0].Needs)
+	}
+}
+
 func TestWorkflowJobsShareOneFetchWithTimeouts(t *testing.T) {
 	t.Parallel()
 	var hits atomic.Int32
@@ -212,7 +234,7 @@ func TestWorkflowJobsShareOneFetchWithTimeouts(t *testing.T) {
 	t.Cleanup(srv.Close)
 	s := NewSource(NewClient("t", srv.URL)).(*source)
 	run := timeoutRun()
-	s.askTimeouts(context.Background(), run)(&run)
+	s.askDefs(context.Background(), run)(&run)
 	defs, err := s.WorkflowJobs(context.Background(), timeoutRun())
 	if err != nil {
 		t.Fatal(err)

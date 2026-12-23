@@ -13,7 +13,7 @@ const Rendered = ({ tool, named, data }: { tool: string; named: string | null; d
 }
 
 const RefResult = ({ tool, path, query }: { tool: string; path: string; query: Record<string, string> }) => {
-  const { data, isFetching, isError, error, refetch } = useAssistantRefQuery({ path, query })
+  const { currentData: data, isError, error, refetch } = useAssistantRefQuery({ path, query })
   if (isError)
     return (
       <div className="as-note-row">
@@ -23,7 +23,7 @@ const RefResult = ({ tool, path, query }: { tool: string; path: string; query: R
         </Button>
       </div>
     )
-  if (isFetching || data === undefined) return <Skeleton lines={3} />
+  if (data === undefined) return <Skeleton lines={3} />
   const adapted = adaptRef(tool, data, query)
   return adapted === null ? (
     <ToolResult kind={tool} data={data} />

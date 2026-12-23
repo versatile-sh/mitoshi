@@ -132,10 +132,6 @@ func (s *Handlers) Alerting(w http.ResponseWriter, r *http.Request) {
 	if ac.Path != "" {
 		file = filepath.Base(ac.Path)
 	}
-	var visible []string
-	if slices.ContainsFunc(ac.SinkSpecs(), func(sp notify.Spec) bool { return len(sp.Repos) > 0 }) {
-		visible = s.visibleRepos(r, false, "")
-	}
 	how := s.settings.Alerting()
 	added := s.extensions().Detectors
 	v := AlertingView{
@@ -144,7 +140,7 @@ func (s *Handlers) Alerting(w http.ResponseWriter, r *http.Request) {
 		Detectors:  alertDetectors(ac, sampler),
 		Rules:      alertRules(ac, added),
 		External:   alertExternals(ac, added),
-		Sinks:      alertSinks(ac, s.sinkReader(visible), how.Folder),
+		Sinks:      alertSinks(ac, s.sinksFor(r, ac.SinkSpecs()), how.Folder),
 	}
 	if s.mayChangeSettings(r) {
 		v.Edit = &how

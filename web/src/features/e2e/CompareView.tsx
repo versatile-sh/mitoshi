@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { runHref, type TestsFocus } from '../../app/route'
-import { useNow } from '../../lib/now'
+import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { Empty, ErrorState, Note, RelativeTime, RouteLink, Skeleton, Table, Td, Th } from '../../ui'
 import './compare.css'
 import {
@@ -32,7 +32,7 @@ const Fact = ({ name, children }: { name: string; children: ReactNode }) => (
 )
 
 const Facts = ({ c, tool, base }: { c: RunComparison; tool: ToolComparison; base: CompareBase }) => {
-  const now = useNow()
+  const now = useNow(RELATIVE_TICK_MS)
   const link = runHref(
     { repo: c.repo, id: base.run_id, attempt: base.run_attempt },
     { tab: 'tests', tests: { tool: tool.framework } },

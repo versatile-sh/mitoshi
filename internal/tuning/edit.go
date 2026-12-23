@@ -332,7 +332,7 @@ func (j *Job) shard(n int) (string, error) {
 		}
 		total += work[i]
 	}
-	said := "The new shards are as uneven as the ones of today: the slowest has " + ratio(slices.Max(work)*float64(len(work))/total) + " times the mean."
+	said := "The new shards are as unbalanced as the ones of today: the slowest has " + ratio(slices.Max(work)*float64(len(work))/total) + " times the mean."
 	skew := slices.Max(work) * float64(len(work)) / total
 	if len(work) == 1 {
 		skew = evenSkew

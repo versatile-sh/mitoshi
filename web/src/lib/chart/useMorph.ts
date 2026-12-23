@@ -13,9 +13,10 @@ export const settle = (t: number): number => 1 - (1 - t) ** 4
 export const lerp = (a: number, b: number, k: number): number => a + (b - a) * k
 
 /** Moves the marks of a drawing from what is on screen to `next` by writing to them once a frame, without rendering.
- * `origin` answers where the move starts, or null to draw `next` at once; a new `next` takes over from the frame shown. */
+ * `origin` answers where the move starts, or null when `next` stays as React drew it; a new `next` takes over from the frame shown. */
 export const useMorph = <T>(next: T, spec: MorphSpec<T>): void => {
   const shown = useRef<T | null>(null)
+  const midway = useRef(false)
   const how = useRef(spec)
   how.current = spec
   useLayoutEffect(
@@ -23,11 +24,13 @@ export const useMorph = <T>(next: T, spec: MorphSpec<T>): void => {
       const { origin, mix, paint } = how.current
       const draw = (now: T): void => {
         shown.current = now
+        midway.current = now !== next
         paint(now)
       }
       const from = prefersReducedMotion() ? null : origin(shown.current, next)
       if (from === null) {
-        draw(next)
+        if (midway.current) draw(next)
+        shown.current = next
         return undefined
       }
       let frame = 0

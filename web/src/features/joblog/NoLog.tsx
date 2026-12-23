@@ -11,6 +11,11 @@ const wordsFor = (job: JobView, detail: string): Words => {
     return { title: 'This job was skipped', text: 'It ran no step, so it has no log.' }
   if (neverRan(job))
     return { title: 'This job never started', text: 'It ended before a runner took it, so it has no log.' }
+  if (job.conclusion === 'cancelled')
+    return {
+      title: 'This job left no log',
+      text: detail || 'It was cancelled before GitHub could store one.',
+    }
   if (job.status === 'completed')
     return {
       title: 'The log of this job is gone',

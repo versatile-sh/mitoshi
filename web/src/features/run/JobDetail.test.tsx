@@ -146,10 +146,20 @@ describe('JobDetail', () => {
         over: { conclusion: 'failure', step_views: [step(1, 'Unit tests')] },
         failures: [failure],
       })
-      expect(html.indexOf('TestPlan panics')).toBeGreaterThan(0)
-      expect(html.indexOf('TestPlan panics')).toBeLessThan(html.indexOf('job-facts'))
+      expect(html.indexOf('testPlan panics')).toBeGreaterThan(0)
+      expect(html.indexOf('testPlan panics')).toBeLessThan(html.indexOf('job-facts'))
       expect(html).toContain('Unit tests, log line 56')
-      expect(html).toContain('Open in Failures')
+      expect(html).toMatch(/tab=failures&amp;job=5&amp;open=f"[^>]*>Open in Failures/)
+    })
+
+    it('says so too in the other jobs that failed the same way, without a line of a log that is not theirs', () => {
+      const html = render({
+        over: { conclusion: 'failure', step_views: [step(1, 'Unit tests')] },
+        failures: [{ ...failure, job_id: 4, job_ids: [4, 5] }],
+      })
+      expect(html).toContain('testPlan panics')
+      expect(html).toContain('Unit tests</span>')
+      expect(html).not.toContain('log line 56')
     })
 
     it('counts the failures it does not list', () => {

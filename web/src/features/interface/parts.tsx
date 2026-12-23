@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react'
 import type { RunKey } from '../../api/api'
-import type { TestsFocus } from '../../app/route'
+import { runHref, type TestsFocus } from '../../app/route'
 import { plural } from '../../lib/format'
 import { MOTION } from '../../lib/motion'
 import {
@@ -25,7 +25,6 @@ import {
   severityOf,
   shareOf,
   shareText,
-  splitView,
   stateOf,
   type Doubts as Told,
   type Mark,
@@ -74,19 +73,6 @@ export const StateMark = ({ state }: { state: ChangeState | null }) => {
       {look.label}
     </Badge>
   ) : null
-}
-
-const SHORT_PATH = 8
-
-/** The address of a view on one line. One that is too long loses its middle, because its end is what tells it from the others. */
-export const ViewName = ({ view }: { view: string }) => {
-  const [path, end] = splitView(view)
-  return (
-    <span className="ui-address">
-      <span className={path.length > SHORT_PATH ? 'clip is-path' : 'is-short'}>{path}</span>
-      <span className="clip">{end}</span>
-    </span>
-  )
 }
 
 /** The tooltip of a row: its whole name, and under it what else is known. */
@@ -153,10 +139,19 @@ export const Unanswered = ({ asked, title }: { asked: Asked<unknown>; title: str
   </Cell>
 )
 
-/** The panel of a run without the files that a view needs, with the way to get them. */
-export const NothingLeft = ({ title, why, headline }: { title: string; headline: string; why: string }) => (
+const SAMPLE_RUN: RunKey = { repo: 'versatile-sh/vtc', id: 50322554217, attempt: 0 }
+
+type NothingLeftProps = { source: string; title: string; headline: string; why: string }
+
+/** The panel of a run without the files that a view needs, with the way to get them and a sample of the view. */
+export const NothingLeft = ({ source, title, why, headline }: NothingLeftProps) => (
   <Cell title={title} size="fill" body="list">
-    <GuidedEmpty title={headline} why={why} action={setUpInterface} />
+    <GuidedEmpty
+      title={headline}
+      why={why}
+      action={setUpInterface}
+      example={runHref(SAMPLE_RUN, { tab: 'tests', tests: { tool: source } })}
+    />
   </Cell>
 )
 

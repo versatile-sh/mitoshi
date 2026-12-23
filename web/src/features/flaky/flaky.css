@@ -8,36 +8,74 @@
 .drawer.fk-drawer {
   inline-size: min(36rem, calc(100dvw - var(--space-10)));
 }
-.fk-obs {
-  table-layout: auto;
-  inline-size: 100%;
-}
-.fk-obs :is(th, td) {
-  white-space: nowrap;
-}
-.fk-obs td:first-child {
-  white-space: normal;
-}
 .fk-row.is-clickable {
   cursor: pointer;
 }
 
+.drawer-body > :is(.fk-commits, .fk-trend) {
+  margin: 0;
+}
+.fk-trend {
+  padding: var(--space-4) var(--space-5);
+  border-block-end: 1px solid var(--line);
+}
+.fk-commit {
+  padding-block: var(--space-3) var(--space-2);
+  border-block-end: 1px solid var(--line);
+}
+.fk-commit-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 1.5rem;
+  margin: 0;
+  padding-inline: var(--space-5);
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: var(--text-meta);
+  font-weight: 400;
+}
+.fk-commit-head > .mono {
+  flex: none;
+  color: var(--fg-soft);
+}
+.fk-commit-head > .badge {
+  flex: none;
+  margin-inline-start: auto;
+}
+.fk-commit > ul {
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.fk-run {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: 2.5rem;
+  padding-inline: var(--space-5);
+}
 .fk-run-id {
-  display: block;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.fk-run-about {
+  overflow: hidden;
   color: var(--muted);
   font-size: var(--text-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.fk-outcome .badge + .badge {
-  margin-inline-start: var(--space-1);
+.fk-run-at {
+  color: var(--muted);
+  font-size: var(--text-meta);
 }
 .fk-form {
   display: grid;
   gap: var(--space-3);
-}
-.fk-form-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
 }
 .fk-name {
   font-size: var(--text-label);

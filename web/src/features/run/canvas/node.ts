@@ -25,6 +25,9 @@ const ONE = 52
 
 const NOTES = 22
 
+/** The room under the last job of a matrix for its notes, with the line above them. */
+export const FOOT = 28
+
 const FRAME = 2
 
 const MOST_LEGS = 16
@@ -90,6 +93,11 @@ export const nodePieces = (
   return drawnPieces(strip, box.legs.length > 1 ? legWidth(strip.total, longest, room) : room)
 }
 
+const PACES = [1, 2, 5, 10, 30]
+
+/** After how many seconds the strips of a node have moved enough to be seen: about a pixel of them. */
+export const paceOf = (box: Box): number => PACES.find((s) => s >= longestOf(box, 0) / stripRoom(box)) ?? 30
+
 /** The longest a job of the box takes, with what is still expected of one that runs. */
 export const longestOf = (box: Box, drift: number): number =>
   Math.max(
@@ -98,13 +106,12 @@ export const longestOf = (box: Box, drift: number): number =>
   )
 
 export const sizeOf = (box: Box, notes: boolean, flow: Flow = 'across'): Size => {
-  const last = notes ? NOTES : 0
-  if (box.legs.length === 1) return { id: box.id, width: NODE_WIDTH, height: ONE + last }
+  if (box.legs.length === 1) return { id: box.id, width: NODE_WIDTH, height: ONE + (notes ? NOTES : 0) }
   const columns = legColumns(box.legs.length, flow)
   return {
     id: box.id,
     width: NODE_WIDTH * columns,
-    height: HEAD + Math.ceil(box.legs.length / columns) * LEG + last + FRAME,
+    height: HEAD + Math.ceil(box.legs.length / columns) * LEG + (notes ? FOOT : 0) + FRAME,
   }
 }
 

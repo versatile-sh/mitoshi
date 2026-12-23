@@ -106,7 +106,7 @@ export const isNotFound = (error: unknown): boolean => toProblem(error).status =
 
 const recovery: Record<string, string> = {
   not_found: 'The item does not exist or you cannot see it. Check the link.',
-  forbidden: 'Your account has no access to this repository.',
+  forbidden: 'This address or this account may not see it. Ask who runs this server to open it.',
   unauthenticated: 'Sign in again, then retry.',
   rate_limited: 'GitHub or this server is throttling requests. Wait a moment, then retry.',
   upstream_unavailable: 'GitHub or the server could not be reached. Retry in a moment.',

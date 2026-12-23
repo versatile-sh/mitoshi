@@ -21,7 +21,7 @@ func samplePayloads(on []string) []notify.Payload {
 			out = append(out, samplePayload(kind))
 		}
 	}
-	return append(out, samplePayload(notify.EventTest))
+	return append(out, samplePayload(notify.EventFollowed), samplePayload(notify.EventTest))
 }
 
 func samplePayload(kind string) notify.Payload {
@@ -46,6 +46,11 @@ func samplePayload(kind string) notify.Payload {
 		}}}
 	case notify.EventFlakyRate:
 		p.FlakyRate = &notify.FlakyRate{Percent: 12, Above: 5, FlakyRuns: 6, Runs: 50, Total: 1, Tests: []notify.TestInfo{{ID: "a1b2c3", Framework: "playwright", Spec: "cart.spec.ts", Title: "adds a product", FlakyRuns: 6}}}
+	case notify.EventFollowed:
+		p.Followed = &notify.FollowedRun{
+			Number: 812, StartedAt: at.Add(-11 * time.Minute), EndedAt: at, DurationS: 660, JobsTotal: 3, JobsFailed: 1, FirstFailure: "test, step Run the tests",
+			Page: "https://mitoshi.example.com/#/run/" + sampleRepo + "/41877/1",
+		}
 	case notify.EventTest:
 		p.Run = notify.RunInfo{Repo: "mitoshi/test", ID: 1, Attempt: 1, Workflow: "Test message", Branch: "main", Title: "This is a test message from Mitoshi. No run failed.", Conclusion: string(model.ConclusionSuccess)}
 	}

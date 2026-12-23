@@ -2,11 +2,11 @@ package github
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -15,12 +15,11 @@ import (
 )
 
 const (
-	contextTTL        = 90 * time.Second
-	contextCacheLimit = 256
-	maxBodyBytes      = 16 << 10
-	maxBodyHTMLBytes  = 128 << 10
-	maxLabels         = 20
-	maxLabelBytes     = 100
+	contextTTL       = 90 * time.Second
+	maxBodyBytes     = 16 << 10
+	maxBodyHTMLBytes = 128 << 10
+	maxLabels        = 20
+	maxLabelBytes    = 100
 )
 
 var labelColor = regexp.MustCompile(`^[0-9a-fA-F]{6}$`)
@@ -34,35 +33,6 @@ labels(first: 20) { nodes { name color } }
 closingIssuesReferences(first: 10) { nodes { number title state url } }
 latestReviews(first: 10) { nodes { state author { login } } }
 } } }`
-
-type contextEntry struct {
-	at  time.Time
-	val model.PRContext
-}
-
-type contextCache struct {
-	mu    sync.Mutex
-	items map[string]contextEntry
-}
-
-func (c *contextCache) get(key string, now time.Time) (model.PRContext, bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	e, ok := c.items[key]
-	if !ok || now.Sub(e.at) > contextTTL {
-		return model.PRContext{}, false
-	}
-	return e.val, true
-}
-
-func (c *contextCache) put(key string, v model.PRContext, now time.Time) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.items == nil || len(c.items) >= contextCacheLimit {
-		c.items = map[string]contextEntry{}
-	}
-	c.items[key] = contextEntry{at: now, val: v}
-}
 
 type gqlPRContext struct {
 	Repository *struct {
@@ -97,18 +67,42 @@ type gqlPRContext struct {
 	} `json:"repository"`
 }
 
+var errNoContext = errors.New("github: pull request context unavailable")
+
 func (p *prSource) PullRequestContext(ctx context.Context, repo string, number int) (model.PRContext, error) {
-	if _, err := repoPath(repo); err != nil {
+	root, err := repoPath(repo)
+	if err != nil {
 		return model.PRContext{}, err
 	}
-	key := strings.ToLower(repo) + "#" + strconv.Itoa(number)
-	if v, ok := p.ctxs.get(key, p.now()); ok {
-		return v, nil
+	v, err := keep(ctx, p.c, kept[model.PRContext]{
+		key: "pull-context|" + strings.ToLower(repo) + "#" + strconv.Itoa(number), repo: repo, every: contextTTL, young: true,
+		slower: func(at time.Time) time.Duration { return p.holdsFor(ctx, root, number, at) },
+		ask:    func(ctx context.Context) (model.PRContext, error) { return p.readContext(ctx, repo, number) },
+	})
+	if errors.Is(err, errNoContext) {
+		return model.PRContext{Closing: []model.PRIssueRef{}, Reviews: []model.PRReview{}, Labels: []model.PRLabel{}}, nil
 	}
+	return v, err
+}
+
+// holdsFor returns how long a context read at the given time holds: an hour when the pull request was closed by then, as nothing it shows is expected to change until it is opened again.
+func (p *prSource) holdsFor(ctx context.Context, root string, number int, at time.Time) time.Duration {
+	u, err := p.c.resolve(root + "/pulls/" + strconv.Itoa(number))
+	if err != nil {
+		return contextTTL
+	}
+	var pr wirePR
+	e, held := p.c.lookup(ctx, u)
+	if held && json.Unmarshal(e.body, &pr) == nil && pr.State == "closed" && pr.ClosedAt != nil && at.After(*pr.ClosedAt) {
+		return quietGap
+	}
+	return contextTTL
+}
+
+func (p *prSource) readContext(ctx context.Context, repo string, number int) (model.PRContext, error) {
 	owner, name, _ := strings.Cut(repo, "/")
-	none := model.PRContext{Closing: []model.PRIssueRef{}, Reviews: []model.PRReview{}, Labels: []model.PRLabel{}}
 	if p.graphQLOff(owner) {
-		return none, nil
+		return model.PRContext{}, errNoContext
 	}
 	var data gqlPRContext
 	_, err := p.c.GraphQL(withOwner(ctx, owner), prContextQuery, map[string]any{"o": owner, "n": name, "num": number}, &data)
@@ -118,7 +112,7 @@ func (p *prSource) PullRequestContext(ctx context.Context, repo string, number i
 			return model.PRContext{}, err
 		}
 		p.graphQLFailed(owner, err)
-		return none, nil
+		return model.PRContext{}, errNoContext
 	}
 	if data.Repository == nil || data.Repository.PullRequest == nil {
 		return model.PRContext{}, &APIError{Status: 404, Message: "Not Found"}
@@ -136,7 +130,6 @@ func (p *prSource) PullRequestContext(ctx context.Context, repo string, number i
 			out.Reviews = append(out.Reviews, model.PRReview{Author: r.Author.Login, State: r.State})
 		}
 	}
-	p.ctxs.put(key, out, p.now())
 	return out, nil
 }
 

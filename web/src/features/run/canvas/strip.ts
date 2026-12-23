@@ -51,21 +51,27 @@ export const toneOf = (s: StepView, use: CacheUse | null): Tone => {
 const ran = (s: StepView): boolean =>
   s.status === 'in_progress' || (s.status === 'completed' && s.conclusion !== 'skipped')
 
-const loud: ReadonlySet<Tone> = new Set(['fail', 'miss', 'live'])
+const alone: ReadonlySet<Tone> = new Set(['fail', 'miss', 'live', 'hit', 'part'])
 
 const offset = (j: JobView, s: StepView): number =>
   j.started_at && s.started_at ? Math.max(0, (Date.parse(s.started_at) - Date.parse(j.started_at)) / 1000) : 0
 
-/** The pieces of one job; steps shorter than `least` fold into one at the end, except a failure, a cache miss and what still runs. */
+const factsOf = (caches: RunCaches, id: number): RunCaches => {
+  const own = caches.jobs.find((j) => j.jobId === id)
+  return { ...caches, jobs: own ? [own] : [] }
+}
+
+/** The pieces of one job; steps shorter than `least` fold into one at the end, except a failure, what a cache gave and what still runs. */
 export const stripOf = (j: JobView, caches: RunCaches | undefined, drift: number, least = 1): Strip => {
   const pieces: Piece[] = []
   const short: StepView[] = []
+  const facts = caches && factsOf(caches, j.id)
   for (const s of j.step_views ?? []) {
     if (!ran(s)) continue
-    const use = caches ? cacheOfStep(caches, j.id, s.number) : null
+    const use = facts ? cacheOfStep(facts, j.id, s.number) : null
     const tone = toneOf(s, use)
     const seconds = stepDuration(s, drift)
-    if (seconds < least && !loud.has(tone)) short.push(s)
+    if (seconds < least && !alone.has(tone)) short.push(s)
     else pieces.push({ key: s.number, tone, seconds, from: offset(j, s), steps: [s], use })
   }
   const [first] = short
@@ -102,18 +108,24 @@ const joined = (a: Piece, b: Piece): Piece => ({
   use: null,
 })
 
-/** The pieces that can be told apart in so many pixels: thin ones join each other, and only a failure, a miss and what runs stay however thin. */
-export const drawnPieces = (strip: Strip, room: number): Piece[] => {
+const joinedInTime = (a: Piece, b: Piece): Piece => {
+  const from = Math.min(a.from, b.from)
+  const to = Math.max(a.from + a.seconds, b.from + b.seconds)
+  return { ...joined(a, b), from, seconds: to - from }
+}
+
+/** The pieces that can be told apart in so many pixels: thin ones join each other, and only a failure, what a cache gave and what runs stay however thin. */
+export const drawnPieces = (strip: Strip, room: number, join = joined): Piece[] => {
   const thin = (p: Piece): boolean => (p.seconds / Math.max(1, strip.total)) * room < LEAST_PX
   const out: Piece[] = []
   let few: Piece | null = null
   for (const p of strip.pieces) {
-    if (loud.has(p.tone) || !thin(p)) {
+    if (alone.has(p.tone) || !thin(p)) {
       out.push(p)
       few = null
       continue
     }
-    few = few ? joined(few, p) : p
+    few = few ? join(few, p) : p
     if (thin(few)) continue
     out.push(few)
     few = null
@@ -121,23 +133,9 @@ export const drawnPieces = (strip: Strip, room: number): Piece[] => {
   return out.length > 0 || !few ? out : [few]
 }
 
-const inTime = (j: JobView, p: Piece, drift: number): Piece => {
-  if (p.steps.length < 2) return p
-  const from = Math.min(...p.steps.map((s) => offset(j, s)))
-  const to = Math.max(...p.steps.map((s) => offset(j, s) + stepDuration(s, drift)))
-  return { ...p, from, seconds: to - from }
-}
-
-/** The pieces of a job at the moments they ran, for so many pixels to a second; steps too thin to see join their neighbours. */
-export const timedPieces = (
-  j: JobView,
-  caches: RunCaches | undefined,
-  drift: number,
-  px: number,
-): Piece[] => {
-  const strip = stripOf(j, caches, drift, 0)
-  return drawnPieces(strip, strip.total * px).map((p) => inTime(j, p, drift))
-}
+/** The pieces of a job at the moments they ran, for so many pixels to a second; steps too thin to see join their neighbours and cover the time from the first to the last. */
+export const timedPieces = (strip: Strip, px: number): Piece[] =>
+  drawnPieces(strip, strip.total * px, joinedInTime)
 
 /** The step a piece stands for, when it is one and not several. */
 export const stepOfPiece = (p: Piece | undefined): number | undefined =>
@@ -156,15 +154,20 @@ export const pieceText = (p: Piece): { title: string; text: string } => {
   }
 }
 
-/** The restores of some jobs, counted by what they gave, and the step of the first one that found nothing. */
-export type CacheCount = { hit: number; miss: number; first: { job: number; step: number } | null }
+type StepAt = { job: number; step: number }
+
+/** The restores of some jobs, counted by what they gave, with the step of the first that found nothing and of the first that found its cache. */
+export type CacheCount = { hit: number; miss: number; first: StepAt | null; firstHit: StepAt | null }
 
 export const cacheCount = (caches: RunCaches | undefined, jobIds: readonly number[]): CacheCount => {
-  const count: CacheCount = { hit: 0, miss: 0, first: null }
+  const count: CacheCount = { hit: 0, miss: 0, first: null, firstHit: null }
   for (const id of jobIds)
     for (const u of caches?.jobs.find((j) => j.jobId === id)?.uses ?? []) {
       const tone = ofCache[u.result]
-      if (tone === 'hit' || tone === 'part') count.hit++
+      if (tone === 'hit' || tone === 'part') {
+        count.hit++
+        count.firstHit ??= { job: id, step: u.step }
+      }
       if (tone !== 'miss') continue
       count.miss++
       count.first ??= { job: id, step: u.step }

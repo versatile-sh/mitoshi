@@ -3,8 +3,10 @@ package github
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -16,7 +18,6 @@ const (
 	cacheKindHTTP   = "http"
 	cacheKindLog    = "log"
 	doneMarker      = "done|"
-	revalidateWait  = 30 * time.Second
 	maxCacheBytes   = 64 << 20
 	maxEntryBytes   = 1 << 20
 	repoMetaTTL     = time.Hour
@@ -56,74 +57,11 @@ func (c *Client) OnRead(fn func(repo string, kind ReadKind)) {
 	c.onRead = fn
 }
 
-type modeKey struct{}
-
-type readMode int
-
-const (
-	modeStale readMode = iota + 1
-	modeRevalidate
-)
-
-const negativeTTL = time.Hour
-
 // Strict makes every read revalidate with GitHub through its ETag: no freshness window and no remembered 404, for permission checks.
 func (c *Client) Strict() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.strict = true
-}
-
-func (c *Client) negative(u string) bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.strict {
-		return false
-	}
-	at, ok := c.neg[u]
-	if ok && c.now().Sub(at) < negativeTTL {
-		return true
-	}
-	delete(c.neg, u)
-	return false
-}
-
-func (c *Client) markMissing(u string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.strict {
-		return
-	}
-	if c.neg == nil || len(c.neg) >= cacheLimit {
-		c.neg = map[string]time.Time{}
-	}
-	c.neg[u] = c.now()
-}
-
-// WithStale lets reads under ctx return a persisted body that this process has not revalidated yet, and revalidate it in the background.
-func WithStale(ctx context.Context) context.Context {
-	return context.WithValue(ctx, modeKey{}, modeStale)
-}
-
-func (c *Client) revalidate(u string) {
-	c.mu.Lock()
-	if c.inflight == nil {
-		c.inflight = map[string]bool{}
-	}
-	if c.inflight[u] {
-		c.mu.Unlock()
-		return
-	}
-	c.inflight[u] = true
-	c.mu.Unlock()
-	go func() {
-		ctx, cancel := context.WithTimeout(context.WithValue(context.Background(), modeKey{}, modeRevalidate), revalidateWait)
-		defer cancel()
-		_, _, _ = c.getBody(ctx, u)
-		c.mu.Lock()
-		delete(c.inflight, u)
-		c.mu.Unlock()
-	}()
 }
 
 func repoOfURL(raw string) string {
@@ -158,9 +96,33 @@ func (c *Client) lookup(ctx context.Context, key string) (cacheEntry, bool) {
 	if err != nil || !found {
 		return cacheEntry{}, false
 	}
-	e = cacheEntry{etag: got.ETag, body: got.Body, next: got.Next, immutable: got.Immutable, fresh: got.Immutable, at: got.At, saved: got.At}
-	c.remember(key, e)
-	return e, true
+	if got.ETag == refusedTag {
+		e, ok = c.refusedEntry(got)
+	} else {
+		e, ok = cacheEntry{etag: got.ETag, body: got.Body, next: got.Next, immutable: got.Immutable, at: got.At, saved: got.At}, true
+	}
+	if ok {
+		c.remember(key, e)
+	}
+	return e, ok
+}
+
+// Inherit takes over what old holds, for a client whose credential replaced that of old. The refusals stay behind: they were said to the other one.
+func (c *Client) Inherit(old *Client) {
+	old.mu.Lock()
+	order, held := slices.Clone(old.order), maps.Clone(old.cache)
+	old.mu.Unlock()
+	for _, key := range order {
+		if e := held[key]; e.refused == nil {
+			c.remember(key, e)
+		}
+	}
+}
+
+func (c *Client) store() model.Cache {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.persist
 }
 
 func (c *Client) remember(key string, e cacheEntry) {
@@ -185,31 +147,25 @@ func (c *Client) remember(key string, e cacheEntry) {
 }
 
 func (c *Client) save(ctx context.Context, key string, e cacheEntry) {
-	e.fresh = true
 	e.at = c.now()
 	e.saved = e.at
 	c.remember(key, e)
-	c.mu.Lock()
-	p := c.persist
-	c.mu.Unlock()
-	if p != nil {
+	if p := c.store(); p != nil {
 		_ = p.PutCache(ctx, cacheKindHTTP, key, model.CacheEntry{ETag: e.etag, Next: e.next, Immutable: e.immutable, Body: e.body, At: c.now()})
 	}
 }
 
-func (c *Client) touchSaved(ctx context.Context, key string, e *cacheEntry) {
-	now := c.now()
-	if now.Sub(e.saved) < touchSavedEvery {
-		return
+// confirm notes that GitHub said e is unchanged; the store learns of it once an hour, and at once when e is final from now on.
+func (c *Client) confirm(ctx context.Context, key string, e cacheEntry) cacheEntry {
+	now, settled := c.now(), c.final(ctx, key, e)
+	e.at = now
+	p := c.store()
+	if p != nil && (now.Sub(e.saved) >= touchSavedEvery || !settled && c.final(ctx, key, e)) {
+		e.saved = now
+		_ = p.PutCache(ctx, cacheKindHTTP, key, model.CacheEntry{ETag: e.etag, Next: e.next, Immutable: e.immutable, Body: e.body, At: now})
 	}
-	c.mu.Lock()
-	p := c.persist
-	c.mu.Unlock()
-	if p == nil {
-		return
-	}
-	e.saved = now
-	_ = p.PutCache(ctx, cacheKindHTTP, key, model.CacheEntry{ETag: e.etag, Next: e.next, Immutable: e.immutable, Body: e.body, At: now})
+	c.remember(key, e)
+	return e
 }
 
 func (c *Client) immutable(ctx context.Context, raw string, body []byte) bool {
@@ -288,10 +244,8 @@ func (c *Client) finished(ctx context.Context, repo string, id int64, attempt in
 	if _, ok := c.lookup(ctx, key); ok {
 		return
 	}
-	c.mu.Lock()
-	p := c.persist
-	c.mu.Unlock()
-	e := cacheEntry{body: []byte("1"), immutable: true, fresh: true}
+	p := c.store()
+	e := cacheEntry{body: []byte("1"), immutable: true}
 	if p == nil {
 		c.remember(key, e)
 		return
@@ -301,9 +255,7 @@ func (c *Client) finished(ctx context.Context, repo string, id int64, attempt in
 
 // Saved returns the persisted blob stored under key of a derived-data kind such as a job log.
 func (c *Client) Saved(ctx context.Context, kind, key string) ([]byte, bool) {
-	c.mu.Lock()
-	p := c.persist
-	c.mu.Unlock()
+	p := c.store()
 	if p == nil {
 		return nil, false
 	}
@@ -316,10 +268,7 @@ func (c *Client) Saved(ctx context.Context, kind, key string) ([]byte, bool) {
 
 // Save persists an immutable derived blob under kind and key; it is a no-op without a persistent cache.
 func (c *Client) Save(ctx context.Context, kind, key string, body []byte) {
-	c.mu.Lock()
-	p := c.persist
-	c.mu.Unlock()
-	if p != nil {
+	if p := c.store(); p != nil {
 		_ = p.PutCache(ctx, kind, key, model.CacheEntry{Immutable: true, Body: body, At: time.Now()})
 	}
 }

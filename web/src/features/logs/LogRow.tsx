@@ -34,7 +34,12 @@ export const LogRow = ({ line, open, onToggle, fleet = false, dated = false }: L
   const at = Date.parse(line.t)
   const clock = timeOfDay(at, true)
   return (
-    <li className={open ? 'lg-row is-open' : 'lg-row'} data-level={line.level}>
+    <li
+      className={open ? 'lg-row is-open' : 'lg-row'}
+      data-level={line.level}
+      data-context={runOf(line)}
+      data-context-text={line.text}
+    >
       <Tooltip title={head} description={crumb} disabled={open}>
         {(bind) => (
           <button

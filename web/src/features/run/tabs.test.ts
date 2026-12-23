@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { href, parseRoute, type Route } from '../../app/route'
-import { job } from './testViews'
 import {
-  failureLogJob,
   paneOf,
   resolveTab,
+  withFailure,
   withFinding,
   withJob,
   withPane,
   withPipelineJob,
+  withoutFailure,
   withoutJob,
   withTab,
   type RunRoute,
@@ -36,10 +36,10 @@ describe('resolveTab', () => {
     const back = roundTrip(withTab(run({ tab: 'failures' }), 'summary', undefined, true))
     expect(back.name === 'run' ? resolveTab(back, false, true) : null).toBe('summary')
   })
-  it('sends a log deep link to the failures tab and a job link to the jobs tab', () => {
-    expect(resolveTab(run({ job: 3, line: 9 }), false)).toBe('failures')
-    expect(resolveTab(run({ job: 3, step: 2 }), false)).toBe('failures')
+  it('opens a job on the jobs tab, also when the link points inside its log', () => {
     expect(resolveTab(run({ job: 3 }), false)).toBe('jobs')
+    expect(resolveTab(run({ job: 3, line: 9 }), false)).toBe('jobs')
+    expect(resolveTab(run({ job: 3, step: 2 }), false, true)).toBe('jobs')
   })
   it('lets an explicit tab win, and drops shards when there are none', () => {
     expect(resolveTab(run({ tab: 'graph', job: 3 }), false)).toBe('graph')
@@ -60,6 +60,24 @@ describe('withFinding', () => {
     const open = withFinding(run({ tab: 'insights', job: 7 }), 'PAR001:9f2a')
     expect(roundTrip(open)).toEqual(run({ tab: 'insights', job: 7, open: ['PAR001:9f2a'] }))
     expect(withFinding(open)).toEqual(run({ tab: 'insights', job: 7 }))
+  })
+})
+
+describe('withFailure', () => {
+  it('keeps the open failure and the job of its log in the address, and closes it without leaving the tab', () => {
+    const open = withFailure(run({ tab: 'failures', job: 3, step: 2, line: 9 }), 'f:16aa', 7)
+    expect(roundTrip(open)).toEqual(run({ tab: 'failures', job: 7, open: ['f:16aa'] }))
+    expect(withoutFailure(open)).toEqual(run({ tab: 'failures' }))
+  })
+  it('names the log when a small screen shows it alone', () => {
+    expect(roundTrip(withFailure(run({ tab: 'failures' }), 'f:16aa', 7, 'logs'))).toEqual(
+      run({ tab: 'failures', job: 7, pane: 'logs', open: ['f:16aa'] }),
+    )
+  })
+  it('leaves the job for the other tabs and does not pass the failure on as a group', () => {
+    const open = withFailure(run({ tab: 'failures' }), 'f:16aa', 7)
+    expect(withTab(open, 'jobs')).toEqual(run({ tab: 'jobs', job: 7 }))
+    expect(withJob(open, 8)).toEqual(run({ tab: 'jobs', job: 8 }))
   })
 })
 
@@ -167,39 +185,6 @@ describe('paneOf', () => {
   })
 })
 
-describe('failureLogJob', () => {
-  const ok = job({ id: 1, conclusion: 'success' })
-  const bad = job({ id: 2, conclusion: 'failure' })
-  const worse = job({ id: 3, conclusion: 'timed_out' })
-
-  it('shows the first failed job when none is linked', () => {
-    expect(failureLogJob([ok, bad, worse], run())?.id).toBe(2)
-  })
-  it('shows the linked job when it failed', () => {
-    expect(failureLogJob([ok, bad, worse], run({ job: 3 }))?.id).toBe(3)
-  })
-  it('ignores a job picked on the jobs tab that did not fail', () => {
-    expect(failureLogJob([ok, bad, worse], run({ tab: 'failures', job: 1 }))?.id).toBe(2)
-  })
-  it('keeps a job that did not fail when the link points inside its log', () => {
-    expect(failureLogJob([ok, bad], run({ job: 1, line: 40 }))?.id).toBe(1)
-  })
-  it('falls back to the job that holds a diagnosed failure when no job carries a failed conclusion', () => {
-    const running = job({ id: 5, conclusion: '' })
-    expect(failureLogJob([ok, running], run(), [5])?.id).toBe(5)
-  })
-  it('opens the linked job when it holds a diagnosed failure', () => {
-    const running = job({ id: 5, conclusion: '' })
-    expect(failureLogJob([bad, running], run({ tab: 'failures', job: 5 }), [5])?.id).toBe(5)
-  })
-  it('shows nothing when the diagnosed job is not in the run', () => {
-    expect(failureLogJob([ok], run(), [9])).toBeUndefined()
-  })
-  it('shows nothing for a run with no failed job and no deep link', () => {
-    expect(failureLogJob([ok], run({ job: 1 }))).toBeUndefined()
-  })
-})
-
 describe('run routes in the url', () => {
   it('round-trips the tab, the job, the log position and the pane', () => {
     const routes: Route[] = [
@@ -254,7 +239,6 @@ describe('failure card link', () => {
     const r = parseRoute(href({ ...run(), tab: 'failures', job: 2, step: 4, line: 262 }))
     if (r.name !== 'run') throw new Error('not a run route')
     expect(resolveTab(r, false)).toBe('failures')
-    expect(failureLogJob([job({ id: 2, conclusion: '' })], r, [2])?.id).toBe(2)
-    expect(r.line).toBe(262)
+    expect(r).toMatchObject({ job: 2, step: 4, line: 262 })
   })
 })

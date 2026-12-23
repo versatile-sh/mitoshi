@@ -10,5 +10,4 @@ export type RunLinkSource = {
 }
 
 /** The link to a run: a finished run that failed opens on its Failures tab, every other run on its summary. */
-export const runLink = (r: RunLinkSource): string =>
-  runHref(r, isFailedItem(r) ? { tab: 'failures' } : {})
+export const runLink = (r: RunLinkSource): string => runHref(r, isFailedItem(r) ? { tab: 'failures' } : {})

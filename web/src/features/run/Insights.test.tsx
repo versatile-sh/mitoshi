@@ -41,7 +41,8 @@ const render = (v: RunView, r = route()): string => renderToStaticMarkup(<Insigh
 
 const panel = (html: string, id: string): string => {
   const at = html.indexOf(`<section id="${id}"`)
-  return html.slice(at, html.indexOf('</section>', at))
+  const next = html.indexOf('<section id=', at + 1)
+  return html.slice(at, next < 0 ? undefined : next)
 }
 
 describe('Insights', () => {
@@ -67,6 +68,18 @@ describe('Insights', () => {
       const html = render(run([queue]))
       expect(panel(html, 'findings').replace(/<p class="finding-gaps">.*?<\/p>/, '')).not.toContain('<a ')
       expect(panel(html, 'finding')).toMatch(/<a [^>]*tab=jobs[^>]*step=4[^>]*>.*?Open in Jobs/)
+    })
+
+    it('says each severity once, over the rows that have it, the worst first', () => {
+      const html = panel(
+        render(run([queue, slow, finding({ id: 'D', severity: 'high', title: 'Another' })])),
+        'findings',
+      )
+      expect([...html.matchAll(/finding-group is-(\w+)"[^>]*>(\w+)/g)].map((m) => [m[1], m[2]])).toEqual([
+        ['high', 'High'],
+        ['low', 'Low'],
+      ])
+      expect(html).not.toContain('class="badge')
     })
 
     it('says each figure once', () => {

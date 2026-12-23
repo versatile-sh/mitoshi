@@ -25,6 +25,12 @@ describe('NoLog', () => {
     expect(html).not.toContain('See the steps')
   })
 
+  it('says of a job cancelled while it ran that it left no log, not that a log was deleted', () => {
+    const html = said({ conclusion: 'cancelled', started_at: '2026-12-18T10:00:00Z' })
+    expect(html).toContain('This job left no log')
+    expect(html).not.toContain('deletes')
+  })
+
   it('says that a job cancelled in the queue never started', () => {
     expect(said({ conclusion: 'cancelled' })).toContain('This job never started')
   })

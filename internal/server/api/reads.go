@@ -10,6 +10,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/trail"
 )
 
 const (
@@ -25,31 +26,50 @@ type readOf[V any] struct {
 	err   error
 	since time.Time
 	until time.Time
+	made  trail.Made
 }
 
 type fetchOf[K comparable, V any] func(ctx context.Context, key K, since time.Time, last *readOf[V]) (V, time.Time, error)
 
+type readTurn[K comparable] struct {
+	key   K
+	asked bool
+}
+
+type reading[V any] struct {
+	done chan struct{}
+	got  readOf[V]
+}
+
 type reads[K comparable, V any] struct {
-	now   func() time.Time
-	life  time.Duration
-	wait  time.Duration
-	fetch fetchOf[K, V]
-	turn  chan struct{}
-	mu    sync.Mutex
-	kept  map[K]readOf[V]
-	busy  map[K]chan struct{}
+	now     func() time.Time
+	life    time.Duration
+	wait    time.Duration
+	settled bool
+	fetch   fetchOf[K, V]
+	turn    chan struct{}
+	mu      sync.Mutex
+	kept    map[K]readOf[V]
+	busy    map[readTurn[K]]*reading[V]
 }
 
 func newReads[K comparable, V any](now func() time.Time, life time.Duration, fetch fetchOf[K, V]) *reads[K, V] {
 	return &reads[K, V]{
 		now: now, life: life, wait: readWait, fetch: fetch, turn: make(chan struct{}, readWorkers),
-		kept: map[K]readOf[V]{}, busy: map[K]chan struct{}{},
+		kept: map[K]readOf[V]{}, busy: map[readTurn[K]]*reading[V]{},
 	}
 }
 
-func (r *reads[K, V]) fresh(key K, since time.Time) (readOf[V], bool) {
+func (r *reads[K, V]) unchanging() *reads[K, V] {
+	r.settled = true
+	return r
+}
+
+func (r *reads[K, V]) asked(ctx context.Context) bool { return !r.settled && github.Asked(ctx) }
+
+func (r *reads[K, V]) fresh(ctx context.Context, key K, since time.Time) (readOf[V], bool) {
 	e, ok := r.kept[key]
-	return e, ok && r.now().Before(e.until) && !since.Before(e.since)
+	return e, ok && r.now().Before(e.until) && !since.Before(e.since) && !r.asked(ctx) && e.made.Take(ctx)
 }
 
 func (r *reads[K, V]) last(key K) (V, bool) {
@@ -59,34 +79,37 @@ func (r *reads[K, V]) last(key K) (V, bool) {
 	return e.val, ok && e.err == nil
 }
 
-func (r *reads[K, V]) start(ctx context.Context, key K, since time.Time) chan struct{} {
+func (r *reads[K, V]) start(ctx context.Context, key K, since time.Time) (readOf[V], *reading[V]) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if _, ok := r.fresh(key, since); ok {
-		return nil
+	if e, ok := r.fresh(ctx, key, since); ok {
+		return e, nil
 	}
-	if ch, ok := r.busy[key]; ok {
-		return ch
+	turn := readTurn[K]{key, r.asked(ctx)}
+	if b, ok := r.busy[turn]; ok {
+		return readOf[V]{}, b
 	}
 	var last *readOf[V]
 	if e, ok := r.kept[key]; ok {
 		last = &e
 	}
-	ch := make(chan struct{})
-	r.busy[key] = ch
+	b := &reading[V]{done: make(chan struct{})}
+	r.busy[turn] = b
 	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), readTimeout)
+	bg, made := trail.Making(bg)
 	go func() {
 		defer cancel()
 		r.turn <- struct{}{}
 		val, from, err := r.fetch(bg, key, since, last)
 		<-r.turn
-		r.keep(key, readOf[V]{val: val, err: err, since: from})
-		close(ch)
+		b.got = r.keep(turn, readOf[V]{val: val, err: err, since: from, made: made()})
+		close(b.done)
 	}()
-	return ch
+	return readOf[V]{}, b
 }
 
-func (r *reads[K, V]) keep(key K, e readOf[V]) {
+func (r *reads[K, V]) keep(turn readTurn[K], e readOf[V]) readOf[V] {
+	key := turn.key
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	now := r.now()
@@ -95,7 +118,7 @@ func (r *reads[K, V]) keep(key K, e readOf[V]) {
 		e.since, e.until = time.Time{}, now.Add(readFailLife)
 	}
 	delete(r.kept, key)
-	delete(r.busy, key)
+	delete(r.busy, turn)
 	var oldest K
 	var until time.Time
 	for k, v := range r.kept {
@@ -109,34 +132,38 @@ func (r *reads[K, V]) keep(key K, e readOf[V]) {
 		delete(r.kept, oldest)
 	}
 	r.kept[key] = e
+	return e
 }
 
 func (r *reads[K, V]) gather(ctx context.Context, keys []K, since time.Time) map[K]readOf[V] {
-	chans := make([]chan struct{}, len(keys))
-	for i, key := range keys {
-		chans[i] = r.start(ctx, key, since)
+	out, busy := make(map[K]readOf[V], len(keys)), make(map[K]*reading[V], len(keys))
+	for _, key := range keys {
+		if e, b := r.start(ctx, key, since); b != nil {
+			busy[key] = b
+		} else {
+			out[key] = e
+		}
 	}
 	timer := time.NewTimer(r.wait)
 	defer timer.Stop()
 wait:
-	for _, ch := range chans {
-		if ch == nil {
-			continue
-		}
+	for _, b := range busy {
 		select {
-		case <-ch:
+		case <-b.done:
 		case <-timer.C:
 			break wait
 		case <-ctx.Done():
 			break wait
 		}
 	}
-	out := make(map[K]readOf[V], len(keys))
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	for _, key := range keys {
-		if e, ok := r.fresh(key, since); ok {
-			out[key] = e
+	for key, b := range busy {
+		select {
+		case <-b.done:
+			if !since.Before(b.got.since) {
+				b.got.made.Note(ctx)
+				out[key] = b.got
+			}
+		default:
 		}
 	}
 	return out

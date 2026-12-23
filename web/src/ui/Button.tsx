@@ -43,6 +43,7 @@ export type LinkButtonProps = Omit<HTMLAttributes<HTMLElement>, 'children'> & {
   icon?: IconName
   children?: ReactNode
   external?: boolean
+  apart?: boolean
   label?: string
   variant?: ButtonVariant
   onNavigate?: () => void
@@ -51,12 +52,13 @@ export type LinkButtonProps = Omit<HTMLAttributes<HTMLElement>, 'children'> & {
 
 const isRoute = (href: string, external: boolean | undefined): boolean => !external && href.startsWith('#')
 
-/** A button that navigates (ghost unless `variant` says otherwise): a router button for `#/` targets, a real link for external and server addresses. */
+/** A button that navigates (ghost unless `variant` says otherwise): a router button for `#/` targets, a real link for external and server addresses; `apart` opens a page of this server in a new tab. */
 export const LinkButton = ({
   href,
   icon,
   children,
   external,
+  apart,
   label,
   variant = 'ghost',
   download,
@@ -89,7 +91,7 @@ export const LinkButton = ({
       aria-label={label}
       {...(download === undefined ? {} : { download })}
       {...rest}
-      {...(external ? { target: '_blank', rel: 'noreferrer noopener' } : {})}
+      {...(external || apart ? { target: '_blank', rel: 'noreferrer noopener' } : {})}
     >
       {body}
     </a>

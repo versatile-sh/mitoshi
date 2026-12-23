@@ -24,4 +24,6 @@ const UNTIMED: ReadonlySet<Route['name']> = new Set([
 
 /** Whether what a route shows depends on the time range, so that the top bar offers it. */
 export const readsTimeRange = (route: Route): boolean =>
-  !UNTIMED.has(route.name) && !(route.name === 'repo' && route.tab === 'prs')
+  !UNTIMED.has(route.name) &&
+  !(route.name === 'repo' && route.tab === 'prs') &&
+  !(route.name === 'e2e' && route.test !== undefined)

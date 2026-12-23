@@ -29,9 +29,7 @@ export const DrawerHead = ({ title, sub, actions, closeLabel = 'Close', onClose 
       <h2 className="drawer-title">{title}</h2>
       {sub ? <div className="drawer-sub">{sub}</div> : null}
     </div>
-    <div className="drawer-tools">
-      {actions}
-      <Button variant="ghost" icon="x" aria-label={closeLabel} onClick={onClose} />
-    </div>
+    {actions ? <div className="drawer-tools">{actions}</div> : null}
+    <Button variant="ghost" icon="x" className="drawer-close" aria-label={closeLabel} onClick={onClose} />
   </header>
 )

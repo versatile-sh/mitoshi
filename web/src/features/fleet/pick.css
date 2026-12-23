@@ -56,6 +56,10 @@
 .pick-foot > .badge {
   flex: none;
 }
+.pick-marks {
+  display: flex;
+  gap: var(--space-1);
+}
 .pick-figures {
   display: flex;
   gap: var(--space-3);
