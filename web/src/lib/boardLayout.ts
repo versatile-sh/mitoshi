@@ -1,0 +1,219 @@
+import {
+  asSeen,
+  isFolded,
+  isSplit,
+  lined,
+  snapped,
+  type Dir,
+  type Drop,
+  type Node,
+  type Pane,
+  type Side,
+} from './board'
+import { clamp, sum } from './stats'
+
+export type Room = { w: number; h: number }
+
+/** A place on the board in whole pixels. */
+export type Box = Room & { x: number; y: number }
+
+/** What a layout keeps to: the least room of a pane, the gap between two of them and the thickness of a folded one. */
+export type Measures = { floor: (p: Pane) => Room; gap: number; bar: number }
+
+/** The line between two parts of a split. Pulled along the split it may stand from `low` to `high`; at `base` the part before it would have no room, and both parts together have `both`. */
+export type Line = {
+  id: string
+  dir: Dir
+  path: readonly number[]
+  between: readonly [number, number]
+  box: Box
+  at: number
+  base: number
+  both: number
+  low: number
+  high: number
+  from: number
+  length: number
+  seen: readonly number[]
+}
+
+export type Laid = { boxes: ReadonlyMap<string, Box>; lines: readonly Line[] }
+
+const leastOf = (n: Node, m: Measures): Room => {
+  if (isFolded(n) && !isSplit(n)) return { w: m.bar, h: m.bar }
+  if (!isSplit(n)) return m.floor(n)
+  const parts = n.parts.map((p) => leastOf(p, m))
+  const gaps = m.gap * (parts.length - 1)
+  const wide = parts.map((p) => p.w)
+  const high = parts.map((p) => p.h)
+  return n.dir === 'row'
+    ? { w: sum(wide) + gaps, h: Math.max(...high) }
+    : { w: Math.max(...wide), h: sum(high) + gaps }
+}
+
+type Want = { share: number; floor: number }
+
+/** Shares room out by size, but never less than the floor of a part; floors that do not fit together shrink alike. */
+const sharedOut = (total: number, wants: readonly Want[]): number[] => {
+  const least = sum(wants.map((w) => w.floor))
+  if (least >= total) return wants.map((w) => (least > 0 ? (total * w.floor) / least : 0))
+  const held = new Set<Want>()
+  for (;;) {
+    const open = wants.filter((w) => !held.has(w))
+    const room = total - sum([...held].map((w) => w.floor))
+    const shares = sum(open.map((w) => w.share))
+    const sizeOf = (w: Want): number => (shares > 0 ? (room * w.share) / shares : room / open.length)
+    const short = open.filter((w) => sizeOf(w) < w.floor)
+    if (short.length === 0) return wants.map((w) => (held.has(w) ? w.floor : sizeOf(w)))
+    for (const w of short) held.add(w)
+  }
+}
+
+const inWholePixels = (sizes: readonly number[]): number[] => {
+  let exact = 0
+  let done = 0
+  return sizes.map((s) => {
+    exact += s
+    const size = Math.round(exact) - done
+    done += size
+    return size
+  })
+}
+
+const openFrom = (parts: readonly Node[], from: number, step: 1 | -1): number => {
+  for (let i = from; ; i += step) {
+    const p = parts[i]
+    if (!p) return -1
+    if (!isFolded(p)) return i
+  }
+}
+
+/** Where every pane of a board stands in a room and where the lines are that can be pulled. The panes fill the room exactly; when it is too small for all floors, all give in alike. */
+export const laidOut = (root: Node, room: Room, m: Measures): Laid => {
+  const boxes = new Map<string, Box>()
+  const lines: Line[] = []
+  const lay = (n: Node, box: Box, path: readonly number[]): void => {
+    if (!isSplit(n)) {
+      boxes.set(n.id, box)
+      return
+    }
+    const row = n.dir === 'row'
+    const from = row ? box.x : box.y
+    const length = row ? box.w : box.h
+    const total = Math.max(0, length - m.gap * (n.parts.length - 1))
+    const closed = isFolded(n)
+    const thick = Math.min(m.bar, total / n.parts.length)
+    const isBar = (p: Node): boolean => !closed && isFolded(p)
+    const floors = n.parts.map((p) => {
+      const least = leastOf(p, m)
+      return isBar(p) ? 0 : row ? least.w : least.h
+    })
+    const open = sharedOut(
+      total - thick * n.parts.filter(isBar).length,
+      n.parts.map((p, i) => ({ share: isBar(p) ? 0 : p.size, floor: floors[i] ?? 0 })),
+    )
+    const seen = inWholePixels(n.parts.map((p, i) => (isBar(p) ? thick : (open[i] ?? 0))))
+    const starts = seen.map((_, i) => from + sum(seen.slice(0, i)) + m.gap * i)
+    n.parts.forEach((p, i) => {
+      const start = starts[i] ?? from
+      const size = seen[i] ?? 0
+      lay(p, row ? { ...box, x: start, w: size } : { ...box, y: start, h: size }, [...path, i])
+      if (i === n.parts.length - 1) return
+      const a = openFrom(n.parts, i, -1)
+      const b = openFrom(n.parts, i + 1, 1)
+      if (closed || a < 0 || b < 0) return
+      const end = start + size
+      const before = seen[a] ?? 0
+      const after = seen[b] ?? 0
+      const at = end + m.gap / 2
+      const base = at - before
+      lines.push({
+        id: `${path.join('.')}/${i}`,
+        dir: n.dir,
+        path,
+        between: [a, b],
+        box: row ? { ...box, x: end, w: m.gap } : { ...box, y: end, h: m.gap },
+        at,
+        base,
+        both: before + after,
+        low: base + Math.min(before, floors[a] ?? 0),
+        high: base + before + after - Math.min(after, floors[b] ?? 0),
+        from,
+        length,
+        seen,
+      })
+    })
+  }
+  lay(root, { x: 0, y: 0, w: Math.floor(room.w), h: Math.floor(room.h) }, [])
+  return { boxes, lines }
+}
+
+const FRACTIONS = [1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4]
+
+/** Where a pulled line comes to rest: near a quarter, a third or the half of its split, or in line with another one, it snaps there. */
+export const restOf = (line: Line, lines: readonly Line[], to: number, within: number): number => {
+  const others = lines.filter((l) => l.dir === line.dir && l.id !== line.id).map((l) => l.at)
+  const places = [...FRACTIONS.map((f) => line.from + line.length * f), ...others]
+  return snapped(
+    clamp(to, line.low, line.high),
+    places.filter((p) => p >= line.low && p <= line.high),
+    within,
+  )
+}
+
+/** The board after one of its lines was pulled to a place. */
+export const pulled = (root: Node, line: Line, to: number): Node =>
+  lined(
+    asSeen(root, line.path, line.seen),
+    line.path,
+    line.between,
+    line.both > 0 ? (clamp(to, line.low, line.high) - line.base) / line.both : 0.5,
+  )
+
+/** The board after the two parts beside a line were made the same size. */
+export const evenedAt = (root: Node, line: Line): Node => pulled(root, line, line.base + line.both / 2)
+
+export type Point = { x: number; y: number }
+
+const sideOf = (box: Box, { x, y }: Point): Side => {
+  const across = box.w > 0 ? (x - box.x) / box.w - 0.5 : 0
+  const down = box.h > 0 ? (y - box.y) / box.h - 0.5 : 0
+  if (Math.abs(across) > Math.abs(down)) return across < 0 ? 'left' : 'right'
+  return down < 0 ? 'top' : 'bottom'
+}
+
+const isIn = (box: Box, { x, y }: Point, gap: number): boolean =>
+  x >= box.x && x <= box.x + box.w + gap && y >= box.y && y <= box.y + box.h + gap
+
+/** Where a pane that is held at a point would land: along the edge of the board when that is nearer than `rim`, else at the nearest side of the pane below it. */
+export const dropAt = (laid: Laid, room: Room, point: Point, rim: number): Drop | null => {
+  const { x, y } = point
+  const edges: [Side, number][] = [
+    ['left', x],
+    ['right', room.w - x],
+    ['top', y],
+    ['bottom', room.h - y],
+  ]
+  const edge = edges.toSorted((a, b) => a[1] - b[1])[0]
+  if (laid.boxes.size > 1 && edge && edge[1] < rim) return { side: edge[0], on: null }
+  for (const [id, box] of laid.boxes) if (isIn(box, point, 1)) return { side: sideOf(box, point), on: id }
+  return null
+}
+
+const partOf = (box: Box, side: Side, share: number): Box => {
+  const w = side === 'left' || side === 'right' ? Math.round(box.w * share) : box.w
+  const h = side === 'top' || side === 'bottom' ? Math.round(box.h * share) : box.h
+  return {
+    x: side === 'right' ? box.x + box.w - w : box.x,
+    y: side === 'bottom' ? box.y + box.h - h : box.y,
+    w,
+    h,
+  }
+}
+
+/** The place that a drop would take, to mark it on the board: half of the pane it lands on, or a band along the edge. */
+export const markOf = (laid: Laid, room: Room, drop: Drop): Box | null => {
+  if (drop.on === null) return partOf({ x: 0, y: 0, ...room }, drop.side, drop.share ?? 1 / 3)
+  const box = laid.boxes.get(drop.on)
+  return box ? partOf(box, drop.side, 1 / 2) : null
+}
