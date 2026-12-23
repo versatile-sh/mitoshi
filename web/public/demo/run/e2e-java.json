@@ -216,7 +216,7 @@
    "failure_groups": [
     {
      "id": "862f25adcd4d9f7b",
-     "rule": 2,
+     "rule": 3,
      "message": "java.lang.IllegalStateException: no healthy upstream for eu-west",
      "count": 2,
      "tests": [

@@ -48,6 +48,7 @@ import {
   withJob,
   withPane,
   withTab,
+  withTabAlone,
   withoutJob,
   type RunRoute,
   type RunTab,
@@ -111,7 +112,8 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
 
   const onTab = (t: RunTab) => {
     if (isPipelineView(t)) rememberPipelineView(t)
-    if (t !== 'compare') go(withTab(route, t, job?.id, opensOnFailures))
+    if (t === 'compare') return
+    go(stacked ? withTabAlone(route, t, opensOnFailures) : withTab(route, t, job?.id, opensOnFailures))
   }
   const choose = (id: number) => go(withJob(route, id, paneOf(route, job?.id)))
   const showPane = (id: number) => (pane: JobPane, at?: Pick<LogFocus, 'step' | 'line'>) =>
