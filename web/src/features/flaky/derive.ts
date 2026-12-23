@@ -8,13 +8,15 @@ export const flipPct = (rate: number): string => `${rate > 0 ? Math.max(1, Math.
 /** The badge tone of a flip rate: half the commits or more is danger, 20% or more is a warning. */
 export const flipTone = (rate: number): Tone => (rate >= 0.5 ? 'danger' : rate >= 0.2 ? 'warn' : 'neutral')
 
+const isFailure = (o: Observation): boolean => o.status === 'failed' || o.status === 'error'
+
 /** Sparkline bars of the observations, oldest first: failures tall and red, passes short and green. */
 export const historyPoints = (obs: readonly Observation[], max = 40): SparkPoint[] =>
   obs
     .slice(0, max)
     .toReversed()
     .map((o) => {
-      const failed = o.status === 'failed' || o.status === 'error'
+      const failed = isFailure(o)
       return {
         value: failed ? 2 : 1,
         tone: failed ? 'danger' : o.status === 'passed' ? 'ok' : 'neutral',
@@ -26,9 +28,29 @@ export type Impact = { failed: number; total: number }
 
 /** How many of the observed runs failed or errored, out of all the runs the test was seen in. */
 export const impactOf = (obs: readonly Observation[]): Impact => ({
-  failed: obs.filter((o) => o.status === 'failed' || o.status === 'error').length,
+  failed: obs.filter(isFailure).length,
   total: obs.length,
 })
+
+export type FlakyCommit = { sha: string; branch: string; flip: boolean; both: boolean; runs: Observation[] }
+
+/** The observations by commit, in the order they come: a commit that both failed and passed is what makes a test flaky. Without a sha, a run stands alone. */
+export const commitsOf = (obs: readonly Observation[]): FlakyCommit[] => {
+  const groups = new Map<string, Observation[]>()
+  for (const o of obs) {
+    const key = o.sha || `run ${o.run_id}`
+    const runs = groups.get(key)
+    if (runs) runs.push(o)
+    else groups.set(key, [o])
+  }
+  return [...groups.values()].map((runs) => ({
+    sha: runs[0]?.sha ?? '',
+    branch: runs[0]?.branch ?? '',
+    flip: runs.some((o) => o.flip),
+    both: runs.some(isFailure) && runs.some((o) => o.status === 'passed'),
+    runs,
+  }))
+}
 
 /** One row per test and browser project: the same test under two projects is two rows. */
 export const testKey = (t: Pick<FlakyTest, 'repo' | 'suite' | 'name' | 'project'>): string =>
