@@ -1590,13 +1590,21 @@ a.row-link {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--gutter-card);
 }
+.stat-tiles:has(> :nth-child(3):last-child) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 @container page (max-width: 56rem) {
-  .stat-tiles {
+  .stat-tiles,
+  .stat-tiles:has(> :nth-child(3):last-child) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stat-tiles > :nth-child(odd):last-child {
+    grid-column: 1 / -1;
   }
 }
 @container page (max-width: 23rem) {
-  .stat-tiles {
+  .stat-tiles,
+  .stat-tiles:has(> :nth-child(3):last-child) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
