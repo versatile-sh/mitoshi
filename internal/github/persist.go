@@ -16,7 +16,6 @@ import (
 
 const (
 	cacheKindHTTP   = "http"
-	cacheKindLog    = "log"
 	doneMarker      = "done|"
 	maxCacheBytes   = 64 << 20
 	maxEntryBytes   = 1 << 20

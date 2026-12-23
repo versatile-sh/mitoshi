@@ -210,7 +210,7 @@ func (d *DiagSource) heldLog(ctx context.Context, repo string, jobID int64) (mod
 	if l, ok := d.logs.get(key); ok {
 		return l, true
 	}
-	raw, ok := d.c.Saved(ctx, cacheKindLog, d.c.base+"|"+key)
+	raw, ok := d.c.Saved(ctx, model.CacheKindLog, d.c.base+"|"+key)
 	var rec logRecord
 	if !ok || json.Unmarshal(raw, &rec) != nil {
 		return model.JobLog{}, false
@@ -225,7 +225,7 @@ func (d *DiagSource) keepLog(ctx context.Context, repo string, jobID int64, l mo
 	key := logKey(repo, jobID)
 	d.logs.put(key, l)
 	if raw, err := json.Marshal(logRecord{Text: l.Text, SkippedLines: l.SkippedLines, Truncated: l.Truncated}); err == nil {
-		d.c.Save(ctx, cacheKindLog, d.c.base+"|"+key, raw)
+		d.c.Save(ctx, model.CacheKindLog, d.c.base+"|"+key, raw)
 	}
 }
 

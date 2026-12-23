@@ -189,7 +189,7 @@ What each table of the database holds, and what ends a row of it. The erasure of
 | `run_follows` | Which runs a person follows, what was last seen of each and the sinks that hear how it ends, under a hash of the login | A day after the run ended, or when the person stops following it |
 | `webhook_deliveries` | Ids of handled deliveries | 48 hours |
 | `jobs` | Background work: ids, never content | When done; a failed one after 14 days |
-| `cache_entries` | Answers of GitHub, and what each job did with its caches as its log told, in local mode only | The oldest first, above 256 MB |
+| `cache_entries` | Answers of GitHub, and what each job did with its caches as its log told, in local mode only | The oldest first, above 256 MB; job logs already above 128 MB |
 | `schema_migrations` | Versions of the schema | Never |
 
 ## Limits of a request
