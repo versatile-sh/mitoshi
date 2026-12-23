@@ -176,7 +176,7 @@ export const RulesTab = ({ view }: { view: AlertingView }) => {
     saver,
     toggle: (id, enabled) => {
       void saver.save({ detectors: { [id]: { enabled } } }).then((ok) => {
-        if (ok) refreshAlerting(dispatch)
+        if (ok) void refreshAlerting(dispatch)
       })
     },
   }

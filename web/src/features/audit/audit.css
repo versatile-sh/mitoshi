@@ -19,6 +19,7 @@
   flex-wrap: wrap;
   align-items: end;
   gap: var(--space-3);
+  padding: var(--space-3) var(--pad-card);
 }
 .au-filter-actions {
   display: flex;

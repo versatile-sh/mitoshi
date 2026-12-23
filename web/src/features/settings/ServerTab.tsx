@@ -122,7 +122,7 @@ const Reading = ({ doc, edited, saver }: { doc: SettingsDoc; edited: Edited[]; s
       const flag = doc.config.flags.find((x) => x.key === f.flag)?.flag
       const disabled = !doc.writable || saver.saving || flag !== undefined
       const set = (next: string | undefined) => {
-        saver.clear()
+        saver.touch(f.path)
         drafts.edit((d) => ({ ...d, [f.key]: next }))
       }
       const error = typo || saver.errors[f.path]
@@ -475,7 +475,7 @@ export const ServerTab = ({ doc }: { doc: SettingsDoc }) => {
   const saver = useSave()
   const edited = editedOf(doc, drafts.use())
   const changes = edited.filter((f) => f.changed).length
-  const wrong = edited.filter((f) => f.error !== '').length
+  const wrong = edited.filter((e) => e.error !== '' || saver.errors[e.field.path]).length
   const save = async () => {
     if (changes === 0 || wrong > 0 || !(await saver.save(patchOf(edited)))) return
     drafts.clear()
@@ -493,7 +493,7 @@ export const ServerTab = ({ doc }: { doc: SettingsDoc }) => {
           saved={saver.notice}
           {...(saver.problem ? { problem: saver.problem.detail || saver.problem.title } : {})}
           onDiscard={() => {
-            saver.clear()
+            saver.touch(...Object.keys(saver.errors))
             drafts.clear()
           }}
         />

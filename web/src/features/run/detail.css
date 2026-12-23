@@ -47,10 +47,27 @@
     order: 1;
   }
 }
+@container job (inline-size < 24rem) {
+  .job-detail .cell-meta {
+    display: none;
+  }
+  .cell-actions > .job-views > .segmented-host > .segmented {
+    --seg-w: 4.5rem;
+  }
+}
 .sheet-views {
+  display: flex;
   flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   padding: var(--space-2) var(--space-5);
   border-block-end: 1px solid var(--line);
+}
+.sheet-tools {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
 }
 :is(.sheet-views, .job-detail) .segmented-host,
 :is(.sheet-views, .job-detail) .job-views {
@@ -218,6 +235,15 @@
     grid-template-columns: minmax(0, 1fr) 3rem 3.75rem 0.875rem;
   }
   .is-steps :is(.step-load, .step-change) {
+    display: none;
+  }
+}
+@container jobs (inline-size < 26rem) {
+  .is-steps > .jobs-head,
+  .is-steps .job-row {
+    grid-template-columns: minmax(0, 1fr) 3.75rem 0.875rem;
+  }
+  .is-steps .step-share {
     display: none;
   }
 }

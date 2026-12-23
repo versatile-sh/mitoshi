@@ -3,15 +3,26 @@ import { api, pendingPoll } from '../../api/api'
 import { timeQuery, useTimeRange, type TimeQuery } from '../../app/range'
 import { sameOrg } from '../../lib/workspace'
 import { ownerOf } from '../../lib/repo'
+import { underWorkflow, workflowOf } from '../../lib/workflow'
 import type { Answer } from '../fleet/firstRead'
 import { useActiveOrg } from '../workspace/org'
 import { readPanels } from './panelConfig'
-import type { Overview, PanelSpec } from './types'
+import type { Overview, PanelSpec, RepoCardData } from './types'
+
+const underOwnWorkflow = (card: RepoCardData): RepoCardData => ({
+  ...card,
+  ...(card.last_run ? { last_run: underWorkflow(card.last_run) } : {}),
+  ...(card.reason?.workflow
+    ? { reason: { ...card.reason, workflow: workflowOf(card.reason.workflow) } }
+    : {}),
+  ...(card.history ? { history: { ...card.history, main: underWorkflow(card.history.main) } } : {}),
+})
 
 const overviewApi = api.injectEndpoints({
   endpoints: (b) => ({
     overview: b.query<Overview, TimeQuery & { org: string }>({
       query: ({ since, until, org }) => ({ path: 'overview', params: { since, until, org } }),
+      transformResponse: (body: Overview) => ({ ...body, repos: body.repos.map(underOwnWorkflow) }),
       providesTags: ['Live'],
     }),
     panels: b.query<readonly PanelSpec[], void>({

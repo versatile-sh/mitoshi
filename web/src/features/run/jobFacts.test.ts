@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { findingsOfJob, hasSamples, jobFacts } from './jobFacts'
+import { findingsOfJob, hasSamples, jobFacts, shardLabel } from './jobFacts'
 import { finding, job } from './testViews'
 
 describe('jobFacts', () => {
@@ -26,6 +26,12 @@ describe('findingsOfJob', () => {
       finding({ id: 'e', target: 'unrelated' }),
     ]
     expect(findingsOfJob(all, j).map((f) => f.id)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('gives the first shard its number, which the server leaves out', () => {
+    const first = job({ id: 8, name: 'portability (0)', group: 'portability' })
+    expect(shardLabel(first)).toBe('shard 0')
+    expect(findingsOfJob([finding({ target: 'portability · shard 0' })], first)).toHaveLength(1)
   })
 
   it('matches the job name carried in the untrusted block', () => {

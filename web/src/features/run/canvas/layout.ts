@@ -119,35 +119,39 @@ const inSheet = (stages: readonly (readonly Size[])[], gaps: Gaps, flow: Flow): 
 
 type Room = { down: number; whole: number }
 
+const wantedBy = (id: string, near: Near, middle: ReadonlyMap<string, number>): number => {
+  const around = near.get(id) ?? EMPTY
+  if (around.length === 0) return middle.get(id) ?? 0
+  let sum = 0
+  for (const other of around) sum += middle.get(other) ?? 0
+  return sum / around.length
+}
+
 const settle = (column: Item[], near: Near, middle: Map<string, number>, { down, whole }: Room): void => {
-  const want = new Map(
-    column.map((b) => {
-      const around = near.get(b.id) ?? EMPTY
-      const mean = around.reduce((sum, id) => sum + (middle.get(id) ?? 0), 0) / around.length
-      return [b.id, around.length > 0 ? mean : (middle.get(b.id) ?? 0)]
-    }),
-  )
+  const want = new Map(column.map((b) => [b.id, wantedBy(b.id, near, middle)] as const))
   column.sort((a, b) => (want.get(a.id) ?? 0) - (want.get(b.id) ?? 0))
-  const blocks: { sum: number; n: number; members: { id: string; offset: number }[] }[] = []
+  const offsets: number[] = []
+  const blocks: { sum: number; n: number }[] = []
   let offset = 0
   column.forEach((b, i) => {
     const above = column[i - 1]
     if (above) offset += above.height / 2 + down + b.height / 2
-    let block = { sum: (want.get(b.id) ?? 0) - offset, n: 1, members: [{ id: b.id, offset }] }
+    offsets.push(offset)
+    const block = { sum: (want.get(b.id) ?? 0) - offset, n: 1 }
     for (let last = blocks.at(-1); last && last.sum / last.n > block.sum / block.n; last = blocks.at(-1)) {
+      block.sum = last.sum + block.sum
+      block.n += last.n
       blocks.pop()
-      block = {
-        sum: last.sum + block.sum,
-        n: last.n + block.n,
-        members: [...last.members, ...block.members],
-      }
     }
     blocks.push(block)
   })
   const least = (column[0]?.height ?? 0) / 2
   const most = whole - (column.at(-1)?.height ?? 0) / 2 - offset
-  for (const b of blocks)
-    for (const m of b.members) middle.set(m.id, clamp(b.sum / b.n, least, most) + m.offset)
+  let i = 0
+  for (const { sum, n } of blocks) {
+    const top = clamp(sum / n, least, most)
+    for (const end = i + n; i < end; i++) middle.set(column[i]?.id ?? '', top + (offsets[i] ?? 0))
+  }
 }
 
 const routed = (

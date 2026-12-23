@@ -204,6 +204,9 @@
   padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5);
   border-block-end: 1px solid var(--line);
 }
+.drawer-head:not(:has(> .drawer-titles > .drawer-sub)) {
+  align-items: center;
+}
 .drawer-titles {
   grid-area: titles;
   display: grid;
@@ -237,6 +240,9 @@
 }
 @container drawer (width < 28rem) {
   .drawer-head {
+    grid-template: 'titles close' / minmax(0, 1fr) auto;
+  }
+  .drawer-head:has(> .drawer-tools) {
     grid-template: 'titles close' 'tools tools' / minmax(0, 1fr) auto;
   }
 }
@@ -376,6 +382,10 @@
 }
 .fill-grid > .cell[data-panel-size='grow'] {
   flex: 1 0 min(100%, var(--fill-min, 14rem));
+}
+@property --frame-cols {
+  syntax: '*';
+  inherits: false;
 }
 .page .panel-frame {
   display: flex;

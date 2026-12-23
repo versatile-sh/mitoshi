@@ -23,18 +23,21 @@ const alertingApi = api.injectEndpoints({
   }),
 })
 
-/** Reads the rules, the sinks and what they did again after a change of the settings. */
-export const refreshAlerting = (
+/** Reads the rules, the sinks and what they did again after a change of the settings; it is done once the page knows the new ones. */
+export const refreshAlerting = async (
   dispatch: (
     action: ReturnType<
       typeof alertingApi.endpoints.alerting.initiate | typeof alertingApi.endpoints.alertEffect.initiate
     >,
   ) => unknown,
-): void => {
-  void dispatch(alertingApi.endpoints.alerting.initiate(undefined, { forceRefetch: true, subscribe: false }))
+): Promise<void> => {
+  const view = dispatch(
+    alertingApi.endpoints.alerting.initiate(undefined, { forceRefetch: true, subscribe: false }),
+  )
   void dispatch(
     alertingApi.endpoints.alertEffect.initiate(undefined, { forceRefetch: true, subscribe: false }),
   )
+  await view
 }
 
 export const {
