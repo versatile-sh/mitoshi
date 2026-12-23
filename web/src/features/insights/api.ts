@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { api, pendingPoll } from '../../api/api'
-import { timeQuery, useTimeRange } from '../../app/range'
+import { timeQuery, useTimeRange, type TimeRange } from '../../app/range'
 import { useScopeRepo } from '../../app/route'
 import { useVariables } from '../../app/variables'
 import { useActiveOrg } from '../workspace/org'
@@ -10,7 +10,7 @@ import { readFindings, type FindingsReport } from './types'
 
 type FindingsArg = { since: string; until?: string; org: string; repo?: string }
 
-const insightsApi = api.injectEndpoints({
+export const insightsApi = api.injectEndpoints({
   endpoints: (b) => ({
     findings: b.query<FindingsReport, FindingsArg>({
       query: ({ since, until, org, repo }) => ({ path: 'findings', params: { since, until, org, repo } }),
@@ -22,6 +22,13 @@ const insightsApi = api.injectEndpoints({
 
 export const { useFindingsQuery } = insightsApi
 
+/** What the findings of a time range are asked with, those of the open repository alone inside one. */
+export const findingsArg = (time: TimeRange, org: string, repo: string | null): FindingsArg => ({
+  ...timeQuery(time),
+  org,
+  ...(repo ? { repo } : {}),
+})
+
 /** The findings of the analysed runs in the selected time range: `data` narrowed to the selected repositories and workflows with its coverage, `everywhere` to the workflows alone. An open repository is asked for by name, so none of its runs is left out for another one. */
 export const useInsights = () => {
   const time = useTimeRange()
@@ -29,10 +36,7 @@ export const useInsights = () => {
   const org = useActiveOrg()
   const scope = useScopeRepo()
   const [pending, setPending] = useState(0)
-  const result = useFindingsQuery(
-    { ...timeQuery(time), org, ...(scope ? { repo: scope } : {}) },
-    { ...pendingPoll(pending) },
-  )
+  const result = useFindingsQuery(findingsArg(time, org, scope), { ...pendingPoll(pending) })
   const answer = result.data
   const reported = (answer?.coverage.pending ?? 0) + (answer?.coverage.comparing ?? 0)
   if (reported !== pending) setPending(reported)
