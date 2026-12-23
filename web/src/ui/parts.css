@@ -846,7 +846,7 @@ h1.page-title {
   .cell-head .cell-meta:not(.is-beside) {
     order: 1;
     flex-basis: 100%;
-    margin-block-start: calc(var(--space-2) * -1);
+    margin-block-start: calc(var(--space-1) * -1);
   }
   .cell-head:has(> .cell-actions > :is(.btn, .popover, .switch, .segmented-host)) .cell-meta {
     margin-block-start: 0;
