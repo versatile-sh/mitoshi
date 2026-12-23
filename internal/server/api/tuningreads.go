@@ -9,9 +9,11 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/cost"
 	"github.com/versatile-sh/mitoshi/internal/detect"
+	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
+	"github.com/versatile-sh/mitoshi/internal/trail"
 	"github.com/versatile-sh/mitoshi/internal/tuning"
 )
 
@@ -46,9 +48,9 @@ func (s *Handlers) newTuningReads() *tuningReads {
 		usage:     newReads(s.now, storageLife, storedRead(s, model.StorageSource.CacheUsage)),
 		caches:    newReads(s.now, storageLife, storedRead(s, model.StorageSource.Caches)),
 		artifacts: newReads(s.now, storageLife, storedRead(s, model.StorageSource.Artifacts)),
-		files:     newReads(s.now, filesLife, s.fetchFile),
-		samples:   newReads(s.now, samplesLife, s.fetchSamples),
-		logs:      newReads(s.now, cacheLogLife, s.fetchJobCaches),
+		files:     newReads(s.now, filesLife, s.fetchFile).unchanging(),
+		samples:   newReads(s.now, samplesLife, s.fetchSamples).unchanging(),
+		logs:      newReads(s.now, cacheLogLife, s.fetchJobCaches).unchanging(),
 	}
 }
 
@@ -80,6 +82,7 @@ func (s *Handlers) fetchFile(ctx context.Context, key workflowFile, since time.T
 }
 
 func (s *Handlers) fetchSamples(ctx context.Context, ref model.RunRef, since time.Time, _ *readOf[map[int64]tuning.Reading]) (map[int64]tuning.Reading, time.Time, error) {
+	ctx = github.WithHeld(trail.Without(ctx))
 	v, err := s.loader.one(ctx, scanRef{repo: ref.Repo, rs: model.RunSummary{RunRef: ref}})
 	if err != nil {
 		return nil, since, err

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
-	"strings"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
@@ -68,13 +67,9 @@ func (s *Handlers) preferenceOwner(w http.ResponseWriter, r *http.Request) (pref
 		httpx.WriteProblemCode(w, r, http.StatusForbidden, model.CodeNotLinked, guard.MsgLinkRequired)
 		return preferenceOwner{}, false
 	}
-	subject := sess.Sub()
-	if subject == "" {
-		subject = strings.ToLower(sess.Login())
-	}
 	return preferenceOwner{
 		store: st,
-		key:   sess.Provider() + "\x00" + subject,
+		key:   sess.Person(),
 		actor: auth.ActorOf(s.G.UserOf(sess)),
 	}, true
 }

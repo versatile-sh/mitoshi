@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useConfig } from '../../app/config'
-import { Button, Dialog, ErrorState, SelectField, TextField, Tip } from '../../ui'
+import { Button, Dialog, DialogActions, ErrorState, SelectField, TextField, Tip } from '../../ui'
 import { useQuarantineMutation, useUnquarantineMutation, type QuarantineArg } from './api'
 import { endOf, termText, terms, type Term } from './quarantine'
 import type { Quarantine } from './types'
@@ -19,6 +19,22 @@ export const useQuarantining = (): Quarantining => {
       config.mode === 'server'
         ? 'Only an admin of this workspace can quarantine or lift a test.'
         : 'Quarantine is not available in the demo.',
+  }
+}
+
+/** What this reader may do with the quarantine of a test: lift the one it has at once, or be asked about a new one. */
+export const useAside = (repo: string, held: Quarantine | null | undefined) => {
+  const may = useQuarantining()
+  const [lift, { isLoading }] = useUnquarantineMutation()
+  const aside = held && !held.expired ? held : null
+  return {
+    aside,
+    reason: may.allowed ? null : may.reason,
+    off: !may.allowed || isLoading,
+    act: (ask: () => void): void => {
+      if (aside) void lift({ repo, suite: aside.suite, name: aside.name })
+      else ask()
+    },
   }
 }
 
@@ -69,14 +85,14 @@ export const QuarantineDialog = ({ target, onClose }: { target: QuarantineTarget
           }}
         />
         {isError ? <ErrorState error={error} /> : null}
-        <div className="fk-form-actions">
+        <DialogActions>
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button variant="primary" type="submit" disabled={isLoading}>
             Quarantine
           </Button>
-        </div>
+        </DialogActions>
       </form>
     </Dialog>
   )
@@ -90,25 +106,16 @@ export const QuarantineButton = ({
   target: QuarantineTarget
   held: Quarantine | null | undefined
 }) => {
-  const may = useQuarantining()
+  const { aside, reason, off, act } = useAside(target.repo, held)
   const [open, setOpen] = useState(false)
-  const [lift, { isLoading }] = useUnquarantineMutation()
-  const aside = held && !held.expired ? held : null
   const button = (
-    <Button
-      variant="ghost"
-      disabled={!may.allowed || isLoading}
-      onClick={() => {
-        if (aside) void lift({ repo: target.repo, suite: aside.suite, name: aside.name })
-        else setOpen(true)
-      }}
-    >
+    <Button variant="ghost" disabled={off} onClick={() => act(() => setOpen(true))}>
       {aside ? 'Lift quarantine' : 'Quarantine'}
     </Button>
   )
   return (
     <>
-      {may.allowed ? button : <Tip tip={may.reason}>{button}</Tip>}
+      {reason ? <Tip tip={reason}>{button}</Tip> : button}
       {open ? <QuarantineDialog target={target} onClose={() => setOpen(false)} /> : null}
     </>
   )

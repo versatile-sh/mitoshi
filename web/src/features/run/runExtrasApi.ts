@@ -1,4 +1,5 @@
 import { api, type RunKey } from '../../api/api'
+import type { Freshness } from '../../model/types'
 import type { Annotation } from '../diagnosis/types'
 
 /** One artifact of a run, as the provider lists it; the bytes are never served here. */
@@ -12,13 +13,13 @@ export type RunArtifact = {
 }
 
 /** `GET /api/run/artifacts`: `url` is the run page on the provider, where the artifacts download. */
-export type RunArtifacts = { url?: string; artifacts: RunArtifact[]; truncated: boolean }
+export type RunArtifacts = Freshness & { url?: string; artifacts: RunArtifact[]; truncated: boolean }
 
 /** The annotations of one job. */
 export type JobAnnotations = { job_id: number; count: number; annotations: Annotation[] }
 
 /** `GET /api/run/annotations`: the jobs that have any, and whether a cap cut the read. */
-export type RunAnnotations = { jobs: JobAnnotations[]; truncated: boolean }
+export type RunAnnotations = Freshness & { jobs: JobAnnotations[]; truncated: boolean }
 
 const runExtrasApi = api.injectEndpoints({
   endpoints: (b) => ({

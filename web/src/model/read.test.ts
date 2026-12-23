@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { list, num, numOrNull, pad, stamp, stepLabel, str, texts } from './read'
+import { freshness, list, num, numOrNull, pad, stamp, stepLabel, str, texts } from './read'
+
+describe('freshness', () => {
+  it('is what the server sent of it, and nothing for an answer that cannot change', () => {
+    expect(freshness({ at: '2026-12-22T10:00:00Z', reading: 2, failures: [] })).toEqual({
+      at: '2026-12-22T10:00:00Z',
+      reading: 2,
+    })
+    expect(freshness({ failures: [] })).toEqual({})
+    expect(freshness({ at: 5, reading: 'two' })).toEqual({})
+  })
+})
 
 describe('stepLabel', () => {
   it('strips the Run prefix and shortens a pinned action', () => {

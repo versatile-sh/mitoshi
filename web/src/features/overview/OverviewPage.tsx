@@ -1,6 +1,7 @@
-import { lazy, Suspense, useMemo } from 'react'
+import { Suspense, useMemo } from 'react'
 import { useConfig } from '../../app/config'
 import { go } from '../../app/navigate'
+import { Dashboard } from '../../app/pages'
 import { timeLabel, useTimeRange } from '../../app/range'
 import { href, type HomeTab } from '../../app/route'
 import { Cell, Empty, Page, Skeleton, Tabs, tabIds, type TabItem } from '../../ui'
@@ -33,8 +34,6 @@ const tabs: TabItem<HomeView>[] = [
 
 const dashboardTab: TabItem<HomeView> = { value: 'dashboard', label: 'Dashboard' }
 const extensionsTab: TabItem<HomeView> = { value: 'extensions', label: 'Extensions' }
-
-const Dashboard = lazy(() => import('./Dashboard').then((m) => ({ default: m.Dashboard })))
 
 const FleetExports = () => <ExportsBanner runs={useFleetRuns().runs} />
 

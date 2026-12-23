@@ -1,0 +1,158 @@
+import { href, parseRoute, repoOf, runHref, type RepoTab, type Route } from '../../app/route'
+
+export type RunKey = { repo: string; id: number; attempt: number }
+
+type Kinds =
+  | { kind: 'run'; run: RunKey }
+  | { kind: 'job'; run: RunKey; job: number }
+  | { kind: 'step'; run: RunKey; job: number; step: number }
+  | { kind: 'line'; run: RunKey; job: number; step: number | null; line: number }
+  | { kind: 'test'; repo: string; test: string; run: RunKey | null }
+  | { kind: 'pr'; repo: string; number: number }
+  | { kind: 'workflow'; repo: string; workflow: string }
+  | { kind: 'repo'; repo: string; tab: RepoTab }
+  | { kind: 'page' }
+
+/** What a menu can belong to, as the address of the thing says it; `href` is that address. */
+export type Thing = Kinds & { href: string }
+
+/** The attribute a row that is no link carries to get the menu of what it shows: the address a link to it would have.
+ * In the page of a run `inRun` writes it: `data-context={inRun({ job: job.id })}`. An empty one leaves the browser its own menu. */
+export const CONTEXT = 'data-context'
+
+const ANY = { repo: 'any/one', id: 1, attempt: 1 }
+
+type Inside = { job: number; step?: number | undefined; line?: number | undefined }
+
+/** A job of a run, one of its steps or a line of its log, as `data-context` takes it.
+ * Without `run` it is the address without the run, which is then the one on screen. */
+export const inRun = ({ job, step, line }: Inside, run?: RunKey): string => {
+  const whole = runHref(run ?? ANY, {
+    tab: 'jobs',
+    job,
+    ...(step ? { step } : {}),
+    ...(line ? { line } : {}),
+    ...(step || line ? { pane: 'logs' } : {}),
+  })
+  return run ? whole : whole.slice(whole.indexOf('?'))
+}
+
+const ofRun = (r: Extract<Route, { name: 'run' }>): Kinds => {
+  const run = { repo: r.repo, id: r.id, attempt: r.attempt }
+  if (r.tests?.test) return { kind: 'test', repo: r.repo, test: r.tests.test, run }
+  if (!r.job) return { kind: 'run', run }
+  if (r.line) return { kind: 'line', run, job: r.job, step: r.step ?? null, line: r.line }
+  return r.step ? { kind: 'step', run, job: r.job, step: r.step } : { kind: 'job', run, job: r.job }
+}
+
+const kindOf = (r: Route): Kinds | null => {
+  switch (r.name) {
+    case 'run':
+      return ofRun(r)
+    case 'pr':
+      return { kind: 'pr', repo: r.repo, number: r.number }
+    case 'repo':
+      return r.workflow
+        ? { kind: 'workflow', repo: r.repo, workflow: r.workflow }
+        : { kind: 'repo', repo: r.repo, tab: r.tab }
+    case 'notfound':
+      return null
+    default: {
+      const repo = repoOf(r)
+      if (repo && r.name === 'e2e' && r.test) return { kind: 'test', repo, test: r.test, run: null }
+      return repo ? { kind: 'repo', repo, tab: 'overview' } : { kind: 'page' }
+    }
+  }
+}
+
+const RUN_PAGE = '#/run/'
+
+const whole = (address: string, here: string): string =>
+  address.startsWith('?') && here.startsWith(RUN_PAGE) ? `${here.split('?')[0]}${address}` : address
+
+/** What an address inside the app leads to, seen from the address on screen; null for one that leaves the app or leads nowhere. */
+export const thingAt = (address: string, here = ''): Thing | null => {
+  const to = whole(address, here)
+  if (!to.startsWith('#/')) return null
+  const kind = kindOf(parseRoute(to))
+  return kind && { ...kind, href: to }
+}
+
+/** A job, a step and a line belong to one attempt: where the address says only the latest one, they get the number it has now. */
+export const ofAttempt = (thing: Thing, attempt = 0): Thing => {
+  if (!('job' in thing) || thing.run.attempt > 0 || attempt === 0) return thing
+  const at = parseRoute(thing.href)
+  if (at.name !== 'run') return thing
+  return { ...thing, run: { ...thing.run, attempt }, href: href({ ...at, attempt }) }
+}
+
+/** The part of an element the search reads, so that a test can hand in plain objects. */
+export type Spot<T> = {
+  localName: string
+  parentElement: T | null
+  classList: { contains: (name: string) => boolean }
+  getAttribute: (name: string) => string | null
+  querySelectorAll: (selector: string) => Iterable<T>
+}
+
+/** A thing with the element that names it and the one that is marked while its menu is open. */
+export type Found<T> = { thing: Thing; at: T; mark: T }
+
+const ROW_LINK = 'row-link'
+const ROWS: ReadonlySet<string> = new Set(['tr', 'li', 'article'])
+const FIELDS: ReadonlySet<string> = new Set(['textarea', 'select', 'video', 'audio'])
+const PRESSED: ReadonlySet<string> = new Set(['checkbox', 'radio', 'button', 'submit', 'reset'])
+
+const isField = <T extends Spot<T>>(el: T): boolean => {
+  if (FIELDS.has(el.localName)) return true
+  if (el.localName === 'input') return !PRESSED.has(el.getAttribute('type') ?? 'text')
+  const editable = el.getAttribute('contenteditable')
+  return editable !== null && editable !== 'false'
+}
+
+const isRow = <T extends Spot<T>>(el: T): boolean => ROWS.has(el.localName) || el.classList.contains('stat')
+
+const rowOf = <T extends Spot<T>>(el: T): T | null => {
+  let at = el.parentElement
+  while (at && !isRow(at)) at = at.parentElement
+  return at
+}
+
+const addressOf = <T extends Spot<T>>(el: T): string | null =>
+  el.getAttribute(CONTEXT) ?? (el.localName === 'a' ? el.getAttribute('href') : null)
+
+const ownLink = <T extends Spot<T>>(row: T): T | null => {
+  for (const link of row.querySelectorAll(`a.${ROW_LINK}`)) if (rowOf(link) === row) return link
+  return null
+}
+
+const found = <T extends Spot<T>>(at: T, mark: T, here: string): Found<T> | null => {
+  const thing = thingAt(addressOf(at) ?? '', here)
+  return thing && { thing, at, mark }
+}
+
+/** The nearest thing around an element: a link or a `data-context` that holds it, else the link of the row it sits in. Null in a field and where nothing is near. */
+export const findThing = <T extends Spot<T>>(from: T, here = ''): Found<T> | null => {
+  for (let el: T | null = from; el; el = el.parentElement) {
+    if (isField(el)) return null
+    if (addressOf(el) !== null)
+      return found(el, (el.classList.contains(ROW_LINK) ? rowOf(el) : null) ?? el, here)
+    const link = isRow(el) ? ownLink(el) : null
+    if (link) return found(link, el, here)
+  }
+  return null
+}
+
+export type Box = { left: number; top: number; right: number; bottom: number }
+
+/** Whether a point is on one of the boxes, such as those of the selected text. */
+export const isOn = (boxes: Iterable<Box>, x: number, y: number): boolean => {
+  for (const b of boxes) if (x >= b.left && x <= b.right && y >= b.top && y <= b.bottom) return true
+  return false
+}
+
+type Press = { button: number; ctrlKey: boolean; pointerType?: string | undefined }
+
+/** Whether a `contextmenu` came from the menu key or Shift+F10, which name no point, and not from a mouse, a pen or a finger. */
+export const byKeyboard = (e: Press): boolean =>
+  e.button !== 2 && !e.ctrlKey && e.pointerType !== 'touch' && e.pointerType !== 'pen'

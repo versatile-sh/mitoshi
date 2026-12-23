@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import {
-  setThemePreference,
-  toggleTheme,
-  uiSlice,
-  type UiState,
-} from './uiSlice'
+import { setThemePreference, toggleTheme, uiSlice, type UiState } from './uiSlice'
 
 const start = (): UiState => uiSlice.reducer(undefined, { type: 'init' })
 

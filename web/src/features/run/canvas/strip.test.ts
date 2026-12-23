@@ -137,6 +137,18 @@ describe('the pieces that are drawn', () => {
     expect(drawn[0]?.steps.length).toBeGreaterThan(1)
   })
 
+  it('keep a cache hit apart from the setup around it, however short it was', () => {
+    const steps = [
+      step({ number: 1, kind: 'setup', duration_s: 1 }),
+      step({ number: 2, kind: 'cache', duration_s: 0.4 }),
+      step({ number: 3, kind: 'setup', duration_s: 1 }),
+      long,
+    ]
+    const strip = stripOf(job({ id: 1, duration_s: 362, step_views: steps }), caches(1, [use(2, 'exact')]), 0)
+    expect(strip.pieces.map((p) => p.tone)).toEqual(['idle', 'hit', 'idle', 'work'])
+    expect(drawnPieces(strip, 40).map((p) => p.tone)).toEqual(['hit', 'work'])
+  })
+
   it('always keep a failure and a cache miss', () => {
     const steps = [
       step({ number: 1, kind: 'cache', duration_s: 1 }),
@@ -160,19 +172,29 @@ describe('the pieces that are drawn', () => {
 describe('the count of caches', () => {
   const facts = caches(1, [use(1, 'exact'), use(2, 'partial'), use(3, 'missed'), use(4, 'saved')])
 
-  it('counts restores, leaves saves out and knows which step missed', () => {
-    expect(cacheCount(facts, [1])).toEqual({ hit: 2, miss: 1, first: { job: 1, step: 3 } })
+  it('counts restores, leaves saves out and knows which step missed and which hit', () => {
+    expect(cacheCount(facts, [1])).toEqual({
+      hit: 2,
+      miss: 1,
+      first: { job: 1, step: 3 },
+      firstHit: { job: 1, step: 1 },
+    })
   })
 
   it('counts the jobs of a matrix together', () => {
     const [first] = facts.jobs
     const both = { ...facts, jobs: first ? [first, { ...first, jobId: 2 }] : [] }
-    expect(cacheCount(both, [2, 1])).toEqual({ hit: 4, miss: 2, first: { job: 2, step: 3 } })
+    expect(cacheCount(both, [2, 1])).toEqual({
+      hit: 4,
+      miss: 2,
+      first: { job: 2, step: 3 },
+      firstHit: { job: 2, step: 1 },
+    })
   })
 
   it('is empty without facts', () => {
-    expect(cacheCount(facts, [2])).toEqual({ hit: 0, miss: 0, first: null })
-    expect(cacheCount(undefined, [1])).toEqual({ hit: 0, miss: 0, first: null })
+    expect(cacheCount(facts, [2])).toEqual({ hit: 0, miss: 0, first: null, firstHit: null })
+    expect(cacheCount(undefined, [1])).toEqual({ hit: 0, miss: 0, first: null, firstHit: null })
   })
 })
 
@@ -187,8 +209,10 @@ describe('the pieces on a time axis', () => {
     ],
   })
 
+  const at = (one: typeof j, px: number) => timedPieces(stripOf(one, undefined, 0, 0), px)
+
   it('stand where their steps ran, gaps included', () => {
-    expect(timedPieces(j, undefined, 0, 20).map((p) => [p.from, p.seconds])).toEqual([
+    expect(at(j, 20).map((p) => [p.from, p.seconds])).toEqual([
       [0, 1],
       [3, 1],
       [5, 30],
@@ -196,14 +220,14 @@ describe('the pieces on a time axis', () => {
   })
 
   it('join steps too thin to see and cover the time from the first to the last of them', () => {
-    const [first, second] = timedPieces(j, undefined, 0, 2)
+    const [first, second] = at(j, 2)
     expect(first).toMatchObject({ from: 0, seconds: 4 })
     expect(first?.steps).toHaveLength(2)
     expect(second).toMatchObject({ from: 5, seconds: 30 })
   })
 
   it('open a step only when they stand for one', () => {
-    const [first, second] = timedPieces(j, undefined, 0, 2)
+    const [first, second] = at(j, 2)
     expect(stepOfPiece(first)).toBeUndefined()
     expect(stepOfPiece(second)).toBe(3)
     expect(stepOfPiece(undefined)).toBeUndefined()
@@ -211,9 +235,9 @@ describe('the pieces on a time axis', () => {
 
   it('show a job without steps as one piece, and a job that never ran as none', () => {
     const bare = job({ started_at: moment(0), duration_s: 12 })
-    const [only] = timedPieces(bare, undefined, 0, 1)
+    const [only] = at(bare, 1)
     expect(only).toMatchObject({ tone: 'work', from: 0, seconds: 12 })
     expect(only && pieceText(only)).toEqual({ title: 'No steps reported', text: '12s' })
-    expect(timedPieces(job({ status: 'queued' }), undefined, 0, 1)).toEqual([])
+    expect(at(job({ status: 'queued' }), 1)).toEqual([])
   })
 })

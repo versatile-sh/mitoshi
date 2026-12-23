@@ -19,6 +19,7 @@ var outsideReach = map[string]string{
 	"Ping":  "no data", "Close": "no data",
 	"GetCache": "answers of GitHub, named by their address and read behind the source that asks the reach", "PutCache": "the same", "PruneCache": "the same",
 	"GetPreferences": "bound to one person by a policy of its own", "PutPreferences": "the same", "ErasePreferences": "the same",
+	"Follows": "bound to one person by a policy of its own", "DropFollow": "the same", "EraseFollows": "the same",
 	"AuditMarks": "positions of a stream, no rows", "MarkAudit": "the same",
 	"PutToken": "tokens are the server's, and their routes check the person", "GetToken": "the same", "TokenByHash": "the same", "ListTokens": "the same", "RevokeToken": "the same",
 	"RevokeTokensOf": "the same", "TouchToken": "the same", "PutServiceAccount": "the same", "GetServiceAccount": "the same", "ListServiceAccounts": "the same", "DeleteServiceAccount": "the same",
@@ -33,7 +34,7 @@ func reachArgs(ctx context.Context) map[reflect.Type]any {
 		"acme/api", run, run.RunRef, base, 1, int64(1), true, time.Hour, entry, []string{"acme/api"}, []int64{1}, []model.Sample{mkSample(1, 1, base)},
 		model.Analysis{Run: run.RunRef, At: base}, model.E2ERecord{Ref: run.RunRef, At: base}, model.UIRecord{Ref: run.RunRef}, logs.Put{Ref: run.RunRef, JobID: 1}, logs.Query{Tenant: "acme", Repos: []string{"acme/api"}},
 		retrieval.Query{Tenant: "acme", Repos: []string{"acme/api"}, Text: "error"}, retrieval.ModelRef{Model: "m", Dim: 1}, []float32{1},
-		[]retrieval.Embedding{{ChunkRef: retrieval.ChunkRef{Repo: "acme/api"}, Vector: []float32{1}}}, model.ActorMatch{Exact: []string{"a"}},
+		[]retrieval.Embedding{{ChunkRef: retrieval.ChunkRef{Repo: "acme/api"}, Vector: []float32{1}}}, model.ActorMatch{Exact: []string{"a"}}, model.Follow{Repo: "acme/api", ID: 1},
 	} {
 		args[reflect.TypeOf(v)] = v
 	}

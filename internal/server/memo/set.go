@@ -7,13 +7,14 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
-// Set groups the API response caches of one server.
+// Set groups the API response caches of one server. Outdated, when set, is told every repository of which DropPR forgets the pull requests.
 type Set struct {
 	PRList   *Cache[model.PRPage]
 	PRCounts *Cache[model.PRCounts]
 	Meta     *Cache[RepoMeta]
 	Run      *Cache[model.Run]
 	Count    *Cache[model.RunCount]
+	Outdated func(repo string)
 }
 
 // NewSet builds the caches with their TTLs on the given clock.
@@ -45,4 +46,7 @@ func (s *Set) DropPR(repo string) {
 		return strings.EqualFold(name, repo)
 	})
 	s.PRCounts.DropWhere(func(key string) bool { return strings.EqualFold(key, repo) })
+	if s.Outdated != nil {
+		s.Outdated(repo)
+	}
 }

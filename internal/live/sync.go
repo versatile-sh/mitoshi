@@ -7,6 +7,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/trail"
 )
 
 const (
@@ -63,13 +64,18 @@ func (p *Poller) roomForJobs(r *repoState) bool {
 
 // Sync reports how fresh the stored runs of repo are: when this process last listed it, whether the first listing is still pending, how many rows are stored and why the last listing failed.
 func (p *Poller) Sync(repo string) (model.RepoSync, bool) {
+	return p.SyncFor(context.Background(), repo)
+}
+
+// SyncFor is Sync for the answer under ctx, whose reader is told each time the runs of repo have been looked at again.
+func (p *Poller) SyncFor(ctx context.Context, repo string) (model.RepoSync, bool) {
 	r := p.repo(repo)
 	if r == nil {
 		return model.RepoSync{}, false
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	out := model.RepoSync{Repo: r.name, Stored: len(r.runs), Syncing: p.onDemand(r) && (r.syncing || !r.hasRuns && r.attemptAt.IsZero() && r.actions != actionsNone) || !p.onDemand(r) && r.syncedAt.IsZero() && r.actions != actionsNone && !(p.shared != nil && r.hasRuns)}
+	out := model.RepoSync{Repo: r.name, Stored: len(r.runs), Syncing: p.onDemand(r) && (r.syncing || !r.hasRuns && r.attemptAt.IsZero() && r.actions != actionsNone) || !p.onDemand(r) && r.actions != actionsNone && (!r.hasRuns || p.shared == nil && r.syncedAt.IsZero())}
 	if pc := p.pace(); pc.Paused {
 		out.Stale = "budget"
 		if pc.Exhausted {
@@ -80,9 +86,13 @@ func (p *Poller) Sync(repo string) (model.RepoSync, bool) {
 		out.Syncing = false
 	}
 	out.Problem = r.problem
+	if r.looking {
+		out.Reading = 1
+	}
 	if !r.syncedAt.IsZero() {
 		at := r.syncedAt
 		out.SyncedAt = &at
+		trail.Dated(ctx, listPiece(r.name), at)
 	}
 	return out, true
 }
@@ -105,8 +115,7 @@ func (p *Poller) RunJobs(ctx context.Context, repo string, id int64, attempt int
 	}
 	r.mu.Unlock()
 	if attempt > 0 {
-		var v model.RunView
-		if p.load(kindView, viewKey(r.name, watchKey{id, attempt}), &v) && v.Run.Status == model.StatusCompleted {
+		if v, ok := p.finishedView(r.name, watchKey{id, attempt}); ok {
 			return v.Run, nil
 		}
 	}

@@ -15,6 +15,7 @@ type RunAttempt struct {
 // RunAttempts is the answer of GET /api/run/attempts, newest attempt first.
 type RunAttempts struct {
 	Attempts []RunAttempt `json:"attempts"`
+	Freshness
 }
 
 // AttemptOf projects a run onto its picker entry.

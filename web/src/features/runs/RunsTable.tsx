@@ -34,7 +34,7 @@ const RunDuration = ({ run, longest }: { run: RunSummary; longest: number }) => 
     <span className="run-duration">
       <span>{duration(elapsed)}</span>
       <Meter
-        value={Math.min(100, (100 * elapsed) / longest)}
+        value={Math.min(100, Math.round((100 * elapsed) / longest))}
         label={`${duration(elapsed)}; longest visible run ${duration(longest)}`}
         tone="accent"
       />

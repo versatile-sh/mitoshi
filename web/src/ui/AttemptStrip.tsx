@@ -1,6 +1,6 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import type { Tone } from './Badge'
-import { Carry, regionOf } from './Carry'
+import { useFade } from './fade'
 import { Icon, type IconName } from './Icon'
 import { revealInline } from './reveal'
 import { tabIds } from './Tabs'
@@ -21,6 +21,7 @@ const STEP: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -
 /** The attempts of one test in the order they ran, as tabs: each names its result in words and with an icon, and the arrow keys move between them. */
 export const AttemptStrip = ({ label, base, value, attempts, onChange }: AttemptStripProps) => {
   const list = useRef<HTMLDivElement>(null)
+  useFade(value, () => document.getElementById(tabIds(base, value).panel))
   useEffect(
     function keepAttemptInStrip() {
       const active = list.current?.querySelector<HTMLElement>('[aria-selected="true"]')
@@ -48,14 +49,6 @@ export const AttemptStrip = ({ label, base, value, attempts, onChange }: Attempt
   }
   return (
     <div className="attempts" role="tablist" aria-label={label} ref={list} onKeyDown={onKeyDown}>
-      <Carry
-        on={value}
-        order={attempts.map((a) => a.value)}
-        from={list}
-        region={(strip) =>
-          document.getElementById(tabIds(base, value).panel)?.parentElement ?? regionOf(strip)
-        }
-      />
       {attempts.map((a) => {
         const on = a.value === value
         const ids = tabIds(base, a.value)

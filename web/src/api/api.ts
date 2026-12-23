@@ -1,11 +1,19 @@
-import { createApi, fetchBaseQuery, type BaseQueryFn } from '@reduxjs/toolkit/query/react'
+import {
+  buildCreateApi,
+  coreModule,
+  fetchBaseQuery,
+  reactHooksModule,
+  type BaseQueryFn,
+} from '@reduxjs/toolkit/query/react'
 import type { RepoSync, RunSummary, RunView, Sample, TrendPoint } from '../model/types'
 import { isRepoSyncs, isRunSummaries, isRunView, isSamples, isTrendPoints } from '../model/guards'
 import { redirectToLogin } from '../features/login/redirect'
 import { readRunTests, type RunTests } from '../features/livetests/types'
 import { readRunAttempts, type RunAttempts } from '../features/run/attempts'
+import { howOf, noteAsked, type ReadMode } from '../lib/reads'
 import { underWorkflow } from '../lib/workflow'
-import { createTransport, type Params, type Transport } from './transport'
+import { quietHooks } from './quiet'
+import { API_ROOT, createTransport, type Params, type Transport } from './transport'
 
 let transport: Transport = createTransport('demo')
 
@@ -20,20 +28,35 @@ type Arg = {
   params?: Params
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
   body?: unknown
+  read?: ReadMode | undefined
 }
 
 const raw = fetchBaseQuery({ baseUrl: './', headers: { accept: 'application/json' } })
 
+const TOO_MANY = 429
+const SERVER_ERROR = 500
+
+const cannotAsk = (status: unknown): boolean =>
+  typeof status === 'number' && (status === TOO_MANY || status >= SERVER_ERROR)
+
 const baseQuery: BaseQueryFn<Arg> = async (arg, api, extra) => {
-  const result = await raw(
-    {
-      url: transport.url(arg),
-      method: arg.method ?? 'GET',
-      ...(arg.body === undefined ? {} : { body: arg.body }),
-    },
-    api,
-    extra,
-  )
+  const url = transport.url(arg)
+  const asker = transport.mode === 'demo' ? undefined : api.queryCacheKey
+  const how = asker ? howOf(api.signal) : (arg.read ?? null)
+  if (asker) noteAsked(url.slice(API_ROOT.length), asker)
+  const ask = (mode: ReadMode | null) =>
+    raw(
+      {
+        url,
+        method: arg.method ?? 'GET',
+        ...(arg.body === undefined ? {} : { body: arg.body }),
+        ...(mode ? { headers: { 'Mitoshi-Read': mode }, cache: 'no-cache' as const } : {}),
+      },
+      api,
+      extra,
+    )
+  const first = await ask(how)
+  const result = asker && how === 'fresh' && cannotAsk(first.error?.status) ? await ask('held') : first
   if (result.error) redirectToLogin(result.error.status, transport.mode)
   return result
 }
@@ -59,10 +82,16 @@ const runsOf = narrow(isRunSummaries, 'runs', () => [])
 
 export type RunKey = { repo: string; id: number; attempt: number }
 
+/** For how many seconds a page that is opened again shows what it has without asking the server. */
+export const SEEN_LATELY_S = 60
+
+const createApi = buildCreateApi(coreModule(), reactHooksModule({ hooks: quietHooks }))
+
 export const api = createApi({
   reducerPath: 'api',
   baseQuery,
   keepUnusedDataFor: 300,
+  refetchOnMountOrArgChange: SEEN_LATELY_S,
   refetchOnReconnect: true,
   tagTypes: ['Live', 'Access', 'Chats', 'Flaky', 'Follows', 'Tokens', 'Accounts'],
   endpoints: (b) => ({
@@ -76,13 +105,13 @@ export const api = createApi({
       providesTags: ['Live'],
       transformResponse: narrow(isRepoSyncs, 'sync', () => []),
     }),
-    refresh: b.mutation<RepoSync[], { repos: string[] }>({
-      query: ({ repos }) => ({
+    refresh: b.mutation<RepoSync[], { repos: string[]; run?: Omit<RunKey, 'repo'>; asked?: boolean }>({
+      query: ({ repos, run, asked }) => ({
         path: 'refresh',
         method: 'POST',
-        params: { repo: repos.join(',') },
+        params: { repo: repos.join(','), ...run },
+        read: asked ? 'fresh' : undefined,
       }),
-      invalidatesTags: ['Live'],
       transformResponse: narrow(isRepoSyncs, 'refresh', () => []),
     }),
     run: b.query<RunView, RunKey>({

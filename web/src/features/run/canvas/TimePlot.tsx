@@ -1,0 +1,34 @@
+import { memo, useId } from 'react'
+import { INKS } from './ink'
+
+const Paths = ({ live }: { live: boolean }) =>
+  INKS.map((ink) =>
+    (ink === 'live') === live ? <path key={ink} className={`ink is-${ink}`} data-ink={ink} /> : null,
+  )
+
+/** The empty drawing beside the names of a timeline: one path for each colour, and the names of the steps. The stage fills it. */
+export const TimePlot = memo(() => {
+  const stripes = useId()
+  return (
+    <div className="tl-plot is-lanes" aria-hidden style={{ ['--stripes' as string]: `url("#${stripes}")` }}>
+      <svg className="tl-ink">
+        <pattern
+          id={stripes}
+          width="5"
+          height="5"
+          patternUnits="userSpaceOnUse"
+          patternTransform="rotate(45)"
+        >
+          <rect className="ink-pale" width="5" height="5" />
+          <rect className="ink is-hit" width="3" height="5" />
+        </pattern>
+        <Paths live={false} />
+        <rect className="tl-around" data-around rx="3" />
+      </svg>
+      <svg className="tl-ink is-live">
+        <Paths live />
+      </svg>
+      <div className="tl-words" data-words />
+    </div>
+  )
+})

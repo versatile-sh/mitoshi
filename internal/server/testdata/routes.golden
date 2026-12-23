@@ -84,6 +84,9 @@ GET /badge/{owner}/{file}
 GET /badge/
 GET /api/retention
 GET /api/stream
+GET /api/follows
+POST /api/follows
+DELETE /api/follows
 GET /api/github/actions
 POST /api/github/runs/rerun
 POST /api/github/runs/rerun-failed
@@ -213,6 +216,9 @@ GET /badge/{owner}/{file}
 GET /badge/
 GET /api/retention
 GET /api/stream
+GET /api/follows
+POST /api/follows
+DELETE /api/follows
 GET /api/github/actions
 POST /api/github/runs/rerun
 POST /api/github/runs/rerun-failed
@@ -364,6 +370,9 @@ GET /badge/{owner}/{file}
 GET /badge/
 GET /api/retention
 GET /api/stream
+GET /api/follows
+POST /api/follows
+DELETE /api/follows
 GET /api/github/actions
 POST /api/github/runs/rerun
 POST /api/github/runs/rerun-failed
@@ -532,6 +541,9 @@ GET /badge/{owner}/{file}
 GET /badge/
 GET /api/retention
 GET /api/stream
+GET /api/follows
+POST /api/follows
+DELETE /api/follows
 GET /api/github/actions
 POST /api/github/runs/rerun
 POST /api/github/runs/rerun-failed
@@ -685,6 +697,9 @@ GET /badge/{owner}/{file}
 GET /badge/
 GET /api/retention
 GET /api/stream
+GET /api/follows
+POST /api/follows
+DELETE /api/follows
 GET /api/github/actions
 POST /api/github/runs/rerun
 POST /api/github/runs/rerun-failed

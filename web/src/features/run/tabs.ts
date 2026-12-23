@@ -1,6 +1,4 @@
 import type { JobPane, LogFocus, Route, RunFocus, RunTab } from '../../app/route'
-import type { JobView } from '../../model/types'
-import { isFailed } from './derive'
 
 export type { RunTab } from '../../app/route'
 
@@ -40,10 +38,9 @@ type Parts = {
 
 const hasFocus = (f: RunFocus): boolean => Boolean(f.step || f.line)
 
-/** The tab a run route opens: an explicit tab first, then a log deep link, then a job link, then the failures of a finished failed run, else the summary. */
+/** The tab a run route opens: an explicit tab first, then the job a link names, then the failures of a finished failed run, else the summary. */
 export const resolveTab = (r: RunFocus, hasShards: boolean, failed = false): RunTab => {
   if (r.tab) return r.tab === 'shards' && !hasShards ? 'summary' : r.tab
-  if (r.job && hasFocus(r)) return 'failures'
   if (r.job) return 'jobs'
   return failed ? 'failures' : 'summary'
 }
@@ -59,7 +56,7 @@ const build = (r: RunId, p: Parts): RunRoute => ({
 })
 
 const groupsOf = (r: RunRoute): Pick<RunRoute, 'open' | 'shut'> =>
-  r.tab === 'insights'
+  r.tab === 'insights' || r.tab === 'failures'
     ? {}
     : {
         ...(r.open ? { open: r.open } : {}),
@@ -101,6 +98,15 @@ export const withFinding = (r: RunRoute, id?: string): RunRoute => ({
   ...(id === undefined ? {} : { open: [id] }),
 })
 
+/** Opens one failure beside the list of the Failures tab; `job` is the one whose log is on screen, which the other tabs keep. With the `logs` pane a small screen shows that log alone. */
+export const withFailure = (r: RunRoute, id: string, job: number, pane?: JobPane): RunRoute => ({
+  ...build(r, { tab: 'failures', job, pane }),
+  open: [id],
+})
+
+/** The list of failures with none of them picked. */
+export const withoutFailure = (r: RunRoute): RunRoute => build(r, { tab: 'failures' })
+
 /** Shows the steps, the log, the findings or the tests of a job in the tab its panel is open in; `at` is the place in the log. The job becomes explicit in the URL. */
 export const withPane = (
   r: RunRoute,
@@ -117,16 +123,3 @@ export const withPane = (
 /** The pane a reader sees for a job: the chosen one, else the logs when the link points inside the log. */
 export const paneOf = (r: RunFocus, job: number | undefined): JobPane =>
   r.pane ?? (job !== undefined && r.job === job && hasFocus(r) ? 'logs' : 'steps')
-
-/** The job whose log the Failures tab shows: the linked job when it failed, holds a diagnosed failure or the link points inside its log, else the first failed job, else the first job with a diagnosed failure. */
-export const failureLogJob = (
-  all: readonly JobView[],
-  r: RunFocus,
-  diagnosed: readonly number[] = [],
-): JobView | undefined => {
-  const linked = r.job === undefined ? undefined : all.find((j) => j.id === r.job)
-  if (linked && (isFailed(linked) || hasFocus(r) || diagnosed.includes(linked.id))) return linked
-  const failed = all.find(isFailed)
-  if (failed) return failed
-  return diagnosed.map((id) => all.find((j) => j.id === id)).find((j) => j !== undefined)
-}

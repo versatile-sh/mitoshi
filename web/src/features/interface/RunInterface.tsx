@@ -36,6 +36,7 @@ import {
   type Facet,
   type SurfaceProps,
 } from './parts'
+import { INTERFACE } from './sources'
 import type { ControlRow, Count, RunInterface as Answer } from './types'
 
 const LIST = 'interface-view'
@@ -292,6 +293,7 @@ export const RunInterface = (props: SurfaceProps) => {
       <>
         {doubts}
         <NothingLeft
+          source={INTERFACE}
           title="Interface"
           headline="This run left no file about the interface"
           why="A small script from the guide notes which controls a test has in front of it and which it uses. Upload its folder as an artifact, and the share in use, a map of each view and what a change left without a test are here."

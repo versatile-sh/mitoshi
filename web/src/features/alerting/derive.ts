@@ -53,6 +53,7 @@ export const sinkBlurb: Record<SinkKind, string> = {
 const events: Record<string, (limit: string) => string> = {
   failure: () => 'a run fails',
   test: () => 'you send a test message',
+  followed: () => 'a followed run ends',
   regression: () => 'a run regresses',
   finding: (severity) => (severity ? `a ${severity} finding is raised` : 'a finding is raised'),
   broken_test: () => 'a browser test breaks',

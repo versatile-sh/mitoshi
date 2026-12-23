@@ -1,9 +1,9 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 
-	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
@@ -21,7 +21,11 @@ func (s *Handlers) RepoWorkflows(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return
 	}
-	out, err := src.RepoWorkflows(github.WithStale(r.Context()), repo)
+	out, err := src.RepoWorkflows(r.Context(), repo)
+	if errors.Is(err, errors.ErrUnsupported) {
+		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
+		return
+	}
 	if err != nil {
 		s.log.Warn("repository workflows failed", "repo", repo, "err", err.Error())
 		httpx.UpstreamProblem(s.now, w, r, err, "workflows unavailable")

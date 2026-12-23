@@ -25,14 +25,17 @@ const filtered: ReadonlySet<RepoTab> = new Set(['runs', 'insights', 'failures', 
 /** Whether a tab of an open repository reads the variables, so its header shows the chips. */
 export const readsVariables = (tab: RepoTab): boolean => filtered.has(tab)
 
-/** The variable keys the shell bar offers for a route; an open repository carries its own in its header. */
-export const variablesFor = (route: Route): VarKey[] => {
-  if (route.name === 'repos') return ['repo']
-  if (route.name === 'failures') return ['repo', 'workflow']
-  if (route.name === 'pick') return ['repo', 'workflow']
-  if (route.name === 'overview') return [...variableKeys]
-  return []
+const KEYS: Partial<Record<Route['name'], VarKey[]>> = {
+  repos: ['repo'],
+  failures: ['repo', 'workflow'],
+  pick: ['repo', 'workflow'],
+  overview: [...variableKeys],
 }
+
+const NO_KEYS: VarKey[] = []
+
+/** The variable keys the shell bar offers for a route; an open repository carries its own in its header. */
+export const variablesFor = (route: Route): VarKey[] => KEYS[route.name] ?? NO_KEYS
 
 const PHONE = '(max-width: 40rem)'
 

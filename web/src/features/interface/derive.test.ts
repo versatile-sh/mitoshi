@@ -21,7 +21,8 @@ import {
   severityCounts,
   shareOf,
   shareText,
-  splitView,
+  viewTitle,
+  viewWords,
   worstViews,
 } from './derive'
 import { control, problem, pullRun, rule, viewRow } from './testData'
@@ -132,21 +133,39 @@ describe('the list of views', () => {
     expect(worstViews(rows).map((v) => v.view)).toEqual(['/new', '/idle', '/half', '/none'])
   })
 
-  it('splits an address before the part that tells it from its neighbours', () => {
-    expect(splitView('#/run/:owner/:run?tab=tests&tool=interface')).toEqual([
-      '#/run/:owner/:run?tab=tests',
-      '&tool=interface',
-    ])
-    expect(splitView('#/run/:owner/:run?tab=tests')).toEqual(['#/run/:owner/:run', '?tab=tests'])
-    expect(splitView('/orders/:id/refunds')).toEqual(['/orders/:id', '/refunds'])
-    expect(splitView('/')).toEqual(['', '/'])
-    expect(splitView('cart')).toEqual(['', 'cart'])
-    expect(splitView('?step=2')).toEqual(['', '?step=2'])
+  it('names a view by what tells its address from the others', () => {
+    expect(viewTitle('#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface')).toBe(
+      'Run, tests, interface',
+    )
+    expect(viewTitle('/orders/:id/refunds')).toBe('Orders, refunds')
+    expect(viewTitle('/checkout/gift-card')).toBe('Checkout, gift card')
+    expect(viewTitle('cart')).toBe('Cart')
+  })
+
+  it('keeps a parameter that ends the path, which alone tells the view from its list', () => {
+    expect(viewTitle('/orders')).toBe('Orders')
+    expect(viewTitle('/orders/:id')).toBe('Orders :id')
+    expect(viewTitle('#/e2e/:owner/:repo/test/:test')).toBe('E2e, test :test')
+    expect(viewTitle('/:slug')).toBe('Page :slug')
+  })
+
+  it('names the first page of an application, which has no word in its address', () => {
+    expect(['/', '#/', '#!/', ''].map(viewTitle)).toEqual(Array(4).fill('Start page'))
+    expect(viewTitle('/?step=2')).toBe('Start page, step 2')
+  })
+
+  it('says what a choice is about when its value is no word', () => {
+    expect(viewTitle('/orders?open=true&page=3&customer=:id')).toBe('Orders, open, page 3, customer')
+  })
+
+  it('leaves the name of a host as it is', () => {
+    expect(viewTitle('admin.example/users')).toBe('admin.example, users')
+    expect(viewWords('/help')).toBe('help')
   })
 
   it('says where a view that nobody opened is linked from', () => {
-    expect(linkedFrom({ view: '/help', from: ['/'] })).toBe('linked from /')
-    expect(linkedFrom({ view: '/help', from: ['/', '/a', '/b'] })).toBe('linked from / and 2 more views')
+    expect(linkedFrom({ view: '/help', from: ['/'] })).toBe('linked from Start page')
+    expect(linkedFrom({ view: '/help', from: ['/a', '/', '/b'] })).toBe('linked from A and 2 more views')
     expect(linkedFrom({ view: '/help', from: [] })).toBe('a link leads there')
   })
 })

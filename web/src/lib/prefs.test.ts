@@ -14,6 +14,7 @@ describe('readPrefs', () => {
       refresh: null,
       requests: 'shown',
       notices: 'page',
+      cacheHits: 'hidden',
     })
   })
 
@@ -28,6 +29,7 @@ describe('readPrefs', () => {
         [PREF_KEYS.refresh]: '30s',
         [PREF_KEYS.requests]: 'hidden',
         [PREF_KEYS.notices]: 'browser',
+        [PREF_KEYS.cacheHits]: 'shown',
       }),
     )
     expect(prefs).toEqual({
@@ -39,6 +41,7 @@ describe('readPrefs', () => {
       refresh: '30s',
       requests: 'hidden',
       notices: 'browser',
+      cacheHits: 'shown',
     })
   })
 
@@ -59,6 +62,7 @@ describe('readPrefs', () => {
       durationFormat: 'short',
       requests: 'shown',
       notices: 'page',
+      cacheHits: 'hidden',
     })
   })
 })

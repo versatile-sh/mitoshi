@@ -176,19 +176,19 @@ const isCut = (el: Element): boolean =>
     (line) => line.scrollWidth > line.clientWidth,
   )
 
-type RowTipProps = { tip: ReactNode; children: (bind: TooltipBind) => ReactNode }
+type RowTipProps = { tip: ReactNode; always?: boolean; children: (bind: TooltipBind) => ReactNode }
 
-/** The tooltip of a row of tests, which speaks only when the row has no room for its name or its place: one that repeats the row covers its neighbours for nothing. */
-export const RowTip = ({ tip, children }: RowTipProps) => (
+/** The tooltip of a row of tests, which speaks only when the row has no room for its name or its place: one that repeats the row covers its neighbours for nothing. `always` is for a text that the row does not have. */
+export const RowTip = ({ tip, always = false, children }: RowTipProps) => (
   <Tooltip title={tip}>
     {({ onPointerEnter, onFocus, ...bind }) =>
       children({
         ...bind,
         onPointerEnter: (e) => {
-          if (isCut(e.currentTarget)) onPointerEnter(e)
+          if (always || isCut(e.currentTarget)) onPointerEnter(e)
         },
         onFocus: (e) => {
-          if (isCut(e.currentTarget)) onFocus(e)
+          if (always || isCut(e.currentTarget)) onFocus(e)
         },
       })
     }
@@ -282,18 +282,14 @@ export const RowFlag = ({ icon, tone, word, children }: FlagProps) => (
 export const StatMarks = ({ test: t }: { test: Pick<TestStat, 'broken' | 'quarantine'> }) => (
   <>
     {t.broken ? (
-      <RowFlag icon="x-circle" tone="danger" word="Broken">
-        At least the last two runs on the default branch failed after a pass.
-      </RowFlag>
+      <Badge tone="danger" title="At least the last two runs on the default branch failed after a pass.">
+        Broken
+      </Badge>
     ) : null}
     {t.quarantine ? (
-      <RowFlag
-        icon="shield"
-        tone={isAside(t) ? 'neutral' : 'warn'}
-        word={isAside(t) ? 'Quarantined' : 'Quarantine ended'}
-      >
-        {quarantineText(t.quarantine)}
-      </RowFlag>
+      <Badge tone={isAside(t) ? 'neutral' : 'warn'} title={quarantineText(t.quarantine)}>
+        {isAside(t) ? 'Quarantined' : 'Quarantine ended'}
+      </Badge>
     ) : null}
   </>
 )

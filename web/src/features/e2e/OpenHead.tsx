@@ -8,18 +8,20 @@ type OpenHeadProps = {
   marks?: ReactNode
   place: ReactNode
   tools?: ReactNode
+  menu?: ReactNode
   closeLabel?: string
   onClose?: (() => void) | undefined
   children?: ReactNode
 }
 
-/** The head of what a list opened, the same wherever it is open: its name with its marks and what can be done with it, then where it belongs. */
+/** The head of what a list opened, the same wherever it is open: its name with its marks and what can be done with it, then where it belongs. A narrow one gives `tools` a row of their own and keeps the `menu` beside the name. */
 export const OpenHead = ({
   icon,
   name,
   marks,
   place,
   tools,
+  menu,
   closeLabel = 'Close',
   onClose,
   children,
@@ -32,6 +34,7 @@ export const OpenHead = ({
         {marks ? <span className="e2e-signs is-wrapping">{marks}</span> : null}
       </div>
       {tools ? <div className="e2e-one-tools">{tools}</div> : null}
+      {menu}
       {onClose ? <Button variant="ghost" icon="x" aria-label={closeLabel} onClick={onClose} /> : null}
     </div>
     <p className="e2e-sub muted">{place}</p>

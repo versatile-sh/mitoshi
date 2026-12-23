@@ -5,11 +5,12 @@ import { bytes, duration, pct, plural, signedDuration } from '../../lib/format'
 import { stepLabel } from '../../model/read'
 import type { JobView, Mode, RunView, Saturation, StepView } from '../../model/types'
 import { Empty, Icon, Meter, RouteLink, ShareBar, StatusIcon, Tip, Tooltip } from '../../ui'
+import { inRun } from '../context/target'
 import { useDiagnosisQuery } from '../diagnosis/api'
+import { jobsOf } from '../diagnosis/derive'
 import type { Annotation, Failure } from '../diagnosis/types'
 import { isWaiting, stepDuration } from './derive'
 import { Footprint } from './Footprint'
-import { sentence } from './insight'
 import { hasSamples, jobFacts, satHint, satLabel } from './jobFacts'
 import { JobNotes } from './JobNotes'
 import { stepMetrics } from './metrics'
@@ -83,41 +84,39 @@ const Facts = ({ job, drift }: { job: JobView; drift: number }) => {
   )
 }
 
-const placeIn = (f: Failure, steps: readonly StepView[]): string => {
-  const step = steps.find((s) => s.number === f.step_number)
-  return [step ? stepLabel(step.name).text : '', f.log_line ? `log line ${f.log_line}` : '']
-    .filter(Boolean)
-    .join(', ')
+const placeIn = (f: Failure, job: JobView): Place => ({
+  ...(f.step_number ? { step: f.step_number } : {}),
+  ...(f.log_line && f.job_id === job.id ? { line: f.log_line } : {}),
+})
+
+const placeText = ({ step, line }: Place, job: JobView): string => {
+  const own = job.step_views?.find((s) => s.number === step)
+  return [own ? stepLabel(own.name).text : '', line ? `log line ${line}` : ''].filter(Boolean).join(', ')
 }
 
 type WhyProps = {
   failures: readonly Failure[]
-  steps: readonly StepView[]
-  toFailures: string
+  job: JobView
+  more: string
   onOpen: (place: Place) => void
 }
 
-const Why = ({ failures, steps, toFailures, onOpen }: WhyProps) => {
+const Why = ({ failures, job, more, onOpen }: WhyProps) => {
   const hidden = failures.length - MOST_FAILURES
   return (
     <section className="job-why" aria-label="Why it failed">
       <ul>
         {failures.slice(0, MOST_FAILURES).map((f) => (
-          <li key={f.id}>
-            <button
-              type="button"
-              className="job-why-row"
-              onClick={() =>
-                onOpen({
-                  ...(f.step_number ? { step: f.step_number } : {}),
-                  ...(f.log_line ? { line: f.log_line } : {}),
-                })
-              }
-            >
+          <li
+            key={f.id}
+            data-context={inRun({ job: job.id, ...placeIn(f, job) })}
+            data-context-text={f.message || f.title}
+          >
+            <button type="button" className="job-why-row" onClick={() => onOpen(placeIn(f, job))}>
               <Icon name="x-circle" size={16} />
               <span className="job-why-text">
-                <span>{sentence(f.title)}</span>
-                <span className="muted">{placeIn(f, steps)}</span>
+                <span>{f.title}</span>
+                <span className="muted">{placeText(placeIn(f, job), job)}</span>
               </span>
               <Icon name="chevron-right" size={14} />
             </button>
@@ -126,7 +125,7 @@ const Why = ({ failures, steps, toFailures, onOpen }: WhyProps) => {
       </ul>
       <p className="job-why-more">
         {hidden > 0 ? `${plural(hidden, 'more failure')}. ` : ''}
-        <RouteLink to={toFailures} className="goes">
+        <RouteLink to={more} className="goes">
           Open in Failures
         </RouteLink>
       </p>
@@ -257,12 +256,12 @@ export type JobStepsProps = {
   job: JobView
   drift: number
   mode: Mode
-  toFailures: string
+  toFailure: (id: string) => string
   onOpen: (place: Place) => void
 }
 
 /** Why a job failed, how long it took and each of its steps in order; a failure and a step open the log at their place. */
-export const JobSteps = ({ view, job, drift, mode, toFailures, onOpen }: JobStepsProps) => {
+export const JobSteps = ({ view, job, drift, mode, toFailure, onOpen }: JobStepsProps) => {
   const run = { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt }
   const steps = job.step_views ?? []
   const charted = view.has_samples && Boolean(job.footprint)
@@ -272,16 +271,15 @@ export const JobSteps = ({ view, job, drift, mode, toFailures, onOpen }: JobStep
   )
   const { currentData: noted } = useRunAnnotationsQuery(run, { skip: view.run.provider !== 'github' })
   const { currentData: diagnosis } = useDiagnosisQuery(run)
-  const failures = (diagnosis?.failures ?? []).filter((f) => f.job_id === job.id)
+  const failures = (diagnosis?.failures ?? []).filter((f) => jobsOf(f).includes(job.id))
+  const [first] = failures
   const notes = (notesOf(noted, job.id)?.annotations ?? []).filter((a) => !said(a, failures))
   const load = steps.some((s) => stepMetrics(s).cpu !== null)
   const history = steps.some((s) => s.trend && s.trend.verdict !== 'unknown')
   if (job.conclusion === 'skipped') return <Empty {...noSteps(job)} />
   return (
     <div className="job-steps">
-      {failures.length > 0 ? (
-        <Why failures={failures} steps={steps} toFailures={toFailures} onOpen={onOpen} />
-      ) : null}
+      {first ? <Why failures={failures} job={job} more={toFailure(first.id)} onOpen={onOpen} /> : null}
       <Facts job={job} drift={drift} />
       {steps.length === 0 ? (
         <Empty {...noSteps(job)} />
@@ -312,7 +310,7 @@ export const JobSteps = ({ view, job, drift, mode, toFailures, onOpen }: JobStep
           </div>
           <ol className="jobs-list">
             {steps.map((s) => (
-              <li key={s.number}>
+              <li key={s.number} data-context={inRun({ job: job.id, step: s.number })}>
                 <StepRow
                   s={s}
                   drift={drift}

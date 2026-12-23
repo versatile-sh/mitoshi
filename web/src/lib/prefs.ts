@@ -13,6 +13,7 @@ export type Prefs = {
   refresh: string | null
   requests: 'shown' | 'hidden'
   notices: 'page' | 'browser'
+  cacheHits: 'hidden' | 'shown'
 }
 
 export const PREF_KEYS = {
@@ -24,6 +25,7 @@ export const PREF_KEYS = {
   refresh: 'mitoshi-refresh',
   requests: 'mitoshi-requests',
   notices: 'mitoshi-notices',
+  cacheHits: 'mitoshi-cache-hits',
 } as const
 
 export const NUMBER_LOCALES = ['auto', 'en-US', 'pt-BR', 'de-DE', 'fr-FR'] as const
@@ -51,8 +53,11 @@ export const readPrefs = (get: (key: string) => string | null = readStored): Pre
     refresh: get(PREF_KEYS.refresh),
     requests: get(PREF_KEYS.requests) === 'hidden' ? 'hidden' : 'shown',
     notices: get(PREF_KEYS.notices) === 'browser' ? 'browser' : 'page',
+    cacheHits: get(PREF_KEYS.cacheHits) === 'shown' ? 'shown' : 'hidden',
   }
 }
+
+const AT_FIRST = readPrefs(() => null)
 
 let snapshot: Prefs = readPrefs()
 const listeners = new Set<() => void>()
@@ -68,15 +73,7 @@ if (typeof addEventListener === 'function') addEventListener('storage', publish)
 export const getPrefs = (): Prefs => snapshot
 
 export const setPref = <K extends keyof Prefs>(key: K, value: Prefs[K]): void => {
-  const isDefault =
-    value === 'local' ||
-    value === 'auto' ||
-    value === 'short' ||
-    value === 'comfortable' ||
-    value === 'shown' ||
-    value === 'page'
-  const stored = typeof value === 'string' && !isDefault ? value : null
-  writeStored(PREF_KEYS[key], stored)
+  writeStored(PREF_KEYS[key], value === AT_FIRST[key] ? null : value)
   publish()
 }
 

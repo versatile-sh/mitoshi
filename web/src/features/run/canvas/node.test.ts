@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import type { CacheUse, JobCaches, RunCaches } from '../../performance/cacheUses'
 import type { JobView, StepView } from '../../../model/types'
 import { job } from '../testViews'
-import { hasNotes, keepsNotes, nodePieces, notesOf, sizeOf, speaker } from './node'
+import { FOOT, hasNotes, keepsNotes, nodePieces, notesOf, paceOf, sizeOf, speaker } from './node'
 import type { Box } from './plan'
 
 const step = (number: number, over: Partial<StepView> = {}): StepView => ({
@@ -47,7 +47,13 @@ describe('the notes of a node', () => {
   it('of a matrix add up its restores and take its longest wait', () => {
     const matrix = box({ queue_s: 70 }, { queue_s: 200 }, { queue_s: 3 })
     const caches = facts(read(1, [use(1, 'exact')]), read(2, [use(4, 'missed')]))
-    expect(notesOf(matrix, caches, 0)).toEqual({ hit: 1, miss: 1, wait: 200, first: { job: 2, step: 4 } })
+    expect(notesOf(matrix, caches, 0)).toEqual({
+      hit: 1,
+      miss: 1,
+      wait: 200,
+      first: { job: 2, step: 4 },
+      firstHit: { job: 1, step: 1 },
+    })
   })
 
   it('leave a short wait out', () => {
@@ -69,8 +75,8 @@ describe('the line for the notes', () => {
     expect(keepsNotes(box(cached), facts(read(1, [use(1, 'saved')])))).toBe(false)
   })
 
-  it('makes a job and a matrix the same amount taller', () => {
-    expect(grows(box({}))).toBe(grows(box({}, {})))
+  it('is as high under a matrix as the foot that is drawn there', () => {
+    expect(grows(box({}, {}))).toBe(FOOT)
   })
 })
 
@@ -92,5 +98,18 @@ describe('speaker', () => {
     expect(speaker(box(...jobs))?.id).toBe(2)
     expect(speaker(box(...jobs, { status: 'in_progress' }))?.id).toBe(4)
     expect(speaker(box(...jobs, { status: 'in_progress' }, { conclusion: 'failure' }))?.id).toBe(5)
+  })
+})
+
+describe('how often the strips of a node move', () => {
+  it('is once for about a pixel, whatever the length of the job', () => {
+    expect(paceOf(box({ duration_s: 40 }))).toBe(1)
+    expect(paceOf(box({ duration_s: 400 }))).toBe(2)
+    expect(paceOf(box({ duration_s: 1200 }))).toBe(5)
+    expect(paceOf(box({ duration_s: 40_000 }))).toBe(30)
+  })
+
+  it('is slower in a matrix, whose strips are shorter', () => {
+    expect(paceOf(box({ duration_s: 400 }, { duration_s: 40 }))).toBe(5)
   })
 })

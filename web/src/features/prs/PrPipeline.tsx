@@ -5,7 +5,6 @@ import { go } from '../../app/navigate'
 import { href, runHref } from '../../app/route'
 import { runLink } from '../../app/runLink'
 import { duration, plural, shortSha } from '../../lib/format'
-import { useNow } from '../../lib/now'
 import {
   Badge,
   Button,
@@ -22,7 +21,6 @@ import type { RunSummary } from '../../model/types'
 import { ClipText } from '../fleet/ClipText'
 import { GuidedEmpty } from '../onboarding/empty'
 import { Caret } from '../run/Caret'
-import { drift } from '../run/derive'
 import type { Groups } from '../run/groups'
 import { Timeline } from '../run/Timeline'
 import { usePrRunsQuery } from './api'
@@ -131,7 +129,6 @@ const Jobs = ({ repo, id }: { repo: string; id: number }) => {
   const key = { repo, id, attempt: 0 }
   const { currentData: view, isError, error, refetch } = useRunQuery(key, { refetchOnMountOrArgChange: true })
   useLiveRun(key)
-  const now = useNow(!view || view.run.status === 'completed' ? null : 1000)
   const [withQueue, setWithQueue] = useState(false)
   const [groups, setGroups] = useState(NO_GROUPS)
   if (!view)
@@ -150,7 +147,6 @@ const Jobs = ({ repo, id }: { repo: string; id: number }) => {
         </LinkButton>
       }
       view={view}
-      drift={drift(view, now)}
       selected={null}
       onSelect={(job) => go(runHref({ repo, id, attempt: run.attempt }, { tab: 'jobs', job }))}
       withQueue={withQueue}

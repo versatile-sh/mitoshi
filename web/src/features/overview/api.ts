@@ -67,6 +67,15 @@ export const useOverviewProgress = (): Answer => {
   )
 }
 
+/** When the overview on screen was read. */
+export const useOverviewReadAt = (): number | undefined => {
+  const org = useActiveOrg()
+  return useOverviewQuery(
+    { ...timeQuery(useTimeRange()), org },
+    { selectFromResult: (r) => ({ at: r.fulfilledTimeStamp }) },
+  ).at
+}
+
 /** Only the overview data: a reader that never shows the fetch state does not render again when a refetch starts or ends. */
 export const useOverviewData = (): Overview | undefined => {
   const org = useActiveOrg()

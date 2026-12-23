@@ -5,7 +5,7 @@
   block-size: calc(var(--line-size, 6px) + 4px);
   min-inline-size: 0;
 }
-.piece {
+.strip-piece {
   position: relative;
   flex: 1 1 0;
   min-inline-size: 2px;
@@ -13,78 +13,87 @@
   border-radius: 1.5px;
   background: var(--piece);
 }
-.piece::after {
+.strip-piece::after {
   content: '';
   position: absolute;
   inset: -0.5rem -1px;
 }
-.piece.is-work {
+.strip-piece.is-work {
   --piece: var(--work);
 }
-.piece.is-idle {
+.strip-piece.is-idle {
   --piece: var(--idle);
 }
-.piece.is-hit {
+.strip-piece.is-hit {
   --piece: var(--hit);
 }
-.piece.is-part {
+.strip-piece.is-part {
   --piece: repeating-linear-gradient(
     135deg,
     var(--hit) 0 3px,
     color-mix(in srgb, var(--hit) 35%, transparent) 3px 5px
   );
 }
-.piece.is-miss {
+.strip-piece.is-miss {
   --piece: var(--miss);
   min-inline-size: 5px;
 }
-.piece.is-fail {
+.strip-piece.is-fail {
   --piece: var(--danger);
   min-inline-size: 5px;
   block-size: 100%;
 }
-.piece.is-live {
-  --piece: var(--running);
-  animation: piece-breathe var(--duration-pulse) ease-in-out infinite;
+.strip-piece.is-live {
+  --piece: var(--live);
 }
-.piece.is-left {
+.strip-piece.is-left {
   --piece: var(--line);
 }
-.note {
+.strip > .strip-piece[data-context-open] {
+  outline: 1px solid var(--fg);
+  outline-offset: 1px;
+  background: var(--piece);
+}
+.strip-note {
   display: inline-flex;
   flex: none;
+  align-items: center;
   gap: 0.35em;
+  color: var(--muted);
   line-height: 1.25;
   white-space: nowrap;
 }
-.note-figure {
+.strip-figure {
   display: inline-flex;
   align-items: center;
   gap: 0.35em;
 }
-.miss-note {
+.strip-note.is-fail {
+  color: var(--danger);
+}
+.strip-cache {
+  --tone: var(--miss);
   box-sizing: content-box;
   padding: 0.1em 0.375em;
-  border: 1px solid color-mix(in srgb, var(--miss) 45%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tone) 45%, transparent);
   border-radius: 4px;
-  background: color-mix(in srgb, var(--miss) 12%, transparent);
-  color: var(--miss);
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
+  color: var(--tone);
   cursor: pointer;
 }
-.miss-note:hover {
-  background: color-mix(in srgb, var(--miss) 22%, transparent);
+.strip-cache.is-hit {
+  --tone: var(--hit);
 }
-@keyframes piece-breathe {
-  50% {
-    opacity: 0.5;
-  }
+.strip-cache:hover {
+  background: color-mix(in srgb, var(--tone) 22%, transparent);
 }
-@media (prefers-reduced-motion: reduce) {
-  .piece.is-live {
-    animation: none;
-  }
+[data-hits='hidden'] .strip-piece:is(.is-hit, .is-part) {
+  --piece: var(--idle);
 }
-.marks {
+[data-hits='hidden'] .strip-cache.is-hit {
+  --tone: var(--muted);
+}
+.strip-legend {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-4);
@@ -95,58 +104,89 @@
   font-size: var(--text-meta);
   white-space: nowrap;
 }
-.marks li {
+.strip-legend li {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
 }
-.marks-swatch {
+.strip-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  block-size: 1.375rem;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--control-edge);
+  border-radius: var(--radius-key);
+  background: var(--control);
+  color: var(--fg-soft);
+  font: inherit;
+  cursor: pointer;
+}
+.strip-toggle:hover {
+  background: var(--control-hover);
+}
+.strip-toggle[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--hit) 60%, transparent);
+  background: color-mix(in srgb, var(--hit) 14%, transparent);
+  color: var(--fg);
+}
+.strip-toggle[aria-pressed='false'] > .strip-swatch {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--hit);
+}
+.strip-toggle[aria-disabled='true'] {
+  background: none;
+  border-color: var(--line);
+  color: var(--muted);
+  cursor: default;
+}
+.strip-swatch {
   flex: none;
   inline-size: 12px;
   block-size: 6px;
   border-radius: 1.5px;
   background: var(--piece);
 }
-.marks-swatch.is-work {
+.strip-swatch.is-work {
   --piece: var(--work);
 }
-.marks-swatch.is-idle {
+.strip-swatch.is-idle {
   --piece: var(--idle);
 }
-.marks-swatch.is-hit {
+.strip-swatch.is-hit {
   --piece: var(--hit);
 }
-.marks-swatch.is-part {
+.strip-swatch.is-part {
   --piece: repeating-linear-gradient(
     135deg,
     var(--hit) 0 3px,
     color-mix(in srgb, var(--hit) 35%, transparent) 3px 5px
   );
 }
-.marks-swatch.is-miss {
+.strip-swatch.is-miss {
   --piece: var(--miss);
 }
-.marks-swatch.is-fail {
+.strip-swatch.is-fail {
   --piece: var(--danger);
   inline-size: 6px;
   block-size: 10px;
 }
-.marks-swatch.is-live {
-  --piece: var(--running);
+.strip-swatch.is-live {
+  --piece: var(--live);
 }
-.marks-swatch.is-wait {
+.strip-swatch.is-wait {
   --piece: var(--queued);
   block-size: 2px;
 }
-.marks-swatch.is-crit {
+.strip-swatch.is-crit {
   --piece: var(--muted);
   inline-size: 16px;
   block-size: 1.5px;
 }
-.marks-swatch.is-left {
+.strip-swatch.is-left {
   --piece: var(--line-strong);
 }
-.marks-swatch.is-now {
+.strip-swatch.is-now {
   inline-size: 0;
   block-size: 10px;
   border-inline-start: 1px dashed var(--running);

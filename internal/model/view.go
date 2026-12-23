@@ -127,7 +127,7 @@ type ShardSet struct {
 }
 
 // RunView is everything the interface shows for one run, recomputed on every change.
-// Diagnosis is the failure diagnosis for in-process callers such as the prompt builders; it is nil when unavailable and never serialized.
+// Diagnosis is the failure diagnosis for in-process callers such as the prompt builders; it is nil when unavailable and no part of the answer. Reading is 1 while GitHub is asked behind the answer whether the view is still right.
 type RunView struct {
 	Run       Run        `json:"run"`
 	Jobs      []JobView  `json:"jobs"`
@@ -139,6 +139,7 @@ type RunView struct {
 	HasSample bool       `json:"has_samples"`
 	Rev       int64      `json:"rev"`
 	At        time.Time  `json:"at"`
+	Reading   int        `json:"reading,omitempty"`
 	Diagnosis *Diagnosis `json:"-"`
 }
 
@@ -179,6 +180,8 @@ type Event struct {
 
 // Event types of the live stream.
 const (
+	EventAnswer        = "answer"
+	EventFollows       = "follows"
 	EventRuns          = "runs"
 	EventRunView       = "run.view"
 	EventStepProgress  = "step.progress"
@@ -189,7 +192,7 @@ const (
 	EventRunCompleted  = "run.completed"
 )
 
-// RepoSync is how fresh the stored runs of one repository are: SyncedAt is the last listing of this process, nil while Syncing; Stored counts the rows served now; Stale is budget while background polling is paused because Mitoshi spent its own share, or rate_limit when GitHub itself refused, with PausedUntil the resume time. Problem names why the last listing failed, as github.ProblemOf does.
+// RepoSync is how fresh the stored runs of one repository are: SyncedAt is the last listing of this process, nil while Syncing; Stored counts the rows served now; Stale is budget while background polling is paused because Mitoshi spent its own share, or rate_limit when GitHub itself refused, with PausedUntil the resume time. Problem names why the last listing failed, as github.ProblemOf does, and Reading is 1 while GitHub is asked for newer runs behind the answers.
 type RepoSync struct {
 	Repo     string     `json:"repo"`
 	SyncedAt *time.Time `json:"synced_at"`
@@ -199,4 +202,5 @@ type RepoSync struct {
 	Stale       string     `json:"stale,omitempty"`
 	PausedUntil *time.Time `json:"paused_until,omitempty"`
 	Problem     string     `json:"problem,omitempty"`
+	Reading     int        `json:"reading,omitempty"`
 }

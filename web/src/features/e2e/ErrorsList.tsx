@@ -10,7 +10,7 @@ import type { ErrorStat } from './errorStats'
 import type { ResultsRoute } from './ResultFilters'
 import { NoRow, rankedIn } from './ResultLists'
 import { isSwapping, StatList } from './StatList'
-import { runName } from './TestHistory'
+import { runName } from './PastStrip'
 
 const common = {
   title: 'Most common errors',

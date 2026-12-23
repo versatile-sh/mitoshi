@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { EASE, MOTION, prefersReducedMotion } from '../lib/motion'
-import { enter } from './ghost'
+import { fadeIn } from './fade'
+import { glideUnder } from './glide'
 
 export type CollapseProps = { open: boolean; id?: string; appear?: boolean; children: ReactNode }
 
@@ -23,22 +24,29 @@ const fadeOut = (el: HTMLElement): (() => void) => {
 
 /** Opens and closes a block at once and fades what it holds, while what stands under it glides; closed content stays mounted but inert. */
 export const Collapse = ({ open, id, appear = false, children }: CollapseProps) => {
+  const outer = useRef<HTMLDivElement>(null)
   const inner = useRef<HTMLDivElement>(null)
   const was = useRef(open && !appear)
   useLayoutEffect(
     function fadeContent() {
+      const box = outer.current
       const el = inner.current
-      if (!el || was.current === open) return undefined
+      if (!box || !el || was.current === open) return undefined
       was.current = open
       if (prefersReducedMotion() || typeof el.animate !== 'function') return undefined
-      if (!open) return fadeOut(el)
-      enter(el, 0)
-      return undefined
+      if (open) {
+        glideUnder(box, box.offsetHeight)
+        fadeIn(el)
+        return undefined
+      }
+      const end = fadeOut(el)
+      glideUnder(box, -el.offsetHeight)
+      return end
     },
     [open],
   )
   return (
-    <div className="collapse" data-open={open} id={id} {...(appear ? { 'data-appear': '' } : {})}>
+    <div ref={outer} className="collapse" data-open={open} id={id} {...(appear ? { 'data-appear': '' } : {})}>
       <div ref={inner} className="collapse-inner" inert={!open}>
         {children}
       </div>

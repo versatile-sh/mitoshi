@@ -74,6 +74,7 @@ type PRDetail struct {
 	PR     PRSummary    `json:"pr"`
 	Runs   []RunSummary `json:"runs"`
 	Checks []Check      `json:"checks"`
+	Freshness
 }
 
 // TrendPoint is one completed run of a workflow with the durations of its jobs and steps.
@@ -167,6 +168,7 @@ type PRPage struct {
 	PRs     []PRSummary `json:"prs"`
 	HasMore bool        `json:"has_more"`
 	Next    string      `json:"next,omitempty"`
+	Freshness
 }
 
 // PRCounts is the number of open, closed (closed plus merged) and all pull requests of a repository.
@@ -174,6 +176,7 @@ type PRCounts struct {
 	Open   int `json:"open"`
 	Closed int `json:"closed"`
 	All    int `json:"all"`
+	Freshness
 }
 
 // PRPageSource reads one page of a repository's pull requests; an empty cursor reads the first page.
