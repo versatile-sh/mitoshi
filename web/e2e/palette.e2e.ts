@@ -61,18 +61,19 @@ test.describe('command palette', () => {
 
   test('keeps the row of a result while its name is typed, and underlines the letters', async ({ page }) => {
     await openPalette(page)
+    const row = page
+      .getByRole('option')
+      .filter({ has: page.locator(LABEL, { hasText: /^mitoshi$/ }) })
+      .first()
+    const underlined = () => row.locator(`${LABEL} mark`).allTextContents()
     await page.keyboard.type('mi')
-    const row = page.getByRole('option').filter({ has: page.locator(LABEL, { hasText: /^mitoshi$/ }) })
-    await expect(row.first().locator(`${LABEL} mark`)).toHaveText('mi')
-    await row.first().evaluate((el) => el.setAttribute('data-seen', ''))
-    await page.keyboard.type('toshi', { delay: 30 })
-    await expect
-      .poll(() => row.first().locator(`${LABEL} mark`).allTextContents())
-      .toEqual(expect.arrayContaining(['mi']))
-    await expect
-      .poll(async () => (await row.first().locator(`${LABEL} mark`).allTextContents()).join(''))
-      .toBe('mitoshi')
-    await expect(row.first()).toHaveAttribute('data-seen', '')
+    await expect.poll(async () => (await underlined()).join('')).toBe('mi')
+    await row.evaluate((el) => el.setAttribute('data-seen', ''))
+    await page.keyboard.type('t')
+    await expect.poll(underlined).toEqual(['mi', 't'])
+    await page.keyboard.type('oshi', { delay: 30 })
+    await expect.poll(async () => (await underlined()).join('')).toBe('mitoshi')
+    await expect(row).toHaveAttribute('data-seen', '')
   })
 
   test('is driven from the keyboard: the marked row is always in sight', async ({ page }) => {
@@ -87,6 +88,30 @@ test.describe('command palette', () => {
     await page.keyboard.press('Enter')
     await expect.poll(() => placeOf(page)).toBe('/failures')
     await expect(page.getByRole('combobox', { name: 'Command palette' })).toHaveCount(0)
+  })
+
+  test('opens with what was typed before the app was there', async ({ page }) => {
+    const app = Promise.withResolvers<void>()
+    await page.route(/\/assets\/index-[^/]+\.js$/, async (route) => {
+      await app.promise
+      await route.continue()
+    })
+    await page.goto(at('/'), { waitUntil: 'commit' })
+    await page.locator('.boot').waitFor()
+    await page.keyboard.press('Control+k')
+    await page.keyboard.type('vtcx')
+    await page.keyboard.press('Backspace')
+    app.resolve()
+    await expect(page.getByRole('combobox', { name: 'Command palette' })).toHaveValue('vtc')
+    await expect.poll(() => labels(page).then((l) => l[0])).toBe('vtc')
+  })
+
+  test('gives a panel of the page the whole of it', async ({ page }) => {
+    await openPalette(page)
+    await page.keyboard.type('maximise')
+    await expect.poll(() => labels(page).then((l) => l[0])).toMatch(/^Maximise /)
+    await page.keyboard.press('Enter')
+    await expect(page.locator('section.cell[data-large]')).toBeVisible()
   })
 
   test('opens the actions of the marked result with Tab and gives the focus back to the field', async ({

@@ -10,7 +10,7 @@ import { setHelp, setPalette, toggleSidebar, toggleTheme } from '../../app/uiSli
 import { toggleFavourite } from '../../app/workspaceSlice'
 import { sessionOf } from '../../shell/session'
 import { useViewport } from '../../shell/useViewport'
-import { Palette, type PaletteItem } from '../../ui'
+import { Palette, sizedPanels, type PaletteItem } from '../../ui'
 import { openAssistant } from '../assistant/panel'
 import { asked } from '../context/asked'
 import { summonMenu } from '../context/press'
@@ -19,7 +19,7 @@ import { useQuarantining } from '../flaky/Quarantining'
 import { useRepoList } from '../fleet/api'
 import { useSettingsQuery } from '../settings/api'
 import { useActiveOrg, useFavouriteRepos, useOrgs, useSwitchOrg } from '../workspace/org'
-import { appActs, runActs, screenActs, type AppDoings } from './acts'
+import { appActs, panelActs, runActs, screenActs, type AppDoings } from './acts'
 import { knownIn, type Known } from './known'
 import { readPlaces } from './recent'
 import { searchOf } from './search'
@@ -83,6 +83,7 @@ export const Search = ({ typed }: { typed: () => string }) => {
   const remembered = useAppSelector((s) => s.ui.repo)
   const [here] = useState(place)
   const [places] = useState(readPlaces)
+  const [panels] = useState(sizedPanels)
   const repos = useRepoList()
   const favourites = useFavouriteRepos()
   const org = useActiveOrg()
@@ -91,6 +92,7 @@ export const Search = ({ typed }: { typed: () => string }) => {
   const quarantining = useQuarantining()
   const act = useActs()
   const doings = useAppDoings(org)
+  const narrow = useViewport() === 'narrow'
 
   const find = useMemo(() => {
     const starred = new Set(favourites)
@@ -115,7 +117,7 @@ export const Search = ({ typed }: { typed: () => string }) => {
       places,
       onlyRepos,
       screenActs: screenActs(reach),
-      otherActs: [...runActs(reach), ...appActs(doings)],
+      otherActs: [...panelActs(panels), ...runActs(reach), ...appActs(doings)],
     })
   }, [
     store,
@@ -130,6 +132,7 @@ export const Search = ({ typed }: { typed: () => string }) => {
     mode,
     settings,
     places,
+    panels,
     onlyRepos,
     quarantining,
     act,
@@ -156,7 +159,9 @@ export const Search = ({ typed }: { typed: () => string }) => {
       open={open}
       onClose={close}
       label="Command palette"
-      placeholder={onlyRepos ? 'Find a repository' : 'Find anything, or paste a GitHub link'}
+      placeholder={
+        onlyRepos ? 'Find a repository' : narrow ? 'Find anything' : 'Find anything, or paste a GitHub link'
+      }
       find={find}
       onGo={go}
       emptyText={(text) => `No repository is called “${text.trim()}”.`}
