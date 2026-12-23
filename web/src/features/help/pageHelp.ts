@@ -211,7 +211,7 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       },
       {
         name: 'Pipeline, Canvas',
-        text: 'Every job as a box, with lines to the jobs it waits for. The strip in a box is its steps, each as wide as the time it took. A matrix is one box. Drag to move, zoom with Ctrl and the wheel, and click a step to open its log.',
+        text: 'Every job as a box, with lines to the jobs it waits for. The strip in a box is its steps, each as wide as the time it took. A matrix is one box; the button with the number of its jobs opens a large one. Drag to move, zoom with Ctrl and the wheel, and click a step to open its log.',
       },
       {
         name: 'Pipeline, Timeline',
