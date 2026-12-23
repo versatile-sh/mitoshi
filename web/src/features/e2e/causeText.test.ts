@@ -19,6 +19,31 @@ describe('causeParts', () => {
     ).toBe('expected 1 to equal 2')
   })
 
+  it('says first what the test expected and what came instead, where the tool tells both', () => {
+    expect(
+      causeParts(
+        'Error: expect(locator).toHaveText(expected) failed\n\nLocator:  getByRole(\'heading\')\nExpected: "Order confirmed"\nReceived: "Card declined"\nTimeout:  5000ms',
+      ),
+    ).toEqual({
+      name: 'Expected "Order confirmed", received "Card declined"',
+      about:
+        "expect(locator).toHaveText(expected) failed · Locator:  getByRole('heading') · Timeout:  5000ms",
+    })
+    expect(
+      causeParts(
+        'Error: expect(locator).toContainText(expected) failed\nExpected substring: "Paid"\nError: element(s) not found',
+      ),
+    ).toEqual({
+      name: 'Expected "Paid", element(s) not found',
+      about: 'expect(locator).toContainText(expected) failed',
+    })
+  })
+
+  it('leaves a value that goes over several lines to the whole text', () => {
+    const list = 'Error: expect(received).toEqual(expected)\nExpected: [\n  1\n]\nReceived: [\n  2\n]'
+    expect(causeParts(list).name).toBe('expect(received).toEqual(expected)')
+  })
+
   it('keeps a text that has nothing else, and any other kind of error whole', () => {
     expect(causeParts('Error:')).toEqual({ name: 'Error:', about: '' })
     expect(causeParts('TypeError: x is not a function').name).toBe('TypeError: x is not a function')
