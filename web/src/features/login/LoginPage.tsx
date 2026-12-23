@@ -17,7 +17,6 @@ const ProviderMark = ({ kind }: { kind: string }) =>
 
 const OpenMitoshi = () => (
   <RouteLink className="btn btn-primary lg-provider" to="/">
-    <Icon name="arrow-right" />
     <span className="btn-label">Open Mitoshi</span>
   </RouteLink>
 )
