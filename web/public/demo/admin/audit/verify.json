@@ -1,6 +1,14 @@
 {
   "ok": true,
   "tenants": [
-    { "tenant": "demo", "ok": true, "entries": 6, "anchored": true, "broken_seq": 0, "reason": "" }
+    {
+      "tenant": "versatile-sh",
+      "ok": true,
+      "entries": 30,
+      "anchored": false,
+      "broken_seq": 0,
+      "reason": "",
+      "head": "bf64652d06687f97e3d96dc3aa805fd1d8c68f3306b85b5f7b158117c237a5f4"
+    }
   ]
 }

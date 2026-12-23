@@ -1,212 +1,350 @@
-[
-  {
-    "t": "2026-12-17T15:20:00Z",
-    "actor": "sub-4f21a9/ana-dev",
-    "action": "login",
-    "target": "idp",
-    "detail": "ok issuer=idp.example.com"
-  },
-  {
-    "t": "2026-12-17T15:21:00Z",
-    "actor": "sub-4f21a9/ana-dev",
-    "action": "link",
-    "target": "ana-dev",
-    "detail": "ok first link"
-  },
-  {
-    "t": "2026-12-17T15:28:00Z",
-    "actor": "sub-4f21a9/ana-dev",
-    "action": "read_runs",
-    "target": "versatile-sh/vtc",
-    "detail": "allow rule=engineering reason=role maintainer on owner versatile-sh"
-  },
-  {
-    "t": "2026-12-17T15:29:00Z",
-    "actor": "sub-4f21a9/ana-dev",
-    "action": "read_analysis",
-    "target": "versatile-sh/vtc",
-    "detail": "allow rule=engineering reason=role maintainer on owner versatile-sh"
-  },
-  {
-    "t": "2026-12-17T16:30:00Z",
-    "actor": "sub-19be53/cy-contractor",
-    "action": "login",
-    "target": "idp",
-    "detail": "ok issuer=idp.example.com"
-  },
-  {
-    "t": "2026-12-17T16:31:00Z",
-    "actor": "sub-19be53/cy-contractor",
-    "action": "login_failed",
-    "target": "cy-contractor",
-    "detail": "failed reason=account link required"
-  },
-  {
-    "t": "2026-12-17T16:32:00Z",
-    "actor": "sub-19be53/cy-contractor",
-    "action": "link",
-    "target": "cy-contractor",
-    "detail": "ok"
-  },
-  {
-    "t": "2026-12-17T16:40:00Z",
-    "actor": "sub-19be53/cy-contractor",
-    "action": "read_runs",
-    "target": "versatile-sh/vtc",
-    "detail": "deny rule=default-deny reason=no matching allow rule"
-  },
-  {
-    "t": "2026-12-17T16:42:00Z",
-    "actor": "sub-19be53/cy-contractor",
-    "action": "read_runs",
-    "target": "versatile-sh/public-docs",
-    "detail": "allow rule=contractors-public-ci reason=topic public-ci"
-  },
-  {
-    "t": "2026-12-17T16:43:00Z",
-    "actor": "sub-19be53/cy-contractor",
-    "action": "export",
-    "target": "versatile-sh/public-docs",
-    "detail": "deny rule=default-deny reason=action export not granted"
-  },
-  {
-    "t": "2026-12-17T19:10:00Z",
-    "actor": "sub-77c0d2/bob-ops",
-    "action": "login",
-    "target": "idp",
-    "detail": "ok issuer=idp.example.com"
-  },
-  {
-    "t": "2026-12-17T19:12:00Z",
-    "actor": "sub-77c0d2/bob-ops",
-    "action": "read_runs",
-    "target": "versatile-sh/infra-network",
-    "detail": "allow rule=engineering reason=role maintainer on owner versatile-sh"
-  },
-  {
-    "t": "2026-12-17T19:13:00Z",
-    "actor": "sub-77c0d2/bob-ops",
-    "action": "read_samples",
-    "target": "versatile-sh/infra-network",
-    "detail": "deny rule=infra-platform-only reason=user is not in group platform"
-  },
-  {
-    "t": "2026-12-17T21:00:00Z",
-    "actor": "sub-4f21a9/ana-dev",
-    "action": "logout",
-    "target": "ana-dev",
-    "detail": "ok"
-  },
-  {
-    "t": "2026-12-18T01:20:00Z",
-    "actor": "system",
-    "action": "webhook_purge",
-    "target": "versatile-sh/vtc",
-    "detail": "ok event=repository removed 3 cache entries"
-  },
-  {
-    "t": "2026-12-18T03:20:00Z",
-    "actor": "system",
-    "action": "scim_deprovision",
-    "target": "sub-c91d04",
-    "detail": "ok sessions=1"
-  },
-  {
-    "t": "2026-12-18T05:20:00Z",
-    "actor": "sub-a02e77/dee-audit",
-    "action": "login",
-    "target": "idp",
-    "detail": "ok issuer=idp.example.com"
-  },
-  {
-    "t": "2026-12-18T05:22:00Z",
-    "actor": "sub-a02e77/dee-audit",
-    "action": "link",
-    "target": "dee-audit",
-    "detail": "ok"
-  },
-  {
-    "t": "2026-12-18T05:23:00Z",
-    "actor": "sub-a02e77/dee-audit",
-    "action": "audit_read",
-    "target": "versatile-sh",
-    "detail": "allow rule=audit-only reason=role auditor"
-  },
-  {
-    "t": "2026-12-18T05:30:00Z",
-    "actor": "sub-a02e77/dee-audit",
-    "action": "read_runs",
-    "target": "versatile-sh/vtc",
-    "detail": "deny rule=default-deny reason=role auditor grants admin_audit only"
-  },
-  {
-    "t": "2026-12-18T10:20:00Z",
-    "actor": "sub-4f21a9/ana-dev",
-    "action": "login",
-    "target": "idp",
-    "detail": "ok issuer=idp.example.com"
-  },
-  {
-    "t": "2026-12-18T10:22:00Z",
-    "actor": "sub-4f21a9/ana-dev",
-    "action": "read_runs",
-    "target": "versatile-sh/vtc",
-    "detail": "allow rule=engineering reason=role maintainer on owner versatile-sh"
-  },
-  {
-    "t": "2026-12-18T10:23:00Z",
-    "actor": "sub-4f21a9/ana-dev",
-    "action": "read_samples",
-    "target": "versatile-sh/vtc",
-    "detail": "allow rule=engineering reason=role maintainer on owner versatile-sh"
-  },
-  {
-    "t": "2026-12-18T10:25:00Z",
-    "actor": "sub-4f21a9/ana-dev",
-    "action": "export",
-    "target": "versatile-sh/vtc",
-    "detail": "allow rule=engineering reason=role maintainer on owner versatile-sh"
-  },
-  {
-    "t": "2026-12-18T12:20:00Z",
-    "actor": "sub-77c0d2/bob-ops",
-    "action": "link_refused",
-    "target": "bob-ops",
-    "detail": "refused login already linked to another subject"
-  },
-  {
-    "t": "2026-12-18T13:20:00Z",
-    "actor": "sub-77c0d2/bob-ops",
-    "action": "read_runs",
-    "target": "versatile-sh/vtc",
-    "detail": "allow rule=engineering reason=role maintainer on owner versatile-sh"
-  },
-  {
-    "t": "2026-12-18T13:45:00Z",
-    "actor": "sub-a02e77/dee-audit",
-    "action": "audit_read",
-    "target": "_system",
-    "detail": "allow rule=audit-only reason=role auditor"
-  },
-  {
-    "t": "2026-12-18T14:40:00Z",
-    "actor": "sub-4f21a9/ana-dev",
-    "action": "read_runs",
-    "target": "versatile-sh/vtc",
-    "detail": "allow rule=engineering reason=role maintainer on owner versatile-sh"
-  },
-  {
-    "t": "2026-12-18T15:08:00Z",
-    "actor": "system",
-    "action": "webhook_purge",
-    "target": "versatile-sh/vtc",
-    "detail": "ok event=member removed 1 cache entry"
-  },
-  {
-    "t": "2026-12-18T15:16:00Z",
-    "actor": "sub-4f21a9/ana-dev",
-    "action": "logout",
-    "target": "ana-dev",
-    "detail": "ok"
-  }
-]
+{
+  "entries": [
+    {
+      "seq": 30,
+      "tenant": "versatile-sh",
+      "t": "2026-12-18T15:16:00Z",
+      "actor": "sub-4f21a9/ana-dev",
+      "action": "logout",
+      "target": "ana-dev",
+      "detail": "ok",
+      "prev": "d4a33836818b6f9262812fcdcda0ff6eb5245f984b97c64170fc4fed373f5fc2",
+      "hash": "bf64652d06687f97e3d96dc3aa805fd1d8c68f3306b85b5f7b158117c237a5f4"
+    },
+    {
+      "seq": 29,
+      "tenant": "versatile-sh",
+      "t": "2026-12-18T15:08:00Z",
+      "actor": "system",
+      "action": "webhook_purge",
+      "target": "versatile-sh/vtc",
+      "detail": "ok event=member removed 1 cache entry",
+      "prev": "7d9d1c4e508f80a746a86573fb10758d9f9eee3e7c06627f58e8d7b712fbca55",
+      "hash": "d4a33836818b6f9262812fcdcda0ff6eb5245f984b97c64170fc4fed373f5fc2"
+    },
+    {
+      "seq": 28,
+      "tenant": "versatile-sh",
+      "t": "2026-12-18T14:40:00Z",
+      "actor": "sub-4f21a9/ana-dev",
+      "action": "read_runs",
+      "target": "versatile-sh/vtc",
+      "detail": "allow rule=engineering reason=role maintainer on owner versatile-sh",
+      "decision": "allow",
+      "prev": "0622cb239ae437f3fcc328dc5e1f6f61f41d7991a61fc36e2389ad8825d579d4",
+      "hash": "7d9d1c4e508f80a746a86573fb10758d9f9eee3e7c06627f58e8d7b712fbca55"
+    },
+    {
+      "seq": 27,
+      "tenant": "versatile-sh",
+      "t": "2026-12-18T13:45:00Z",
+      "actor": "sub-a02e77/dee-audit",
+      "action": "audit_read",
+      "target": "_system",
+      "detail": "allow rule=audit-only reason=role auditor",
+      "decision": "allow",
+      "prev": "6b8761ef1e72a8358680d8c0230177eafdd6e3f6b883d2dd7f54c6fcfaabef48",
+      "hash": "0622cb239ae437f3fcc328dc5e1f6f61f41d7991a61fc36e2389ad8825d579d4"
+    },
+    {
+      "seq": 26,
+      "tenant": "versatile-sh",
+      "t": "2026-12-18T13:20:00Z",
+      "actor": "sub-77c0d2/bob-ops",
+      "action": "read_runs",
+      "target": "versatile-sh/vtc",
+      "detail": "allow rule=engineering reason=role maintainer on owner versatile-sh",
+      "decision": "allow",
+      "prev": "513080accaa69f2bffc2b788186e7708d06ccc603ba45cf025b13266792e4b8a",
+      "hash": "6b8761ef1e72a8358680d8c0230177eafdd6e3f6b883d2dd7f54c6fcfaabef48"
+    },
+    {
+      "seq": 25,
+      "tenant": "versatile-sh",
+      "t": "2026-12-18T12:20:00Z",
+      "actor": "sub-77c0d2/bob-ops",
+      "action": "link_refused",
+      "target": "bob-ops",
+      "detail": "refused login already linked to another subject",
+      "prev": "6123320998612dab2c89e0e615e2748514685c2564c29eb8b8a603bb351f9f0f",
+      "hash": "513080accaa69f2bffc2b788186e7708d06ccc603ba45cf025b13266792e4b8a"
+    },
+    {
+      "seq": 24,
+      "tenant": "versatile-sh",
+      "t": "2026-12-18T10:25:00Z",
+      "actor": "sub-4f21a9/ana-dev",
+      "action": "export",
+      "target": "versatile-sh/vtc",
+      "detail": "allow rule=engineering reason=role maintainer on owner versatile-sh",
+      "decision": "allow",
+      "prev": "0b81be66fba1db3c2d7f255daf9e7f5f5ad5a63a7c72eef6a889dc8f15767e63",
+      "hash": "6123320998612dab2c89e0e615e2748514685c2564c29eb8b8a603bb351f9f0f"
+    },
+    {
+      "seq": 23,
+      "tenant": "versatile-sh",
+      "t": "2026-12-18T10:23:00Z",
+      "actor": "sub-4f21a9/ana-dev",
+      "action": "read_samples",
+      "target": "versatile-sh/vtc",
+      "detail": "allow rule=engineering reason=role maintainer on owner versatile-sh",
+      "decision": "allow",
+      "prev": "957ada4fe140d6378653833c42728b506d936026d32367793cbaba23df9cb859",
+      "hash": "0b81be66fba1db3c2d7f255daf9e7f5f5ad5a63a7c72eef6a889dc8f15767e63"
+    },
+    {
+      "seq": 22,
+      "tenant": "versatile-sh",
+      "t": "2026-12-18T10:22:00Z",
+      "actor": "sub-4f21a9/ana-dev",
+      "action": "read_runs",
+      "target": "versatile-sh/vtc",
+      "detail": "allow rule=engineering reason=role maintainer on owner versatile-sh",
+      "decision": "allow",
+      "prev": "17276c90afa40f1a290c2d43c2485dc4a80d3bf2bfc5f6e09467a0fd67c5cf1d",
+      "hash": "957ada4fe140d6378653833c42728b506d936026d32367793cbaba23df9cb859"
+    },
+    {
+      "seq": 21,
+      "tenant": "versatile-sh",
+      "t": "2026-12-18T10:20:00Z",
+      "actor": "sub-4f21a9/ana-dev",
+      "action": "login",
+      "target": "idp",
+      "detail": "ok issuer=idp.example.com",
+      "prev": "487fdd334a9002b6b1e22d11dd88204cf981b84d693a310cee378e810c58b37b",
+      "hash": "17276c90afa40f1a290c2d43c2485dc4a80d3bf2bfc5f6e09467a0fd67c5cf1d"
+    },
+    {
+      "seq": 20,
+      "tenant": "versatile-sh",
+      "t": "2026-12-18T05:30:00Z",
+      "actor": "sub-a02e77/dee-audit",
+      "action": "read_runs",
+      "target": "versatile-sh/vtc",
+      "detail": "deny rule=default-deny reason=role auditor grants admin_audit only",
+      "decision": "deny",
+      "prev": "93333d9798b33dd3e556d732cda2db502ceb21622c62a5c76e5b45c497826b5f",
+      "hash": "487fdd334a9002b6b1e22d11dd88204cf981b84d693a310cee378e810c58b37b"
+    },
+    {
+      "seq": 19,
+      "tenant": "versatile-sh",
+      "t": "2026-12-18T05:23:00Z",
+      "actor": "sub-a02e77/dee-audit",
+      "action": "audit_read",
+      "target": "versatile-sh",
+      "detail": "allow rule=audit-only reason=role auditor",
+      "decision": "allow",
+      "prev": "494972685c111ef5f9748549814fa8f452a3a307bc2913fee74aa256ea476006",
+      "hash": "93333d9798b33dd3e556d732cda2db502ceb21622c62a5c76e5b45c497826b5f"
+    },
+    {
+      "seq": 18,
+      "tenant": "versatile-sh",
+      "t": "2026-12-18T05:22:00Z",
+      "actor": "sub-a02e77/dee-audit",
+      "action": "link",
+      "target": "dee-audit",
+      "detail": "ok",
+      "prev": "6c8f10f3ea16b5e0b0062a48ee6b4dafd3298cef2b359291ab289a02cb58dd62",
+      "hash": "494972685c111ef5f9748549814fa8f452a3a307bc2913fee74aa256ea476006"
+    },
+    {
+      "seq": 17,
+      "tenant": "versatile-sh",
+      "t": "2026-12-18T05:20:00Z",
+      "actor": "sub-a02e77/dee-audit",
+      "action": "login",
+      "target": "idp",
+      "detail": "ok issuer=idp.example.com",
+      "prev": "a06f08ed0492f1d4107ce8d03945952554dcf5c40a79d400c982b83b2b345869",
+      "hash": "6c8f10f3ea16b5e0b0062a48ee6b4dafd3298cef2b359291ab289a02cb58dd62"
+    },
+    {
+      "seq": 16,
+      "tenant": "versatile-sh",
+      "t": "2026-12-18T03:20:00Z",
+      "actor": "system",
+      "action": "scim_deprovision",
+      "target": "sub-c91d04",
+      "detail": "ok sessions=1",
+      "prev": "76b83de46ce38b1a06214e1a1e9a12f597837e0d05be98392c7087f922a1ed0f",
+      "hash": "a06f08ed0492f1d4107ce8d03945952554dcf5c40a79d400c982b83b2b345869"
+    },
+    {
+      "seq": 15,
+      "tenant": "versatile-sh",
+      "t": "2026-12-18T01:20:00Z",
+      "actor": "system",
+      "action": "webhook_purge",
+      "target": "versatile-sh/vtc",
+      "detail": "ok event=repository removed 3 cache entries",
+      "prev": "688d9619a9efa411b80da1903c44146e8dd607528f6ef5addcc574c5a73c9a8c",
+      "hash": "76b83de46ce38b1a06214e1a1e9a12f597837e0d05be98392c7087f922a1ed0f"
+    },
+    {
+      "seq": 14,
+      "tenant": "versatile-sh",
+      "t": "2026-12-17T21:00:00Z",
+      "actor": "sub-4f21a9/ana-dev",
+      "action": "logout",
+      "target": "ana-dev",
+      "detail": "ok",
+      "prev": "43b0681a01be54c9ff8d4a2947460280908f5f1b02be9449bec47bc25de60ea7",
+      "hash": "688d9619a9efa411b80da1903c44146e8dd607528f6ef5addcc574c5a73c9a8c"
+    },
+    {
+      "seq": 13,
+      "tenant": "versatile-sh",
+      "t": "2026-12-17T19:13:00Z",
+      "actor": "sub-77c0d2/bob-ops",
+      "action": "read_samples",
+      "target": "versatile-sh/infra-network",
+      "detail": "deny rule=infra-platform-only reason=user is not in group platform",
+      "decision": "deny",
+      "prev": "d2b179c74e103d365b8f96b39d0055a001b535ddd016953a1a0708734ea9e9da",
+      "hash": "43b0681a01be54c9ff8d4a2947460280908f5f1b02be9449bec47bc25de60ea7"
+    },
+    {
+      "seq": 12,
+      "tenant": "versatile-sh",
+      "t": "2026-12-17T19:12:00Z",
+      "actor": "sub-77c0d2/bob-ops",
+      "action": "read_runs",
+      "target": "versatile-sh/infra-network",
+      "detail": "allow rule=engineering reason=role maintainer on owner versatile-sh",
+      "decision": "allow",
+      "prev": "4e18c4c6ffe123a25be1b6aafcd79b1ebec998e4a518fdd8fd071e962fcb7449",
+      "hash": "d2b179c74e103d365b8f96b39d0055a001b535ddd016953a1a0708734ea9e9da"
+    },
+    {
+      "seq": 11,
+      "tenant": "versatile-sh",
+      "t": "2026-12-17T19:10:00Z",
+      "actor": "sub-77c0d2/bob-ops",
+      "action": "login",
+      "target": "idp",
+      "detail": "ok issuer=idp.example.com",
+      "prev": "457fffd264aa7f55e03b5337239111d1ea2659e288b605563ad71113a9323a9c",
+      "hash": "4e18c4c6ffe123a25be1b6aafcd79b1ebec998e4a518fdd8fd071e962fcb7449"
+    },
+    {
+      "seq": 10,
+      "tenant": "versatile-sh",
+      "t": "2026-12-17T16:43:00Z",
+      "actor": "sub-19be53/cy-contractor",
+      "action": "export",
+      "target": "versatile-sh/public-docs",
+      "detail": "deny rule=default-deny reason=action export not granted",
+      "decision": "deny",
+      "prev": "ba185590549d269f3f66fc60c7d12b937a27d09ba254d95dafa8b04f2a362539",
+      "hash": "457fffd264aa7f55e03b5337239111d1ea2659e288b605563ad71113a9323a9c"
+    },
+    {
+      "seq": 9,
+      "tenant": "versatile-sh",
+      "t": "2026-12-17T16:42:00Z",
+      "actor": "sub-19be53/cy-contractor",
+      "action": "read_runs",
+      "target": "versatile-sh/public-docs",
+      "detail": "allow rule=contractors-public-ci reason=topic public-ci",
+      "decision": "allow",
+      "prev": "e0fd023b54d41b4fd2ca663f4c4da1ed70b4adecd706becafcafe397bdd4ff0e",
+      "hash": "ba185590549d269f3f66fc60c7d12b937a27d09ba254d95dafa8b04f2a362539"
+    },
+    {
+      "seq": 8,
+      "tenant": "versatile-sh",
+      "t": "2026-12-17T16:40:00Z",
+      "actor": "sub-19be53/cy-contractor",
+      "action": "read_runs",
+      "target": "versatile-sh/vtc",
+      "detail": "deny rule=default-deny reason=no matching allow rule",
+      "decision": "deny",
+      "prev": "e640af6a09bba1867e9bd247d5c7d305ca451e43b31d0149cb20d43b29b9e340",
+      "hash": "e0fd023b54d41b4fd2ca663f4c4da1ed70b4adecd706becafcafe397bdd4ff0e"
+    },
+    {
+      "seq": 7,
+      "tenant": "versatile-sh",
+      "t": "2026-12-17T16:32:00Z",
+      "actor": "sub-19be53/cy-contractor",
+      "action": "link",
+      "target": "cy-contractor",
+      "detail": "ok",
+      "prev": "187fe7410a2069292f5287e2e004a58a8bdbc9dbe046cb3e054229291a97075d",
+      "hash": "e640af6a09bba1867e9bd247d5c7d305ca451e43b31d0149cb20d43b29b9e340"
+    },
+    {
+      "seq": 6,
+      "tenant": "versatile-sh",
+      "t": "2026-12-17T16:31:00Z",
+      "actor": "sub-19be53/cy-contractor",
+      "action": "login_failed",
+      "target": "cy-contractor",
+      "detail": "failed reason=account link required",
+      "prev": "4e7dead62bc381ab8a1b3170bde6244b45eaa3752dde2845d8c8d282244adacd",
+      "hash": "187fe7410a2069292f5287e2e004a58a8bdbc9dbe046cb3e054229291a97075d"
+    },
+    {
+      "seq": 5,
+      "tenant": "versatile-sh",
+      "t": "2026-12-17T16:30:00Z",
+      "actor": "sub-19be53/cy-contractor",
+      "action": "login",
+      "target": "idp",
+      "detail": "ok issuer=idp.example.com",
+      "prev": "ab0953c44ff0c39bc448d2b67bb6fb3feb1d4c88e0e3041a4f975de3cad1e1ee",
+      "hash": "4e7dead62bc381ab8a1b3170bde6244b45eaa3752dde2845d8c8d282244adacd"
+    },
+    {
+      "seq": 4,
+      "tenant": "versatile-sh",
+      "t": "2026-12-17T15:29:00Z",
+      "actor": "sub-4f21a9/ana-dev",
+      "action": "read_analysis",
+      "target": "versatile-sh/vtc",
+      "detail": "allow rule=engineering reason=role maintainer on owner versatile-sh",
+      "decision": "allow",
+      "prev": "7638bcd29bbb42ef7a040e9b4bdf17c5b00c8e20129374ce2baf414c2cde3e22",
+      "hash": "ab0953c44ff0c39bc448d2b67bb6fb3feb1d4c88e0e3041a4f975de3cad1e1ee"
+    },
+    {
+      "seq": 3,
+      "tenant": "versatile-sh",
+      "t": "2026-12-17T15:28:00Z",
+      "actor": "sub-4f21a9/ana-dev",
+      "action": "read_runs",
+      "target": "versatile-sh/vtc",
+      "detail": "allow rule=engineering reason=role maintainer on owner versatile-sh",
+      "decision": "allow",
+      "prev": "b6a56f7d3092844bfa1335294c1f630ed84a51cef8c6d53d5f09bd463da82913",
+      "hash": "7638bcd29bbb42ef7a040e9b4bdf17c5b00c8e20129374ce2baf414c2cde3e22"
+    },
+    {
+      "seq": 2,
+      "tenant": "versatile-sh",
+      "t": "2026-12-17T15:21:00Z",
+      "actor": "sub-4f21a9/ana-dev",
+      "action": "link",
+      "target": "ana-dev",
+      "detail": "ok first link",
+      "prev": "d6432184ba92c1ecfcc54aa66ebb8a32ac7d3afce33ece65a13dc3999689fdaa",
+      "hash": "b6a56f7d3092844bfa1335294c1f630ed84a51cef8c6d53d5f09bd463da82913"
+    },
+    {
+      "seq": 1,
+      "tenant": "versatile-sh",
+      "t": "2026-12-17T15:20:00Z",
+      "actor": "sub-4f21a9/ana-dev",
+      "action": "login",
+      "target": "idp",
+      "detail": "ok issuer=idp.example.com",
+      "prev": "",
+      "hash": "d6432184ba92c1ecfcc54aa66ebb8a32ac7d3afce33ece65a13dc3999689fdaa"
+    }
+  ],
+  "more": false
+}
