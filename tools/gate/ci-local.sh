@@ -6,7 +6,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
 
-all_jobs=(check cross postgres web layout-integrity lighthouse-portal lighthouse-site)
+all_jobs=(check test cross postgres web build layout-integrity lighthouse-portal lighthouse-site)
 only=""
 run_one=""
 skip=""
@@ -77,22 +77,23 @@ still_web() {
 job_check() {
   test -z "$(gofmt -l .)" || { gofmt -l .; return 1; }
   still_web
-  go vet ./...
   python3 tools/release/verify-actions.py --form
-  go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+  go vet ./...
+  PATH="$(tools/gate/tools.sh govulncheck vlint vxc):$PATH"
+  vlint golangci -check -out .config/lint
+  tools/gate/lint.sh
   go build ./...
+  govulncheck ./...
+}
+
+job_test() {
+  still_web
   go test -race -count=1 ./...
 }
 
 job_cross() {
-  local os arch
   still_web
-  for os in linux darwin windows; do
-    for arch in amd64 arm64; do
-      echo "build $os/$arch"
-      GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -o /dev/null ./cmd/mitoshi
-    done
-  done
+  tools/gate/cross.sh
 }
 
 job_postgres() {
@@ -120,12 +121,17 @@ job_web() {
   pnpm typecheck
   pnpm lint
   pnpm test
+}
+
+job_build() {
   web_build
+  go build -ldflags '-s -w' -o "$logdir/mitoshi" ./cmd/mitoshi
+  PATH="$(tools/gate/tools.sh vtc):$PATH" vtc playwright plan layout --shards "$(sed -n 's/^ *shards: //p' vtc.yml)"
 }
 
 job_layout_integrity() {
   web_build
-  go build -o "$root/mitoshi" ./cmd/mitoshi
+  go build -ldflags '-s -w' -o "$root/mitoshi" ./cmd/mitoshi
   local port
   port=$(free_port)
   cd "$root/web"
@@ -141,16 +147,18 @@ job_layout_integrity() {
     pnpm exec playwright test --trace retain-on-failure
 }
 
-lhci_run() {
-  local dir=$1 preset=$2 cfg=$3
+lighthouse() {
+  local dir=$1 cfg=$2
   cd "$dir"
-  CHROME_PATH=$chromium bash "$root/.github/actions/lhci/run.sh" "$preset" "$cfg"
+  export CHROME_PATH=$chromium
+  bash "$root/.github/actions/lhci/measure.sh" "$cfg" 0 1
+  bash "$root/.github/actions/lhci/judge.sh" "$cfg"
 }
 
 job_lighthouse_portal() {
   web_build
   go build -o "$logdir/mitoshi-portal" ./cmd/mitoshi
-  local port rc=0
+  local port
   port=$(free_port)
   home=$(mktemp -d)
   sed "s/127.0.0.1:7788/127.0.0.1:$port/g" "$root/web/lighthouserc.json" >"$logdir/lighthouserc-portal.json"
@@ -163,21 +171,18 @@ job_lighthouse_portal() {
     sleep 1
   done
   [ "$ready" = 1 ] || { cat "$logdir/portal-server.log"; echo "/readyz never answered 200"; return 1; }
-  lhci_run "$root/web" mobile "$logdir/lighthouserc-portal.json" || rc=1
-  lhci_run "$root/web" desktop "$logdir/lighthouserc-portal.json" || rc=1
-  return $rc
+  lighthouse "$root/web" "$logdir/lighthouserc-portal.json"
 }
 
 job_lighthouse_site() {
-  local port rc=0
+  local port
   port=$(free_port)
   cd "$root/docs/site"
   bun install --frozen-lockfile
   bun run build
+  BUN_CHROME_PATH=$chromium bun scripts/check-shift.ts
   sed "s/4173/$port/g" lighthouserc.json >"$logdir/lighthouserc-site.json"
-  lhci_run "$root/docs/site" mobile "$logdir/lighthouserc-site.json" || rc=1
-  lhci_run "$root/docs/site" desktop "$logdir/lighthouserc-site.json" || rc=1
-  return $rc
+  lighthouse "$root/docs/site" "$logdir/lighthouserc-site.json"
 }
 
 start_job() {
@@ -197,7 +202,7 @@ fi
 
 export web_moves=0
 for j in "${jobs_to_run[@]}"; do
-  case "$j" in web|layout-integrity|lighthouse-portal) web_moves=1 ;; esac
+  case "$j" in build|layout-integrity|lighthouse-portal) web_moves=1 ;; esac
 done
 for j in "${jobs_to_run[@]}"; do
   case "$j" in lighthouse-*) continue ;; esac

@@ -1,0 +1,92 @@
+name: caches
+
+# Pull requests only read these caches; this workflow writes them, after a merge that changes what they hold or by hand.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - go.mod
+      - go.sum
+      - mise.toml
+      - tools/gate/tools.sh
+      - web/package.json
+      - web/pnpm-lock.yaml
+      - .github/actions/**
+      - .github/workflows/caches.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: caches-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - build: host
+            compile: go vet ./... && go build ./...
+          - build: race
+            compile: go list -race -test -export ./... > /dev/null
+          - build: cross
+            compile: tools/gate/cross.sh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/go-setup
+        with:
+          build: ${{ matrix.build }}
+      - name: Compile for ${{ matrix.build }}
+        run: ${{ matrix.compile }}
+
+  tools:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        names: [govulncheck vlint vxc, mitoshi, vtc]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: ./.github/actions/tools
+        with:
+          names: ${{ matrix.names }}
+
+  packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [brand-images, postgresql-client-17]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/packages
+        with:
+          group: ${{ matrix.group }}
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/web-setup
+      - uses: ./.github/actions/browser
+      - uses: ./.github/actions/lhci

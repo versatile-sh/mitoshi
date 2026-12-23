@@ -234,6 +234,7 @@ html {
   color-scheme: light;
   background: var(--paper);
   scroll-behavior: smooth;
+  scrollbar-gutter: stable;
 }
 @media (max-width: 46rem) {
   :root {
