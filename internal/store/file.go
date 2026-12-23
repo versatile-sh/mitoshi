@@ -37,6 +37,7 @@ type fileStore struct {
 	tokens *tokenBook
 
 	e2eStep sync.Mutex
+	localFollows
 }
 
 type fileAudit struct {
@@ -58,7 +59,9 @@ func openFile(dir string) (*fileStore, error) {
 	if err := os.MkdirAll(abs, dirMode); err != nil {
 		return nil, err
 	}
-	return &fileStore{dir: abs, repos: map[string]*repoIndex{}}, nil
+	f := &fileStore{dir: abs, repos: map[string]*repoIndex{}}
+	f.localFollows = localFollows{edit: f.editFollows}
+	return f, nil
 }
 
 func (f *fileStore) repoDir(repo string) (string, error) {

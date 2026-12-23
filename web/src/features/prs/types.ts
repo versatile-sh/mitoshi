@@ -1,4 +1,4 @@
-import type { Conclusion, Finding, RunSummary, Status } from '../../model/types'
+import type { Conclusion, Finding, Freshness, RunSummary, Status } from '../../model/types'
 
 /** Most pull requests the server returns for one repository in one call. */
 export const OPEN_PRS_LIMIT = 100
@@ -34,10 +34,10 @@ export type PrSummary = {
 }
 
 /** One page of pull requests, newest updated first; `next` is the opaque cursor of the following page. */
-export type PrPage = { prs: PrSummary[]; has_more: boolean; next?: string }
+export type PrPage = Freshness & { prs: PrSummary[]; has_more: boolean; next?: string }
 
 /** Real totals of a repository: `closed` counts closed and merged. */
-export type PrCounts = { open: number; closed: number; all: number }
+export type PrCounts = Freshness & { open: number; closed: number; all: number }
 
 export type Check = {
   id: number
@@ -96,7 +96,7 @@ export type PrWorkflow = {
 export type PrFinding = Finding & { run_id: number; attempt: number }
 
 /** Pull request dashboard payload; every field after `checks` is optional so older servers still render. */
-export type PrDetail = {
+export type PrDetail = Freshness & {
   pr: PrSummary
   runs: RunSummary[]
   checks: Check[]
@@ -109,7 +109,7 @@ export type PrDetail = {
 export type PrCommit = { sha: string; subject?: string; head: boolean; runs: RunSummary[] }
 
 /** The runs of the branch of a pull request: the latest commit first, even when nothing ran on it; `more` when GitHub has older ones. */
-export type PrRuns = { branch: string; commits: PrCommit[]; more: boolean }
+export type PrRuns = Freshness & { branch: string; commits: PrCommit[]; more: boolean }
 
 export type FileStatus = 'added' | 'removed' | 'modified' | 'renamed' | 'copied' | 'changed' | 'unchanged'
 
@@ -125,7 +125,7 @@ export type PrFile = {
   previous_filename?: string
 }
 
-export type PrFiles = { head_sha: string; files: PrFile[]; truncated: boolean }
+export type PrFiles = Freshness & { head_sha: string; files: PrFile[]; truncated: boolean }
 
 export type ReviewDecision = 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED'
 
@@ -136,7 +136,7 @@ export type PrReview = { author: string; state: string }
 export type PrLabel = { name: string; color: string }
 
 /** Closing issues, review state, description, labels and size of a pull request; `available` is false when the host could not answer. */
-export type PrContext = {
+export type PrContext = Freshness & {
   available: boolean
   review_decision?: string
   mergeable?: string

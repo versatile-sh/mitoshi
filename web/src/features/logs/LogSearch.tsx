@@ -11,7 +11,7 @@ import { isNotFound } from '../../lib/problem'
 import { usePrefs } from '../../lib/prefs'
 import { Button, Cell, Empty, ErrorState, Segmented, Skeleton, useFirstLoad } from '../../ui'
 import { docsAction, GuidedEmpty } from '../onboarding/empty'
-import { useLogs } from './api'
+import { useLogs, useLogsAsking } from './api'
 import {
   bucketsFromHistogram,
   bucketsOver,
@@ -127,20 +127,24 @@ export const coverageLine = (c: LogCoverage): string => {
   return `Searched ${plural(c.jobs_searched, 'job log')} of ${runs}${missing}.`
 }
 
+const LinesMeta = ({ count, query }: { count: number; query: string }) =>
+  `${linesLabel(count)}${useLogsAsking(query) ? ' · updating' : ''}`
+
 type ResultsProps = Required<Pick<LogSearchProps, 'view' | 'onView' | 'fallback' | 'fleet'>> & {
   query: string
+  asked: string
   answer: ReturnType<typeof useLogs>
   onQuery: (q: string) => void
 }
 
-const LogsResults = ({ query, fallback, view, onView, fleet, answer, onQuery }: ResultsProps) => {
+const LogsResults = ({ query, asked, fallback, view, onView, fleet, answer, onQuery }: ResultsProps) => {
   const vars = useVariables()
   const time = useTimeRange()
   const { mode } = useConfig()
-  const { data, isLoading, isFetching, error, refetch, fulfilledTimeStamp } = answer
+  const { data, isLoading, error, refetch, readAt } = answer
   const { timezone: zone } = usePrefs()
   const mounted = useNow(null)
-  const stamp = fulfilledTimeStamp ?? mounted
+  const stamp = readAt ?? mounted
   const first = useFirstLoad(isLoading, data !== undefined)
   const [shown, setShown] = useState(PAGE)
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
@@ -243,7 +247,7 @@ const LogsResults = ({ query, fallback, view, onView, fleet, answer, onQuery }: 
                 size={room ? 'fill' : 'grow'}
                 title="Lines"
                 info="Newest first. Select a line to see its full text and the run it came from. Repeated joins the loaded lines that say the same thing, whatever their numbers, times and ids."
-                meta={first ? undefined : `${linesLabel(lines.length)}${isFetching ? ' · updating' : ''}`}
+                meta={first ? undefined : <LinesMeta count={lines.length} query={asked} />}
                 metaReserve="000 lines"
                 actions={
                   first || lines.length === 0 ? undefined : (
@@ -331,7 +335,8 @@ export const LogSearch = ({
 }: LogSearchProps) => {
   const query = new URLSearchParams(useSearch()).get(PARAM) ?? fallback
   const onQuery = (q: string): void => setQuery(q, fallback)
-  const answer = useLogs(scopedQuery(query, useVariables()), reading)
+  const asked = scopedQuery(query, useVariables())
+  const answer = useLogs(asked, reading)
   const { data, refetch } = answer
   const waited = useRef(false)
 
@@ -353,6 +358,7 @@ export const LogSearch = ({
       <LogsResults
         key={query}
         query={query}
+        asked={asked}
         fallback={fallback}
         view={view}
         onView={onView}

@@ -5,7 +5,7 @@ import { shortSha } from '../../lib/format'
 import { branchWeb, commitWeb } from '../../lib/githubWeb'
 import { runName, runWorkflowLine } from '../../lib/runName'
 import type { RunView } from '../../model/types'
-import { Button, Chip, HeadBar, HeadState, Picker, statusLook } from '../../ui'
+import { Button, Chip, HeadBar, Picker } from '../../ui'
 import { attemptOptions, AttemptPickerView } from './AttemptPicker'
 import { RunActions } from '../actions/RunActions'
 import { FollowButton } from '../follow/FollowButton'
@@ -56,10 +56,9 @@ const Attempts = ({ view, attempts, baseline, onCompare, onAttempt }: RunHeadPro
 
 const OUT = { className: 'goes', target: '_blank', rel: 'noreferrer' } as const
 
-/** What a run is and what can be done with it: its state, where it comes from and its actions, beside its name. */
+/** Where a run comes from and what can be done with it, beside its name; the sign before the name is its state, and the line under the head how far it is. */
 export const RunHead = (props: RunHeadProps) => {
   const { run, analysis } = props.view
-  const look = statusLook(run.status, run.conclusion)
   const pct = Math.round(overallPct(props.view))
   const line = runWorkflowLine(run)
   return (
@@ -68,10 +67,6 @@ export const RunHead = (props: RunHeadProps) => {
       {...(run.status === 'completed' ? {} : { progress: { value: pct, label: `Run ${pct}% done` } })}
       facts={
         <>
-          <HeadState tone={look.tone}>
-            {look.label}
-            {run.status === 'in_progress' ? <span className="mono"> {pct}%</span> : null}
-          </HeadState>
           {line && run.url ? (
             <a {...OUT} className="run-fact goes" href={run.url} title={`${line}: open on GitHub`}>
               {line}

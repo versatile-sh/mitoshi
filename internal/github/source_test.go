@@ -199,6 +199,25 @@ func TestSourceGetRunAsksOnlyForTheJobsOfAListedRun(t *testing.T) {
 	}
 }
 
+func TestSourceGetRunAsksOnlyForTheRunWithoutItsJobs(t *testing.T) {
+	t.Parallel()
+	rec := &recorder{}
+	s, _ := newSource(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rec.add(r.URL.Path)
+		_, _ = fmt.Fprint(w, `{"id":9,"name":"ci","path":".github/workflows/ci.yml","head_sha":"abc","status":"in_progress","repository":{"full_name":"O/R"}}`)
+	}))
+	run, err := s.GetRun(WithoutJobs(context.Background()), "o/r", 9, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(rec.urls, []string{"/repos/o/r/actions/runs/9"}) {
+		t.Errorf("asked for %v, want the run only", rec.urls)
+	}
+	if run.ID != 9 || run.Attempt != 1 || run.Repo != "o/r" || run.Status != model.StatusInProgress || run.SHA != "abc" || len(run.Jobs) != 0 {
+		t.Errorf("run = %+v", run)
+	}
+}
+
 func TestSourceListRunsFilters(t *testing.T) {
 	t.Parallel()
 	rec := &recorder{}

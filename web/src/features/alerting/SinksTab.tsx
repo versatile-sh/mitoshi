@@ -120,8 +120,8 @@ export const SinksTab = ({ view }: { view: AlertingView }) => {
           {reason ? <Note icon="info">{reason}</Note> : null}
           {seldom ? (
             <Note icon="info">
-              This server reads GitHub only when you ask: a sink hears only of the runs that somebody opens.{' '}
-              <code>mitoshi serve --sync background</code> reports every run.
+              This server reads GitHub only when you ask: a sink hears only of the runs that somebody opens or
+              follows. <code>mitoshi serve --sync background</code> reports every run.
             </Note>
           ) : null}
         </div>

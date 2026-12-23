@@ -109,7 +109,7 @@ const openLine = async (page: Page) => {
 
 const openRow = async (page: Page) => {
   await page.locator('.ins-toggle').first().click()
-  await page.locator('.ins-rows').first().waitFor()
+  await page.locator('.open-row').first().waitFor()
 }
 
 /** The fleet pages of the menu in the states a person meets: narrowed, with a row open, partly read and with nothing read. */

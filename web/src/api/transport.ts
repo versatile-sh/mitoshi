@@ -9,6 +9,9 @@ export type Params = Record<string, string | number | readonly string[] | undefi
 
 type Route = { path: string; params?: Params }
 
+/** What stands before the path of every request to the server. */
+export const API_ROOT = 'api/'
+
 const query = (params: Route['params']): string => {
   const q = new URLSearchParams()
   for (const [k, v] of Object.entries(params ?? {}))
@@ -144,8 +147,9 @@ const demoPath = ({ path, params }: Route): string => {
 export const createTransport = (mode: Mode) => ({
   mode,
   url: (route: Route): string =>
-    mode === 'demo' ? demoPath(route) : `api/${route.path}${query(route.params)}`,
-  stream: (params: Route['params']): string | null => (mode === 'demo' ? null : `api/stream${query(params)}`),
+    mode === 'demo' ? demoPath(route) : `${API_ROOT}${route.path}${query(route.params)}`,
+  stream: (params: Route['params']): string | null =>
+    mode === 'demo' ? null : `${API_ROOT}stream${query(params)}`,
 })
 
 export type Transport = ReturnType<typeof createTransport>

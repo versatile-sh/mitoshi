@@ -40,10 +40,14 @@ describe('RunHead', () => {
     expect(render().match(/<h1/g)).toHaveLength(1)
   })
 
-  it('says the state first, then where the run comes from, then what can be done with it', () => {
+  it('leaves the state to the sign before the name and the line under the head', () => {
+    expect(render({ conclusion: 'failure' })).not.toMatch(/Failed/)
+    expect(render({ status: 'in_progress' })).not.toMatch(/Running|>\s*\d+%/)
+  })
+
+  it('says where the run comes from, then what can be done with it', () => {
     const html = render({ conclusion: 'failure' })
     const at = [
-      'head-state tone-danger',
       'ci #1117',
       'fix/674-playwright-jest-batch',
       '86271be',

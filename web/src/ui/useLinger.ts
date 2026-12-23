@@ -7,11 +7,11 @@ export const useLinger = (open: boolean, ms: number): boolean => {
   if (open && !lingering) setLingering(true)
   useEffect(
     function endLinger() {
-      if (open) return undefined
+      if (open || !lingering) return undefined
       const timer = setTimeout(() => setLingering(false), prefersReducedMotion() ? 0 : ms)
       return () => clearTimeout(timer)
     },
-    [open, ms],
+    [open, lingering, ms],
   )
   return open || lingering
 }

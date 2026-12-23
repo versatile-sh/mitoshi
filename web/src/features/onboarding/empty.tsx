@@ -71,18 +71,24 @@ type GuidedEmptyProps = {
   title: string
   why: ReactNode
   action?: EmptyAction | null | undefined
+  example?: string
 }
 
-/** An empty panel that says why it is empty and offers the one action that fills it; while repositories are still being read for the first time it says that instead, since nothing can be called empty yet. */
+/** An empty panel that says why it is empty and offers the one action that fills it, with `example` as the route that shows it filled with sample data; while repositories are still being read for the first time it says that instead. */
 export const GuidedEmpty = (props: GuidedEmptyProps) => {
   const read = useFirstReadScope()
-  const { title, why, action }: GuidedEmptyProps = read ? firstReadText(read) : props
+  const { title, why, action, example }: GuidedEmptyProps = read ? firstReadText(read) : props
   return (
     <div className="ge">
       <Empty title={title}>{why}</Empty>
       {action ? (
         <div className="ge-action">
           <Action action={action} />
+          {example ? (
+            <LinkButton href={`?demo${example}`} apart>
+              See an example
+            </LinkButton>
+          ) : null}
         </div>
       ) : null}
     </div>

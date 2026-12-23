@@ -1,8 +1,8 @@
 import { useCallback, useMemo } from 'react'
 import { useConfig } from '../../app/config'
-import { useAppDispatch, useAppSelector, useCurrentRoute } from '../../app/hooks'
+import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { go } from '../../app/navigate'
-import { href, repoOf } from '../../app/route'
+import { href, repoOf, routeOf, useRouteFact } from '../../app/route'
 import { setRepo } from '../../app/uiSlice'
 import { setOrg } from '../../app/workspaceSlice'
 import { LOCAL_ORG, favouritesOf, firstRepoOf, orgsOf, resolveOrg, sameOrg } from '../../lib/workspace'
@@ -26,10 +26,11 @@ export const useOrgs = (): string[] => {
 /** The organization the portal is working in: the open repository's, the Local page's, or the one chosen last. */
 export const useActiveOrg = (): string => {
   const saved = useAppSelector((s) => s.workspace.prefs.org)
-  const route = useCurrentRoute()
+  const local = useRouteFact((r) => r.name === 'local')
+  const repo = useRouteFact(repoOf)
   const orgs = useOrgs()
-  if (route.name === 'local' && orgs.some((o) => o.toLowerCase() === LOCAL_ORG)) return LOCAL_ORG
-  return resolveOrg(orgs, repoOf(route) ?? '', saved)
+  if (local && orgs.some((o) => o.toLowerCase() === LOCAL_ORG)) return LOCAL_ORG
+  return resolveOrg(orgs, repo ?? '', saved)
 }
 
 /** The favourites of the active organization, in the order the server lists its repositories. */
@@ -44,14 +45,14 @@ export const useFavouriteRepos = (): string[] => {
 export const useSwitchOrg = (): ((org: string) => void) => {
   const dispatch = useAppDispatch()
   const all = useAllRepos()
-  const route = useCurrentRoute()
   return useCallback(
     (org: string) => {
+      const route = routeOf(location.hash)
       dispatch(setOrg(org))
       dispatch(setRepo(firstRepoOf(all, org)))
       if (sameOrg(org, LOCAL_ORG)) go(href({ name: 'local' }))
       else if (repoOf(route) !== null || route.name === 'local') go(href({ name: 'overview' }))
     },
-    [dispatch, all, route],
+    [dispatch, all],
   )
 }

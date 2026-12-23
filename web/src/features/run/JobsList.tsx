@@ -2,7 +2,8 @@ import { useHash } from '../../app/route'
 import { useRunAnnotationsQuery, notesOf, type RunAnnotations } from './runExtrasApi'
 import { duration, plural, ratio } from '../../lib/format'
 import type { JobView, RunView } from '../../model/types'
-import { Cell, Empty, Icon, ShareBar, StatusIcon, Tip, Tooltip, capped, statusLook } from '../../ui'
+import { Badge, Cell, Empty, Icon, ShareBar, StatusIcon, Tip, Tooltip, capped, statusLook } from '../../ui'
+import { inRun } from '../context/target'
 import { Caret } from './Caret'
 import './parts.css'
 import {
@@ -127,6 +128,7 @@ const JobRow = ({
         type="button"
         {...bind}
         className={`job-row${selected ? ' is-selected' : ''}${didRun(job) ? '' : ' is-idle'}`}
+        data-context={inRun({ job: job.id })}
         aria-pressed={selected}
         onClick={() => onSelect(job.id)}
       >
@@ -192,7 +194,11 @@ const Group = ({
               <StatusIcon status={look.status} conclusion={look.conclusion} size={14} />
               <span className="job-label">{lane.label}</span>
               <span className="count-pill mono">{lane.jobs.length}</span>
-              {unbalanced ? <span className="job-flag">uneven</span> : null}
+              {unbalanced ? (
+                <span className="job-flag">
+                  <Badge tone="warn">Unbalanced {ratio(lane.ratio ?? 0)}</Badge>
+                </span>
+              ) : null}
               <NoteCount n={lane.jobs.reduce((n, j) => n + countOf(notes, j.id), 0)} />
             </span>
             <Cells cols={colsOf(lane.jobs, wall, drift)} />

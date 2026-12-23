@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNow } from '../../lib/now'
+import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { toProblem } from '../../lib/problem'
 import { Badge, Banner, Button, Field, Input, KeyValueList } from '../../ui'
 import '../bounded.css'
@@ -45,7 +45,7 @@ const Row = ({
 )
 
 const Body = ({ doc }: { doc: WebhooksDoc }) => {
-  const now = useNow()
+  const now = useNow(RELATIVE_TICK_MS)
   const [callback, setCallback] = useState('')
   const [result, setResult] = useState<HookResult | null>(null)
   const [setup, setupState] = useSetupWebhookMutation()

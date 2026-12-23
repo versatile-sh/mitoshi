@@ -202,7 +202,7 @@ func (r *Report) write(v *version) {
 	for i, s := range v.sinks {
 		m := v.manifest.Sinks[i]
 		for _, p := range samplePayloads(eventsOf(m)) {
-			if p.Event == notify.EventTest {
+			if p.Event == notify.EventTest || p.Event == notify.EventFollowed {
 				continue
 			}
 			body, err := s.HTTP.Body(p)

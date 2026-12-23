@@ -28,7 +28,7 @@ const (
 	DeliveryRateLimited    = "rate_limited"
 )
 
-// Failure is one diagnosed reason a job failed; JobIDs lists the jobs an identical failure collapsed from and Upstream the failures a gate only aggregates.
+// Failure is one diagnosed reason a job failed; JobIDs lists the jobs an identical failure collapsed from and Upstream the failures that came before it: those a gate reports, those of an earlier step and those of the jobs its job waited for.
 // Title, Test, File, Message and Excerpt come from CI output and are untrusted text.
 type Failure struct {
 	ID           string   `json:"id"`
@@ -74,10 +74,13 @@ type DeliveryIssue struct {
 }
 
 // Diagnosis is the answer of GET /api/run/diagnosis; every slice is non-nil when encoded.
+// Partial is true when the log or the annotations of a failed job could not be read, for callers that keep the diagnosis.
 type Diagnosis struct {
 	Failures    []Failure       `json:"failures"`
 	Annotations []Annotation    `json:"annotations"`
 	Delivery    []DeliveryIssue `json:"delivery"`
+	Partial     bool            `json:"-"`
+	Freshness
 }
 
 // CheckSuite is the part of a GitHub check suite the delivery heuristics read.

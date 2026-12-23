@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useAppDispatch } from '../../app/hooks'
-import { Banner, Button, Dialog, Field, Input, Select, SelectField, TextField } from '../../ui'
+import { Banner, Button, Dialog, DialogActions, Field, Input, Select, SelectField, TextField } from '../../ui'
 import { useSave } from '../settings/useSave'
 import { refreshAlerting } from './api'
 import { DraftBox } from './Preview'
@@ -139,23 +139,26 @@ export const RuleForm = ({
             <DraftBox draft={{ ...(rule ? { detector: rule.id } : {}), rule: spec }} examples />
           )}
         </section>
-        <div className="af-actions">
-          <Button variant="primary" type="submit" disabled={saver.saving || empty || !spec.title || !spec.id}>
-            {saver.saving ? 'Saving' : 'Save rule'}
-          </Button>
+        <DialogActions
+          aside={
+            rule ? (
+              <Button
+                variant={removing ? 'secondary' : 'ghost'}
+                disabled={saver.saving}
+                onClick={() => (removing ? void send(null) : setRemoving(true))}
+              >
+                {removing ? 'Remove it for good' : 'Remove'}
+              </Button>
+            ) : null
+          }
+        >
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          {rule ? (
-            <Button
-              variant={removing ? 'secondary' : 'ghost'}
-              disabled={saver.saving}
-              onClick={() => (removing ? void send(null) : setRemoving(true))}
-            >
-              {removing ? 'Remove it for good' : 'Remove'}
-            </Button>
-          ) : null}
-        </div>
+          <Button variant="primary" type="submit" disabled={saver.saving || empty || !spec.title || !spec.id}>
+            {saver.saving ? 'Saving' : 'Save rule'}
+          </Button>
+        </DialogActions>
       </form>
     </Dialog>
   )

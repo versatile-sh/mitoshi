@@ -33,8 +33,8 @@ const scene = (over: Partial<Scene> = {}): Scene => ({
 })
 
 describe('sceneOrigin', () => {
-  it('grows the first drawing from the baseline', () => {
-    const from = sceneOrigin(null, scene())
+  it('grows a new layer from the baseline', () => {
+    const from = sceneOrigin(scene({ layers: [] }), scene())
     expect(from?.layers[0]?.hi).toEqual([100, 100, 100])
     expect(from?.layers[0]?.x).toEqual([18, 38, 58])
   })

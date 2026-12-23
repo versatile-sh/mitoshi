@@ -176,6 +176,12 @@ export const allowlist: Allow[] = [
     reason: 'A compact list that runs edge to edge inside a padded card; rows carry the padding back.',
   },
   {
+    file: 'src/features/run/timeline.css',
+    rule: 'contain-size',
+    selector: '.tl-name:not(.is-group)',
+    reason: 'Hundreds of rows render lazily; the zoom gives every row its height, never what is in it.',
+  },
+  {
     file: 'src/features/run/run.css',
     rule: 'negative-margin',
     selector: '.cell-body > :is(.jobs, .brief)',

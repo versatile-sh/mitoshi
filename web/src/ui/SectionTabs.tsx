@@ -65,6 +65,7 @@ export const SectionTabs = <T extends string>({
         {tools}
         {open && views.length > 1 ? (
           <Segmented
+            key={open.label}
             label={`${open.label}: view`}
             value={value}
             options={views.map((v) => ({

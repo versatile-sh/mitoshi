@@ -60,5 +60,6 @@ func (s *Handlers) RunAttempts(w http.ResponseWriter, r *http.Request) {
 			out.Attempts = append(out.Attempts, *a)
 		}
 	}
+	out.Freshness = freshness(ctx)
 	httpx.WriteJSON(w, http.StatusOK, out)
 }

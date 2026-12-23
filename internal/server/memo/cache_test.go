@@ -1,9 +1,15 @@
 package memo
 
 import (
+	"context"
+	"errors"
 	"strconv"
 	"testing"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/github"
+	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/trail"
 )
 
 func TestACacheHoldsNoExpiredEntry(t *testing.T) {
@@ -30,6 +36,88 @@ func TestACacheKeepsAtMostItsNumberOfEntries(t *testing.T) {
 	}
 	if _, ok := c.Get(strconv.Itoa(apiCacheEntries + 9)); !ok || c.Size() != apiCacheEntries {
 		t.Errorf("%d entries, the newest kept: %v", c.Size(), ok)
+	}
+}
+
+type madeOf struct {
+	reads int
+	piece string
+	at    time.Time
+	err   error
+}
+
+func (m *madeOf) read(ctx context.Context) (int, error) {
+	m.reads++
+	trail.Used(ctx, m.piece, m.at)
+	return m.reads, m.err
+}
+
+func TestAKeptValueTellsEveryReaderWhatItWasMadeFrom(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+	clock := func() time.Time { return now }
+	c, board := NewCache[int](time.Minute, clock), trail.New(clock)
+	src := &madeOf{piece: "pulls", at: now.Add(-time.Hour)}
+	first, open := board.Open(t.Context(), "", "prs?page=1")
+	if v, err := c.Of(first, "k", src.read); err != nil || v != 1 {
+		t.Fatalf("first read = %d, %v", v, err)
+	}
+	open.Close()
+	second, open := board.Open(t.Context(), "", "prs?page=2")
+	if v, err := c.Of(second, "k", src.read); err != nil || v != 1 || src.reads != 1 {
+		t.Fatalf("second read = %d, %v after %d reads", v, err, src.reads)
+	}
+	if at, _ := trail.Age(second); !at.Equal(src.at) {
+		t.Errorf("the kept value is told to be from %v, want %v", at, src.at)
+	}
+	open.Close()
+	sub := board.Subscribe("")
+	defer sub.Close()
+	board.Checked(t.Context(), "o/r", "pulls", trail.Changed)
+	if got := sub.Take(); len(got) != 2 || !got[0].Changed || !got[1].Changed {
+		t.Errorf("told %+v, want both answers to be read again", got)
+	}
+	third, open := board.Open(t.Context(), "", "prs?page=1")
+	defer open.Close()
+	if v, err := c.Of(third, "k", src.read); err != nil || v != 2 {
+		t.Errorf("after the change = %d, %v, want a new read", v, err)
+	}
+}
+
+func TestAPersonWhoAsksGetsNoKeptValue(t *testing.T) {
+	t.Parallel()
+	c, src := NewCache[int](time.Minute, time.Now), &madeOf{piece: "pulls", at: time.Now()}
+	for want, ctx := range []context.Context{t.Context(), t.Context(), github.WithAsk(t.Context()), github.WithStale(t.Context())} {
+		v, err := c.Of(ctx, "k", src.read)
+		if wanted := []int{1, 1, 2, 2}[want]; err != nil || v != wanted {
+			t.Errorf("read %d = %d, %v, want %d", want, v, err, wanted)
+		}
+	}
+}
+
+func TestAFailedReadIsNotKept(t *testing.T) {
+	t.Parallel()
+	c, src := NewCache[int](time.Minute, time.Now), &madeOf{err: errors.New("no answer")}
+	for range 2 {
+		if _, err := c.Of(t.Context(), "k", src.read); !errors.Is(err, src.err) {
+			t.Fatalf("err = %v", err)
+		}
+	}
+	if src.reads != 2 || c.Size() != 0 {
+		t.Errorf("%d reads and %d entries, want every try to ask", src.reads, c.Size())
+	}
+}
+
+func TestForgettingThePullRequestsOfARepositoryIsPassedOn(t *testing.T) {
+	t.Parallel()
+	s := NewSet(time.Now)
+	s.DropPR("o/r")
+	var told []string
+	s.Outdated = func(repo string) { told = append(told, repo) }
+	s.PRCounts.Put("o/r", model.PRCounts{Open: 1})
+	s.DropPR("O/R")
+	if len(told) != 1 || told[0] != "O/R" || s.PRCounts.Size() != 0 {
+		t.Errorf("told %q, %d counts kept", told, s.PRCounts.Size())
 	}
 }
 

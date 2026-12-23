@@ -219,7 +219,7 @@ export const TimeSeries = (props: TimeSeriesProps) => {
     l.key === BAND ? ['band'] : earlier.has(l.key) ? ['before'] : parts[form]
 
   useMorph(scene, {
-    origin: (shown, next) => (ready ? sceneOrigin(shown?.plot.w ? shown : null, next) : null),
+    origin: (shown, next) => (ready && shown?.plot.w ? sceneOrigin(shown, next) : null),
     mix: mixScene,
     paint: (now) => {
       for (const l of now.layers)
@@ -318,34 +318,36 @@ export const TimeSeries = (props: TimeSeriesProps) => {
         {picked ? <Picked scene={scene} picked={picked} plot={plot} /> : null}
         <Under {...layer} />
         <svg className="ch-marks" width={plot.w} height={plot.h}>
-          {scene.layers.map((l) => (
-            <g
-              key={l.key}
-              className={`ch-layer${off.has(l.key) ? ' is-off' : ''}`}
-              style={{ ['--c' as string]: colors.get(l.key) ?? 'var(--accent)' }}
-            >
-              {partsOf(l).map((part) => (
-                <path
-                  key={part}
-                  ref={keep(`${part}/${l.key}`)}
-                  className={`ch-${part}`}
-                  d={draw(part, l, scene.w)}
-                />
-              ))}
-            </g>
-          ))}
-          {usual[form] === 'bar'
-            ? zeroBuckets(series, off, buckets.length).map((i) => (
-                <rect
-                  key={i}
-                  className="ch-zero"
-                  x={centreOf(scene, buckets[i]!) - scene.w / 2}
-                  y={scene.base - 2}
-                  width={scene.w}
-                  height={2}
-                />
-              ))
-            : null}
+          <g className="ch-rise" style={{ transformOrigin: `0 ${scene.base}px` }}>
+            {scene.layers.map((l) => (
+              <g
+                key={l.key}
+                className={`ch-layer${off.has(l.key) ? ' is-off' : ''}`}
+                style={{ ['--c' as string]: colors.get(l.key) ?? 'var(--accent)' }}
+              >
+                {partsOf(l).map((part) => (
+                  <path
+                    key={part}
+                    ref={keep(`${part}/${l.key}`)}
+                    className={`ch-${part}`}
+                    d={draw(part, l, scene.w)}
+                  />
+                ))}
+              </g>
+            ))}
+            {usual[form] === 'bar'
+              ? zeroBuckets(series, off, buckets.length).map((i) => (
+                  <rect
+                    key={i}
+                    className="ch-zero"
+                    x={centreOf(scene, buckets[i]!) - scene.w / 2}
+                    y={scene.base - 2}
+                    width={scene.w}
+                    height={2}
+                  />
+                ))
+              : null}
+          </g>
         </svg>
         {limit ? <LimitLine limit={limit} kind={kind} scene={scene} top={scale.top} /> : null}
         {marks ? <TimeMarks marks={marks} scene={scene} /> : null}

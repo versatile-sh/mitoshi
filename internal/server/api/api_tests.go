@@ -118,7 +118,7 @@ func (s *Handlers) scanOne(ctx context.Context, ref scanRef) (runTests, error) {
 		run = got.Run
 	}
 	readers := s.extensions().Digest()
-	t, err := s.runTestsOf(ctx, src, ref, s.actions().TestArtifactGlobs())
+	t, err := s.runTestsOf(model.WithEnded(ctx, run.CompletedAt), src, ref, s.actions().TestArtifactGlobs())
 	if err != nil {
 		return runTests{}, err
 	}
@@ -149,7 +149,7 @@ func (s *Handlers) scanTests(ctx context.Context, refs []scanRef, globs []string
 			if got, err := s.loader.one(ctx, refs[i]); err == nil {
 				run = got.Run
 			}
-			t, err := s.runTestsOf(ctx, src, refs[i], globs)
+			t, err := s.runTestsOf(model.WithEnded(ctx, run.CompletedAt), src, refs[i], globs)
 			if err != nil {
 				return
 			}
@@ -300,12 +300,7 @@ func (s *Handlers) runTestsOf(ctx context.Context, src sources.TestReportSource,
 	if model.EveryJobTests(ctx) {
 		key += "#every#" + strconv.Itoa(ref.rs.Attempt)
 	}
-	if t, ok := s.testCache.Get(key); ok {
-		return t, nil
-	}
-	t, err := src.RunTests(ctx, ref.repo, ref.rs.ID, globs)
-	if err == nil {
-		s.testCache.Put(key, t)
-	}
-	return t, err
+	return s.testCache.Of(ctx, key, func(ctx context.Context) (model.RunTests, error) {
+		return src.RunTests(ctx, ref.repo, ref.rs.ID, globs)
+	})
 }

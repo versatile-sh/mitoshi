@@ -1,10 +1,12 @@
 package github
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"errors"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -110,9 +112,16 @@ func (s *source) defs(ctx context.Context, run model.Run) ([]jobDef, error) {
 
 type noDefsKey struct{}
 
-// WithoutDefs makes GetRun under ctx skip the workflow file fetch that fills job timeouts, for callers that only read job counts.
+// WithoutDefs makes GetRun under ctx skip the workflow file fetch that fills job timeouts and needs, for callers that only read job counts.
 func WithoutDefs(ctx context.Context) context.Context {
 	return context.WithValue(ctx, noDefsKey{}, true)
+}
+
+type noJobsKey struct{}
+
+// WithoutJobs makes GetRun under ctx ask GitHub for the run only: one request, and no jobs in the answer.
+func WithoutJobs(ctx context.Context) context.Context {
+	return context.WithValue(ctx, noJobsKey{}, true)
 }
 
 type listedKey struct{}
@@ -127,22 +136,55 @@ func listedRun(ctx context.Context, repo string, id int64, attempt int) (model.R
 	return run, ok && run.Repo == repo && run.ID == id && run.Attempt == attempt && attempt > 0
 }
 
-func (s *source) askTimeouts(ctx context.Context, run model.Run) func(*model.Run) {
+func (s *source) askDefs(ctx context.Context, run model.Run) func(*model.Run) {
 	if ctx.Value(noDefsKey{}) != nil {
 		return func(*model.Run) {}
 	}
 	answer := make(chan []jobDef, 1)
 	go func() {
 		defs, _ := s.defs(ctx, run)
-		answer <- timedDefs(defs)
+		answer <- defs
 	}()
 	return func(r *model.Run) {
-		timed := <-answer
+		defs := <-answer
+		timed := timedDefs(defs)
 		for i := range r.Jobs {
 			if m := matchTimeout(timed, r.Jobs[i].Name); m > 0 {
 				r.Jobs[i].TimeoutMinutes = m
 			}
 		}
+		setNeeds(defs, r.Jobs)
+	}
+}
+
+func setNeeds(defs []jobDef, jobs []model.Job) {
+	own := make([]*jobDef, len(jobs))
+	named := map[string][]string{}
+	for i, j := range jobs {
+		d := model.MatchWorkflowJob(defs, j.Name)
+		if d == nil {
+			continue
+		}
+		own[i] = d
+		if n := cmp.Or(j.Group, j.Name); !slices.Contains(named[d.ID], n) {
+			named[d.ID] = append(named[d.ID], n)
+		}
+	}
+	needs := map[string][]string{}
+	for i, d := range own {
+		if d == nil || len(d.Needs) == 0 {
+			continue
+		}
+		if _, ok := needs[d.ID]; !ok {
+			for _, id := range d.Needs {
+				if names := named[id]; len(names) > 0 {
+					needs[d.ID] = append(needs[d.ID], names...)
+				} else {
+					needs[d.ID] = append(needs[d.ID], id)
+				}
+			}
+		}
+		jobs[i].Needs = needs[d.ID]
 	}
 }
 

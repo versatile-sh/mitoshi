@@ -1,5 +1,5 @@
 import { useId, useRef } from 'react'
-import { Carry, regionOf } from './Carry'
+import { useFade } from './fade'
 import { SegmentHost } from './SegmentHost'
 
 export type SegmentedOption<T extends string> = { value: T; label: string }
@@ -16,9 +16,13 @@ const MIN_DIGITS = 3
 const fitLength = (label: string): number =>
   Math.max(label.length, label.replace(/\d+/g, (d) => d.padEnd(MIN_DIGITS, '0')).length)
 
+/** The bars a switch can stand in; what it shows is right under them. */
+const BARS = '.cell-head, .section-tabs, .toolbar'
+
 export const Segmented = <T extends string>({ label, value, options, onChange }: SegmentedProps<T>) => {
   const name = useId()
   const box = useRef<HTMLDivElement>(null)
+  useFade(value, () => box.current?.closest(BARS)?.nextElementSibling)
   const index = Math.max(
     0,
     options.findIndex((o) => o.value === value),
@@ -41,7 +45,6 @@ export const Segmented = <T extends string>({ label, value, options, onChange }:
           ['--seg-fit' as string]: `${Math.max(...options.map((o) => fitLength(o.label)))}ch`,
         }}
       >
-        <Carry on={value} order={options.map((o) => o.value)} from={box} region={regionOf} />
         <span className="segmented-thumb" aria-hidden />
         {options.map((o) => (
           <label key={o.value} className={o.value === value ? 'segmented-item is-active' : 'segmented-item'}>

@@ -86,7 +86,7 @@ A run that was read before the extension came, or before it changed, is read aga
 
 The body is a template over the event: `{{.run.repo}}`, `{{.run.workflow}}`, `{{.run.conclusion}}`, `{{range first 5 .findings}}`. Each value is escaped for the place it stands in, and `plain` takes the signs of a chat markup out of text that came from a run. The address comes from a variable whose name starts with `MITOSHI_EXT_`, or from a file in the directory of secrets; it is never written in the manifest and never shown in full.
 
-A local server that reads GitHub only on demand does not notice a run that ends, so its sinks stay silent. Start it with `mitoshi serve --sync background`. A test message, on the [Alerting](21-alerting.md) page, works in both modes.
+A local server that reads GitHub only on demand does not notice a run that ends, so its sinks stay silent, except for a run you [follow](03-the-portal.md#follow-a-run). Start it with `mitoshi serve --sync background` to hear about every run. A test message, on the [Alerting](21-alerting.md) page, works in both modes.
 
 ## On a team server
 

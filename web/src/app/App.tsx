@@ -1,11 +1,11 @@
-import { Suspense, useLayoutEffect, useMemo, type ReactNode } from 'react'
+import { memo, Suspense, useLayoutEffect } from 'react'
 import { Boundary } from '../ui/Boundary'
 import { CrashState } from '../ui/CrashState'
-import { PageMotion } from '../ui/PageMotion'
 import type { AppConfig } from '../model/types'
 import { loginRequired } from '../features/login/read'
 import { OverviewPage } from '../features/overview/OverviewPage'
 import { NotFoundPage } from '../features/onboarding/NotFoundPage'
+import { PageControls } from '../shell/PageControls'
 import { Shell } from '../shell/Shell'
 import { ConfigProvider } from './config'
 import { ExtensionPartsProvider } from '../features/extensions/parts'
@@ -36,12 +36,21 @@ import {
   FleetTrendsPage,
   TuningPage,
 } from './pages'
-import { pageKey, parseRoute, ShownHashProvider, useAddressShown, useHash, type Route } from './route'
+import {
+  pageKey,
+  routeOf,
+  ShownHashProvider,
+  useAddressShown,
+  useHash,
+  useRoute,
+  useRouteFact,
+  type Route,
+} from './route'
 import { RouteFallback } from './RouteFallback'
 import { pageShown } from './scroll'
 
 /** The page a route opens; only an entity page carries a key, so a switch of repository keeps the scope mounted. */
-export const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] }) => {
+export const RoutePage = ({ route, mode }: { route: Route; mode: AppConfig['mode'] }) => {
   switch (route.name) {
     case 'overview':
       return <OverviewPage tab={route.tab ?? 'overview'} />
@@ -96,6 +105,9 @@ export const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] })
   }
 }
 
+/** The same page, not drawn again while the next one is on its way. */
+const Page = memo(RoutePage)
+
 const crash = ({ error, reset }: { error: unknown; reset: () => void }) => (
   <CrashState error={error} onRetry={reset} />
 )
@@ -112,45 +124,59 @@ const ShownSignal = () => {
   return null
 }
 
-const Standalone = ({ config, hash, children }: { config: AppConfig; hash: string; children: ReactNode }) => (
-  <ConfigProvider value={config}>
-    <Boundary fallback={crash} resetKey={hash}>
-      <Suspense fallback={null}>{children}</Suspense>
-    </Boundary>
-  </ConfigProvider>
-)
+/** The page of the address on screen. It alone follows the address, so the frame around it stays as it is. */
+const ShownPage = ({ mode }: { mode: AppConfig['mode'] }) => {
+  const hash = usePageAddress()
+  const route = routeOf(hash)
+  return (
+    <ShownHashProvider value={hash}>
+      <ShownSignal />
+      <PageControls>
+        <Boundary fallback={crash} resetKey={hash}>
+          <Suspense fallback={<RouteFallback route={route} />}>
+            <Page route={route} mode={mode} />
+          </Suspense>
+        </Boundary>
+      </PageControls>
+    </ShownHashProvider>
+  )
+}
+
+type Front = 'setup' | 'login' | null
+
+/** The page that stands alone in front of the portal, without its frame. */
+const frontOf = (route: Route): Front =>
+  route.name === 'setup' || route.name === 'login' ? route.name : null
+
+const FrontPage = ({ config }: { config: AppConfig }) => {
+  const route = useRoute()
+  const hash = useHash()
+  return (
+    <ConfigProvider value={config}>
+      <Boundary fallback={crash} resetKey={hash}>
+        <Suspense fallback={null}>
+          {route.name === 'setup' ? (
+            <SetupPage
+              {...(route.token ? { token: route.token } : {})}
+              {...(route.error ? { error: route.error } : {})}
+            />
+          ) : (
+            <LoginPage said={route.name === 'login' ? route : {}} />
+          )}
+        </Suspense>
+      </Boundary>
+    </ConfigProvider>
+  )
+}
 
 export const App = ({ config }: { config: AppConfig }) => {
-  const hash = usePageAddress()
-  const route = useMemo(() => parseRoute(hash), [hash])
-  if (route.name === 'setup')
-    return (
-      <Standalone config={config} hash={hash}>
-        <SetupPage
-          {...(route.token ? { token: route.token } : {})}
-          {...(route.error ? { error: route.error } : {})}
-        />
-      </Standalone>
-    )
-  if (route.name === 'login' || loginRequired(config))
-    return (
-      <Standalone config={config} hash={hash}>
-        <LoginPage said={route.name === 'login' ? route : {}} />
-      </Standalone>
-    )
+  const front = useRouteFact(frontOf)
+  if (front !== null || loginRequired(config)) return <FrontPage config={config} />
   return (
     <ConfigProvider value={config}>
       <ExtensionPartsProvider>
         <Shell>
-          <ShownHashProvider value={hash}>
-            <ShownSignal />
-            <Boundary fallback={crash} resetKey={hash}>
-              <Suspense fallback={<RouteFallback route={route} />}>
-                <Page route={route} mode={config.mode} />
-              </Suspense>
-            </Boundary>
-            <PageMotion address={hash} />
-          </ShownHashProvider>
+          <ShownPage mode={config.mode} />
         </Shell>
       </ExtensionPartsProvider>
     </ConfigProvider>

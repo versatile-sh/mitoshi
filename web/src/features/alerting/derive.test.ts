@@ -116,6 +116,7 @@ describe('eventLabel', () => {
     ['finding:critical', 'a critical finding is raised'],
     ['broken_test', 'a browser test breaks'],
     ['flaky_rate:20', 'the flaky rate goes above 20%'],
+    ['followed', 'a followed run ends'],
     ['custom', 'custom'],
   ])('%s reads as %s', (event, want) => {
     expect(eventLabel(event)).toBe(want)

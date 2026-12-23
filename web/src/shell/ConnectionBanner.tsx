@@ -4,7 +4,7 @@ import { useConfig } from '../app/config'
 import { useAppSelector } from '../app/hooks'
 import { clock } from '../lib/format'
 import { MOTION } from '../lib/motion'
-import { useOverview } from '../features/overview/api'
+import { useOverview, useOverviewReadAt } from '../features/overview/api'
 import { Banner, Collapse, useLinger } from '../ui'
 
 export type Outage = 'reconnecting' | 'offline'
@@ -22,7 +22,8 @@ const isUnreachable = (error: unknown): boolean =>
 export const ConnectionBanner = () => {
   const { mode } = useConfig()
   const live = useAppSelector((s) => s.ui.live)
-  const { error, fulfilledTimeStamp } = useOverview()
+  const { error } = useOverview()
+  const readAt = useOverviewReadAt()
   const outage = outageOf(mode, live.state, isUnreachable(error))
   const [dismissed, setDismissed] = useState<Outage | null>(null)
   const [kept, setKept] = useState<Outage | null>(null)
@@ -31,7 +32,7 @@ export const ConnectionBanner = () => {
   const visible = outage !== null && dismissed !== outage
   const shown = useLinger(visible, MOTION.settle)
   if (!shown || kept === null) return null
-  const last = fulfilledTimeStamp ?? live.at
+  const last = readAt ?? live.at
   return (
     <Collapse open={visible} appear>
       <Banner tone={kept === 'offline' ? 'danger' : 'warn'} onDismiss={() => setDismissed(kept)}>

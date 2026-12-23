@@ -15,6 +15,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/e2estats"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
+	"github.com/versatile-sh/mitoshi/internal/trail"
 )
 
 const (
@@ -74,6 +75,7 @@ type reading struct {
 	done chan struct{}
 	rec  *model.E2ERecord
 	err  error
+	made trail.Made
 }
 
 // New builds a Service from cfg.
@@ -139,7 +141,7 @@ func (s *Service) load(ctx context.Context, run model.Run) (*model.E2ERecord, er
 	if !done {
 		key += openSuffix
 	}
-	if rec, ok := s.recent.get(key, by); ok {
+	if rec, ok := s.recent.get(ctx, key, by); ok {
 		return rec, nil
 	}
 	if s.store != nil && done {
@@ -162,6 +164,7 @@ func (s *Service) load(ctx context.Context, run model.Run) (*model.E2ERecord, er
 	s.mu.Unlock()
 	select {
 	case <-r.done:
+		r.made.Note(ctx)
 		return r.rec, r.err
 	case <-ctx.Done():
 		return nil, ErrReading
@@ -169,14 +172,16 @@ func (s *Service) load(ctx context.Context, run model.Run) (*model.E2ERecord, er
 }
 
 func (s *Service) read(ctx context.Context, key string, run model.Run, r *reading) {
+	ctx, made := trail.Making(ctx)
 	defer func() {
 		if p := recover(); p != nil {
 			r.rec, r.err = nil, errors.New("e2e: reading the reports failed")
 			s.cfg.Log.Error("browser test reports panicked", "repo", run.Repo, "run", run.ID)
 		}
+		r.made = made()
 		if r.again && r.err != nil {
 			s.cfg.Log.Warn("browser test reports not read again", "repo", run.Repo, "run", run.ID, "err", r.err.Error())
-			s.recent.put(key, r.by, nil, liveTTL)
+			s.recent.put(key, r.by, nil, liveTTL, r.made)
 			r.rec, r.err = nil, nil
 		}
 		s.mu.Lock()
@@ -204,12 +209,12 @@ func (s *Service) read(ctx context.Context, key string, run model.Run, r *readin
 		rec.Runs[i].Run.Readers = r.by
 	}
 	if run.Status != model.StatusCompleted {
-		s.recent.put(key, r.by, &rec, liveTTL)
+		s.recent.put(key, r.by, &rec, liveTTL, made())
 		r.rec = &rec
 		return
 	}
 	if r.again && gone(rec) {
-		s.recent.put(key, r.by, nil, settledTTL)
+		s.recent.put(key, r.by, nil, settledTTL, made())
 		return
 	}
 	settled := len(rec.Runs) > 0
@@ -220,7 +225,7 @@ func (s *Service) read(ctx context.Context, key string, run model.Run, r *readin
 		err := s.keep(ctx, run, rec, r.again)
 		if err == nil && len(rec.Runs) > 0 {
 			if unread(rec.Coverage) {
-				s.recent.put(key, r.by, nil, settledTTL)
+				s.recent.put(key, r.by, nil, settledTTL, made())
 			}
 			return
 		}
@@ -228,7 +233,7 @@ func (s *Service) read(ctx context.Context, key string, run model.Run, r *readin
 			s.cfg.Log.Warn("browser test results not stored", "repo", run.Repo, "run", run.ID, "err", err.Error())
 		}
 	}
-	s.recent.put(key, r.by, &rec, settledTTL)
+	s.recent.put(key, r.by, &rec, settledTTL, made())
 	r.rec = &rec
 }
 

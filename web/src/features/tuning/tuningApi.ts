@@ -1,4 +1,5 @@
 import { api, currentTransport } from '../../api/api'
+import { withAsking } from '../../api/quiet'
 import { untilRead } from '../performance/reads'
 import { usePending, useWindowArg, type WindowArg } from '../performance/useWindow'
 import { readTuning, stillReading, type TuningReport } from './report'
@@ -89,7 +90,7 @@ export const storageCsv = (arg: WindowArg, table?: 'artifacts'): string =>
 export const useWhatIf = (repo: string, workflow: string, edits: string[]) => {
   const window = useWindowArg(repo, workflow)
   const { options, report } = usePending()
-  const result = useWhatIfQuery({ window, edits }, options)
+  const result = useWhatIfQuery({ window, edits }, { ...options, selectFromResult: withAsking })
   const d = result.data
   report((d?.reads.pending ?? 0) + (d?.coverage.pending ?? 0))
   return untilRead(result, noModelYet)
