@@ -139,6 +139,9 @@ tr:hover > td > .rl-name > .rl-repo {
   display: block;
   block-size: 1.5rem;
 }
+.rl-trend:not(:hover) .spark-mark {
+  opacity: 0;
+}
 .rl-last {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

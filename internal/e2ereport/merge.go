@@ -89,6 +89,9 @@ func Build(runKey string, artifacts []*Artifact) ([]model.E2ERunRecord, []model.
 		for _, s := range list {
 			m.add(s)
 		}
+		if tool == model.E2ECypress {
+			m.compare(artifacts)
+		}
 		rec := m.finish(tool)
 		for _, n := range m.notes {
 			n.Framework = tool
@@ -190,6 +193,10 @@ func (m *merger) find(t model.E2ETestRecord, r *Report) (at int, seen, counted b
 	return at, seen, m.covered(t.Test, r) || (seen && m.tests[at].has(t, r))
 }
 
+func ownerOf(test string, a *model.E2EAttempt) string {
+	return test + "\x00" + strconv.Itoa(a.Repeat) + "\x00" + strconv.Itoa(a.Retry)
+}
+
 func (m *merger) add(s source) {
 	r, used := s.report, len(s.report.Tests) == 0
 	if m.alike != nil && m.copied(r) {
@@ -206,7 +213,7 @@ func (m *merger) add(s source) {
 		for i := range t.Attempts {
 			a := &t.Attempts[i]
 			a.Machine, a.FromAttempt = s.machine, t.Test.FromAttempt
-			a.Media = m.resolve(a.Media, s.from, t.Test.ID+"\x00"+strconv.Itoa(a.Repeat)+"\x00"+strconv.Itoa(a.Retry))
+			a.Media = m.resolve(a.Media, s.from, ownerOf(t.Test.ID, a))
 		}
 		if !seen {
 			m.index[t.Test.ID] = len(m.tests)

@@ -29,7 +29,7 @@ export const TOURS: Record<TourId, TourStop[]> = {
     {
       selectors: ['[aria-label="Run sections"]'],
       title: 'Every view of one run',
-      text: 'Summary first. Jobs holds the list with its steps, the timeline, the shards and the workflow file; then what failed, what to fix, the tests and the artifacts.',
+      text: 'Summary first. Pipeline draws the jobs as a canvas or on a time axis; Jobs holds the list with its steps, the shards and the workflow file. Then what failed, what to fix, the tests and the artifacts.',
     },
     {
       selectors: ['#stat-wall'],

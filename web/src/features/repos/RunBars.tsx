@@ -1,8 +1,7 @@
-import { useState, type PointerEvent } from 'react'
 import { plural } from '../../lib/format'
 import { usePrefs } from '../../lib/prefs'
 import { sum } from '../../lib/stats'
-import { Tooltip } from '../../ui'
+import { SlotTip } from '../../ui'
 import { slotTitle, type HistoryWindow, type RepoHistory } from './history'
 
 const W = 100
@@ -46,36 +45,24 @@ const readSlot = (history: RepoHistory, i: number): string => {
 /** The finished runs of a repository slot by slot, the failed ones at the foot in red. Every row has the same slots, so the bars of two rows stand under each other. */
 export const RunBars = ({ history, window }: { history: RepoHistory; window: HistoryWindow }) => {
   const { timezone } = usePrefs()
-  const [at, setAt] = useState<number | null>(null)
   const n = history.finished.length
   const { passed, failed, none } = barPaths(history)
-  const read = (e: PointerEvent<HTMLElement>): void => {
-    const box = e.currentTarget.getBoundingClientRect()
-    setAt(Math.min(n - 1, Math.max(0, Math.floor(((e.clientX - box.left) / Math.max(1, box.width)) * n))))
-  }
+  const whole = summary(history)
   return (
-    <Tooltip
-      title={at === null ? summary(history) : slotTitle(window, at, timezone)}
-      {...(at === null ? {} : { description: readSlot(history, at) })}
+    <SlotTip
+      className="rl-bars"
+      slots={n}
+      whole={whole}
+      read={(i) => ({ title: slotTitle(window, i, timezone), description: readSlot(history, i) })}
     >
-      {(bind) => (
-        <span
-          className="rl-bars"
-          onPointerEnter={(e) => {
-            read(e)
-            bind.onPointerEnter(e)
-          }}
-          onPointerMove={read}
-          onPointerLeave={bind.onPointerLeave}
-        >
-          <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={summary(history)}>
-            {at === null ? null : <rect className="rl-at" x={(at * W) / n} y={0} width={W / n} height={H} />}
-            <path className="rl-none" d={none} />
-            <path className="rl-passed" d={passed} />
-            <path className="rl-failed" d={failed} />
-          </svg>
-        </span>
+      {(at) => (
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={whole}>
+          {at === null ? null : <rect className="rl-at" x={(at * W) / n} y={0} width={W / n} height={H} />}
+          <path className="rl-none" d={none} />
+          <path className="rl-passed" d={passed} />
+          <path className="rl-failed" d={failed} />
+        </svg>
       )}
-    </Tooltip>
+    </SlotTip>
   )
 }

@@ -53,8 +53,9 @@
   border-block-start: 1px solid var(--line);
 }
 .zoom-tools {
+  position: relative;
   display: flex;
-  align-items: center;
+  padding-inline-start: 3.5rem;
 }
 .zoom-box {
   display: flex;
@@ -76,9 +77,11 @@
   outline-offset: -2px;
 }
 .zoom-level {
-  min-inline-size: 6ch;
-  margin-inline-end: var(--space-2);
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: grid;
+  place-items: center end;
+  inline-size: 3rem;
   color: var(--muted);
   font-size: var(--text-meta);
-  text-align: end;
 }

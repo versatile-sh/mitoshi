@@ -70,19 +70,27 @@
   max-inline-size: 100%;
   block-size: var(--spark-height);
 }
-.sparkline > .spark-bar {
+.sparkline > svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+.sparkline:hover .spark-bar:not(.is-at) {
+  opacity: 0.45;
+}
+.sparkline .spark-bar {
   fill: var(--skipped);
 }
-.sparkline > .spark-bar.tone-ok {
+.sparkline .spark-bar.tone-ok {
   fill: var(--chart-passed);
 }
-.sparkline > .spark-bar.tone-danger {
+.sparkline .spark-bar.tone-danger {
   fill: var(--failure);
 }
-.sparkline > .spark-bar.tone-accent {
+.sparkline .spark-bar.tone-accent {
   fill: var(--running);
 }
-.sparkline > .spark-bar.tone-warn {
+.sparkline .spark-bar.tone-warn {
   fill: var(--warn);
 }
 .rollup {
@@ -1036,6 +1044,12 @@ a.row-link {
   position: relative;
   z-index: var(--z-float);
 }
+:where(.dt tbody tr, li, article, .stat):where(:has(.row-link))
+  :where([data-tip], [title], [role='img']):where(:not(.row-link, :has(.row-link))) {
+  position: relative;
+  z-index: var(--z-float);
+  cursor: pointer;
+}
 :where(.dt tbody tr, li, article, .stat):where(:hover:has(.row-link)) {
   background: var(--wash);
 }
@@ -1156,6 +1170,7 @@ a.row-link {
     position: sticky;
     inset-block-start: var(--page-stick, 0px);
     z-index: var(--z-sticky);
+    background: var(--canvas);
   }
   .cell[data-panel-size='flow']:has(> .cell-head .segmented-host) > .cell-body {
     --bar-h: calc(var(--control-height) + var(--space-2) * 2 + 1px);

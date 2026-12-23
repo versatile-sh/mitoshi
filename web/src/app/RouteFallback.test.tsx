@@ -5,7 +5,7 @@ import { parseRoute } from './route'
 
 vi.stubGlobal('location', { pathname: '/', search: '' })
 
-const titleOf = (hash: string): string => openingTitle(parseRoute(hash))
+const titleOf = (at: string): string => openingTitle(parseRoute(at))
 
 describe('openingTitle', () => {
   it('is the name the menu gives the page', () => {

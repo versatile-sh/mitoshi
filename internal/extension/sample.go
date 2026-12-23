@@ -49,7 +49,7 @@ func samplePayload(kind string) notify.Payload {
 	case notify.EventFollowed:
 		p.Followed = &notify.FollowedRun{
 			Number: 812, StartedAt: at.Add(-11 * time.Minute), EndedAt: at, DurationS: 660, JobsTotal: 3, JobsFailed: 1, FirstFailure: "test, step Run the tests",
-			Page: "https://mitoshi.example.com/#/run/" + sampleRepo + "/41877/1",
+			Page: "https://mitoshi.example.com/run/" + sampleRepo + "/41877/1",
 		}
 	case notify.EventTest:
 		p.Run = notify.RunInfo{Repo: "mitoshi/test", ID: 1, Attempt: 1, Workflow: "Test message", Branch: "main", Title: "This is a test message from Mitoshi. No run failed.", Conclusion: string(model.ConclusionSuccess)}

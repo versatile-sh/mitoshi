@@ -1,4 +1,5 @@
 import { memo, useId, useState, type ReactNode } from 'react'
+import { linkTo } from '../../app/address'
 import { href, runHref } from '../../app/route'
 import { plural, relative } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
@@ -53,11 +54,11 @@ const fence = (text: string): string => {
 }
 
 /** A cause as a prompt: what fails, where, how often and how to reproduce it; text from CI is fenced as data. */
-export const causeMarkdown = (c: CauseRow, base: string): string => {
+export const causeMarkdown = (c: CauseRow): string => {
   const { cause } = c
   const run = c.rows[0]?.run
   const link = run
-    ? `${base}${href({ name: 'run', repo: run.repo, id: run.id, attempt: run.attempt, tab: 'failures' })}`
+    ? linkTo(href({ name: 'run', repo: run.repo, id: run.id, attempt: run.attempt, tab: 'failures' }))
     : ''
   return [
     `Find the root cause of this CI failure of ${c.repos.join(', ')} and fix it.`,
@@ -158,9 +159,9 @@ const RunRows = ({ c, now }: { c: CauseRow; now: number }) => {
 }
 
 /** Puts a cause on the clipboard as a prompt. */
-export const CopyCause = ({ c, base }: { c: CauseRow; base: string }) => (
+export const CopyCause = ({ c }: { c: CauseRow }) => (
   <CopyButton
-    text={() => causeMarkdown(c, base)}
+    text={() => causeMarkdown(c)}
     subject="this cause for AI"
     label="Copy for AI"
     variant="secondary"
@@ -200,10 +201,10 @@ export const CauseBody = ({ c, now, children }: { c: CauseRow; now: number; chil
 }
 
 /** `one` is for a list of one repository, whose rows do not name it. */
-export type CauseItemProps = { c: CauseRow; base: string; one?: boolean; defaultOpen?: boolean }
+export type CauseItemProps = { c: CauseRow; one?: boolean; defaultOpen?: boolean }
 
 /** One cause as a line with its kind, repository and reach, which opens in place to its log lines, the facts of it and the runs it failed. */
-export const CauseItem = memo(({ c, base, one = false, defaultOpen = false }: CauseItemProps) => {
+export const CauseItem = memo(({ c, one = false, defaultOpen = false }: CauseItemProps) => {
   const now = useNow(RELATIVE_TICK_MS)
   const [open, setOpen] = useState(defaultOpen)
   const [opened, setOpened] = useState(defaultOpen)
@@ -250,7 +251,7 @@ export const CauseItem = memo(({ c, base, one = false, defaultOpen = false }: Ca
       <Collapse open={open} id={bodyId}>
         {opened ? (
           <CauseBody c={c} now={now}>
-            <CopyCause c={c} base={base} />
+            <CopyCause c={c} />
           </CauseBody>
         ) : null}
       </Collapse>

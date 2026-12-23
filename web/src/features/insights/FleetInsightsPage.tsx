@@ -24,7 +24,7 @@ import { NARROW_BAR, ROOM_ROWS } from '../fleet/room'
 import { usePlaceQuery } from '../fleet/usePlaceQuery'
 import { GuidedEmpty, NoFollowedRepos } from '../onboarding/empty'
 import { useInsights } from './api'
-import { insightsMarkdown, pageBase } from './copy'
+import { insightsMarkdown } from './copy'
 import { rankInsights } from './derive'
 import {
   filterInsights,
@@ -182,7 +182,7 @@ export const FleetInsightsPage = () => {
   const disabled = shown.length === 0
   const save = (): void =>
     saveCsv(`mitoshi-insights-${new Date(now).toISOString().slice(0, 10)}.csv`, insightsCsv(shown))
-  const told = (): string => insightsMarkdown(shown, { base: pageBase(), runs: coverage.runs_analysed })
+  const told = (): string => insightsMarkdown(shown, { runs: coverage.runs_analysed })
 
   if (followed.length === 0 || (isError && data === undefined))
     return (
