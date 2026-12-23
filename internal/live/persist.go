@@ -96,7 +96,7 @@ func (p *Poller) loadView(repo string, k watchKey) (model.RunView, time.Time, bo
 // finishedView takes the view of an attempt from the store when the attempt had ended by then.
 func (p *Poller) finishedView(repo string, k watchKey) (model.RunView, bool) {
 	v, _, ok := p.loadView(repo, k)
-	if !ok || v.Run.Status != model.StatusCompleted {
+	if !ok || !v.Run.Over() {
 		return model.RunView{}, false
 	}
 	return v, true
@@ -157,7 +157,7 @@ func (p *Poller) warmView(r *repoState, w *watch, old bool) (model.RunView, bool
 			continue
 		}
 		v, at, ok := p.loadView(r.name, watchKey{w.key.id, attempt})
-		ended := v.Run.Status == model.StatusCompleted
+		ended := v.Run.Over()
 		unsure := !ended || w.key.attempt == 0
 		if !ok || unsure && (!old || p.life() == nil) {
 			continue

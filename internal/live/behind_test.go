@@ -252,6 +252,57 @@ func TestAFinishedAttemptIsReadOnceForever(t *testing.T) {
 	}
 }
 
+func TestARunThatWaitsForAnApprovalIsLookedAtAgain(t *testing.T) {
+	t.Parallel()
+	for _, restart := range []bool{false, true} {
+		t.Run(fmt.Sprintf("restart %v", restart), func(t *testing.T) {
+			t.Parallel()
+			clock, cache := newFakeClock(), &memCache{}
+			waits := attemptOf(7, 1, model.StatusCompleted, clock.Now().Add(-time.Hour))
+			waits.Conclusion, waits.Jobs = model.ConclusionActionRequired, nil
+			src := newAttemptSource(waits)
+			b := newBehindPoller(t, src, clock, cache)
+			if got := b.view(t, 7, 1); got.Conclusion != model.ConclusionActionRequired {
+				t.Fatalf("first view = %+v", got)
+			}
+			if _, ok := b.finishedView(repo, watchKey{7, 1}); ok {
+				t.Error("the store has it as a finished run")
+			}
+			if restart {
+				b.stop()
+				b = newBehindPoller(t, src, clock, cache)
+				b.view(t, 7, 1)
+			}
+			clock.Advance(time.Hour)
+			src.set(attemptOf(7, 1, model.StatusInProgress, clock.Now()))
+			b.view(t, 7, 1)
+			if got, want := b.next(t), (finding{"view|o/r#7#1", trail.Changed}); got != want {
+				t.Fatalf("told %+v after the approval, want %+v", got, want)
+			}
+			if got := b.view(t, 7, 1); got.Status != model.StatusInProgress || len(got.Jobs) == 0 {
+				t.Fatalf("after the approval the page shows %s %s with %d jobs", got.Status, got.Conclusion, len(got.Jobs))
+			}
+		})
+	}
+}
+
+func TestAStoredViewThatWaitsForAnApprovalIsNotTakenForAFinishedOne(t *testing.T) {
+	t.Parallel()
+	clock, cache := newFakeClock(), &memCache{}
+	waits := attemptOf(7, 1, model.StatusCompleted, clock.Now().Add(-time.Hour))
+	waits.Conclusion = model.ConclusionActionRequired
+	older := New(Options{Repos: []string{repo}, Cache: cache})
+	older.now = clock.Now
+	older.storeView(repo, model.RunView{Run: waits})
+	clock.Advance(time.Hour)
+	src := newAttemptSource(attemptOf(7, 1, model.StatusInProgress, clock.Now()))
+	b := newBehindPoller(t, src, clock, cache)
+	b.view(t, 7, 1)
+	if got, want := b.next(t), (finding{"view|o/r#7#1", trail.Changed}); got != want {
+		t.Fatalf("told %+v, want %+v: an older version stored the view", got, want)
+	}
+}
+
 func TestADiagnosisComesBackFromTheStoreUnlessItMissesAJob(t *testing.T) {
 	t.Parallel()
 	for _, partial := range []bool{false, true} {

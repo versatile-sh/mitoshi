@@ -212,7 +212,7 @@ func (c *Client) immutable(ctx context.Context, raw string, body []byte) bool {
 }
 
 func attemptOver(status, conclusion string) bool {
-	return status == "completed" && conclusion != "" && conclusion != "action_required"
+	return conclusion != "" && model.Run{Status: model.Status(status), Conclusion: model.Conclusion(conclusion)}.Over()
 }
 
 func (c *Client) markDone(ctx context.Context, raw string, body []byte) {

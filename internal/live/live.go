@@ -939,7 +939,7 @@ func (p *Poller) countJobs(ctx context.Context, r *repoState, run model.Run) err
 		r.counts[run.RunRef] = jobCounts{until: p.now().Add(failedRecount)}
 		return err
 	}
-	p.counted(r, got, got.Status == model.StatusCompleted)
+	p.counted(r, got, got.Over())
 	p.notice(r, unsettled{run: got, read: true})
 	return nil
 }
@@ -1054,10 +1054,10 @@ func (p *Poller) fetchWatch(ctx context.Context, r *repoState, w *watch, mode in
 	}
 	if p.v != nil {
 		row := p.v.Summary(run)
-		r.remember(row, run.Status == model.StatusCompleted, p.now().Add(activeRecount))
+		r.remember(row, run.Over(), p.now().Add(activeRecount))
 		rows = p.retallyLocked(r, row)
 	}
-	if run.Status != model.StatusCompleted {
+	if !run.Over() {
 		w.done, w.finalPending, w.completed = false, false, false
 	} else if fetched {
 		if !w.has || wasCompleted || w.finalPending || longEnded(run, p.now()) {
