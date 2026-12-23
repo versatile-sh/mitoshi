@@ -70,7 +70,21 @@ export const labelOf = (key: string): string => {
   return LABELS[key] ?? humanize(key)
 }
 
+const timesAsLong = (change: number): string | null => {
+  const times = 1 + change / 100
+  if (times < 1.95) return null
+  if (times < 2.05) return 'twice as long'
+  return `${times < 9.95 ? Number(times.toFixed(1)) : Math.round(times)} times as long`
+}
+
+/** How much longer than usual something took, from the change in percent: a share, and from about double on how many times as long. */
+export const againstUsual = (change: number): string => {
+  const times = timesAsLong(change)
+  return times ? `${times} as usual` : `${pct(change)} longer than usual`
+}
+
 export const valueOf = (key: string, m: Metric): string => {
+  if (key === 'delta_pct') return timesAsLong(m.v) ?? pct(m.v)
   if (key === 'cv' || key === 'share') return pct(m.v * 100)
   if (key === 'p' || key === 'p_holm') return m.v.toFixed(3)
   if (key === 'cores' || m.u === 'cores') return `${m.v}`
@@ -118,9 +132,16 @@ export const isNews = (text: string, said: string): boolean => {
   return figures.some((x) => !known.has(x))
 }
 
-/** Where a finding is, in the words of the workflow: its job and step, the chain of jobs, the runners, or the whole run. */
+const slowed = (f: Finding): { now: Metric; usual: Metric } | null => {
+  const now = first(f, 'current_s')
+  const usual = first(f, 'median_s')
+  return f.detector === 'REG001' && now && usual ? { now, usual } : null
+}
+
+/** Where a finding is, in the words of the workflow: its job and step, the chain of jobs, the runners, or the whole run. The title of a slowdown says what took longer, so its place is what that is part of. */
 export const placeOf = (f: Finding): string => {
   const said = f.untrusted ?? {}
+  if (slowed(f) && said['job']) return said['step'] ? said['job'] : 'Whole job'
   if (said['path']) return said['path'].split(' > ').join(', then ')
   if (said['slowest_job']) return `Slowest: ${said['slowest_job']}`
   if (said['worst_job']) return `Longest wait: ${said['worst_job']}`
@@ -156,21 +177,28 @@ export const gapsOf = (
   return Array.from(by, ([reason, checks]) => ({ reason, checks }))
 }
 
-/** What was found, without the place, for a row that says the place beside it. */
+const ranAs = (step: string): string => {
+  const { text } = stepLabel(step)
+  return step.trimStart().startsWith('Run ') && !text.startsWith('Run ') ? `Run ${text}` : text
+}
+
+/** What was found, without the place, for a row that says the place beside it; a slowdown says what took longer and both times. */
 export const findingTitle = (f: Finding): string => {
+  const slow = slowed(f)
+  if (slow) {
+    const { job, step } = f.untrusted ?? {}
+    return `${step ? ranAs(step) : (job ?? 'It')} took ${metric(slow.now)}, usually ${metric(slow.usual)}`
+  }
   if (f.detector !== 'PAR001') return readable(f.title)
   const os = OS_NAMES.find(([re]) => re.test(f.target))?.[1]
   if (os) return `${os} shards are unbalanced`
   return /shard/i.test(f.target) ? `${f.target} is unbalanced` : `${f.target} shards are unbalanced`
 }
 
-/** What was found and, for a slowdown, in which job and step. */
+/** What was found and, for a step that took longer, in which job. */
 export const plainTitle = (f: Finding): string => {
-  const title = findingTitle(f)
-  const job = f.detector === 'REG001' ? f.untrusted?.['job'] : undefined
-  if (!job) return title
-  const step = f.untrusted?.['step']
-  return `${title}: ${job}${step ? `, step ${step}` : ''}`
+  const { job, step } = f.untrusted ?? {}
+  return slowed(f) && job && step ? `${findingTitle(f)} (job ${job})` : findingTitle(f)
 }
 
 export type Side = { label: string; v: number; u: string; text: string }
@@ -221,10 +249,10 @@ export const compareOf = (f: Finding): Compare | null => {
       const limitM = first(f, 'timeout_s')
       return limitM
         ? pair('Job time', first(f, 'duration_s', 'elapsed'), 'Timeout', limitM)
-        : pair('Time so far', first(f, 'elapsed'), 'Usual time (median)', first(f, 'median'))
+        : pair('Time so far', first(f, 'elapsed'), 'Usual time', first(f, 'median'))
     }
     case 'REG001':
-      return pair('This run', first(f, 'current_s'), 'Usual time (median)', first(f, 'median_s'))
+      return pair('This run', first(f, 'current_s'), 'Usual time', first(f, 'median_s'))
     case 'SET001':
       return pair('Setup steps', first(f, 'setup_s'), 'Whole job', first(f, 'job_s'))
     case 'PAR005': {

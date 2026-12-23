@@ -95,7 +95,7 @@ var abouts = map[string]about{
 	"REL003": {CategoryDuration, "Timeout proximity", "Flags jobs that used most of their timeout, before they start timing out for real.", false, map[string]scale{
 		"ratio": {"Share of the timeout a job may use", "A job that uses more of its timeout than this stands out.", "share", 0.3, 0.99, 0.01},
 	}},
-	"REG001": {CategoryDuration, "Regression", "Flags jobs and steps that got slower than their own recent history.", true, map[string]scale{
+	"REG001": {CategoryDuration, "Slower than usual", "Flags jobs and steps that took longer than usual, the median of their own earlier runs.", true, map[string]scale{
 		"pct":          {"Slowdown against the usual time", "How much slower than the median of the earlier runs a job or a step has to be.", "%", 1, 200, 1},
 		"min_s":        {"Smallest slowdown worth reporting", "A smaller slowdown is left out, however large its share.", "s", 1, 600, 5},
 		"history_runs": {"Earlier runs to compare with", "The last successful runs of the same workflow and branch. With fewer than 5 there is nothing to compare with.", "runs", 5, 50, 1},

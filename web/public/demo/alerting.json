@@ -666,8 +666,8 @@
     {
       "id": "REG001",
       "category": "duration",
-      "title": "Regression",
-      "summary": "Flags jobs and steps that got slower than their own recent history.",
+      "title": "Slower than usual",
+      "summary": "Flags jobs and steps that took longer than usual, the median of their own earlier runs.",
       "needs": [
         "jobs",
         "history"

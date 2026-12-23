@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vite-plus/test'
+import { finding } from '../run/testViews'
 import { impactOf } from './impact'
 import { InsightItem, numbersOf } from './InsightItem'
 import { insightItem, insightPick } from './pickItem'
@@ -88,6 +89,18 @@ describe('insightItem', () => {
     expect(item.note).toBe('Shard imbalance')
     expect(renderToStaticMarkup(<>{item.mark}</>)).toContain('>new<')
     expect(renderToStaticMarkup(<>{item.figures}</>)).toBe('<span><b>10m 00s</b> a week</span>')
+  })
+
+  it('has the job of a step that took longer on the line below', () => {
+    const occurrence = finding({
+      detector: 'REG001',
+      title: 'Took 47 s, usually 2 s',
+      evidence: { current_s: { v: 47, u: 's' }, median_s: { v: 2, u: 's' } },
+      untrusted: { job: 'build', step: 'Run ./.github/actions/tools' },
+    })
+    const item = insightItem({ ...insight, detector: 'REG001', title: occurrence.title, occurrence })
+    expect(item.title).toBe('Run ./.github/actions/tools took 47s, usually 2s')
+    expect(item.note).toBe('build · Slower than usual')
   })
 
   it('has a short key for the address, one for each target', () => {

@@ -7,9 +7,9 @@ export const thresholdMeaning: Record<string, string> = {
   timeout_ratio: 'A job is at risk when it has used this share of its timeout.',
   dominant_step_ratio: 'A step is dominant when it takes this share of its job.',
   queue_min_s: 'Total queue wait in seconds before it is reported.',
-  regression_pct: 'A step regressed when it is this percent slower than its history.',
-  regression_min_s: 'Minimum slowdown in seconds before a regression is reported.',
-  history_runs: 'Earlier runs of the same workflow that form the baseline.',
+  regression_pct: 'A job or step is slower than usual when it takes this percent longer than its usual time.',
+  regression_min_s: 'Seconds a job or step has to take longer than usual before it is reported.',
+  history_runs: 'Earlier runs of the same workflow that make the usual time.',
   budget_usd: 'Runner cost of one run, in US dollars, above which a finding is raised. 0 turns it off.',
   price_per_minute:
     'Price overrides in US dollars per runner minute, by runner label or operating system family. Empty uses the GitHub list prices.',

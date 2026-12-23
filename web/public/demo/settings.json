@@ -625,9 +625,9 @@
     },
     {
       "id": "REG001",
-      "name": "Regression",
+      "name": "Slower than usual",
       "category": "duration",
-      "summary": "Flags jobs and steps that got slower than their own recent history.",
+      "summary": "Flags jobs and steps that took longer than usual, the median of their own earlier runs.",
       "enabled": true,
       "thresholds": [
         {

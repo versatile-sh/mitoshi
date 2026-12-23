@@ -251,7 +251,7 @@ export const detectorNames: Record<string, string> = {
   RES003: 'Memory pressure',
   RES004: 'I/O bound',
   REL003: 'Timeout proximity',
-  REG001: 'Regression against history',
+  REG001: 'Slower than usual',
   CST001: 'Cost',
   FAIL001: 'Failing tests',
   FAIL002: 'Lint failures',

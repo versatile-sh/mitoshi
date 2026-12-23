@@ -219,7 +219,7 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       },
       {
         name: 'Jobs, List',
-        text: 'Steps with duration, share of the job, trend against history and, with the sampler, the footprint of each step.',
+        text: 'Steps with duration, share of the job, the change against their usual time and, with the sampler, the footprint of each step.',
       },
       { name: 'Jobs, Shards', text: 'Only for matrix groups: the slowest shard against an even split.' },
       {

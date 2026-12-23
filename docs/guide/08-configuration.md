@@ -60,7 +60,7 @@ A bad file exits with status 2 and the list of problems.
 | PAR006 queue wait | `min_s` | 60 |
 | QUE001 queue wait p95 | `p95_s`, `min_jobs` | 120, 3 |
 | REL003 timeout proximity | `ratio` | 0.85 |
-| REG001 regression | `pct`, `min_s`, `history_runs` | 15, 20, 10 |
+| REG001 slower than usual | `pct`, `min_s`, `history_runs` | 15, 20, 10 |
 | CST001 cost | `budget_usd` (0 is off) | 0 |
 | CAC001 cache cost | `step_min_s`, `total_min_s` | 30, 60 |
 | RES001 idle runner | `min_job_s`, `cpu_avg_pct`, `min_cores` | 120, 25, 4 |

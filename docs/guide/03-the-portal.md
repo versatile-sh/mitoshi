@@ -114,7 +114,7 @@ The timeline zooms in both directions at once. Further in, the time gets wider, 
 
 ### Insights: now versus ideal
 
-A finding states what happened and what it is compared with. Examples: the slowest shard against the even split (PAR001), a step against the median of earlier runs (REG001), setup steps against the whole job (SET001), CPU against the 90% saturation line (RES002). The estimated saving is the time or cost you would recover if the finding were fixed; unknown savings stay blank. Catalog: [detectors](09-detectors-and-diagnosis.md).
+A finding states what happened and what it is compared with. Examples: the slowest shard against the even split (PAR001), a step against its usual time (REG001), setup steps against the whole job (SET001), CPU against the 90% saturation line (RES002). The estimated saving is the time or cost you would recover if the finding were fixed; unknown savings stay blank. Catalog: [detectors](09-detectors-and-diagnosis.md).
 
 ### Tests of a run
 

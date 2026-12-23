@@ -430,6 +430,35 @@ func TestRegressionVerdicts(t *testing.T) {
 	}
 }
 
+func TestASlowdownSaysBothTimesInPlainWords(t *testing.T) {
+	t.Parallel()
+	fs := byDetector(detect.Analyze(regInput(100, []float64{58, 60, 62, 59, 61, 60}), detect.All()), "REG001")
+	if len(fs) == 0 {
+		t.Fatal("no finding for a job that took 100 s and usually takes 60 s")
+	}
+	for _, f := range fs {
+		if f.Title != "Took 100 s, usually 60 s" || f.Vs != "usual: median of 6 earlier runs" || f.Savings.Method != "return to the usual time" {
+			t.Errorf("title %q, against %q, saving %q", f.Title, f.Vs, f.Savings.Method)
+		}
+		for _, said := range []string{f.Title, f.Vs, f.Action.Text, f.Savings.Method} {
+			if strings.Contains(said, "history") {
+				t.Errorf("%q says history", said)
+			}
+		}
+	}
+}
+
+func TestASlowdownNeedsSecondsAsWellAsAShare(t *testing.T) {
+	t.Parallel()
+	short := []float64{1, 1, 2, 1, 1, 1}
+	if fs := byDetector(detect.Analyze(regInput(20, short), detect.All()), "REG001"); len(fs) != 0 {
+		t.Errorf("a step that grew from 1 s to 20 s is reported: %+v", fs)
+	}
+	if fs := byDetector(detect.Analyze(regInput(47, short), detect.All()), "REG001"); len(fs) == 0 {
+		t.Error("a step that grew from 1 s to 47 s is not reported")
+	}
+}
+
 func TestRegressionPermutationTest(t *testing.T) {
 	t.Parallel()
 	rising := make([]float64, 15)

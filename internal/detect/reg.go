@@ -204,9 +204,9 @@ func regFinding(in model.Input, t *regTarget) model.Finding {
 	if t.step != nil {
 		kind, target = "step", stepTarget(t.job, *t.step)
 	}
-	f := newFinding(in, RegressionID, target, f0(pct)+"% slower than the history median", sev, conf)
+	f := newFinding(in, RegressionID, target, "Took "+f0(t.cur)+" s, usually "+f0(t.med)+" s", sev, conf)
 	f.JobID = t.job.ID
-	f.Vs = "history median of " + itoa(len(t.hist)) + " runs (" + f0(t.med) + " s)"
+	f.Vs = "usual: median of " + itoa(len(t.hist)) + " earlier runs"
 	f.Evidence["current_s"] = metric(t.cur, "s")
 	f.Evidence["median_s"] = metric(t.med, "s")
 	f.Evidence["delta_s"] = metric(delta, "s")
@@ -217,8 +217,8 @@ func regFinding(in model.Input, t *regTarget) model.Finding {
 		f.Evidence["p_holm"] = model.Metric{V: t.padj, U: "ratio"}
 	}
 	f.Baseline = &model.Baseline{Metric: kind + "_duration", Statistic: "median", Value: round2(t.med), Unit: "s", N: len(t.hist), Cohort: "same " + kind + " name in earlier successful runs"}
-	f.Savings = model.Savings{Seconds: ptr(round2(delta)), Method: "return to the history median"}
-	f.Action = model.Action{Kind: "investigate_regression", Text: "Compare this run with an earlier one to find what made it slower: it took " + f0(t.cur) + " s against a median of " + f0(t.med) + " s. Start with the commits between the two."}
+	f.Savings = model.Savings{Seconds: ptr(round2(delta)), Method: "return to the usual time"}
+	f.Action = model.Action{Kind: "investigate_regression", Text: "Compare this run with an earlier one to find what made it slower: it took " + f0(t.cur) + " s, usually " + f0(t.med) + " s. Start with the commits between the two."}
 	f.Untrusted = map[string]string{"job": t.job.Name}
 	if t.step != nil {
 		f.Step = t.step.Number

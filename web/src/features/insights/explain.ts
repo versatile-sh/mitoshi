@@ -1,6 +1,6 @@
 import { duration, pct, ratio as ratioLabel, usd } from '../../lib/format'
 import type { Finding } from '../../model/types'
-import { plainTitle } from '../run/insight'
+import { againstUsual, plainTitle } from '../run/insight'
 
 export type Fix = { lang: 'yaml' | 'bash'; code: string; note: string }
 
@@ -124,10 +124,10 @@ export const happenedOf = (f: Finding): string => {
     }
     case 'REG001': {
       const now = e('current_s')
-      const median = e('median_s')
-      if (now === null || median === null) break
-      const delta = e('delta_pct')
-      return `It took ${seconds(now)} against a median of ${seconds(median)} over ${e('history_runs') ?? 'earlier'} earlier runs${delta === null ? '' : `, ${pct(delta, 0)} slower`}.`
+      const usual = e('median_s')
+      if (now === null || usual === null) break
+      const longer = usual > 0 ? `: ${againstUsual((100 * (now - usual)) / usual)}` : ''
+      return `It took ${seconds(now)}, usually ${seconds(usual)}${longer}. Usual is the median of ${e('history_runs') ?? 'the'} earlier runs.`
     }
     case 'CST001': {
       const minutes = e('billed_min')

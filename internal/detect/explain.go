@@ -38,7 +38,7 @@ func RuleText(id string, cfg model.Config) string {
 	case "REL003":
 		return "job duration at or above " + f0(cfg.TimeoutRatio*100) + "% of its timeout, or ended as timed out"
 	case "REG001":
-		return "at least " + f0(cfg.RegressionPct) + "% and " + f0(cfg.RegressionMinS) + " s slower than the median of " + itoa(regMinHistory) + " or more earlier runs; with " + itoa(regTestHistory) + " or more it must also pass a permutation test (adjusted p below " + num(regAlpha) + ")"
+		return "at least " + f0(cfg.RegressionPct) + "% and " + f0(cfg.RegressionMinS) + " s slower than usual, the median of " + itoa(regMinHistory) + " or more earlier runs; with " + itoa(regTestHistory) + " or more it must also pass a permutation test (adjusted p below " + num(regAlpha) + ")"
 	case "CST001":
 		if cfg.BudgetUSD > 0 {
 			return "billed minutes at list price; severity rises above the budget of $" + f2(cfg.BudgetUSD)

@@ -17,6 +17,20 @@ import {
 } from './insight'
 import { finding } from './testViews'
 
+const slower = (now: number, usual: number, untrusted: Record<string, string>) =>
+  finding({
+    detector: 'REG001',
+    title: `Took ${now} s, usually ${usual} s`,
+    untrusted,
+    evidence: {
+      current_s: { v: now, u: 's' },
+      median_s: { v: usual, u: 's' },
+      delta_s: { v: now - usual, u: 's' },
+      delta_pct: { v: (100 * (now - usual)) / usual, u: 'pct' },
+      history_runs: { v: 20, u: 'count' },
+    },
+  })
+
 describe('plainTitle', () => {
   it('names the platform of an unbalanced shard set', () => {
     expect(plainTitle(finding({}))).toBe('macOS shards are unbalanced')
@@ -25,15 +39,13 @@ describe('plainTitle', () => {
     )
     expect(plainTitle(finding({ target: 'race' }))).toBe('race shards are unbalanced')
   })
-  it('names the job and the step that got slower', () => {
-    const slow = finding({ detector: 'REG001', title: '22% slower than the history median' })
-    expect(plainTitle({ ...slow, untrusted: { job: 'browser (3/4)' } })).toBe(
-      '22% slower than the history median: browser (3/4)',
+  it('names what took longer than usual, and the job of a step', () => {
+    expect(plainTitle(slower(190, 145, { job: 'Browser tests' }))).toBe(
+      'Browser tests took 3m 10s, usually 2m 25s',
     )
-    expect(plainTitle({ ...slow, untrusted: { job: 'check', step: 'go vet' } })).toBe(
-      '22% slower than the history median: check, step go vet',
+    expect(plainTitle(slower(47, 2, { job: 'build', step: 'Run ./.github/actions/tools' }))).toBe(
+      'Run ./.github/actions/tools took 47s, usually 2s (job build)',
     )
-    expect(plainTitle(slow)).toBe('22% slower than the history median')
   })
   it('keeps the title of other detectors', () => {
     expect(plainTitle(finding({ detector: 'PAR006', title: 'Jobs waited 57.5 min in queue' }))).toBe(
@@ -44,9 +56,15 @@ describe('plainTitle', () => {
 
 describe('findingTitle', () => {
   it('leaves the place out, and does not say shard twice', () => {
-    const slow = finding({ detector: 'REG001', title: '22% slower', untrusted: { job: 'check' } })
-    expect(findingTitle(slow)).toBe('22% slower')
+    expect(findingTitle(slower(47, 2, { job: 'build', step: 'Install the tools' }))).toBe(
+      'Install the tools took 47s, usually 2s',
+    )
     expect(findingTitle(finding({ target: 'test-shard' }))).toBe('test-shard is unbalanced')
+  })
+  it('keeps the words of the check for a slowdown without its times', () => {
+    expect(findingTitle(finding({ detector: 'REG001', title: 'Took 47 s, usually 2 s', evidence: {} }))).toBe(
+      'Took 47 s, usually 2 s',
+    )
   })
 })
 
@@ -96,6 +114,10 @@ describe('placeOf', () => {
     expect(placeOf(finding({ target: 'run', untrusted: { worst_job: 'e2e (2)' } }))).toBe(
       'Longest wait: e2e (2)',
     )
+  })
+  it('names the job of a step that took longer, as the title names the step', () => {
+    expect(placeOf(slower(47, 2, { job: 'build', step: 'Install the tools' }))).toBe('build')
+    expect(placeOf(slower(190, 145, { job: 'Browser tests' }))).toBe('Whole job')
   })
   it('falls back to the runners, the whole run or the target', () => {
     expect(placeOf(finding({ target: 'runner:linux' }))).toBe('linux runners')
@@ -211,6 +233,14 @@ describe('details', () => {
     )
     expect(rows.map((r) => r.label)).toEqual(['Even split', 'Spread between shards', 'Jobs affected'])
     expect(rows.map((r) => r.value)).toEqual(['12m 01s', '83%', '3'])
+  })
+  it('says how many times as long from about double on, and a share below that', () => {
+    const change = (now: number, usual: number) =>
+      detailsOf(slower(now, usual, { job: 'build' })).find((d) => d.key === 'delta_pct')?.value
+    expect(change(190, 145)).toBe('31%')
+    expect(change(120, 60)).toBe('twice as long')
+    expect(change(144, 60)).toBe('2.4 times as long')
+    expect(change(47, 2)).toBe('24 times as long')
   })
   it('humanizes an unknown key', () => {
     expect(labelOf('queue_wait_s')).toBe('Queue wait')

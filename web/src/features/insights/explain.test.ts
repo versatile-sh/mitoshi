@@ -50,6 +50,19 @@ describe('happenedOf', () => {
     )
   })
 
+  it('says both times of a slowdown, how much longer it took and what usual is', () => {
+    const slow = (now: number, usual: number) =>
+      happenedOf(
+        finding('REG001', 'investigate_regression', { current_s: now, median_s: usual, history_runs: 20 }),
+      )
+    expect(slow(47, 2)).toBe(
+      'It took 47s, usually 2s: 24 times as long as usual. Usual is the median of 20 earlier runs.',
+    )
+    expect(slow(190, 145)).toBe(
+      'It took 3m 10s, usually 2m 25s: 31% longer than usual. Usual is the median of 20 earlier runs.',
+    )
+  })
+
   it('never claims a chain longer than the run it is part of', () => {
     expect(
       happenedOf(finding('PAR002', 'shorten_critical_path', { jobs: 7, path_s: 2400, wall_s: 1478 })),

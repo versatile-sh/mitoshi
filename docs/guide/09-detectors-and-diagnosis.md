@@ -25,7 +25,7 @@ mitoshi analyze <run-url> --format json
 | RES003 | Memory pressure or OOM (needs samples) | Memory at or above 90%, or an OOM kill | Lower memory need or use a larger runner |
 | RES004 | I/O bound (needs samples) | I/O wait at or above 20% | Reduce disk traffic or use faster storage |
 | REL003 | Job close to its timeout | Duration against the timeout (85%) | Shorten the job or raise the timeout |
-| REG001 | A job or step slower than its history | This run against the median of earlier comparable runs (15% and 20 s) | Compare with an earlier run to find the cause |
+| REG001 | A job or step slower than usual | This run against the usual time, the median of earlier comparable runs (15% and 20 s) | Compare with an earlier run to find the cause |
 | CST001 | Billed cost | Cost so far against `budget_usd` (off at 0) | Review the longest jobs and costliest operating systems |
 | FAIL001 | Failing test | From the job log | Reproduce the test alone and fix code or test |
 | FAIL002 | Lint failure | From the job log | Run the linter locally |
