@@ -96,6 +96,11 @@ func TestAPictureThatCannotBeDrawnNowSaysWhenToAskAgain(t *testing.T) {
 		time.Sleep(time.Second)
 		synctest.Wait()
 		start := time.Now()
+		for _, path := range []string{"/card/mitoshi.png", "/card/run/acme/closed/1/1.png"} {
+			if rec := get(h, path); rec.Code != http.StatusOK || time.Since(start) != 0 {
+				t.Errorf("%s behind two drawings: %d after %s", path, rec.Code, time.Since(start))
+			}
+		}
 		rec := get(h, "/card/run/acme/shop/9/1.png")
 		if rec.Code != http.StatusServiceUnavailable || rec.Header().Get("Retry-After") == "" || strings.Contains(rec.Body.String(), "cart") || time.Since(start) < patience || time.Since(start) > 2*patience {
 			t.Errorf("behind two drawings: %d %v %s after %s", rec.Code, rec.Header(), rec.Body.String(), time.Since(start))

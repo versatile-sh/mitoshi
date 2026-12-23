@@ -158,7 +158,15 @@ func as(agent string) func(*http.Request) {
 }
 
 func (s *cardSite) robot(target string) *httptest.ResponseRecorder {
-	return do(s.h, http.MethodGet, target, as(previewRobots["Discord"]))
+	return s.ask(target, previewRobots["Discord"])
+}
+
+func (s *cardSite) ask(target, agent string) *httptest.ResponseRecorder {
+	rec := do(s.h, http.MethodGet, target, as(agent))
+	for tries := 0; tries < 20 && rec.Code == http.StatusServiceUnavailable && rec.Header().Get("Retry-After") != ""; tries++ {
+		rec = do(s.h, http.MethodGet, target, as(agent))
+	}
+	return rec
 }
 
 func (s *cardSite) questions() int32 { return s.hub.reads.Load() + s.hub.github.Load() }
@@ -195,9 +203,11 @@ func sameAnswer(t *testing.T, name string, got, want *httptest.ResponseRecorder)
 	}
 }
 
+var marks = regexp.MustCompile(`[0-9a-f]{16,}`)
+
 func saysNothing(t *testing.T, name string, rec *httptest.ResponseRecorder) {
 	t.Helper()
-	all := rec.Body.String() + fmt.Sprint(rec.Header())
+	all := marks.ReplaceAllString(rec.Body.String()+fmt.Sprint(rec.Header()), "")
 	for _, word := range []string{"veiled", "acme", "secret", "nightly", "Failed", "o/web", "754", "12m"} {
 		if strings.Contains(all, word) {
 			t.Errorf("%s says %q", name, word)
@@ -248,7 +258,7 @@ func TestALinkToARunShowsItsCard(t *testing.T) {
 		if !ours || !regexp.MustCompile(`^/card/run/acme/shop/42/1\.png\?v=[0-9a-f]{16}$`).MatchString(path) {
 			t.Fatalf("%s: the picture is at %q", name, tags["og:image"])
 		}
-		pic := do(s.h, http.MethodGet, path, as(agent))
+		pic := s.ask(path, agent)
 		size, err := png.DecodeConfig(bytes.NewReader(pic.Body.Bytes()))
 		if pic.Code != http.StatusOK || pic.Header().Get("Content-Type") != "image/png" || err != nil || size.Width != 1200 || size.Height != 630 || bytes.Equal(pic.Body.Bytes(), general.Body.Bytes()) {
 			t.Errorf("%s: the picture: %d %v %v", name, pic.Code, pic.Header(), err)

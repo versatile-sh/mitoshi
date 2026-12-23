@@ -125,6 +125,9 @@ func (h *Handlers) picture(w http.ResponseWriter, r *http.Request, t target) {
 }
 
 func (h *Handlers) drawn(ctx context.Context, s shown) ([]byte, error) {
+	if !s.own {
+		return generalPicture()
+	}
 	if png, ok := h.pictures.Get(s.mark); ok {
 		return png, nil
 	}
@@ -156,6 +159,8 @@ var general = sync.OnceValue(func() shown {
 	c := card.General()
 	return shown{card: c, mark: c.Mark()}
 })
+
+var generalPicture = sync.OnceValues(func() ([]byte, error) { return general().card.PNG() })
 
 func (h *Handlers) at(ctx context.Context, t target) shown {
 	if t.repo == "" || !h.cfg.Open(t.repo) {
