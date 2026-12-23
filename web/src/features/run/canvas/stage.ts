@@ -17,10 +17,11 @@ import {
   type Rect,
   type View,
 } from './viewport'
+import { createZooming, type Zooming } from './zooming'
 
 /** The surface the canvas lies on: it owns where the picture stands, outside React, so a gesture draws nothing again. */
 export type Stage = {
-  percent: ExternalStore<number>
+  zooming: ExternalStore<Zooming>
   flow: ExternalStore<Flow>
   attach: (host: HTMLElement | null) => (() => void) | undefined
   content: (next: Area) => void
@@ -35,7 +36,7 @@ const NONE: Area = { width: 0, height: 0 }
 const NARROW = 832
 
 export const createStage = (): Stage => {
-  const percent = createExternalStore(100)
+  const { zooming, tell } = createZooming()
   const flow = createExternalStore<Flow>('across')
   let host: HTMLElement | null = null
   let world: HTMLElement | null = null
@@ -58,6 +59,15 @@ export const createStage = (): Stage => {
     room = { width: host.clientWidth, height: host.clientHeight }
     const frame = host.closest('.panel-frame') ?? host
     if (frame.clientWidth > 0) flow.set(frame.clientWidth < NARROW ? 'down' : 'across')
+  }
+  const said = (): Zooming => {
+    const { least, most } = limitsOf(picture, room)
+    return {
+      percent: Math.round(view.z * 100),
+      out: view.z > least * 1.001,
+      in: view.z < most * 0.999,
+      next: moved ? 'all' : null,
+    }
   }
   const spread = (): void => {
     const next = dotPatch(view, room, patch, gap)
@@ -84,7 +94,7 @@ export const createStage = (): Stage => {
     }
     host.dataset.detail = detailAt(view.z)
     spread()
-    percent.set(Math.round(view.z * 100))
+    tell(said())
   }
   const standing = (): View => {
     if (!host || !world || host.dataset.glide === undefined) return view
@@ -117,7 +127,7 @@ export const createStage = (): Stage => {
   }
 
   return {
-    percent,
+    zooming,
     flow,
     attach: (el) => {
       if (!el) return undefined

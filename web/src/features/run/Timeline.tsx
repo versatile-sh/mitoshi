@@ -266,7 +266,7 @@ export const Timeline = ({
       actions={
         <>
           <Switch label="Waiting time" checked={withQueue} onChange={onQueue} />
-          <ZoomTools percent={stage.percent} zoom={stage.zoom} fit={stage.fit} />
+          <ZoomTools zooming={stage.zooming} zoom={stage.zoom} fit={stage.fit} />
           {actions}
         </>
       }

@@ -1,6 +1,7 @@
 import { useDeferredValue } from 'react'
 import { preload } from './pages'
 import { parseRoute, useHash, type Route } from './route'
+import { loadVersion, versionStore } from './version'
 
 let latest = 0
 
@@ -32,6 +33,11 @@ export const go = (to: string): void => {
   const next = parseRoute(to)
   if (pageOf(parseRoute(location.hash)) === pageOf(next)) {
     location.hash = to
+    return
+  }
+  const newer = versionStore.get()
+  if (newer !== null) {
+    loadVersion(newer, to)
     return
   }
   const land = (): void => {

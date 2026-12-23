@@ -60,18 +60,12 @@
 .cv-wire.is-live {
   stroke: var(--running);
   stroke-dasharray: 4 6;
-  animation: cv-flow 700ms linear infinite;
 }
 .cv-wire.is-lit {
   stroke: var(--fg);
 }
 .cv-wire.is-dim {
   opacity: 0.25;
-}
-@keyframes cv-flow {
-  to {
-    stroke-dashoffset: -10;
-  }
 }
 .cv-nodes,
 .cv-legs {
@@ -186,6 +180,9 @@
   border-block-start: 1px solid var(--line);
   cursor: pointer;
 }
+.cv-foot > .cv-notes {
+  block-size: 100%;
+}
 .cv-legs {
   display: grid;
   grid-auto-flow: column;
@@ -221,6 +218,10 @@
 .cv-stage[data-detail='most'] .cv-world {
   --line-size: 8px;
 }
+.cv-stage:is([data-detail='most'], [data-detail='names']) .strip-miss {
+  padding-block: 0;
+  line-height: 1.1;
+}
 .cv-stage[data-detail='most'] .cv-leg {
   grid-template-columns: calc(13px * var(--text)) calc(var(--leg-name) * var(--text)) minmax(0, 1fr);
 }
@@ -231,18 +232,18 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .cv-stage:is([data-detail='most'], [data-detail='names']) :is(.cv-leg > em, .cv-count),
-.cv-stage[data-detail='names'] :is(.cv-head > em, .cv-notes > :not(.miss-note)),
-.cv-stage[data-detail='names'] .note-word,
-.cv-notes.is-full .note-word,
+.cv-stage[data-detail='names'] :is(.cv-head > em, .cv-notes > :not(.strip-miss)),
+.cv-stage[data-detail='names'] .strip-word,
+.cv-notes.is-full .strip-word,
 .cv-stage[data-detail='names'] .cv-leg > :is(.status-icon, .cv-leg-name) {
   display: none;
 }
-.cv-stage[data-detail='names'] .cv-node:has(.miss-note) .cv-head {
+.cv-stage[data-detail='names'] .cv-node:has(.strip-miss) .cv-head {
   padding-inline-end: calc(2.5rem * var(--text));
 }
-.cv-stage[data-detail='names'] .miss-note {
+.cv-stage[data-detail='names'] .strip-miss {
   position: absolute;
-  inset-block-start: calc(17px - 0.8em);
+  inset-block-start: calc(16px - 0.55em);
   inset-inline-end: 8px;
   font-size: calc(var(--text-meta) * var(--text));
 }
@@ -256,7 +257,7 @@
 .cv-leg .strip {
   gap: 1px;
 }
-.cv-leg .piece:not(.is-fail, .is-miss) {
+.cv-leg .strip-piece:not(.is-fail, .is-miss) {
   min-inline-size: 1.5px;
 }
 [data-keyboard-focus].cv-job:focus-visible,
@@ -267,8 +268,5 @@
 @media (prefers-reduced-motion: reduce) {
   .cv-node {
     transition: none;
-  }
-  .cv-wire.is-live {
-    animation: none;
   }
 }

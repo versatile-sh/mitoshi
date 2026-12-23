@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import type { CacheUse, JobCaches, RunCaches } from '../../performance/cacheUses'
 import type { JobView, StepView } from '../../../model/types'
 import { job } from '../testViews'
-import { hasNotes, keepsNotes, nodePieces, notesOf, sizeOf, speaker } from './node'
+import { FOOT, hasNotes, keepsNotes, nodePieces, notesOf, sizeOf, speaker } from './node'
 import type { Box } from './plan'
 
 const step = (number: number, over: Partial<StepView> = {}): StepView => ({
@@ -69,8 +69,8 @@ describe('the line for the notes', () => {
     expect(keepsNotes(box(cached), facts(read(1, [use(1, 'saved')])))).toBe(false)
   })
 
-  it('makes a job and a matrix the same amount taller', () => {
-    expect(grows(box({}))).toBe(grows(box({}, {})))
+  it('is as high under a matrix as the foot that is drawn there', () => {
+    expect(grows(box({}, {}))).toBe(FOOT)
   })
 })
 

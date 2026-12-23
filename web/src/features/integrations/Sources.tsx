@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { relative } from '../../lib/format'
-import { useNow } from '../../lib/now'
+import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { Badge, KeyValueList, SearchField } from '../../ui'
 import type { RunSource, SourceState } from './read'
 import { NoFollowedRepos } from '../onboarding/empty'
@@ -45,7 +45,7 @@ export const sourceHint = (r: RunSource, now: number): string => {
 
 /** Per repository: no Actions, idle, active or webhook, with the numbers that show how much GitHub is asked. */
 export const RunSources = ({ sources }: { sources: RunSource[] }) => {
-  const now = useNow()
+  const now = useNow(RELATIVE_TICK_MS)
   if (sources.length === 0) return <NoFollowedRepos />
   return (
     <KeyValueList

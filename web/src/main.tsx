@@ -10,10 +10,12 @@ import { createStore } from './app/store'
 import { syncRouteToStore } from './app/routeSync'
 import { restoreScroll } from './app/scroll'
 import { setRepo } from './app/uiSlice'
+import { returnToPlaces, watchVersion } from './app/version'
 import { Boundary } from './ui/Boundary'
 import { CrashState } from './ui/CrashState'
 import './ui/styles.css'
 import './ui/sdk/sdk.css'
+import { registerOverlayProperties } from './ui/sdk/properties'
 import { setRemote } from './app/workspaceSlice'
 import { firstRepoOf, orgsOf, resolveOrg } from './lib/workspace'
 import { setupFallback } from './features/setup/fallback'
@@ -51,6 +53,8 @@ const boot = async (root: Root) => {
   store.dispatch(setRepo(firstRepoOf(config.repos, org) || (config.repos[0] ?? '')))
   store.dispatch(setRemote(config.preferences === true))
   restoreScroll()
+  returnToPlaces()
+  watchVersion()
   syncRouteToStore(store)
   root.render(
     <StrictMode>
@@ -68,5 +72,6 @@ const start = (root: Root): Promise<void> =>
     root.render(<CrashState error={error} scope="app" />)
   })
 
+registerOverlayProperties()
 const root = mount()
 if (root) void start(root)

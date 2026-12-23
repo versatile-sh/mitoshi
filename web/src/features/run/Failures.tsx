@@ -3,7 +3,7 @@ import { go } from '../../app/navigate'
 import { href, replaceHash, runHref, type LogFocus } from '../../app/route'
 import { plural } from '../../lib/format'
 import { useMedia } from '../../lib/media'
-import { useNow } from '../../lib/now'
+import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import type { JobView, RunView } from '../../model/types'
 import {
   Button,
@@ -82,7 +82,7 @@ const NothingFailed = ({ view }: { view: RunView }) => {
 }
 
 const Noticed = ({ list }: { list: readonly DeliveryIssue[] }) => {
-  const now = useNow()
+  const now = useNow(RELATIVE_TICK_MS)
   return (
     <section aria-label="Also noticed">
       <h3 className="finding-group">Also noticed</h3>

@@ -44,8 +44,8 @@ const clockOf = (resolutionMs: number): Clock => {
 
 const idle = (): (() => void) => () => {}
 
-/** The current time, refreshed every `resolutionMs` (1 s by default); `null` reads it once and never re-renders. */
-export const useNow = (resolutionMs: number | null = 1000): number => {
+/** The current time, refreshed every `resolutionMs`: `RELATIVE_TICK_MS` for a time in words, a second only for one that counts up; `null` reads it once and never re-renders. */
+export const useNow = (resolutionMs: number | null): number => {
   const [once] = useState(Date.now)
   const clock = clockOf(resolutionMs ?? 1000)
   const tick = useSyncExternalStore(

@@ -10,17 +10,17 @@ export const MissNote = ({ caches, nameOf }: { caches: CacheCount; nameOf: (job:
   const name = nameOf(first.job)
   return (
     <span
-      className="note miss-note"
+      className="strip-note strip-miss"
       data-job={first.job}
       data-piece={first.step}
       data-full={plural(miss, 'cache miss', 'cache misses')}
       data-note={miss > 1 ? `Open the first one, in ${name}` : `Open its log in ${name}`}
     >
-      <span className="note-figure">
+      <span className="strip-figure">
         <Icon name="bolt" size={12} />
         {miss}
       </span>
-      <span className="note-word">miss</span>
+      <span className="strip-word">miss</span>
     </span>
   )
 }
