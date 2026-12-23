@@ -32,14 +32,20 @@ export const logsArg = (query: string, time: TimeRange, org: string): LogsArg =>
 
 const useLogsArg = (query: string): LogsArg => logsArg(query, useTimeRange(), useActiveOrg())
 
-/** The lines that match a query in the time range; while `reading` runs are on their way it asks again. */
+/** The lines that match a query in the time range; while `reading` runs are on their way it asks again. Until the lines of a new query are here it hands out the ones before and is `searching`. */
 export const useLogs = (query: string, reading = 0) => {
-  const answer = useLogSearchQuery(useLogsArg(query), pendingPoll(reading))
-  return { ...answer, readAt: answer.fulfilledTimeStamp }
+  const { data, currentData, error, isLoading, fulfilledTimeStamp, refetch } = useLogSearchQuery(
+    useLogsArg(query),
+    pendingPoll(reading),
+  )
+  const waiting = currentData === undefined
+  return {
+    data,
+    error,
+    isLoading,
+    refetch,
+    readAt: fulfilledTimeStamp,
+    searching: waiting && data !== undefined && error === undefined,
+    failed: waiting && error !== undefined,
+  }
 }
-
-/** Whether the lines of a query are read again behind the ones on screen. */
-export const useLogsAsking = (query: string): boolean =>
-  logsApi.endpoints.logSearch.useQueryState(useLogsArg(query), {
-    selectFromResult: (r) => ({ asking: r.isFetching && r.data !== undefined }),
-  }).asking

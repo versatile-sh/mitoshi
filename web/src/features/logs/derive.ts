@@ -1,9 +1,11 @@
+import { href } from '../../app/route'
 import type { Variables } from '../../app/variables'
 import { getPrefs, localeOf } from '../../lib/prefs'
 import { pad } from '../../model/read'
 import type { TimeBucket } from '../../lib/chart/buckets'
-import { bucketSize, bucketTitle, dayLabel, floorTo, MINUTE, zoneOffset } from '../../lib/chart/chartKit'
-import { fields, parseQuery, type Field, type Term } from './query'
+import { bucketSize, dayLabel, floorTo, zoneOffset } from '../../lib/chart/chartKit'
+import type { TimeSeriesProps } from '../../lib/chart'
+import { parseQuery, type Field, type Term } from './query'
 import type { FacetCount, HistogramBucket, LogLine } from './types'
 
 const lower = (s: string): string => s.toLowerCase()
@@ -60,7 +62,10 @@ export const splitFacet = (
   return { shown: expanded ? values : values.slice(0, top), more }
 }
 
-export const facetFields = fields.filter((f): f is Exclude<Field, 'run'> => f !== 'run')
+/** The fields whose most frequent values stand beside the lines, in that order. */
+export const facetFields = ['level', 'repo', 'workflow', 'job', 'step'] as const satisfies readonly Field[]
+
+export type FacetField = (typeof facetFields)[number]
 
 export const facetValues = (lines: LogLine[], field: Field, limit: number): FacetValue[] => {
   const counts = new Map<string, number>()
@@ -138,7 +143,17 @@ export const extent = (lines: LogLine[]): { from: number; to: number } => {
   return times.length === 0 ? { from: 0, to: 1 } : { from, to: to === from ? from + 1000 : to }
 }
 
-export const lineKey = (l: LogLine): string => `${l.t}|${l.run_id}|${l.job}|${l.step}|${l.text}`
+export const lineKey = (l: LogLine): string => `${l.t}|${l.run_id}|${l.attempt}|${l.job}|${l.step}|${l.text}`
+
+/** The address of the job a line came from. */
+export const runOf = (line: LogLine): string =>
+  href({
+    name: 'run',
+    repo: line.repo,
+    id: line.run_id,
+    attempt: line.attempt,
+    ...(line.job_id === undefined ? {} : { job: line.job_id }),
+  })
 
 /** A line as people read it: without the marker GitHub puts before an error, a warning or a group. */
 export const readable = (text: string): string => text.replace(/^##\[[a-z]{1,20}\]/, '')
@@ -154,6 +169,10 @@ export const timeOfDay = (ms: number, seconds: boolean, zone = getPrefs().timezo
   return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}${seconds ? `:${pad(d.getUTCSeconds())}` : ''}`
 }
 
+/** The day and the clock time of a moment, to the second. */
+export const stampOf = (ms: number, zone: string): string =>
+  `${dayLabel(ms, zone)}, ${timeOfDay(ms, true, zone)}`
+
 /** Counts the way the number preferences write them. */
 export const formatCount = (n: number): string => n.toLocaleString(localeOf(getPrefs()))
 
@@ -163,35 +182,41 @@ export const linesLabel = (n: number): string => noun(n, 'line', 'lines')
 
 export const errorsLabel = (n: number): string => noun(n, 'error', 'errors')
 
-/** A y-axis tick of a count: from a thousand up it is written with a k. */
-export const countTick = (n: number): string => (n >= 1000 ? `${Number((n / 1000).toFixed(1))}k` : String(n))
+/** How many further lines a line has, for the end of its row. */
+export const moreLabel = (n: number): string => `+${noun(n, 'line', 'lines')}`
 
-/** The width of a bucket in words: seconds, minutes, hours or days. */
-export const spanLabel = (ms: number): string => {
-  const secs = Math.max(1, Math.round(ms / 1000))
-  if (secs < 60) return `${secs} s`
-  const mins = Math.round(secs / 60)
-  if (mins < 60 || mins % 60 !== 0) return mins < 1440 ? `${mins} min` : `${Math.round(mins / 60)} h`
-  const hours = mins / 60
-  return hours % 24 === 0 ? `${hours / 24} d` : `${hours} h`
-}
+/** How many lines are here, and of how many when the search found more than it hands out. */
+export const loadedLabel = (loaded: number, total: number): string =>
+  total > loaded ? `${formatCount(loaded)} of ${formatCount(total)}` : formatCount(loaded)
 
-/** When a bucket starts and ends: a day for day buckets, otherwise the day and the clock span, with seconds under a minute. */
-export const bucketRange = (b: Bucket, zone = getPrefs().timezone): string => {
-  const size = b.end - b.start
-  return size >= MINUTE
-    ? bucketTitle(b.start, b.end, size, zone)
-    : `${dayLabel(b.start, zone)}, ${timeOfDay(b.start, true, zone)} to ${timeOfDay(b.end, true, zone)}`
-}
+type Drawn = Pick<TimeSeriesProps, 'axis' | 'size' | 'series'>
 
-/** What a screen reader hears for one bucket. */
-export const bucketSpoken = (b: Bucket, zone = getPrefs().timezone): string =>
-  `${bucketRange(b, zone)}: ${linesLabel(b.total)}, ${errorsLabel(b.errors)}`
-
-/** The line under the Lines list: how many are on screen, how many were loaded and how many match in all. */
-export const shownLabel = (shown: number, loaded: number, total: number): string => {
-  const head = `Showing ${formatCount(Math.min(shown, loaded))} of ${linesLabel(loaded)} loaded`
-  return total > loaded ? `${head}, ${formatCount(total)} match in all` : head
+/** The buckets as the bars of a chart: the errors, and the other lines on top of them. */
+export const barsOf = (buckets: readonly Bucket[]): Drawn => {
+  const [first] = buckets
+  const last = buckets.at(-1)
+  const errors = buckets.reduce((n, b) => n + b.errors, 0)
+  const others = buckets.reduce((n, b) => n + b.total, 0) - errors
+  return {
+    axis: { from: first?.start ?? 0, to: last?.end ?? 1 },
+    size: first ? first.end - first.start : 1,
+    series: [
+      {
+        key: 'errors',
+        label: 'Errors',
+        color: 'var(--failure)',
+        values: buckets.map((b) => b.errors),
+        total: formatCount(errors),
+      },
+      {
+        key: 'others',
+        label: 'Other lines',
+        color: 'var(--accent)',
+        values: buckets.map((b) => b.total - b.errors),
+        total: formatCount(others),
+      },
+    ].filter((s) => s.values.some((n) => n > 0)),
+  }
 }
 
 /** Turns the server histogram into the buckets the chart draws; the last bucket is as wide as the one before. */
