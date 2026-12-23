@@ -11,6 +11,7 @@ import { syncRouteToStore } from './app/routeSync'
 import { restoreScroll } from './app/scroll'
 import { setRepo } from './app/uiSlice'
 import { returnToPlaces, watchVersion } from './app/version'
+import { warmWhileIdle } from './app/warm'
 import { Boundary } from './ui/Boundary'
 import { CrashState } from './ui/CrashState'
 import './ui/styles.css'
@@ -65,6 +66,7 @@ const boot = async (root: Root) => {
       </Boundary>
     </StrictMode>,
   )
+  warmWhileIdle()
 }
 
 const start = (root: Root): Promise<void> =>

@@ -1,5 +1,5 @@
 import { useDeferredValue } from 'react'
-import { preload } from './pages'
+import { codeOf } from './pages'
 import { parseRoute, useHash, type Route } from './route'
 import { loadVersion, versionStore } from './version'
 
@@ -25,19 +25,20 @@ const pageOf = (r: Route): string => {
 /** The address the page tree draws. It follows the live one in the background, so the menu answers a click at once. */
 export const usePageAddress = (): string => useDeferredValue(useHash())
 
-/** Goes to a hash route. The code of another page loads first, with the page on screen still in use, so the next one never opens as a placeholder. */
+/** Goes to a hash route, at once when its code is here; else the code of the page or the tab loads first, with the one on screen still in use, so nothing opens as a placeholder. */
 export const go = (to: string): void => {
   if (to === location.hash) return
   latest += 1
   const turn = latest
   const next = parseRoute(to)
-  if (pageOf(parseRoute(location.hash)) === pageOf(next)) {
-    location.hash = to
-    return
-  }
-  const newer = versionStore.get()
+  const newer = pageOf(parseRoute(location.hash)) === pageOf(next) ? null : versionStore.get()
   if (newer !== null) {
     loadVersion(newer, to)
+    return
+  }
+  const missing = codeOf(next).filter((p) => !p.isWarm())
+  if (missing.length === 0) {
+    location.hash = to
     return
   }
   const land = (): void => {
@@ -48,5 +49,5 @@ export const go = (to: string): void => {
     history.pushState(null, '', to)
     location.reload()
   }
-  void preload(next).then(land, reload)
+  void Promise.all(missing.map((p) => p.warm())).then(land, reload)
 }

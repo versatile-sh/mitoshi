@@ -1,5 +1,6 @@
-import { lazy, Suspense, type ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import { go as navigate } from '../../app/navigate'
+import { PrPipeline } from '../../app/pages'
 import { href, type Route } from '../../app/route'
 import type { RunSummary } from '../../model/types'
 import { relative, shortSha } from '../../lib/format'
@@ -14,8 +15,8 @@ import {
   Note,
   Page,
   RollupBar,
+  SectionTabs,
   Skeleton,
-  Tabs,
   Tip,
 } from '../../ui'
 import { tabIds } from '../../ui/Tabs'
@@ -38,12 +39,11 @@ import { PrStats, PrStatsSkeleton } from './PrStats'
 import { PrTests, type PrTestsProps } from './PrTests'
 import { PrVerdict, PrVerdictSkeleton } from './PrVerdict'
 import { PrWorkflows } from './PrWorkflows'
+import { useTabsAhead } from './tabsAhead'
 import type { PrContext, PrDetail, PrSummary } from './types'
 import { checksCondition, verdictOf } from './verdict'
 import '../run/parts.css'
 import './prs.css'
-
-const PrPipeline = lazy(() => import('./PrPipeline').then((m) => ({ default: m.PrPipeline })))
 
 type PrRoute = Extract<Route, { name: 'pr' }>
 
@@ -86,7 +86,7 @@ const Subtitle = ({ pr, silent, now }: HeadProps & { now: number }) => (
   </span>
 )
 
-/** The actions in the header of a pull request: actions passed as children (review, merge) come first, the GitHub link last. */
+/** What can be done with a pull request, at the end of its tabs: actions passed as children (review, merge) come first, the GitHub link last. */
 export const PrHeaderActions = ({ pr, children }: { pr: PrSummary; children?: ReactNode }) => (
   <>
     {children}
@@ -275,6 +275,7 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
   const ui = usePullInterface({ repo: route.repo, number: route.number })
   const context: PrContext | undefined = ctx.data ?? (ctx.isError ? UNAVAILABLE : undefined)
   const head = useHead({ repo: route.repo, number: route.number }, data, context)
+  useTabsAhead(data?.pr)
   const view: PrView = route.tab ?? 'overview'
   const ids = tabIds(BASE, view)
   const onTab = (v: PrView) =>
@@ -287,12 +288,20 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
       }),
     )
   const tabs = (
-    <Tabs
+    <SectionTabs
       label="Pull request sections"
       base={BASE}
       value={view}
-      tabs={tabsOf(data?.runs.length, context?.changed_files)}
+      sections={tabsOf(data?.runs.length, context?.changed_files)}
       onChange={onTab}
+      short
+      tools={
+        data && (
+          <PrHeaderActions pr={data.pr}>
+            <PrActions pr={data.pr} />
+          </PrHeaderActions>
+        )
+      }
     />
   )
 
@@ -322,16 +331,7 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
 
   const { pr } = data
   return (
-    <Page
-      title={pr.title}
-      subtitle={<Subtitle pr={pr} silent={head.silent} now={now} />}
-      actions={
-        <PrHeaderActions pr={pr}>
-          <PrActions pr={pr} />
-        </PrHeaderActions>
-      }
-      className="pr-page"
-    >
+    <Page title={pr.title} subtitle={<Subtitle pr={pr} silent={head.silent} now={now} />} className="pr-page">
       {tabs}
       <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} className="page-body" key={view}>
         {view === 'files' ? (
