@@ -1,23 +1,46 @@
+import type { ReactNode } from 'react'
 import { go } from '../../app/navigate'
 import { href, type AlertingTab } from '../../app/route'
-import { Cell, ErrorState, Page, PageBars, Skeleton, Tabs, tabIds, useFirstLoad } from '../../ui'
-import { useAlertingQuery } from './api'
+import { Cell, ErrorState, Page, PageBars, SectionTabs, Skeleton, tabIds } from '../../ui'
+import { useAlertEffectQuery, useAlertingQuery, useRecentAlertsQuery } from './api'
 import { LatelyTab } from './LatelyTab'
 import { RulesTab } from './RulesTab'
-import { SinksTab } from './SinksTab'
+import { AddSink, SinksTab } from './SinksTab'
+import type { AlertingView } from './types'
+import { useDrawnOnce } from './useDrawnOnce'
 import './alerting.css'
 
 const BASE = 'alerting'
 
-const labels: Record<AlertingTab, string> = { rules: 'Rules', sinks: 'Sinks', lately: 'Lately' }
+type Part = {
+  value: AlertingTab
+  label: string
+  count?: (view: AlertingView) => number
+  body: (props: { view: AlertingView }) => ReactNode
+  /** What adds something to the list of the tab. */
+  add?: (props: { view: AlertingView }) => ReactNode
+}
 
-const order: AlertingTab[] = ['rules', 'sinks', 'lately']
+const parts: Part[] = [
+  {
+    value: 'rules',
+    label: 'Rules',
+    count: (v) => v.detectors.length + v.rules.length + v.external.length,
+    body: RulesTab,
+  },
+  { value: 'sinks', label: 'Sinks', count: (v) => v.sinks.length, body: SinksTab, add: AddSink },
+  { value: 'lately', label: 'Lately', body: LatelyTab },
+]
 
 /** What raises findings and where they go: rules and detectors, sinks, and what both did lately. */
 export const AlertingPage = ({ tab }: { tab: AlertingTab }) => {
-  const { data, isLoading, isError, error, refetch } = useAlertingQuery()
-  const first = useFirstLoad(isLoading, data !== undefined)
+  const { data, isError, error, refetch } = useAlertingQuery()
+  const effect = useAlertEffectQuery(undefined, { skip: tab === 'sinks' })
+  const recent = useRecentAlertsQuery(undefined, { skip: tab === 'rules' })
+  const drawn = useDrawnOnce(data !== undefined, !effect.isLoading && !recent.isLoading)
   const ids = tabIds(BASE, tab)
+  const open = parts.find((p) => p.value === tab)
+  const label = open?.label ?? ''
   return (
     <Page
       title="Alerting"
@@ -25,24 +48,18 @@ export const AlertingPage = ({ tab }: { tab: AlertingTab }) => {
       width="wide"
     >
       <PageBars>
-        <Tabs
+        <SectionTabs
           label="Alerting sections"
           base={BASE}
           value={tab}
-          tabs={order.map((t) => ({
-            value: t,
-            label: labels[t],
-            count: data
-              ? t === 'rules'
-                ? data.detectors.length + data.rules.length + data.external.length
-                : t === 'sinks'
-                  ? data.sinks.length
-                  : undefined
-              : undefined,
+          sections={parts.map((p) => ({
+            value: p.value,
+            label: p.label,
+            count: data && p.count?.(data),
           }))}
-          onChange={(t) => {
-            go(href({ name: 'alerting', tab: t }))
-          }}
+          short
+          tools={data && open?.add ? <open.add view={data} /> : null}
+          onChange={(t) => go(href({ name: 'alerting', tab: t }))}
         />
       </PageBars>
       <div
@@ -52,19 +69,15 @@ export const AlertingPage = ({ tab }: { tab: AlertingTab }) => {
         aria-labelledby={ids.tab}
       >
         {isError && data === undefined ? (
-          <Cell id="alerting-error" size="fill" title={labels[tab]}>
+          <Cell id="alerting-error" size="fill" title={label}>
             <ErrorState error={error} onRetry={() => void refetch()} />
           </Cell>
-        ) : first || !data ? (
-          <Cell id="alerting-loading" size="fill" title={labels[tab]} data={[]}>
+        ) : !data || !drawn || !open ? (
+          <Cell id="alerting-loading" size="fill" title={label} data={[]}>
             <Skeleton lines={8} />
           </Cell>
-        ) : tab === 'sinks' ? (
-          <SinksTab view={data} />
-        ) : tab === 'lately' ? (
-          <LatelyTab view={data} />
         ) : (
-          <RulesTab view={data} />
+          <open.body view={data} />
         )}
       </div>
     </Page>

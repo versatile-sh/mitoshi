@@ -5,7 +5,7 @@ import { href, replaceHash } from '../../app/route'
 import { plural } from '../../lib/format'
 import { useMedia } from '../../lib/media'
 import { useNow } from '../../lib/now'
-import { Cell, CodeBlock, Empty, Icon, Note, RelativeTime } from '../../ui'
+import { Badge, Cell, CodeBlock, Empty, Icon, Note, RelativeTime } from '../../ui'
 import { SinkMark } from '../integrations/Brand'
 import { STACKED } from '../run/Detail'
 import { Fact } from '../settings/Setting'
@@ -41,11 +41,11 @@ const slackWay = {
 const Lately = ({ s, last, unsaved }: { s: AlertSink; last: Delivery | undefined; unsaved: boolean }) => {
   const now = useNow(60_000)
   if (unsaved) return <span className="st-pending">Not saved</span>
-  if (!s.enabled) return <span className="al-warn">Not ready</span>
+  if (!s.enabled) return <Badge tone="warn">Not ready</Badge>
   if (!last) return null
   const sent = last.outcome === 'sent'
   return (
-    <span className={sent ? 'al-said' : 'al-said is-bad'}>
+    <span className="al-said">
       <Icon name={sent ? 'check' : 'x'} size={14} className={sent ? 'is-ok' : 'is-bad'} />
       <span>
         {sent ? 'Sent' : 'Failed'} <RelativeTime at={last.at} now={now} />
@@ -90,6 +90,23 @@ const Reader = ({ s, last, why, may, picked, onClose, onSent }: ReaderProps) => 
   </Side>
 )
 
+/** Opens the form of a new sink; it stands at the end of the tabs. */
+export const AddSink = ({ view }: { view: AlertingView }) => {
+  const at = useOpenAt()
+  const stacked = useMedia(STACKED)
+  const kind = useNewKind()
+  return (
+    <AddButton
+      id={ADD}
+      label="New sink"
+      to={newHref(TAB)}
+      first={firstRow(kind)}
+      open={at.fresh || (view.sinks.length === 0 && !stacked)}
+      off={useReason(view, TAB)}
+    />
+  )
+}
+
 /** The sinks with what each one sends and what became of its last message; the open one is a form beside the list, with a message to try it. */
 export const SinksTab = ({ view }: { view: AlertingView }) => {
   const seldom = useConfig().sync === 'on-demand'
@@ -98,7 +115,6 @@ export const SinksTab = ({ view }: { view: AlertingView }) => {
   const [notice, setNotice] = useState({ name: '', text: '' })
   const { data: recent, refetch } = useRecentAlertsQuery(undefined, poll(10_000))
   const unsaved = useUnsavedSinks(view.sinks)
-  const kind = useNewKind()
   const reason = useReason(view, TAB)
   const { sinks, edit } = view
   const editable = edit !== undefined && reason === ''
@@ -132,16 +148,6 @@ export const SinksTab = ({ view }: { view: AlertingView }) => {
           size="fill"
           title="Where messages go"
           info="A sink sends what happens in a run to a chat, an on-call tool or an endpoint of your own."
-          actions={
-            <AddButton
-              id={ADD}
-              label="New sink"
-              to={newHref(TAB)}
-              first={firstRow(kind)}
-              open={fresh}
-              off={reason}
-            />
-          }
           data={sinks}
         >
           {none ? (

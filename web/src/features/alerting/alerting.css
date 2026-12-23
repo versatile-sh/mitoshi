@@ -87,6 +87,9 @@
 .al-end {
   display: flex;
   flex: none;
+  align-items: center;
+  align-self: flex-start;
+  min-block-size: var(--al-line);
   margin-inline-start: auto;
   color: var(--muted);
   font-size: var(--text-meta);
@@ -110,12 +113,8 @@
 .al-said > .is-ok {
   color: var(--ok);
 }
-.al-said > .is-bad,
-.al-said.is-bad {
+.al-said > .is-bad {
   color: var(--danger);
-}
-.al-warn {
-  color: var(--warn);
 }
 .al-none {
   display: grid;

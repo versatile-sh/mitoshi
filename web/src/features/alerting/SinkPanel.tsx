@@ -38,6 +38,10 @@ const NEW = ''
 
 const drafts = draftStore<Record<string, SinkDraft>>({})
 
+const incidents: readonly OwnSinkKind[] = ['incident_io', 'pagerduty', 'opsgenie']
+
+const followed = 'A run that somebody follows is told here too, when they choose this sink under Following.'
+
 const kinds = sinkKinds.map((k) => ({ value: k, text: sinkLabel[k], mark: <SinkMark kind={k} /> }))
 
 const levels = findingLevels.map((l) => ({ value: l.value, text: l.text }))
@@ -197,7 +201,7 @@ const When = ({ d, was, sink, errors, set }: RowsProps) => {
   const repos = d.repos.split(/[\s,]+/).filter(Boolean).length
   const events = d.on.length !== was.on.length || d.on.some((e) => !was.on.includes(e))
   return (
-    <Group title="When it sends">
+    <Group title="When it sends" {...(incidents.includes(d.type) ? {} : { note: followed })}>
       <Setting
         id="sink-on"
         label="After a run"

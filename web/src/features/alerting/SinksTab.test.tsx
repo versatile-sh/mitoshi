@@ -1,10 +1,11 @@
+import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Provider } from 'react-redux'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { ConfigProvider } from '../../app/config'
 import { ShownHashProvider } from '../../app/route'
 import { createStore } from '../../app/store'
-import { SinksTab } from './SinksTab'
+import { AddSink, SinksTab } from './SinksTab'
 import type { AlertingEdit, AlertingView, AlertSink } from './types'
 
 vi.mock('../../app/urlState', async (original) => ({
@@ -32,26 +33,27 @@ const paste: AlertingEdit = { paste: true, variables: [] }
 
 type Page = { mode?: 'local' | 'demo'; at?: string }
 
-const markup = (over: Partial<AlertingView>, { mode = 'local', at = '' }: Page = {}): string =>
+const viewOf = (over: Partial<AlertingView>): AlertingView => ({
+  config_file: '',
+  sampler: false,
+  detectors: [],
+  rules: [],
+  external: [],
+  sinks: [],
+  ...over,
+})
+
+const render = (body: ReactNode, { mode = 'local', at = '' }: Page = {}): string =>
   renderToStaticMarkup(
     <Provider store={createStore()}>
       <ConfigProvider value={{ mode, repos: [] }}>
-        <ShownHashProvider value={`#/alerting/sinks${at}`}>
-          <SinksTab
-            view={{
-              config_file: '',
-              sampler: false,
-              detectors: [],
-              rules: [],
-              external: [],
-              sinks: [],
-              ...over,
-            }}
-          />
-        </ShownHashProvider>
+        <ShownHashProvider value={`#/alerting/sinks${at}`}>{body}</ShownHashProvider>
       </ConfigProvider>
     </Provider>,
   )
+
+const markup = (over: Partial<AlertingView>, page?: Page): string =>
+  render(<SinksTab view={viewOf(over)} />, page)
 
 const plain = (html: string): string => html.replace(/<[^>]+>/g, '').replaceAll('&#x27;', "'")
 
@@ -71,11 +73,10 @@ describe('SinksTab', () => {
       expect(out).toContain('in a variable that starts with MITOSHI_SINK_')
     })
 
-    it('sends a person who may not add one to somebody who may, and leaves the button there with its reason', () => {
-      const html = markup({})
-      expect(plain(html)).toContain('ask an administrator of this server')
-      expect(plain(html)).toContain('Only an administrator of this server can change this.')
-      expect(html).toMatch(/<button[^>]*disabled=""[^>]*>(?:(?!<\/button>).)*New sink/)
+    it('sends a person who may not add one to somebody who may', () => {
+      const out = text({})
+      expect(out).toContain('ask an administrator of this server')
+      expect(out).toContain('Only an administrator of this server can change this.')
     })
   })
 
@@ -101,11 +102,9 @@ describe('SinksTab', () => {
   })
 
   describe('when nothing can change', () => {
-    it('says why once on the screen, and in the tooltip of the button that is off', () => {
-      const html = markup({ sinks: [sink({})], edit: paste }, { mode: 'demo' })
-      const seen = html.replace(/<span[^>]* hidden="">[^<]*<\/span>/g, '')
-      expect(html.match(/The demo is read only/g)).toHaveLength(2)
-      expect(seen.match(/The demo is read only/g)).toHaveLength(1)
+    it('says why once', () => {
+      const out = text({ sinks: [sink({})], edit: paste }, { mode: 'demo' })
+      expect(out.match(/The demo is read only/g)).toHaveLength(1)
     })
 
     it('says what a sink sends, where and about which repositories', () => {
@@ -126,5 +125,14 @@ describe('SinksTab', () => {
     const out = text({ sinks: [sink({ enabled: false, target: '' })] })
     expect(out).toContain('Nothing is delivered: variable MITOSHI_TEAMS_URL is not set.')
     expect(out).toContain('Not ready')
+  })
+})
+
+describe('AddSink', () => {
+  it('stays in its place for a person who may not add one, and says why', () => {
+    const html = render(<AddSink view={viewOf({})} />)
+    expect(html).toMatch(/<button[^>]*disabled=""/)
+    expect(plain(html)).toContain('Only an administrator of this server can change this.')
+    expect(render(<AddSink view={viewOf({ edit: paste })} />)).not.toContain('disabled')
   })
 })

@@ -1,6 +1,6 @@
 import { Fragment, useState, type ReactNode } from 'react'
 import { href } from '../../app/route'
-import { CodeBlock, RouteLink } from '../../ui'
+import { CodeBlock, Note, RouteLink } from '../../ui'
 import { OpenRow } from '../settings/OpenRow'
 import { Fact } from '../settings/Setting'
 import { Group } from '../settings/Sheet'
@@ -30,7 +30,7 @@ export const Trouble = ({ s }: { s: AlertSink }): ReactNode => {
   if (s.enabled && !s.problem) return null
   return (
     <Fact label="State">
-      <span className="al-warn">
+      <Note icon="alert" tone="warn">
         Nothing is delivered:{' '}
         {s.problem ?? (
           <>
@@ -38,7 +38,7 @@ export const Trouble = ({ s }: { s: AlertSink }): ReactNode => {
           </>
         )}
         .
-      </span>
+      </Note>
     </Fact>
   )
 }
