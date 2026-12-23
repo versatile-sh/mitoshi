@@ -1,6 +1,7 @@
 import { whenIdle } from '../lib/idle'
 import type { Loaded } from '../lib/part'
 import { isRecord } from '../lib/record'
+import { place } from './address'
 import { codeAhead } from './pages'
 import { parseRoute } from './route'
 
@@ -20,7 +21,7 @@ export const warmWhileIdle = (ahead: (hash: string) => Loaded[] = (hash) => code
     if (!over) stop = whenIdle(step)
   }
   const step = (): void => {
-    const next = ahead(location.hash).find((p) => !p.isWarm() && !asked.has(p))
+    const next = ahead(place()).find((p) => !p.isWarm() && !asked.has(p))
     if (!next) return
     asked.add(next)
     void next.warm().then(wait, wait)

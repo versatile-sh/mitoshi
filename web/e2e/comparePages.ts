@@ -146,18 +146,18 @@ const PULL_TESTS = 'pr/e2e-712'
 
 /** The comparison of browser tests in the states that the demo data does not have, for the run and the pull request it belongs to. */
 export const comparePages = (runTests: string, pull: string): PageCase[] => [
-  { id: 'run-tests-compare-filtered', hash: `${runTests}&view=compare&outcome=failed&project=chromium` },
-  { id: 'run-tests-compare-same', hash: `${runTests}&view=compare`, mock: edited(RUN_COMPARISON, same) },
+  { id: 'run-tests-compare-filtered', place: `${runTests}&view=compare&outcome=failed&project=chromium` },
+  { id: 'run-tests-compare-same', place: `${runTests}&view=compare`, mock: edited(RUN_COMPARISON, same) },
   {
     id: 'run-tests-compare-long',
-    hash: `${runTests}&view=compare`,
+    place: `${runTests}&view=compare`,
     mock: edited<RunComparison>(RUN_COMPARISON, (c) => withLostTool(closed(long(c)))),
   },
-  { id: 'run-tests-compare-full', hash: `${runTests}&view=compare`, mock: edited(RUN_COMPARISON, full) },
-  { id: 'pr-tests-same', hash: pull, mock: edited(PULL_TESTS, eachRun(same)) },
+  { id: 'run-tests-compare-full', place: `${runTests}&view=compare`, mock: edited(RUN_COMPARISON, full) },
+  { id: 'pr-tests-same', place: pull, mock: edited(PULL_TESTS, eachRun(same)) },
   {
     id: 'pr-tests-long',
-    hash: pull,
+    place: pull,
     mock: edited(
       PULL_TESTS,
       eachRun((c) => withLostTool(closed(long(c)))),
@@ -165,12 +165,12 @@ export const comparePages = (runTests: string, pull: string): PageCase[] => [
   },
   {
     id: 'pr-tests-reading',
-    hash: pull,
+    place: pull,
     mock: edited<PullTests>(PULL_TESTS, (p) => ({ ...p, runs: [], reading: 2, not_read: 0 })),
   },
   {
     id: 'pr-tests-partly',
-    hash: pull,
+    place: pull,
     mock: edited<PullTests>(PULL_TESTS, (p) => ({
       ...p,
       runs: p.runs.flatMap((c) => [

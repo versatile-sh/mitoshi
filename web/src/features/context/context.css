@@ -4,7 +4,7 @@
 a[data-context-open]:not(.row-link) {
   border-radius: var(--radius-key);
 }
-a[href^='#/'],
+a.route-link,
 [data-context] {
   -webkit-touch-callout: none;
 }

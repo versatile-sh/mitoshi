@@ -109,7 +109,7 @@ const shownAs = ({ entries, note }: Group): ContextMenuGroup => ({
   ...(note === null ? {} : { note }),
 })
 
-const NOWHERE: Thing = { kind: 'page', href: '#/' }
+const NOWHERE: Thing = { kind: 'page', href: '/' }
 
 const useFacts = (opened: Opened | null, open: boolean): Facts => {
   const { thing = NOWHERE, held = {}, line = '', here = '', screen = null, off } = opened ?? {}

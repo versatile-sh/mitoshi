@@ -6,7 +6,7 @@ import { menuOf, type Entry, type Facts, type Group } from './items'
 import { thingAt } from './target'
 
 const nobody: Facts = {
-  here: '#/',
+  here: '/',
   screen: null,
   text: false,
   gate: { mode: 'open' },

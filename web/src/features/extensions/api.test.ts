@@ -35,7 +35,7 @@ const opened = async () => {
 beforeEach(() => {
   answer = () => undefined
   setTransport(createTransport('local'))
-  vi.stubGlobal('location', { hash: '', search: '' })
+  vi.stubGlobal('location', { pathname: '/', search: '' })
   vi.stubGlobal('Request', LocalRequest)
   vi.stubGlobal('fetch', () => new Promise<Response>((r) => (answer = r)))
 })

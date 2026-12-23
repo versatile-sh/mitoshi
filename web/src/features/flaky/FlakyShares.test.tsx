@@ -15,7 +15,7 @@ vi.mock('../../lib/externalStore', async (original) => ({
   useExternalStore: <T,>(store: { get: () => T }) => store.get(),
 }))
 
-vi.stubGlobal('location', { hash: '', search: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 const test = (name: string, flip_rate: number, quarantined = false): FlakyTest => ({
   repo: 'o/r',
@@ -36,7 +36,9 @@ const html = (node: React.ReactNode): string =>
 
 describe('FlakyShares', () => {
   it('labels the donut by flip-rate band and the bar by quarantine state', () => {
-    const out = html(<FlakyShares report={{ tests: [test('a', 0.6), test('b', 0.1, true)], quarantined: [] }} />)
+    const out = html(
+      <FlakyShares report={{ tests: [test('a', 0.6), test('b', 0.1, true)], quarantined: [] }} />,
+    )
     expect(out).toContain('Flaky tests by flip rate: Flips on half the commits or more 1 tests (50%)')
     expect(out).toContain('Flaky tests by quarantine state: Active 1 (50%), Quarantined 1 (50%)')
   })

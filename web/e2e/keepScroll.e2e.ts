@@ -2,12 +2,12 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { at } from './open'
 import { RUN } from './pages'
 
-const TEST = `#/run/${RUN}?tab=tests&test=ea9c3f6d3e0c34f917334f1b7ab7a895`
-const INSIGHTS = `#/run/${RUN}?tab=insights`
+const TEST = `/run/${RUN}?tab=tests&test=ea9c3f6d3e0c34f917334f1b7ab7a895`
+const INSIGHTS = `/run/${RUN}?tab=insights`
 const HEIGHT = 620
 
-const open = async (page: Page, hash: string) => {
-  await page.goto(at(hash))
+const open = async (page: Page, place: string) => {
+  await page.goto(at(place))
   await page.waitForLoadState('networkidle')
 }
 
@@ -81,7 +81,7 @@ test.describe('the scroll of the page', () => {
   test('starts at the top of another tab and returns to its place on back', async ({ page }) => {
     await open(page, INSIGHTS)
     await scrollToExactly(page, 400)
-    await page.evaluate((hash) => (location.hash = hash), `#/run/${RUN}?tab=artifacts`)
+    await page.evaluate((place) => (location.hash = place), `/run/${RUN}?tab=artifacts`)
     await expect.poll(() => offset(page)).toBe(0)
     await page.goBack()
     await expect.poll(() => offset(page)).toBe(400)
@@ -90,10 +90,10 @@ test.describe('the scroll of the page', () => {
   test('returns to its place when the reader scrolled and left within one frame', async ({ page }) => {
     await open(page, INSIGHTS)
     await scrollToExactly(page, 200)
-    await page.evaluate((hash) => {
+    await page.evaluate((place) => {
       document.getElementById('content')?.scrollTo({ top: 400, behavior: 'instant' })
-      location.hash = hash
-    }, `#/run/${RUN}?tab=artifacts`)
+      location.hash = place
+    }, `/run/${RUN}?tab=artifacts`)
     await expect(page.getByRole('tab', { name: 'Artifacts' })).toHaveAttribute('aria-selected', 'true')
     await expect.poll(() => offset(page)).toBe(0)
     await page.goBack()

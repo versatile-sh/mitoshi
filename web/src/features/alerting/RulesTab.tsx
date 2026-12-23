@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { pendingPoll } from '../../api/api'
+import { replacePlace } from '../../app/address'
 import { useAppDispatch } from '../../app/hooks'
-import { href, replaceHash } from '../../app/route'
+import { href } from '../../app/route'
 import { plural } from '../../lib/format'
 import { useMedia } from '../../lib/media'
 import { Badge, Button, Cell, Empty, Note, SearchField, Switch } from '../../ui'
@@ -78,7 +79,7 @@ export const RulesTab = ({ view }: { view: AlertingView }) => {
   const open = at.fresh ? undefined : (picked ?? all[0])
   const unsaved = (e: Entry): boolean =>
     e.kind === 'detector' ? numbers.changes([e.detector]) > 0 : typedRules.has(e.id)
-  const close = () => replaceHash(href({ name: 'alerting', tab: TAB }))
+  const close = () => replacePlace(href({ name: 'alerting', tab: TAB }))
   const closeToAdd = () => {
     close()
     document.getElementById(ADD)?.focus({ preventScroll: true })
@@ -169,7 +170,7 @@ export const RulesTab = ({ view }: { view: AlertingView }) => {
             asked={at.fresh}
             onSaved={(id) => {
               setSaved({ id, made: at.fresh })
-              replaceHash(openHref(TAB, id))
+              replacePlace(openHref(TAB, id))
             }}
             onRemoved={closeToAdd}
             {...side}

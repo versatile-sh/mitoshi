@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { parseRoute, replaceHash, runHref } from '../../app/route'
+import { place, replacePlace } from '../../app/address'
+import { parseRoute, runHref } from '../../app/route'
 import { atStep, besideAttempt, type ReplayFocus } from '../../app/replayFocus'
 import { toProblem } from '../../lib/problem'
 import {
@@ -145,10 +146,10 @@ export const ReplayPage = ({ route }: { route: RunRoute }) => {
   const at = tests.retry !== undefined && tests.retry < attempts.length ? tests.retry : Math.max(0, last)
   const attempt = attempts[at]
   const change = (next: (now: ReplayFocus) => ReplayFocus, retry = at) => {
-    const now = parseRoute(location.hash)
+    const now = parseRoute(place())
     if (now.name !== 'run' || now.tests?.test !== id || !now.tests.replay) return
     if ((now.tests.retry ?? at) !== at) return
-    replaceHash(
+    replacePlace(
       runHref(route, { tab: 'tests', tests: { ...now.tests, retry, replay: next(now.tests.replay) } }),
     )
   }

@@ -89,7 +89,7 @@ describe('the settings a person can search for', () => {
 
   it('lead to an address that opens the section and names the row', () => {
     const entry = must(settingEntries(everyone, doc).find((e) => e.id === 'PAR001.ratio'))
-    expect(settingHref(entry)).toBe('#/settings/detectors?at=PAR001.ratio')
+    expect(settingHref(entry)).toBe('/settings/detectors?at=PAR001.ratio')
     expect(parseRoute(settingHref(entry))).toMatchObject({ name: 'settings', tab: 'detectors' })
   })
 

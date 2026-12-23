@@ -65,7 +65,7 @@ const kindOf = (r: Route): Kinds | null => {
   }
 }
 
-const RUN_PAGE = '#/run/'
+const RUN_PAGE = '/run/'
 
 const whole = (address: string, here: string): string =>
   address.startsWith('?') && here.startsWith(RUN_PAGE) ? `${here.split('?')[0]}${address}` : address
@@ -73,7 +73,7 @@ const whole = (address: string, here: string): string =>
 /** What an address inside the app leads to, seen from the address on screen; null for one that leaves the app or leads nowhere. */
 export const thingAt = (address: string, here = ''): Thing | null => {
   const to = whole(address, here)
-  if (!to.startsWith('#/')) return null
+  if (!to.startsWith('/')) return null
   const kind = kindOf(parseRoute(to))
   return kind && { ...kind, href: to }
 }

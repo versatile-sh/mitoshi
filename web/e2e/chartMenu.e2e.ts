@@ -4,7 +4,7 @@ import { open, seed, themes } from './open'
 import { RUN } from './pages'
 
 /** The sample repository whose runs ended in every way a chart of results tells apart. */
-const TRENDS = '#/r/versatile-sh/web-shop/trends'
+const TRENDS = '/r/versatile-sh/web-shop/trends'
 
 /** The room around the charts of a picture, on both sides, and how many pixels of it make one of the page. */
 const EDGES = 40
@@ -98,7 +98,7 @@ test.describe('the charts of a panel', () => {
   })
 
   test('are saved in the same way when a feature draws them itself', async ({ page }) => {
-    await open(page, `#/run/${RUN}?tab=jobs`)
+    await open(page, `/run/${RUN}?tab=jobs`)
     const menu = page.getByRole('button', { name: /^Panel menu: / }).last()
     const files = async (entry: string): Promise<string> => {
       const arrives = page.waitForEvent('download')
@@ -113,7 +113,7 @@ test.describe('the charts of a panel', () => {
   })
 
   test('are not offered by the menu of a panel that has none', async ({ page }) => {
-    await open(page, '#/?tab=health')
+    await open(page, '/?tab=health')
     await page.getByRole('button', { name: 'Menu of Health by repository', exact: true }).click()
     await expect(page.getByRole('menuitem', { name: 'Maximise' })).toBeVisible()
     await expect(page.getByRole('menuitem', { name: /table|picture|CSV/ })).toHaveCount(0)

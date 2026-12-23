@@ -42,7 +42,7 @@ vi.mock('./replayApi', async (original) => ({
   },
 }))
 
-vi.stubGlobal('location', { hash: '', search: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 const recorded = (id: string, over: Partial<E2EAttempt> = {}): E2EAttempt =>
   attempt({ status: 'failed', media: [media({ id, kind: 'trace', name: 'trace', replay: true })], ...over })
@@ -86,7 +86,7 @@ describe('the page of a replay', () => {
 
   it('leads back to the test at the attempt on screen', () => {
     expect(draw({ outcome: ['failed'] })).toContain(
-      'href="#/run/o/r/9/1?tab=tests&amp;outcome=failed&amp;test=ab12&amp;retry=1"',
+      'href="/run/o/r/9/1?tab=tests&amp;outcome=failed&amp;test=ab12&amp;retry=1"',
     )
   })
 

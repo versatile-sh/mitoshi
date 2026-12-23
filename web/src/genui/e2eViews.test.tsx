@@ -12,7 +12,7 @@ import {
 import { normalizeResult } from './normalize'
 import { kindOfTool, resolveResult } from './registry'
 
-vi.stubGlobal('location', { hash: '', search: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 const html = (node: ReactNode): string => renderToStaticMarkup(node)
 
@@ -167,7 +167,7 @@ describe('E2ERunsView', () => {
   const out = isE2ERunsResult(data) ? html(<E2ERunsView data={data} />) : ''
 
   it('links each run to its tests and says how many were left out', () => {
-    expect(out).toContain('#/run/o/r/55/1?tab=tests&amp;tool=playwright')
+    expect(out).toContain('/run/o/r/55/1?tab=tests&amp;tool=playwright')
     expect(out).toContain('Showing 1 of 9 runs.')
   })
 
@@ -228,7 +228,7 @@ describe('E2EHistoryView', () => {
 
   it('names the first failing commit and links each result to its run', () => {
     expect(out).toContain('fe5dbbc')
-    expect(out).toContain('#/run/o/r/54/1?tab=tests')
+    expect(out).toContain('/run/o/r/54/1?tab=tests')
     expect(out).toContain('7 of 20 runs')
   })
 

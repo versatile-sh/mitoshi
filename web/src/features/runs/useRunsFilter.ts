@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { href, replaceHash, useCaughtUp, useRoute, type Route, type RunsView } from '../../app/route'
+import { replacePlace } from '../../app/address'
+import { href, useCaughtUp, useRoute, type Route, type RunsView } from '../../app/route'
 import type { StatusFilter } from './filter'
 
 export type RunsFilter = {
@@ -29,7 +30,7 @@ export const useRunsFilter = (repo: string | null): RunsFilter => {
   const open = (next: StatusFilter, q: string): void => {
     const view = viewOf(next, q)
     const target: Route = repo ? { name: 'repo', repo, tab: 'runs', ...view } : { name: 'runs', ...view }
-    replaceHash(href(target))
+    replacePlace(href(target))
   }
   return {
     status,

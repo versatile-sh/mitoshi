@@ -25,11 +25,11 @@ describe('PrWorkflows', () => {
 
     it('offers the pipeline of each run', () => {
       expect(out).toContain('aria-label="Open pipeline of ci"')
-      expect(out).toContain('#/pr/o/r/7?tab=pipeline&amp;run=501')
-      expect(out).toContain('#/pr/o/r/7?tab=pipeline&amp;run=502')
+      expect(out).toContain('/pr/o/r/7?tab=pipeline&amp;run=501')
+      expect(out).toContain('/pr/o/r/7?tab=pipeline&amp;run=502')
     })
     it('opens each job here, with a mark that says it can be opened', () => {
-      expect(out).toContain('#/run/o/r/501/1?tab=graph&amp;job=91')
+      expect(out).toContain('/run/o/r/501/1?tab=graph&amp;job=91')
       expect(out).not.toContain('target="_blank"')
       expect(out.match(/pr-job-go/g)).toHaveLength(out.match(/pr-job-name/g)?.length ?? 0)
     })
@@ -39,7 +39,7 @@ describe('PrWorkflows', () => {
     it('still opens its pipeline and its jobs here', () => {
       const out = draw({ checks })
       expect(out).toContain('?tab=pipeline&amp;run=501')
-      expect(out).toContain('#/run/o/r/501/0?tab=graph&amp;job=91')
+      expect(out).toContain('/run/o/r/501/0?tab=graph&amp;job=91')
       expect(out).not.toContain('target="_blank"')
     })
   })
