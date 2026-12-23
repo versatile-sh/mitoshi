@@ -436,8 +436,12 @@ func (c *Client) shared(ctx context.Context, u string, mode readMode) (readResul
 }
 
 func (c *Client) together(ctx context.Context, key string, run func() (readResult, error)) (readResult, error) {
-	res, err := c.reads.Do(ctx, key, run)
-	if err != nil && ctx.Err() == nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
+	own := false
+	res, err := c.reads.Do(ctx, key, func() (readResult, error) {
+		own = true
+		return run()
+	})
+	if err != nil && !own && ctx.Err() == nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
 		res, err = run()
 	}
 	return res, err
