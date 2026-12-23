@@ -113,6 +113,13 @@
     grid-column: 2 / -1;
     padding-block-start: 0;
   }
+  .is-one .cause .ins-toggle {
+    align-items: start;
+  }
+  .is-one .cause .ins-toggle > :is(.ins-name, .fail-run-text) {
+    grid-area: 1 / 3;
+    padding: 0;
+  }
   .cause-reach,
   .is-run .cause-reach {
     grid-template-columns: minmax(0, 7rem);
@@ -122,6 +129,9 @@
   }
 }
 @container fleet-insights (max-width: 30rem) {
+  .is-one .cause .ins-toggle {
+    min-block-size: auto;
+  }
   .is-fleet .cause .cause-reach {
     display: flex;
     grid-column: 1 / -1;
@@ -129,28 +139,5 @@
     margin-block: 0 var(--space-2);
     padding-block-start: 0;
     padding-inline-start: calc(var(--icon-status) + var(--space-2));
-  }
-}
-@container fleet-insights (max-width: 44rem) {
-  .is-one .cause .ins-toggle {
-    grid-area: 1 / 1 / 2 / -1;
-    grid-template-columns: auto minmax(0, 1fr);
-    padding-block: var(--space-2);
-  }
-  .is-one .cause .ins-toggle > :is(.ins-name, .fail-run-text) {
-    grid-area: 1 / 2;
-    padding: 0;
-  }
-  .is-one .cause .ins-toggle > .badge {
-    grid-area: 2 / 2;
-  }
-  .is-one .cause .cause-reach {
-    display: flex;
-    grid-area: 1 / 1 / 2 / -1;
-    align-self: end;
-    justify-self: end;
-    gap: var(--space-2);
-    margin: 0 0 var(--space-2);
-    padding: 0;
   }
 }
