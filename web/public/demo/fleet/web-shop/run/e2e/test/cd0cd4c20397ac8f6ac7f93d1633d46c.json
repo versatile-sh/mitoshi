@@ -1,0 +1,12 @@
+{
+ "framework": "playwright",
+ "source": "playwright-blob",
+ "unavailable": [
+  "shards"
+ ],
+ "test": {"id":"cd0cd4c20397ac8f6ac7f93d1633d46c","spec":"tests/home.spec.ts","project":"","title_path":["Home","shows the newest products"],"line":17,"outcome":"passed","expected":"passed","duration_ms":18322,"retries":0,"media_count":0,"pictures":0},
+ "attempts": [
+  {"retry":0,"status":"passed","started_at":"2026-12-18T15:48:23.461Z","duration_ms":18322,"worker":2,"parallel":0,"machine":"browser-tests","errors":[],"steps":[{"title":"Before Hooks","category":"hook","depth":0,"offset_ms":58,"duration_ms":210},{"title":"Navigate to \"/\"","category":"pw:api","depth":0,"offset_ms":326,"duration_ms":740},{"title":"Expect \"toBeVisible\"","category":"expect","depth":0,"offset_ms":1124,"duration_ms":16922},{"title":"After Hooks","category":"hook","depth":0,"offset_ms":18104,"duration_ms":160}],"media":[]}
+ ],
+ "spec_media": []
+}

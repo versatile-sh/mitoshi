@@ -8,12 +8,17 @@ export type Scene = { root: Node; whole: string | null }
 
 type Keep = (el: HTMLElement | null) => (() => void) | undefined
 
-/** Puts the panes and the lines of a board where its layout says, straight into their styles and never through React. */
+/** Puts the panes and the lines of a board where its layout says, straight into their styles and never through React. `mark` shows where a pane that is carried would land. */
 export type Stage = {
   host: Keep
+  landing: Keep
   keep: (id: string) => Keep
   show: (scene: Scene) => void
   draft: (root: Node) => void
+  mark: (box: Box | null) => void
+  pane: (id: string) => HTMLElement | undefined
+  corner: () => Box
+  root: () => Node | null
   laid: () => Laid
   room: () => Room
 }
@@ -54,6 +59,7 @@ export const createStage = (
 ): Stage => {
   const kept = new Map<string, HTMLElement>()
   let board: HTMLElement | null = null
+  let landing: HTMLElement | null = null
   let scene: Scene | null = null
   let laid = NOTHING
   let room: Room = { w: 0, h: 0 }
@@ -124,6 +130,12 @@ export const createStage = (
         board = null
       }
     },
+    landing: (el) => {
+      landing = el
+      return () => {
+        landing = null
+      }
+    },
     keep: (id) => (el) => {
       if (!el) return undefined
       kept.set(id, el)
@@ -136,7 +148,10 @@ export const createStage = (
       const was = scene
       scene = next
       draw(next.root)
-      if (!was || laid.boxes.size === 0) return
+      if (!was || laid.boxes.size === 0) {
+        if (next.whole !== null) onCovering(next.whole)
+        return
+      }
       if (next.whole !== was.whole) {
         cover(next.whole, before)
         return
@@ -148,6 +163,17 @@ export const createStage = (
       }
     },
     draft: draw,
+    mark: (box) => {
+      if (!landing) return
+      landing.toggleAttribute('data-shown', box !== null)
+      if (box) place(landing, box)
+    },
+    pane: (id) => kept.get(id),
+    corner: () => {
+      const { left, top } = board?.getBoundingClientRect() ?? { left: 0, top: 0 }
+      return { x: left, y: top, ...room }
+    },
+    root: () => scene?.root ?? null,
     laid: () => laid,
     room: () => room,
   }

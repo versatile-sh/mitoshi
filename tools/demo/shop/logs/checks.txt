@@ -1,0 +1,6 @@
+== Check the other jobs
+##[group]Run jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$JOBS"
+jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$JOBS"
+jq -e 'all(.[]; .result == "success")' <<< "$JOBS" > /dev/null
+shell: /usr/bin/bash -e {0}
+##[endgroup]

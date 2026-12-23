@@ -1,0 +1,150 @@
+2026-12-18T15:39:42.0000000Z Current runner version: '2.335.1'
+2026-12-18T15:39:42.0000000Z ##[group]Operating System
+2026-12-18T15:39:42.0000000Z Ubuntu
+2026-12-18T15:39:42.0000000Z 24.04.4
+2026-12-18T15:39:42.0000000Z LTS
+2026-12-18T15:39:42.0000000Z ##[endgroup]
+2026-12-18T15:39:42.0000000Z ##[group]Runner Image
+2026-12-18T15:39:42.0000000Z Image: ubuntu-24.04
+2026-12-18T15:39:42.0000000Z Version: 20261207.214.1
+2026-12-18T15:39:42.0000000Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261207.214/images/ubuntu/Ubuntu2404-Readme.md
+2026-12-18T15:39:42.0000000Z ##[endgroup]
+2026-12-18T15:39:42.0000000Z ##[group]GITHUB_TOKEN Permissions
+2026-12-18T15:39:42.0000000Z Contents: read
+2026-12-18T15:39:42.0000000Z Metadata: read
+2026-12-18T15:39:42.0000000Z ##[endgroup]
+2026-12-18T15:39:42.0000000Z Secret source: Actions
+2026-12-18T15:39:42.6000000Z Prepare workflow directory
+2026-12-18T15:39:42.6000000Z Prepare all required actions
+2026-12-18T15:39:42.6000000Z Getting action download info
+2026-12-18T15:39:43.5000000Z Complete job name: Unit tests
+2026-12-18T15:39:44.0000000Z ##[group]Run actions/checkout@v5
+2026-12-18T15:39:44.0000000Z with:
+2026-12-18T15:39:44.0000000Z   repository: versatile-sh/web-shop
+2026-12-18T15:39:44.0000000Z   token: ***
+2026-12-18T15:39:44.0000000Z   fetch-depth: 1
+2026-12-18T15:39:44.0000000Z   clean: true
+2026-12-18T15:39:44.0000000Z   persist-credentials: false
+2026-12-18T15:39:44.0000000Z ##[endgroup]
+2026-12-18T15:39:44.2000000Z Syncing repository: versatile-sh/web-shop
+2026-12-18T15:39:44.2000000Z ##[group]Getting Git version info
+2026-12-18T15:39:44.2000000Z Working directory is '/home/runner/work/web-shop/web-shop'
+2026-12-18T15:39:44.2000000Z [command]/usr/bin/git version
+2026-12-18T15:39:44.2000000Z git version 2.52.0
+2026-12-18T15:39:44.2000000Z ##[endgroup]
+2026-12-18T15:39:44.3000000Z ##[group]Initializing the repository
+2026-12-18T15:39:44.3000000Z [command]/usr/bin/git init /home/runner/work/web-shop/web-shop
+2026-12-18T15:39:44.3000000Z Initialized empty Git repository in /home/runner/work/web-shop/web-shop/.git/
+2026-12-18T15:39:44.3000000Z [command]/usr/bin/git remote add origin https://github.com/versatile-sh/web-shop
+2026-12-18T15:39:44.3000000Z ##[endgroup]
+2026-12-18T15:39:44.5000000Z ##[group]Fetching the repository
+2026-12-18T15:39:44.5000000Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +6fd242312c0e6d593fee38ebdf61c130026719da:refs/remotes/pull/feat/saved-card
+2026-12-18T15:39:46.1000000Z From https://github.com/versatile-sh/web-shop
+2026-12-18T15:39:46.1000000Z  * [new ref]         6fd242312c0e6d593fee38ebdf61c130026719da -> refs/remotes/pull/feat/saved-card
+2026-12-18T15:39:46.1000000Z ##[endgroup]
+2026-12-18T15:39:46.2000000Z ##[group]Checking out the ref
+2026-12-18T15:39:46.2000000Z [command]/usr/bin/git checkout --progress --force refs/remotes/pull/feat/saved-card
+2026-12-18T15:39:46.7000000Z HEAD is now at 6fd2423 Pay with a saved card
+2026-12-18T15:39:46.7000000Z ##[endgroup]
+2026-12-18T15:39:47.0000000Z ##[group]Run actions/setup-node@v6
+2026-12-18T15:39:47.0000000Z with:
+2026-12-18T15:39:47.0000000Z   node-version: 24
+2026-12-18T15:39:47.0000000Z   check-latest: false
+2026-12-18T15:39:47.0000000Z   token: ***
+2026-12-18T15:39:47.0000000Z ##[endgroup]
+2026-12-18T15:39:47.6000000Z Attempting to resolve LTS alias from manifest...
+2026-12-18T15:39:48.9000000Z Found in cache @ /opt/hostedtoolcache/node/24.12.0/x64
+2026-12-18T15:39:49.1000000Z ##[group]Environment details
+2026-12-18T15:39:50.2000000Z node: v24.12.0
+2026-12-18T15:39:50.2000000Z npm: 11.6.2
+2026-12-18T15:39:50.2000000Z ##[endgroup]
+2026-12-18T15:39:51.0000000Z ##[group]Run actions/cache/restore@v4
+2026-12-18T15:39:51.0000000Z with:
+2026-12-18T15:39:51.0000000Z   path: node_modules
+2026-12-18T15:39:51.0000000Z   key: packages-50322593997
+2026-12-18T15:39:51.0000000Z   fail-on-cache-miss: true
+2026-12-18T15:39:51.0000000Z ##[endgroup]
+2026-12-18T15:39:51.7000000Z Cache hit for: packages-50322593997
+2026-12-18T15:39:52.7000000Z Received 58720256 of 187432960 (31.3%), 56.0 MBs/sec
+2026-12-18T15:39:53.7000000Z Received 121634816 of 187432960 (64.9%), 58.0 MBs/sec
+2026-12-18T15:39:54.7000000Z Received 187432960 of 187432960 (100.0%), 59.5 MBs/sec
+2026-12-18T15:39:54.7000000Z Cache Size: ~179 MB (187432960 B)
+2026-12-18T15:39:54.7000000Z [command]/usr/bin/tar -xf /home/runner/work/_temp/packages/cache.tzst -P -C /home/runner/work/web-shop/web-shop --use-compress-program unzstd
+2026-12-18T15:39:56.6000000Z Cache restored successfully
+2026-12-18T15:39:56.6000000Z Cache restored from key: packages-50322593997
+2026-12-18T15:39:57.0000000Z ##[group]Run npm test -- --ci --json --outputFile=reports/unit-tests.json
+2026-12-18T15:39:57.0000000Z npm test -- --ci --json --outputFile=reports/unit-tests.json
+2026-12-18T15:39:57.0000000Z shell: /usr/bin/bash -e {0}
+2026-12-18T15:39:57.0000000Z ##[endgroup]
+2026-12-18T15:39:57.6000000Z 
+2026-12-18T15:39:57.6000000Z > web-shop@4.18.0 test
+2026-12-18T15:39:57.6000000Z > jest --ci --json --outputFile=reports/unit-tests.json
+2026-12-18T15:40:13.2719999Z PASS src/catalogue/List.test.tsx (14.372 s)
+2026-12-18T15:40:13.9560000Z PASS src/session/SignIn.test.tsx (15.056 s)
+2026-12-18T15:40:16.4930000Z PASS src/checkout/confirm.test.tsx (17.593 s)
+2026-12-18T15:40:27.4960000Z PASS src/checkout/Checkout.test.tsx (14.224 s)
+2026-12-18T15:40:28.0640000Z PASS src/address/form.test.tsx (14.108 s)
+2026-12-18T15:40:29.4090000Z PASS src/basket/Basket.test.tsx (12.916 s)
+2026-12-18T15:40:40.1880000Z PASS src/tax/rate.test.ts (12.692 s)
+2026-12-18T15:40:40.2980000Z PASS src/search/Suggest.test.tsx (12.234 s)
+2026-12-18T15:40:41.5109999Z PASS src/cards/CardForm.test.tsx (12.101 s)
+2026-12-18T15:40:52.2340000Z PASS src/newsletter/Form.test.tsx (12.046 s)
+2026-12-18T15:40:52.3300000Z PASS src/wishes/List.test.tsx (12.032 s)
+2026-12-18T15:40:53.5240000Z PASS src/address/phone.test.ts (12.014 s)
+2026-12-18T15:41:03.9860000Z PASS src/cards/SavedCards.test.tsx (11.752 s)
+2026-12-18T15:41:04.0729999Z PASS src/menu/Menu.test.tsx (11.743 s)
+2026-12-18T15:41:04.8979999Z PASS src/language/plural.test.ts (11.374 s)
+2026-12-18T15:41:15.2100000Z PASS src/product/Pictures.test.tsx (11.225 s)
+2026-12-18T15:41:15.2440000Z PASS src/page/Footer.test.tsx (11.171 s)
+2026-12-18T15:41:15.7010000Z PASS src/orders/List.test.tsx (10.802 s)
+2026-12-18T15:41:25.0180000Z PASS src/language/date.test.ts (9.774 s)
+2026-12-18T15:41:25.0700000Z PASS src/basket/total.test.ts (9.369 s)
+2026-12-18T15:41:25.9679999Z PASS src/price/format.test.ts (10.758 s)
+2026-12-18T15:41:33.8719999Z PASS src/language/texts.test.ts (8.802 s)
+2026-12-18T15:41:34.2050000Z PASS src/address/postcode.test.ts (9.187 s)
+2026-12-18T15:41:34.5390000Z PASS src/catalogue/category.test.ts (8.571 s)
+2026-12-18T15:41:41.9810000Z PASS src/delivery/cost.test.ts (8.109 s)
+2026-12-18T15:41:42.2950000Z PASS src/product/size.test.ts (8.090 s)
+2026-12-18T15:41:42.5820000Z PASS src/orders/state.test.ts (8.043 s)
+2026-12-18T15:41:49.7970000Z PASS src/orders/return.test.ts (7.815 s)
+2026-12-18T15:41:49.9230000Z PASS src/delivery/day.test.ts (7.628 s)
+2026-12-18T15:41:49.9589999Z PASS src/catalogue/sort.test.ts (7.377 s)
+2026-12-18T15:41:56.8790000Z PASS src/catalogue/filter.test.ts (7.083 s)
+2026-12-18T15:41:56.8990000Z PASS src/search/query.test.ts (6.940 s)
+2026-12-18T15:41:56.9190000Z PASS src/stores/hours.test.ts (6.996 s)
+2026-12-18T15:42:03.5560000Z PASS src/checkout/payment.test.ts (6.637 s)
+2026-12-18T15:42:03.6270000Z PASS src/gift/card.test.ts (6.728 s)
+2026-12-18T15:42:03.6300000Z PASS src/product/stock.test.ts (6.751 s)
+2026-12-18T15:42:09.8800000Z PASS src/basket/merge.test.ts (6.250 s)
+2026-12-18T15:42:10.1550000Z PASS src/reviews/stars.test.ts (6.527 s)
+2026-12-18T15:42:10.1800000Z PASS src/price/round.test.ts (6.624 s)
+2026-12-18T15:42:15.1860000Z PASS src/stores/near.test.ts (5.006 s)
+2026-12-18T15:42:15.3200000Z PASS src/orders/cancel.test.ts (5.166 s)
+2026-12-18T15:42:16.0050000Z PASS src/cards/number.test.ts (6.125 s)
+2026-12-18T15:42:20.0140000Z PASS src/basket/add.test.ts
+2026-12-18T15:42:20.0930000Z PASS src/basket/discount.test.ts
+2026-12-18T15:42:20.7370000Z PASS src/price/offer.test.ts
+2026-12-18T15:42:23.9410000Z PASS src/delivery/parcel.test.ts
+2026-12-18T15:42:24.1000000Z PASS src/session/password.test.ts
+2026-12-18T15:42:24.5000000Z 
+2026-12-18T15:42:24.5000000Z Test Suites: 47 passed, 47 total
+2026-12-18T15:42:24.5000000Z Tests:       612 passed, 612 total
+2026-12-18T15:42:24.5000000Z Snapshots:   0 total
+2026-12-18T15:42:24.5000000Z Time:        145.900 s
+2026-12-18T15:42:24.5000000Z Ran all test suites.
+2026-12-18T15:42:24.5000000Z Test results written to: reports/unit-tests.json
+2026-12-18T15:42:25.0000000Z ##[group]Run actions/upload-artifact@v5
+2026-12-18T15:42:25.0000000Z with:
+2026-12-18T15:42:25.0000000Z   name: unit-tests
+2026-12-18T15:42:25.0000000Z   path: reports/unit-tests.json
+2026-12-18T15:42:25.0000000Z   if-no-files-found: warn
+2026-12-18T15:42:25.0000000Z   compression-level: 6
+2026-12-18T15:42:25.0000000Z ##[endgroup]
+2026-12-18T15:42:25.3000000Z With the provided path, there will be 1 file uploaded
+2026-12-18T15:42:25.3000000Z Artifact name is valid!
+2026-12-18T15:42:25.3000000Z Root directory input is valid!
+2026-12-18T15:42:25.8000000Z Beginning upload of artifact content to blob storage
+2026-12-18T15:42:26.2000000Z Uploaded bytes 21874
+2026-12-18T15:42:26.2000000Z Finished uploading artifact content to blob storage!
+2026-12-18T15:42:26.6000000Z Artifact unit-tests has been successfully uploaded! Final size is 21874 bytes.
+2026-12-18T15:42:27.0000000Z Cleaning up orphan processes

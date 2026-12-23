@@ -1,0 +1,356 @@
+src/address/form.test.tsx | Address form
+shows the fields of {country}
+says which field is missing
+keeps what was typed after a mistake
+moves to the next field with the Tab key
+fills in the city from the postcode
+
+src/address/phone.test.ts | Phone number
+accepts a number of {country}
+adds the code of {country}
+removes spaces and dashes
+refuses letters
+
+src/address/postcode.test.ts | Postcode
+accepts a postcode of {country}
+refuses a postcode with one sign too many in {country}
+removes the spaces around it
+refuses an empty postcode
+
+src/basket/add.test.ts | Add to basket
+adds a product
+adds the same product twice as one line
+adds two sizes as two lines
+refuses a product that is sold out
+refuses an amount below one
+stops at ten of the same product
+
+src/basket/Basket.test.tsx | Basket
+says that it is empty
+shows a line for every product
+shows the price of one and of all
+removes a line
+brings back a line that was removed
+shows how much is missing for free delivery
+opens the checkout
+
+src/basket/discount.test.ts | Discount code
+takes ten percent off
+takes a fixed amount off
+gives free delivery
+is not case sensitive
+refuses a code that has ended
+refuses a code for another country
+refuses a second code
+never goes below zero
+
+src/basket/merge.test.ts | Basket after signing in
+keeps the products of both baskets
+adds the amounts of the same product
+leaves out what is sold out
+keeps the newer price
+keeps the discount code
+
+src/basket/total.test.ts | Total
+adds the prices of all lines
+takes the discount before the tax
+rounds to the cent
+rounds half a cent up
+adds the delivery
+is zero for an empty basket
+shows the tax of {country}
+
+src/cards/CardForm.test.tsx | Card form
+puts a space after every four digits
+shows the month and the year apart
+asks for the security code
+says when the number is not complete
+says when the card has expired
+hides the number after saving
+offers to save the card
+
+src/cards/number.test.ts | Card number
+accepts sixteen digits
+accepts fifteen digits
+refuses a wrong check digit
+refuses letters
+removes spaces
+shows only the last four digits
+
+src/cards/SavedCards.test.tsx | Saved cards
+lists the cards
+marks the usual one
+marks a card that has expired
+removes a card after a question
+says when there is no card
+chooses a card with the keyboard
+
+src/catalogue/category.test.ts | Category
+knows the name in {language}
+puts a small category under a big one
+leaves out an empty category
+keeps the order of the shop
+
+src/catalogue/filter.test.ts | Filters
+filters by size {size}
+filters by colour
+filters by price
+combines two filters
+clears one filter
+clears all filters
+counts the products of every filter
+writes the filters into the address
+
+src/catalogue/List.test.tsx | Product list
+shows 24 products
+loads the next page
+shows a sign on a product with a discount
+shows a sign on a new product
+greys out what is sold out
+keeps the place after going back
+
+src/catalogue/sort.test.ts | Sort
+sorts by price, lowest first
+sorts by price, highest first
+sorts by newest
+sorts by the average of the stars
+puts what is sold out at the end
+keeps the order of equal prices
+
+src/checkout/Checkout.test.tsx | Checkout
+starts with the address
+goes to the delivery
+goes to the payment
+goes back without losing anything
+shows the products again before paying
+asks to accept the terms
+stops a second press on Pay now
+shows why a payment failed
+
+src/checkout/confirm.test.tsx | Order confirmed
+thanks the customer
+shows the number of the order
+shows where the receipt was sent
+empties the basket
+offers to follow the parcel
+
+src/checkout/payment.test.ts | Payment
+sends the total in cents
+sends the currency of {country}
+sends the saved card without its number
+waits for the answer of the bank
+asks the bank to confirm when it has to
+tries again after a lost connection
+does not try again after a refusal
+keeps the basket when it fails
+
+src/delivery/cost.test.ts | Cost of delivery
+is free from 50 euros
+knows the price for {country}
+adds the price of express delivery
+adds nothing for a second parcel
+knows the price for a heavy parcel
+
+src/delivery/day.test.ts | Delivery day
+delivers an order of a {weekday}
+skips a holiday in {country}
+delivers the next day before noon
+adds a day after noon
+says when no day is free
+
+src/delivery/parcel.test.ts | Parcel
+fits small things in one parcel
+splits what is too heavy
+sends big things on their own
+knows the weight
+knows the size
+
+src/gift/card.test.ts | Gift card
+takes the amount off the total
+keeps what is left for the next order
+refuses a code that was used up
+refuses a code with a letter too many
+can be used together with a card
+never pays for another gift card
+
+src/language/date.test.ts | Dates
+writes a date in {language}
+writes a short date in {language}
+says today and yesterday
+says how many days are left
+knows summer time
+
+src/language/plural.test.ts | One and many
+writes one product in {language}
+writes two products in {language}
+writes no products in {language}
+
+src/language/texts.test.ts | Texts
+has every text in {language}
+has no text that nobody uses
+keeps the names of products
+shows English when a text is missing
+
+src/menu/Menu.test.tsx | Menu
+opens and closes
+closes with the Escape key
+closes after a click outside
+marks the page that is open
+shows how many products are in the basket
+keeps the focus inside while it is open
+
+src/newsletter/Form.test.tsx | Newsletter
+asks for an email address
+refuses an address without an @
+thanks after signing up
+does not sign up twice
+offers to stop it
+
+src/orders/cancel.test.ts | Cancel an order
+cancels an order that waits
+refuses an order that was sent
+gives the money back
+puts the products back in stock
+tells the customer
+
+src/orders/List.test.tsx | Orders
+lists the newest first
+shows the state of every order
+shows the picture of the first product
+opens an order
+says when there is no order
+loads older orders
+
+src/orders/return.test.ts | Return
+takes back one product
+takes back a whole order
+refuses after thirty days
+refuses what was worn
+makes a label for {country}
+gives the money back to the same card
+
+src/orders/state.test.ts | State of an order
+goes from new to paid
+goes from paid to packed
+goes from packed to sent
+goes from sent to delivered
+never goes back
+can be cancelled until it is sent
+says the state in {language}
+
+src/page/Footer.test.tsx | Foot of the page
+links to the help pages
+links to the terms
+changes the language
+shows the ways to pay
+
+src/price/format.test.ts | Price
+writes a price in {currency}
+writes a price without cents in {currency}
+writes a price below one in {currency}
+writes a price for {country}
+writes a range of prices
+writes free for zero
+
+src/price/offer.test.ts | Offer
+shows the old price
+shows how much is saved
+starts on its first day
+ends on its last day
+takes the better one of two
+leaves out gift cards
+
+src/price/round.test.ts | Rounding
+rounds to the cent
+rounds half a cent up
+rounds to five cents in cash
+keeps whole numbers
+adds many small prices without a mistake
+
+src/product/Pictures.test.tsx | Pictures
+shows the first picture
+shows the next picture
+shows the picture before
+zooms in
+loads a picture when it is near the screen
+describes every picture
+
+src/product/size.test.ts | Sizes
+changes size {size} to {region}
+knows the next size
+says when a size is sold out
+suggests a size
+
+src/product/stock.test.ts | Stock
+says when there is enough
+says when only three are left
+says when it is sold out
+says when it comes back
+counts what is in the basket
+
+src/reviews/stars.test.ts | Stars
+counts the average
+rounds to half a star
+says when there is no review
+counts every number of stars
+leaves out reviews that were reported
+
+src/search/query.test.ts | Search
+finds a word of the name
+finds the number of a product
+forgives one wrong letter
+ignores accents in {language}
+ignores capital letters
+ignores the order of the words
+finds a colour and a thing together
+gives an empty list for nothing
+
+src/search/Suggest.test.tsx | Suggestions
+waits until two letters are typed
+shows ten at most
+shows the last searches first
+chooses with the arrow keys
+opens a product with the Enter key
+closes with the Escape key
+
+src/session/password.test.ts | Password
+accepts twelve letters
+refuses eleven letters
+refuses a password from the list of known ones
+refuses the email address
+shows how strong it is
+
+src/session/SignIn.test.tsx | Sign in
+asks for the email address first
+says when the password is wrong
+says how long to wait after five mistakes
+offers a new password
+goes back to the page before
+keeps the basket
+
+src/stores/hours.test.ts | Opening hours
+knows the hours of a {weekday}
+is closed on a holiday
+says when it opens next
+says when it closes soon
+
+src/stores/near.test.ts | Nearest store
+sorts the stores by distance
+writes the distance in kilometres
+leaves out a store that is closed for good
+finds the store of a postcode
+says when no store is near
+
+src/tax/rate.test.ts | Tax
+knows the rate of {country}
+knows the lower rate for books in {country}
+takes the rate of the country of delivery
+takes no tax for a gift card
+writes the rate on the invoice
+
+src/wishes/List.test.tsx | Wish list
+adds a product with one press
+takes it away with a second press
+moves a product to the basket
+says when a price went down
+shares the list

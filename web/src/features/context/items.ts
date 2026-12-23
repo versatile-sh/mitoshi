@@ -22,6 +22,12 @@ export type Act =
   | { kind: 'favourite' }
   | { kind: 'follow'; on: boolean }
 
+/** What an item says once it has done what it promised; null for one that leads elsewhere or asks first. */
+export const doneOf = (act: Act): string | null => {
+  if (act.kind === 'copy') return 'Copied'
+  return act.kind === 'follow' && act.on ? 'Following' : null
+}
+
 export type Entry = {
   id: string
   label: string
