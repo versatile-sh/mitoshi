@@ -2,7 +2,6 @@ repo,framework,test,spec,project,title,runs,failed,flaky,mixed_commits,skipped,f
 versatile-sh/vtc,pytest,55ea5463154701e7ee130c2dd2ff70be,tests/test_merge.py,,TestMerge > test_reads_a_cut_file,17,8,,0,0,0.4706,,91,103,true,false,failed,2026-12-18T13:40:00Z,50322550471,1,,2026-12-16T00:00:00Z
 versatile-sh/vtc,playwright,ea9c3f6d3e0c34f917334f1b7ab7a895,tests/checkout.spec.ts,chromium,Checkout > pays with a saved card,20,7,0,0,0,0.35,0,8259,24155,true,false,failed,2026-12-18T15:08:00Z,50322554217,1,,
 versatile-sh/shinsoku,cypress,d878d56625f0375c46785f8a2136db04,cypress/e2e/profile.cy.ts,chrome,Profile > uploads a picture,20,7,0,0,0,0.35,0,4396,12756,false,false,failed,2026-12-18T15:08:00Z,50322554217,1,,
-versatile-sh/vtc,playwright,3894cdafc802da9e7090e580471f10a5,tests/home.visual.spec.ts,chromium,Home page > matches the reference image,20,7,0,0,0,0.35,0,2517,7057,false,false,failed,2026-12-18T15:08:00Z,50322554217,1,,
 acme/api-gateway,java,49a8dfb719ddf9b783bc84a9e72bc7ff,gateway.route.RouterTest,,triesTheNextRegion(),9,6,,0,0,0.6667,,862,969,true,false,failed,2026-12-18T13:40:00Z,50322550099,1,,
 acme/api-gateway,java,829c105456d6b85be31a621d80fd0e70,gateway.route.RouterTest,,sendsTheRequestToTheNearestRegion(),9,6,,0,0,0.6667,,782,789,true,false,failed,2026-12-18T13:40:00Z,50322550099,1,,
 acme/api-gateway,java,3b3c03fc4768d9fbd358be09b3bbee41,gateway.auth.TokenServiceTest,,keepsTheClockSkew(),9,2,,0,0,0.2222,,13,13,false,false,passed,2026-12-18T13:40:00Z,50322550099,1,,
@@ -17,5 +16,6 @@ versatile-sh/shinsoku,cypress,7adc8e9764d9ed630ac7d8d556d4f1ac,cypress/e2e/searc
 versatile-sh/vtc,go,3966396602c19e7de269b43283fe7266,github.com/versatile-sh/vtc/internal/cache,,TestRestoreAfterCrash,17,1,0,0,0,0.0588,0,239,265,false,false,failed,2026-12-18T13:40:00Z,50322550471,1,,
 versatile-sh/vtc,go,2d14581e2f640476005e35f40f8ca940,github.com/versatile-sh/vtc/internal/cache,,TestRestoreFromAnOldVersion,17,1,0,0,0,0.0588,0,182,203,false,false,failed,2026-12-18T13:40:00Z,50322550471,1,,
 versatile-sh/vtc,vitest,a8009495c7b5caab95a69dd022fd88e0,web/src/report/totals.test.ts,,totals > counts a retried test once,17,1,,0,0,0.0588,,9,10,false,false,failed,2026-12-18T13:40:00Z,50322550471,1,,
+versatile-sh/vtc,playwright,3894cdafc802da9e7090e580471f10a5,tests/home.visual.spec.ts,chromium,Home page > matches the reference image,20,1,0,0,0,0.05,0,2278,2668,false,false,failed,2026-12-18T15:08:00Z,50322554217,1,,
 versatile-sh/vtc,go,0703a1feaad8328fcd86dfe99e8766b6,github.com/versatile-sh/vtc/internal/net,,TestRetryBackoff,17,7,0,0,0,0.4118,0,628,707,true,true,failed,2026-12-18T13:40:00Z,50322550471,1,,2027-01-15T00:00:00Z
 versatile-sh/vtc,playwright,9dfa2ec86c9f9c35a6307b106fa2df0d,tests/cart.spec.ts,firefox,Cart > applies a discount code,20,2,5,2,0,0.1,0.25,4212,9317,false,true,flaky,2026-12-18T15:08:00Z,50322554217,1,often,
