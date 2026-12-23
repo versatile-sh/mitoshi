@@ -1,12 +1,12 @@
 # Alerting
 
-Alerting answers two questions: what turns a run into a finding, and where findings are sent. Open it from the sidebar (`#/alerting`). Rules and sinks are written, changed and removed on the page, by the people who may change the settings of the server; everybody else reads them. A change is saved in `mitoshi.yaml` (in the settings database of a team server that uses one) and is in force at once, also for the runs that are already there. You can also edit the file: it is followed while the server runs.
+Alerting answers two questions: what turns a run into a finding, and where findings are sent. Open it from the sidebar (`/alerting`). Rules and sinks are written, changed and removed on the page, by the people who may change the settings of the server; everybody else reads them. A change is saved in `mitoshi.yaml` (in the settings database of a team server that uses one) and is in force at once, also for the runs that are already there. You can also edit the file: it is followed while the server runs.
 
 It has three tabs.
 
 ## Rules
 
-The list holds everything that can raise a finding: your own rules first, then the ones of [extensions](31-extensions.md) and external programs, then every built-in detector by what it looks at: Duration, Sharding, Cache, Resources, Failures and Operations. Each has a switch, and says how many of the last 30 finished runs it flags. A built-in detector that waits for data says so (resource detectors need the [sampler](04-sampler-action.md)). What you click opens beside the list and has an address of its own, such as `#/alerting/rules?open=PAR001`.
+The list holds everything that can raise a finding: your own rules first, then the ones of [extensions](31-extensions.md) and external programs, then every built-in detector by what it looks at: Duration, Sharding, Cache, Resources, Failures and Operations. Each has a switch, and says how many of the last 30 finished runs it flags. A built-in detector that waits for data says so (resource detectors need the [sampler](04-sampler-action.md)). What you click opens beside the list and has an address of its own, such as `/alerting/rules?open=PAR001`.
 
 **New rule** stands at the end of the tabs and opens an empty form. A rule flags a job, or a step, when all that you fill in holds: its name, how it ended, how long it took, its share of the job, how long it waited, and its CPU and memory. While you write, the form shows which of the last runs it would flag, before you save it. The same rule in the file:
 

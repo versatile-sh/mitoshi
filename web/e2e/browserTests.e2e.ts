@@ -39,17 +39,16 @@ test.describe('browser tests', () => {
 
   test('keep the filters in the address, through a test and back', async ({ page }) => {
     await open(page, `${TESTS}&view=tests`)
-    await page
-      .locator('.e2e-filters')
-      .getByRole('button', { name: /^Result/ })
-      .click()
+    await page.getByRole('button', { name: 'Filters', exact: true }).click()
+    await page.getByRole('button', { name: 'Result', exact: true }).click()
     await page.getByRole('option', { name: /^Failed/ }).click()
     await page.keyboard.press('Escape')
     await expect.poll(() => placeOf(page)).toContain('outcome=failed')
     await expect(page.locator('#e2e-view tbody tr')).toHaveCount(2)
     await page.getByRole('link', { name: /pays with a saved card/ }).click()
-    await expect.poll(() => placeOf(page)).toContain('outcome=failed')
-    await page.getByRole('link', { name: 'All tests' }).click()
+    await expect.poll(() => placeOf(page)).toContain('outcome=failed&test=')
+    await page.goBack()
+    await expect.poll(() => placeOf(page)).toMatch(/outcome=failed$/)
     await expect(page.locator('#e2e-view tbody tr')).toHaveCount(2)
     await page.reload()
     await expect(page.locator('#e2e-view tbody tr')).toHaveCount(2)

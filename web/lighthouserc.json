@@ -3,12 +3,12 @@
     "collect": {
       "numberOfRuns": 3,
       "url": [
-        "http://127.0.0.1:7788/?demo#/",
-        "http://127.0.0.1:7788/?demo#/r/versatile-sh/vtc",
-        "http://127.0.0.1:7788/?demo#/run/versatile-sh/vtc/50322554217/0",
-        "http://127.0.0.1:7788/?demo#/trends/versatile-sh/vtc",
-        "http://127.0.0.1:7788/?demo#/alerting/rules",
-        "http://127.0.0.1:7788/?demo#/settings"
+        "http://127.0.0.1:7788/?demo",
+        "http://127.0.0.1:7788/r/versatile-sh/vtc?demo",
+        "http://127.0.0.1:7788/run/versatile-sh/vtc/50322554217/0?demo",
+        "http://127.0.0.1:7788/trends/versatile-sh/vtc?demo",
+        "http://127.0.0.1:7788/alerting/rules?demo",
+        "http://127.0.0.1:7788/settings?demo"
       ],
       "settings": {
         "onlyCategories": ["performance", "accessibility", "best-practices", "seo"],

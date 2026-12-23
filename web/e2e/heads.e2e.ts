@@ -32,7 +32,6 @@ test('every page of the menu starts its title at the same height', async ({ page
   test.skip(!['1280x720', phone].includes(info.project.name), 'one desktop and one phone size are enough')
   const middles: Record<string, number> = {}
   for (const place of MENU) {
-    await page.goto('about:blank')
     await open(page, place)
     const title = await box(page.getByRole('heading', { level: 1 }))
     middles[place] = Math.round(title.y + title.height / 2)
@@ -62,7 +61,6 @@ test('the filters stand at the same place on every page of a phone', async ({ pa
   test.skip(info.project.name !== phone, 'only a phone gives the filters a row')
   const places: Record<string, string> = {}
   for (const place of ['/', '/repos', '/failures', '/insights']) {
-    await page.goto('about:blank')
     await open(page, place)
     const first = await box(filters(page).getByRole('button').first())
     places[place] = `${Math.round(first.x)} ${Math.round(first.y)}`

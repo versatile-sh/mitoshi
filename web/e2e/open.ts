@@ -40,9 +40,11 @@ export const settle = async (page: Page) => {
   )
 }
 
-/** The address of a page of the demo; `query` is what it has in common with every page, such as a time range. */
-export const at = (place: string, query = ''): string =>
-  `${place}${place.includes('?') ? '&' : '?'}${['demo', query].filter(Boolean).join('&')}`
+/** The address of a page of the demo; `query` is what it has in common with every page, such as a time range or another sample (`demo=live`). */
+export const at = (place: string, query = ''): string => {
+  const shared = /\bdemo\b/.test(query) ? query : ['demo', query].filter(Boolean).join('&')
+  return `${place}${place.includes('?') ? '&' : '?'}${shared}`
+}
 
 /** What the address bar says about the page on screen, without what it has in common with every page. */
 export const placeOf = async (page: Page) =>
