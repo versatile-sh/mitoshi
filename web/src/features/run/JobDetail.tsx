@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { href, type JobPane, type LogFocus } from '../../app/route'
 import type { JobView, Mode, RunView } from '../../model/types'
 import { LinkButton, Segmented } from '../../ui'
@@ -43,6 +43,7 @@ export const JobDetail = ({
   const run = { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt }
   const views = useRef<HTMLDivElement>(null)
   const left = useRef(0)
+  const scrolled = useRef<number | null>(0)
   const read = useRef(false)
   const logs = hasLogs(view.run.provider)
   const asked = paneOf(route, job.id)
@@ -57,15 +58,24 @@ export const JobDetail = ({
   const scroller = () =>
     views.current?.closest('.cell, .drawer-frame')?.querySelector<HTMLElement>('.cell-body, .drawer-body')
   const show = (next: JobPane, place?: Pick<LogFocus, 'step' | 'line'>) => {
-    if (pane === 'steps') left.current = scroller()?.scrollTop ?? 0
+    scrolled.current = scroller()?.scrollTop ?? 0
+    if (pane === 'steps') left.current = scrolled.current
     read.current = place !== undefined
     onPane(next, place)
   }
   useLayoutEffect(
     function keepThePlace() {
-      const box = scroller()
-      if (box) box.scrollTop = pane === 'steps' ? left.current : 0
-      if (read.current) views.current?.querySelector<HTMLElement>('input:checked, select')?.focus()
+      const wanted = pane === 'steps' ? left.current : 0
+      const box = scrolled.current === wanted ? null : scroller()
+      if (box) box.scrollTop = wanted
+      scrolled.current = null
+    },
+    [pane],
+  )
+  useEffect(
+    function readOnInTheSwitch() {
+      if (read.current)
+        views.current?.querySelector<HTMLElement>('input:checked, select')?.focus({ preventScroll: true })
       read.current = false
     },
     [pane],
