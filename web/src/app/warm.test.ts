@@ -53,7 +53,7 @@ describe('the code brought while the browser is idle', () => {
 
   it('follows the page on screen', async () => {
     const [home, run] = [piece(), piece()]
-    warmWhileIdle((hash) => (hash === '/run' ? [run, home] : [home, run]))
+    warmWhileIdle((at) => (at === '/run' ? [run, home] : [home, run]))
     vi.stubGlobal('location', { pathname: '/run', search: '' })
     await idle()
     expect([home.asked, run.asked]).toEqual([0, 1])

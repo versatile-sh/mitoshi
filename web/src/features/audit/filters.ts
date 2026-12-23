@@ -1,3 +1,5 @@
+import { queryOf } from '../../app/address'
+
 export type Decision = '' | 'allow' | 'deny'
 
 export type AuditFilters = {
@@ -20,16 +22,11 @@ export const emptyFilters: AuditFilters = {
 
 const base = '/settings/audit'
 
-const queryOf = (hash: string): URLSearchParams => {
-  const at = hash.indexOf('?')
-  return new URLSearchParams(at === -1 ? '' : hash.slice(at + 1))
-}
-
 const date = (v: string | null): string => (v !== null && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '')
 
-/** Reads the audit filters from a hash such as `/settings/audit?actor=ana&decision=deny`. */
-export const readFilters = (hash: string): AuditFilters => {
-  const q = queryOf(hash)
+/** Reads the audit filters from a place such as `/settings/audit?actor=ana&decision=deny`. */
+export const readFilters = (at: string): AuditFilters => {
+  const q = queryOf(at)
   const decision = q.get('decision')
   return {
     actor: q.get('actor') ?? '',
@@ -44,7 +41,7 @@ export const readFilters = (hash: string): AuditFilters => {
 export const filterParams = (f: AuditFilters): Record<string, string> =>
   Object.fromEntries(Object.entries(f).filter(([, v]) => v !== ''))
 
-/** The hash that holds exactly the non-empty filters. */
+/** The place that holds exactly the non-empty filters. */
 export const filtersPlace = (f: AuditFilters): string => {
   const q = new URLSearchParams(filterParams(f)).toString()
   return q ? `${base}?${q}` : base

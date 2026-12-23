@@ -13,7 +13,7 @@ const savesData = (): boolean => {
 }
 
 /** Brings the code that is not here yet, one piece each time the browser is idle and the nearest to the page on screen first, so that no tab and no page waits for it at the click; not for a reader whose browser saves data. Returns how to stop. */
-export const warmWhileIdle = (ahead: (hash: string) => Loaded[] = (hash) => codeAhead(parseRoute(hash))) => {
+export const warmWhileIdle = (ahead: (at: string) => Loaded[] = (at) => codeAhead(parseRoute(at))) => {
   const asked = new Set<Loaded>()
   let stop = nothing
   let over = savesData()

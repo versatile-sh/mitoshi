@@ -77,11 +77,10 @@ export const CommandPalette = () => {
 
   const handlers = useMemo<PaletteHandlers>(
     () => ({
-      go: (hash) => {
-        const to = parseRoute(hash)
-        const r = repoOf(to)
+      go: (to) => {
+        const r = repoOf(parseRoute(to))
         if (r) dispatch(setRepo(r))
-        go(hash)
+        go(to)
       },
       toggleTheme: () => dispatch(toggleTheme()),
       toggleFavourite: (r) => dispatch(toggleFavourite(r)),
