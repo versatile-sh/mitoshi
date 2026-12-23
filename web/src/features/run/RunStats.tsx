@@ -25,10 +25,7 @@ export const RunStats = ({ view, drift }: { view: RunView; drift: number }) => {
   const { run, analysis } = view
   const t = analysis.totals
   const wall = wallOf(view, drift)
-  const { currentData: history, isLoading: historyLoading } = useTrendsQuery({
-    repo: run.repo,
-    workflow: run.workflow,
-  })
+  const { currentData: history } = useTrendsQuery({ repo: run.repo, workflow: run.workflow })
   const past = (history ?? [])
     .toSorted((a, b) => a.created_at.localeCompare(b.created_at))
     .filter((p) => p.run_id !== run.id && Date.parse(p.created_at) < Date.parse(run.created_at))
@@ -39,7 +36,7 @@ export const RunStats = ({ view, drift }: { view: RunView; drift: number }) => {
   const ran = jobs(view).filter(didRun).length
   const longest = longestQueue(view, drift)
   const billed = Object.values(t.billed_min ?? {}).reduce((n, m) => n + m, 0)
-  const trend = view.trend && view.trend.verdict !== 'unknown' ? view.trend : null
+  const trend = view.trend && view.trend.n > 0 ? view.trend : null
 
   return (
     <>
@@ -52,12 +49,12 @@ export const RunStats = ({ view, drift }: { view: RunView; drift: number }) => {
           tone={wallTone(view)}
           sub={
             trend
-              ? `median of ${trend.n} earlier runs: ${duration(trend.p50_s)}`
-              : historyLoading
-                ? 'Loading earlier-run baseline'
-                : 'No comparable earlier-run baseline'
+              ? `median of ${plural(trend.n, 'earlier run')}: ${duration(trend.p50_s)}`
+              : run.status === 'completed'
+                ? 'no earlier green run on this branch'
+                : 'so far'
           }
-          {...(trend && trend.verdict !== 'same'
+          {...(trend && (trend.verdict === 'better' || trend.verdict === 'worse')
             ? {
                 delta: {
                   text: signedPct(trend.delta_pct),
@@ -66,15 +63,11 @@ export const RunStats = ({ view, drift }: { view: RunView; drift: number }) => {
                 },
               }
             : {})}
-          {...(series.length > 2
-            ? {
-                spark: {
-                  values: series,
-                  mark: series.length - 1,
-                  label: `Wall time: ${past.length} earlier runs and this run`,
-                },
-              }
-            : {})}
+          spark={{
+            values: past.length > 1 ? series : [],
+            mark: series.length - 1,
+            label: `Wall time of ${past.length} earlier runs of this workflow and of this run`,
+          }}
           menu={{ data: { wall_s: wall, trend: view.trend ?? null, recent_s: series } }}
         />
         <Stat
