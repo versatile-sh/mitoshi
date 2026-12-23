@@ -58,7 +58,7 @@ describe('loginProblem', () => {
     ['github_account_pinned', 'An administrator named another GitHub account'],
     ['sign_in_expired', 'took too long'],
     ['github_refused', 'GitHub did not finish'],
-    ['unknown', 'cannot be linked to this identity'],
+    ['unknown', 'cannot be linked to your company identity'],
   ])('says why a GitHub account was not linked: %s', (reason, text) => {
     expect(loginProblem({ error: 'link_refused', reason }, [])?.text).toContain(text)
   })
