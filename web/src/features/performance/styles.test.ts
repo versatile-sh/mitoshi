@@ -52,7 +52,7 @@ const used = (path: string): string[] =>
     .filter(ofAFeature)
 
 const boxOf = (path: string, name: string): string | undefined =>
-  [...(sheets.get(path) ?? '').matchAll(/([^{}]+)\{\s*container:\s*([^;/]+)\//g)]
+  [...(sheets.get(path) ?? '').matchAll(/([^{}]+)\{[^{}]*?container:\s*([^;/]+)\//g)]
     .find((m) => m[2]?.includes(name))?.[1]
     ?.trim()
 
