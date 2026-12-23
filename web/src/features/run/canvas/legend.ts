@@ -1,3 +1,4 @@
+import type { Prefs } from '../../../lib/prefs'
 import type { Piece, Tone } from './strip'
 
 export type LegendKey = Tone | 'left' | 'wait' | 'crit' | 'now'
@@ -16,6 +17,12 @@ export const legendText: readonly (readonly [LegendKey, string])[] = [
   ['crit', 'Longest path'],
   ['now', 'Now'],
 ]
+
+/** What a press on the button of the hits leaves chosen: the same while there is none to show or to hide. */
+export const afterPress = (now: Prefs['cacheHits'], count: number | null): Prefs['cacheHits'] => {
+  if (count === 0) return now
+  return now === 'shown' ? 'hidden' : 'shown'
+}
 
 /** The marks that are on screen, so that a legend never explains what nobody sees. */
 export const marksOf = (pieces: Iterable<Piece>, more: readonly LegendKey[] = []): LegendKey[] => {
