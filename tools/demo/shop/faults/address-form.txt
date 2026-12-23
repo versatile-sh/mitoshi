@@ -1,0 +1,22 @@
+== tests/address.spec.ts:53:47
+Error: expect(locator).toBeVisible() failed
+
+Locator: getByRole('option', { name: 'High Street' })
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" getByRole('option', { name: 'High Street' }) with timeout 5000ms
+  - waiting for getByRole('option', { name: 'High Street' })
+--
+  51 |     await page.getByLabel('Street').fill('High')
+  52 |
+> 53 |     await expect(suggestion('High Street')).toBeVisible()
+     |                                             ^
+  54 |   })
+  55 |
+
+== files
+attachment #1: screenshot (image/png)
+test-results/address-Addresses-suggests-the-street-while-typing{again}/test-failed-1.png

@@ -1,0 +1,16 @@
+== Check the types
+##[group]Run npm run types
+npm run types
+shell: /usr/bin/bash -e {0}
+##[endgroup]
+@0.6 
+> web-shop@4.18.0 types
+> tsc --noEmit --diagnostics
+
+@45.9 Files:              2184
+Lines:            312480
+Identifiers:      298114
+Symbols:          401226
+Types:            118302
+Memory used:     1204316K
+Total time:         44.87s

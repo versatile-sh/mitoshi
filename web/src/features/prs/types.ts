@@ -58,22 +58,6 @@ export type Check = {
   annotations_count: number
 }
 
-/** Aggregated cost and resource use of the latest runs on the head commit. */
-export type PrTotals = {
-  wall_s: number
-  queue_s: number
-  runner_s: number
-  billed_min: number
-  cost_usd: number | null
-  cpu_avg: number
-  cpu_p95: number
-  mem_peak: number
-  mem_peak_pct: number
-  read_bytes: number
-  write_bytes: number
-  has_samples: boolean
-}
-
 export type PrJob = {
   job_id: number
   name: string
@@ -103,7 +87,6 @@ export type PrDetail = Freshness & {
   pr: PrSummary
   runs: RunSummary[]
   checks: Check[]
-  summary?: PrTotals
   workflows?: PrWorkflow[]
   findings?: PrFinding[]
 }

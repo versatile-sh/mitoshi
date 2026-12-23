@@ -1,0 +1,11 @@
+== Run the linter
+##[group]Run npm run lint
+npm run lint
+shell: /usr/bin/bash -e {0}
+##[endgroup]
+@0.6 
+> web-shop@4.18.0 lint
+> eslint . --max-warnings 0 && prettier --check .
+
+@26.4 Checking formatting...
+@33.8 All matched files use Prettier code style!

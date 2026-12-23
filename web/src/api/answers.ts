@@ -113,6 +113,21 @@ export const readAgain =
       if (!live.has(key) && (seen?.getSubscriptionCount(key) ?? 0) > 0) void dispatch(askAgain(key, how))
   }
 
+/** Reads the live answers on screen again at once from the server, without those read less than `within` ms ago; those of the pages before stay as they are. */
+export const readShown =
+  (within = 0): Thunk<void> =>
+  (dispatch, getState) => {
+    const seen = dispatch(api.util.getMiddlewareState())
+    const state = getState()
+    const before = Date.now() - within
+    for (const { queryCacheKey: key } of api.util.selectInvalidatedBy(state, ['Live']))
+      if (
+        (seen?.getSubscriptionCount(key) ?? 0) > 0 &&
+        (state.api.queries[key]?.fulfilledTimeStamp ?? 0) <= before
+      )
+        void dispatch(askAgain(key, null))
+  }
+
 /** Takes what every stream tells besides the data of its page: a change of the followed runs, and the answers that were checked, a few times a second at most. `take` is false for anything else. */
 export const hearNews = (dispatch: AppDispatch): { take: (e: LiveEvent) => boolean; stop: () => void } => {
   const told = gather<Told>(TOLD_MS, (all) => dispatch(takeTold(all)))

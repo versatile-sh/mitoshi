@@ -1,0 +1,12 @@
+{
+ "framework": "playwright",
+ "source": "playwright-blob",
+ "unavailable": [
+  "shards"
+ ],
+ "test": {"id":"89847307e019da1636fdc1f1144c2728","spec":"tests/sign-in.spec.ts","project":"","title_path":["Sign in","signs in with an email address"],"line":9,"outcome":"passed","expected":"passed","duration_ms":5167,"retries":0,"media_count":0,"pictures":0},
+ "attempts": [
+  {"retry":0,"status":"passed","started_at":"2026-12-18T15:52:50.54Z","duration_ms":5167,"worker":3,"parallel":0,"machine":"browser-tests","errors":[],"steps":[{"title":"Before Hooks","category":"hook","depth":0,"offset_ms":58,"duration_ms":210},{"title":"Navigate to \"/sign-in\"","category":"pw:api","depth":0,"offset_ms":326,"duration_ms":740},{"title":"Expect \"toBeVisible\"","category":"expect","depth":0,"offset_ms":1124,"duration_ms":3767},{"title":"After Hooks","category":"hook","depth":0,"offset_ms":4949,"duration_ms":160}],"media":[]}
+ ],
+ "spec_media": []
+}

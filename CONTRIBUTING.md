@@ -71,6 +71,16 @@ Run it again after a change of an answer it stores, and commit the files with th
 workflows and what went wrong in them are in `tools/demo/fleet.go`. It never touches the browser tests, the test
 profile, the settings or `run.json`, which are written by hand; two runs write the same bytes.
 
+One run is told in full, for a person who opens the sample data for the first time: "Pay with a saved card" of
+`web-shop`. Its jobs and their times are in `tools/demo/shop.go`; what they print, the names of the tests, the failures
+and the pull request are text files in `tools/demo/shop/`; the pictures and the video are in `web/public/demo/media/shop/`.
+Everything else about it, from the first failure to the caches, is what the engine reads from them. This writes the files
+of one repository and the ones that count every repository, and leaves the others alone:
+
+```sh
+go run ./tools/demo -only web-shop
+```
+
 ## Layout
 
 [docs/CONTRACT.md](docs/CONTRACT.md) is binding: it lists every package, the signatures they share, the commands, the
