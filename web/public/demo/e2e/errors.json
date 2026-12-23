@@ -283,7 +283,7 @@
    "frameworks": [
     "go"
    ],
-   "message": "the cache holds 1073742336 bytes, the limit is 1073741824",
+   "message": "the cache holds 67108904 bytes, the limit is 67108864",
    "count": 2,
    "tests": 1,
    "runs": 2,
@@ -306,7 +306,7 @@
    "frameworks": [
     "vitest"
    ],
-   "message": "Error: Test timed out in 5000ms.",
+   "message": "Error: Test timed out in 500ms.",
    "count": 2,
    "tests": 1,
    "runs": 2,
@@ -329,7 +329,7 @@
    "frameworks": [
     "pytest"
    ],
-   "message": "requests.exceptions.ReadTimeout: HTTPConnectionPool(host='127.0.0.1', port=8081): Read timed out. (read timeout=3)",
+   "message": "requests.exceptions.ReadTimeout: HTTPConnectionPool(host='127.0.0.1', port=8123): Read timed out. (read timeout=3)",
    "count": 2,
    "tests": 1,
    "runs": 2,
@@ -352,7 +352,7 @@
    "frameworks": [
     "java"
    ],
-   "message": "org.opentest4j.AssertionFailedError: expected: \u003c2026-12-12T10:00:00Z\u003e but was: \u003c2026-12-12T09:59:58Z\u003e",
+   "message": "org.opentest4j.AssertionFailedError: expected: \u003c2026-12-10T09:00:00Z\u003e but was: \u003c2026-12-10T09:00:01Z\u003e",
    "count": 2,
    "tests": 1,
    "runs": 2,

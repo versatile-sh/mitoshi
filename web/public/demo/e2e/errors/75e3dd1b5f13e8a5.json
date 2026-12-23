@@ -6,7 +6,7 @@
   "frameworks": [
    "go"
   ],
-  "message": "the cache holds 1073742336 bytes, the limit is 1073741824",
+  "message": "the cache holds 67108904 bytes, the limit is 67108864",
   "count": 2,
   "tests": 1,
   "runs": 2,

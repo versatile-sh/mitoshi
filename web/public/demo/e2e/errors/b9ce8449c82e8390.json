@@ -6,7 +6,7 @@
   "frameworks": [
    "vitest"
   ],
-  "message": "Error: Test timed out in 5000ms.",
+  "message": "Error: Test timed out in 500ms.",
   "count": 2,
   "tests": 1,
   "runs": 2,
