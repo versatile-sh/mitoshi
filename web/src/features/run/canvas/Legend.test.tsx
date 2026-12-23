@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { resetPrefs, setPref } from '../../../lib/prefs'
 import { CacheNotes } from './CacheNotes'
 import { Legend, type Hits } from './Legend'
-import type { LegendKey } from './legend'
+import { afterPress, type LegendKey } from './legend'
 import type { CacheCount } from './strip'
 
 const marks: LegendKey[] = ['work', 'hit', 'part', 'miss']
@@ -42,6 +42,7 @@ describe('Legend', () => {
       const out = legend({ count: 41, pending: false })
       expect(out).toContain('aria-pressed="false"')
       expect(textOf(out)).toContain('Cache hit 41')
+      expect(out).not.toContain('No cache hit')
       expect(out).not.toContain('Partial hit')
     })
 
@@ -54,9 +55,18 @@ describe('Legend', () => {
   })
 
   describe('with a run that hit nothing', () => {
-    it('says so instead of a button that does nothing', () => {
-      expect(legend({ count: 0, pending: false })).toContain('No cache hit in this run')
+    it('says so on the button itself, the only stop of the keyboard there', () => {
+      const out = legend({ count: 0, pending: false })
+      expect(out).toContain('No cache hit in this run')
+      expect(out).toMatch(/<button[^>]*aria-disabled="true"[^>]*aria-describedby=/)
+      expect(out).not.toContain('tabindex')
       expect(legend({ count: 0, pending: true })).toContain('No cache hit so far')
+    })
+
+    it('leaves what the reader chose for other runs', () => {
+      expect([afterPress('hidden', 0), afterPress('shown', 0)]).toEqual(['hidden', 'shown'])
+      expect([afterPress('hidden', 3), afterPress('shown', 3)]).toEqual(['shown', 'hidden'])
+      expect(afterPress('hidden', null)).toBe('shown')
     })
   })
 
