@@ -1,0 +1,123 @@
+{
+  "configured": true,
+  "can_manage": true,
+  "callback_url": "https://mitoshi.example.com/api/webhook",
+  "totals": {
+    "accepted": 214,
+    "rejected": 9,
+    "signature_mismatches": 3,
+    "last_mismatch_at": "2026-12-18T13:02:00Z"
+  },
+  "repos": [
+    {
+      "repo": "versatile-sh/vtc",
+      "status": "healthy",
+      "source": "webhook",
+      "last_delivery": "2026-12-18T14:58:00Z",
+      "accepted": 88,
+      "rejected": 4,
+      "signature_mismatches": 0,
+      "last_mismatch_at": null,
+      "poll_interval_s": 600
+    },
+    {
+      "repo": "versatile-sh/vxc",
+      "status": "healthy",
+      "source": "webhook",
+      "last_delivery": "2026-12-18T14:51:00Z",
+      "accepted": 41,
+      "rejected": 1,
+      "signature_mismatches": 0,
+      "last_mismatch_at": null,
+      "poll_interval_s": 600
+    },
+    {
+      "repo": "versatile-sh/mitoshi",
+      "status": "healthy",
+      "source": "webhook",
+      "last_delivery": "2026-12-18T14:55:00Z",
+      "accepted": 52,
+      "rejected": 2,
+      "signature_mismatches": 0,
+      "last_mismatch_at": null,
+      "poll_interval_s": 600
+    },
+    {
+      "repo": "versatile-sh/shinsoku",
+      "status": "stale",
+      "source": "polling",
+      "last_delivery": "2026-12-18T11:20:00Z",
+      "accepted": 12,
+      "rejected": 0,
+      "signature_mismatches": 0,
+      "last_mismatch_at": null,
+      "poll_interval_s": 15
+    },
+    {
+      "repo": "versatile-sh/web-shop",
+      "status": "healthy",
+      "source": "webhook",
+      "last_delivery": "2026-12-18T14:40:00Z",
+      "accepted": 21,
+      "rejected": 2,
+      "signature_mismatches": 0,
+      "last_mismatch_at": null,
+      "poll_interval_s": 600
+    },
+    {
+      "repo": "versatile-sh/orders-api",
+      "status": "misconfigured",
+      "source": "polling",
+      "last_delivery": null,
+      "accepted": 0,
+      "rejected": 0,
+      "signature_mismatches": 3,
+      "last_mismatch_at": "2026-12-18T13:02:00Z",
+      "poll_interval_s": 15
+    },
+    {
+      "repo": "versatile-sh/design-kit",
+      "status": "none",
+      "source": "polling",
+      "last_delivery": null,
+      "accepted": 0,
+      "rejected": 0,
+      "signature_mismatches": 0,
+      "last_mismatch_at": null,
+      "poll_interval_s": null
+    },
+    {
+      "repo": "versatile-sh/mobile-app",
+      "status": "none",
+      "source": "polling",
+      "last_delivery": null,
+      "accepted": 0,
+      "rejected": 0,
+      "signature_mismatches": 0,
+      "last_mismatch_at": null,
+      "poll_interval_s": 60
+    },
+    {
+      "repo": "versatile-sh/docs-site",
+      "status": "none",
+      "source": "polling",
+      "last_delivery": null,
+      "accepted": 0,
+      "rejected": 0,
+      "signature_mismatches": 0,
+      "last_mismatch_at": null,
+      "poll_interval_s": null
+    }
+  ],
+  "scopes": [
+    "versatile-sh/vtc",
+    "versatile-sh/vxc",
+    "versatile-sh/mitoshi",
+    "versatile-sh/shinsoku",
+    "versatile-sh/web-shop",
+    "versatile-sh/orders-api",
+    "versatile-sh/design-kit",
+    "versatile-sh/mobile-app",
+    "versatile-sh/docs-site"
+  ]
+}

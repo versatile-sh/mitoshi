@@ -76,8 +76,7 @@ export const RulesTab = ({ view }: { view: AlertingView }) => {
   const all = groups.flatMap((g) => g.entries)
   const shown = findEntries(groups, query)
   const picked = all.find((e) => e.id === at.id)
-  const fresh = editable && at.fresh
-  const open = fresh ? undefined : (picked ?? all[0])
+  const open = at.fresh ? undefined : (picked ?? all[0])
   const unsaved = (e: Entry): boolean =>
     e.kind === 'detector' ? numbers.changes([e.detector]) > 0 : typedRules.has(e.id)
   const close = () => replacePlace(href({ name: 'alerting', tab: TAB }))
@@ -161,20 +160,21 @@ export const RulesTab = ({ view }: { view: AlertingView }) => {
             ) : null}
           </div>
         </Cell>
-        {editable && (fresh || own) ? (
+        {at.fresh || (editable && own) ? (
           <RulePanel
             key={open?.id ?? 'new'}
             rule={own}
             taken={view.rules.map((r) => r.id)}
+            locked={reason}
             saved={saved.id !== open?.id ? undefined : saved.made ? 'made' : 'changed'}
             asked={at.fresh}
             onSaved={(id) => {
-              setSaved({ id, made: fresh })
+              setSaved({ id, made: at.fresh })
               replacePlace(openHref(TAB, id))
             }}
             onRemoved={closeToAdd}
             {...side}
-            onClose={fresh ? closeToAdd : close}
+            onClose={at.fresh ? closeToAdd : close}
           />
         ) : open?.kind === 'detector' ? (
           <DetectorPanel key={open.id} d={open.detector} editable={editable} {...side} />

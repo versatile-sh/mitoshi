@@ -102,6 +102,13 @@ describe('SinksTab', () => {
   })
 
   describe('when nothing can change', () => {
+    it('shows the empty form of a new one without a way to save it', () => {
+      const html = markup({ sinks: [sink({})], edit: paste }, { mode: 'demo', at: '?new=1' })
+      expect(plain(html)).toContain('Address of the incoming webhook')
+      expect(plain(html)).not.toContain('Save sink')
+      expect(html.match(/aria-current="(?:page|true)"/g)).toBeNull()
+    })
+
     it('says why once', () => {
       const out = text({ sinks: [sink({})], edit: paste }, { mode: 'demo' })
       expect(out.match(/The demo is read only/g)).toHaveLength(1)
