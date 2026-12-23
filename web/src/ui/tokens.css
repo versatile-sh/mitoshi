@@ -120,6 +120,7 @@
   --duration-out: 150ms;
   --duration-in: 160ms;
   --duration-fast: var(--duration-in);
+  --duration-unseen: 120ms;
   --duration-spin: 900ms;
   --duration-pulse: 1600ms;
   --duration-loop: 1.4s;

@@ -1,4 +1,5 @@
-import { lazy, Suspense } from 'react'
+import { Suspense } from 'react'
+import { repoParts } from '../../app/pages'
 import type { RepoTab } from '../../app/route'
 import { PageBars, PanelSkeleton, sectionOf, tabIds } from '../../ui'
 import { OverviewTab } from './OverviewTab'
@@ -7,15 +8,15 @@ import { RepoTabs } from './RepoTabs'
 import { SCOPE, sectionsOf, tabsOf } from './tabs'
 import './scope.css'
 
-const RunsTab = lazy(() => import('../runs/RunsTab').then((m) => ({ default: m.RunsTab })))
-const WorkflowsTab = lazy(() =>
-  import('../workflows/WorkflowsTab').then((m) => ({ default: m.WorkflowsTab })),
-)
-const PrsTab = lazy(() => import('../prs/PrsTab').then((m) => ({ default: m.PrsTab })))
-const InsightsTab = lazy(() => import('../insights/InsightsTab').then((m) => ({ default: m.InsightsTab })))
-const FailuresTab = lazy(() => import('../failures/FailuresTab').then((m) => ({ default: m.FailuresTab })))
-const LogsTab = lazy(() => import('../logs/LogsTab').then((m) => ({ default: m.LogsTab })))
-const TrendsTab = lazy(() => import('../trends/TrendsTab').then((m) => ({ default: m.TrendsTab })))
+const {
+  runs: RunsTab,
+  workflows: WorkflowsTab,
+  prs: PrsTab,
+  insights: InsightsTab,
+  failures: FailuresTab,
+  logs: LogsTab,
+  trends: TrendsTab,
+} = repoParts
 
 const Body = ({ repo, tab }: { repo: string; tab: RepoTab }) => {
   switch (tab) {

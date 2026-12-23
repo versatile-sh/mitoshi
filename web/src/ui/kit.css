@@ -449,6 +449,7 @@ button.segmented-item {
 .skeleton {
   display: grid;
   gap: var(--space-2);
+  animation: fade-up var(--duration-fast) var(--duration-unseen) var(--ease-settle) backwards;
 }
 .skeleton-line {
   display: block;

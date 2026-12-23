@@ -1,7 +1,7 @@
-import { lazy, Suspense, type ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import { useConfig } from '../../app/config'
 import { go } from '../../app/navigate'
-import { AccessPage, AuditPage, CompliancePage, IntegrationsPage, PolicyPage } from '../../app/pages'
+import { settingsParts } from '../../app/pages'
 import { href, type SettingsTab } from '../../app/route'
 import { sessionOf } from '../../shell/session'
 import { Cell, NestedPages, Page, PageBars, SectionTabs, sectionOf, Skeleton, tabIds } from '../../ui'
@@ -16,16 +16,6 @@ import { TokensTab } from './TokensTab'
 import { maySeeTab, settingsSectionsFor, settingsTabInfo, type SettingsReader } from './tabs'
 import './settings.css'
 
-const AiTab = lazy(() => import('./AiTab').then((m) => ({ default: m.AiTab })))
-
-const OrgsTab = lazy(() => import('./OrgsTab').then((m) => ({ default: m.OrgsTab })))
-
-const CostTab = lazy(() => import('./CostTab').then((m) => ({ default: m.CostTab })))
-
-const ExtensionsTab = lazy(() =>
-  import('../extensions/ExtensionsTab').then((m) => ({ default: m.ExtensionsTab })),
-)
-
 type DocTab = 'general' | 'data' | 'detectors' | 'tokens'
 
 const docTabs: Record<DocTab, (props: { doc: SettingsDoc }) => ReactNode> = {
@@ -37,18 +27,18 @@ const docTabs: Record<DocTab, (props: { doc: SettingsDoc }) => ReactNode> = {
 
 const ownTabs: Partial<Record<SettingsTab, (props: object) => ReactNode>> = {
   display: DisplayTab,
-  cost: CostTab,
-  orgs: OrgsTab,
-  ai: AiTab,
+  cost: settingsParts.cost,
+  orgs: settingsParts.orgs,
+  ai: settingsParts.ai,
 }
 
 const oldTabs: Partial<Record<SettingsTab, (props: object) => ReactNode>> = {
-  extensions: ExtensionsTab,
-  integrations: IntegrationsPage,
-  access: AccessPage,
-  policy: PolicyPage,
-  audit: AuditPage,
-  compliance: CompliancePage,
+  extensions: settingsParts.extensions,
+  integrations: settingsParts.integrations,
+  access: settingsParts.access,
+  policy: settingsParts.policy,
+  audit: settingsParts.audit,
+  compliance: settingsParts.compliance,
 }
 
 const isDocTab = (tab: SettingsTab): tab is DocTab => tab in docTabs

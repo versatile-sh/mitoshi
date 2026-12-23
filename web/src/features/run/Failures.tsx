@@ -1,5 +1,6 @@
-import { lazy, Suspense, useState, type ReactNode } from 'react'
+import { Suspense, useState, type ReactNode } from 'react'
 import { go } from '../../app/navigate'
+import { BrowserFailures } from '../../app/pages'
 import { href, replaceHash, runHref, type LogFocus } from '../../app/route'
 import { plural } from '../../lib/format'
 import { useMedia } from '../../lib/media'
@@ -36,10 +37,6 @@ import { FailureBody } from './FailureBody'
 import { FailureRow } from './FailureRow'
 import { withFailure, withoutFailure, type RunRoute } from './tabs'
 import './findings.css'
-
-const BrowserFailures = lazy(() =>
-  import('../e2e/BrowserFailures').then((m) => ({ default: m.BrowserFailures })),
-)
 
 type Reading = { currentData?: Diagnosis | undefined; error?: unknown; refetch: () => unknown }
 

@@ -80,7 +80,7 @@ export const narrow =
 export type RunKey = { repo: string; id: number; attempt: number }
 
 /** For how many seconds a page that is opened again shows what it has without asking the server. */
-const SEEN_LATELY_S = 60
+export const SEEN_LATELY_S = 60
 
 const createApi = buildCreateApi(coreModule(), reactHooksModule({ hooks: quietHooks }))
 

@@ -1,8 +1,9 @@
 import type { Mode } from '../../model/types'
-import { lazy, Suspense, useState, type KeyboardEvent } from 'react'
+import { Suspense, useState, type KeyboardEvent } from 'react'
 import { useLiveRun } from '../../api/live'
 import { poll, useRunAttemptsQuery, useRunQuery } from '../../api/api'
 import { go as navigate } from '../../app/navigate'
+import { RunTests } from '../../app/pages'
 import { useLivePollMs, useOpenRun } from '../../app/refresh'
 import { href, replaceHash, type JobPane, type LogFocus } from '../../app/route'
 import { useMedia } from '../../lib/media'
@@ -58,8 +59,6 @@ import './run.css'
 import { GuidedEmpty, routeAction } from '../onboarding/empty'
 
 const go = (next: RunRoute): void => navigate(href(next))
-
-const RunTests = lazy(() => import('../e2e/RunTests').then((m) => ({ default: m.RunTests })))
 
 const BASE = 'run'
 

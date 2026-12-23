@@ -1,5 +1,6 @@
-import { lazy, Suspense, type ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import { go as navigate } from '../../app/navigate'
+import { PrPipeline } from '../../app/pages'
 import { href, type Route } from '../../app/route'
 import type { RunSummary } from '../../model/types'
 import { relative, shortSha } from '../../lib/format'
@@ -38,12 +39,11 @@ import { PrStats, PrStatsSkeleton } from './PrStats'
 import { PrTests, type PrTestsProps } from './PrTests'
 import { PrVerdict, PrVerdictSkeleton } from './PrVerdict'
 import { PrWorkflows } from './PrWorkflows'
+import { useTabsAhead } from './tabsAhead'
 import type { PrContext, PrDetail, PrSummary } from './types'
 import { checksCondition, verdictOf } from './verdict'
 import '../run/parts.css'
 import './prs.css'
-
-const PrPipeline = lazy(() => import('./PrPipeline').then((m) => ({ default: m.PrPipeline })))
 
 type PrRoute = Extract<Route, { name: 'pr' }>
 
@@ -275,6 +275,7 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
   const ui = usePullInterface({ repo: route.repo, number: route.number })
   const context: PrContext | undefined = ctx.data ?? (ctx.isError ? UNAVAILABLE : undefined)
   const head = useHead({ repo: route.repo, number: route.number }, data, context)
+  useTabsAhead(data?.pr)
   const view: PrView = route.tab ?? 'overview'
   const ids = tabIds(BASE, view)
   const onTab = (v: PrView) =>

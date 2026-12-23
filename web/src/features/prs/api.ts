@@ -1,4 +1,5 @@
-import { api } from '../../api/api'
+import { api, SEEN_LATELY_S } from '../../api/api'
+import type { AppDispatch } from '../../app/store'
 import {
   OPEN_PRS_LIMIT,
   type PrContext,
@@ -9,6 +10,18 @@ import {
   type PrRuns,
   type PrSummary,
 } from './types'
+
+type PrKey = { repo: string; number: number }
+type FilesArg = PrKey & { head: string }
+
+const COMMIT = /^[0-9a-f]{40}$/
+
+/** What the files of a pull request are asked with; the server finds the commit when the page has none. */
+export const filesOf = ({ repo, number, head_sha: sha }: PrSummary): FilesArg => ({
+  repo,
+  number,
+  head: COMMIT.test(sha) ? sha : '',
+})
 
 const prsApi = api.injectEndpoints({
   endpoints: (b) => ({
@@ -30,22 +43,31 @@ const prsApi = api.injectEndpoints({
     prCounts: b.query<PrCounts, { repo: string }>({
       query: ({ repo }) => ({ path: 'prs/counts', params: { repo } }),
     }),
-    pr: b.query<PrDetail, { repo: string; number: number }>({
+    pr: b.query<PrDetail, PrKey>({
       query: ({ repo, number }) => ({ path: 'pr', params: { repo, number } }),
       providesTags: ['Live'],
     }),
-    prRuns: b.query<PrRuns, { repo: string; number: number }>({
+    prRuns: b.query<PrRuns, PrKey>({
       query: ({ repo, number }) => ({ path: 'pr/runs', params: { repo, number } }),
       providesTags: ['Live'],
     }),
-    prFiles: b.query<PrFiles, { repo: string; number: number; head: string }>({
+    prFiles: b.query<PrFiles, FilesArg>({
       query: ({ repo, number, head }) => ({ path: 'pr/files', params: { repo, number, head } }),
     }),
-    prContext: b.query<PrContext, { repo: string; number: number }>({
+    prContext: b.query<PrContext, PrKey>({
       query: ({ repo, number }) => ({ path: 'pr/context', params: { repo, number } }),
     }),
   }),
 })
+
+/** Reads what the other tabs of a pull request show, unless it is here from less than a minute ago. */
+export const readTabs =
+  (pr: PrSummary) =>
+  (dispatch: AppDispatch): void => {
+    const lately = { ifOlderThan: SEEN_LATELY_S }
+    void dispatch(prsApi.util.prefetch('prRuns', { repo: pr.repo, number: pr.number }, lately))
+    void dispatch(prsApi.util.prefetch('prFiles', filesOf(pr), lately))
+  }
 
 export const {
   usePrsQuery,
