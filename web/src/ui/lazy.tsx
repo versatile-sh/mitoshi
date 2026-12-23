@@ -6,8 +6,15 @@ type Loader<P> = () => Promise<ComponentType<P>>
 
 const retryable = <P extends object>(load: Loader<P>) => {
   const make = () => lazy(() => load().then((component) => ({ default: component })))
-  let current = make()
-  return { get: () => current, renew: (): void => void (current = make()) }
+  let late: ComponentType<P> = make()
+  let here: ComponentType<P> | null = null
+  return {
+    get: (): ComponentType<P> => here ?? late,
+    renew: (): void => void (late = make()),
+    warm: async (): Promise<void> => {
+      here = await load()
+    },
+  }
 }
 
 /** Mounts a `lazyTrigger` implementation already open, so the click that loaded it is not lost. */
@@ -22,23 +29,26 @@ export type Gate = {
 /** Mounts a `lazyOverlay` closed ahead of its first open, so that open animates like any later one. */
 export type Warm = { warm?: boolean }
 
-/** An overlay driven by an `open` prop: its chunk is fetched the first time it opens or warms, then it stays mounted for the exit. */
+/** An overlay driven by an `open` prop: its chunk is fetched the first time it opens or warms, then it stays mounted for the exit. After `preload` it is there in the frame that opens it. */
 export const lazyOverlay = <P extends { open: boolean }>(load: Loader<P>) => {
   const impl = retryable(load)
   const Overlay = (props: P & Warm) => {
     const wanted = props.open || props.warm === true
-    const [armed, setArmed] = useState(wanted)
-    if (wanted && !armed) setArmed(true)
-    const Impl = impl.get()
-    return armed ? (
-      <Boundary fallback={null} resetKey={props.open} onError={impl.renew}>
+    const [Impl, setImpl] = useState<ComponentType<P> | null>(() => (wanted ? impl.get() : null))
+    if (wanted && Impl === null) setImpl(() => impl.get())
+    const renew = (): void => {
+      impl.renew()
+      setImpl(() => impl.get())
+    }
+    return Impl ? (
+      <Boundary fallback={null} resetKey={props.open} onError={renew}>
         <Suspense fallback={null}>
           <Impl {...props} />
         </Suspense>
       </Boundary>
     ) : null
   }
-  return Object.assign(Overlay, { preload: (): void => void load().catch(() => undefined) })
+  return Object.assign(Overlay, { preload: (): void => void impl.warm().catch(() => undefined) })
 }
 
 /** A control with its own trigger: a static trigger shows until intent, hover or focus fetches the chunk, and a click mounts the real trigger, gives it the focus the static one held and opens it the way any later click does. */

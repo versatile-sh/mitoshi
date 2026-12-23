@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from 'react'
 import { go as navigate } from '../../app/navigate'
 import { PrPipeline } from '../../app/pages'
+import { useOpenPull } from '../../app/refresh'
 import { href, type Route } from '../../app/route'
 import type { RunSummary } from '../../model/types'
 import { relative, shortSha } from '../../lib/format'
@@ -24,7 +25,15 @@ import { ExtensionLinks } from '../extensions/ExtensionLinks'
 import { repoValues } from '../extensions/read'
 import { usePrContextQuery, usePrQuery } from './api'
 import { baseDelta, openToGreen } from './baseline'
-import { rollupParts, rollupSummary, rollupText, statCells, treeSummary, workflowTree } from './derive'
+import {
+  figuresOf,
+  goesOn,
+  rollupParts,
+  rollupSummary,
+  rollupText,
+  treeSummary,
+  workflowTree,
+} from './derive'
 import { PrActions } from '../actions/PrActions'
 import { usePullTests } from '../e2e/compareApi'
 import { type SilentHead, useHead } from './head'
@@ -222,7 +231,7 @@ const Overview = ({ data, silent, followed, context, tests, ui, now }: OverviewP
   return (
     <>
       <PrVerdict verdict={verdictOf(pr, context, silent !== null)} detail={data} />
-      {silent ? null : <PrStats cells={statCells(data)} delta={delta} repo={pr.repo} />}
+      {silent ? null : <PrStats figures={figuresOf(data)} delta={delta} />}
       <Board
         main={
           <>
@@ -275,6 +284,7 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
   const ui = usePullInterface({ repo: route.repo, number: route.number })
   const context: PrContext | undefined = ctx.data ?? (ctx.isError ? UNAVAILABLE : undefined)
   const head = useHead({ repo: route.repo, number: route.number }, data, context)
+  useOpenPull(route.repo, data !== undefined && goesOn(data))
   const aim = useTabsAhead(data?.pr)
   const view: PrView = route.tab === 'pipeline' || route.tab === 'files' ? route.tab : 'overview'
   const ids = tabIds(BASE, view)

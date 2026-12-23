@@ -1,0 +1,279 @@
+2026-12-21T22:22:53.5199729Z ##[group]Run npx playwright test --shard="$SHARD/3"
+2026-12-21T22:22:53.5200413Z [36;1mnpx playwright test --shard="$SHARD/3"[0m
+2026-12-21T22:22:53.5252086Z shell: /usr/bin/bash -e {0}
+2026-12-21T22:22:53.5252502Z env:
+2026-12-21T22:22:53.5252802Z   SHARD: 1
+2026-12-21T22:22:53.5253108Z   BOX: crimson
+2026-12-21T22:22:53.5253438Z ##[endgroup]
+2026-12-21T22:22:54.4467119Z 
+2026-12-21T22:22:54.4467784Z Running 10 tests using 2 workers, shard 1 of 3
+2026-12-21T22:22:54.4469205Z 
+2026-12-21T22:22:54.8518679Z [1/10] [desktop] › tests/look.spec.ts:5:1 › keeps the look of the page @visual
+2026-12-21T22:22:54.8631318Z [2/10] [desktop] › tests/shop.spec.ts:7:3 › shop › adds an item
+2026-12-21T22:22:55.5891048Z [3/10] [desktop] › tests/shop.spec.ts:13:3 › shop › shows the total
+2026-12-21T22:22:56.8895267Z [4/10] (retries) [desktop] › tests/look.spec.ts:5:1 › keeps the look of the page @visual (retry #1)
+2026-12-21T22:22:57.1901878Z [5/10] (retries) [desktop] › tests/shop.spec.ts:13:3 › shop › shows the total (retry #1)
+2026-12-21T22:22:58.5554251Z [6/10] (retries) [desktop] › tests/look.spec.ts:5:1 › keeps the look of the page @visual (retry #2)
+2026-12-21T22:22:58.9318166Z [7/10] (retries) [desktop] › tests/shop.spec.ts:13:3 › shop › shows the total (retry #2)
+2026-12-21T22:22:59.7139515Z   1) [desktop] › tests/look.spec.ts:5:1 › keeps the look of the page @visual ───────────────────────
+2026-12-21T22:22:59.7140071Z 
+2026-12-21T22:22:59.7140504Z     Error: expect(page).toHaveScreenshot(expected) failed
+2026-12-21T22:22:59.7140756Z 
+2026-12-21T22:22:59.7140990Z       28800 pixels (ratio 0.04 of all image pixels) are different.
+2026-12-21T22:22:59.7141306Z 
+2026-12-21T22:22:59.7141502Z       Snapshot: page.png
+2026-12-21T22:22:59.7141657Z 
+2026-12-21T22:22:59.7141781Z     Call log:
+2026-12-21T22:22:59.7142083Z       - Expect "toHaveScreenshot(page.png)" with timeout 2000ms
+2026-12-21T22:22:59.7142529Z         - verifying given screenshot expectation
+2026-12-21T22:22:59.7143025Z       - taking page screenshot
+2026-12-21T22:22:59.7143501Z         - disabled all CSS animations
+2026-12-21T22:22:59.7144068Z       - waiting for fonts to load...
+2026-12-21T22:22:59.7144358Z       - fonts loaded
+2026-12-21T22:22:59.7144646Z       - 28800 pixels (ratio 0.04 of all image pixels) are different.
+2026-12-21T22:22:59.7145074Z       - waiting 100ms before taking screenshot
+2026-12-21T22:22:59.7145379Z       - taking page screenshot
+2026-12-21T22:22:59.7145656Z         - disabled all CSS animations
+2026-12-21T22:22:59.7145958Z       - waiting for fonts to load...
+2026-12-21T22:22:59.7146208Z       - fonts loaded
+2026-12-21T22:22:59.7146510Z       - captured a stable screenshot
+2026-12-21T22:22:59.7146837Z       - 28800 pixels (ratio 0.04 of all image pixels) are different.
+2026-12-21T22:22:59.7147108Z 
+2026-12-21T22:22:59.7147156Z 
+2026-12-21T22:22:59.7147522Z       5 | test('keeps the look of the page @visual', async ({ page }) => {
+2026-12-21T22:22:59.7148191Z       6 |   await page.goto(`file://${join(__dirname, '..', 'page.html')}?box=${env.BOX ?? 'seagreen'}`)
+2026-12-21T22:22:59.7149144Z     > 7 |   await expect(page).toHaveScreenshot('page.png', { timeout: 2000 })
+2026-12-21T22:22:59.7149847Z         |                      ^
+2026-12-21T22:22:59.7150228Z       8 | })
+2026-12-21T22:22:59.7150527Z       9 |
+2026-12-21T22:22:59.7151018Z         at /home/runner/work/mitoshi/mitoshi/e2e/browser/tests/look.spec.ts:7:22
+2026-12-21T22:22:59.7151337Z 
+2026-12-21T22:22:59.7151888Z     attachment #1: page (image/png) ────────────────────────────────────────────────────────────────
+2026-12-21T22:22:59.7152788Z     Expected: tests/look.spec.ts-snapshots/page-desktop-linux.png
+2026-12-21T22:22:59.7153666Z     Received: test-results/look-keeps-the-look-of-the-page-visual-desktop/page-actual.png
+2026-12-21T22:22:59.7154306Z     Diff:     test-results/look-keeps-the-look-of-the-page-visual-desktop/page-diff.png
+2026-12-21T22:22:59.7155471Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+2026-12-21T22:22:59.7156012Z 
+2026-12-21T22:22:59.7156682Z     attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+2026-12-21T22:22:59.7158093Z     test-results/look-keeps-the-look-of-the-page-visual-desktop/test-failed-1.png
+2026-12-21T22:22:59.7159187Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+2026-12-21T22:22:59.7159524Z 
+2026-12-21T22:22:59.7159882Z     attachment #3: video (video/webm) ──────────────────────────────────────────────────────────────
+2026-12-21T22:22:59.7160444Z     test-results/look-keeps-the-look-of-the-page-visual-desktop/video.webm
+2026-12-21T22:22:59.7161038Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+2026-12-21T22:22:59.7161313Z 
+2026-12-21T22:22:59.7161599Z     Error Context: test-results/look-keeps-the-look-of-the-page-visual-desktop/error-context.md
+2026-12-21T22:22:59.7161994Z 
+2026-12-21T22:22:59.7162346Z     attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+2026-12-21T22:22:59.7162893Z     test-results/look-keeps-the-look-of-the-page-visual-desktop/trace.zip
+2026-12-21T22:22:59.7163292Z     Usage:
+2026-12-21T22:22:59.7163395Z 
+2026-12-21T22:22:59.7163704Z         npx playwright show-trace test-results/look-keeps-the-look-of-the-page-visual-desktop/trace.zip
+2026-12-21T22:22:59.7164100Z 
+2026-12-21T22:22:59.7164385Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+2026-12-21T22:22:59.7164658Z 
+2026-12-21T22:22:59.7164971Z     Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+2026-12-21T22:22:59.7165251Z 
+2026-12-21T22:22:59.7165400Z     Error: expect(page).toHaveScreenshot(expected) failed
+2026-12-21T22:22:59.7165635Z 
+2026-12-21T22:22:59.7165802Z       28800 pixels (ratio 0.04 of all image pixels) are different.
+2026-12-21T22:22:59.7166058Z 
+2026-12-21T22:22:59.7166166Z       Snapshot: page.png
+2026-12-21T22:22:59.7166310Z 
+2026-12-21T22:22:59.7166390Z     Call log:
+2026-12-21T22:22:59.7166656Z       - Expect "toHaveScreenshot(page.png)" with timeout 2000ms
+2026-12-21T22:22:59.7167027Z         - verifying given screenshot expectation
+2026-12-21T22:22:59.7167325Z       - taking page screenshot
+2026-12-21T22:22:59.7167575Z         - disabled all CSS animations
+2026-12-21T22:22:59.7167839Z       - waiting for fonts to load...
+2026-12-21T22:22:59.7168092Z       - fonts loaded
+2026-12-21T22:22:59.7168371Z       - 28800 pixels (ratio 0.04 of all image pixels) are different.
+2026-12-21T22:22:59.7168731Z       - waiting 100ms before taking screenshot
+2026-12-21T22:22:59.7169230Z       - taking page screenshot
+2026-12-21T22:22:59.7169485Z         - disabled all CSS animations
+2026-12-21T22:22:59.7169753Z       - waiting for fonts to load...
+2026-12-21T22:22:59.7169998Z       - fonts loaded
+2026-12-21T22:22:59.7170210Z       - captured a stable screenshot
+2026-12-21T22:22:59.7170752Z       - 28800 pixels (ratio 0.04 of all image pixels) are different.
+2026-12-21T22:22:59.7171029Z 
+2026-12-21T22:22:59.7171033Z 
+2026-12-21T22:22:59.7171332Z       5 | test('keeps the look of the page @visual', async ({ page }) => {
+2026-12-21T22:22:59.7171878Z       6 |   await page.goto(`file://${join(__dirname, '..', 'page.html')}?box=${env.BOX ?? 'seagreen'}`)
+2026-12-21T22:22:59.7172420Z     > 7 |   await expect(page).toHaveScreenshot('page.png', { timeout: 2000 })
+2026-12-21T22:22:59.7172810Z         |                      ^
+2026-12-21T22:22:59.7173109Z       8 | })
+2026-12-21T22:22:59.7173287Z       9 |
+2026-12-21T22:22:59.7173592Z         at /home/runner/work/mitoshi/mitoshi/e2e/browser/tests/look.spec.ts:7:22
+2026-12-21T22:22:59.7173896Z 
+2026-12-21T22:22:59.7174242Z     attachment #1: page (image/png) ────────────────────────────────────────────────────────────────
+2026-12-21T22:22:59.7174764Z     Expected: tests/look.spec.ts-snapshots/page-desktop-linux.png
+2026-12-21T22:22:59.7175687Z     Received: test-results/look-keeps-the-look-of-the-page-visual-desktop-retry1/page-actual.png
+2026-12-21T22:22:59.7176820Z     Diff:     test-results/look-keeps-the-look-of-the-page-visual-desktop-retry1/page-diff.png
+2026-12-21T22:22:59.7177954Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+2026-12-21T22:22:59.7178434Z 
+2026-12-21T22:22:59.7179164Z     attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+2026-12-21T22:22:59.7180232Z     test-results/look-keeps-the-look-of-the-page-visual-desktop-retry1/test-failed-1.png
+2026-12-21T22:22:59.7181382Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+2026-12-21T22:22:59.7181845Z 
+2026-12-21T22:22:59.7182398Z     attachment #3: video (video/webm) ──────────────────────────────────────────────────────────────
+2026-12-21T22:22:59.7183370Z     test-results/look-keeps-the-look-of-the-page-visual-desktop-retry1/video.webm
+2026-12-21T22:22:59.7184482Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+2026-12-21T22:22:59.7184972Z 
+2026-12-21T22:22:59.7185520Z     Error Context: test-results/look-keeps-the-look-of-the-page-visual-desktop-retry1/error-context.md
+2026-12-21T22:22:59.7186255Z 
+2026-12-21T22:22:59.7186836Z     attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+2026-12-21T22:22:59.7187843Z     test-results/look-keeps-the-look-of-the-page-visual-desktop-retry1/trace.zip
+2026-12-21T22:22:59.7188582Z     Usage:
+2026-12-21T22:22:59.7188750Z 
+2026-12-21T22:22:59.7189473Z         npx playwright show-trace test-results/look-keeps-the-look-of-the-page-visual-desktop-retry1/trace.zip
+2026-12-21T22:22:59.7190238Z 
+2026-12-21T22:22:59.7190755Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+2026-12-21T22:22:59.7191255Z 
+2026-12-21T22:23:00.0778565Z   2) [desktop] › tests/shop.spec.ts:13:3 › shop › shows the total › read the total ─────────────────
+2026-12-21T22:23:00.0779547Z 
+2026-12-21T22:23:00.0780021Z     Error: expect(locator).toHaveText(expected) failed
+2026-12-21T22:23:00.0786180Z 
+2026-12-21T22:23:00.0786560Z     Locator:  locator('#total')
+2026-12-21T22:23:00.0787249Z     Expected: "42"
+2026-12-21T22:23:00.0787829Z     Received: "41"
+2026-12-21T22:23:00.0788329Z     Timeout:  500ms
+2026-12-21T22:23:00.0788719Z 
+2026-12-21T22:23:00.0789260Z     Call log:
+2026-12-21T22:23:00.0790072Z       - Expect "toHaveText" locator('#total') with timeout 500ms
+2026-12-21T22:23:00.0790794Z       - waiting for locator('#total')
+2026-12-21T22:23:00.0791595Z         6 × locator resolved to <span id="total">41</span>
+2026-12-21T22:23:00.0792141Z           - unexpected value "41"
+2026-12-21T22:23:00.0792472Z 
+2026-12-21T22:23:00.0792478Z 
+2026-12-21T22:23:00.0821111Z       18 |     })
+2026-12-21T22:23:00.0821657Z       19 |     await test.step('read the total', async () => {
+2026-12-21T22:23:00.0822464Z     > 20 |       await expect(p.locator('#total')).toHaveText('42', { timeout: 500 })
+2026-12-21T22:23:00.0823199Z          |                                         ^
+2026-12-21T22:23:00.0823658Z       21 |     })
+2026-12-21T22:23:00.0823979Z       22 |   })
+2026-12-21T22:23:00.0824263Z       23 |
+2026-12-21T22:23:00.0824824Z         at /home/runner/work/mitoshi/mitoshi/e2e/browser/tests/shop.spec.ts:20:41
+2026-12-21T22:23:00.0825737Z         at /home/runner/work/mitoshi/mitoshi/e2e/browser/tests/shop.spec.ts:19:5
+2026-12-21T22:23:00.0826267Z 
+2026-12-21T22:23:00.0827583Z     attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+2026-12-21T22:23:00.0828684Z     test-results/shop-shop-shows-the-total-desktop/test-failed-1.png
+2026-12-21T22:23:00.0830119Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+2026-12-21T22:23:00.0830659Z 
+2026-12-21T22:23:00.0831291Z     attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+2026-12-21T22:23:00.0832203Z     test-results/shop-shop-shows-the-total-desktop/video.webm
+2026-12-21T22:23:00.0833233Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+2026-12-21T22:23:00.0833770Z 
+2026-12-21T22:23:00.0834196Z     Error Context: test-results/shop-shop-shows-the-total-desktop/error-context.md
+2026-12-21T22:23:00.0834824Z 
+2026-12-21T22:23:00.0835478Z     attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+2026-12-21T22:23:00.0836432Z     test-results/shop-shop-shows-the-total-desktop/trace.zip
+2026-12-21T22:23:00.0836997Z     Usage:
+2026-12-21T22:23:00.0837181Z 
+2026-12-21T22:23:00.0837636Z         npx playwright show-trace test-results/shop-shop-shows-the-total-desktop/trace.zip
+2026-12-21T22:23:00.0838662Z 
+2026-12-21T22:23:00.0839440Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+2026-12-21T22:23:00.0839959Z 
+2026-12-21T22:23:00.0840449Z     Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+2026-12-21T22:23:00.0840989Z 
+2026-12-21T22:23:00.0841229Z     Error: expect(locator).toHaveText(expected) failed
+2026-12-21T22:23:00.0841644Z 
+2026-12-21T22:23:00.0841803Z     Locator:  locator('#total')
+2026-12-21T22:23:00.0842227Z     Expected: "42"
+2026-12-21T22:23:00.0842598Z     Received: "41"
+2026-12-21T22:23:00.0842934Z     Timeout:  500ms
+2026-12-21T22:23:00.0843201Z 
+2026-12-21T22:23:00.0843339Z     Call log:
+2026-12-21T22:23:00.0843854Z       - Expect "toHaveText" locator('#total') with timeout 500ms
+2026-12-21T22:23:00.0844516Z       - waiting for locator('#total')
+2026-12-21T22:23:00.0845204Z         6 × locator resolved to <span id="total">41</span>
+2026-12-21T22:23:00.0845804Z           - unexpected value "41"
+2026-12-21T22:23:00.0846108Z 
+2026-12-21T22:23:00.0846114Z 
+2026-12-21T22:23:00.0846253Z       18 |     })
+2026-12-21T22:23:00.0846694Z       19 |     await test.step('read the total', async () => {
+2026-12-21T22:23:00.0847519Z     > 20 |       await expect(p.locator('#total')).toHaveText('42', { timeout: 500 })
+2026-12-21T22:23:00.0848221Z          |                                         ^
+2026-12-21T22:23:00.0848652Z       21 |     })
+2026-12-21T22:23:00.0849195Z       22 |   })
+2026-12-21T22:23:00.0849513Z       23 |
+2026-12-21T22:23:00.0850076Z         at /home/runner/work/mitoshi/mitoshi/e2e/browser/tests/shop.spec.ts:20:41
+2026-12-21T22:23:00.0851008Z         at /home/runner/work/mitoshi/mitoshi/e2e/browser/tests/shop.spec.ts:19:5
+2026-12-21T22:23:00.0851726Z 
+2026-12-21T22:23:00.0852416Z     attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+2026-12-21T22:23:00.0853475Z     test-results/shop-shop-shows-the-total-desktop-retry1/test-failed-1.png
+2026-12-21T22:23:00.0854538Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+2026-12-21T22:23:00.0855007Z 
+2026-12-21T22:23:00.0855609Z     attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+2026-12-21T22:23:00.0856593Z     test-results/shop-shop-shows-the-total-desktop-retry1/video.webm
+2026-12-21T22:23:00.0857674Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+2026-12-21T22:23:00.0858200Z 
+2026-12-21T22:23:00.0858678Z     Error Context: test-results/shop-shop-shows-the-total-desktop-retry1/error-context.md
+2026-12-21T22:23:00.0859634Z 
+2026-12-21T22:23:00.0860357Z     attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+2026-12-21T22:23:00.0861359Z     test-results/shop-shop-shows-the-total-desktop-retry1/trace.zip
+2026-12-21T22:23:00.0862305Z     Usage:
+2026-12-21T22:23:00.0862496Z 
+2026-12-21T22:23:00.0863009Z         npx playwright show-trace test-results/shop-shop-shows-the-total-desktop-retry1/trace.zip
+2026-12-21T22:23:00.0863702Z 
+2026-12-21T22:23:00.0864260Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+2026-12-21T22:23:00.0864764Z 
+2026-12-21T22:23:00.1839243Z [8/10] [desktop] › tests/title.spec.ts:5:3 › shows the title, visit 1
+2026-12-21T22:23:00.6420550Z [9/10] [desktop] › tests/title.spec.ts:5:3 › shows the title, visit 2
+2026-12-21T22:23:00.6779889Z [10/10] [desktop] › tests/shop.spec.ts:24:3 › shop › finds the item on a retry
+2026-12-21T22:23:00.9681419Z [11/10] [desktop] › tests/title.spec.ts:5:3 › shows the title, visit 3
+2026-12-21T22:23:01.2120946Z [12/10] [desktop] › tests/title.spec.ts:5:3 › shows the title, visit 4
+2026-12-21T22:23:01.9251922Z [13/10] (retries) [desktop] › tests/shop.spec.ts:24:3 › shop › finds the item on a retry (retry #1)
+2026-12-21T22:23:02.3068683Z   3) [desktop] › tests/shop.spec.ts:24:3 › shop › finds the item on a retry ────────────────────────
+2026-12-21T22:23:02.3069903Z 
+2026-12-21T22:23:02.3070227Z     Error: expect(locator).toHaveText(expected) failed
+2026-12-21T22:23:02.3070674Z 
+2026-12-21T22:23:02.3070841Z     Locator:  locator('#count')
+2026-12-21T22:23:02.3071266Z     Expected: "9"
+2026-12-21T22:23:02.3071605Z     Received: "0"
+2026-12-21T22:23:02.3071930Z     Timeout:  300ms
+2026-12-21T22:23:02.3072145Z 
+2026-12-21T22:23:02.3072269Z     Call log:
+2026-12-21T22:23:02.3072733Z       - Expect "toHaveText" locator('#count') with timeout 300ms
+2026-12-21T22:23:02.3073353Z       - waiting for locator('#count')
+2026-12-21T22:23:02.3074732Z         6 × locator resolved to <span id="count">0</span>
+2026-12-21T22:23:02.3075344Z           - unexpected value "0"
+2026-12-21T22:23:02.3075640Z 
+2026-12-21T22:23:02.3075669Z 
+2026-12-21T22:23:02.3076011Z       24 |   test('finds the item on a retry', async ({ page: p }, info) => {
+2026-12-21T22:23:02.3076675Z       25 |     await p.goto(page)
+2026-12-21T22:23:02.3077421Z     > 26 |     await expect(p.locator('#count')).toHaveText(info.retry ? '0' : '9', { timeout: 300 })
+2026-12-21T22:23:02.3078216Z          |                                       ^
+2026-12-21T22:23:02.3078674Z       27 |   })
+2026-12-21T22:23:02.3079207Z       28 |
+2026-12-21T22:23:02.3079734Z       29 |   test('knows that the discount is wrong', async ({ page: p }) => {
+2026-12-21T22:23:02.3080622Z         at /home/runner/work/mitoshi/mitoshi/e2e/browser/tests/shop.spec.ts:26:39
+2026-12-21T22:23:02.3081167Z 
+2026-12-21T22:23:02.3081811Z     attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+2026-12-21T22:23:02.3082827Z     test-results/shop-shop-finds-the-item-on-a-retry-desktop/test-failed-1.png
+2026-12-21T22:23:02.3083948Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+2026-12-21T22:23:02.3084739Z 
+2026-12-21T22:23:02.3085337Z     attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+2026-12-21T22:23:02.3086298Z     test-results/shop-shop-finds-the-item-on-a-retry-desktop/video.webm
+2026-12-21T22:23:02.3087363Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+2026-12-21T22:23:02.3087862Z 
+2026-12-21T22:23:02.3088357Z     Error Context: test-results/shop-shop-finds-the-item-on-a-retry-desktop/error-context.md
+2026-12-21T22:23:02.3089208Z 
+2026-12-21T22:23:02.3089868Z     attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+2026-12-21T22:23:02.3090860Z     test-results/shop-shop-finds-the-item-on-a-retry-desktop/trace.zip
+2026-12-21T22:23:02.3091519Z     Usage:
+2026-12-21T22:23:02.3091701Z 
+2026-12-21T22:23:02.3092213Z         npx playwright show-trace test-results/shop-shop-finds-the-item-on-a-retry-desktop/trace.zip
+2026-12-21T22:23:02.3092963Z 
+2026-12-21T22:23:02.3093497Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+2026-12-21T22:23:02.3094000Z 
+2026-12-21T22:23:02.3094006Z 
+2026-12-21T22:23:02.3094517Z [14/10] [desktop] › tests/shop.spec.ts:29:3 › shop › knows that the discount is wrong
+2026-12-21T22:23:02.7645856Z [15/10] [desktop] › tests/shop.spec.ts:35:8 › shop › pays with a gift card
+2026-12-21T22:23:02.8778198Z   2 failed
+2026-12-21T22:23:02.8779353Z     [desktop] › tests/look.spec.ts:5:1 › keeps the look of the page @visual ────────────────────────
+2026-12-21T22:23:02.8780322Z     [desktop] › tests/shop.spec.ts:13:3 › shop › shows the total ───────────────────────────────────
+2026-12-21T22:23:02.8780778Z   1 flaky
+2026-12-21T22:23:02.8781740Z     [desktop] › tests/shop.spec.ts:24:3 › shop › finds the item on a retry ─────────────────────────
+2026-12-21T22:23:02.8782508Z   1 skipped
+2026-12-21T22:23:02.8782778Z   6 passed (8.5s)
+2026-12-21T22:23:02.9029326Z ##[error]Process completed with exit code 1.

@@ -37,21 +37,29 @@ const (
 
 func main() {
 	out := flag.String("out", "web/public/demo", "folder of the sample data")
+	only := flag.String("only", "", "write the files of this repository and the ones that count every repository, and no other")
 	flag.Parse()
-	if err := run(*out, os.Stdout); err != nil {
+	if err := run(*out, *only, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "demo:", err)
 		os.Exit(1)
 	}
 }
 
-func run(dir string, log io.Writer) error {
+func run(dir, only string, log io.Writer) error {
 	w, err := simulate(dir)
 	if err != nil {
 		return err
 	}
+	if only != "" && w.repo(owner+only) == nil {
+		return fmt.Errorf("no repository has the name %q", only)
+	}
 	g := newWriter(w, dir)
 	g.fleet()
 	for _, r := range w.repos {
+		if only != "" && r.spec.name != only {
+			g.keep(r)
+			continue
+		}
 		g.repository(r)
 		g.pulls(r)
 		fmt.Fprintln(log, r.describe(w.rows[r.full]))
@@ -96,7 +104,11 @@ func simulate(dir string) (*world, error) {
 		}
 		repos = append(repos, r)
 	}
-	return newWorld(repos, newest, authored)
+	w, err := newWorld(repos, newest, authored)
+	if err != nil {
+		return nil, err
+	}
+	return w, w.upload(dir)
 }
 
 func runJobs(v model.RunView) []model.Job {
@@ -150,6 +162,7 @@ type writer struct {
 	dir     string
 	handler http.Handler
 	names   map[string]bool
+	kept    []string
 	err     error
 }
 
@@ -207,6 +220,14 @@ func (g *writer) put(name string, data []byte) {
 	g.names[name] = true
 }
 
+func (g *writer) keep(r *simRepo) {
+	g.kept = append(g.kept, "fleet/"+r.spec.name+"/")
+	for _, j := range shown(r).run.Jobs {
+		name := strconv.FormatInt(j.ID, 10)
+		g.names["logs/"+name+".txt"], g.names["samples/"+name+".json"] = true, true
+	}
+}
+
 func (g *writer) sweep() {
 	for _, folder := range []string{"fleet", "logs", "samples"} {
 		if g.err != nil {
@@ -222,7 +243,8 @@ func (g *writer) sweep() {
 			}
 			name = filepath.ToSlash(name)
 			job, _, _ := strings.Cut(d.Name(), ".")
-			if g.names[name] || folder != "fleet" && len(job) != simulatedID {
+			mine := func(kept string) bool { return strings.HasPrefix(name, kept) }
+			if g.names[name] || slices.ContainsFunc(g.kept, mine) || folder != "fleet" && len(job) != simulatedID {
 				return nil
 			}
 			return os.Remove(path)
@@ -303,6 +325,10 @@ func (g *writer) run(base string, r *simRepo) {
 	for _, part := range []string{"graph", "diagnosis", "attempts", "annotations", "artifacts", "workflow", "tests", "e2e", "e2e/timeline", "e2e/compare", "e2e/causes", "interface", "a11y"} {
 		g.json(base+"run/"+part+".json", g.get("run/"+part, ask...))
 	}
+	if r.spec.name == shopName {
+		g.json(base+"run/cache.json", g.get("run/cache", ask...))
+		g.tests(base, s, ask)
+	}
 	samples, _ := g.w.Samples(context.Background(), s.run)
 	for _, j := range s.run.Jobs {
 		name := strconv.FormatInt(j.ID, 10)
@@ -312,6 +338,21 @@ func (g *writer) run(base string, r *simRepo) {
 			list = []model.Sample{}
 		}
 		g.value("samples/"+name+".json", list)
+	}
+}
+
+func (g *writer) tests(base string, s *simRun, ask []string) {
+	rec, err := g.w.E2EReport(context.Background(), s.run, nil)
+	if err != nil && g.err == nil {
+		g.err = err
+	}
+	for _, r := range rec.Runs {
+		if r.Run.Framework != model.E2EPlaywright {
+			continue
+		}
+		for _, t := range r.Tests {
+			g.json(base+"run/e2e/test/"+t.Test.ID+".json", g.get("run/e2e/test", append(slices.Clone(ask), "test", t.Test.ID)...))
+		}
 	}
 }
 
@@ -325,7 +366,11 @@ func (g *writer) pulls(r *simRepo) {
 		}
 		g.json("pr/context-"+n+".json", g.get("pr/context", ask...))
 		g.json("pr/files-"+n+".json", g.get("pr/files", ask...))
-		g.value("pr/e2e-"+n+".json", map[string]any{"repo": r.full, "number": p.number, "sha": r.headOf(p), "runs": []any{}, "reading": 0, "looking": 0, "not_read": 0})
+		if p.branch == savedCard && r.spec.name == shopName {
+			g.json("pr/e2e-"+n+".json", g.get("pr/e2e", ask...))
+		} else {
+			g.value("pr/e2e-"+n+".json", map[string]any{"repo": r.full, "number": p.number, "sha": r.headOf(p), "runs": []any{}, "reading": 0, "looking": 0, "not_read": 0})
+		}
 		g.value("pr/interface-"+n+".json", model.UIPull{Repo: r.full, Number: p.number, SHA: r.headOf(p), Runs: []model.UIPullRun{}})
 	}
 }

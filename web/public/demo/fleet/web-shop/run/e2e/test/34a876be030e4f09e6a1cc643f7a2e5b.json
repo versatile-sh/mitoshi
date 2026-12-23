@@ -1,0 +1,12 @@
+{
+ "framework": "playwright",
+ "source": "playwright-blob",
+ "unavailable": [
+  "shards"
+ ],
+ "test": {"id":"34a876be030e4f09e6a1cc643f7a2e5b","spec":"tests/address.spec.ts","project":"","title_path":["Addresses","shows the addresses in the order they were added"],"line":65,"outcome":"passed","expected":"passed","duration_ms":3004,"retries":0,"media_count":0,"pictures":0},
+ "attempts": [
+  {"retry":0,"status":"passed","started_at":"2026-12-18T15:45:01.721Z","duration_ms":3004,"worker":0,"parallel":0,"machine":"browser-tests","errors":[],"steps":[{"title":"Before Hooks","category":"hook","depth":0,"offset_ms":58,"duration_ms":210},{"title":"Navigate to \"/account/addresses\"","category":"pw:api","depth":0,"offset_ms":326,"duration_ms":740},{"title":"Expect \"toBeVisible\"","category":"expect","depth":0,"offset_ms":1124,"duration_ms":1604},{"title":"After Hooks","category":"hook","depth":0,"offset_ms":2786,"duration_ms":160}],"media":[]}
+ ],
+ "spec_media": []
+}

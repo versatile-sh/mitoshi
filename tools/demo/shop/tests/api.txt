@@ -1,0 +1,111 @@
+api/basket.test.ts | Basket
+creates a basket
+adds a product
+changes the amount
+removes a product
+refuses more products than are in stock
+answers 404 for a basket that does not exist
+
+api/coupons.test.ts | Discount codes
+takes ten percent off
+takes a fixed amount off
+gives free delivery
+refuses a code that has ended
+refuses a code that was used before
+answers 404 for a code that does not exist
+
+api/addresses.test.ts | Addresses
+lists the addresses of a customer
+adds an address
+changes an address
+removes an address
+refuses an address without a street
+hides the addresses of other customers
+
+api/cards.test.ts | Saved cards
+saves a card
+lists the cards with four digits only
+removes a card
+refuses a card that has expired
+never answers with the whole number
+hides the cards of other customers
+
+api/customers.test.ts | Customers
+creates an account
+changes the name
+refuses an email address that is taken
+sends the data of the customer
+deletes the account
+answers 401 without a session
+
+api/delivery.test.ts | Delivery
+lists the delivery days of a postcode
+knows the price of express delivery
+gives free delivery from 50 euros
+refuses a country without delivery
+leaves out holidays
+answers 422 for a wrong postcode
+
+api/invoices.test.ts | Invoices
+creates an invoice for an order
+writes the tax of every product
+numbers the invoices without a gap
+sends the invoice as a file
+corrects an invoice after a return
+hides the invoices of other customers
+
+api/orders.test.ts | Orders
+creates an order from a basket
+lists the orders, newest first
+answers with one order
+cancels an order before it is sent
+refuses to cancel an order that was sent
+hides the orders of other customers
+
+api/payments.test.ts | Payments
+pays with a new card
+pays with a saved card
+gives the money back after a return
+asks the bank to confirm the payment
+does not take the money twice
+answers 402 when the bank says no
+
+api/products.test.ts | Products
+lists the products of a category
+answers with one product
+sorts by price
+filters by size
+sends 24 products for a page
+answers 404 for a product that is gone
+
+api/reviews.test.ts | Reviews
+adds a review
+refuses a review without stars
+refuses a review of a product that was not bought
+counts the average of the stars
+hides a review that was reported
+lists the newest reviews first
+
+api/search.test.ts | Search
+finds a product by its name
+finds a product by its number
+forgives a spelling mistake
+answers with ten suggestions
+leaves out products that are gone
+answers with an empty list when nothing fits
+
+api/sessions.test.ts | Sessions
+signs in with an email address
+signs out on every device
+refuses a wrong password
+stops after five wrong passwords
+ends a session after thirty days
+answers 401 for a session that has ended
+
+api/stock.test.ts | Stock
+knows how many are left
+keeps a product for fifteen minutes
+gives a product back when the basket is empty
+counts the stock of every store
+never sells more than there is
+says when a product comes back

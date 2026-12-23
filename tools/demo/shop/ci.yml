@@ -1,0 +1,231 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "40 1 * * *"
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    name: Install
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v5
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Install packages
+        run: npm ci
+      - name: Save the cache
+        uses: actions/cache/save@v4
+        with:
+          path: node_modules
+          key: packages-${{ github.run_id }}
+
+  lint:
+    name: Lint
+    needs: install
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v5
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Restore packages
+        uses: actions/cache/restore@v4
+        with:
+          path: node_modules
+          key: packages-${{ github.run_id }}
+          fail-on-cache-miss: true
+      - name: Run the linter
+        run: npm run lint
+
+  types:
+    name: Type check
+    needs: install
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v5
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Restore packages
+        uses: actions/cache/restore@v4
+        with:
+          path: node_modules
+          key: packages-${{ github.run_id }}
+          fail-on-cache-miss: true
+      - name: Check the types
+        run: npm run types
+
+  unit:
+    name: Unit tests
+    needs: install
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v5
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Restore packages
+        uses: actions/cache/restore@v4
+        with:
+          path: node_modules
+          key: packages-${{ github.run_id }}
+          fail-on-cache-miss: true
+      - name: Run the unit tests
+        run: npm test -- --ci --json --outputFile=reports/unit-tests.json
+      - name: Save the report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: unit-tests
+          path: reports/unit-tests.json
+
+  build:
+    name: Build
+    needs: install
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v5
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Restore packages
+        uses: actions/cache/restore@v4
+        with:
+          path: node_modules
+          key: packages-${{ github.run_id }}
+          fail-on-cache-miss: true
+      - name: Build the shop
+        run: npm run build
+      - name: Save the build
+        uses: actions/upload-artifact@v5
+        with:
+          name: shop-build
+          path: build/
+          if-no-files-found: error
+
+  api:
+    name: API tests
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v5
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Restore packages
+        uses: actions/cache/restore@v4
+        with:
+          path: node_modules
+          key: packages-${{ github.run_id }}
+          fail-on-cache-miss: true
+      - name: Start the database
+        run: docker compose up --wait database
+      - name: Run the API tests
+        run: npm run test:api
+      - name: Save the report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: api-tests
+          path: reports/api-tests.xml
+
+  image:
+    name: Docker image
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v5
+      - name: Set up Docker
+        uses: docker/setup-buildx-action@v3
+      - name: Build the image
+        uses: ./.github/actions/build-image
+        with:
+          image: ghcr.io/versatile-sh/web-shop
+          cache: image-layers
+      - name: Save the image
+        run: docker push ghcr.io/versatile-sh/web-shop:${GITHUB_SHA::7}
+
+  browser:
+    name: Browser tests
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v5
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Install packages
+        uses: ./.github/actions/install-packages
+        with:
+          cache: browser-packages
+      - name: Install the browser
+        run: npx playwright install --with-deps chromium
+      - name: Start the shop
+        run: npm run shop:start
+      - name: Run the browser tests
+        run: npx playwright test --workers=1 --retries=1
+        env:
+          SHOP_URL: http://127.0.0.1:3000
+      - name: Save the report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: browser-tests
+          path: reports/browser-tests/
+
+  preview:
+    name: Deploy preview
+    needs: [browser, api, image]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v5
+      - name: Get the build
+        uses: actions/download-artifact@v6
+        with:
+          name: shop-build
+          path: build/
+      - name: Deploy the preview
+        run: npm run deploy:preview
+
+  checks:
+    name: All checks
+    if: always()
+    needs: [install, lint, types, unit, build, api, image, browser, preview]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the other jobs
+        env:
+          JOBS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$JOBS"
+          jq -e 'all(.[]; .result == "success")' <<< "$JOBS" > /dev/null

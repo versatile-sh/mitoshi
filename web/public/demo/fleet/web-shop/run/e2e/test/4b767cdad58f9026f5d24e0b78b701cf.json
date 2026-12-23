@@ -1,0 +1,12 @@
+{
+ "framework": "playwright",
+ "source": "playwright-blob",
+ "unavailable": [
+  "shards"
+ ],
+ "test": {"id":"4b767cdad58f9026f5d24e0b78b701cf","spec":"tests/cards.spec.ts","project":"","title_path":["Saved cards","shows only the last four digits"],"line":33,"outcome":"passed","expected":"passed","duration_ms":2192,"retries":0,"media_count":0,"pictures":0},
+ "attempts": [
+  {"retry":0,"status":"passed","started_at":"2026-12-18T15:46:14.478Z","duration_ms":2192,"worker":0,"parallel":0,"machine":"browser-tests","errors":[],"steps":[{"title":"Before Hooks","category":"hook","depth":0,"offset_ms":58,"duration_ms":210},{"title":"Navigate to \"/account/cards\"","category":"pw:api","depth":0,"offset_ms":326,"duration_ms":740},{"title":"Expect \"toBeVisible\"","category":"expect","depth":0,"offset_ms":1124,"duration_ms":792},{"title":"After Hooks","category":"hook","depth":0,"offset_ms":1974,"duration_ms":160}],"media":[]}
+ ],
+ "spec_media": []
+}

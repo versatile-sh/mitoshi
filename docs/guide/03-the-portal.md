@@ -1,6 +1,6 @@
 # The portal
 
-The dashboard served by `serve`, `watch` and `server`. Navigation is on the left; press `?` for shortcuts and `ctrl+k` (or `cmd+k`) for the command palette. Chords: `g` then `o` Home, `r` Runs, `p` PRs, `R` Repositories, `i` Insights, `f` Failures, `l` Logs, `t` Trends, `m` Local runs, `s` Settings; `/` search, `[` sidebar, `a` the AI assistant when the operator turned it on (see [the AI assistant](18-ai-assistant.md)).
+The dashboard served by `serve`, `watch` and `server`. Navigation is on the left; press `?` for shortcuts and `ctrl+k` (or `cmd+k`) for the [search](#search). Chords: `g` then `o` Home, `r` Runs, `p` PRs, `R` Repositories, `i` Insights, `f` Failures, `l` Logs, `t` Trends, `m` Local runs, `s` Settings; `/` search, `[` sidebar, `a` the AI assistant when the operator turned it on (see [the AI assistant](18-ai-assistant.md)).
 
 Every page follows the repositories, time range and variables chosen in the top bar. Text that comes from CI (step names, titles, log lines) is shown escaped.
 
@@ -21,6 +21,25 @@ Branch type follows the `ref_class` the server puts on each run. A run cached be
 **Saved views** keep a set of filters and a time range under a name. The **Views** button next to the filters lists them: pick one to apply it, copy its link, delete it, or save what is set now. A view holds the filters of the page it was saved on (the repository only on fleet pages) and its time range. A name is 1 to 40 characters and unique, and a browser keeps at most 20 views. Views are stored in this browser only; to share one, copy its link.
 
 **Compare to previous period** is a switch in the header of a repository's Trends page (address `compare=prev`). It sets the selected range against the range of the same length that ends where it starts. See [Trends](#trends).
+
+## Search
+
+`ctrl+k`, `cmd+k` or `/` opens the search over whatever page you are on. It finds pages and their tabs, repositories, workflows, runs, pull requests, the jobs of a run you opened, settings and actions such as **Run failed jobs again**, **Cancel run**, **Follow** or **Copy link**. Type any part of a name, a number (`#712`, `ci #69`), a branch, or paste a GitHub link to open the same thing here. The letters that match are underlined, and before you type it lists where you were lately, what is running and what you can do on this page. Every word must match, so `vtc logs` finds the Logs tab of `vtc`.
+
+| Key | |
+|---|---|
+| `Up`, `Down`, `Home`, `End` | Move through the results |
+| `Enter` | Open, or do what the action says |
+| `ctrl+enter` | Open in a new tab |
+| `Tab` | The other actions of the marked result |
+| `alt+s` | Keep the marked repository as a favourite, or take it out |
+| `Esc` | Close |
+
+The places you opened lately are kept in this browser only.
+
+## The right mouse button
+
+A right click on a run, a job, a step, a line of a log, a test, a pull request, a workflow or a repository opens what you can do with it: open it here, in a new tab or on GitHub, copy its link, its name, its command or its failing lines, follow it, run it again or cancel it. On touch hold it for a moment; on the keyboard use the menu key or `shift+F10`. What changes something asks first, and what your role does not allow says why. `shift` with a right click opens the menu of your browser, and so does a right click on selected text or in a field.
 
 ## Charts and panels
 
@@ -47,7 +66,7 @@ The empty panels of first use say why they are empty and give the one command or
 
 ## The menu
 
-Ten entries, in three groups. Pages that answer the same question share one entry, and a switch beside the title moves between them. Each keeps its own address and its own name in the command palette, so `queue` or `flaky` still finds it.
+Ten entries, in three groups. Pages that answer the same question share one entry, and a switch beside the title moves between them. Each keeps its own address and its own name in the search, so `queue` or `flaky` still finds it.
 
 | Entry | What it shows |
 |---|---|

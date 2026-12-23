@@ -26,6 +26,16 @@
     opacity: 0;
   }
 }
+@keyframes line-grows {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes line-shrinks {
+  from {
+    transform: scaleX(1);
+  }
+}
 @keyframes view-in {
   from {
     opacity: 0;

@@ -1,10 +1,11 @@
 import type { IconName } from './Icon'
 import { lazyOverlay } from './lazy'
 
-/** Where the menu opens: at the point of a press, or below the element the keyboard is on. `from` gets the focus back. */
+/** Where the menu opens: at the point of a press, or below the element `from`, which gets the focus back unless `back` is named. */
 export type ContextMenuPlace = {
   at: { x: number; y: number; touch: boolean } | null
   from: Element
+  back?: Element
 }
 
 /** `to` makes it a link that opens in a new tab; `done` is what an item says once its promise is kept, before the menu closes. */
