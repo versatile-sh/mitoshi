@@ -135,7 +135,7 @@
 }
 .cv-name {
   min-inline-size: 0;
-  overflow: hidden;
+  overflow-x: clip;
   font-size: calc(var(--text-label) * var(--text));
   font-weight: 600;
   line-height: 1.2;
@@ -258,16 +258,16 @@
   display: flex;
   gap: 0.3em;
   min-inline-size: 0;
-  overflow: hidden;
+  overflow-x: clip;
   color: var(--fg-soft);
   font-size: calc(var(--text-meta) * var(--text));
-  line-height: 1.2;
+  line-height: min(1.2em, 21px);
   white-space: nowrap;
 }
 .cv-leg-start,
 .cv-leg-end {
   min-inline-size: 0;
-  overflow: hidden;
+  overflow-x: clip;
   text-overflow: ellipsis;
 }
 .cv-leg-start {
@@ -299,23 +299,47 @@
 .cv-node:is([data-detail='most'], [data-detail='names']) .cv-count,
 .cv-node[data-detail='names'] :is(.cv-head > em, .cv-notes > .strip-note:not(.is-miss)),
 .cv-node[data-detail='names'] .strip-word,
-.cv-node[data-detail='names'].is-shut :is(.strip, .cv-legs),
+.cv-node[data-detail='names'].is-shut > .cv-job > .strip,
 .cv-notes.is-full .strip-word,
 .cv-node[data-detail='most'] .is-wait:not(:only-child) > .strip-word,
 [data-row-detail='names'] > .cv-leg > :is(.status-icon, .cv-leg-name) {
   display: none;
 }
-.cv-node[data-detail='names']:has(.strip-cache.is-miss) .cv-head {
-  padding-inline-end: calc(2.5rem * var(--text));
+.cv-node[data-detail='names'] {
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+.cv-node[data-detail='names']:not(.has-fold),
+.cv-node[data-detail='names'] > .cv-job:only-child {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.cv-node[data-detail='names'] > .cv-job:only-child {
+  display: grid;
+  grid-area: 1 / 1 / -1 / -1;
+  align-content: center;
+}
+.cv-node.has-fold[data-detail='names'] > .cv-job {
+  grid-column: 1 / -2;
+}
+.cv-node[data-detail='names'] :is(.cv-foot, .cv-notes) {
+  display: contents;
 }
 .cv-node[data-detail='names'] .strip-cache.is-miss {
-  position: absolute;
-  inset-block-start: calc(16px - 0.55em);
-  inset-inline-end: 8px;
+  grid-area: 1 / -2 / auto / -1;
+  place-self: center end;
   font-size: calc(var(--text-meta) * var(--text));
 }
-.cv-node[data-detail='names'] .cv-foot {
-  border-color: transparent;
+.cv-node[data-detail='names'] > .cv-foot .strip-cache {
+  margin-inline-end: 10px;
+}
+.cv-node[data-detail='names'] > .cv-job > .strip {
+  grid-area: 2 / 1 / auto / -1;
+}
+.cv-node[data-detail='names'] > .cv-legs {
+  grid-column: 1 / -1;
+}
+[data-row-detail='names'] > .cv-leg {
+  block-size: 100%;
 }
 .cv-leg em {
   color: var(--muted);
@@ -327,10 +351,13 @@
 .cv-leg .strip-piece:not(.is-fail, .is-miss) {
   min-inline-size: 1.5px;
 }
+.cv-node[data-detail='names'].is-shut {
+  grid-template-rows: auto auto 1fr;
+}
 .cv-node[data-detail='names'].is-shut > .cv-fold {
-  grid-area: 1 / 1 / auto / -1;
+  grid-area: 2 / 1 / auto / -1;
   justify-self: start;
-  margin: 36px 0 0 10px;
+  margin: 0 0 0 10px;
 }
 [data-keyboard-focus].cv-job:focus-visible,
 [data-keyboard-focus].cv-leg:focus-visible {

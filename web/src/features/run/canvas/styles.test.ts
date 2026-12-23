@@ -43,6 +43,20 @@ describe('the styles of the canvas and of the timeline', () => {
   })
 })
 
+describe('a line that ends in an ellipsis', () => {
+  const lines = Object.values(ours)
+    .flatMap((css) => [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)])
+    .filter(([, , body = '']) => body.includes('text-overflow: ellipsis'))
+
+  it('is found in both views', () => {
+    expect(lines.length).toBeGreaterThan(3)
+  })
+
+  it('is cut at its side only, so that the tail of a g or a p stays also where the line is low', () => {
+    expect(lines.filter(([, , body = '']) => !body.includes('overflow-x: clip')).map(([, s]) => s)).toEqual([])
+  })
+})
+
 describe('the rules for a level of detail', () => {
   const levels = selectorsOf(ours).filter((s) =>
     /data-(?:row-)?detail/.test(partsOf(s).slice(0, -1).join(' ')),

@@ -206,6 +206,7 @@ const Fold = ({ box, lead, stop }: { box: Face; lead: JobView; stop: boolean }) 
       aria-label={`${box.legs.length} jobs of ${box.name}`}
       tabIndex={stop ? 0 : -1}
       data-context={inRun({ job: lead.id })}
+      data-layout-ignore="the button of the job keeps this place in its head free"
     >
       {box.legs.length}
       <Caret open={open} />

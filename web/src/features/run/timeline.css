@@ -206,7 +206,7 @@
 }
 .tl-text {
   min-inline-size: 0;
-  overflow: hidden;
+  overflow-x: clip;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -427,7 +427,7 @@
 .tl-word {
   position: absolute;
   inset: 0 auto auto 0;
-  overflow: hidden;
+  overflow-x: clip;
   color: var(--canvas);
   font-size: var(--text-micro);
   font-weight: 600;
