@@ -376,6 +376,10 @@ button.e2e-row-name {
 .e2e-one-body:has(> .attempts) {
   --page-stick: calc(var(--control-height) + var(--space-2));
 }
+#e2e-compare > .cell-head > .cell-actions > .popover {
+  flex: none;
+  max-inline-size: calc(100% - 8rem);
+}
 @media (max-width: 48rem) {
   #e2e-compare > .cell-head:has(> .cell-actions > :only-child) {
     flex-wrap: nowrap;
