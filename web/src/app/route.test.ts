@@ -95,6 +95,37 @@ describe('parseRoute', () => {
     })
     expect(parseRoute('#/pr/o/r/12?run=501')).toEqual({ name: 'pr', repo: 'o/r', number: 12 })
   })
+  it('keeps the open job of the pipeline of a pull request, on either of its views', () => {
+    const at = {
+      name: 'pr',
+      repo: 'o/r',
+      number: 12,
+      run: 501,
+      job: 7,
+      step: 3,
+      line: 40,
+      pane: 'logs',
+    } as const
+    for (const tab of ['pipeline', 'timeline'] as const) {
+      const open: Route = { ...at, tab }
+      expect(href(open)).toBe(`#/pr/o/r/12?tab=${tab}&run=501&job=7&step=3&line=40&pane=logs`)
+      expect(parseRoute(href(open))).toEqual(open)
+    }
+  })
+  it('drops a job that no run of the pull request holds', () => {
+    expect(parseRoute('#/pr/o/r/12?tab=pipeline&job=7')).toEqual({
+      name: 'pr',
+      repo: 'o/r',
+      number: 12,
+      tab: 'pipeline',
+    })
+    expect(parseRoute('#/pr/o/r/12?tab=tests&run=501&job=7')).toEqual({
+      name: 'pr',
+      repo: 'o/r',
+      number: 12,
+      tab: 'tests',
+    })
+  })
   it('round-trips the workflow file tab of a run', () => {
     const wf: Route = { name: 'run', repo: 'o/r', id: 9, attempt: 1, tab: 'workflow' }
     expect(parseRoute(href(wf))).toEqual(wf)
