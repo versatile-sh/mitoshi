@@ -2,7 +2,6 @@ package live
 
 import "context"
 
-// turn is held by the one who reads a view; whoever waits for it stops with the context.
 type turn chan struct{}
 
 func newTurn() turn { return make(turn, 1) }

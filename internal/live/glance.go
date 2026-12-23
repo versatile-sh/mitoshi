@@ -52,7 +52,6 @@ func (p *Poller) later(work func(ctx context.Context)) bool {
 	return true
 }
 
-// redraw makes the view of w from the run a look found. What else the page shows is read again once the run is over, and by the refresh of the page before that.
 func (p *Poller) redraw(ctx context.Context, r *repoState, w *watch, over bool) {
 	defer w.fetch.give()
 	ctx, cancel := context.WithTimeout(github.Waiting(ctx), lookPatience)
@@ -70,8 +69,6 @@ func (p *Poller) recent(g model.Glimpse, fresh time.Duration) bool {
 	return fresh == model.AnyAge || !g.At.IsZero() && p.now().Sub(g.At) < fresh
 }
 
-// overheard returns what became known of a run since held without a question, and the watch its pages are answered from.
-// An ended attempt that was asked for by its number says nothing of a newer one, so it counts only with old, or when it is the one that went on.
 func (p *Poller) overheard(r *repoState, id int64, held model.Glimpse, old bool) (model.Glimpse, *watch) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -109,7 +106,6 @@ func (r *repoState) usualLocked(workflow string) int {
 	return took[len(took)/2]
 }
 
-// look asks GitHub under the lock of w, unless somebody else did while it waited for that lock, and reports whether the page of w has to be drawn again.
 func (p *Poller) look(ctx context.Context, r *repoState, w *watch, held model.Glimpse, fresh time.Duration) (model.Glimpse, bool, error) {
 	known, _ := p.overheard(r, w.key.id, held, false)
 	if p.recent(known, fresh) {
@@ -139,8 +135,6 @@ func (r *repoState) attemptsLocked(id int64) map[int]model.Run {
 	return out
 }
 
-// ask reads the jobs of a run, and the run itself only while none of them runs, because then it may wait, have ended or begun again, and every five minutes.
-// Without news the run is over as before, and its jobs were not read. The run is asked for by its attempt in key.
 func (p *Poller) ask(ctx context.Context, r *repoState, key watchKey, was model.Glimpse, seen bool) (got model.Glimpse, news bool, _ error) {
 	run := was.Run
 	read := func(ctx context.Context, attempt int) (model.Run, error) {
@@ -193,7 +187,6 @@ func atWork(run model.Run) bool {
 	return run.Status == model.StatusInProgress && slices.ContainsFunc(run.Jobs, func(j model.Job) bool { return j.Status == model.StatusInProgress })
 }
 
-// askAgain reads a run that went on when a page asked for it before, and says when the run itself was read last.
 func (p *Poller) askAgain(ctx context.Context, r *repoState, key watchKey, run model.Run, whole time.Time) (model.Run, time.Time, error) {
 	got, _, err := p.ask(ctx, r, key, model.Glimpse{Run: run, RunAt: whole}, true)
 	return got.Run, got.RunAt, err
@@ -201,8 +194,6 @@ func (p *Poller) askAgain(ctx context.Context, r *repoState, key watchKey, run m
 
 func sameJobs(a, b model.Run) bool { return sameRun(a, b) && reflect.DeepEqual(a.Jobs, b.Jobs) }
 
-// show hands what a look found to the list of runs and to the watches of the run, and reports whether the page of w has to be drawn again.
-// A webhook that came during the look is newer than its answer and stays.
 func (p *Poller) show(r *repoState, w *watch, got *model.Glimpse, before map[int]model.Run) bool {
 	got.Run = p.settle(r, got.Run)
 	r.mu.Lock()
