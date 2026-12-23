@@ -1,7 +1,8 @@
 import { runHref } from '../../app/route'
 import type { JobView } from '../../model/types'
 import { Badge, Picker, RouteLink, Tip } from '../../ui'
-import { jobsOf, kindOfFailure, stepOf } from '../diagnosis/derive'
+import { plural } from '../../lib/format'
+import { jobNames, jobsOf, kindOfFailure, messageOf, stepOf } from '../diagnosis/derive'
 import type { Failure } from '../diagnosis/types'
 import { Said } from '../fleet/Said'
 import { FailureRow } from './FailureRow'
@@ -12,24 +13,56 @@ const nextStep = (hint: string): string => hint.replace(/\bthe excerpt\b/g, 'the
 
 const placeOf = (f: Failure): string => (f.file ? `${f.file}${f.line ? `:${f.line}` : ''}` : '')
 
+type EarlierProps = { f: Failure; first: Failure; more: number; jobs: readonly JobView[]; to: string }
+
+const Earlier = ({ f, first, more, jobs, to }: EarlierProps) => {
+  const own = jobsOf(first).some((id) => jobsOf(f).includes(id))
+  return (
+    <p className="failure-first">
+      <b>Start with</b>{' '}
+      <RouteLink className="goes" to={to}>
+        {first.title}
+      </RouteLink>
+      {more > 0 ? ` and ${plural(more, 'more failure')}` : ''}:{' '}
+      {own
+        ? 'that step had failed before this one ran.'
+        : `${jobNames(first, jobs)} had failed before this job ran, and this job needs it.`}
+    </p>
+  )
+}
+
 export type FailureBodyProps = {
   f: Failure
   list: readonly Failure[]
   jobs: readonly JobView[]
   repo: string
   shown: number
+  below: readonly string[]
+  hrefOf: (f: Failure) => string
   onOpen: (f: Failure) => void
   onJob: (job: number) => void
 }
 
-/** What a failure says, once each: its kind and place, what happened and what to do. A gate names the failures behind it instead, and each opens in place. */
-export const FailureBody = ({ f, list, jobs, repo, shown, onOpen, onJob }: FailureBodyProps) => {
+/** What a failure says, once each: its kind and place, what happened unless a log line `below` says it, and what to do. One that came after others leads to the first of them; a gate names those behind it instead. */
+export const FailureBody = ({
+  f,
+  list,
+  jobs,
+  repo,
+  shown,
+  below,
+  hrefOf,
+  onOpen,
+  onJob,
+}: FailureBodyProps) => {
   const ids = jobsOf(f)
   const nameOf = (id: number): string => jobs.find((j) => j.id === id)?.name ?? `job ${id}`
   const causes = list.filter((x) => f.upstream?.includes(x.id))
+  const [first] = causes
   const kind = kindOfFailure(f)
   const step = stepOf(f, jobs)
   const place = placeOf(f)
+  const message = messageOf(f, below)
   return (
     <div className="finding failure">
       <div className="finding-facts">
@@ -60,7 +93,10 @@ export const FailureBody = ({ f, list, jobs, repo, shown, onOpen, onJob }: Failu
           </RouteLink>
         ) : null}
       </div>
-      {causes.length > 0 ? (
+      {first && f.kind !== 'gate' ? (
+        <Earlier f={f} first={first} more={causes.length - 1} jobs={jobs} to={hrefOf(first)} />
+      ) : null}
+      {first && f.kind === 'gate' ? (
         <section className="failure-causes" aria-label="Fix these first">
           <p>
             This job only reports the result of the jobs it waits for. It turns green when{' '}
@@ -74,7 +110,7 @@ export const FailureBody = ({ f, list, jobs, repo, shown, onOpen, onJob }: Failu
         </section>
       ) : (
         <div className="failure-said">
-          {f.message && isNews(f.message, f.title) ? <p>{f.message}</p> : null}
+          {message && isNews(message, f.title) ? <p>{message}</p> : null}
           {f.hint ? (
             <p>
               <b>What to do:</b> <Said text={nextStep(f.hint)} />

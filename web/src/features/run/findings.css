@@ -116,8 +116,8 @@
 .finding-gaps .icon {
   vertical-align: -0.125em;
 }
-.failure .popover-trigger {
-  margin-block: calc((1lh - var(--control-height)) / 2);
+.failure > .finding-facts {
+  min-block-size: var(--control-height);
 }
 .failure-job {
   overflow: hidden;
