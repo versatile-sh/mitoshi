@@ -24,7 +24,7 @@ const RunPanelMenuStatic = ({ title, gate }: RunPanelMenuProps & { gate: Gate })
   </span>
 )
 
-/** The menu of a run panel (fullscreen, inspect, copy for AI, share link, and the table and the files of its charts); its chunk loads on first intent. */
+/** The menu of a run panel (maximise, inspect, copy for AI, share link, and the table and the files of its charts); its chunk loads on first intent. */
 export const RunPanelMenu = lazyTrigger<RunPanelMenuProps>(
   () => import('./sdk/RunPanelMenu').then((m) => m.RunPanelMenu),
   RunPanelMenuStatic,

@@ -6,6 +6,10 @@
   max-inline-size: 30rem;
   block-size: 1.25rem;
 }
+.tip-anchor:has(> .fx-strip) {
+  display: grid;
+  min-inline-size: 0;
+}
 .fx-mark {
   border-radius: var(--radius-key);
   background: var(--line);
@@ -29,15 +33,4 @@
   margin: 0;
   min-block-size: 1.4em;
   font-size: var(--text-label);
-}
-.fx-list {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--text-meta);
-}
-.fx-list li {
-  overflow-wrap: anywhere;
 }

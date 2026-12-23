@@ -30,12 +30,14 @@ type tracked struct {
 
 func newTracked(row model.Follow, now time.Time) *tracked {
 	t := &tracked{repo: row.Repo, id: row.ID, rows: map[string]model.Follow{}, state: row.State, next: now}
-	if !row.State.Over() {
+	st := row.State
+	if !st.Over() || st.Workflow == "" {
 		return t
 	}
-	t.held = model.Glimpse{At: row.State.CheckedAt, RunAt: row.State.CheckedAt, Run: model.Run{
-		RunRef: model.RunRef{Provider: "github", Repo: row.Repo, ID: row.ID, Attempt: row.State.Attempt},
-		Status: row.State.Status, Conclusion: row.State.Conclusion, UpdatedAt: row.State.EndedAt,
+	t.held = model.Glimpse{At: st.CheckedAt, RunAt: st.CheckedAt, Run: model.Run{
+		RunRef: model.RunRef{Provider: "github", Repo: row.Repo, ID: row.ID, Attempt: st.Attempt},
+		Number: st.Number, Workflow: st.Workflow, Title: st.Title, Branch: st.Branch, URL: st.URL,
+		Status: st.Status, Conclusion: st.Conclusion, CreatedAt: st.StartedAt, UpdatedAt: st.EndedAt,
 	}}
 	if len(row.Tell) == 0 {
 		t.next = row.State.NextAt

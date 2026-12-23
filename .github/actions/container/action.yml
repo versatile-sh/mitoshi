@@ -1,0 +1,48 @@
+name: container
+description: A container image from a cache, so that a job does not ask its registry; the job runs it as kept/<name>
+
+inputs:
+  name:
+    description: A file of this folder that holds the pinned reference of the image, without .image
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Read the pin
+      id: pin
+      shell: bash
+      env:
+        NAME: ${{ inputs.name }}
+      run: |
+        image=$(cat "$GITHUB_ACTION_PATH/$NAME.image")
+        echo "image=$image" >> "$GITHUB_OUTPUT"
+        echo "digest=${image##*:}" >> "$GITHUB_OUTPUT"
+    - id: read-image
+      if: github.event_name == 'pull_request'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/containers/${{ inputs.name }}.tar.zst
+        key: container-${{ inputs.name }}-${{ runner.arch }}-${{ steps.pin.outputs.digest }}
+    - id: keep-image
+      if: github.event_name != 'pull_request'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/containers/${{ inputs.name }}.tar.zst
+        key: container-${{ inputs.name }}-${{ runner.arch }}-${{ steps.pin.outputs.digest }}
+    - name: Load ${{ inputs.name }}
+      shell: bash
+      env:
+        NAME: ${{ inputs.name }}
+        IMAGE: ${{ steps.pin.outputs.image }}
+        KEPT: ${{ steps.read-image.outputs.cache-hit || steps.keep-image.outputs.cache-hit }}
+      run: |
+        file=$HOME/.cache/containers/$NAME.tar.zst
+        if [ "$KEPT" = true ]; then
+          zstd -dc "$file" | docker load
+          exit 0
+        fi
+        docker pull --quiet "$IMAGE"
+        docker tag "$IMAGE" "kept/$NAME"
+        mkdir -p "$(dirname "$file")"
+        docker save "kept/$NAME" | zstd -T0 --force -o "$file"

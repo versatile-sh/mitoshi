@@ -1,0 +1,21 @@
+name: kept
+description: Puts back a folder that the latest runs kept as an artifact
+
+inputs:
+  name:
+    description: Name of the artifact
+    required: true
+  path:
+    description: Folder to put its files in
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Put back ${{ inputs.name }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        NAME: ${{ inputs.name }}
+        INTO: ${{ inputs.path }}
+      run: bash "$GITHUB_ACTION_PATH/fetch.sh" "$NAME" "$INTO"

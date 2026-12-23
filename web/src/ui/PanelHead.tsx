@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Badge } from './Badge'
 import { Icon } from './Icon'
+import { RepoName } from './RepoName'
 import { RouteLink } from './RouteLink'
 import { Tip } from './Tip'
 import { Tooltip } from './Tooltip'
@@ -10,6 +11,7 @@ export type SeeAll = { to: string; label: string }
 export type PanelHeadProps = {
   id?: string | undefined
   title: string
+  about?: string | undefined
   info?: ReactNode
   meta?: ReactNode
   metaReserve?: string | undefined
@@ -23,6 +25,7 @@ export type PanelHeadProps = {
 export const PanelHead = ({
   id,
   title,
+  about,
   info,
   meta,
   metaReserve,
@@ -50,6 +53,11 @@ export const PanelHead = ({
           </Title>
         )}
       </Tooltip>
+      {about ? (
+        <span className="panel-about">
+          <RepoName repo={about} />
+        </span>
+      ) : null}
       {info ? (
         <Tip tip={info} placement="below" align="start">
           <Icon name="info" size={14} label={`About ${title}`} />

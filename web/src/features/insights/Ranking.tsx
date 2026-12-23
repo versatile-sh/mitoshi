@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { roomFor, useFirstRows } from '../../lib/firstRows'
 import { duration, plural } from '../../lib/format'
 import { nameOf } from '../../lib/repo'
 import { Button, capped, Cell, MultiSelect, Skeleton, Switch, Toolbar, type PanelAction } from '../../ui'
@@ -12,6 +13,19 @@ import { detectorNames, type FindingsCoverage, type Insight } from './types'
 
 const PAGE = 50
 const WHOLE = 14
+
+const rowKey = (i: Insight): string => i.key
+
+const Rows = ({ insights, one }: { insights: readonly Insight[]; one: boolean }) => {
+  const { rows, waiting } = useFirstRows(insights, rowKey)
+  return (
+    <ol className={one ? 'ins-list is-fleet is-one' : 'ins-list is-fleet'} style={roomFor(waiting)}>
+      {rows.map((i) => (
+        <InsightItem key={i.key} i={i} one={one} />
+      ))}
+    </ol>
+  )
+}
 
 const bandLabels = { high: 'High', medium: 'Medium', low: 'Low' }
 
@@ -98,7 +112,12 @@ export const Ranking = (props: RankingProps) => {
   const view = JSON.stringify(filter)
   const [more, setMore] = useState({ view, pages: 0 })
   const pages = more.view === view ? more.pages : 0
-  const { rows, hidden } = capped(shown, (room ? PAGE : WHOLE) + pages * PAGE)
+  const { rows, hidden } = useMemo(
+    () => (room ? { rows: shown, hidden: 0 } : capped(shown, WHOLE + pages * PAGE)),
+    [room, shown, pages],
+  )
+  const inPlace = picked === null
+  const items = useMemo(() => (inPlace ? [] : rows.map(insightItem)), [inPlace, rows])
   const names = useMemo(() => namesOf(insights), [insights])
   const detectors = Object.keys(names)
   const byDetector =
@@ -114,7 +133,7 @@ export const Ranking = (props: RankingProps) => {
   const all = shown.length === insights.length
   const total = finishedIn(coverage)
   const reads = total > 0 && (!one || coverage.runs_analysed < total)
-  const beside = picked !== null && shown.length > 0
+  const beside = !inPlace && shown.length > 0
   return (
     <Cell
       id="fleet-insights"
@@ -174,17 +193,13 @@ export const Ranking = (props: RankingProps) => {
               one={one}
               onFilter={onFilter}
             />
-          ) : picked === null ? (
-            <ol className={one ? 'ins-list is-fleet is-one' : 'ins-list is-fleet'}>
-              {rows.map((i) => (
-                <InsightItem key={i.key} i={i} one={one} />
-              ))}
-            </ol>
+          ) : inPlace ? (
+            <Rows insights={rows} one={one} />
           ) : (
-            <PickList label="Insights" items={rows.map(insightItem)} picked={picked} />
+            <PickList label="Insights" items={items} picked={picked} />
           )}
           {hidden > 0 ? (
-            <p className={picked === null ? 'ins-more' : 'ins-more pick-more'}>
+            <p className={inPlace ? 'ins-more' : 'ins-more pick-more'}>
               <Button
                 onClick={() => setMore({ view, pages: pages + 1 })}
               >{`Show ${Math.min(PAGE, hidden)} more`}</Button>

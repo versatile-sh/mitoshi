@@ -25,7 +25,7 @@ const overviewApi = api.injectEndpoints({
       transformResponse: (body: Overview) => ({ ...body, repos: body.repos.map(underOwnWorkflow) }),
       providesTags: ['Live'],
     }),
-    panels: b.query<PanelSpec[], void>({
+    panels: b.query<readonly PanelSpec[], void>({
       query: () => ({ path: 'config' }),
       transformResponse: (body: unknown) => readPanels(body),
     }),

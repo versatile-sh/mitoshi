@@ -1,4 +1,5 @@
 import { useLayoutEffect, useState } from 'react'
+import { forgetSize, takeSize } from '../../lib/hold'
 import { useMedia } from '../../lib/media'
 import { capped } from '../../ui'
 
@@ -31,9 +32,12 @@ export const useRowRoom = (usual: number): [number, (list: HTMLElement | null) =
       if (!framed || !list || !body) return undefined
       const read = (): void => setRoom(roomIn(list))
       read()
-      const watch = new ResizeObserver(read)
+      const watch = new ResizeObserver(() => takeSize(watch, read))
       watch.observe(body)
-      return () => watch.disconnect()
+      return () => {
+        watch.disconnect()
+        forgetSize(watch)
+      }
     },
     [framed, list],
   )

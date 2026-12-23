@@ -4,6 +4,7 @@ import { href } from '../../app/route'
 import { runLink } from '../../app/runLink'
 import { selectFavourite, toggleFavourite } from '../../app/workspaceSlice'
 import { duration, pct, plural, signedPct } from '../../lib/format'
+import { runName } from '../../lib/runName'
 import type { RunSummary } from '../../model/types'
 import { ClipLink, Icon, RelativeTime, RepoName, RouteLink, StatusIcon, Td, Tooltip } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
@@ -78,7 +79,7 @@ const Duration = ({ card }: { card: RepoCardData }) => {
 const LastRun = ({ card, now }: { card: RepoCardData; now: number }) => {
   const last: RunSummary | undefined = card.last_run
   if (!last) return <span className="muted">{noRuns(card)}</span>
-  const title = last.title || last.workflow
+  const title = runName(last)
   return (
     <span className="rl-last">
       <StatusIcon status={last.status} conclusion={last.conclusion} />

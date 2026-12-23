@@ -3,6 +3,7 @@ import { panelParam } from '../lib/panelLink'
 import { Figure } from './Figure'
 import { Icon } from './Icon'
 import { PanelHead, type SeeAll } from './PanelHead'
+import { isLeftOut, usePanelPlace } from './PanelPlace'
 import { RouteLink } from './RouteLink'
 import { RunPanelMenu, type PanelTools } from './RunPanelMenu'
 import { hasTrend, Trendline } from './Trendline'
@@ -29,7 +30,7 @@ export type StatProps = {
 
 /** One figure with its title, what it means, an optional small chart and an optional link. A card with a `spark` keeps the room of the chart while nothing was measured, so a row of cards has one shape from the first paint. */
 export const Stat = ({
-  id,
+  id: own,
   title,
   info,
   value,
@@ -44,7 +45,11 @@ export const Stat = ({
   drill,
 }: StatProps) => {
   const ref = useRef<HTMLElement>(null)
+  const place = usePanelPlace()
+  const id = place?.id ?? own
   const linked = panelParam() === id
+  const tools = place ? (menu ?? {}) : off ? undefined : menu
+  if (isLeftOut(place, own)) return null
   return (
     <section
       ref={ref}
@@ -55,9 +60,10 @@ export const Stat = ({
       <PanelHead
         id={id}
         title={title}
+        about={place?.about}
         info={info}
         variant="stat"
-        menu={menu && !off ? <RunPanelMenu id={id} title={title} target={ref} tools={menu} /> : undefined}
+        menu={tools ? <RunPanelMenu id={id} title={title} target={ref} tools={tools} /> : undefined}
         stale={stale ?? false}
       />
       {off ? (

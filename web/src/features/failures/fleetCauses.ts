@@ -2,6 +2,7 @@ import { DAY, bucketSize, floorTo, zoneOffset, type Axis } from '../../lib/chart
 import type { RankRow, Series } from '../../lib/chart'
 import { refClassOf } from '../../lib/refClass'
 import { nameOf } from '../../lib/repo'
+import { streamOf } from '../../lib/workflow'
 import type { RunSummary } from '../../model/types'
 import type { Tone } from '../../ui/Badge'
 import type { FailureKind } from '../diagnosis/types'
@@ -127,7 +128,7 @@ export const rowsOf = (runs: RunSummary[], report: FailuresReport | undefined): 
   const red = new Set(
     redEpisodes(runs)
       .filter((e) => e.endedAt === null)
-      .map((e) => `${e.repo}\u0000${e.workflow}`),
+      .map((e) => `${e.repo}\u0000${e.stream}`),
   )
   const seen = new Set<string>()
   return failedRuns(runs).map((run): FailedRow => {
@@ -137,14 +138,14 @@ export const rowsOf = (runs: RunSummary[], report: FailuresReport | undefined): 
       return cause ? [{ index: h.cause, cause, jobs: h.jobs, flaky: h.flaky }] : []
     })
     const read = k?.read === true
-    const workflow = `${run.repo}\u0000${run.workflow}`
-    const newest = refClassOf(run) === 'default' && !seen.has(workflow)
-    if (newest) seen.add(workflow)
+    const stream = `${run.repo}\u0000${streamOf(run)}`
+    const newest = refClassOf(run) === 'default' && !seen.has(stream)
+    if (newest) seen.add(stream)
     return {
       run,
       at: failedAt(run),
       read,
-      red: newest && red.has(workflow),
+      red: newest && red.has(stream),
       kind: kindOf(read, hits),
       jobs: k?.jobs ?? [],
       hits,

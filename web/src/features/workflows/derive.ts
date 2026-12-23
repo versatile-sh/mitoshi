@@ -1,5 +1,5 @@
 import { median } from '../../lib/stats'
-import { isUpdates } from '../../lib/workflow'
+import { DEPENDABOT } from '../../lib/workflow'
 import { isFailedItem } from '../../model/conclusion'
 import type { RunSummary } from '../../model/types'
 import type { RepoWorkflow } from './types'
@@ -26,7 +26,7 @@ const stamp = (r: RunSummary): number => {
 
 const newestFirst = (runs: RunSummary[]): RunSummary[] => runs.toSorted((a, b) => stamp(b) - stamp(a))
 
-const DEPENDABOT = 'dynamic/dependabot/'
+const UPDATES = 'dynamic/dependabot/dependabot-updates'
 
 const byName = (set: RunSummary[], name: string): RunSummary[] => set.filter((r) => r.workflow === name)
 
@@ -44,16 +44,15 @@ const statsOf = (runs: RunSummary[]): Pick<WorkflowRow, 'total' | 'finished' | '
   }
 }
 
-/** The workflows of a repository: the registered ones first read from the provider, then any that only appear in the runs. The last run is the newest of all `runs`; the counts use only `inRange`. */
+/** The workflows of a repository: the registered ones first read from the provider, then any that only appear in the runs. The last run is the newest of all `runs`; the counts use only `inRange`.
+ * GitHub registers one workflow for all updates of Dependabot under a name that no run carries, so it goes by the name of its runs. */
 export const workflowRows = (
   listed: readonly RepoWorkflow[] | undefined,
   runs: RunSummary[],
   inRange: RunSummary[],
 ): WorkflowRow[] => {
-  const updates = runs.some((r) => isUpdates(r.workflow))
-  const own = (listed ?? []).filter((w) => !(updates && w.path.startsWith(DEPENDABOT)))
-  const registered = own.map((w) => ({
-    name: w.name,
+  const registered = (listed ?? []).map((w) => ({
+    name: w.path === UPDATES ? DEPENDABOT : w.name,
     path: w.path || null,
     disabled: w.disabled,
     state: w.state,

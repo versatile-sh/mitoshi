@@ -11,7 +11,7 @@ import { reportUsd } from '../cost/derive'
 import { useFleetRuns } from '../fleet/api'
 import { useJobsPending } from '../fleet/useJobsPending'
 import { bucketsFor, summarize, windowOf } from '../trends/derive'
-import { TrendTiles } from '../trends/TrendTiles'
+import { TrendTiles, type TrendTilesProps } from '../trends/TrendTiles'
 import { useOverview } from './api'
 import { someOf } from './derive'
 import { fleetBaseline } from './metrics'
@@ -32,8 +32,8 @@ const Unread = ({ repos, onRetry }: { repos: string[]; onRetry: () => void }) =>
   )
 }
 
-/** The figures of the range over the panels of Home; nothing when no repository could be read. */
-export const Tiles = () => {
+/** What the figures of the range are drawn from, and the repositories they leave out because their runs could not be read. */
+export const useTiles = () => {
   const time = useTimeRange()
   const { mode } = useConfig()
   const now = useNow(60_000)
@@ -50,27 +50,37 @@ export const Tiles = () => {
     () => (mode === 'demo' ? null : fleetBaseline(all, repos, vars, windowOf(time, now), summary)),
     [mode, all, repos, vars, time, now, summary],
   )
-  const first = useFirstLoad(isLoading || fleet.isLoading, data !== undefined && fleet.data !== undefined)
-  if (fleet.isError && fleet.data === undefined) return null
+  const loading = useFirstLoad(isLoading || fleet.isLoading, data !== undefined && fleet.data !== undefined)
+  const tiles: TrendTilesProps = {
+    scope: 'tile',
+    runs,
+    frame,
+    summary: totals
+      ? { ...summary, costUsd: costUsd ?? totals.cost_usd, queueP50: totals.queue_p50_s }
+      : { ...summary, costUsd: costUsd ?? summary.costUsd },
+    previous,
+    loading,
+    jobsPending,
+    stale: isError || fleet.isError,
+    fleetTotals: Boolean(totals),
+    drill,
+  }
+  return {
+    tiles,
+    unreachable,
+    failed: fleet.isError && fleet.data === undefined,
+    retry: () => void fleet.refetch(),
+  }
+}
+
+/** The figures of the range over the panels of Home; nothing when no repository could be read. */
+export const Tiles = () => {
+  const { tiles, unreachable, failed, retry } = useTiles()
+  if (failed) return null
   return (
     <>
-      {unreachable.length > 0 ? <Unread repos={unreachable} onRetry={() => void fleet.refetch()} /> : null}
-      <TrendTiles
-        scope="tile"
-        runs={runs}
-        frame={frame}
-        summary={
-          totals
-            ? { ...summary, costUsd: costUsd ?? totals.cost_usd, queueP50: totals.queue_p50_s }
-            : { ...summary, costUsd: costUsd ?? summary.costUsd }
-        }
-        previous={previous}
-        loading={first}
-        jobsPending={jobsPending}
-        stale={isError || fleet.isError}
-        fleetTotals={Boolean(totals)}
-        drill={drill}
-      />
+      {unreachable.length > 0 ? <Unread repos={unreachable} onRetry={retry} /> : null}
+      <TrendTiles {...tiles} />
     </>
   )
 }

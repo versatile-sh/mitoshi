@@ -35,6 +35,7 @@ const rowOf = (v: RunView): Entry => {
 
 const props = (v: RunView, over: Partial<TimeNameProps> = {}): TimeNameProps => ({
   entry: rowOf(v),
+  at: 0,
   view: v,
   caches: NO_CACHES,
   picked: false,

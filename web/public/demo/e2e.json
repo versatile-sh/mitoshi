@@ -276,20 +276,20 @@
    "version": "16.6.0",
    "source": "cypress-results",
    "limited": false,
-   "duration_ms": 21750,
+   "duration_ms": 36950,
    "projects": [
     "chrome"
    ],
    "shards": null,
    "totals": {
-    "tests": 5,
+    "tests": 7,
     "passed": 2,
-    "failed": 1,
+    "failed": 3,
     "flaky": 1,
     "skipped": 1,
     "not_run": 0
    },
-   "specs": 2,
+   "specs": 3,
    "actor": "maria",
    "os": [
     "linux"
@@ -2975,9 +2975,9 @@
  "p50_ms": 7000,
  "p95_ms": 46179,
  "totals": {
-  "tests": 1105,
+  "tests": 1107,
   "passed": 950,
-  "failed": 61,
+  "failed": 63,
   "flaky": 16,
   "skipped": 75,
   "not_run": 3
@@ -3230,14 +3230,14 @@
    "failed_runs": 5,
    "pass_rate": 0.2857,
    "flaky_rate": 0.4,
-   "p50_ms": 21750,
+   "p50_ms": 36950,
    "p95_ms": 46455,
    "tests": 26,
    "specs": 5,
    "totals": {
-    "tests": 114,
+    "tests": 116,
     "passed": 98,
-    "failed": 7,
+    "failed": 9,
     "flaky": 2,
     "skipped": 7,
     "not_run": 0
