@@ -1,4 +1,4 @@
-/** What the views Interface and Accessibility of the Tests tab show, kept in the hash query: the list with its filters, the open `page` of the application with what its map picks out (`only`, a control, a window size), and the open problem. */
+/** What the views Interface and Accessibility of the Tests tab show, kept in the address: the list with its filters, the open `page` of the application with what its map picks out (`only`, a control, a window size), and the open problem. */
 export type SurfaceFocus = {
   list?: string
   state?: string[]
@@ -16,7 +16,7 @@ export type SurfaceFocus = {
 const one = ['list', 'page', 'only', 'screen', 'control', 'problem'] as const
 const many = ['state', 'kind', 'place', 'severity', 'rule'] as const
 
-/** Reads the part of a hash query that is about the interface; an empty value is left out. */
+/** Reads the part of a query that is about the interface; an empty value is left out. */
 export const readSurface = (query: URLSearchParams): SurfaceFocus => {
   const focus: SurfaceFocus = {}
   for (const k of one) {

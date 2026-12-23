@@ -3,7 +3,7 @@ import config from '../../../public/demo/config.json'
 import { badgeMarkdown, badgePath, badgeYaml, readBadges } from './badgeText'
 
 const newest = { branch: '', workflow: '' }
-const site = { origin: 'https://ci.example.com', pathname: '/' }
+const site = 'https://ci.example.com'
 
 const targets = (markdown: string): string[] => {
   const whole = /^\[!\[Test results\]\(([^\s()<>]+)\)\]\(([^\s()<>]+)\)$/.exec(markdown)
@@ -32,9 +32,9 @@ describe('the Markdown of a badge', () => {
       'https://ci.example.com/badge/acme/shop.svg',
       'https://ci.example.com/tests/results/acme/shop',
     ])
-    expect(
-      targets(badgeMarkdown('acme/shop', newest, { origin: 'http://ci:7788', pathname: '/index.html' }))[0],
-    ).toBe('http://ci:7788/badge/acme/shop.svg')
+    expect(targets(badgeMarkdown('acme/shop', newest, 'http://ci:7788'))[0]).toBe(
+      'http://ci:7788/badge/acme/shop.svg',
+    )
   })
 
   it('keeps a name that could end the link inside it, and the server reads the same name back', () => {

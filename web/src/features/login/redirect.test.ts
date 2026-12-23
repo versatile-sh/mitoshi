@@ -10,7 +10,7 @@ describe('loginTarget', () => {
     ['a 401 in the demo', 401, 'demo', '/', null],
     ['a 404 in team mode', 404, 'server', '/', null],
     ['a network failure', 'FETCH_ERROR', 'server', '/', null],
-  ])('%s', (_name, status, mode, hash, want) => {
-    expect(loginTarget(status, mode, hash)).toBe(want)
+  ])('%s', (_name, status, mode, at, want) => {
+    expect(loginTarget(status, mode, at)).toBe(want)
   })
 })

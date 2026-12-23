@@ -138,7 +138,7 @@ func MainWatch(ctx context.Context, args []string, stdout, stderr io.Writer) int
 	f.discover = false
 	defaultWatchSync(f)
 	f.repos = stringList{repo}
-	return runLocal(ctx, f, fmt.Sprintf("#/run/%s/%d/%d", repo, id, attempt), stdout, stderr)
+	return runLocal(ctx, f, fmt.Sprintf("run/%s/%d/%d", repo, id, attempt), stdout, stderr)
 }
 
 func defaultWatchSync(f *localFlags) {
@@ -184,11 +184,11 @@ func openStore(dsn string) (string, error) {
 }
 
 // runLocal serves until ctx ends, and starts anew on the same address each time a person signs in to a GitHub that was not there.
-func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stderr io.Writer) int {
+func runLocal(ctx context.Context, f *localFlags, page string, stdout, stderr io.Writer) int {
 	f.ingest, f.access = httpx.RandomToken(24), httpx.RandomToken(24)
 	for {
 		round, stop := context.WithCancelCause(ctx)
-		code := serveLocal(round, func() { stop(errSignedIn) }, f, fragment, stdout, stderr)
+		code := serveLocal(round, func() { stop(errSignedIn) }, f, page, stdout, stderr)
 		again := context.Cause(round) == errSignedIn && ctx.Err() == nil
 		stop(nil)
 		if !again {
@@ -199,7 +199,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	}
 }
 
-func serveLocal(ctx context.Context, signedIn func(), f *localFlags, fragment string, stdout, stderr io.Writer) int {
+func serveLocal(ctx context.Context, signedIn func(), f *localFlags, page string, stdout, stderr io.Writer) int {
 	loopback := isLoopbackAddr(f.addr)
 	if !loopback && !f.allowRemote {
 		say(stderr, "mitoshi: a non-loopback --addr needs --allow-remote")
@@ -442,7 +442,7 @@ func serveLocal(ctx context.Context, signedIn func(), f *localFlags, fragment st
 		localDisc = d
 		go d.Run(ctx)
 	}
-	hello := greeting{base: base, fragment: fragment, access: opt.AccessToken, repos: f.repos, account: localLogin, bare: !web.HasDashboard()}
+	hello := greeting{base: base, page: page, access: opt.AccessToken, repos: f.repos, account: localLogin, bare: !web.HasDashboard()}
 	if discovering {
 		hello.most, hello.owners = maxRepos, f.orgs
 	}
@@ -457,7 +457,7 @@ func serveLocal(ctx context.Context, signedIn func(), f *localFlags, fragment st
 	}
 	hello.write(stdout)
 	if f.open && (opt.AccessToken == "" || loopback) {
-		if err := openBrowser(openURL(base, fragment, opt.AccessToken)); err != nil {
+		if err := openBrowser(openURL(base, page, opt.AccessToken)); err != nil {
 			say(stderr, "mitoshi: could not open the browser:", err)
 		}
 	}
@@ -560,11 +560,11 @@ func serveHTTPWith(ctx context.Context, h http.Handler, ln net.Listener, certFil
 
 func localNeedsAccessToken(loopback, writes bool) bool { return !loopback || writes }
 
-func openURL(base, fragment, access string) string {
+func openURL(base, page, access string) string {
 	if access == "" {
-		return base + "/" + fragment
+		return base + "/" + page
 	}
-	return base + "/?access=" + access + fragment
+	return base + "/" + page + "?access=" + access
 }
 
 func say(w io.Writer, a ...any) { _, _ = fmt.Fprintln(w, a...) }
