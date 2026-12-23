@@ -320,8 +320,11 @@ func (p pgLinks) Bind(ctx context.Context, sub, login string) error {
 		}
 		var cur string
 		err = tx.QueryRow(ctx, `SELECT login FROM identity_links WHERE sub = $1`, sub).Scan(&cur)
-		if errors.Is(err, pgx.ErrNoRows) || (err == nil && cur != login) {
-			return ErrLinkConflict
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+			return ErrLoginTaken
+		case err == nil && cur != login:
+			return ErrSubjectLinked
 		}
 		return err
 	})

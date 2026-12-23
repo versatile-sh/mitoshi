@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -15,6 +16,12 @@ import (
 
 // ErrLinkConflict reports an identity link that contradicts an existing one.
 var ErrLinkConflict = errors.New("state: identity link conflict")
+
+// The two ways to contradict a link; both are an ErrLinkConflict.
+var (
+	ErrLoginTaken    = fmt.Errorf("%w: the login belongs to another subject", ErrLinkConflict)
+	ErrSubjectLinked = fmt.Errorf("%w: the subject has another login", ErrLinkConflict)
+)
 
 // HashID returns the hex SHA-256 of a raw identifier; adapters store and publish only this form.
 func HashID(id string) string {

@@ -272,10 +272,10 @@ func (m *memoryLinks) Bind(_ context.Context, sub, login string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if cur, ok := m.subLogin[sub]; ok && cur != login {
-		return ErrLinkConflict
+		return ErrSubjectLinked
 	}
 	if cur, ok := m.loginSub[login]; ok && cur != sub {
-		return ErrLinkConflict
+		return ErrLoginTaken
 	}
 	m.subLogin[sub] = login
 	m.loginSub[login] = sub

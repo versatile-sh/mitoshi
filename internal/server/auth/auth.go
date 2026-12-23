@@ -607,10 +607,8 @@ func (a *Auth) beginIDP(ctx context.Context, w http.ResponseWriter, idp Identity
 }
 
 var (
-	errNoAccess   = errors.New("no access binding matches")
-	errOAuth      = errors.New("oauth failed")
-	errLinkNeeded = errors.New("account link required")
-	errLinkDenied = errors.New("account link refused")
+	errNoAccess = errors.New("no access binding matches")
+	errOAuth    = errors.New("oauth failed")
 )
 
 func (a *Auth) takePending(w http.ResponseWriter, r *http.Request, kind string) (pendingAuth, url.Values, error) {
@@ -646,7 +644,7 @@ func (a *Auth) takePending(w http.ResponseWriter, r *http.Request, kind string) 
 	}
 	http.SetCookie(w, &http.Cookie{Name: OAuthCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: a.Secure})
 	if q.Get("code") == "" {
-		return pendingAuth{}, nil, denial(q.Get("error"), q.Get("error_description"))
+		return pendingAuth{}, nil, denial(kind, q.Get("error"), q.Get("error_description"))
 	}
 	return p, q, nil
 }
@@ -768,33 +766,49 @@ func (a *Auth) isRevoked(ctx context.Context, subjects ...string) bool {
 	return hit
 }
 
+func noSignInToLink() error {
+	return &Refusal{Code: ReasonState, Detail: "no sign-in of this browser waits for a GitHub account"}
+}
+
 func (a *Auth) beginLink(ctx context.Context, w http.ResponseWriter, r *http.Request) (string, error) {
 	sess, ok := a.session(r)
 	if !ok || sess.sub == "" || sess.linked {
-		return "", errLinkNeeded
+		return "", noSignInToLink()
 	}
 	st, p, err := a.startFlow(ctx, w, pendingAuth{kind: kindLink, sid: sess.sid})
 	if err != nil {
-		return "", err
+		a.logger().Warn("login state not stored", "err", err.Error())
+		return "", &Refusal{Code: ReasonStore}
 	}
-	return a.githubURL(st, p.verifier, "/auth/link/callback"), nil
+	target := a.githubURL(st, p.verifier, "/auth/link/callback")
+	if r.URL.Query().Get("account") == "choose" {
+		target += "&prompt=select_account"
+	}
+	return target, nil
 }
 
-func (a *Auth) finishLink(ctx context.Context, w http.ResponseWriter, r *http.Request) (sub, login string, err error) {
+type linking struct{ sub, login, provider string }
+
+func (a *Auth) finishLink(ctx context.Context, w http.ResponseWriter, r *http.Request) (linking, error) {
 	sess, ok := a.session(r)
 	if !ok || sess.sub == "" || sess.linked {
-		return "", "", errOAuth
+		return linking{}, noSignInToLink()
 	}
+	who := linking{sub: sess.sub, provider: sess.provider}
 	p, q, err := a.takePending(w, r, kindLink)
-	if err != nil || p.sid != sess.sid {
-		return "", "", errOAuth
+	if err != nil {
+		return who, err
+	}
+	if p.sid != sess.sid {
+		return who, &Refusal{Code: ReasonState, Detail: "the GitHub account was asked for by another sign-in"}
 	}
 	login, token, err := a.githubLogin(ctx, q.Get("code"), p.verifier, "/auth/link/callback")
 	if err != nil {
-		return "", "", err
+		return who, err
 	}
-	if err := a.bindLink(ctx, sess, login); err != nil {
-		return sess.sub, login, err
+	who.login = login
+	if err := a.mayLink(ctx, sess, login); err != nil {
+		return who, err
 	}
 	linked := &Session{
 		login: login, token: token, sub: sess.sub, email: sess.email, groups: sess.groups,
@@ -802,39 +816,49 @@ func (a *Auth) finishLink(ctx context.Context, w http.ResponseWriter, r *http.Re
 		acr: sess.acr, amr: sess.amr, authAt: sess.authAt, idpSID: sess.idpSID, hint: sess.hint, attached: sess.attached,
 	}
 	if err := a.admit(ctx, linked); err != nil {
-		return sess.sub, login, err
+		return who, err
+	}
+	if err := a.bindLink(ctx, sess.sub, login); err != nil {
+		return who, err
 	}
 	value, exp, err := a.putSession(ctx, linked)
 	if err != nil {
 		a.logger().Warn("session not stored", "err", err.Error())
-		return sess.sub, login, errOAuth
+		return who, &Refusal{Code: ReasonStore}
 	}
 	sctx, cancel := a.stateCtx(ctx)
 	defer cancel()
 	_, _, _ = a.State.Sessions.Delete(sctx, sess.sid)
 	a.setSessionCookie(w, value, exp)
-	return sess.sub, login, nil
+	return who, nil
 }
 
-func (a *Auth) bindLink(ctx context.Context, sess *Session, login string) error {
-	lower := strings.ToLower(login)
+func (a *Auth) mayLink(ctx context.Context, sess *Session, login string) error {
 	if a.isRevoked(ctx, sess.sub, sess.email) {
-		return errLinkDenied
+		return &Refusal{Code: ReasonBlocked}
 	}
 	for _, key := range []string{strings.ToLower(sess.sub), sess.email} {
-		if want, ok := a.StaticLinks[key]; ok && key != "" && want != lower {
-			return errLinkDenied
+		if want, ok := a.StaticLinks[key]; ok && key != "" && want != strings.ToLower(login) {
+			return &Refusal{Code: ReasonPinned, Detail: "the policy file names another GitHub account for this person"}
 		}
-	}
-	sctx, cancel := a.stateCtx(ctx)
-	defer cancel()
-	if err := a.State.Links.Bind(sctx, sess.sub, lower); err != nil {
-		if !errors.Is(err, state.ErrLinkConflict) {
-			a.logger().Warn("identity link not stored", "err", err.Error())
-		}
-		return errLinkDenied
 	}
 	return nil
+}
+
+func (a *Auth) bindLink(ctx context.Context, sub, login string) error {
+	sctx, cancel := a.stateCtx(ctx)
+	defer cancel()
+	err := a.State.Links.Bind(sctx, sub, strings.ToLower(login))
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, state.ErrLoginTaken):
+		return &Refusal{Code: ReasonTaken, Detail: "another identity is linked to this GitHub account"}
+	case errors.Is(err, state.ErrSubjectLinked):
+		return &Refusal{Code: ReasonOther, Detail: "this identity is linked to another GitHub account"}
+	}
+	a.logger().Warn("identity link not stored", "err", err.Error())
+	return &Refusal{Code: ReasonStore}
 }
 
 // RevokeSubject drops every session of an IDP user (by subject or email), blocks their sign-in for ten minutes and forgets their cached permissions.
@@ -1020,7 +1044,7 @@ func (h *Handlers) loginFailed(w http.ResponseWriter, r *http.Request, who, prov
 	h.Log.Warn("sign-in refused", "provider", provider, "err", err.Error(), "request_id", w.Header().Get(httpx.RequestIDHeader))
 	h.Audit.Audit(r.Context(), who, action, "", signInDetail(provider, why))
 	if wantsHTML(r) {
-		h.toLogin(w, r, code, why, "")
+		h.toLogin(w, r, code, why, provider)
 		return
 	}
 	httpx.WriteProblem(w, r, status, detail)
@@ -1076,25 +1100,42 @@ func (h *Handlers) Callback(w http.ResponseWriter, r *http.Request) {
 func (h *Handlers) Link(w http.ResponseWriter, r *http.Request) {
 	target, err := h.Auth.beginLink(r.Context(), w, r)
 	if err != nil {
+		h.Log.Warn("account link not started", "err", err.Error(), "request_id", w.Header().Get(httpx.RequestIDHeader))
+		if wantsHTML(r) {
+			h.toLogin(w, r, "link_refused", ReasonOf(err), "")
+			return
+		}
 		httpx.WriteProblem(w, r, http.StatusUnauthorized, "sign in with the identity provider first")
 		return
 	}
 	http.Redirect(w, r, target, http.StatusFound)
 }
 
-// LinkCallback finishes linking a GitHub account.
-func (h *Handlers) LinkCallback(w http.ResponseWriter, r *http.Request) {
-	sub, login, err := h.Auth.finishLink(r.Context(), w, r)
-	if err != nil {
-		h.Audit.Audit(r.Context(), sub, "link.refused", login, "")
-		if wantsHTML(r) {
-			h.toLogin(w, r, "link_refused", "", "")
-			return
-		}
-		httpx.WriteProblem(w, r, http.StatusForbidden, "account link refused")
+func (h *Handlers) linkRefused(w http.ResponseWriter, r *http.Request, who linking, err error) {
+	code, detail, why := "link_refused", "account link refused", ReasonOf(err)
+	if errors.Is(err, errNoAccess) {
+		code, detail, why = "no_access", "no access binding matches this account", reasonNoAccess
+	}
+	if who.sub == "" {
+		who.sub = "anonymous"
+	}
+	h.Log.Warn("account link refused", "provider", who.provider, "err", err.Error(), "request_id", w.Header().Get(httpx.RequestIDHeader))
+	h.Audit.Audit(r.Context(), who.sub, "link.refused", who.login, signInDetail(who.provider, why))
+	if wantsHTML(r) {
+		h.toLogin(w, r, code, why, who.provider)
 		return
 	}
-	h.Audit.Audit(r.Context(), sub, "link", login, "")
+	httpx.WriteProblem(w, r, http.StatusForbidden, detail)
+}
+
+// LinkCallback finishes linking a GitHub account.
+func (h *Handlers) LinkCallback(w http.ResponseWriter, r *http.Request) {
+	who, err := h.Auth.finishLink(r.Context(), w, r)
+	if err != nil {
+		h.linkRefused(w, r, who, err)
+		return
+	}
+	h.Audit.Audit(r.Context(), who.sub, "link", who.login, signInDetail(who.provider, ""))
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 

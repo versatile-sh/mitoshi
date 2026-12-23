@@ -116,6 +116,15 @@ The browser returns to `/#/login?error=<error>&reason=<reason>&provider=<id>&req
 | `provider_denied` | The provider refused the person, usually because the app is not assigned to them |
 | `sign_in_expired` | The person took more than 10 minutes, or came back in another browser |
 | `account_blocked` | SCIM or an administrator removed the person |
+| `github_refused` | GitHub did not finish: the person cancelled there, or GitHub did not take the code or did not answer |
+| `session_not_stored` | The database did not take the sign-in, the link or the session |
+| `github_account_taken` | The GitHub account is linked to another subject: another person, or the same one before the provider gave them a new id |
+| `another_github_account` | The person is linked to another GitHub account |
+| `github_account_pinned` | `links` in the [policy file](AUTHZ.md#policy-file) names another GitHub account for the person |
+
+The step at GitHub that follows a company sign-in is refused with `error=link_refused` and one of these reasons, or with `error=no_access` when no binding matches the GitHub account; an account without access is not linked. The audit log has it as `link.refused`, with the subject, the GitHub account as the target and the reason. After a refusal the sign-in page offers to choose another account, and GitHub then asks which one.
+
+The three reasons about an account come from the [link](AUTHZ.md#sign-in-and-link) between a subject and a GitHub account, which is one to one. The audit rows `link` whose target is the account say which subject has it. Everybody gets a new subject when a realm is imported again or when the company moves to another provider, and is then refused with `github_account_taken` until the old link is gone. [Erasing the person](GOVERNANCE.md#data-erasure) removes it.
 
 ## Bindings
 

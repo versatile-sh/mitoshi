@@ -207,10 +207,10 @@ func TestLinksArePairwiseUnique(t *testing.T) {
 		if err := s.Links.Bind(ctx, sub, strings.ToLower(login)); err != nil {
 			t.Fatalf("rebinding the same pair: %v", err)
 		}
-		if err := s.Links.Bind(ctx, sub, uid("other")); !errors.Is(err, state.ErrLinkConflict) {
+		if err := s.Links.Bind(ctx, sub, uid("other")); !errors.Is(err, state.ErrSubjectLinked) || !errors.Is(err, state.ErrLinkConflict) {
 			t.Fatalf("subject to a second login: %v", err)
 		}
-		if err := s.Links.Bind(ctx, uid("sub"), login); !errors.Is(err, state.ErrLinkConflict) {
+		if err := s.Links.Bind(ctx, uid("sub"), login); !errors.Is(err, state.ErrLoginTaken) || !errors.Is(err, state.ErrLinkConflict) {
 			t.Fatalf("login to a second subject: %v", err)
 		}
 	})
