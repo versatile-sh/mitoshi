@@ -7,7 +7,6 @@ import { useMedia } from '../../lib/media'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import type { JobView, RunView } from '../../model/types'
 import {
-  Button,
   Cell,
   CopyButton,
   Empty,
@@ -224,11 +223,6 @@ const OpenFailure = ({ f, list, view, route, picked, onOpen }: OpenFailureProps)
       actions={
         pane === 'logs' ? undefined : (
           <>
-            {stacked && reads && !explained ? (
-              <Button variant="ghost" onClick={() => show('logs')}>
-                Show the log
-              </Button>
-            ) : null}
             <CopyButton text={() => failureMarkdown(f)} subject="this failure for AI" label="Copy for AI" />
             {job ? (
               <LinkButton href={runHref(route, { tab: 'jobs', job: shown })}>Open in Jobs</LinkButton>
