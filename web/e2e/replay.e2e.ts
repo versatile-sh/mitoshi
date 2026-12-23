@@ -232,7 +232,7 @@ test.describe('a hostile page in a replay', () => {
       await page.keyboard.press('Tab')
       expect(await holder(page)).not.toBe('IFRAME')
     }
-    await page.locator('h1').click()
+    await page.locator('.crumb[aria-current]').click()
     await page.keyboard.press('ArrowLeft')
     await expect(chosen(page)).toContainText('Expect "toBeVisible"')
   })
@@ -240,7 +240,7 @@ test.describe('a hostile page in a replay', () => {
   test('is not served to a tab of its own', async ({ page }) => {
     await open(page, `${TEST}&retry=2&replay=0`)
     const address = await shown(page).getAttribute('src')
-    const answer = await page.goto(`/${address}`)
+    const answer = await page.goto(address ?? '')
     expect(answer?.status()).toBe(403)
     expect(answer?.headers()['content-type']).toContain('application/problem+json')
   })
