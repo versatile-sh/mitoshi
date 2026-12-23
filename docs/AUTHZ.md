@@ -221,7 +221,7 @@ Every route the team server registers, what it requires and who gets through. "S
 | `GET /readyz` | none | none | none | no |
 | `GET /metrics` | API token with the scope `metrics` or `ingest` and no repository limits, or an admin session | `admin_settings` | none | denials |
 | `GET /badge/{owner}/{repo}.svg` | none | none | the repositories the configuration lists under [`badges`](CONFIG.md#badges); every other address gets the same `404` | no |
-| `GET /card/run/{owner}/{repo}/{id}/{file}`, `/card/mitoshi.png`, and the tags in the head of a page | none | none | none in team mode, where all of them show the general card and look nothing up; without a login, the repositories the server follows ([the card of a link](SECURITY-MODEL.md#the-card-of-a-link)) | no |
+| `GET /card/run/{owner}/{repo}/{id}/{file}`, `/card/pr/{owner}/{repo}/{file}`, `/card/repo/{owner}/{file}`, `/card/mitoshi.png`, and the tags in the head of a page | none | none | none in team mode, where all of them show the general card and look nothing up; without a login, the repositories the server follows ([the card of a link](SECURITY-MODEL.md#the-card-of-a-link)) | no |
 | `GET /api/config` | optional session | none | repositories listed are the ones the person may read | no |
 | `GET /api/github/budget` | none; a team server answers without a number | none | none | no |
 | `GET /api/auth/providers` | none | none | none | no |

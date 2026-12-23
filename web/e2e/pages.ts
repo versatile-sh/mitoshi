@@ -547,8 +547,11 @@ const testStates: StateCase[] = [
     id: 'run-tests-filter-dropdown',
     place: RUN_TESTS,
     setup: async (page) => {
-      await page.locator('.e2e-filters button').first().click()
-      await page.getByRole('listbox').waitFor()
+      await page
+        .locator('.e2e-filters')
+        .getByRole('button', { name: /^Filters/ })
+        .click()
+      await page.getByRole('dialog', { name: 'Filters' }).waitFor()
     },
   },
 ]
@@ -574,7 +577,9 @@ const shellStates: StateCase[] = ['/', `/run/${RUN}`, `/r/${REPO}/runs`].flatMap
         await page.getByRole('combobox').first().waitFor()
       },
     },
-    { id: `${tag}-time-range-dropdown`, place, setup: openDropdown('Time range') },
+    ...(tag === 'run'
+      ? []
+      : [{ id: `${tag}-time-range-dropdown`, place, setup: openDropdown('Time range') }]),
     {
       id: `${tag}-nav-drawer`,
       place,

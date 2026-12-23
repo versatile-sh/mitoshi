@@ -238,6 +238,12 @@ export const allowlist: Allow[] = [
   {
     file: 'src/shell/shell.css',
     rule: 'clip-fixed-size',
+    selector: '.vars > .popover .chip-btn.is-set > .chip-key:has(+ .chip-value)',
+    reason: 'On a phone the name of a filter that is set is for a screen reader; its value says which it is.',
+  },
+  {
+    file: 'src/shell/shell.css',
+    rule: 'clip-fixed-size',
     selector: '.nav-heading',
     reason:
       'A group heading as tall as a control that collapses to a divider in the rail; it holds one line of text.',
