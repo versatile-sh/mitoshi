@@ -53,6 +53,15 @@ const render = (over: Partial<Run> = {}, attempts: Attempt[] = []): string => {
   )
 }
 
+const attempt = (n: number): Attempt => ({
+  attempt: n,
+  status: 'completed',
+  conclusion: 'failure',
+  created_at: '',
+  started_at: '',
+  actor: '',
+})
+
 beforeEach(() => {
   screen.phone = false
 })
@@ -95,14 +104,6 @@ describe('RunHead', () => {
   })
 
   it('lets a question count the jobs on screen only when they are those of the newest attempt', () => {
-    const attempt = (n: number): Attempt => ({
-      attempt: n,
-      status: 'completed',
-      conclusion: 'failure',
-      created_at: '',
-      started_at: '',
-      actor: '',
-    })
     expect(render()).toContain('data-counts="true"')
     expect(render({ attempt: 2 }, [attempt(2), attempt(1)])).toContain('data-counts="true"')
     expect(render({ attempt: 1 }, [attempt(2), attempt(1)])).toContain('data-counts="false"')
