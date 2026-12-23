@@ -166,11 +166,12 @@ export const worstTests = (tests: readonly E2ETest[]): E2ETest[] =>
       (b.duration_ms ?? -1) - (a.duration_ms ?? -1),
   )
 
-/** One error with the tests it broke; `more` counts the ones a big run does not list. */
+/** One error with the tests it broke: `message` is the text of the first one, `own` has by test id the texts that differ from it, and `more` counts the tests a big run does not list. */
 export type Cause = {
   id: string
   framework: Framework
   message: string
+  own: Readonly<Record<string, string>>
   age: FailureAge | null
   tests: E2ETest[]
   more: number
@@ -197,10 +198,15 @@ export const causesOf = (
   const causes = groups
     .map((g): Cause => {
       const broken = worstTests(g.tests.flatMap((id) => byId.get(id) ?? []))
+      const said = broken.map((t) => g.others[t.id] ?? g.message)
+      const message = said[0] ?? g.message
       return {
         id: g.id,
         framework: g.framework,
-        message: g.message,
+        message,
+        own: Object.fromEntries(
+          broken.flatMap((t, i) => (said[i] && said[i] !== message ? [[t.id, said[i]]] : [])),
+        ),
         age: ageOf(broken),
         tests: broken,
         more: cut ? new Set(g.tests).size - broken.length : 0,
@@ -214,7 +220,7 @@ export const causesOf = (
     ...causes,
     ...[...new Set(rest.map((t) => t.framework))].map((framework) => {
       const broken = rest.filter((t) => t.framework === framework)
-      return { id: '', framework, message: '', age: ageOf(broken), tests: broken, more: 0 }
+      return { id: '', framework, message: '', own: {}, age: ageOf(broken), tests: broken, more: 0 }
     }),
   ]
 }
@@ -723,7 +729,7 @@ const causeForAI = (c: Cause, name: string): string => {
         .slice(0, ITEMS)
         .map(
           (t) =>
-            `- ${titleForAI(t)} (${[placeForAI(t), t.project].filter(Boolean).map(oneLine).join(', ')}): ${resultText(t)}`,
+            `- ${titleForAI(t)} (${[placeForAI(t), t.project].filter(Boolean).map(oneLine).join(', ')}): ${[resultText(t), oneLine(c.own[t.id] ?? '')].filter(Boolean).join(', ')}`,
         ),
       ...(left > 0 ? [`- ${plural(left, 'more test')} with this error`] : []),
     ].join('\n'),

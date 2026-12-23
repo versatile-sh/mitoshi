@@ -1,12 +1,12 @@
 import { weakMapMemoize } from '@reduxjs/toolkit'
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { ahead, useAhead, type Aim, type Needed } from '../../api/ahead'
 import { api } from '../../api/api'
 import type { PrTab } from '../../app/route'
 import type { RunView } from '../../model/types'
 import { graphApi, graphArg } from '../run/canvas/graphApi'
 import { filesOf, prsApi } from './api'
-import { commitRuns, latestAttempt, pickRun } from './pipeline'
+import { commitRuns, isPipelineTab, latestAttempt, pickRun } from './pipeline'
 import type { PrRuns, PrSummary } from './types'
 
 const on = (tab: PrTab) => ({ tab })
@@ -32,6 +32,15 @@ export const prTabs = (pr: PrSummary): Needed => {
 
 const nothing: Needed = () => []
 
-/** Keeps what the other tabs of a pull request show ready while its page is open. */
-export const useTabsAhead = (pr: PrSummary | undefined): Aim =>
-  useAhead(useMemo(() => (pr ? prTabs(pr) : nothing), [pr]))
+/** Keeps what the other tabs of a pull request show ready while its page is open; both pictures of the pipeline ask for the same. */
+export const useTabsAhead = (pr: PrSummary | undefined): Aim => {
+  const aim = useAhead(useMemo(() => (pr ? prTabs(pr) : nothing), [pr]))
+  return useCallback(
+    (tabs, pressed) =>
+      aim(
+        tabs.map((t) => (isPipelineTab(t) ? 'pipeline' : t)),
+        pressed,
+      ),
+    [aim],
+  )
+}

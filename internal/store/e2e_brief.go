@@ -42,6 +42,7 @@ func shortE2E(rec model.E2ERecord, run model.E2ERunRecord) (e2eShort, e2eCauses)
 		if most := maxBriefText / len(groups); len(g.Message) > most {
 			g.Message = strings.ToValidUTF8(g.Message[:most], "")
 		}
+		g.Others = nil
 		groups[i] = g
 	}
 	size := 0

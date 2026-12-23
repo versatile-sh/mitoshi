@@ -518,6 +518,13 @@ export const allowlist: Allow[] = [
     reason: 'On a phone the button shows its icon and the word stays for a screen reader.',
   },
   {
+    file: 'src/ui/media.css',
+    rule: 'viewport-unit',
+    selector: '.ic-large',
+    reason:
+      'The width of the large picture follows the height of the screen, so a picture of its shape is seen whole; one that is much taller has no such limit and scrolls.',
+  },
+  {
     file: 'src/features/e2e/history.css',
     rule: 'viewport-unit',
     selector: '.e2e-history .e2e-strip:not(.is-timeless)',

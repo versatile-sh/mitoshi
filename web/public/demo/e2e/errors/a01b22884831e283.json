@@ -2,7 +2,7 @@
  "error": {
   "repo": "versatile-sh/vtc",
   "id": "a01b22884831e283",
-  "rule": 2,
+  "rule": 3,
   "frameworks": [
    "playwright"
   ],
