@@ -14,7 +14,12 @@ export const EditTools = ({ panels }: { panels: readonly PanelSpec[] }) => {
   const draft = useDraft()
   if (!draft) return null
   return (
-    <div className="toolbar board-tools" role="group" aria-label="Edit the dashboard">
+    <div
+      className="toolbar board-tools"
+      role="group"
+      aria-label="Edit the dashboard"
+      data-two-rows={draft.hasTwoRows ? '' : undefined}
+    >
       <Tip tip={HOW} placement="below">
         <Icon name="info" label="How to edit" />
       </Tip>

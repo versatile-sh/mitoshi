@@ -5,12 +5,13 @@ import { setEditing } from './editing'
 
 const UNDO = 50
 
-/** A board while it is edited: how it is now, how it was before each change, whether the gallery is open, and the last thing said aloud. Without a panel it has no root. */
+/** A board while it is edited: how it is now, how it was before each change, whether the gallery is open, the last thing said aloud, and whether the head of the page had two rows when it began. Without a panel it has no root. */
 export type Draft = {
   root: Node | null
   past: readonly (Node | null)[]
   isAdding: boolean
   said: string
+  hasTwoRows: boolean
 }
 
 /** What to say about a change, from the board after it and the one before it; where one of them has no panel, both are the other. */
@@ -22,8 +23,8 @@ export const useDraft = (): Draft | null => useExternalStore(session)
 
 export const draftNow = session.get
 
-export const startEditing = (root: Node | null): void => {
-  session.set({ root, past: [], isAdding: false, said: 'The dashboard can be edited now' })
+export const startEditing = (root: Node | null, hasTwoRows = false): void => {
+  session.set({ root, past: [], isAdding: false, said: 'The dashboard can be edited now', hasTwoRows })
   setEditing(true)
 }
 

@@ -5,7 +5,7 @@ import { Icon, Menu, MenuItem, PickerList, Popover, type PickerOption } from '..
 import { useAllRepos } from '../workspace/org'
 import { nameOfPane, saidOfSize } from './say'
 import { redraft } from './session'
-import { added } from './steps'
+import { added, reordered } from './steps'
 
 const ALL = ''
 const STEP = 1.25
@@ -41,6 +41,13 @@ export const removePane = (id: string): void => {
     (_, before) => `${nameOfPane(before, id)} removed`,
   )
 }
+
+/** Moves a panel one place up or down in the one column of a narrow screen. */
+export const reorder = (id: string, title: string, later: boolean): void =>
+  redraft(
+    (root) => reordered(root, id, later),
+    () => `${title} moved ${later ? 'down' : 'up'}`,
+  )
 
 type PaneMenuProps = {
   id: string
@@ -86,6 +93,16 @@ const Items = ({ id, title, repo, isFolded, oneColumn, close }: PaneMenuProps & 
   }
   return (
     <Menu label={`Change ${title}`}>
+      {oneColumn ? (
+        <>
+          <MenuItem icon="arrow-up" onSelect={() => reorder(id, title, false)}>
+            Move up
+          </MenuItem>
+          <MenuItem icon="arrow-down" onSelect={() => reorder(id, title, true)}>
+            Move down
+          </MenuItem>
+        </>
+      ) : null}
       <MenuItem
         icon="repo"
         trailing={<span className="board-now">{repo ? nameOf(repo) : 'All'}</span>}

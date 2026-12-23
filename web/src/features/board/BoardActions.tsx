@@ -19,9 +19,16 @@ const Cancel = ({ changes, onCancel }: { changes: number; onCancel: () => void }
       }}
       onBlur={() => setAsked(false)}
     >
-      {asks ? 'Drop changes' : 'Cancel'}
+      {asks ? 'Discard?' : 'Cancel'}
     </Button>
   )
+}
+
+const hasTwoRows = (from: Element | null): boolean => {
+  const head = from?.closest('.page-head')
+  const views = head?.querySelector('.page-views')?.getBoundingClientRect()
+  const tools = head?.querySelector('.page-tools')?.getBoundingClientRect()
+  return views !== undefined && tools !== undefined && tools.bottom <= views.top + 1
 }
 
 /** What starts to edit the dashboard. While it is edited the same button saves it, with the one that drops the changes beside it, which asks once more when there are any. */
@@ -45,7 +52,7 @@ export const BoardActions = ({ panels }: { panels: readonly PanelSpec[] }) => {
         onClick={() => {
           if (!draft) {
             setWhole(null)
-            startEditing(root)
+            startEditing(root, hasTwoRows(host.current))
           } else if (next) {
             save(next)
             stopEditing()

@@ -2,11 +2,11 @@ import { memo, type KeyboardEvent } from 'react'
 import type { Side } from '../../lib/board'
 import { Button } from '../../ui'
 import { dragPane } from './drag'
-import { PaneMenu, removePane } from './PaneMenu'
+import { PaneMenu, removePane, reorder } from './PaneMenu'
 import { saidOfDrop, saidOfSize, saidOfStep } from './say'
 import { redraft } from './session'
 import type { Stage } from './stage'
-import { notched, reordered, steppedTo } from './steps'
+import { notched, steppedTo } from './steps'
 
 export const EDIT_HELP = 'board-edit-help'
 
@@ -34,12 +34,6 @@ const notch = (stage: Stage, id: string, side: Side): void =>
         stage.laid(),
       ),
     (after) => saidOfSize(after, id),
-  )
-
-const reorder = (id: string, title: string, later: boolean): void =>
-  redraft(
-    (root) => reordered(root, id, later),
-    () => `${title} moved ${later ? 'down' : 'up'}`,
   )
 
 type EditLayerProps = {

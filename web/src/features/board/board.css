@@ -175,10 +175,15 @@
 .board-edit-tools {
   position: absolute;
   inset-block-start: var(--space-1);
-  inset-inline-end: max(0px, calc(var(--pad-card) - (var(--control-height) - 1rem) / 2));
+  inset-inline-end: max(var(--space-1), calc(var(--pad-card) - (var(--control-height) - 1rem) / 2));
   z-index: 2;
   display: flex;
   background: var(--canvas);
+}
+@container pane (max-width: 18rem) {
+  .board[data-column] .board-edit-tools > .btn:not(.popover-trigger) {
+    display: none;
+  }
 }
 .board-pane[data-folded] > .board-edit-tools {
   inset-inline-end: var(--space-1);
@@ -370,7 +375,7 @@
 }
 
 .board-cancel {
-  min-inline-size: 7.75rem;
+  min-inline-size: 5.75rem;
 }
 .board-drop {
   color: var(--danger);
@@ -382,6 +387,20 @@
 @container main (max-width: 52rem) {
   .board-tools > .tip-anchor {
     display: none;
+  }
+}
+@container main (min-width: 40.01rem) {
+  .page-title-row:has(> .page-tools > .board-tools) {
+    flex-wrap: nowrap;
+  }
+  .page-title-row:has(> .page-tools > .board-tools) > .page-tools {
+    flex: none;
+  }
+  .page-title-row:has(> .page-tools > .board-tools[data-two-rows]) {
+    flex-wrap: wrap-reverse;
+  }
+  .page-title-row:has(> .page-tools > .board-tools[data-two-rows]) > .page-views {
+    flex-basis: 100%;
   }
 }
 @container main (max-width: 40rem) {
