@@ -18,13 +18,13 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/packages/${{ inputs.group }}.tar.zst
-        key: packages-${{ inputs.group }}-${{ steps.system.outputs.name }}-${{ hashFiles('.github/actions/packages/**') }}
+        key: packages-${{ inputs.group }}-${{ steps.system.outputs.name }}-${{ hashFiles('.github/actions/packages/packages.sh', format('.github/actions/packages/{0}.sh', inputs.group)) }}
     - id: keep-files
       if: github.workflow == 'caches'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/packages/${{ inputs.group }}.tar.zst
-        key: packages-${{ inputs.group }}-${{ steps.system.outputs.name }}-${{ hashFiles('.github/actions/packages/**') }}
+        key: packages-${{ inputs.group }}-${{ steps.system.outputs.name }}-${{ hashFiles('.github/actions/packages/packages.sh', format('.github/actions/packages/{0}.sh', inputs.group)) }}
     - name: Install ${{ inputs.group }}
       shell: bash
       env:
