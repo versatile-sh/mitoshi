@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect } from 'react'
-import { Button, Cell, Empty, isModalOpen } from '../../ui'
+import { Button, Empty, isModalOpen } from '../../ui'
 import { Board } from '../board/Board'
 import { EDIT_HELP } from '../board/EditLayer'
 import { useHomeBoard } from '../board/home'
@@ -38,14 +38,14 @@ const useAddedPanels = (): void => {
 }
 
 const Nothing = () => (
-  <Cell title="Dashboard" size="fill">
+  <section className="board-empty" aria-label="Dashboard">
     <Empty title="No panel yet">
       <p>Choose what you want to see here, from every page of Mitoshi.</p>
       <Button variant="primary" icon="plus" onClick={() => showGallery(true)}>
         Add a panel
       </Button>
     </Empty>
-  </Cell>
+  </section>
 )
 
 /** The dashboard of Home: the one a person made, else the one an operator laid out under `dashboard.panels`, else the one Mitoshi comes with. */
