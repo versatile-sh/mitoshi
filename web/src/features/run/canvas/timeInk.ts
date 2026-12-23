@@ -1,5 +1,6 @@
 import { tickLabel } from '../../../lib/chart/tickLabel'
 import { boxPath, INKS, type Area, type InkTone, type Word } from './ink'
+import { MARKS } from './heldRows'
 
 const SVG = 'http://www.w3.org/2000/svg'
 
@@ -15,6 +16,7 @@ const write = (el: Element | null | undefined, name: string, value: string): voi
 export type TimeInk = {
   paths: (paths: ReadonlyMap<InkTone, string>) => void
   path: (tone: InkTone, d: string) => void
+  marks: (paths: ReadonlyMap<string, string>) => void
   words: (words: readonly Word[]) => void
   around: (box: Area | null) => void
   ticks: (ticks: readonly number[], at: (second: number) => number, end: number) => void
@@ -36,6 +38,7 @@ const pool = <E extends Element>(parent: Element | null, make: () => E): ((count
 /** Finds the paths, the names of the steps and the ruler of one timeline. */
 export const createTimeInk = (host: HTMLElement): TimeInk => {
   const inks = new Map(INKS.map((tone) => [tone, host.querySelector<SVGPathElement>(`[data-ink="${tone}"]`)]))
+  const marks = new Map(MARKS.map((tone) => [tone, host.querySelector(`[data-mark="${tone}"]`)]))
   const notches = host.querySelector<SVGPathElement>('[data-notches]')
   const spans = pool(host.querySelector('[data-words]'), () => document.createElement('span'))
   const placed: string[] = []
@@ -47,6 +50,9 @@ export const createTimeInk = (host: HTMLElement): TimeInk => {
         if (tone !== 'rule' && tone !== 'now') write(el, 'd', paths.get(tone) ?? '')
     },
     path: (tone, d) => write(inks.get(tone), 'd', d),
+    marks: (paths) => {
+      for (const [tone, el] of marks) write(el, 'd', paths.get(tone) ?? '')
+    },
     words: (words) => {
       spans(words.length).forEach((el, i) => {
         const word = words[i]
