@@ -35,6 +35,7 @@ Start with the guide. Each page is short and task oriented.
 | [29 Delivery](guide/29-delivery.md) | Deploys, lead time, failure rate and time to restore, and what each was counted from |
 | [30 Interface and accessibility](guide/30-interface-and-accessibility.md) | Which controls the browser tests use, and which accessibility problems the tested pages have |
 | [31 Extensions](guide/31-extensions.md) | A folder that adds detectors, test readers, sinks, panels, prices or links while the server runs |
+| [32 Integrations](guide/32-integrations.md) | Every tool it reads from or sends to, with the page that sets it up |
 
 ## Reference
 

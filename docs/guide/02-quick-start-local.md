@@ -15,7 +15,7 @@ cd mitoshi
 go build ./cmd/mitoshi
 ```
 
-The `pnpm build` step generates the dashboard that `mitoshi serve` embeds. Without it the binary still runs `analyze`, `run`, `tui` and `mcp`, and `serve` answers its API, with one page that repeats these steps in place of the dashboard.
+The `pnpm build` step generates the dashboard that `mitoshi serve` embeds. Without it the binary still runs `analyze`, `run`, `tui` and `mcp`, and `serve` answers its API, with one page that repeats these steps in place of the dashboard. The one-line installer, `curl -fsSL mitoshi.versatile.sh/install | sh`, does the last step for you, so until the first release it leaves out the dashboard too ([Releases](16-releases.md)).
 
 ## 2. Give it a token
 
