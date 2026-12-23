@@ -3,6 +3,7 @@ import '../run.css';
 import '../story.css';
 import '../system.css';
 import '../works-with.css';
+import '../enterprise.css';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
 import { PageShell } from '@/components/page-shell';
@@ -14,6 +15,7 @@ import { SlowStep } from '@/components/slow-step';
 import { FirstChange } from '@/components/first-change';
 import { Broke } from '@/components/broke';
 import { Tests } from '@/components/tests';
+import { Enterprise } from '@/components/enterprise';
 import { Faq } from '@/components/faq';
 import { faqPage, seo, softwareApplication } from '@/lib/seo';
 import { meta as siteMeta } from '@/lib/shared';
@@ -43,6 +45,7 @@ export default function Home() {
         <FirstChange />
         <Broke />
         <Tests />
+        <Enterprise />
         <Faq />
       </main>
       <SiteFooter />
