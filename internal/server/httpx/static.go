@@ -14,7 +14,7 @@ import (
 	"sync"
 )
 
-// StaticHandler serves the files of Fsys with ETags, compression and cache headers, falling back to index.html for extensionless paths.
+// StaticHandler serves the files of Fsys with ETags, compression and cache headers, and index.html for every page of the dashboard and every other path without an extension.
 type StaticHandler struct {
 	Fsys  fs.FS
 	cache sync.Map
@@ -125,7 +125,7 @@ func (h *StaticHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
-	if name == "" {
+	if isPage(r.URL.Path) {
 		name = "index.html"
 	}
 	a, ok := h.load(name)
