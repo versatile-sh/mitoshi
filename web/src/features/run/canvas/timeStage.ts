@@ -5,6 +5,7 @@ import { isModalOpen } from '../../../ui'
 import { endOfGroup, rowAt, rowOf, stretchOfJob, topsOf, usualRow, type Entry } from '../timeline'
 import { listenHands, listenZoomKeys, type Spot } from './gestures'
 import { boxPath, hitIn, inkOf, type Hit, type Plot, type Scene } from './ink'
+import { createRooms } from './rooms'
 import {
   fitSight,
   heldSight,
@@ -61,6 +62,27 @@ type Parts = {
   scroller: Element
 }
 
+type Room = {
+  width: number
+  height: number
+  first: number
+  stuck: number
+  least: number
+  stacked: boolean
+}
+
+const NO_ROOM: Room = { width: 0, height: 0, first: 0, stuck: 0, least: 30, stacked: false }
+
+const rooms = createRooms<Room>()
+
+const alike = (a: Room, b: Room): boolean =>
+  a.width === b.width &&
+  a.height === b.height &&
+  a.first === b.first &&
+  a.stuck === b.stuck &&
+  a.least === b.least &&
+  a.stacked === b.stacked
+
 const NAME_ROOM = 26
 
 const BLOCK_NAME = 12
@@ -93,7 +115,7 @@ const partsOf = (host: HTMLElement): Parts | null => {
     rules: host.querySelector<SVGPathElement>('[data-ink="rule"]'),
     now: host.querySelector<SVGPathElement>('[data-ink="now"]'),
     ink: createTimeInk(host),
-    scroller: scrollerOf(host),
+    scroller: host,
   }
 }
 
@@ -135,33 +157,42 @@ export const createTimeStage = (): TimeStage => {
   let mode: Mode = 'start'
   let tops: readonly number[] = [0]
   let said: string[] = []
-  let least = 30
-  let stacked = false
+  let room = NO_ROOM
+  let checked = false
+  let late = false
   let kept: { point: Point; spot: Spot; sight: Sight } | null = null
   let goal: Sight | null = null
   let waiting = 0
   let gliding = 0
   let drawn = { top: 0, bottom: 0 }
   let known = 0
-  let stuck = 0
 
   const ready = (): boolean => scene !== null && reach.span > 0 && reach.width > 0 && reach.height > 0
 
-  const edge = ({ ruler, scroller }: Parts): number =>
+  const edge = ({ ruler, scroller }: Parts, stuck: number): number =>
     Math.max(0, scroller.getBoundingClientRect().top) + stuck + ruler.offsetHeight
-  const topNow = (at: Parts): number =>
-    at.scroller === at.host ? at.host.scrollTop : edge(at) - at.names.getBoundingClientRect().top
+  const topNow = (at: Parts, stuck = room.stuck): number =>
+    at.scroller === at.host ? at.host.scrollTop : edge(at, stuck) - at.names.getBoundingClientRect().top
+  const take = (next: Room): void => {
+    room = next
+    reach = { ...reach, width: next.width, height: next.height, first: next.first }
+    parts?.host.style.setProperty('--tl-stick', `${next.stuck}px`)
+  }
   const measure = (at: Parts): void => {
-    const { host, ruler, plot, names, scroller } = at
+    const { host, ruler, plot, names } = at
+    const scroller = scrollerOf(host)
+    at.scroller = scroller
     const pane = scroller === host
     const foot = pane ? 0 : (host.parentElement?.querySelector<HTMLElement>('[data-foot]')?.offsetHeight ?? 0)
-    stuck = pane ? 0 : barsOver(host)
-    least = Number.parseFloat(getComputedStyle(names).gridAutoRows) || least
-    stacked = plot.offsetLeft === names.offsetLeft
-    known = topNow(at)
+    const stuck = pane ? 0 : barsOver(host)
+    const least = Number.parseFloat(getComputedStyle(names).gridAutoRows) || room.least
+    const stacked = plot.offsetLeft === names.offsetLeft
+    const width = plot.clientWidth
+    known = topNow(at, stuck)
     const first = pane ? 0 : Math.min(0, known - scroller.scrollTop)
-    const room = scroller.clientHeight - stuck - ruler.offsetHeight - foot + first
-    reach = { ...reach, width: plot.clientWidth, height: Math.max(LEAST_ROOM, room), first }
+    const height = Math.max(LEAST_ROOM, scroller.clientHeight - stuck - ruler.offsetHeight - foot + first)
+    take({ width, height, first, stuck, least, stacked })
+    if (width > 0) rooms.keep(host, room)
   }
 
   const plotNow = (): Plot => {
@@ -171,7 +202,7 @@ export const createTimeStage = (): TimeStage => {
       from: sight.from,
       width: reach.width,
       row,
-      above: stacked && wordsAt(row, true) === 'all' ? NAME_ROOM : 0,
+      above: room.stacked && wordsAt(row, true) === 'all' ? NAME_ROOM : 0,
       dot: 1 / (devicePixelRatio || 1),
     }
   }
@@ -189,6 +220,7 @@ export const createTimeStage = (): TimeStage => {
   const say = (row: number): void => {
     if (!parts || !scene) return
     const { entries } = scene
+    const { stacked } = room
     const plain = wordsAt(row, stacked)
     const rows = parts.names.children
     entries.forEach((e, i) => {
@@ -199,7 +231,6 @@ export const createTimeStage = (): TimeStage => {
         ((tops[endOfGroup(entries, i)] ?? 0) - (tops[i] ?? 0)) * row >= BLOCK_NAME
       const own = e.type === 'group' && !e.open ? wordsAt(high, stacked) : plain
       const words = own === 'mark' && !stacked && block() ? 'block' : own
-      if (said[i] === words) return
       said[i] = words
       if (rows[i]?.getAttribute('data-say') !== words) rows[i]?.setAttribute('data-say', words)
     })
@@ -298,29 +329,23 @@ export const createTimeStage = (): TimeStage => {
   }
   const worth = (): void => {
     if (!scene || !parts) return
-    const row = usualRow(reach.height, scene.atFirst, least)
+    const row = usualRow(reach.height, scene.atFirst, room.least)
     tops = topsOf(scene.entries, row)
     reach = { ...reach, row, rows: tops.at(-1) ?? 0, span: scene.span }
     parts.names.style.gridTemplateRows = scene.entries
       .map((_, i) => `minmax(0,${((tops[i + 1] ?? 0) - (tops[i] ?? 0)).toFixed(4)}fr)`)
       .join(' ')
   }
-  const measured = (): void => {
-    if (!parts) return
-    const { width, height, first } = reach
-    measure(parts)
-    parts.host.style.setProperty('--tl-stick', `${stuck}px`)
-    if (width === reach.width && height === reach.height && first === reach.first) return
-    worth()
-    place()
-  }
-  const scrolled = (): void => {
-    if (!parts || !ready() || waiting || gliding) return
-    known = topNow(parts)
+  const follow = (): void => {
     if (Math.abs(known - sight.top) < 0.5) return
     sight = { ...sight, top: known }
     const view = viewOf(reach)
     if (known < drawn.top + view / 2 || known + view * 1.5 > drawn.bottom) soon()
+  }
+  const scrolled = (): void => {
+    if (!parts || !ready() || waiting || gliding) return
+    known = topNow(parts)
+    follow()
   }
 
   const turn = (zoom: number, spot: Spot): void => {
@@ -335,6 +360,24 @@ export const createTimeStage = (): TimeStage => {
   const pickedRow = (): number => {
     const key = scene ? rowOf(scene.entries, scene.picked) : null
     return key === null || !scene ? -1 : scene.entries.findIndex((e) => e.key === key)
+  }
+  const bringPicked = (): void => {
+    const index = ready() ? pickedRow() : -1
+    if (index < 0) return
+    sight = sightOfRow(sight, tops[index] ?? 0, tops[index + 1] ?? 0, reach)
+    show()
+  }
+  const measured = (): void => {
+    if (!parts) return
+    const before = room
+    measure(parts)
+    checked = true
+    if (!alike(before, room)) {
+      worth()
+      place()
+    } else if (ready() && !waiting && !gliding) follow()
+    if (late) bringPicked()
+    late = false
   }
   const pickedAt = (): (Stretch & { row: number }) | null => {
     const index = pickedRow()
@@ -378,7 +421,7 @@ export const createTimeStage = (): TimeStage => {
     const host = parts.host.getBoundingClientRect()
     return {
       x: clamp(at.x + host.left - parts.plot.getBoundingClientRect().left, 0, reach.width),
-      y: at.y + host.top - edge(parts),
+      y: at.y + host.top - edge(parts, room.stuck),
     }
   }
 
@@ -387,12 +430,14 @@ export const createTimeStage = (): TimeStage => {
     attach: (el) => {
       if (!el) return undefined
       parts = partsOf(el)
-      said = []
-      const observer = new ResizeObserver(measured)
-      if (parts) {
-        observer.observe(parts.scroller)
-        observer.observe(parts.plot)
+      checked = false
+      const before = rooms.recall(el)
+      if (before) {
+        take(before)
+        known = before.first
       }
+      const observer = new ResizeObserver(measured)
+      for (const part of [el, parts?.plot, document.documentElement]) if (part) observer.observe(part)
       const stopHands = listenHands(el, {
         pan: (dx, dy) => {
           if (!ready()) return
@@ -431,14 +476,11 @@ export const createTimeStage = (): TimeStage => {
       const picked = next.picked !== null && next.picked !== scene?.picked
       scene = next
       piecesAt = piecesFrom(next)
-      said = []
       worth()
       if (gliding) show()
       else place(grew)
-      const index = picked && ready() ? pickedRow() : -1
-      if (index < 0) return
-      sight = sightOfRow(sight, tops[index] ?? 0, tops[index + 1] ?? 0, reach)
-      show()
+      if (picked && checked) bringPicked()
+      else late ||= picked
     },
     zoom: press,
     fit,
