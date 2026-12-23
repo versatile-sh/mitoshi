@@ -36,8 +36,13 @@ import type { E2ERun, E2ETest, FailureAge, Framework } from './types'
 
 type Tool = Pick<E2ERun, 'framework' | 'limited'>
 
-/** `tools` are the ones whose tests a list can hold; with several each row names its own. `open` is the test on screen beside the list. */
-type Listed = { to: (t: E2ETest) => string; tools: readonly Tool[]; open?: string | undefined }
+/** `tools` are the ones whose tests a list can hold; with several each row names its own. `open` is the test on screen beside the list, and `base` the branch that the failures were compared with. */
+type Listed = {
+  to: (t: E2ETest) => string
+  tools: readonly Tool[]
+  open?: string | undefined
+  base?: string
+}
 
 const REST = 'Filter the list, or save all of it as CSV.'
 const MARKS = 2
@@ -67,7 +72,7 @@ type RowProps = {
   age?: FailureAge | null
 } & Listed
 
-const TestRow = ({ test: t, places, error, age = null, to, tools, open }: RowProps) => {
+const TestRow = ({ test: t, places, error, age = null, to, tools, open, base = '' }: RowProps) => {
   const marked = age !== null && t.failure === age ? { ...t, failure: null } : t
   const suite = t.title_path.slice(0, -1).join(' › ')
   return (
@@ -85,7 +90,7 @@ const TestRow = ({ test: t, places, error, age = null, to, tools, open }: RowPro
               t.spec,
               t.project,
               ...t.tags,
-              ...marksOf(marked)
+              ...marksOf(marked, base)
                 .slice(MARKS)
                 .map((m) => m.label),
             ]
@@ -94,7 +99,7 @@ const TestRow = ({ test: t, places, error, age = null, to, tools, open }: RowPro
             {...(error === undefined ? {} : { error })}
           >
             <span className="e2e-signs">
-              <TestMarks test={marked} max={MARKS} />
+              <TestMarks test={marked} base={base} max={MARKS} />
             </span>
             <PicturesMark count={t.pictures} />
           </TestLine>
@@ -154,9 +159,9 @@ const CauseName = ({ message }: { message: string }) => {
   return (
     <Tooltip title={<span className="e2e-tip-text">{message}</span>}>
       {(bind) => (
-        <span {...bind} tabIndex={0} className="clip e2e-cause-text mono">
-          <span>{name}</span>
-          {about ? <span className="e2e-cause-about ln-quiet"> {about}</span> : null}
+        <span {...bind} tabIndex={0} className="e2e-cause-text mono">
+          <span className="e2e-cause-name">{name}</span>
+          {about ? <span className="clip ln-quiet">{about}</span> : null}
         </span>
       )}
     </Tooltip>
@@ -189,7 +194,7 @@ export const CauseRows = ({ causes, ...link }: { causes: readonly Cause[] } & Li
                     <span className="e2e-cause">
                       <CauseName message={c.message || NO_MESSAGE} />
                       <span className="e2e-signs">
-                        {c.age ? <AgeBadge age={c.age} /> : null}
+                        {c.age ? <AgeBadge age={c.age} base={link.base ?? ''} /> : null}
                         <Badge tone="neutral">{plural(size, 'test')}</Badge>
                       </span>
                     </span>

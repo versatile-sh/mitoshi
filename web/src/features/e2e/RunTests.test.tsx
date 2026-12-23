@@ -36,6 +36,7 @@ const draw = (over: Partial<E2EReport>): string => {
     run_attempt: 2,
     runs: [],
     coverage: [],
+    base_branch: 'main',
     can_read_detail: true,
     ...over,
   }

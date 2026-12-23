@@ -4,7 +4,12 @@
   gap: var(--space-3);
   min-block-size: var(--row-height);
   padding: var(--space-2) var(--space-3);
-  grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 6rem) auto;
+  grid-auto-flow: column;
+  grid-auto-columns: auto;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.pr-test:hover > .pr-job-go {
+  color: var(--fg);
 }
 .pr-test.is-failed {
   background: var(--danger-soft);
@@ -53,6 +58,9 @@
 .pr-test-where {
   display: none;
 }
+.pr-test-project {
+  max-inline-size: 6rem;
+}
 .pr-test-line,
 :is(.pr-wf, .pr-test-wait) > .note {
   margin: 0;
@@ -65,9 +73,6 @@
   color: var(--muted);
 }
 @container page (max-width: 48rem) {
-  .pr-test {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
   .pr-test > :is(.pr-test-project, .pr-job-time),
   .pr-test-name > :is(.pr-test-suite, .pr-test-sep) {
     display: none;

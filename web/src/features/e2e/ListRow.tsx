@@ -12,11 +12,12 @@ export type ListRowProps = {
   current?: boolean
   marks?: ReactNode
   place?: ReactNode
+  code?: string
   end?: ReactNode
   endLabel?: string
 }
 
-/** One row of a list whose rows open beside it: its name with its marks, on a second line what belongs to it, and one figure at the end. Its tooltip speaks when the row is cut, or always when `tipSaysMore` than the row. */
+/** One row of a list whose rows open beside it: its name with its marks, on a second line what belongs to it with a piece of `code`, and one figure at the end. Its tooltip speaks when the row is cut, or always when `tipSaysMore` than the row. */
 export const ListRow = ({
   label,
   icon,
@@ -27,6 +28,7 @@ export const ListRow = ({
   current = false,
   marks,
   place,
+  code,
   end,
   endLabel,
 }: ListRowProps) => (
@@ -52,8 +54,9 @@ export const ListRow = ({
             {marks ? <span className="e2e-signs">{marks}</span> : null}
           </span>
           {place ? (
-            <span className="e2e-line-place">
+            <span className={code ? 'e2e-line-place is-wrapping' : 'e2e-line-place'}>
               <span className="clip">{place}</span>
+              {code ? <span className="clip mono">{code}</span> : null}
             </span>
           ) : null}
         </span>

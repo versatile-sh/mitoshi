@@ -264,27 +264,11 @@
 .e2e-signs.is-wrapping {
   flex-wrap: wrap;
 }
-.e2e-cause {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-inline-size: 0;
-}
-.e2e-cause > .e2e-signs {
-  flex: none;
-}
 @container page (max-width: 36rem) {
-  .e2e-cause {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-1);
-    padding-block: var(--space-2);
-  }
   .e2e-name > .ln-name {
     display: block;
     white-space: normal;
   }
-  .e2e-cause > .e2e-cause-text,
   .e2e-name-own,
   .e2e-step-name > .clip {
     display: -webkit-box;
@@ -295,24 +279,6 @@
     -webkit-line-clamp: 2;
     line-clamp: 2;
   }
-}
-@container page (min-width: 36rem) {
-  .e2e-cause > .e2e-cause-text {
-    display: flex;
-    gap: var(--space-2);
-  }
-  .e2e-cause-text > span {
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .e2e-cause-text > .e2e-cause-about {
-    flex: 1 1 0;
-  }
-}
-.e2e-cause-text {
-  color: var(--fg);
-  font-size: var(--text-label);
 }
 .e2e-tip-text {
   white-space: pre-wrap;
