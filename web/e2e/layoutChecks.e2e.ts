@@ -30,6 +30,15 @@ test.describe('layoutChecks', () => {
     expect(result.violations.filter((v) => v.check === 'clipped-text')).toEqual([])
   })
 
+  test('a sheet that lies over the page has the window as its box, not the page', async ({ page }) => {
+    const sheet = (position: string) =>
+      `<div id="content" class="shell-content"><div class="run-panel" style="block-size:150px"><div style="position:${position};inset:0"><section class="drawer" style="block-size:400px"><p style="margin:0">opened</p></section></div></div></div>`
+    const escapes = async (position: string) =>
+      (await run(page, sheet(position))).violations.filter((v) => v.check === 'escapes-container')
+    expect(await escapes('fixed')).toEqual([])
+    expect(await escapes('relative')).not.toEqual([])
+  })
+
   const panelCss =
     '<style>:root{--panel-max-l:32rem}.cell{--panel-max:var(--panel-max-l);display:flex;flex-direction:column;border:1px solid #888}.cell-head{block-size:3rem}.cell-body{flex:1;max-block-size:var(--panel-max);overflow-y:auto}</style>'
   const rows = '<div style="block-size:3000px"><p style="margin:0">rows</p></div>'
