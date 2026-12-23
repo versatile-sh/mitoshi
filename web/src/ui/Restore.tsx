@@ -14,8 +14,15 @@ export const restoreOnEscape = (e: Key): void => {
   closeLarge()
 }
 
-/** The way back of a maximised panel, in its head. It stands there only while the panel has the whole page. */
+/** The way back of a maximised panel, in its head. It stands there only while the panel has the whole page, and says so on the document, which hides the rest. */
 export const Restore = ({ panel }: { panel: RefObject<HTMLElement | null> }) => {
+  useLayoutEffect(function hideTheRestOfThePage() {
+    const { dataset } = document.documentElement
+    dataset.large = ''
+    return () => {
+      delete dataset.large
+    }
+  }, [])
   useLayoutEffect(
     function showThePanelThenThePage() {
       const el = panel.current

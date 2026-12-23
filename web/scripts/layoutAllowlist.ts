@@ -429,7 +429,8 @@ export const allowlist: Allow[] = [
   {
     file: 'src/ui/parts.css',
     rule: 'min-height-zero',
-    selector: '.page:has(.cell[data-large]), .page :has(.cell[data-large])',
+    selector:
+      ':root[data-large] .page:has(.cell[data-large]), :root[data-large] .page :has(.cell[data-large])',
     reason:
       'A maximised panel has the whole page for itself: it takes what is left under the top bar and scrolls inside.',
   },

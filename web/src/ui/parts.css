@@ -441,12 +441,13 @@
     flex: 1 1 0;
   }
 }
-.page:has(.cell[data-large])
+:root[data-large]
+  .page
   :not(.cell[data-large], .cell[data-large] *, :has(.cell[data-large]), .visually-hidden) {
   display: none !important;
 }
-.page:has(.cell[data-large]),
-.page :has(.cell[data-large]) {
+:root[data-large] .page:has(.cell[data-large]),
+:root[data-large] .page :has(.cell[data-large]) {
   display: flex !important;
   flex: 1 1 0;
   flex-direction: column;

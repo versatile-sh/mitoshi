@@ -73,7 +73,7 @@ describe('a maximised panel', () => {
 
   it('hides everything of the page that does not lead to it, except what only a screen reader reads', () => {
     expect(parts).toMatch(
-      /\.page:has\(\.cell\[data-large\]\)\s+:not\(\.cell\[data-large\], \.cell\[data-large\] \*, :has\(\.cell\[data-large\]\), \.visually-hidden\) \{\s*display: none !important;/,
+      /:root\[data-large\]\s+\.page\s+:not\(\.cell\[data-large\], \.cell\[data-large\] \*, :has\(\.cell\[data-large\]\), \.visually-hidden\) \{\s*display: none !important;/,
     )
   })
 })
