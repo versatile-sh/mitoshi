@@ -24,11 +24,11 @@ WITH_ERROR = [
 ]
 ON_ONE_LINE = [
     re.compile(r"^((?:vet: )?[\w./-]+\.go:\d+(?::\d+)?: .+)$"),
-    re.compile(r"^([\w./-]+\.tsx?\(\d+,\d+\): error .+)$"),
+    re.compile(r"^([\w./-]+\.tsx?(?:\(\d+,\d+\)|:\d+:\d+): error .+)$"),
     re.compile(r"^([\w./-]+\.css:\d+  \S.+)$"),
 ]
 END = re.compile(r"^(##\[|=====|⎯⎯⎯|FAIL$|FAIL\t|ok +\t|=== |Assertion failed| *--- | +\d+ (passed|failed|flaky|skipped|interrupted|did not run))")
-NO_HELP = re.compile(r"^\s*(\d+ \||\||attachment #|─{5}|Error Context:|Usage:|(npx|pnpm exec) playwright|layout-report/|testing[./]|runtime/|panic\(|created by testing|goroutine \d+ \[running|expect\(received\)\.to\w+\(expected\) // |- Expected +- \d|\+ Received +\+ \d|- Array \[\]$|\+ (Array \[|\])$)")
+NO_HELP = re.compile(r"^\s*(\d+ \||\||attachment #|─{5}|Error Context:|Usage:|(npx|pnpm exec) playwright|layout-report/|testing[./]|runtime/|panic\(|created by testing|goroutine \d+ \[running|expect\(received\)\.to\w+\(expected\) // |- Expected(?: +- \d.*)?$|\+ Received(?: +\+ \d.*)?$|- Array \[\]$|\+ (Array \[|\])$)")
 RECEIVED = re.compile(r'^\s*\+ +"(.+)",?$')
 PLACE = re.compile(r"^((?:vet: )?[\w./-]+(?::\d+(?::\d+)?:|\(\d+,\d+\):|:\d+)) +(.+)$")
 CHANGING = re.compile(r"_r_\w+_|\d+(?:\.\d+)?")
