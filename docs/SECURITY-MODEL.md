@@ -185,11 +185,11 @@ What each table of the database holds, and what ends a row of it. The erasure of
 | `api_tokens` | Name, owner, scopes and SHA-256 of each token | `audit_days` after it was revoked or expired |
 | `service_accounts` | Accounts for automation | When an administrator deletes them |
 | `settings_versions` | Every version of the settings and bindings, with who changed them | Kept, because it is the way back to an older version |
-| `user_preferences` | Followed repositories and view settings of a person, under a hash of the login | When the person is erased |
+| `user_preferences` | Followed repositories, view settings and dashboards of a person, under a hash of the login | When the person is erased |
 | `run_follows` | Which runs a person follows, what was last seen of each and the sinks that hear how it ends, under a hash of the login | A day after the run ended, or when the person stops following it |
 | `webhook_deliveries` | Ids of handled deliveries | 48 hours |
 | `jobs` | Background work: ids, never content | When done; a failed one after 14 days |
-| `cache_entries` | Answers of GitHub, in local mode only | The oldest first, above 256 MB |
+| `cache_entries` | Answers of GitHub, and what each job did with its caches as its log told, in local mode only | The oldest first, above 256 MB; job logs already above 128 MB |
 | `schema_migrations` | Versions of the schema | Never |
 
 ## Limits of a request

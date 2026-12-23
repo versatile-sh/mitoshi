@@ -61,7 +61,12 @@ func (h *hub) look(ctx context.Context, _ string, id int64, held model.Glimpse, 
 	if h.err != nil {
 		return held, h.err
 	}
-	return model.Glimpse{Run: h.run(id, now), At: now, RunAt: now, Pushed: h.pushed, ExpectedS: h.expected}, nil
+	run, was := h.run(id, now), held.Run
+	if was.Status == model.StatusCompleted && was.Attempt == run.Attempt && was.Conclusion == run.Conclusion && was.UpdatedAt.Equal(run.UpdatedAt) {
+		held.At, held.RunAt = now, now
+		return held, nil
+	}
+	return model.Glimpse{Run: run, At: now, RunAt: now, Pushed: h.pushed, ExpectedS: h.expected}, nil
 }
 
 func (h *hub) looks() int {
@@ -254,6 +259,34 @@ func TestAnEndThatWasSeenButNotToldIsToldAfterARestart(t *testing.T) {
 		stop()
 		if got := out.names(); !slices.Equal(got, []string{"team"}) {
 			t.Fatalf("told %v, want the message that was left, also without a network", got)
+		}
+	})
+}
+
+func TestARunThatEndedKeepsItsNameAfterARestart(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := &hub{run: lasting(time.Now(), time.Minute, 2, model.ConclusionSuccess)}
+		cfg := Config{Store: memoryStore(t), Look: h.look, Send: (&sinks{}).send}
+		s, stop := start(t, cfg)
+		mustFollow(t, s, ana, 1)
+		pass(2 * time.Minute)
+		before := only(t, s, ana).State
+		stop()
+		s, stop = start(t, cfg)
+		pass(6 * time.Minute)
+		if after := only(t, s, ana).State; after.Title == "" || !after.CheckedAt.After(before.CheckedAt) || !sameLook(before, after) {
+			t.Fatalf("after a restart %+v, want what was seen before, %+v", after, before)
+		}
+		stop()
+		nameless := before
+		nameless.Number, nameless.Workflow, nameless.Title, nameless.Branch = 0, "", "", ""
+		if err := cfg.Store.SetFollowState(t.Context(), repo, 1, nameless, false); err != nil {
+			t.Fatal(err)
+		}
+		s, _ = start(t, cfg)
+		pass(6 * time.Minute)
+		if after := only(t, s, ana).State; after.Title != before.Title || after.Workflow != before.Workflow {
+			t.Fatalf("a row without a name stays without one: %+v", after)
 		}
 	})
 }

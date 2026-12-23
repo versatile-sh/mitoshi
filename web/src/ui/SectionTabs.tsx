@@ -1,7 +1,7 @@
 import { useCallback, useSyncExternalStore, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Segmented } from './Segmented'
-import { Tabs, type TabItem } from './Tabs'
+import { Tabs, type TabItem, type TabsProps } from './Tabs'
 
 /** A tab that can hold several views of the same thing; its own value is the view it opens on. */
 export type TabSection<T extends string> = TabItem<T> & { views?: TabItem<T>[] }
@@ -43,24 +43,35 @@ export type SectionTabsProps<T extends string> = {
   value: T
   sections: TabSection<T>[]
   onChange: (v: T) => void
+  onAim?: TabsProps<T>['onAim']
   tools?: ReactNode
+  short?: boolean
 }
 
-/** The tabs of a page; at the end of the strip stand the `tools` that narrow the open tab and the switch between its views, in a row of their own when the tabs leave no room. */
+/** The tabs of a page; at the end of the strip stand the `tools` that narrow the open tab and the switch between its views, in a row of their own when the tabs leave no room; `short` tools always stay in the strip and are icons on a phone. */
 export const SectionTabs = <T extends string>({
   label,
   base,
   value,
   sections,
   onChange,
+  onAim,
   tools,
+  short = false,
 }: SectionTabsProps<T>) => {
   const open = sections.find((s) => holds(s, value))
   const views = open?.views ?? []
   const end = useCallback((el: HTMLElement | null) => keepEnd(base, el), [base])
   return (
-    <div className={tools ? 'section-tabs has-tools' : 'section-tabs'}>
-      <Tabs label={label} base={base} value={open?.value ?? value} tabs={sections} onChange={onChange} />
+    <div className={short ? 'section-tabs is-short' : tools ? 'section-tabs has-tools' : 'section-tabs'}>
+      <Tabs
+        label={label}
+        base={base}
+        value={open?.value ?? value}
+        tabs={sections}
+        onChange={onChange}
+        onAim={onAim}
+      />
       <div className="section-tools">
         {tools}
         {open && views.length > 1 ? (

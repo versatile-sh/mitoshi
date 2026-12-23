@@ -40,7 +40,6 @@ func (p *Poller) checked(ctx context.Context, repo, piece string, found trail.Ou
 	}
 }
 
-// life is the context of the running poller, nil when nothing can be asked behind an answer: before Run, after it and on a pod that does not poll.
 func (p *Poller) life() context.Context {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
@@ -63,8 +62,6 @@ func (p *Poller) stretched(gap time.Duration) time.Duration {
 	return time.Duration(float64(gap) * max(p.pace().Stretch, 1))
 }
 
-// lookBehind records that the answer under ctx was made from the view of w, and asks GitHub behind the answer whether it is still right.
-// A finished attempt that was asked for by its number cannot change; any other view is looked at once every gap, a few at a time.
 func (p *Poller) lookBehind(ctx context.Context, r *repoState, w *watch, attempt int) {
 	piece, may := viewPiece(r.name, w.key), !github.HeldOnly(ctx) && p.mayLook(r)
 	gap, now := p.stretched(p.opt.MinGap), p.now()
@@ -147,7 +144,6 @@ func (p *Poller) lookAtView(l look) trail.Outcome {
 	return trail.Same
 }
 
-// readView reads the view of w while the caller waits; everybody who waits for the same view shares one read.
 func (p *Poller) readView(ctx context.Context, r *repoState, w *watch, now bool) error {
 	mode, read := modeFirst, github.Waiting(ctx)
 	r.mu.Lock()
@@ -190,7 +186,6 @@ type listState struct {
 	rev      int64
 }
 
-// lookAtList lists the runs of r for the answers that were made from the stored ones. A refresh that comes while it waits for a place goes first.
 func (p *Poller) lookAtList(ctx context.Context, r *repoState) {
 	select {
 	case p.looks.places <- struct{}{}:
@@ -213,7 +208,6 @@ func (p *Poller) beginLook(r *repoState, glance bool) listState {
 	return listState{r.listings, r.runsRev}
 }
 
-// wantsJobs reports whether the jobs of listed runs are read too: not for a look at a list that only stands behind the figures of another page.
 func (p *Poller) wantsJobs(r *repoState) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -224,7 +218,6 @@ func (p *Poller) wantsJobs(r *repoState) bool {
 	return open
 }
 
-// endLook ends a reading of the runs of r and tells what became of the list since seen.
 func (p *Poller) endLook(r *repoState, seen listState) {
 	r.mu.Lock()
 	found := trail.Same
@@ -268,7 +261,6 @@ func (p *Poller) List(ctx context.Context, repo string) []model.RunSummary {
 
 func latestKey(repo string, id int64) string { return repo + "#" + strconv.FormatInt(id, 10) }
 
-// latestAttempts returns the attempt of a run that was read as its latest one, by this process or an earlier one, and the newest one its list shows; zero is unknown.
 func (p *Poller) latestAttempts(r *repoState, id int64) (read, listed int) {
 	p.load(kindLatest, latestKey(r.name, id), &read)
 	r.mu.Lock()
@@ -281,8 +273,6 @@ func (p *Poller) latestAttempts(r *repoState, id int64) (read, listed int) {
 	return read, listed
 }
 
-// viewWatch returns the watch that answers for an attempt. The latest attempt has a watch of its own once the run it was read with has ended, because a new one may have begun since;
-// an attempt read by its number stands for the latest one only while no newer one is known.
 func (p *Poller) viewWatch(r *repoState, id int64, attempt int) *watch {
 	if attempt > 0 {
 		return p.watchFor(r, id, attempt)

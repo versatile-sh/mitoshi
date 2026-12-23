@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react'
+import { memo, type ReactNode } from 'react'
 import { useHash } from '../../app/route'
+import { roomFor, useFirstRows } from '../../lib/firstRows'
 import { RouteLink, Tooltip } from '../../ui'
 import { OPEN } from './pick'
 import { editHash } from './useHashQuery'
@@ -19,7 +20,9 @@ export type PickListProps = { label: string; items: readonly PickItem[]; picked:
 
 const isCut = (el: HTMLElement): boolean => el.scrollHeight > el.clientHeight + 1
 
-const Row = ({ item, picked, to }: { item: PickItem; picked: boolean; to: string }) => (
+const itemKey = (item: PickItem): string => item.key
+
+const Row = memo(({ item, picked, to }: { item: PickItem; picked: boolean; to: string }) => (
   <li className={picked ? 'is-picked' : undefined}>
     <Tooltip title={item.title} description={item.about}>
       {({ onPointerEnter, ...bind }) => (
@@ -42,14 +45,16 @@ const Row = ({ item, picked, to }: { item: PickItem; picked: boolean; to: string
       <span className="pick-figures">{item.figures}</span>
     </span>
   </li>
-)
+))
+Row.displayName = 'PickRow'
 
-/** A list whose rows open in the panel beside it. Each row is a link, so the address keeps the choice and a new tab opens on it. */
+/** A list whose rows open in the panel beside it. Each row is a link, so the address keeps the choice and a new tab opens on it. Hand in the same `items` while nothing changed. */
 export const PickList = ({ label, items, picked }: PickListProps) => {
   const hash = useHash()
+  const { rows, waiting } = useFirstRows(items, itemKey)
   return (
-    <ul className="pick-list" aria-label={label}>
-      {items.map((item) => (
+    <ul className="pick-list" aria-label={label} style={roomFor(waiting)}>
+      {rows.map((item) => (
         <Row
           key={item.key}
           item={item}

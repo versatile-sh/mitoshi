@@ -3,6 +3,8 @@ import { Provider } from 'react-redux'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import view from '../../../public/demo/run.json'
 import { createStore } from '../../app/store'
+import { NO_GRAPH } from '../run/canvas/graph'
+import { graphApi } from '../run/canvas/graphApi'
 import { PrPipeline } from './PrPipeline'
 import { inConflictContext, listedRun, prCommit, prSummary, sha } from './testData'
 import type { PrRuns } from './types'
@@ -48,8 +50,15 @@ const draw = (
   answer.runs = runs
   answer.failed = over.failed ?? false
   answer.view = over.jobs === undefined ? undefined : over.jobs
+  const store = createStore()
+  const { repo, id, attempt } = view.run
+  store.dispatch(
+    graphApi.util.upsertQueryEntries([
+      { endpointName: 'runGraph', arg: { repo, id, attempt, jobs: view.jobs.length }, value: NO_GRAPH },
+    ]),
+  )
   return renderToStaticMarkup(
-    <Provider store={createStore()}>
+    <Provider store={store}>
       <PrPipeline pr={pr} context={inConflictContext} wanted={over.wanted} now={now} />
     </Provider>,
   )

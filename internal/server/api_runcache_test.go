@@ -3,8 +3,11 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -90,6 +93,50 @@ func TestARunSaysWhatEachStepDidWithItsCache(t *testing.T) {
 	if n := fake.logCalls.Load(); n != 3 {
 		t.Errorf("%d logs were asked for, want one for each of the three jobs that may hold a cache", n)
 	}
+}
+
+func TestTheLogsOfARunAreAskedForTogether(t *testing.T) {
+	logs := &wantedLogs{fakeDiag: &fakeDiag{}}
+	h := diagServer(t, nil, func(s *Server) {
+		s.deps.Hub.(*fakeHub).view = cacheView()
+		s.deps.Source = logs
+	})
+	do(h, http.MethodGet, "/api/run/cache?repo=o/r&id=1", nil)
+	finished := []int64{20, 22, 24}
+	if got := logs.asked(); !slices.Equal(got, finished) {
+		t.Fatalf("read the logs of %v, want those of the finished jobs that may hold a cache, %v", got, finished)
+	}
+	for id, want := range logs.wanted {
+		if !slices.Equal(want.Jobs, finished) || want.Run.ID != 1 || len(want.Run.Jobs) != 5 {
+			t.Errorf("log %d was asked for as one of %v of run %d with %d jobs", id, want.Jobs, want.Run.ID, len(want.Run.Jobs))
+		}
+	}
+}
+
+type wantedLogs struct {
+	*fakeDiag
+	cut    bool
+	mu     sync.Mutex
+	wanted map[int64]model.LogsWanted
+}
+
+func (l *wantedLogs) JobLog(ctx context.Context, repo string, jobID int64, completed bool) (model.JobLog, error) {
+	want, _ := model.LogsWantedBy(ctx)
+	l.mu.Lock()
+	if l.wanted == nil {
+		l.wanted = map[int64]model.LogsWanted{}
+	}
+	l.wanted[jobID] = want
+	l.mu.Unlock()
+	log, err := l.fakeDiag.JobLog(ctx, repo, jobID, completed)
+	log.Truncated = l.cut
+	return log, err
+}
+
+func (l *wantedLogs) asked() []int64 {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return slices.Sorted(maps.Keys(l.wanted))
 }
 
 func TestACutLogHasNoCachesBecauseItsLinesHaveNoStep(t *testing.T) {

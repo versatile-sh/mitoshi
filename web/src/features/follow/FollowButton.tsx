@@ -1,4 +1,4 @@
-import { href } from '../../app/route'
+import { newHref } from '../alerting/openAt'
 import { usePrefs } from '../../lib/prefs'
 import type { RunView } from '../../model/types'
 import { Button, Icon, Popover, RouteLink, Switch } from '../../ui'
@@ -40,7 +40,7 @@ const Choices = ({ follow, sinks, onStop }: ChoicesProps) => {
       </div>
       {browser === 'blocked' ? <p>Your browser blocks the notifications of this page.</p> : null}
       {sinks.length === 0 ? (
-        <RouteLink to={href({ name: 'sinks' })}>Connect Slack or another channel</RouteLink>
+        <RouteLink to={newHref('sinks')}>Connect Slack or another channel</RouteLink>
       ) : null}
       <Button onClick={onStop}>Stop following</Button>
     </div>

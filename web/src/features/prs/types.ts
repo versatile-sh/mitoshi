@@ -18,6 +18,9 @@ export type CheckRollup = {
   required_failing: string[]
 }
 
+/** How many checks ended how, and the names of the required ones that failed. */
+export type CheckTally = Omit<CheckRollup, 'state'>
+
 export type PrSummary = {
   repo: string
   number: number

@@ -115,7 +115,7 @@ func (h *attempts) list(ctx context.Context, attempt int) jobList {
 		return jobList{err: errTooManyReads}
 	}
 	if attempt < h.run.Attempt {
-		h.src.c.finished(ctx, h.run.Repo, h.run.ID, attempt)
+		h.src.c.finished(ctx, h.run.Repo, h.run.ID, attempt, nil)
 	}
 	var l jobList
 	raw, err := h.src.jobs(ctx, h.run.Repo, h.run.WorkflowPath, h.run.ID, attempt)

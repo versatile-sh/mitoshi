@@ -100,6 +100,11 @@ describe('readFindings', () => {
     })
   })
 
+  it('puts what an update of Dependabot wastes under Dependabot', () => {
+    const workflow = 'go_modules in /. - Update #1810799401'
+    expect(readFindings({ groups: [group({ workflow })] }).groups[0]?.workflow).toBe('Dependabot')
+  })
+
   it('survives a body that is not a report', () => {
     expect(readFindings(null).groups).toEqual([])
     expect(readFindings({ groups: 'x' }).coverage.runs_analysed).toBe(0)

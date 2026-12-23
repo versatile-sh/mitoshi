@@ -33,7 +33,10 @@ The build fails when one of its checks fails:
 - the landing page repeats no claim held back in the claims policy and no word of the trade, in any language (`scripts/check-claims.ts`). For the docs, which mirror the repository sources, this check only warns
 - every page has its search metadata, with its language and its other languages, and `content-dates.json` matches git (`bun run dates` writes it again)
 
-One check needs a browser and runs after a build: `BUN_CHROME_PATH=/usr/bin/chromium bun scripts/check-frame.ts`. It measures that every page keeps to the frame and that no text lies on another.
+Two checks need Chrome and run after a build (`BUN_CHROME_PATH=/usr/bin/chromium` names another one):
+
+- `bun scripts/check-frame.ts` measures that every page keeps to the frame and that no text lies on another.
+- `bun scripts/check-shift.ts` sends the pages in small pieces, lets the browser draw every piece, and fails when what is already on the screen moves more than `lighthouserc.json` allows. Lighthouse sees such a move only in the runs that draw at an unlucky moment.
 
 The look of the site and its rules are in `DESIGN.md`.
 

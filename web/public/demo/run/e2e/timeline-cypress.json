@@ -1,6 +1,6 @@
 {
  "started_at": "2026-12-18T15:08:00.000Z",
- "duration_ms": 21750,
+ "duration_ms": 36950,
  "unit": "spec",
  "unavailable": false,
  "lanes": [
@@ -10,7 +10,7 @@
    "label": "Machine 1",
    "machine": "cypress-results",
    "parallel": null,
-   "busy_ms": 20850,
+   "busy_ms": 35150,
    "spans": [
     {
      "spec": "cypress/e2e/search.cy.ts",
@@ -31,6 +31,16 @@
      "status": "failed",
      "offset_ms": 3430,
      "duration_ms": 18320
+    },
+    {
+     "spec": "cypress/e2e/home.cy.ts",
+     "project": "chrome",
+     "title": "cypress/e2e/home.cy.ts",
+     "attempt": 0,
+     "retry": 0,
+     "status": "failed",
+     "offset_ms": 22650,
+     "duration_ms": 14300
     }
    ]
   }
@@ -42,11 +52,11 @@
    "forecast": {
     "machines": 1,
     "workers": 1,
-    "duration_ms": 95000,
-    "machine_ms": 95000,
+    "duration_ms": 110200,
+    "machine_ms": 110200,
     "overhead_ms": 73250,
-    "model_ms": 95000,
-    "best": 1,
+    "model_ms": 110200,
+    "best": 2,
     "limit": {
      "machines": 2,
      "duration_ms": 18320,
@@ -56,13 +66,13 @@
     "choices": [
      {
       "machines": 1,
-      "duration_ms": 95000,
-      "machine_ms": 95000
+      "duration_ms": 110200,
+      "machine_ms": 110200
      },
      {
       "machines": 2,
       "duration_ms": 92470,
-      "machine_ms": 168250
+      "machine_ms": 183450
      }
     ]
    }

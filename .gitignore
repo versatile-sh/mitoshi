@@ -2,3 +2,7 @@
 *.test
 *.out
 /.ci-local/
+/.vtc/
+/built/
+lighthouse-runs/
+lighthouse-report/

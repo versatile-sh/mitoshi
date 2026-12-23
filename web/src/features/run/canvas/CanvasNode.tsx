@@ -35,7 +35,7 @@ export type CanvasNodeProps = {
   picked: number | null
   stop: number | null
   after: string
-  dim: boolean
+  bare?: boolean
 }
 
 const timeOf = (job: JobView, drift: number): string =>
@@ -113,7 +113,7 @@ const Strips = ({ box, job, caches, going }: OfNode) => (
 type LegRowProps = OfNode & { name: string; picked: boolean; stop: boolean }
 
 const LegRow = memo(({ box, job, name, caches, going, picked, stop }: LegRowProps) => (
-  <li>
+  <li data-leg={job.id}>
     <button
       type="button"
       className="cv-leg"
@@ -134,8 +134,8 @@ const LegRow = memo(({ box, job, name, caches, going, picked, stop }: LegRowProp
   </li>
 ))
 
-/** One node of the canvas: a job with its strip and notes, or a matrix with one row for each of its jobs. With `going`, the run it belongs to, its times count and its strips fill by themselves. */
-export const CanvasNode = memo(({ box, at, caches, going, picked, stop, after, dim }: CanvasNodeProps) => {
+/** One node of the canvas: a job with its strip and notes, or a matrix with one row for each of its jobs; `bare` leaves it empty. With `going`, the run it belongs to, its times count and its strips fill by themselves. */
+export const CanvasNode = memo(({ box, at, caches, going, picked, stop, after, bare }: CanvasNodeProps) => {
   const look = groupLook(box.legs.map((l) => l.job))
   const [only] = box.legs
   const single = box.legs.length === 1 && only ? only.job : null
@@ -152,12 +152,14 @@ export const CanvasNode = memo(({ box, at, caches, going, picked, stop, after, d
       }}
     </Moving>
   )
+  const place = {
+    className: `cv-node is-${stateOf(box)}${holds ? ' has-pick' : ''}`,
+    style: { transform: `translate(${at.x}px, ${at.y}px)`, inlineSize: at.width, blockSize: at.height },
+    'data-box': box.id,
+  }
+  if (bare) return <li {...place} />
   return (
-    <li
-      className={`cv-node is-${stateOf(box)}${holds ? ' has-pick' : ''}${dim ? ' is-dim' : ''}`}
-      style={{ transform: `translate(${at.x}px, ${at.y}px)`, inlineSize: at.width, blockSize: at.height }}
-      data-box={box.id}
-    >
+    <li {...place}>
       <button
         type="button"
         className="cv-job"

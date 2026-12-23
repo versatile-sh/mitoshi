@@ -35,18 +35,17 @@ import { QueryBar } from './QueryBar'
 import { toggleTerm, type Field } from './query'
 import { RepeatRow } from './RepeatRow'
 import { repeatsOf } from './repeats'
-import { countsOthers, scopedQuery } from './scope'
+import { countsOthers, QUERY_PARAM, queryIn, scopedQuery } from './scope'
 import type { LogCoverage } from './types'
 import './logs.css'
 
 const PAGE = 200
 const EXAMPLES = ['level:error', 'job:test-shard -level:info']
-const PARAM = 'q'
 
 const setQuery = (q: string, fallback: string): void =>
   replaceSearch((p) => {
-    if (q === fallback) p.delete(PARAM)
-    else p.set(PARAM, q)
+    if (q === fallback) p.delete(QUERY_PARAM)
+    else p.set(QUERY_PARAM, q)
   })
 
 const missingEndpoint = {
@@ -333,7 +332,7 @@ export const LogSearch = ({
   reader = null,
   reading = 0,
 }: LogSearchProps) => {
-  const query = new URLSearchParams(useSearch()).get(PARAM) ?? fallback
+  const query = queryIn(useSearch(), fallback)
   const onQuery = (q: string): void => setQuery(q, fallback)
   const asked = scopedQuery(query, useVariables())
   const answer = useLogs(asked, reading)

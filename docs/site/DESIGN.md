@@ -49,7 +49,7 @@ The colours that have the same name in `web/src/ui/tokens.css` have the same val
 
 - **One frame.** Header, landing page, docs, blog and footer share it: `--frame` is 84 rem wide and centred, and `--side` keeps `clamp(1rem, 4.4vw, 4rem)` free at both sides of a smaller window. That is 17, 34, 56, 63 and 280 pixels at 390, 768, 1280, 1440 and 1904. Nothing reaches the edge of the window except a ground and its hairlines.
 - `--gutter` is the larger of the two and works only on a child of a block that is as wide as the window. Inside the frame use `--side`.
-- **The frame of a page never takes a size from a part that stands later in the document.** No `:has()` on something after the text and no animated column, because both move the page while it loads.
+- **The frame of a page never takes a size from a part that stands later in the document.** No `:has()` on something after the text and no animated column, because both move the page while it loads. `scripts/check-shift.ts` measures it.
 - Text: `--text-meta`, `--text-label`, `--text-small`, `--text-body`, `--text-lead`, `--text-h3`, `--text-h2`, `--text-hero`. The last four grow with the window.
 - Space: `--space-1` to `--space-9`. Every section of the landing page has `--space-9` above and below.
 - Controls: `--control-md`, and `--control-sm` for a small one. On a touch screen the buttons of the header and the entries of the menu are `--control-md` high.

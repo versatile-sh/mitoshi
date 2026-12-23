@@ -53,6 +53,7 @@ import {
   type RunRoute,
   type RunTab,
 } from './tabs'
+import { useTabsAhead } from './tabsAhead'
 import { Timeline } from './Timeline'
 import { jobKey } from './timeline'
 import './run.css'
@@ -73,6 +74,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   const goesOn = view !== undefined && view.run.status !== 'completed' && !baseline
   useLiveRun({ ...key, attempt: liveAttempt(key.attempt, baseline) })
   useOpenRun(key, goesOn)
+  const aim = useTabsAhead(key, view)
   const [withQueue, setWithQueue] = useState(true)
   const stacked = useMedia(STACKED)
   const diagnosisMs = useLivePollMs(15000)
@@ -312,7 +314,14 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
           onCompare={(a, b) => go(compareRoute(route, a, b))}
           onAttempt={onAttempt}
         />
-        <SectionTabs label="Run sections" base={BASE} value={tab} sections={sections} onChange={onTab} />
+        <SectionTabs
+          label="Run sections"
+          base={BASE}
+          value={tab}
+          sections={sections}
+          onChange={onTab}
+          onAim={aim}
+        />
       </PageBars>
       <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} className="run-panel" key={tab}>
         {pane}

@@ -88,6 +88,27 @@ func TestARunNobodyOpenedIsReportedWhenItCompletes(t *testing.T) {
 	})
 }
 
+func TestARunIsReportedWhenItEndsAndNotWhileItWaitsForAnApproval(t *testing.T) {
+	t.Parallel()
+	src, got := newFakeSource(), &settledRuns{}
+	waits := endedAgo(9, model.ConclusionActionRequired, 0, 0)
+	src.setRun(waits)
+	p := start(t, src, time.Hour, time.Hour, func(p *Poller) { p.opt.OnCompleted = got.add })
+	waitFor(t, func() bool { return src.listN.Load() > 0 })
+	p.ApplyHook(hookRun(waits))
+	if n := waiting(p.settler); n != 0 {
+		t.Fatalf("%d reports are under way for a run that waits", n)
+	}
+	done := endedAgo(9, model.ConclusionFailure, 2, 0)
+	src.setRun(done)
+	p.ApplyHook(hookRun(stillRunning(done)))
+	p.ApplyHook(hookRun(withoutJobs(done)))
+	waitFor(t, func() bool { return len(got.all()) > 0 })
+	if views := got.all(); len(views) != 1 || views[0].Run.Conclusion != model.ConclusionFailure {
+		t.Fatalf("reported %d times, first as %s", len(views), views[0].Run.Conclusion)
+	}
+}
+
 func runSettler(t *testing.T, s *Settler) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())

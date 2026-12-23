@@ -9,6 +9,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react'
+import { flushSync } from 'react-dom'
 import { duration } from '../../lib/format'
 import { focusedByKeyboard } from '../../lib/keyboardFocus'
 import { usePrefs } from '../../lib/prefs'
@@ -17,21 +18,21 @@ import { Cell, Empty, Switch } from '../../ui'
 import { byKeyboard, CONTEXT } from '../context/target'
 import { ClipText } from '../fleet/ClipText'
 import { contextOfHit, contextOfRow } from './canvas/context'
-import { NO_GRAPH } from './canvas/graph'
-import { useRunGraphQuery } from './canvas/graphApi'
 import { headlineOf } from './canvas/headline'
 import { waitShows, type Scene } from './canvas/ink'
 import { marksOf } from './canvas/legend'
 import { Legend } from './canvas/Legend'
 import { momentsOf } from './canvas/moments'
 import { PieceTips, type Tip, type TipHands } from './canvas/PieceTips'
-import { planOf } from './canvas/plan'
+import { NO_PLAN, planOf } from './canvas/plan'
 import { cacheCount, pieceText, stepOfPiece, type CacheCount, type Piece } from './canvas/strip'
 import { TimeName, wordsOf } from './canvas/TimeNames'
 import { TimePlot } from './canvas/TimePlot'
+import { isWhole } from './canvas/heldRows'
+import { TimeRows } from './canvas/TimeRows'
 import { createTimeStage, type TimeStage, type Under } from './canvas/timeStage'
 import { useAddressGroups } from './canvas/useAddressGroups'
-import { useRunCaches } from './canvas/useRunCaches'
+import { useRunFacts } from './canvas/useRunFacts'
 import { ZoomTools } from './canvas/ZoomTools'
 import { drift, wallOf } from './derive'
 import { flipGroup, writeGroups, type Groups } from './groups'
@@ -95,7 +96,8 @@ const isByKeyboard = (e: Press): boolean =>
     pointerType: 'pointerType' in e.nativeEvent ? e.nativeEvent.pointerType : '',
   })
 
-const moveOn = (e: KeyboardEvent<HTMLElement>): void => {
+/** Moves on from a row with the keys; `reach` gives the next one an element where it has none. */
+const moveOn = (e: KeyboardEvent<HTMLElement>, entries: readonly Entry[], reach: (key: string) => void) => {
   const target = e.target
   if (!(target instanceof HTMLElement) || !target.matches('[data-tl-focus]')) return
   if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
@@ -106,11 +108,12 @@ const moveOn = (e: KeyboardEvent<HTMLElement>): void => {
     ;(fold ?? target).click()
     return
   }
-  const rows = [...e.currentTarget.querySelectorAll<HTMLElement>('[data-tl-focus]')]
-  const next = rowTowards(e.key, rows.indexOf(target), rows.length)
-  if (next === undefined) return
+  const from = entries.findIndex((x) => x.key === target.dataset['tlKey'])
+  const next = entries[rowTowards(e.key, from, entries.length) ?? -1]
+  if (!next) return
   e.preventDefault()
-  rows[next]?.focus()
+  reach(next.key)
+  e.currentTarget.querySelector<HTMLElement>(`[data-tl-key="${CSS.escape(next.key)}"]`)?.focus()
 }
 
 type DrawingProps = { stage: TimeStage; sceneAt: (drift: number) => Scene; drift: number }
@@ -132,7 +135,7 @@ export type TimelineProps = {
   onSelect: (id: number, step?: number) => void
   withQueue: boolean
   onQueue: (on: boolean) => void
-  /** Reads what the caches did from the job logs, one request for each job the server has not read yet. */
+  /** Reads what the caches did from the job logs, all of a finished run in one request to GitHub, once. */
   withCaches?: boolean
   title?: string
   actions?: ReactNode
@@ -158,12 +161,13 @@ export const Timeline = ({
   const [stage] = useState(createTimeStage)
   const [steps, setSteps] = useState<ReadonlySet<number>>(NO_STEPS)
   const [remembered, setRemembered] = useState<string | null>(null)
-  const key = { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt }
   const count = (view.jobs ?? []).length
-  const caches = useRunCaches(key, withCaches)
-  const { data: graph = NO_GRAPH } = useRunGraphQuery({ ...key, jobs: count })
+  const { graph, caches, ready } = useRunFacts(view, withCaches)
 
-  const { boxes } = useMemo(() => planOf(view.jobs ?? [], graph), [view.jobs, graph])
+  const { boxes } = useMemo(
+    () => (ready ? planOf(view.jobs ?? [], graph) : NO_PLAN),
+    [ready, view.jobs, graph],
+  )
   const momentAt = useMemo(() => momentsOf(view, caches, withQueue), [view, caches, withQueue])
   const { chart, strips } = useMemo(() => momentAt(0), [momentAt])
   const rows = [...chart.rows.values()]
@@ -334,7 +338,7 @@ export const Timeline = ({
                 className="tl-stage"
                 ref={stage.attach}
                 onClick={press}
-                onKeyDown={moveOn}
+                onKeyDown={(e) => moveOn(e, entries, (key) => flushSync(() => setRemembered(key)))}
                 onFocus={(e) => land(e, tips)}
                 onBlur={tips.blur}
                 onPointerOver={(e) => {
@@ -357,27 +361,31 @@ export const Timeline = ({
                   </div>
                 </div>
                 <div className="tl-rows">
-                  <ul className="tl-names" data-names aria-label="Jobs on a shared time axis">
-                    {entries.map((entry) => (
+                  <TimeRows stage={stage} entries={entries} always={[tabStop, pickedRow]}>
+                    {(entry, at) => (
                       <TimeName
                         key={entry.key}
                         entry={entry}
+                        at={at}
+                        of={isWhole(entries.length) ? undefined : entries.length}
                         view={view}
                         caches={counts.get(entry.key) ?? NO_CACHES}
                         picked={entry.key === pickedRow}
                         wall={wall}
                         stop={tabStop === entry.key}
                       />
-                    ))}
-                  </ul>
+                    )}
+                  </TimeRows>
                   <TimePlot />
                 </div>
               </div>
             )}
           </PieceTips>
-          <Moving view={view}>{(d) => <Drawing stage={stage} sceneAt={sceneAt} drift={d} />}</Moving>
+          {ready ? (
+            <Moving view={view}>{(d) => <Drawing stage={stage} sceneAt={sceneAt} drift={d} />}</Moving>
+          ) : null}
           <footer className="pane-foot" data-foot>
-            <Legend marks={marks} hits={hits} />
+            {ready ? <Legend marks={marks} hits={hits} /> : null}
           </footer>
         </div>
       )}

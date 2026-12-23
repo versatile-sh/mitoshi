@@ -17,7 +17,7 @@ export const ZoomTools = ({ zooming, zoom, fit }: ZoomToolsProps) => {
   return (
     <div className="zoom-tools" role="group" aria-label="Zoom">
       <output className="zoom-level mono" aria-label="Zoom level">
-        {next === 'start' ? 'Fit' : `${percent}%`}
+        {next === 'start' ? 'Fit' : percent === null ? null : `${percent}%`}
       </output>
       <span className="zoom-box">
         <Tooltip title="Zoom out" description={<Kbd>-</Kbd>} placement="below" disabled={!out}>

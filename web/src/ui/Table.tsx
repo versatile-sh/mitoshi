@@ -9,12 +9,13 @@ export type TableProps = {
   bleed?: boolean
   density?: 'default' | 'roomy' | 'tight'
   sticky?: boolean | 'wide'
-  stack?: boolean
+  stack?: boolean | 'lines'
   children: ReactNode
 }
 
 /**
  * The one data table: its rows glide to their new place when it is sorted, filtered or refreshed. It scrolls sideways inside its own wrapper; `stack` lays rows on `--dt-cols` and folds each into a labelled card when narrow.
+ * With `stack="lines"` a narrow row is lines of plain facts instead: for a list whose facts need no label. `--row` is the height of a row that is not drawn yet.
  * `sticky` pins the head and lets the table overflow, so it must fit; `sticky="wide"` pins it above a 56rem page and scrolls sideways below.
  */
 export const Table = ({
@@ -33,6 +34,7 @@ export const Table = ({
     density === 'default' ? '' : `is-${density}`,
     sticky ? 'is-sticky' : '',
     stack ? 'is-stack' : '',
+    stack === 'lines' ? 'is-lines' : '',
     className ?? '',
   ]
     .filter(Boolean)

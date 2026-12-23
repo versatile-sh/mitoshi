@@ -1,26 +1,55 @@
 name: web-setup
-description: Node, pnpm with a cached store, and the frozen install of web/
+description: Node, pnpm and the frozen install of web/
+
+inputs:
+  store:
+    description: Whether the job installs the same packages again in another folder, which takes them from the store of pnpm
+    default: "false"
 
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-      with:
-        node-version: "24"
+    - uses: ./.github/actions/node
     - name: Enable pnpm
       shell: bash
-      run: corepack enable
-    - name: Locate the pnpm store
-      id: store
-      shell: bash
-      working-directory: web
-      run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
-    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      run: |
+        corepack enable
+        echo "COREPACK_HOME=$HOME/.cache/corepack" >> "$GITHUB_ENV"
+    - id: read-packages
+      if: github.event_name == 'pull_request'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ${{ steps.store.outputs.path }}
-        key: pnpm-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}
-        restore-keys: pnpm-${{ runner.os }}-
+        path: |
+          ~/.cache/corepack
+          web/node_modules
+        key: web-packages-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml', 'web/package.json', '.github/actions/web-setup/action.yml') }}
+    - id: keep-packages
+      if: github.event_name != 'pull_request'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cache/corepack
+          web/node_modules
+        key: web-packages-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml', 'web/package.json', '.github/actions/web-setup/action.yml') }}
+    - id: read-store
+      if: inputs.store == 'true' && github.event_name == 'pull_request'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.local/share/pnpm/store
+        key: web-store-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml', 'web/package.json') }}
+    - id: keep-store
+      if: inputs.store == 'true' && github.event_name != 'pull_request'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.local/share/pnpm/store
+        key: web-store-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml', 'web/package.json') }}
     - name: Install
       shell: bash
       working-directory: web
-      run: pnpm install --frozen-lockfile --node-linker=hoisted --ignore-scripts
+      env:
+        PACKAGES: ${{ steps.read-packages.outputs.cache-hit || steps.keep-packages.outputs.cache-hit }}
+        STORE: ${{ inputs.store != 'true' || steps.read-store.outputs.cache-hit || steps.keep-store.outputs.cache-hit }}
+      run: |
+        [ "$PACKAGES $STORE" != "true true" ] || exit 0
+        rm -rf node_modules
+        pnpm install --frozen-lockfile --node-linker=hoisted --ignore-scripts

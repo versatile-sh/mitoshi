@@ -1,43 +1,45 @@
 {
   "failures": [
     {
-      "id": "f-gate-darwin",
-      "job_id": 155249746937,
-      "step_number": 2,
-      "kind": "gate",
-      "tool": "gate",
-      "title": "The darwin portability shard was cancelled, so the gate failed",
-      "message": "The gate job checks that every portability shard succeeded; the macOS shard was cancelled after its runner lost communication.",
+      "id": "f-infra-1",
+      "job_id": 155229367383,
+      "step_number": 7,
+      "kind": "infra",
+      "tool": "runner",
+      "title": "macOS runner lost communication after 27 minutes",
+      "message": "The hosted runner stopped answering while shard 0 was running, so the job was cancelled. The portability gate failed because this shard never reported.",
       "excerpt": [
-        "Run test \"$CHANGES\" = success",
-        "  test \"$CHANGES\" = success",
-        "  for r in $SHARDS; do test \"$r\" = success || exit 1; done",
-        "  shell: /usr/bin/bash -e {0}",
-        "  env:",
-        "    SHARDS: cancelled",
-        "Error: Process completed with exit code 1."
+        "ok  \tgithub.com/versatile-sh/vtc/internal/pkg319\t7.036s",
+        "=== RUN   TestPortability_LongPaths",
+        "Received shutdown signal from the hosted compute agent",
+        "##[error]The hosted runner lost communication with the server. Verify the machine is running and has a healthy network connection. Anything in your workflow that terminates the runner process, starves it for CPU/Memory, or blocks its network access can cause this error.",
+        "##[error]The operation was canceled."
       ],
-      "log_line": 18,
-      "hint": "Re-run the cancelled macOS shard; the gate passes once every shard succeeds."
+      "log_line": 343,
+      "hint": "Re-run the failed jobs. If it repeats, move this shard to macos-15 (arm64), since Intel macOS runners are scarce and often evicted."
     },
     {
-      "id": "f-gate-windows",
-      "job_id": 155249746959,
-      "step_number": 2,
-      "kind": "gate",
-      "tool": "gate",
-      "title": "The windows portability shard is still running, so the gate failed early",
-      "message": "The gate job ran before the Windows shard finished and read its result as not successful.",
+      "id": "f-build-1",
+      "job_id": 155229212801,
+      "step_number": 11,
+      "kind": "build",
+      "tool": "tsc",
+      "title": "Type 'string | undefined' is not assignable to type 'string'",
+      "file": "site/src/lib/grid.ts",
+      "line": 41,
+      "message": "2 type errors in site/src/lib/grid.ts. Line 41 assigns a possibly undefined value; line 58 reads a possibly undefined object.",
       "excerpt": [
-        "Run test \"$CHANGES\" = success",
-        "  for r in $SHARDS; do test \"$r\" = success || exit 1; done",
-        "  shell: /usr/bin/bash -e {0}",
-        "  env:",
-        "    SHARDS: in_progress",
-        "Error: Process completed with exit code 1."
+        "[lint:web] site/src/lib/grid.ts(41,17): error TS2322: Type 'string | undefined' is not assignable to type 'string'.",
+        "[lint:web]   Type 'undefined' is not assignable to type 'string'.",
+        "[lint:web] site/src/lib/grid.ts(58,9): error TS2532: Object is possibly 'undefined'.",
+        "[lint:web] Found 2 errors in 1 file.",
+        "[lint:web] Errors  Files",
+        "[lint:web]      2  site/src/lib/grid.ts:41",
+        "##[error]mise ERROR task lint:web failed",
+        "##[error]Process completed with exit code 1."
       ],
-      "log_line": 17,
-      "hint": "Make the gate need the Windows shard so it waits for its result."
+      "log_line": 46,
+      "hint": "Narrow the value before use (an early return or `?? fallback`). Check locally: npx tsc --noEmit -p site"
     },
     {
       "id": "f-test-1",
@@ -107,29 +109,6 @@
       "hint": "Prefix the call with `void`, or await it inside an async handler and show the failure to the user. Check locally: npx oxlint site/src"
     },
     {
-      "id": "f-build-1",
-      "job_id": 155229212801,
-      "step_number": 11,
-      "kind": "build",
-      "tool": "tsc",
-      "title": "Type 'string | undefined' is not assignable to type 'string'",
-      "file": "site/src/lib/grid.ts",
-      "line": 41,
-      "message": "2 type errors in site/src/lib/grid.ts. Line 41 assigns a possibly undefined value; line 58 reads a possibly undefined object.",
-      "excerpt": [
-        "[lint:web] site/src/lib/grid.ts(41,17): error TS2322: Type 'string | undefined' is not assignable to type 'string'.",
-        "[lint:web]   Type 'undefined' is not assignable to type 'string'.",
-        "[lint:web] site/src/lib/grid.ts(58,9): error TS2532: Object is possibly 'undefined'.",
-        "[lint:web] Found 2 errors in 1 file.",
-        "[lint:web] Errors  Files",
-        "[lint:web]      2  site/src/lib/grid.ts:41",
-        "##[error]mise ERROR task lint:web failed",
-        "##[error]Process completed with exit code 1."
-      ],
-      "log_line": 46,
-      "hint": "Narrow the value before use (an early return or `?? fallback`). Check locally: npx tsc --noEmit -p site"
-    },
-    {
       "id": "f-flaky-1",
       "job_id": 155230070721,
       "step_number": 8,
@@ -154,22 +133,27 @@
       "hint": "Drive the debounce with an injected clock instead of real timers, then drop the retry for this test."
     },
     {
-      "id": "f-infra-1",
-      "job_id": 155229367383,
-      "step_number": 7,
-      "kind": "infra",
-      "tool": "runner",
-      "title": "macOS runner lost communication after 27 minutes",
-      "message": "The hosted runner stopped answering while shard 0 was running, so the job was cancelled. The portability gate failed because this shard never reported.",
+      "id": "f-gate",
+      "job_id": 155249746937,
+      "step_number": 2,
+      "kind": "gate",
+      "title": "Gate failed because portability (macos-15-intel) failed",
+      "message": "this job only reports the result of the jobs it waits for; its own log holds no cause",
       "excerpt": [
-        "ok  \tgithub.com/versatile-sh/vtc/internal/pkg319\t7.036s",
-        "=== RUN   TestPortability_LongPaths",
-        "Received shutdown signal from the hosted compute agent",
-        "##[error]The hosted runner lost communication with the server. Verify the machine is running and has a healthy network connection. Anything in your workflow that terminates the runner process, starves it for CPU/Memory, or blocks its network access can cause this error.",
-        "##[error]The operation was canceled."
+        "portability shards: result=failure",
+        "##[error]a portability shard did not succeed",
+        "##[error]Process completed with exit code 1."
       ],
-      "log_line": 343,
-      "hint": "Re-run the failed jobs. If it repeats, move this shard to macos-15 (arm64), since Intel macOS runners are scarce and often evicted."
+      "log_line": 8,
+      "hint": "Fix the failures listed in upstream: this job turns red only because they failed, and rerunning it alone changes nothing.",
+      "job_ids": [
+        155249746937,
+        155249746959
+      ],
+      "count": 2,
+      "upstream": [
+        "f-infra-1"
+      ]
     }
   ],
   "annotations": [

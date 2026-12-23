@@ -60,7 +60,8 @@
   overflow: clip;
 }
 .tl-ticks {
-  display: block;
+  position: absolute;
+  inset: 0;
   inline-size: 100%;
   block-size: 100%;
   fill: var(--muted);
@@ -93,8 +94,9 @@
   opacity: 1;
 }
 .tl-rows {
-  position: relative;
-  flex: 1 0 auto;
+  position: absolute;
+  inset: var(--tl-head) 0 auto;
+  min-block-size: calc(100% - var(--tl-head));
 }
 .tl-rows::before,
 .tl-rows::after {
@@ -123,9 +125,6 @@
   display: grid;
   grid-template-rows: 100%;
   grid-template-columns: var(--tl-names) minmax(0, 1fr);
-}
-.tl-name:not(.is-group) {
-  content-visibility: auto;
 }
 .tl-cell {
   display: flex;
@@ -307,27 +306,8 @@
   font-size: 0.625rem;
   line-height: 1;
 }
-.tl-name:is([data-say='mark'], [data-say='block']) {
-  & .tl-pick {
-    align-items: stretch;
-  }
-  & .tl-lead {
-    align-items: stretch;
-  }
-  & .status-icon {
-    align-items: stretch;
-  }
-  & .status-icon::before {
-    inline-size: 8px;
-    block-size: calc(100% - 1px);
-    border-radius: 1px;
-  }
-  & .tone-ok::before {
-    opacity: 0.5;
-  }
-  & :is(.tl-text, .tl-what, em) {
-    display: none;
-  }
+.tl-name:is([data-say='mark'], [data-say='block']) :is(.tl-text, .tl-what, .status-icon, em) {
+  display: none;
 }
 .tl-name[data-say='block'] {
   z-index: var(--z-raise);
@@ -346,6 +326,33 @@
   & .tl-what > .tl-count {
     visibility: visible;
   }
+}
+.tl-marks {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(1.625rem + 3px);
+  inline-size: 1.25rem;
+  block-size: 100%;
+  pointer-events: none;
+}
+.tl-mark {
+  fill: var(--skipped);
+}
+.tl-mark.is-ok {
+  fill: var(--success);
+  opacity: 0.5;
+}
+.tl-mark.is-danger {
+  fill: var(--failure);
+}
+.tl-mark.is-warn {
+  fill: var(--warn);
+}
+.tl-mark.is-queued {
+  fill: var(--queued);
+}
+.tl-mark.is-accent {
+  fill: var(--running);
 }
 .tl-plot.is-lanes {
   position: absolute;
@@ -451,6 +458,12 @@
     --tl-usual: 2.5rem;
     overflow: clip visible;
   }
+  .tl-rows {
+    position: relative;
+    inset: auto;
+    flex: 1 0 auto;
+    min-block-size: auto;
+  }
   .tl-ruler > .tl-plot {
     margin-inline-end: var(--space-2);
   }
@@ -487,19 +500,8 @@
   .tl-name[data-say='all'] :is(.tl-pick, .tl-fold) {
     block-size: 1.75rem;
   }
-  .tl-name.is-tall[data-say='all'] .tl-notes {
-    grid-area: auto;
-  }
-  .tl-name:is([data-say='mark'], [data-say='block']) {
-    & .tl-fold {
-      display: none;
-    }
-    & .status-icon {
-      inline-size: 5px;
-    }
-    & .status-icon::before {
-      inline-size: 4px;
-    }
+  .tl-marks {
+    inset-inline-start: 0;
   }
   .ink.is-rule {
     display: none;

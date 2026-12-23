@@ -1,20 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { eventLabel, sectionAnchor, sectionOptions, sinkGroups, sinkRepos, unitText } from './derive'
-import type { AlertDetector, AlertingView, AlertSink } from './types'
-
-const detector = (over: Partial<AlertDetector> & { id: string }): AlertDetector => ({
-  category: 'duration',
-  title: over.id,
-  summary: '',
-  needs: [],
-  state: 'active',
-  enabled: true,
-  params: [],
-  min_saving_s: null,
-  yaml: '',
-  disable_yaml: '',
-  ...over,
-})
+import { eventLabel, sinkLine, sinkRepos, unitText } from './derive'
+import type { AlertSink } from './types'
 
 const sink = (over: Partial<AlertSink> & { id: string }): AlertSink => ({
   kind: 'webhook',
@@ -28,79 +14,19 @@ const sink = (over: Partial<AlertSink> & { id: string }): AlertSink => ({
   ...over,
 })
 
-const view = (over: Partial<AlertingView>): AlertingView => ({
-  config_file: '',
-  sampler: false,
-  detectors: [],
-  rules: [],
-  external: [],
-  sinks: [],
-  ...over,
-})
+describe('sinkLine', () => {
+  const lines: [Partial<AlertSink>, string][] = [
+    [{}, 'Webhook, when a run fails'],
+    [{ kind: 'slack', on: [] }, 'Slack, sends nothing yet'],
+    [
+      { on: ['failure', 'regression', 'flaky_rate:15'], repos: ['a/x'] },
+      'Webhook, when a run fails, a run gets slower, or the flaky rate goes above 15%, in a/x',
+    ],
+    [{ repos: ['a/x', 'b/*'], repos_hidden: 3 }, 'Webhook, when a run fails, in a/x and 4 more'],
+  ]
 
-describe('sectionOptions', () => {
-  it('lists the items of the user, then only the categories that have detectors', () => {
-    const options = sectionOptions(
-      view({
-        detectors: [
-          detector({ id: 'A', category: 'cache' }),
-          detector({ id: 'B', category: 'duration' }),
-          detector({ id: 'C', category: 'duration' }),
-        ],
-        rules: [
-          {
-            id: 'R',
-            title: 't',
-            severity: 'high',
-            action: '',
-            scope: 'job',
-            when: [],
-            enabled: true,
-            yaml: '',
-          },
-        ],
-        external: [{ id: 'E', program: 'x', enabled: true, yaml: '' }],
-      }),
-    )
-    expect(options.map((o) => [o.value, o.count])).toEqual([
-      ['yours', 2],
-      ['duration', 2],
-      ['cache', 1],
-    ])
-  })
-
-  it('gives every section its own anchor', () => {
-    expect(sectionAnchor('cache')).toBe('rules-cache')
-    expect(sectionAnchor('yours')).toBe('rules-yours')
-  })
-})
-
-describe('sinkGroups', () => {
-  it('groups by kind in a fixed order and skips empty kinds', () => {
-    const groups = sinkGroups([
-      sink({ id: 'a', kind: 'slack' }),
-      sink({ id: 'b', kind: 'webhook' }),
-      sink({ id: 'c', kind: 'slack' }),
-    ])
-    expect(groups.map((g) => [g.kind, g.sinks.map((s) => s.id)])).toEqual([
-      ['slack', ['a', 'c']],
-      ['webhook', ['b']],
-    ])
-  })
-
-  it('leaves out no kind the configuration accepts', () => {
-    const kinds = [
-      'slack',
-      'teams',
-      'webhook',
-      'generic',
-      'incident_io',
-      'pagerduty',
-      'opsgenie',
-      'http',
-    ] as const
-    const groups = sinkGroups(kinds.map((kind) => sink({ id: kind, kind })))
-    expect(groups.map((g) => g.kind)).toEqual(kinds)
+  it.each(lines)('%j reads as %s', (over, want) => {
+    expect(sinkLine(sink({ id: 'a', ...over }))).toBe(want)
   })
 })
 
@@ -121,9 +47,12 @@ describe('sinkRepos', () => {
 describe('eventLabel', () => {
   it.each([
     ['failure', 'a run fails'],
-    ['regression', 'a run regresses'],
+    ['regression', 'a run gets slower'],
     ['finding', 'a finding is raised'],
-    ['finding:high', 'a high finding is raised'],
+    ['finding:info', 'a finding is raised'],
+    ['finding:medium', 'a finding of medium or worse is raised'],
+    ['finding:high', 'a high or critical finding is raised'],
+    ['finding:critical', 'a critical finding is raised'],
     ['broken_test', 'a browser test breaks'],
     ['flaky_rate:20', 'the flaky rate goes above 20%'],
     ['followed', 'a followed run ends'],

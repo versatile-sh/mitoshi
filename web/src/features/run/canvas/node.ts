@@ -3,7 +3,7 @@ import { groupLook, isFailed, isWaiting, jobDuration, queueOf } from '../derive'
 import type { JobView } from '../../../model/types'
 import type { Flow, Size } from './layout'
 import type { Box } from './plan'
-import { cacheCount, drawnPieces, stripOf, type CacheCount, type Piece } from './strip'
+import { cacheCount, cachesOfJob, drawnPieces, stripOf, type CacheCount, type Piece } from './strip'
 
 export const NODE_WIDTH = 264
 
@@ -53,7 +53,7 @@ export const hasNotes = ({ hit, miss, wait }: Notes): boolean => hit + miss + wa
 const mayTellMore = (job: JobView, caches: RunCaches | undefined): boolean =>
   job.status !== 'completed' ||
   (caches
-    ? caches.jobs.find((j) => j.jobId === job.id)?.state === 'pending'
+    ? cachesOfJob(caches, job.id)?.state === 'pending'
     : (job.step_views ?? []).some((s) => s.kind === 'cache'))
 
 /** Whether a node keeps a line for its notes: it has one, or one can still come, so that nothing moves when it does. */

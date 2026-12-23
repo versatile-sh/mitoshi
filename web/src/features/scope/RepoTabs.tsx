@@ -5,10 +5,12 @@ import { readsVariables, repoVariableKeys, VariablesBar } from '../../shell/Vari
 import { SectionTabs } from '../../ui'
 import { useOverviewData } from '../overview/api'
 import { sectionsOf, SCOPE } from './tabs'
+import { useTabsAhead } from './tabsAhead'
 
 /** The tabs of a repository, with its filters at the end of the strip on the tabs that read them. */
 export const RepoTabs = ({ repo, tab }: { repo: string; tab: RepoTab }) => {
   const open = useOverviewData()?.repos.find((r) => r.repo === repo)?.open_prs
+  const aim = useTabsAhead(repo)
   return (
     <SectionTabs
       label={`${nameOf(repo)} sections`}
@@ -18,6 +20,7 @@ export const RepoTabs = ({ repo, tab }: { repo: string; tab: RepoTab }) => {
       onChange={(t) => {
         go(href({ name: 'repo', repo, tab: t }))
       }}
+      onAim={aim}
       tools={readsVariables(tab) ? <VariablesBar keys={repoVariableKeys} repo={repo} /> : undefined}
     />
   )

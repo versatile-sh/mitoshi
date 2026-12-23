@@ -71,7 +71,7 @@ type resetter interface {
 	RateLimitReset() time.Time
 }
 
-// Options configures a Poller; zero durations mean the defaults. Every completed run reaches OnSettled and then OnCompleted once, watched or not.
+// Options configures a Poller; zero durations mean the defaults. Every run that is over reaches OnSettled and then OnCompleted once, watched or not.
 // OnSettled must not read GitHub; OnCompleted may, so it is left out for a run nobody opened while the budget is low. OnChecked hears what was found behind an answer.
 type Options struct {
 	Repos  []string
@@ -142,8 +142,17 @@ type jobCounts struct {
 	done, total int
 	queueS      float64
 	final       bool
+	waits       bool
 	until       time.Time
 }
+
+func countsOf(s model.RunSummary, final bool, until time.Time) jobCounts {
+	return jobCounts{done: s.JobsDone, total: s.JobsTotal, queueS: s.QueueS, final: final, waits: waits(s.Conclusion), until: until}
+}
+
+func waits(c model.Conclusion) bool { return c == model.ConclusionActionRequired }
+
+func (w *watch) goesOnLocked() bool { return !w.done && !waits(w.run.Conclusion) }
 
 type repoState struct {
 	name   string
@@ -598,7 +607,7 @@ func (r *repoState) viewedRunLiveLocked() bool {
 		}
 	}
 	for k, w := range r.watches {
-		if wanted[k.id] && !w.done {
+		if wanted[k.id] && w.goesOnLocked() {
 			return true
 		}
 	}
@@ -697,7 +706,7 @@ func (p *Poller) cycle(ctx context.Context, r *repoState, mode int) bool {
 	}
 	ws := make([]*watch, 0, len(r.watches))
 	for _, w := range r.watches {
-		if mode == modeFull || mode == modeLight && (w.dirty || w.stale || !w.has) || mode == modeWatch && !w.done {
+		if mode == modeFull || mode == modeLight && (w.dirty || w.stale || !w.has) || mode == modeWatch && w.goesOnLocked() {
 			ws = append(ws, w)
 		}
 	}
@@ -716,7 +725,7 @@ func (p *Poller) cycle(ctx context.Context, r *repoState, mode int) bool {
 			}
 		}
 		r.mu.Lock()
-		if !w.done {
+		if w.goesOnLocked() {
 			active = true
 		}
 		r.mu.Unlock()
@@ -862,7 +871,7 @@ func (p *Poller) storeRows(r *repoState, rows []model.RunSummary) {
 }
 
 func (r *repoState) remember(s model.RunSummary, final bool, until time.Time) {
-	r.counts[s.RunRef] = jobCounts{done: s.JobsDone, total: s.JobsTotal, queueS: s.QueueS, final: final, until: until}
+	r.counts[s.RunRef] = countsOf(s, final, until)
 }
 
 func (p *Poller) enrich(ctx context.Context, r *repoState, runs []model.Run) int {
@@ -918,7 +927,7 @@ func (p *Poller) uncounted(r *repoState, runs []model.Run) []model.Run {
 	defer r.mu.Unlock()
 	for _, run := range runs {
 		c, known := r.counts[run.RunRef]
-		if len(run.Jobs) > 0 || known && (c.final || now.Before(c.until)) {
+		if len(run.Jobs) > 0 || known && (c.final && c.waits == waits(run.Conclusion) || now.Before(c.until)) {
 			continue
 		}
 		if out = append(out, run); len(out) == enrichPerCycle {
@@ -1057,7 +1066,7 @@ func (p *Poller) fetchWatch(ctx context.Context, r *repoState, w *watch, mode in
 		r.remember(row, run.Status == model.StatusCompleted, p.now().Add(activeRecount))
 		rows = p.retallyLocked(r, row)
 	}
-	if run.Status != model.StatusCompleted {
+	if !run.Over() {
 		w.done, w.finalPending, w.completed = false, false, false
 	} else if fetched {
 		if !w.has || wasCompleted || w.finalPending || longEnded(run, p.now()) {

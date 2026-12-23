@@ -14,7 +14,7 @@ func (p *Poller) Held(repo string, id int64, attempt int) (model.RunView, bool) 
 	if w != nil && w.has {
 		v := w.view
 		r.mu.Unlock()
-		return v, v.Run.Status == model.StatusCompleted
+		return v, v.Run.Over()
 	}
 	r.mu.Unlock()
 	return p.finishedView(r.name, watchKey{id, attempt})
