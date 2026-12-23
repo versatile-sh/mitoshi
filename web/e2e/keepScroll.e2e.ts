@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { at } from './open'
 import { RUN } from './pages'
 
 const TEST = `#/run/${RUN}?tab=tests&test=ea9c3f6d3e0c34f917334f1b7ab7a895`
@@ -6,7 +7,7 @@ const INSIGHTS = `#/run/${RUN}?tab=insights`
 const HEIGHT = 620
 
 const open = async (page: Page, hash: string) => {
-  await page.goto(`/?demo${hash}`)
+  await page.goto(at(hash))
   await page.waitForLoadState('networkidle')
 }
 

@@ -10,15 +10,15 @@ export const performanceFile = (path: string, params: Params = {}): string | nul
   switch (path) {
     case 'queue/plan':
     case 'tuning/storage':
-      return `demo/${path}/${name}.json`
+      return `/demo/${path}/${name}.json`
     case 'trends/fleet':
     case 'tuning/whatif':
-      return `demo/${path}/${workflow ? `${name}-${workflow}` : name}.json`
+      return `/demo/${path}/${workflow ? `${name}-${workflow}` : name}.json`
     case 'delivery': {
       const [kind, ...rest] = text(params.deploy).split(':')
       return rest.length > 0
-        ? `demo/delivery/${name}/${encodeURIComponent(kind ?? '')}-${encodeURIComponent(rest.join(':'))}.json`
-        : `demo/delivery/${name}.json`
+        ? `/demo/delivery/${name}/${encodeURIComponent(kind ?? '')}-${encodeURIComponent(rest.join(':'))}.json`
+        : `/demo/delivery/${name}.json`
     }
     default:
       return null
