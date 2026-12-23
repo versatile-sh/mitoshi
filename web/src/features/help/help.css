@@ -2,46 +2,38 @@
   inline-size: min(36rem, calc(100dvw - var(--space-10)));
 }
 
-.help {
-  display: flex;
-  flex-direction: column;
-  block-size: 100dvh;
-}
-.help > * {
+.help > .tabs {
   flex: none;
+  padding-inline: calc(var(--space-5) - var(--space-3));
 }
-.help > :not(.help-head, .help-body) {
-  margin-inline: var(--space-4);
-}
-.help-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-block-size: var(--header-height);
-  padding-inline: var(--space-4) var(--space-2);
-  border-block-end: 1px solid var(--line);
-}
-.help-title {
-  font-size: var(--text-title);
-  font-weight: 600;
+.help > .drawer-body {
+  scroll-padding-block-start: var(--space-4);
 }
 .help-actions {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   gap: var(--space-2);
-  padding-block: var(--space-3);
+  padding: var(--space-3) var(--space-5);
 }
 .help-hint {
-  margin-block: 0 var(--space-2);
+  flex: none;
+  margin: 0;
+  padding: 0 var(--space-5) var(--space-2);
   color: var(--muted);
   font-size: var(--text-meta);
 }
-.help-body {
-  flex: 1 1 0;
-  min-block-size: 0;
-  padding: var(--space-4) var(--space-4) var(--space-8);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+@container drawer (width < 28rem) {
+  .help-actions {
+    flex-wrap: nowrap;
+  }
+  .help-actions > .btn {
+    flex: 1 1 auto;
+    padding-inline: var(--space-2);
+  }
+  .help-actions > .btn > .icon {
+    display: none;
+  }
 }
 
 .help-page {
@@ -72,24 +64,11 @@
   color: var(--fg-soft);
   font-size: var(--text-label);
 }
-.help-reading {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border-radius: var(--radius-key);
-  background: var(--sunken);
-}
-.help-reading p {
-  margin: 0;
-  color: var(--fg-soft);
-  font-size: var(--text-label);
-}
 
 .help-glossary {
   display: grid;
   gap: var(--space-4);
   max-inline-size: var(--measure);
-  margin: 0;
 }
 .help-term dt {
   font-weight: 600;
@@ -105,14 +84,8 @@
   gap: var(--space-4);
   min-inline-size: 0;
 }
-.help-guide-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-}
-.help-guide-note {
-  font-size: var(--text-meta);
+.help-guide > .btn {
+  justify-self: start;
 }
 
 .md {
