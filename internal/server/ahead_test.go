@@ -142,7 +142,8 @@ func aheadPages(of e2eIDs) []aheadPage {
 		{route: "/api/me/preferences"}, {route: "/api/github/budget"},
 		{route: "/api/assistant/conversations"}, {route: "/api/assistant/conversations/{id}", at: "/api/assistant/conversations/none"},
 		{route: "/badge/{owner}/{file}", at: "/badge/o/r.svg"}, {route: "/badge/"},
-		{route: "/card/mitoshi.png"}, {route: "/card/run/{owner}/{repo}/{id}/{file}", at: "/card/run/o/r/100/1.png"}, {route: "/card/"}, {route: "/mcp"}, {route: "/healthz"}, {route: "/readyz"}, {route: "/metrics", moves: "line "},
+		{route: "/card/mitoshi.png"}, {route: "/card/run/{owner}/{repo}/{id}/{file}", at: "/card/run/o/r/100/1.png"}, {route: "/card/pr/{owner}/{repo}/{file}", at: "/card/pr/o/r/7.png"}, {route: "/card/repo/{owner}/{file}", at: "/card/repo/o/r.png"},
+		{route: "/card/"}, {route: "/mcp"}, {route: "/healthz"}, {route: "/readyz"}, {route: "/metrics", moves: "line "},
 		{route: "/demo/run/e2e/replay/"}, {route: "/"},
 	}
 }
