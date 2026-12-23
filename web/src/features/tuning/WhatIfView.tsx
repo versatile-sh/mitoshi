@@ -13,6 +13,7 @@ import {
   ClipLink,
   ErrorState,
   Icon,
+  RouteLink,
   Segmented,
   SelectField,
   Skeleton,
@@ -459,7 +460,10 @@ const Model = ({ repo, workflow, edits: texts }: { repo: string; workflow: strin
               )}
               <p className="pf-note">
                 The YAML of the changes worth making is under{' '}
-                <a href={href({ name: 'tuning', only: repo, workflow })}>Next changes</a>.
+                <RouteLink className="goes" to={href({ name: 'tuning', only: repo, workflow })}>
+                  Next changes
+                </RouteLink>
+                .
               </p>
             </div>
           ) : job ? (

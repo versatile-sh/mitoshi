@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { demoAnswer } from './demoAnswer'
+import { at, hashOf } from './open'
 import { REPO, RUN } from './pages'
 
 const TESTS = `#/run/${RUN}?tab=tests`
@@ -9,11 +10,9 @@ const VISUAL = `${TESTS}&test=3894cdafc802da9e7090e580471f10a5&retry=1`
 type Detail = { attempts: { steps: object[] }[] }
 
 const open = async (page: Page, hash: string) => {
-  await page.goto(`/?demo${hash}`)
+  await page.goto(at(hash))
   await page.waitForLoadState('networkidle')
 }
-
-const hashOf = (page: Page) => page.evaluate(() => decodeURIComponent(location.hash))
 
 test.describe('browser tests', () => {
   test.beforeEach(({}, info) => {
@@ -179,7 +178,7 @@ test.describe('browser tests', () => {
       await new Promise<void>((go) => waiting.push(go))
       await route.continue()
     })
-    await page.goto(`/?demo${VISUAL}`)
+    await page.goto(at(VISUAL))
     const boxes = page.locator('#e2e-compare .media-box')
     await expect(boxes).toHaveCount(2)
     await expect(boxes.first()).toHaveAttribute('data-state', 'loading')
@@ -214,7 +213,7 @@ test.describe('browser tests', () => {
         json: { code: 'not_ready', title: 'Reading the reports', status: 503 },
       })
     })
-    await page.goto(`/?demo${TESTS}`)
+    await page.goto(at(TESTS))
     await expect(page.getByText('Reading the test reports of this run')).toBeVisible()
     await expect(page.locator('#e2e-view')).toBeVisible({ timeout: 15_000 })
     expect(asked).toBeGreaterThan(1)
