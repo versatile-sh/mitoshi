@@ -41,12 +41,12 @@ const FACT = 4
 const KIND = 5
 const LETTERS = 10
 const ABOUT = 11
-const INITIALS_LABEL = 40
-const SCATTERED_LABEL = 80
+const SHORT_LABEL = 80
 const SCATTERED_WORD = 3
 
 const NOT_ASCII = /[\u0080-\uffff]/g
 const NUMBER = /^#?\d+$/
+const A_LONG_WORD = /[^a-z0-9\u0080-\uffff][a-z0-9\u0080-\uffff]{4}/
 
 /** Small letters without accents, one for each letter of the text, so that a place in it is a place in the text. */
 export const fold = (text: string): string =>
@@ -112,7 +112,8 @@ const costIn = (word: string, s: Prepared): number => {
   return Math.min(near, fact, kind, about)
 }
 
-/** The pieces that spell a word, each at the start of a word of a short name, such as `gaw` in "GitHub App and webhook"; null when there are none. A sentence spells nearly anything, so it is not asked. */
+/** The pieces that spell a word in a short text, each at the start of the next word, such as `gaw` in "GitHub App and webhook"; null when there are none.
+ * Only a word of three letters or less is left out, or any sentence would spell anything. */
 const initials = (text: string, word: string): Range[] | null => {
   const failed = new Set<number>()
   const from = (start: number, done: number): Range[] | null => {
@@ -122,6 +123,7 @@ const initials = (text: string, word: string): Range[] | null => {
     const letter = word.charAt(done)
     for (let at = text.indexOf(letter, start); at !== -1; at = text.indexOf(letter, at + 1)) {
       if (!startsWord(text, at)) continue
+      if (done > 0 && A_LONG_WORD.test(text.slice(start, at))) break
       let size = 1
       while (done + size < word.length && text.charAt(at + size) === word.charAt(done + size)) size += 1
       for (; size > 0; size -= 1) {
@@ -132,12 +134,12 @@ const initials = (text: string, word: string): Range[] | null => {
     failed.add(state)
     return null
   }
-  return word.length > 1 && text.length <= INITIALS_LABEL ? from(0, 0) : null
+  return word.length > 1 && text.length <= SHORT_LABEL ? from(0, 0) : null
 }
 
 /** The letters of a word in their order, wherever they are, the first one at the start of a word of a short text. */
 const scattered = (text: string, word: string): Range[] | null => {
-  if (word.length < SCATTERED_WORD || text.length > SCATTERED_LABEL) return null
+  if (word.length < SCATTERED_WORD || text.length > SHORT_LABEL) return null
   for (
     let first = text.indexOf(word.charAt(0));
     first !== -1;

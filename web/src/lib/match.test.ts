@@ -122,9 +122,10 @@ describe('scoreOf', () => {
       expect(score('mcap', { label: 'mobile cache app' })).not.toBeNull()
     })
 
-    it('does not read the initials of a sentence', () => {
+    it('leaves out small words only, so that a sentence does not spell anything by accident', () => {
       const title = 'ci(bench): repeat the public suite on a second machine and time the browser'
       expect(score('cost', { label: title })).toBeNull()
+      expect(score('dark', { label: 'A date field that reads the keyboard' })).toBeNull()
       expect(score('cost', { label: 'ci on a second time' })).not.toBeNull()
     })
 
@@ -136,7 +137,7 @@ describe('scoreOf', () => {
 
     it('answers at once for a name made to be slow', () => {
       const from = performance.now()
-      expect(score('aaaaaaaaaaaaaaaaaaaaaaaab', { label: 'a '.repeat(20) })).toBeNull()
+      expect(score('aaaaaaaaaaaaaaaaaaaaaaaab', { label: 'a '.repeat(40) })).toBeNull()
       expect(performance.now() - from).toBeLessThan(200)
     })
   })
