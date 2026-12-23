@@ -15,7 +15,6 @@ const (
 	maxUpstream    = 12
 	cancelWindow   = 90 * time.Second
 	failFastWindow = 120 * time.Second
-	gateTitle      = "Gate failed"
 )
 
 var reGate = regexp.MustCompile(`(?i)(\bsucceeded\b|\bgate\b|\bci[- ]ok\b|\ball (?:checks|jobs|tests)\b|\brequired (?:checks|jobs)\b|\baggregate\b)`)
@@ -168,9 +167,9 @@ func markGates(g needGraph, fs []model.Failure) []model.Failure {
 			continue
 		}
 		f.Kind = model.FailGate
-		f.Title = cleanText(gateTitle+" because "+gateNames(up)+" failed", maxTitle)
+		f.Title = cleanText("Red only because "+gateNames(up)+" failed", maxTitle)
 		f.Message = "this job only reports the result of the jobs it waits for; its own log holds no cause"
-		f.Hint = "Fix the failures listed in upstream: this job turns red only because they failed, and rerunning it alone changes nothing."
+		f.Hint = "Fix the jobs that failed before this one: it is red only because of them, and running it again alone changes nothing."
 		f.Upstream = ids
 		f.ID = failureID(f.JobID, f)
 		out[i] = f

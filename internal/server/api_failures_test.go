@@ -178,7 +178,7 @@ func TestFailuresSayWhatTheLogDoesNotExplain(t *testing.T) {
 	live := failedView("o/a", 3, "Run make")
 	live.Diagnosis = &model.Diagnosis{Failures: []model.Failure{
 		{JobID: 11, Kind: model.FailTest, Title: "TestA failed", Test: "TestA", Flaky: true, Message: strings.Repeat("é", 400)},
-		{JobID: 10, Kind: model.FailGate, Title: "Gate failed"},
+		{JobID: 10, Kind: model.FailGate, Title: "Red only because test failed"},
 	}}
 	hub.add("o/a", 3, model.ConclusionFailure, &live)
 	rep := failuresOf(t, failServer(t, hub), "")

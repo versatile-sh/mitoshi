@@ -13,7 +13,7 @@ export const kindLabel: Record<FailureKind, string> = {
   dependency: 'Dependency',
   permission: 'Permission',
   unknown: 'Unknown',
-  gate: 'Gate',
+  gate: 'Other jobs',
 }
 
 export const deliveryLabel: Record<DeliveryKind, string> = {

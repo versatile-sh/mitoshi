@@ -178,7 +178,7 @@ func TestRefineStartsWithTheRootAndLinksWhatCameAfterIt(t *testing.T) {
 	}
 	want := []string{
 		"Job exceeded its time limit", "Job exceeded its time limit", "Step \"Run shard 0\" failed with exit code 1",
-		"Command not found: vtc", "Gate failed because test, race, windows failed",
+		"Command not found: vtc", "Red only because test, race, windows failed",
 	}
 	if !slices.Equal(titles, want) {
 		t.Fatalf("titles = %q", titles)

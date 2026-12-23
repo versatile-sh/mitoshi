@@ -109,7 +109,7 @@ func TestGateNeedsUpstreamFailures(t *testing.T) {
 		{"one upstream", []string{"a"}, fail},
 	}
 	for _, tc := range cases {
-		d := diagnosis{Failures: []failure{{JobID: 5, Kind: "gate", Title: "Gate failed", Upstream: tc.up}}}
+		d := diagnosis{Failures: []failure{{JobID: 5, Kind: "gate", Title: "Red only because a, b, c failed", Upstream: tc.up}}}
 		srv := fakeAPI(t, view, d, "")
 		if st, detail := checkGate(context.Background(), testSuite(srv.URL)); st != tc.want {
 			t.Errorf("%s: %s %s", tc.name, st, detail)
