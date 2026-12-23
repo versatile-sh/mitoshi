@@ -109,6 +109,20 @@ of one repository and the ones that count every repository, and leaves the other
 go run ./tools/demo -only web-shop
 ```
 
+### A company of a thousand repositories
+
+A change that reads many repositories is looked at in an invented company: 1,000 repositories in three organizations with
+40 teams and 90 days of runs, most of them quiet and green, a tenth busy, a few broken for weeks, some that never ran.
+This simulates it, stands in for GitHub on this machine, fills a store and starts the real server on it:
+
+```sh
+go run ./tools/bigfleet --repos 1000 --addr 127.0.0.1:7788
+```
+
+`--repos` takes any size up to 8,192, `--at` a fixed moment, so that two runs write the same store, and `--serve=false`
+prints the command that starts another build on the same store. What follows `--` goes to `mitoshi serve`. The stand-in
+counts what it is asked: `GET /_asked` at its address says how many requests, by kind, and `?reset` starts again.
+
 ## Layout
 
 [docs/CONTRACT.md](docs/CONTRACT.md) is binding: it lists every package, the signatures they share, the commands, the
