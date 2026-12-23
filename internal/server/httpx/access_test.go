@@ -95,6 +95,31 @@ func TestTheLinkIsForOneNewBrowser(t *testing.T) {
 	}
 }
 
+func TestTheLinkOpensThePageItNames(t *testing.T) {
+	t.Parallel()
+	for path, want := range map[string]string{
+		"/?access=once":                              "/",
+		"/?range=7d&access=once":                     "/?range=7d",
+		"/run/acme/web/12/1?access=once&tab=jobs":    "/run/acme/web/12/1?tab=jobs",
+		"/r/acme/a%2Fb.js?access=once":               "/r/acme/a%2Fb.js",
+		"//run/acme?access=once":                     "",
+		"/no-such-page?access=once":                  "",
+		"/assets/index-AbCd1234.js?access=once":      "",
+		"http://elsewhere.example/runs?access=once":  "/runs",
+		"http://elsewhere.example//runs?access=once": "",
+	} {
+		b := &browser{host: "localhost:7788"}
+		rec := b.open(NewAccessGate("once", AccessOptions{}), http.MethodGet, path)
+		code := http.StatusSeeOther
+		if want == "" {
+			code = http.StatusUnauthorized
+		}
+		if got := rec.Header().Get("Location"); rec.Code != code || got != want {
+			t.Errorf("%s: %d to %q, want %d to %q", path, rec.Code, got, code, want)
+		}
+	}
+}
+
 func TestTwoServersOfOneHostKeepTheirOwnBrowsers(t *testing.T) {
 	t.Parallel()
 	b := &browser{host: "localhost:7788"}
