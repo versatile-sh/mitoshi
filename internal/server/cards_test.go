@@ -353,6 +353,9 @@ func TestWhatMayNotBeReadShowsTheGeneralCard(t *testing.T) {
 		sameAnswer(t, target, rec, pic)
 		saysNothing(t, target, rec)
 	}
+	for _, target := range []string{"/runs", "/settings/access", "/tests/speed/acme/site.io", "/queue/acme/next.js", "/nowhere"} {
+		sameAnswer(t, target, s.robot(target), page)
+	}
 	if n := s.questions(); n != 0 {
 		t.Errorf("%d questions about what may not be read", n)
 	}

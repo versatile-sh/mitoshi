@@ -62,7 +62,7 @@ func (h *Handlers) Pages(next http.Handler) http.Handler {
 
 func maybePage(r *http.Request) bool {
 	at := r.URL.EscapedPath()
-	return !strings.HasPrefix(at, "/api/") && (path.Ext(at) == "" || pageOf(at) != target{})
+	return !strings.HasPrefix(at, "/api/") && (path.Ext(at) == "" || httpx.IsPage(r.URL.Path))
 }
 
 type heldPage struct {
