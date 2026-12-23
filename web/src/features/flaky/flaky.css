@@ -106,7 +106,11 @@
 }
 @container page (max-width: 40rem) {
   .fk-table {
-    --ln-actions: calc(var(--control-height) + var(--space-2) * 2);
+    --ln-actions: calc(var(--control-height) + var(--dt-pad) + var(--dt-end, var(--pad-card)));
+  }
+  .fk-table .fk-actions .btn {
+    inline-size: var(--control-height);
+    padding: 0;
   }
   .fk-table .fk-col-repo,
   .fk-table .fk-actions .btn-label {
@@ -122,6 +126,19 @@
 @container page (max-width: 30rem) {
   .fk-table .fk-opt-seen {
     display: none;
+  }
+  .fk-table .dt-cell {
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
+    padding-block: var(--space-2);
+  }
+  .fk-table .fk-id {
+    flex: 1 1 8rem;
+    padding-block: 0;
+  }
+  .fk-table .fk-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 .fk-shares {

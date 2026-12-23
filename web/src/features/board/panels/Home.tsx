@@ -16,7 +16,7 @@ import { useFleetView, type FleetView } from '../../overview/useFleetView'
 import { WhenRunsStart } from '../../overview/WhenRunsStart'
 import { SlowAndFragile } from '../../repos/RepoCharts'
 import { TrendTiles } from '../../trends/TrendTiles'
-import { drawnAs, panelOf } from '../catalog'
+import { drawnAs, panelOf } from '../known'
 import { OpenPrs } from './OpenPrs'
 import { RecentRuns } from './RecentRuns'
 

@@ -1,6 +1,6 @@
 import type { PointerEvent as Press } from 'react'
 import { isWithin, moved, type Drop, type Node } from '../../lib/board'
-import { dropAt, markOf, type Point } from '../../lib/boardLayout'
+import { dropAt, heldIn, markOf, type Point } from '../../lib/boardLayout'
 import { EASE, MOTION, prefersReducedMotion } from '../../lib/motion'
 import type { Stage } from './stage'
 
@@ -14,9 +14,9 @@ const isSame = (a: Drop | null, b: Drop | null): boolean => a?.on === b?.on && a
 
 const easeOut = (t: number): number => 1 - (1 - t) ** 3
 
-/** Carries a pane with the pointer: it follows as a small picture of itself, a mark shows where it would land, and the board hears of it once, when it is let go. Escape, or letting go outside, puts it back. */
+/** Carries a pane with the pointer: it follows as a small picture of itself that never leaves the board, a mark shows where it would land, and the board hears of it once, when it is let go. Escape, or letting go outside, puts it back. */
 export const dragPane = (press: Press<HTMLElement>, { stage, id, onDrop }: Drag): void => {
-  const grip = press.currentTarget
+  const handle = press.currentTarget
   const pane = stage.pane(id)
   const root = stage.root()
   const laid = stage.laid()
@@ -25,6 +25,7 @@ export const dragPane = (press: Press<HTMLElement>, { stage, id, onDrop }: Drag)
   const room = stage.room()
   const corner = stage.corner()
   const from = { x: press.clientX, y: press.clientY }
+  const grip = { x: from.x - corner.x - box.x, y: from.y - corner.y - box.y }
   const small = Math.min(1, SMALL.w / box.w, SMALL.h / box.h)
   const lifting = prefersReducedMotion() ? 0 : MOTION.fast
   const listening = new AbortController()
@@ -53,14 +54,15 @@ export const dragPane = (press: Press<HTMLElement>, { stage, id, onDrop }: Drag)
     frame = 0
     const done = lifting === 0 ? 1 : Math.min(1, Math.max(0, now - liftedAt) / lifting)
     const scale = 1 + (small - 1) * easeOut(done)
-    pane.style.transform = `translate(${at.x - from.x}px, ${at.y - from.y}px) scale(${scale})`
+    const x = heldIn(at.x - corner.x - grip.x * scale, box.w * scale, room.w)
+    const y = heldIn(at.y - corner.y - grip.y * scale, box.h * scale, room.h)
+    pane.style.transform = `translate(${x - box.x}px, ${y - box.y}px) scale(${scale})`
     if (done < 1) frame = requestAnimationFrame(follow)
     aim()
   }
   const lift = (): void => {
     liftedAt = performance.now()
     pane.dataset['lifted'] = ''
-    pane.style.transformOrigin = `${from.x - corner.x - box.x}px ${from.y - corner.y - box.y}px`
   }
   const onMove = (e: PointerEvent): void => {
     at = { x: e.clientX, y: e.clientY }
@@ -71,19 +73,15 @@ export const dragPane = (press: Press<HTMLElement>, { stage, id, onDrop }: Drag)
     frame ||= requestAnimationFrame(follow)
   }
   const land = (): void => {
-    const { transform, transformOrigin } = pane.style
+    const { transform } = pane.style
     pane.style.transform = ''
-    pane.style.transformOrigin = ''
     delete pane.dataset['lifted']
     if (lifting === 0) return
     pane.dataset['landing'] = ''
-    const landing = pane.animate(
-      [
-        { transform, transformOrigin },
-        { transform: 'none', transformOrigin },
-      ],
-      { duration: MOTION.settle, easing: EASE.settle },
-    )
+    const landing = pane.animate([{ transform }, { transform: 'none' }], {
+      duration: MOTION.settle,
+      easing: EASE.settle,
+    })
     landing.onfinish = () => delete pane.dataset['landing']
   }
   const end = (keep: boolean): void => {
@@ -96,10 +94,10 @@ export const dragPane = (press: Press<HTMLElement>, { stage, id, onDrop }: Drag)
     if (keep && next && drop) onDrop(next, drop)
   }
 
-  grip.setPointerCapture(press.pointerId)
-  grip.addEventListener('pointermove', onMove, { signal })
-  grip.addEventListener('pointerup', () => end(true), { signal })
-  grip.addEventListener('pointercancel', () => end(false), { signal })
+  handle.setPointerCapture(press.pointerId)
+  handle.addEventListener('pointermove', onMove, { signal })
+  handle.addEventListener('pointerup', () => end(true), { signal })
+  handle.addEventListener('pointercancel', () => end(false), { signal })
   window.addEventListener(
     'keydown',
     (e) => {

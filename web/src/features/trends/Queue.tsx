@@ -77,11 +77,13 @@ const LabelRows = ({ labels }: { labels: QueueGroup[] }) => {
 const RepoRows = ({ repos }: { repos: QueueRepo[] }) => {
   const top = Math.max(1, ...repos.map((r) => r.wait_p95_s))
   return (
-    <Table label="Queue wait by repository">
+    <Table label="Queue wait by repository" className="queue-repos">
       <thead>
         <tr>
           <th scope="col">Repository</th>
-          <Th num>Jobs</Th>
+          <Th num className="queue-jobs">
+            Jobs
+          </Th>
           <th scope="col">Wait p50 and p95</th>
         </tr>
       </thead>
@@ -91,7 +93,7 @@ const RepoRows = ({ repos }: { repos: QueueRepo[] }) => {
             <td className="trends-name">
               <ClipText className="dt-name">{r.repo}</ClipText>
             </td>
-            <td className="col-num mono">{r.jobs}</td>
+            <td className="col-num mono queue-jobs">{r.jobs}</td>
             <td className="trends-bar-cell">
               <span className="trends-bar">
                 <Meter label={`p95 ${duration(r.wait_p95_s)}`} value={(100 * r.wait_p95_s) / top} />

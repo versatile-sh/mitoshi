@@ -54,7 +54,8 @@ const CHANGE_ROWS = 8
 
 const at = (iso: string): string => dateTime(Date.parse(iso))
 
-const Figures = ({ data, first }: { data: FleetTrends | undefined; first: boolean }) => {
+/** The totals of the range beside the same length of time before it. */
+export const Figures = ({ data, first }: { data: FleetTrends | undefined; first: boolean }) => {
   const t = data?.totals
   const p50 = t ? moved(t) : null
   const before = t?.before
@@ -106,7 +107,8 @@ const Figures = ({ data, first }: { data: FleetTrends | undefined; first: boolea
   )
 }
 
-const Charts = ({ data, named }: { data: FleetTrends; named: boolean }) => {
+/** Duration, results and success rate over time. */
+export const Charts = ({ data, named }: { data: FleetTrends; named: boolean }) => {
   const b = data.buckets
   const { axis, size, marks, time, band, results, rate } = useMemo(() => {
     const step = data.bucketS * 1000
@@ -353,10 +355,64 @@ const NoSteps = () => (
   />
 )
 
-const Body = ({ route, trends }: { route: TrendsRoute; trends: ReturnType<typeof useFleetTrends> }) => {
+type TrendsRead = ReturnType<typeof useFleetTrends>
+type ReadProps = { trends: TrendsRead; first: boolean }
+
+/** The runs since which a workflow is slower or faster. */
+export const Changed = ({ trends: { data, isError, arg }, first }: ReadProps) => (
+  <Cell
+    id="trends-changes"
+    title="Since when"
+    span="full"
+    size="flow"
+    reason="At most eight changes are listed, so the panel is as tall as its rows."
+    info="The first run since which a workflow takes longer or less than before, found with a rank test that allows for noise. Runs are compared with runs of the same event only."
+    meta={first ? undefined : plural(data?.changes.length ?? 0, 'change')}
+    data={data?.changes}
+    stale={isError && data !== undefined}
+    actions={<CsvLink to={trendsCsv(arg, 'changes')} part />}
+  >
+    {first || !data || (data.changes.length === 0 && data.reads.pending > 0) ? (
+      <Skeleton lines={3} />
+    ) : data.changes.length ? (
+      <Steps changes={data.changes} />
+    ) : (
+      <NoSteps />
+    )}
+  </Cell>
+)
+
+/** Each workflow or repository beside the same length of time just before. */
+export const Against = ({ trends: { data, isError }, first }: ReadProps) => {
+  const [grouping, setGrouping] = useState<Grouping>('workflows')
+  const rows = (grouping === 'workflows' ? data?.workflows : data?.repositories) ?? []
+  return (
+    <Cell
+      id="trends-compared"
+      title="Against the period before"
+      span="full"
+      size="grow"
+      info="Each workflow or repository beside the same length of time just before, those with the most time gained or lost first."
+      data={rows}
+      stale={isError && data !== undefined}
+      actions={<Segmented label="Compare" value={grouping} options={groupings} onChange={setGrouping} />}
+    >
+      {first || !data ? (
+        <Skeleton lines={6} />
+      ) : (
+        <Compared
+          rows={rows}
+          grouping={grouping}
+          lines={[readsLine(data.reads), partialLine(data.partialBefore, at)]}
+        />
+      )}
+    </Cell>
+  )
+}
+
+const Body = ({ route, trends }: { route: TrendsRoute; trends: TrendsRead }) => {
   const { data, isLoading, isError, error, refetch } = trends
   const first = useFirstLoad(isLoading, data !== undefined)
-  const [grouping, setGrouping] = useState<Grouping>('workflows')
   const failed = isError && data === undefined
   if (failed || (data && !first && data.totals.now.runs === 0 && data.reads.pending === 0))
     return (
@@ -374,8 +430,6 @@ const Body = ({ route, trends }: { route: TrendsRoute; trends: ReturnType<typeof
         </Cell>
       </div>
     )
-  const stale = isError && data !== undefined
-  const rows = (grouping === 'workflows' ? data?.workflows : data?.repositories) ?? []
   return (
     <div className="page-body">
       <Figures data={data} first={first} />
@@ -386,46 +440,8 @@ const Body = ({ route, trends }: { route: TrendsRoute; trends: ReturnType<typeof
       ) : (
         <Charts data={data} named={!route.workflow} />
       )}
-      <Cell
-        id="trends-changes"
-        title="Since when"
-        span="full"
-        size="flow"
-        reason="At most eight changes are listed, so the panel is as tall as its rows."
-        info="The first run since which a workflow takes longer or less than before, found with a rank test that allows for noise. Runs are compared with runs of the same event only."
-        meta={first ? undefined : plural(data?.changes.length ?? 0, 'change')}
-        data={data?.changes}
-        stale={stale}
-        actions={<CsvLink to={trendsCsv(trends.arg, 'changes')} part />}
-      >
-        {first || !data || (data.changes.length === 0 && data.reads.pending > 0) ? (
-          <Skeleton lines={3} />
-        ) : data.changes.length ? (
-          <Steps changes={data.changes} />
-        ) : (
-          <NoSteps />
-        )}
-      </Cell>
-      <Cell
-        id="trends-compared"
-        title="Against the period before"
-        span="full"
-        size="grow"
-        info="Each workflow or repository beside the same length of time just before, those with the most time gained or lost first."
-        data={rows}
-        stale={stale}
-        actions={<Segmented label="Compare" value={grouping} options={groupings} onChange={setGrouping} />}
-      >
-        {first || !data ? (
-          <Skeleton lines={6} />
-        ) : (
-          <Compared
-            rows={rows}
-            grouping={grouping}
-            lines={[readsLine(data.reads), partialLine(data.partialBefore, at)]}
-          />
-        )}
-      </Cell>
+      <Changed trends={trends} first={first} />
+      <Against trends={trends} first={first} />
     </div>
   )
 }

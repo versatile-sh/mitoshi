@@ -104,7 +104,7 @@ export { ContextMenu, type ContextMenuGroup, type ContextMenuPlace } from './Con
 export { Palette, type PaletteItem, type PalettePlacement } from './Palette'
 export type { PanelTools } from './RunPanelMenu'
 export type { PanelAction } from './PanelMenu'
-export { PanelPlaceProvider, type PanelPlace } from './PanelPlace'
+export { PanelPlaceProvider, usePanelPlace, type PanelPlace } from './PanelPlace'
 export { hasTrend, Trendline } from './Trendline'
 export { AttemptStrip, type AttemptItem, type AttemptStripProps } from './AttemptStrip'
 export { MediaViewer, type MediaItem, type MediaViewerProps } from './MediaViewer'

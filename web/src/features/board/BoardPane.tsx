@@ -2,8 +2,8 @@ import { Activity, memo, useMemo, useState } from 'react'
 import { folded, type Node } from '../../lib/board'
 import { nameOf } from '../../lib/repo'
 import { Button, Icon, PanelPlaceProvider, Tooltip, type PanelAction, type PanelPlace } from '../../ui'
-import { panelOf } from './catalog'
 import { EditLayer } from './EditLayer'
+import { onlyOf, usePanel } from './known'
 import { PanelBody } from './PanelBody'
 import type { Stage } from './stage'
 import { placeId, setWhole } from './whole'
@@ -45,8 +45,9 @@ export const BoardPane = memo(function BoardPane({
   change,
 }: BoardPaneProps) {
   const [keep] = useState(() => stage.keep(id))
-  const title = panelOf(panel)?.title ?? panel
-  const draws = panelOf(panel)?.draws
+  const info = usePanel(panel)
+  const title = info?.title ?? panel
+  const held = info?.everywhere ? undefined : repo
   const actions = useMemo<PanelAction[]>(() => {
     const whole: PanelAction = isWhole
       ? { label: 'Restore', icon: 'fit', run: () => setWhole(null) }
@@ -62,14 +63,20 @@ export const BoardPane = memo(function BoardPane({
     return oneColumn ? [fold] : [whole, fold]
   }, [id, isWhole, oneColumn, change])
   const place = useMemo<PanelPlace>(
-    () => ({ id: placeId(id), only: draws, about: repo, actions }),
-    [id, draws, repo, actions],
+    () => ({
+      id: placeId(id),
+      only: onlyOf(panel),
+      title: info?.titled ? undefined : info?.title,
+      about: held,
+      actions,
+    }),
+    [id, panel, info, held, actions],
   )
   return (
     <div
       ref={keep}
       className="board-pane"
-      data-shape={panelOf(panel)?.shape}
+      data-shape={info?.shape}
       data-folded={isFolded ? '' : undefined}
       data-whole={isWhole ? '' : undefined}
       data-alone={isAlone ? '' : undefined}
@@ -84,12 +91,12 @@ export const BoardPane = memo(function BoardPane({
               {...bind}
               type="button"
               className="board-bar"
-              aria-label={`Open ${title}${repo ? ` of ${repo}` : ''}`}
+              aria-label={`Open ${title}${held ? ` of ${held}` : ''}`}
               inert={isEdited}
               onClick={() => change((root) => folded(root, id, false))}
             >
               <span className="board-bar-title clip">{title}</span>
-              {repo ? <span className="board-bar-repo">{nameOf(repo)}</span> : null}
+              {held ? <span className="board-bar-repo">{nameOf(held)}</span> : null}
               <Icon name="plus" />
             </button>
           )}
@@ -121,6 +128,7 @@ export const BoardPane = memo(function BoardPane({
           id={id}
           title={title}
           repo={repo}
+          isEverywhere={info?.everywhere ?? false}
           stage={stage}
           isFolded={isFolded}
           oneColumn={oneColumn}
