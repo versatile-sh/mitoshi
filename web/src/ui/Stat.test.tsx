@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { Stat } from './Stat'
 
-vi.stubGlobal('location', { hash: '', search: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 const base = { id: 'tile', title: 'In flight now', info: 'Runs queued or running.', value: '3' }
 
@@ -12,11 +12,11 @@ const card = (values: (number | null)[]): string =>
 describe('Stat', () => {
   describe('with a drill-down link', () => {
     const html = renderToStaticMarkup(
-      <Stat {...base} drill={{ to: '#/runs?status=running', label: 'Open the running runs' }} />,
+      <Stat {...base} drill={{ to: '/runs?status=running', label: 'Open the running runs' }} />,
     )
 
     it('makes the value a stretched link to the list behind it', () => {
-      expect(html).toContain('href="#/runs?status=running"')
+      expect(html).toContain('href="/runs?status=running"')
       expect(html).toContain('class="route-link row-link"')
     })
 

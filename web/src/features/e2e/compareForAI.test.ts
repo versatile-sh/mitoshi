@@ -78,7 +78,7 @@ describe('comparisonForAI', () => {
 })
 
 describe('pullForAI', () => {
-  const page = 'https://mitoshi.example/#/pr/o/r/7'
+  const page = 'https://mitoshi.example/pr/o/r/7'
 
   it('asks for the new failures only and gives their errors', () => {
     const text = pullForAI(pullTests([runComparison([tool])]), page)

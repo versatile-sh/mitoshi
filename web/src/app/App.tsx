@@ -40,9 +40,9 @@ import {
 import {
   pageKey,
   routeOf,
-  ShownHashProvider,
+  ShownPlaceProvider,
   useAddressShown,
-  useHash,
+  usePlace,
   useRoute,
   useRouteFact,
   type Route,
@@ -114,7 +114,7 @@ const crash = ({ error, reset }: { error: unknown; reset: () => void }) => (
 )
 
 const ShownSignal = () => {
-  const hash = useHash()
+  const hash = usePlace()
   const current = useAddressShown()
   useLayoutEffect(
     function landScroll() {
@@ -130,7 +130,7 @@ const ShownPage = ({ mode }: { mode: AppConfig['mode'] }) => {
   const hash = usePageAddress()
   const route = routeOf(hash)
   return (
-    <ShownHashProvider value={hash}>
+    <ShownPlaceProvider value={hash}>
       <ShownSignal />
       <PageControls>
         <Boundary fallback={crash} resetKey={hash}>
@@ -139,7 +139,7 @@ const ShownPage = ({ mode }: { mode: AppConfig['mode'] }) => {
           </Suspense>
         </Boundary>
       </PageControls>
-    </ShownHashProvider>
+    </ShownPlaceProvider>
   )
 }
 
@@ -151,7 +151,7 @@ const frontOf = (route: Route): Front =>
 
 const FrontPage = ({ config }: { config: AppConfig }) => {
   const route = useRoute()
-  const hash = useHash()
+  const hash = usePlace()
   return (
     <ConfigProvider value={config}>
       <Boundary fallback={crash} resetKey={hash}>

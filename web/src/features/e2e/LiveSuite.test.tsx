@@ -8,7 +8,7 @@ import type { LiveMachine, LiveTotals, LiveView } from './liveView'
 
 vi.mock('../../app/route', async (original) => ({
   ...(await original<typeof import('../../app/route')>()),
-  useHash: () => '',
+  usePlace: () => '/',
 }))
 
 vi.mock('../../app/urlState', async (original) => ({
@@ -20,7 +20,7 @@ const NOW = Date.parse('2026-12-21T12:10:00Z')
 
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW })
-  vi.stubGlobal('location', { hash: '', search: '' })
+  vi.stubGlobal('location', { pathname: '/', search: '' })
 })
 
 afterEach(() => {

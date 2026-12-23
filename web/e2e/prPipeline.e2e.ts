@@ -11,7 +11,7 @@ test.describe('the CI of a pull request', () => {
   })
 
   test('opens from its overview, run by run, down to a job', async ({ page }) => {
-    await open(page, `#/pr/${REPO}/712`)
+    await open(page, `/pr/${REPO}/712`)
     await page.getByRole('link', { name: 'Open pipeline of lint' }).click()
     await expect(page.getByRole('tab', { name: /^Pipeline/ })).toHaveAttribute('aria-selected', 'true')
     await expect(page.locator('.pr-run[aria-current="true"]')).toContainText('lint')
@@ -21,11 +21,11 @@ test.describe('the CI of a pull request', () => {
     await expect(page).toHaveURL(/tab=pipeline&run=50322554217$/)
 
     await page.locator('#timeline [data-tl-key]').filter({ hasText: 'e2e-browsers' }).first().click()
-    await expect(page).toHaveURL(/#\/run\/.*tab=jobs&job=\d+/)
+    await expect(page).toHaveURL(/\/run\/.*tab=jobs&job=\d+/)
   })
 
   test('leads to the last run when nothing ran on the latest commit', async ({ page }) => {
-    await open(page, `#/pr/${REPO}/701`)
+    await open(page, `/pr/${REPO}/701`)
     await expect(page.locator('.pr-cond-text').first()).toHaveText(
       'No CI run on this commit · 1 other check passed',
     )
@@ -41,14 +41,14 @@ test.describe('the CI of a pull request', () => {
   })
 
   test('has its number whole in the top bar', async ({ page }) => {
-    await open(page, `#/pr/${REPO}/701`)
+    await open(page, `/pr/${REPO}/701`)
     const name = page.locator('.crumb[aria-current] .crumb-text')
     await expect(name).toHaveText('#701')
     expect(await name.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
   })
 
   test('opens the commit of a run from its row and keeps the choice of the reader', async ({ page }) => {
-    await open(page, `#/pr/${REPO}/701?tab=pipeline`)
+    await open(page, `/pr/${REPO}/701?tab=pipeline`)
     const older = page.getByRole('button', { name: /a15c02e/ })
     await expect(older).toHaveAttribute('aria-expanded', 'false')
     await older.click()
