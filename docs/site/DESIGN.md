@@ -116,6 +116,7 @@ English stands at the root and Brazilian Portuguese under `/pt-br`. Nobody is se
 
 One command takes every picture again, in both themes, for a wide window and for a phone: `bun run shots`. `README.md` has its options, and `app/lib/shot-files.ts` the address, the window and the part of each picture.
 
+- The pictures show the run that the page draws, so a figure in a picture is the one in the text. The sentence under the tabs says what the picture proves. Only the browser test comes from another run of the sample data.
 - A whole screen is taken at the size at which the page shows it, 1344 by 756 pixels at double density, so its text can be read. A phone gets a picture of a phone, never a small desktop.
 - The frame is a hairline and `--radius-window`. No drawn title bar, no tilt, no glow, no shadow.
 - The page shows the picture of its theme. The first one of a view loads as it comes near, the others when a pointer or the focus reaches the tabs.

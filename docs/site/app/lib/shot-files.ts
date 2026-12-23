@@ -10,14 +10,15 @@ export type ShotFile = { place: string; window: Size; part: Box; widths: number[
 export const screens = ['pipeline', 'failures', 'insights', 'tests', 'home'] as const;
 export type Screen = (typeof screens)[number];
 
-const run = '/run/versatile-sh/vtc/50322554217/0';
-const canvas = `${run}?tab=canvas`;
-const test = `${run}?tab=tests&tool=playwright&test=3894cdafc802da9e7090e580471f10a5`;
+const run = '/run/versatile-sh/web-shop/50322593997/1';
+const canvas = `${run}?tab=pipeline`;
+const failures = `${run}?tab=failures`;
+const test = '/run/versatile-sh/vtc/50322554217/0?tab=tests&tool=playwright&test=3894cdafc802da9e7090e580471f10a5';
 
 const address: Record<Screen, string> = {
-  pipeline: canvas,
-  failures: `${run}?tab=failures`,
-  insights: `${run}?tab=insights`,
+  pipeline: `${run}?tab=graph`,
+  failures,
+  insights: `${run}?tab=insights&open=PAR004%3A6252704d`,
   tests: test,
   home: '/',
 };
@@ -34,15 +35,15 @@ export const shotFiles = {
   pipeline: whole(address.pipeline, desk),
   'pipeline-phone': whole(address.pipeline, hand),
   failures: whole(address.failures, desk),
-  'failures-phone': whole(address.failures, hand),
+  'failures-phone': whole(`${failures}&job=5032259399707&open=f%3A441ee6ce133b`, hand),
   insights: whole(address.insights, desk),
   'insights-phone': whole(address.insights, hand),
   tests: whole(address.tests, desk),
   'tests-phone': whole(address.tests, hand),
   home: whole(address.home, desk),
   'home-phone': whole(address.home, hand),
-  canvas: { place: canvas, window: wide, part: { x: 272, y: 136, width: 1632, height: 809 }, widths: [1088, 1632, 2448] },
-  'canvas-phone': { place: canvas, window: hand, part: { x: 0, y: 350, width: 390, height: 494 }, widths: [780, 1170] },
+  canvas: { place: canvas, window: { width: 1904, height: 640 }, part: { x: 272, y: 92, width: 1632, height: 548 }, widths: [1088, 1632, 2448] },
+  'canvas-phone': { place: canvas, window: hand, part: { x: 0, y: 336, width: 390, height: 508 }, widths: [780, 1170] },
   test: { place: test, window: wide, part: { x: 272, y: 268, width: 1632, height: 562 }, widths: [1088, 1632, 2448] },
   'test-phone': { place: test, window: { width: 390, height: 908 }, part: { x: 0, y: 0, width: 390, height: 908 }, widths: [780, 1170] },
 } satisfies Record<string, ShotFile>;

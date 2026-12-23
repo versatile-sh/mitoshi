@@ -1,12 +1,10 @@
 import { StepGlyph } from '@/components/run-icons';
 import { Legend, percent, Row } from '@/components/run-rows';
 import { useText } from '@/lib/text';
-import { clock, slowJob, slowStep, wall } from '../../src/run';
+import { clock, lengthOf, slowJob, slowShare, slowStep, wall } from '../../src/run';
 
-const lengthOf = ({ start, end }: { start: number; end: number }) => end - start;
 const whole = lengthOf(slowJob);
 const at = (second: number) => percent(second - slowJob.start, whole);
-const share = (of: number) => Math.round((lengthOf(slowStep) / of) * 100);
 
 /** The slowest job opened: every step with its name and its time, and the one that takes nearly all of it. */
 export function SlowStep() {
@@ -26,7 +24,7 @@ export function SlowStep() {
               <i className={step.kind} style={{ left: at(step.start), width: percent(lengthOf(step), whole) }}>
                 {big && (
                   <>
-                    <b>{time}</b> <span>{text.share(share(whole), share(wall))}</span>
+                    <b>{time}</b> <span>{text.share(slowShare(whole), slowShare(wall))}</span>
                   </>
                 )}
               </i>

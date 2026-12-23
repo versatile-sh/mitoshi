@@ -1,12 +1,20 @@
 import { Shot } from '@/components/shot';
 import { screens, type Screen } from '@/lib/shot-files';
 import { useText } from '@/lib/text';
+import { clock, jobOf, lengthOf, slowJob, slowShare, slowStep, wall } from '../../src/run';
 
 const names: Record<Screen, string> = { pipeline: 'Pipeline', failures: 'Failures', insights: 'Insights', tests: 'Tests', home: 'Home' };
+
+const { start, free } = jobOf('api');
 
 /** The dashboard itself: five of its screens in one window, chosen by a row of tabs that works before any script runs. */
 export function System() {
   const text = useText().system;
+  const says: Record<Screen, string> = {
+    ...text.says,
+    pipeline: text.says.pipeline(clock(lengthOf(slowJob)), clock(wall), clock(start - free)),
+    insights: text.says.insights(clock(lengthOf(slowStep)), clock(lengthOf(slowJob)), slowShare(lengthOf(slowJob))),
+  };
   return (
     <section id="system" className="system" aria-labelledby="system-title">
       <div className="words">
@@ -26,7 +34,7 @@ export function System() {
         <div className="view-says">
           {screens.map((id) => (
             <p key={id} data-view={id}>
-              {text.says[id]}
+              {says[id]}
             </p>
           ))}
         </div>

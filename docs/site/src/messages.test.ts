@@ -6,7 +6,7 @@ import { en, type Messages } from '../app/messages/en';
 import { ptBr } from '../app/messages/pt-br';
 import { languages, type Language } from './languages';
 import { tradeWords } from './plain-words';
-import { changes, clock, jobs, slowJob, wall, type JobId, type StepId } from './run';
+import { changes, clock, jobOf, lengthOf, slowJob, slowShare, wall, type JobId, type StepId } from './run';
 
 type Said = { at: string; text: string; needs: number };
 
@@ -21,10 +21,7 @@ function said(value: unknown, at = ''): Said[] {
 }
 
 const timesIn = (text: string): string[] => [...(text.match(/\d+m \d+s|\d+s/g) ?? [])];
-const lengthOf = (job: JobId, step: StepId) => {
-  const { start, end } = jobs.find(({ id }) => id === job)!.steps.find(({ id }) => id === step)!;
-  return clock(end - start).replace('\u00a0', ' ');
-};
+const timeOf = (job: JobId, step: StepId) => clock(lengthOf(jobOf(job).steps.find(({ id }) => id === step)!)).replace('\u00a0', ' ');
 
 describe('the sentences of the site in English', () => {
   it('use no word that only an expert knows', () => {
@@ -40,10 +37,15 @@ describe('the sentences of the site in English', () => {
 
   it('name the times of the example run', () => {
     const { cache, image, machine } = en.first.changes;
-    const api = jobs.find(({ id }) => id === 'api')!;
-    expect(timesIn(cache.text)).toEqual([lengthOf('browser', 'install'), lengthOf('build', 'restore')]);
-    expect(timesIn(image.text)).toEqual([lengthOf('image', 'image')]);
+    const api = jobOf('api');
+    expect(timesIn(cache.text)).toEqual([timeOf('browser', 'install'), timeOf('build', 'restore')]);
+    expect(timesIn(image.text)).toEqual([timeOf('image', 'image')]);
     expect(timesIn(machine.text)).toEqual([clock(api.start - api.free)]);
+  });
+
+  it('name the share of the slow step as the picture of its insight does', () => {
+    const says = `“One step takes ${slowShare(lengthOf(slowJob))}% of its job”`;
+    for (const { system } of [en, ptBr]) expect(system.views.insights).toContain(says);
   });
 
   it('say that the first change nearly halves the run and that two save nothing', () => {

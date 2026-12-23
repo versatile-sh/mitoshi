@@ -61,7 +61,9 @@ function schedule(plans: Plan[]): Job[] {
 }
 
 const endOf = (jobs: Job[]): number => Math.max(...jobs.map((job) => job.end));
-const lengthOf = ({ start, end }: { start: number; end: number }): number => end - start;
+
+/** How long a job or a step took. */
+export const lengthOf = ({ start, end }: { start: number; end: number }): number => end - start;
 
 /** The example of the site: one run of an online shop, its times in seconds from the start of the run. */
 export const jobs: Job[] = schedule(shop);
@@ -70,11 +72,14 @@ export const wall: number = endOf(jobs);
 /** The tests that ran in the browser, and how many of them broke. */
 export const browserTests = { all: 148, broken: 1 };
 
-const jobOf = (id: JobId): Job => jobs.find((job) => job.id === id)!;
+export const jobOf = (id: JobId): Job => jobs.find((job) => job.id === id)!;
 
 /** The job that decided how long the run took, and its longest step. */
 export const slowJob: Job = jobOf('browser');
 export const slowStep: Step = slowJob.steps.reduce((a, b) => (lengthOf(b) > lengthOf(a) ? b : a));
+
+/** The share of that step in a longer time, in whole percent. */
+export const slowShare = (of: number): number => Math.round((lengthOf(slowStep) / of) * 100);
 
 /** The moment every other job that did work was over, and how long the slow one ran on by itself. */
 export const aloneFrom: number = Math.max(...jobs.filter((job) => job.end < slowJob.end).map((job) => job.end));
