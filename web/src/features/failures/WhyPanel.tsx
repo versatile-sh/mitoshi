@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { roomFor, useFirstRows } from '../../lib/firstRows'
 import { plural } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { isNotFound } from '../../lib/problem'
@@ -135,26 +136,35 @@ const Picked = ({ filter, onFilter }: Pick<WhyPanelProps, 'filter' | 'onFilter'>
 
 type RowsProps = Pick<WhyPanelProps, 'one' | 'picked'> & {
   asRuns: boolean
-  causes: CauseRow[]
-  runs: FailedRow[]
+  found: readonly CauseRow[]
+  failed: readonly FailedRow[]
+  limit: number
 }
 
-const Rows = ({ asRuns, causes, runs, one = false, picked = null }: RowsProps) => {
-  const now = useNow(RELATIVE_TICK_MS)
-  if (picked !== null)
-    return asRuns ? (
-      <PickList label="Failed runs" items={runs.map((r) => runItem(r, now))} picked={picked} />
-    ) : (
-      <PickList label="Causes" items={causes.map((c) => causeItem(c, now))} picked={picked} />
-    )
-  if (asRuns) return <FailedRuns rows={runs} one={one} />
+const causeId = (c: CauseRow): string => c.id
+
+const Causes = ({ causes, one }: { causes: readonly CauseRow[]; one: boolean }) => {
+  const { rows, waiting } = useFirstRows(causes, causeId)
   return (
-    <ol className={one ? 'ins-list is-fleet is-one' : 'ins-list is-fleet'}>
-      {causes.map((c) => (
+    <ol className={one ? 'ins-list is-fleet is-one' : 'ins-list is-fleet'} style={roomFor(waiting)}>
+      {rows.map((c) => (
         <CauseItem key={c.id} c={c} base={pageBase()} one={one} />
       ))}
     </ol>
   )
+}
+
+const Rows = ({ asRuns, found, failed, limit, one = false, picked = null }: RowsProps) => {
+  const causes = useMemo(() => found.slice(0, limit), [found, limit])
+  const runs = useMemo(() => failed.slice(0, limit), [failed, limit])
+  const now = useNow(RELATIVE_TICK_MS)
+  const beside = picked !== null
+  const items = useMemo(
+    () => (!beside ? [] : asRuns ? runs.map((r) => runItem(r, now)) : causes.map((c) => causeItem(c, now))),
+    [beside, asRuns, runs, causes, now],
+  )
+  if (beside) return <PickList label={asRuns ? 'Failed runs' : 'Causes'} items={items} picked={picked} />
+  return asRuns ? <FailedRuns rows={runs} one={one} /> : <Causes causes={causes} one={one} />
 }
 
 /** The switch between the causes and the runs they failed. */
@@ -184,7 +194,7 @@ export const WhyPanel = (p: WhyPanelProps) => {
   const view = JSON.stringify(filter)
   const [more, setMore] = useState({ view, pages: 0 })
   const pages = more.view === view ? more.pages : 0
-  const limit = Math.min(MOST_ROWS, (room ? PAGE : WHOLE) + pages * PAGE)
+  const limit = room ? MOST_ROWS : Math.min(MOST_ROWS, WHOLE + pages * PAGE)
   const hidden = Math.max(0, total - limit)
   const read = rows.filter((r) => r.read).length
   const kinds = failKinds.filter((k) => rows.some((r) => r.kind === k))
@@ -271,13 +281,7 @@ export const WhyPanel = (p: WhyPanelProps) => {
           ) : total === 0 ? (
             <Empty {...p} />
           ) : (
-            <Rows
-              asRuns={asRuns}
-              causes={asRuns ? [] : causes.slice(0, limit)}
-              runs={asRuns ? shown.slice(0, limit) : []}
-              one={one}
-              picked={picked}
-            />
+            <Rows asRuns={asRuns} found={causes} failed={shown} limit={limit} one={one} picked={picked} />
           )}
           {hidden > 0 ? (
             <p className={picked === null ? 'ins-more' : 'ins-more pick-more'}>
