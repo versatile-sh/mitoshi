@@ -3,7 +3,7 @@ import {
   memo,
   startTransition,
   useContext,
-  useEffect,
+  useDeferredValue,
   useMemo,
   useRef,
   useState,
@@ -381,13 +381,7 @@ const pressedInside = (selector: string, target: EventTarget | null | undefined)
   target instanceof Node && (document.querySelector(selector)?.contains(target) ?? false)
 
 /** Closed for the first moment: a popover of the kit takes the keyboard when it opens, and never when it is mounted open. */
-const useOpensOnceMounted = (open: boolean): boolean => {
-  const [mounted, setMounted] = useState(false)
-  useEffect(function letItOpen() {
-    setMounted(true)
-  }, [])
-  return open && mounted
-}
+const useOpensOnceMounted = (open: boolean): boolean => useDeferredValue(true, false) && open
 
 const Floating = ({ open, placement, ...body }: PaletteProps & { placement: PalettePlacement }) => {
   const shown = useOpensOnceMounted(open)
