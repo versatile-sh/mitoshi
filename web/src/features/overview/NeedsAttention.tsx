@@ -22,13 +22,13 @@ const MOST = { room: 25, narrow: 6 }
 export const placeOf = (run: RunSummary, repo = ''): string =>
   [repo, runWorkflowLine(run) === null ? '' : run.workflow, run.branch].filter(Boolean).join(' · ')
 
-const State = ({ trouble: { open, streak, since, run } }: { trouble: Trouble }) => {
+const State = ({ trouble: { open, streak, since, run, updates } }: { trouble: Trouble }) => {
   const now = useNow(RELATIVE_TICK_MS)
-  if (!open || streak < 2)
+  if (!open || updates || streak < 2)
     return (
       <span className="hm-state">
         <span className={open ? 'hm-state-now' : 'hm-state-past'}>
-          {open ? 'Last run failed' : 'Passed since'}
+          {!open ? 'Passed since' : updates ? `${updates} updates failed` : 'Last run failed'}
         </span>
         <Age at={run.created_at} />
       </span>

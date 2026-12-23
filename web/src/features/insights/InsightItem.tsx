@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { memo, useCallback, useId, useState, type ReactNode } from 'react'
 import { runHref } from '../../app/route'
 import { plural } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
@@ -118,49 +118,75 @@ export const InsightBody = ({ i, children }: { i: Insight; children?: ReactNode 
   )
 }
 
+type HeadProps = Pick<Insight, 'severity' | 'isNew'> & {
+  title: string
+  about: string | undefined
+  repo: string | null
+  value: string
+  unit: string
+  open: boolean
+  bodyId: string
+  onToggle: () => void
+}
+
+const Head = memo(
+  ({ title, about, repo, severity, isNew, value, unit, open, bodyId, onToggle }: HeadProps) => (
+    <h3 className="ins-title">
+      <Tooltip title={title} description={about} disabled={open}>
+        {(bind) => (
+          <button
+            type="button"
+            {...bind}
+            className="ins-toggle"
+            aria-expanded={open}
+            aria-controls={bodyId}
+            onClick={onToggle}
+          >
+            <Icon name="chevron-down" className={open ? 'row-caret' : 'row-caret is-closed'} />
+            <SeverityBadge severity={severity} />
+            {repo === null ? null : (
+              <span className="ins-repo clip">
+                <RepoName repo={repo} />
+              </span>
+            )}
+            <span className="ins-name clip">{title}</span>
+            {isNew ? <Badge tone="accent">new</Badge> : null}
+          </button>
+        )}
+      </Tooltip>
+      <span className="ins-impact" onClick={onToggle}>
+        <b className="mono">{value}</b> <span className="muted">{unit}</span>
+      </span>
+    </h3>
+  ),
+)
+Head.displayName = 'InsightHead'
+
 /** `one` is for a list of one repository, whose rows do not name it. */
 export type InsightItemProps = { i: Insight; one?: boolean; defaultOpen?: boolean }
 
 /** One finding group as a one-line row (severity, repository, title, yield) that opens in place to what happened, why it matters, a fix to copy and the numbers behind it. */
-export const InsightItem = ({ i, one = false, defaultOpen = false }: InsightItemProps) => {
+export const InsightItem = memo(({ i, one = false, defaultOpen = false }: InsightItemProps) => {
   const [open, setOpen] = useState(defaultOpen)
   const [opened, setOpened] = useState(defaultOpen)
-  const toggle = (): void => {
+  const toggle = useCallback((): void => {
     setOpened(true)
     setOpen((o) => !o)
-  }
+  }, [])
   const bodyId = useId()
-  const impact = impactOf(i)
-  const title = titleOf(i)
   return (
     <li className="ins">
-      <h3 className="ins-title">
-        <Tooltip title={title} description={detectorNames[i.detector]} disabled={open}>
-          {(bind) => (
-            <button
-              type="button"
-              {...bind}
-              className="ins-toggle"
-              aria-expanded={open}
-              aria-controls={bodyId}
-              onClick={toggle}
-            >
-              <Icon name="chevron-down" className={open ? 'row-caret' : 'row-caret is-closed'} />
-              <SeverityBadge severity={i.severity} />
-              {one ? null : (
-                <span className="ins-repo clip">
-                  <RepoName repo={i.repo} />
-                </span>
-              )}
-              <span className="ins-name clip">{title}</span>
-              {i.isNew ? <Badge tone="accent">new</Badge> : null}
-            </button>
-          )}
-        </Tooltip>
-        <span className="ins-impact" onClick={toggle}>
-          <b className="mono">{impact.value}</b> <span className="muted">{impact.unit}</span>
-        </span>
-      </h3>
+      <Head
+        title={titleOf(i)}
+        about={detectorNames[i.detector]}
+        repo={one ? null : i.repo}
+        severity={i.severity}
+        isNew={i.isNew}
+        {...impactOf(i)}
+        open={open}
+        bodyId={bodyId}
+        onToggle={toggle}
+      />
       <Collapse open={open} id={bodyId}>
         {opened ? (
           <InsightBody i={i}>
@@ -171,4 +197,5 @@ export const InsightItem = ({ i, one = false, defaultOpen = false }: InsightItem
       </Collapse>
     </li>
   )
-}
+})
+InsightItem.displayName = 'InsightItem'

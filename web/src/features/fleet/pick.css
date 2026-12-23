@@ -15,6 +15,7 @@
   justify-content: space-between;
 }
 .pick-list {
+  --row: 5.25rem;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   margin: 0;
@@ -28,6 +29,8 @@
   min-inline-size: 0;
   padding: var(--space-2) var(--pad-card);
   border-block-end: 1px solid var(--line);
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto var(--row);
 }
 .pick-list > li.is-picked {
   background: var(--accent-soft);

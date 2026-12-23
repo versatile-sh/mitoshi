@@ -1,21 +1,3 @@
-.panel-grid {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: var(--gutter-card);
-  align-items: stretch;
-}
-.panel {
-  grid-column: span var(--span);
-  min-inline-size: 0;
-}
-.panel > .cell {
-  block-size: 100%;
-}
-@media (max-width: 64rem) {
-  .panel {
-    grid-column: span 12;
-  }
-}
 .repo-grid {
   --fill-min: 22rem;
 }

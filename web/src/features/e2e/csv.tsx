@@ -11,15 +11,17 @@ export type CsvList = {
 const csvUrl = ({ path, params }: Pick<CsvList, 'path' | 'params'>): string =>
   currentTransport().url({ path, params: { ...params, format: 'csv' } })
 
-/** Saves the file of a list from a menu, which has no link of its own to press. */
-export const saveCsv = (list: Pick<CsvList, 'path' | 'params'>): void => {
+/** Saves the file of an address from a menu, which has no link of its own to press. */
+export const saveFile = (href: string, name = ''): void => {
   const link = document.createElement('a')
-  link.href = csvUrl(list)
-  link.download = ''
+  link.href = href
+  link.download = name
   document.body.append(link)
   link.click()
   link.remove()
 }
+
+export const saveCsv = (list: Pick<CsvList, 'path' | 'params'>): void => saveFile(csvUrl(list))
 
 /** Saves a list as a CSV file with every row, not only the ones the page shows. */
 export const CsvButton = ({ path, params, name }: CsvList) => (

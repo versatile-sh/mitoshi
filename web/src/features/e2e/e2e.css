@@ -61,7 +61,7 @@
     white-space: normal;
   }
   .e2e-tiles .stat-head {
-    min-block-size: 0;
+    min-block-size: auto;
     margin-inline: 0;
     padding-inline: 0;
   }
