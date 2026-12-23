@@ -6,24 +6,24 @@ const lane = (jobs = [job({ id: 1 }), job({ id: 2 })]) => ({ key: 'race', label:
 
 describe('groups in the address', () => {
   it('reads and rewrites the groups without touching the selection', () => {
-    const hash = '/run/o/r/12/1?tab=jobs&job=3&open=a'
-    expect(groupsOf(hash)).toEqual({ open: ['a'], shut: [] })
-    expect(groupsPlace(hash, { open: ['a', 'b'], shut: ['c'] })).toBe(
+    const at = '/run/o/r/12/1?tab=jobs&job=3&open=a'
+    expect(groupsOf(at)).toEqual({ open: ['a'], shut: [] })
+    expect(groupsPlace(at, { open: ['a', 'b'], shut: ['c'] })).toBe(
       '/run/o/r/12/1?tab=jobs&job=3&open=a&open=b&shut=c',
     )
-    expect(groupsPlace(hash, { open: [], shut: [] })).toBe('/run/o/r/12/1?tab=jobs&job=3')
+    expect(groupsPlace(at, { open: [], shut: [] })).toBe('/run/o/r/12/1?tab=jobs&job=3')
   })
 
   it('keeps the timeline and its selected job', () => {
-    const hash = '/run/o/r/12/1?tab=graph&job=5'
-    expect(groupsPlace(hash, { open: ['x'], shut: [] })).toBe('/run/o/r/12/1?tab=graph&job=5&open=x')
+    const at = '/run/o/r/12/1?tab=graph&job=5'
+    expect(groupsPlace(at, { open: ['x'], shut: [] })).toBe('/run/o/r/12/1?tab=graph&job=5&open=x')
   })
 
   it('reads no groups from another page', () => {
     expect(groupsOf('/r/o/r/prs')).toEqual({ open: [], shut: [] })
   })
 
-  it('leaves a hash that is not a run untouched', () => {
+  it('leaves the place of another page untouched', () => {
     expect(groupsPlace('/r/o/r/prs', { open: ['a'], shut: [] })).toBe('/r/o/r/prs')
   })
 })

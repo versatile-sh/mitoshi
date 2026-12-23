@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { onPlace } from '../../app/address'
 import { MOTION, scrollBehavior } from '../../lib/motion'
 import { Button, useLinger } from '../../ui'
 import { NARROW, placePopover, type Box } from './placement'
@@ -66,11 +67,11 @@ const Stop = ({ tour, closing }: { tour: NonNullable<TourState>; closing: boolea
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape') stopTour()
     }
+    const unhear = onPlace(stopTour)
     addEventListener('keydown', onKey)
-    addEventListener('hashchange', stopTour)
     return () => {
+      unhear()
       removeEventListener('keydown', onKey)
-      removeEventListener('hashchange', stopTour)
     }
   }, [])
 

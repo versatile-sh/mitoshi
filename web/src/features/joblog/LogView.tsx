@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { linkTo } from '../../app/address'
 import { runHref, type LogFocus, type RunFocus } from '../../app/route'
 import { useClipboard } from '../../lib/clipboard'
 import { Icon } from '../../ui'
@@ -199,11 +200,10 @@ export const LogView = ({
     const step = sections[section]?.step?.number
     return runHref(runKey, { ...link, job: jobId, ...(step ? { step } : {}), ...(line ? { line } : {}) })
   }
-  const hashOf = (idx: number): string | undefined => {
+  const placeOfLine = (idx: number): string | undefined => {
     const line = lines[idx]
     return line && placeOf(line.section, line.n)
   }
-  const linkTo = (idx: number): string => `${location.origin}${location.pathname}${hashOf(idx) ?? ''}`
 
   const onScroll = () => {
     const y = scroller.current?.scrollTop ?? 0
@@ -231,7 +231,7 @@ export const LogView = ({
           key={`n${i}`}
           className={`log-row log-note is-${row.note.level}`}
           style={style}
-          data-context={hashOf(row.idx)}
+          data-context={placeOfLine(row.idx)}
         >
           <span className="log-num">
             <Icon name="alert" size={12} label={row.note.level} />
@@ -253,7 +253,7 @@ export const LogView = ({
         key={`l${row.idx}`}
         className={cls.filter(Boolean).join(' ')}
         style={style}
-        data-context={hashOf(row.idx)}
+        data-context={placeOf(line.section, line.n)}
       >
         <button
           type="button"
@@ -262,7 +262,7 @@ export const LogView = ({
           title="Copy the link to this line"
           onClick={() => {
             setChosen(row.idx)
-            void copy(linkTo(row.idx))
+            void copy(linkTo(placeOf(line.section, line.n)))
           }}
         >
           {line.n}

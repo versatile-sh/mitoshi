@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { onPlace } from '../app/address'
 
 const SETTLE_MS = 300
 const MAX_REPORTED = 4
@@ -100,13 +101,13 @@ export const useOverflowGuard = (): void => {
     resize.observe(document.body)
     const mutate = new MutationObserver(later)
     mutate.observe(document.body, { childList: true, subtree: true })
-    addEventListener('hashchange', later)
+    const unhear = onPlace(later)
     later()
     return () => {
       clearTimeout(timer)
+      unhear()
       resize.disconnect()
       mutate.disconnect()
-      removeEventListener('hashchange', later)
     }
   }, [])
 }

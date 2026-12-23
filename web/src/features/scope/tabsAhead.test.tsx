@@ -25,7 +25,7 @@ vi.mock('../../api/ahead', async (original) => ({
 }))
 vi.mock('../../app/urlState', async (original) => ({
   ...(await original<typeof import('../../app/urlState')>()),
-  useSearch: () => '?demo&q=level%3Aerror&var-workflow=ci',
+  useSearch: () => '?demo&var-workflow=ci',
 }))
 vi.mock('../../lib/media', () => ({ useMedia: () => true, useRoomForLists: () => true }))
 
@@ -62,9 +62,9 @@ afterAll(stopSamples)
 describe('a tab of a repository', () => {
   for (const tab of repoTabs)
     it(`opens with its answer: ${tab}`, () => {
-      const hash = `/r/${REPO}/${tab}`
-      expect(drawn(tabs[tab], hash)).toMatch(placeholder)
-      expect(drawn(tabs[tab], hash, store)).not.toMatch(placeholder)
+      const at = `/r/${REPO}/${tab}`
+      expect(drawn(tabs[tab], at)).toMatch(placeholder)
+      expect(drawn(tabs[tab], at, store)).not.toMatch(placeholder)
     })
 
   it('costs GitHub nothing before somebody is about to open it: only runs and failures are read', async () => {

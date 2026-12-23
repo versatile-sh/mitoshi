@@ -27,7 +27,7 @@ export type PaletteContext = {
 }
 
 export type PaletteHandlers = {
-  go: (hash: string) => void
+  go: (to: string) => void
   toggleTheme: () => void
   toggleFavourite: (repo: string) => void
   switchOrg: (org: string) => void

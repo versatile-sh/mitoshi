@@ -232,4 +232,11 @@ describe('LinkButton', () => {
       ),
     ).toContain('class="btn btn-primary"')
   })
+
+  it('opens a page through the router, and in a new tab or with the app loaded again when that is asked for', () => {
+    const to = { href: '/runs?status=failed', children: 'Runs' }
+    expect(html(<LinkButton {...to} />)).toContain('class="route-link btn btn-ghost"')
+    expect(html(<LinkButton {...to} apart />)).toMatch(/^<a class="btn btn-ghost"[^>]* target="_blank"/)
+    expect(html(<LinkButton {...to} anew />)).toMatch(/^<a class="btn btn-ghost" href="[^"]*">/)
+  })
 })

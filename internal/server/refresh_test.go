@@ -159,7 +159,7 @@ func TestLoginWithoutAMatchingBindingIsDenied(t *testing.T) {
 		switch {
 		case accept == "" && rec.Code != http.StatusForbidden:
 			t.Fatalf("api client: %d", rec.Code)
-		case accept != "" && (rec.Code != http.StatusSeeOther || !strings.HasPrefix(rec.Header().Get("Location"), "/#/login?error=no_access&request=")):
+		case accept != "" && (rec.Code != http.StatusSeeOther || !strings.HasPrefix(rec.Header().Get("Location"), "/login?error=no_access&request=")):
 			t.Fatalf("browser: %d %s", rec.Code, rec.Header().Get("Location"))
 		}
 		for _, ck := range rec.Result().Cookies() {
@@ -357,7 +357,7 @@ func TestProvidersEndpointListsButleaksNoSecret(t *testing.T) {
 	if len(list) != 2 || list[1].LoginURL != "/auth/login/okta" {
 		t.Fatalf("list = %+v", list)
 	}
-	if got := do(f.h, http.MethodGet, "/auth/login", nil); got.Code != http.StatusFound || got.Header().Get("Location") != "/#/login" {
+	if got := do(f.h, http.MethodGet, "/auth/login", nil); got.Code != http.StatusFound || got.Header().Get("Location") != "/login" {
 		t.Fatalf("several providers send /auth/login to the login page: %d %s", got.Code, got.Header().Get("Location"))
 	}
 	if got := do(f.h, http.MethodGet, "/auth/login/nope", nil); got.Code != http.StatusNotFound {
