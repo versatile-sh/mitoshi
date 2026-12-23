@@ -1,6 +1,7 @@
+import { memo } from 'react'
 import { useConfig } from '../app/config'
 import { useAppDispatch, useAppSelector } from '../app/hooks'
-import { href, useRoute } from '../app/route'
+import { href, useRouteFact } from '../app/route'
 import { setHelp, toggleTheme } from '../app/uiSlice'
 import { openHelp } from '../features/help/helpStore'
 import { useSignOut } from '../features/login/useSignOut'
@@ -16,11 +17,11 @@ const MODE: Record<ModeLabel, string> = { local: 'Local', team: 'Team', demo: 'D
 const showDocs = () => openHelp({ view: 'guide', side: 'start' })
 
 /** The foot of the menu: what is left of GitHub's limit and, under it, the account with its menu, the theme and the settings. */
-export const SidebarFooter = ({ expanded }: { expanded: boolean }) => {
+export const SidebarFooter = memo(({ expanded }: { expanded: boolean }) => {
   const dispatch = useAppDispatch()
   const config = useConfig()
   const dark = useAppSelector((s) => s.ui.theme) === 'dark'
-  const onSettings = useRoute().name === 'settings'
+  const onSettings = useRouteFact((r) => r.name === 'settings')
   const signOut = useSignOut()
   const session = sessionOf(config)
   const leaves = session.mode === 'team' && session.signedIn
@@ -114,4 +115,4 @@ export const SidebarFooter = ({ expanded }: { expanded: boolean }) => {
       </div>
     </footer>
   )
-}
+})

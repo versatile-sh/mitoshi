@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useRunQuery, useRunsQuery } from '../api/api'
 import { useConfig } from '../app/config'
-import { useAppDispatch, useAppSelector, useCurrentRoute } from '../app/hooks'
+import { useAppDispatch, useAppSelector } from '../app/hooks'
 import { useRefreshNow } from '../app/refresh'
 import { setTimeRange } from '../app/range'
 import { go } from '../app/navigate'
-import { parseRoute, repoOf } from '../app/route'
+import { parseRoute, repoOf, useRoute } from '../app/route'
 import { setHelp, setPalette, setRepo, toggleSidebar, toggleTheme } from '../app/uiSlice'
 import { selectFavourite, toggleFavourite } from '../app/workspaceSlice'
 import { openAssistant } from '../features/assistant/panel'
@@ -50,7 +50,7 @@ export const CommandPalette = () => {
   const open = useAppSelector((s) => s.ui.paletteOpen)
   const remembered = useAppSelector((s) => s.ui.repo)
   const dark = useAppSelector((s) => s.ui.theme) === 'dark'
-  const route = useCurrentRoute()
+  const route = useRoute()
   const repos = useRepoList()
   const favourites = useFavouriteRepos()
   const reposOnly = useAppSelector((s) => s.ui.paletteScope) === 'repos'
