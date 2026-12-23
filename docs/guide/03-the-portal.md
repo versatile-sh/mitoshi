@@ -1,6 +1,6 @@
 # The portal
 
-The dashboard served by `serve`, `watch` and `server`. Navigation is on the left; press `?` for shortcuts and `ctrl+k` (or `cmd+k`) for the command palette. Chords: `g` then `o` Home, `r` Runs, `p` PRs, `R` Repositories, `i` Insights, `f` Failures, `l` Logs, `t` Trends, `m` Local runs, `s` Settings; `/` search, `[` sidebar, `a` the AI assistant when the operator turned it on (see [the AI assistant](18-ai-assistant.md)).
+The dashboard served by `serve`, `watch` and `server`. Navigation is on the left; press `?` for shortcuts and `ctrl+k` (or `cmd+k`) for the [search](#search). Chords: `g` then `o` Home, `r` Runs, `p` PRs, `R` Repositories, `i` Insights, `f` Failures, `l` Logs, `t` Trends, `m` Local runs, `s` Settings; `/` search, `[` sidebar, `a` the AI assistant when the operator turned it on (see [the AI assistant](18-ai-assistant.md)).
 
 Every page follows the repositories, time range and variables chosen in the top bar. Text that comes from CI (step names, titles, log lines) is shown escaped.
 
@@ -21,6 +21,25 @@ Branch type follows the `ref_class` the server puts on each run. A run cached be
 **Saved views** keep a set of filters and a time range under a name. The **Views** button next to the filters lists them: pick one to apply it, copy its link, delete it, or save what is set now. A view holds the filters of the page it was saved on (the repository only on fleet pages) and its time range. A name is 1 to 40 characters and unique, and a browser keeps at most 20 views. Views are stored in this browser only; to share one, copy its link.
 
 **Compare to previous period** is a switch in the header of a repository's Trends page (address `compare=prev`). It sets the selected range against the range of the same length that ends where it starts. See [Trends](#trends).
+
+## Search
+
+`ctrl+k`, `cmd+k` or `/` opens the search over whatever page you are on. It finds pages and their tabs, repositories, workflows, runs, pull requests, the jobs of a run you opened, settings and actions such as **Run failed jobs again**, **Cancel run**, **Follow** or **Copy link**. Type any part of a name, a number (`#712`, `ci #69`), a branch, or paste a GitHub link to open the same thing here. The letters that match are underlined, and before you type it lists where you were lately, what is running and what you can do on this page. Every word must match, so `vtc logs` finds the Logs tab of `vtc`.
+
+| Key | |
+|---|---|
+| `Up`, `Down`, `Home`, `End` | Move through the results |
+| `Enter` | Open, or do what the action says |
+| `ctrl+enter` | Open in a new tab |
+| `Tab` | The other actions of the marked result |
+| `alt+s` | Keep the marked repository as a favourite, or take it out |
+| `Esc` | Close |
+
+The places you opened lately are kept in this browser only.
+
+## The right mouse button
+
+A right click on a run, a job, a step, a line of a log, a test, a pull request, a workflow or a repository opens what you can do with it: open it here, in a new tab or on GitHub, copy its link, its name, its command or its failing lines, follow it, run it again or cancel it. On touch hold it for a moment; on the keyboard use the menu key or `shift+F10`. What changes something asks first, and what your role does not allow says why. `shift` with a right click opens the menu of your browser, and so does a right click on selected text or in a field.
 
 ## Charts and panels
 
@@ -47,11 +66,11 @@ The empty panels of first use say why they are empty and give the one command or
 
 ## The menu
 
-Ten entries, in three groups. Pages that answer the same question share one entry, and a switch beside the title moves between them. Each keeps its own address and its own name in the command palette, so `queue` or `flaky` still finds it.
+Ten entries, in three groups. Pages that answer the same question share one entry, and a switch beside the title moves between them. Each keeps its own address and its own name in the search, so `queue` or `flaky` still finds it.
 
 | Entry | What it shows |
 |---|---|
-| **Home** | Tiles for runs, failure rate, median duration, queue time and cost in the time range, and for the default branch (success rate and green or red now), time to green and runs in flight; a note on how far Grafana and OTLP export reaches when exports are on; **Needs attention**, one row for each workflow and branch that is still failing with how many runs failed in a row and since when, then what has passed since; runs by result, failure rate and run duration (median with a band up to p95) over time; the health of six repositories, the slowest workflows, how durations spread, and the hours of the week in which runs start (from a range of one week and 50 runs). **Dashboard** is a board of panels that always fills the window: pull the line between two panels to share their room anew, maximise a panel (Escape brings the others back) or minimise it to a bar. It starts as the operator laid it out under `dashboard.panels` ([config](08-configuration.md#dashboard-and-features)), else with the failure rate, the queue wait, the cost, what fails now, the slowest workflows and the open pull requests |
+| **Home** | Tiles for runs, failure rate, median duration, queue time and cost in the time range, and for the default branch (success rate and green or red now), time to green and runs in flight; a note on how far Grafana and OTLP export reaches when exports are on; **Needs attention**, one row for each workflow and branch that is still failing with how many runs failed in a row and since when, then what has passed since; runs by result, failure rate and run duration (median with a band up to p95) over time; the health of six repositories, the slowest workflows, how durations spread, and the hours of the week in which runs start (from a range of one week and 50 runs). **Dashboard** is a board of panels that always fills the window: pull the line between two panels to share their room anew, maximise a panel (Escape brings the others back) or minimise it to a bar. **Edit** makes it your own: **Add a panel** opens a gallery of every panel with what it shows now; drag a panel to the side of another one or to an edge, or move it with the arrow keys and resize it with Shift and an arrow; the menu of a panel holds it to one repository, duplicates or removes it; Ctrl Z undoes, **Save** keeps the dashboard with your account and **Back to the default** returns to the one everybody gets. It starts as the operator laid it out under `dashboard.panels` ([config](08-configuration.md#dashboard-and-features)), else with the failure rate, the queue wait, the cost, what fails now, the slowest workflows and the open pull requests |
 | **Repositories** | The state of every followed repository, worst first, with the reason in words: which workflow broke the default branch and since when, or how many runs failed lately. Each row draws its runs over the time range with the failed ones in red, the success rate over 7 days, how long its main workflow takes and whether it got slower, and the last run. The tiles count what is failing, needs attention or gets slower, and narrow the list; a chart sets every repository by duration and failed runs, so the slow and fragile ones stand at the top right. **CSV** saves the list as it is filtered |
 | **Pull requests** | Pull requests with the state of their checks, wall time and resources. A pull request page lists its workflows, what the change did to the [tests](27-end-to-end-tests.md#what-a-change-did), top findings and failing checks. When nothing ran on the latest commit, it says why and opens the last run. Its **Pipeline** tab has the runs of the branch, commit by commit, beside the jobs of the selected run on a time axis. Its **Files changed** tab shows the diff; above 1,000 lines only the rows near the screen are in the page, so the find of your browser sees only those, and **Filter files** still covers every file name. Disabled by `features.prs: false` |
 | **Runs**, CI | Workflow runs of every followed repository, or of one repository from its Runs tab, live, newest first, with duration and a trend against earlier runs, jobs done and findings |
@@ -171,14 +190,35 @@ The other three views of **Performance** have guides of their own:
 | [Delivery](29-delivery.md) (`#/delivery`) | How often changes reach their users, how long they take, and how often a deploy goes wrong |
 | [Tuning](28-tuning.md) (`#/tuning`) | Where the time goes, and the next change to make with what it saves |
 
+## The card of a link
+
+A link to a run that you send on Discord, Slack, WhatsApp, Telegram, Teams or X opens there as a card. Its picture is a poster of the run: the result, the title, the time, and the run's own timeline of jobs. Beside it stand the title, the branch, the repository and the jobs that failed, and the stripe of Discord has the colour of the result. A link to any other page has the general card, which only says what Mitoshi is.
+
+The robot of a chat reads the link without a login, and everybody in the chat sees the card. So a card shows a run only where nobody needs a login to read it:
+
+| Server | A link to a run shows |
+|---|---|
+| `mitoshi serve` that anybody who reaches it can read, behind a tunnel for example | The card of the run, when the server follows its repository |
+| `mitoshi serve` that asks for its [one-time URL](07-auth-and-access.md#sharing-a-local-server) | The general card |
+| A [team server](06-team-server.md) | The general card, for a public repository too |
+
+A run that may not be read, one that does not exist and one that the server does not know give the same general card.
+
+- **What it is made of.** Only what the server already has: a card never asks GitHub. A run that nobody opened here yet shows the times of the runs before it in place of its jobs, and an old run that is not in the list has the general card until somebody opens it.
+- **While a run goes on** its card says so. A chat keeps the card it has read, so an old message does not change when the run ends; send the link again for the result.
+- **Behind a tunnel or a proxy** the picture needs an address that the chat can reach. A team server takes it from `public_url`. `mitoshi serve` takes it from `X-Forwarded-Host` and `X-Forwarded-Proto`, which it believes only from a proxy on the same machine; without them the picture points at the address the proxy asked for.
+- **To turn cards off**, set [`features: { cards: false }`](../CONFIG.md#dashboard-and-features). Links then show the name of the app and nothing else.
+
+What a stranger can and cannot learn from a card is in [Security](12-security-and-verification.md#the-card-of-a-link).
+
 ## Alerting and Settings
 
 | Page | What it shows |
 |---|---|
-| **Alerting** | Three tabs: **Rules** (your own rules, the ones of extensions and every detector, each with a switch and how many of the last runs it flags), **Sinks** (by kind, with the host of each address only, the last message and a test) and **Lately** (what fired and what was sent). Rules and sinks are edited in place and are in force at once. See [alerting](21-alerting.md) |
-| **Settings** | Four tabs, each with a switch between its pages: **General** (repositories, display, data), **Detection** (detectors and, for administrators, CI prices), **Connections** (tokens, integrations and, for administrators, organizations) and, for administrators, **Security** (access, policy, audit log, compliance). When the operator turned the assistant on, administrators also get **Assistant**. See [settings](23-settings.md) |
+| **Alerting** | Three tabs: **Rules** (your own rules, the ones of extensions and every detector, each with a switch and how many of the last runs it flags), **Sinks** (the places that hear of a run, each with its last message, the host of its address and a test) and **Lately** (which rules fired and which messages were sent). What you click opens beside its list; rules, sinks and the numbers of a detector are changed there and are in force at once. See [alerting](21-alerting.md) |
+| **Settings** | Four tabs, each with a switch between its pages: **General** (repositories, display, server), **Detection** (detectors and, for administrators, CI prices), **Connections** (tokens, integrations and, for administrators, organizations and extensions) and, for administrators, **Security** (access, policy, audit log, compliance). When the operator turned the assistant on, administrators also get **Assistant**. See [settings](23-settings.md) |
 
-Every page of Settings has its own address, such as `#/settings/integrations` and `#/settings/audit`. The old `#/integrations` and `#/admin/...` addresses still open the right page and keep their query. **Integrations** shows, per repository, whether runs arrive by webhook or by polling and what that costs ([data sources](22-data-sources.md)). Security appears only to people the policy lets administer. See [auth and access](07-auth-and-access.md).
+Every page of Settings has its own address, such as `#/settings/integrations` and `#/settings/audit`. The old `#/integrations` and `#/admin/...` addresses still open the right page and keep their query. **Integrations** says of each repository how its runs are read and how many GitHub requests that takes ([data sources](22-data-sources.md)). Security appears only to people the policy lets administer. See [auth and access](07-auth-and-access.md).
 
 ## Live behaviour
 

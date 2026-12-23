@@ -36,6 +36,7 @@ type Features struct {
 	Logs      bool `json:"logs"`
 	Diagnosis bool `json:"diagnosis"`
 	Graph     bool `json:"graph"`
+	Cards     bool `json:"cards"`
 }
 
 // Panel is one tile of the dashboard layout.
@@ -261,7 +262,7 @@ func (c *Config) At(key string, err error) error {
 
 // Default returns the configuration used when no file exists: no overrides, every feature on.
 func Default() *Config {
-	return &Config{Features: Features{PRs: true, Logs: true, Diagnosis: true, Graph: true}, Dashboard: Dashboard{Panels: []Panel{}}}
+	return &Config{Features: Features{PRs: true, Logs: true, Diagnosis: true, Graph: true, Cards: true}, Dashboard: Dashboard{Panels: []Panel{}}}
 }
 
 // Error is one problem of a configuration file.
@@ -1069,8 +1070,8 @@ func contains(list []string, v string) bool {
 }
 
 func (d *decoder) features(p pair, c *Config) {
-	f := d.fields(p.val, "features", "prs", "logs", "diagnosis", "graph")
-	for key, dst := range map[string]*bool{"prs": &c.Features.PRs, "logs": &c.Features.Logs, "diagnosis": &c.Features.Diagnosis, "graph": &c.Features.Graph} {
+	f := d.fields(p.val, "features", "prs", "logs", "diagnosis", "graph", "cards")
+	for key, dst := range map[string]*bool{"prs": &c.Features.PRs, "logs": &c.Features.Logs, "diagnosis": &c.Features.Diagnosis, "graph": &c.Features.Graph, "cards": &c.Features.Cards} {
 		if fp, ok := f[key]; ok {
 			if v, ok := d.boolean(fp, "features."+key); ok {
 				*dst = v

@@ -40,6 +40,19 @@ describe('the demo transport', () => {
     expect(t.url({ path: 'runs', params: { repo: 'versatile-sh/../x' } })).toBe('/demo/runs.json')
   })
 
+  it('serves the cache and every browser test of the run of the shop, which no other sample repository has', () => {
+    stubLocation('?demo')
+    const t = createTransport('demo')
+    const shop = { repo: 'versatile-sh/web-shop', id: 1, attempt: 1 }
+    expect(t.url({ path: 'run/cache', params: shop })).toBe('/demo/fleet/web-shop/run/cache.json')
+    expect(t.url({ path: 'run/e2e/test', params: { ...shop, test: '../x' } })).toBe(
+      '/demo/fleet/web-shop/run/e2e/test/..%2Fx.json',
+    )
+    expect(t.url({ path: 'run/cache', params: { ...shop, repo: 'versatile-sh/vxc' } })).toBe(
+      '/demo/run/cache.json',
+    )
+  })
+
   it('serves the interface of the demo run, a view by a name that every file system takes', () => {
     stubLocation('?demo')
     const t = createTransport('demo')

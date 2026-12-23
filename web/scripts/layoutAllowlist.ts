@@ -145,20 +145,6 @@ export const allowlist: Allow[] = [
   },
   {
     file: 'src/features/logs/logs.css',
-    rule: 'min-height-zero',
-    selector: '.logs-pane',
-    reason:
-      'The Lines and Fields cards are capped by max-block-size; the pane must shrink so its inner list scrolls.',
-  },
-  {
-    file: 'src/features/logs/logs.css',
-    rule: 'min-height-zero',
-    selector: '.logs-scroll',
-    reason:
-      'The internal scroller of a card capped by max-block-size; it scrolls instead of growing the page.',
-  },
-  {
-    file: 'src/features/logs/logs.css',
     rule: 'contain-size',
     selector: '.lg-row',
     reason:
@@ -503,7 +489,8 @@ export const allowlist: Allow[] = [
   {
     file: 'src/ui/kit.css',
     rule: 'clip-fixed-size',
-    selector: '.is-short > .section-tools .icon + .btn-label:last-child',
+    selector:
+      ':is(.is-short > .section-tools, .is-short + .head-bar > .head-actions, .page-head > .page-actions) .icon + .btn-label:last-child',
     reason: 'On a phone the button shows its icon and the label stays for a screen reader.',
   },
   {
@@ -596,5 +583,80 @@ export const allowlist: Allow[] = [
     selector: '.st-list > li',
     reason:
       'A list may hold a thousand repositories: a row off the screen is not drawn and keeps the height it had (contain-intrinsic-block-size), so nothing moves.',
+  },
+  {
+    file: 'src/features/board/board.css',
+    rule: 'min-height-zero',
+    selector: '.board',
+    reason:
+      'The board is what is left of the window: its panels share that room and scroll inside, so the page does not.',
+  },
+  {
+    file: 'src/features/board/board.css',
+    rule: 'min-height-zero',
+    selector: '.board:not([data-column]) .board-content > :is(.cell, .stat, .ci-metrics)',
+    reason:
+      'A panel of the board is exactly as tall as its place, which never gets smaller than the least room of its kind; its body scrolls.',
+  },
+  {
+    file: 'src/features/board/board.css',
+    rule: 'min-height-zero',
+    selector: '.board-content > .ci-metrics, .board-pane .stat-tiles',
+    reason:
+      'A panel of the board is exactly as tall as its place, which never gets smaller than the least room of its kind; its body scrolls.',
+  },
+  {
+    file: 'src/features/board/board.css',
+    rule: 'min-height-zero',
+    selector: '.board-pane .cell > .cell-body',
+    reason:
+      'A panel of the board is exactly as tall as its place, which never gets smaller than the least room of its kind; its body scrolls.',
+  },
+  {
+    file: 'src/features/board/board.css',
+    rule: 'min-height-zero',
+    selector: '.board-pane .stat',
+    reason: 'A figure in a low place leaves out its curve and then its second line, so nothing of it is cut.',
+  },
+  {
+    file: 'src/features/board/board.css',
+    rule: 'min-height-zero',
+    selector: '.board-pane .stat > .spark',
+    reason: 'The curve of a figure is a drawing without text that takes the height that is left.',
+  },
+  {
+    file: 'src/features/board/gallery.css',
+    rule: 'negative-margin',
+    selector: '.gallery-head',
+    reason:
+      'The search and the groups stay at the top while the panels scroll below them: the head covers the inset of the dialog and adds it back, so no picture shows beside it.',
+  },
+  {
+    file: 'src/features/board/gallery.css',
+    rule: 'ragged-grid',
+    selector: '.gallery-grid',
+    reason:
+      'The pictures of the gallery have one size, so that panels can be compared; a short last row must not make two of them wider.',
+  },
+  {
+    file: 'src/features/board/gallery.css',
+    rule: 'clip-fixed-size',
+    selector: '.gallery-view.board',
+    reason:
+      'A small picture of a panel, cut like a picture; its name and its question stand below it in full.',
+  },
+  {
+    file: 'src/ui/parts.css',
+    rule: 'clip-fixed-size',
+    selector: '.page-head:has(.page-views > .tabs) > .page-actions .icon + .btn-label:last-child',
+    reason:
+      'On a phone the action beside the tabs is its icon; its word stays for a screen reader in a clipped 1px box.',
+  },
+  {
+    file: 'src/ui/parts.css',
+    rule: 'negative-margin',
+    selector: '.cell-head .cell-meta:not(.is-beside)',
+    reason:
+      'On a phone the count has a line of its own under the title and stands closer to it than two rows of a head; it covers nothing.',
   },
 ]

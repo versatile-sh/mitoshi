@@ -1,8 +1,3 @@
-.bound-list {
-  max-block-size: var(--panel-max-s);
-  overflow: auto;
-  overscroll-behavior: contain;
-}
 .dt.ln-table {
   --dt-pad: var(--space-2);
   --ln-age: 4.5rem;

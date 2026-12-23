@@ -3,6 +3,7 @@ import { ownerOf } from './repo'
 export type Preferences = {
   org: string
   favourites: string[]
+  boards?: Record<string, unknown>
   updated_at?: string
 }
 
@@ -33,20 +34,24 @@ const strings = (v: unknown): string[] =>
 export const readPreferences = (v: unknown): Preferences | null => {
   if (!isRecord(v)) return null
   const at = v['updated_at']
+  const boards = v['boards']
   return {
     org: typeof v['org'] === 'string' ? v['org'] : '',
     favourites: strings(v['favourites']),
+    ...(isRecord(boards) && Array.isArray(boards['list']) ? { boards } : {}),
     ...(typeof at === 'string' ? { updated_at: at } : {}),
   }
 }
 
 /** What the server accepts: the document without the fields it sets itself. */
-export const bodyOf = ({ org, favourites }: Preferences): Omit<Preferences, 'updated_at'> => ({
+export const bodyOf = ({ org, favourites, boards }: Preferences): Omit<Preferences, 'updated_at'> => ({
   org,
   favourites,
+  ...(boards ? { boards } : {}),
 })
 
-export const isEmpty = (p: Preferences): boolean => p.org === '' && p.favourites.length === 0
+export const isEmpty = (p: Preferences): boolean =>
+  p.org === '' && p.favourites.length === 0 && p.boards === undefined
 
 export const toggleFavourite = (p: Preferences, repo: string): Preferences => ({
   ...p,

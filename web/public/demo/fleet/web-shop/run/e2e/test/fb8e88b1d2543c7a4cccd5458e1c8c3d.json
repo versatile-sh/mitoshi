@@ -1,0 +1,12 @@
+{
+ "framework": "playwright",
+ "source": "playwright-blob",
+ "unavailable": [
+  "shards"
+ ],
+ "test": {"id":"fb8e88b1d2543c7a4cccd5458e1c8c3d","spec":"tests/basket.spec.ts","project":"","title_path":["Basket","refuses a discount code that has ended"],"line":105,"outcome":"passed","expected":"passed","duration_ms":5359,"retries":0,"media_count":0,"pictures":0},
+ "attempts": [
+  {"retry":0,"status":"passed","started_at":"2026-12-18T15:45:50.202Z","duration_ms":5359,"worker":0,"parallel":0,"machine":"browser-tests","errors":[],"steps":[{"title":"Before Hooks","category":"hook","depth":0,"offset_ms":58,"duration_ms":210},{"title":"Navigate to \"/basket\"","category":"pw:api","depth":0,"offset_ms":326,"duration_ms":740},{"title":"Expect \"toBeVisible\"","category":"expect","depth":0,"offset_ms":1124,"duration_ms":3959},{"title":"After Hooks","category":"hook","depth":0,"offset_ms":5141,"duration_ms":160}],"media":[]}
+ ],
+ "spec_media": []
+}

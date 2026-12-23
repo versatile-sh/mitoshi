@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,7 +17,15 @@ const committed = "../../web/public/demo"
 func written(t *testing.T) map[string][]byte {
 	t.Helper()
 	dir := t.TempDir()
-	for _, name := range []string{"run.json", "logs.json", "pr/712.json", "pr/709.json", "pr/704.json"} {
+	pictures, err := filepath.Glob(filepath.Join(committed, "media/shop/*"))
+	if err != nil || len(pictures) == 0 {
+		t.Fatalf("%d pictures of the shop, %v", len(pictures), err)
+	}
+	names := []string{"run.json", "logs.json", "pr/712.json", "pr/709.json", "pr/704.json"}
+	for _, picture := range pictures {
+		names = append(names, "media/shop/"+filepath.Base(picture))
+	}
+	for _, name := range names {
 		data, err := os.ReadFile(filepath.Join(committed, name))
 		if err != nil {
 			t.Fatal(err)
@@ -31,25 +38,10 @@ func written(t *testing.T) map[string][]byte {
 			t.Fatal(err)
 		}
 	}
-	if err := run(dir, io.Discard); err != nil {
+	if err := run(dir, "", io.Discard); err != nil {
 		t.Fatal(err)
 	}
-	out := map[string][]byte{}
-	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		name, err := filepath.Rel(dir, path)
-		if err != nil {
-			return err
-		}
-		out[filepath.ToSlash(name)], err = os.ReadFile(path)
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return out
+	return filesUnder(t, dir)
 }
 
 func TestTwoRunsWriteTheSameFiles(t *testing.T) {

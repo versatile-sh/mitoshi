@@ -685,6 +685,44 @@ h1.page-title {
   margin-inline-start: calc(var(--space-3) * -1);
   box-shadow: none;
 }
+.page-head:has(.page-views > .tabs) > .page-actions {
+  align-self: flex-end;
+  padding-block: calc(var(--space-3) / 2);
+}
+@container main (max-width: 40rem) {
+  .page-head:has(.page-views > .tabs):has(> .page-actions) {
+    display: grid;
+    row-gap: 0;
+    grid-template: 'tools tools' auto 'views actions' auto / minmax(0, 1fr) auto;
+  }
+  .page-head:has(.page-views > .tabs):has(> .page-actions) :is(.page-titles, .page-title-row) {
+    display: contents;
+  }
+  .page-head:has(> .page-actions) .page-views:has(> .tabs) {
+    margin-inline-end: 0;
+    grid-area: views;
+  }
+  .page-head:has(> .page-actions) .page-views:has(> .tabs) + .page-tools {
+    grid-area: tools;
+  }
+  .page-head:has(.page-views > .tabs) > .page-actions {
+    grid-area: actions;
+    align-self: center;
+  }
+  .page-head:has(.page-views > .tabs) > .page-actions .btn:has(> .icon + .btn-label:last-child) {
+    gap: 0;
+    inline-size: var(--control-height);
+    padding: 0;
+  }
+  .page-head:has(.page-views > .tabs) > .page-actions .icon + .btn-label:last-child {
+    position: absolute;
+    overflow: hidden;
+    inline-size: 1px;
+    block-size: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 .page-title {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -843,29 +881,52 @@ h1.page-title {
     overflow-wrap: anywhere;
     white-space: normal;
   }
-  .cell-head .cell-meta {
+  .cell-head .cell-meta:not(.is-beside) {
     order: 1;
     flex-basis: 100%;
+    margin-block-start: calc(var(--space-1) * -1);
+  }
+  .cell-head:has(> .cell-actions > :is(.btn, .popover, .switch, .segmented-host)) .cell-meta {
+    margin-block-start: 0;
   }
   .cell-head .cell-actions {
     gap: var(--space-1);
   }
+  .cell-head .cell-actions:has(> .segmented-host.is-compact:only-child) {
+    flex: 1 1 8rem;
+  }
+  .cell-head .cell-actions > .segmented-host.is-compact:only-child {
+    flex: 1 1 0;
+  }
+  .cell-head .cell-actions > .segmented-host.is-compact:only-child > .segmented-picker {
+    justify-self: end;
+  }
   .cell-head
     .cell-actions:has(
-      > :not(.btn, a, .switch, .visually-hidden),
+      > :not(.btn, a, .switch, .popover:only-child, .segmented-host.is-compact:only-child, .visually-hidden),
       > :is(.btn, a):not(.btn-icon) ~ :is(.btn, a):not(.btn-icon)
     ) {
     order: 2;
     flex: 1 1 100%;
-    margin-inline-start: 0;
+    max-inline-size: none;
+    margin-inline: 0 calc(var(--pad-card) - var(--menu-room, var(--pad-card)));
   }
   .cell-head:has(
-      > .cell-actions > :not(.btn, a, .switch, .visually-hidden),
+      > .cell-actions
+        > :not(
+          .btn,
+          a,
+          .switch,
+          .popover:only-child,
+          .segmented-host.is-compact:only-child,
+          .visually-hidden
+        ),
       > .cell-actions > :is(.btn, a):not(.btn-icon) ~ :is(.btn, a):not(.btn-icon)
     )
     .cell-meta {
     order: 0;
     flex-basis: auto;
+    margin-block-start: 0;
   }
   .toolbar {
     justify-content: flex-start;
@@ -1002,7 +1063,7 @@ a.row-link {
   position: relative;
 }
 :where(.dt tbody tr, li, article, .stat):where(:has(.row-link))
-  :where(.btn, a, button, label, input, select, [role='button']):not(.row-link) {
+  :where(.btn, a, button, label, input:not([role='switch']), select, [role='button']):not(.row-link) {
   position: relative;
   z-index: var(--z-float);
 }
@@ -1567,13 +1628,21 @@ a.row-link {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--gutter-card);
 }
+.stat-tiles:has(> :nth-child(3):last-child) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 @container page (max-width: 56rem) {
-  .stat-tiles {
+  .stat-tiles,
+  .stat-tiles:has(> :nth-child(3):last-child) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stat-tiles > :nth-child(odd):last-child {
+    grid-column: 1 / -1;
   }
 }
 @container page (max-width: 23rem) {
-  .stat-tiles {
+  .stat-tiles,
+  .stat-tiles:has(> :nth-child(3):last-child) {
     grid-template-columns: minmax(0, 1fr);
   }
 }

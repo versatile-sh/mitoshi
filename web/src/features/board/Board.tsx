@@ -1,25 +1,27 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
-import { paneOf, panesOf, type Node } from '../../lib/board'
+import { panesOf, type Node } from '../../lib/board'
 import { seamsOf } from '../../lib/boardLayout'
-import { isModalOpen } from '../../ui/modalOpen'
+import { restoreOnEscape } from '../../ui/Restore'
 import { BoardLine } from './BoardLine'
 import { BoardPane, type Change } from './BoardPane'
 import { leastOf } from './catalog'
 import { columnOf } from './column'
 import { createStage } from './stage'
+import { useWhole } from './whole'
 import './board.css'
 
-type BoardProps = { root: Node; label: string; change: Change }
+type BoardProps = { root: Node; label: string; change: Change; isEdited?: boolean }
 
 const rowsOf = (rows: number): string => (rows > 1 ? `repeat(${rows - 1}, auto) 1fr` : '1fr')
 
 /** Panels that fill the room together: the lines between them can be pulled, each can be minimised, and one can cover the others until Escape. On a phone they are one column and the page scrolls. */
-export const Board = ({ root, label, change }: BoardProps) => {
+export const Board = ({ root, label, change, isEdited = false }: BoardProps) => {
   const [oneColumn, setOneColumn] = useState(false)
-  const [whole, setWhole] = useState<string | null>(null)
   const [covering, setCovering] = useState<string | null>(null)
   const [stage] = useState(() => createStage(leastOf, setOneColumn, setCovering))
-  const at = !oneColumn && whole !== null && paneOf(root, whole) ? whole : null
+  const whole = useWhole(root)
+  const at = oneColumn || isEdited ? null : whole
+  const isCovered = at !== null
 
   useLayoutEffect(
     function putPanesInPlace() {
@@ -28,15 +30,12 @@ export const Board = ({ root, label, change }: BoardProps) => {
     [stage, root, at, oneColumn],
   )
   useEffect(
-    function restoreOnEscape() {
-      if (at === null) return undefined
-      const onKey = (e: KeyboardEvent): void => {
-        if (e.key === 'Escape' && !e.defaultPrevented && !isModalOpen()) setWhole(null)
-      }
-      window.addEventListener('keydown', onKey)
-      return () => window.removeEventListener('keydown', onKey)
+    function hearEscapeWhereverTheFocusIs() {
+      if (!isCovered) return undefined
+      document.addEventListener('keydown', restoreOnEscape)
+      return () => document.removeEventListener('keydown', restoreOnEscape)
     },
-    [at],
+    [isCovered],
   )
   const onDone = useCallback((next: Node) => change(() => next), [change])
   const column = oneColumn ? columnOf(root) : null
@@ -61,8 +60,8 @@ export const Board = ({ root, label, change }: BoardProps) => {
           isWhole={p.id === at}
           isCovered={at !== null && covering === at && p.id !== at}
           isAlone={column?.alone.has(p.id) ?? false}
+          isEdited={isEdited}
           oneColumn={oneColumn}
-          onWhole={setWhole}
           change={change}
         />
       ))}
@@ -71,6 +70,7 @@ export const Board = ({ root, label, change }: BoardProps) => {
         : seamsOf(root).map((s) => (
             <BoardLine key={s.id} seam={s} stage={stage} root={root} onDone={onDone} />
           ))}
+      {isEdited ? <div ref={stage.landing} className="board-mark" aria-hidden="true" /> : null}
     </div>
   )
 }

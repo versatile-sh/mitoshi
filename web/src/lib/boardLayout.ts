@@ -189,6 +189,13 @@ export const evenedAt = (root: Node, line: Line): Node => pulled(root, line, lin
 
 export type Point = { x: number; y: number }
 
+/** The lines within `reach` of a point: one, or all that meet there. */
+export const linesAt = (lines: readonly Line[], { x, y }: Point, reach: number): Line[] =>
+  lines.filter(
+    ({ box }) =>
+      x >= box.x - reach && x <= box.x + box.w + reach && y >= box.y - reach && y <= box.y + box.h + reach,
+  )
+
 const sideOf = (box: Box, { x, y }: Point): Side => {
   const across = box.w > 0 ? (x - box.x) / box.w - 0.5 : 0
   const down = box.h > 0 ? (y - box.y) / box.h - 0.5 : 0

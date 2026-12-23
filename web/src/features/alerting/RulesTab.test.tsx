@@ -112,6 +112,17 @@ describe('RulesTab', () => {
     )
   })
 
+  describe('when the address asks for a new rule and nothing can change', () => {
+    it('shows the empty form with its reason, and no way to save it', () => {
+      const html = markup({ edit }, { mode: 'demo', at: '?new=1' })
+      expect(html).toContain('id="set-rule-title"')
+      expect(html).not.toContain('Docker build without a cache</h2>')
+      expect(plain(html)).not.toContain('Save rule')
+      expect(plain(html).match(/The demo is read only/g)).toHaveLength(1)
+      expect(html.match(/aria-current="(?:page|true)"/g)).toBeNull()
+    })
+  })
+
   describe('when a person may change rules', () => {
     it('opens the form of the first rule beside the list', () => {
       const html = markup({ edit })
@@ -164,7 +175,7 @@ describe('RulesTab', () => {
   it('leads from a rule of an extension to the extension', () => {
     const { rule: _, ...bare } = own
     const html = markup({ rules: [{ ...bare, extension: 'slow-tests' }], edit })
-    expect(html).toContain('href="/settings/extensions"')
+    expect(html).toContain('href="/settings/extensions?at=x-slow-tests"')
     expect(html).not.toContain('id="set-rule-title"')
   })
 })

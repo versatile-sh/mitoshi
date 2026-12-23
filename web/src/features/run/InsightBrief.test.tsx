@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import { InsightBrief } from './Insights'
 import { finding } from './testViews'
 
-const TO = '/run/o/r/1/1?tab=insights'
+const to = ({ id }: { id: string }): string => `/run/o/r/1/1?tab=insights&open=${id}`
 
 const rows = [
   finding({ id: 'F1', severity: 'critical', savings: { seconds: 720, usd: null } }),
@@ -17,13 +17,12 @@ const rows = [
   finding({ id: 'F3', severity: 'info', detector: 'PAR006', title: 'No saving' }),
 ]
 
-const html = renderToStaticMarkup(<InsightBrief list={rows} to={TO} />)
+const html = renderToStaticMarkup(<InsightBrief list={rows} to={to} />)
 
 describe('InsightBrief', () => {
-  it('is one row per finding, each a single link to the Insights tab', () => {
+  it('is one row per finding, each a single link that opens this finding and no other', () => {
     expect(html.match(/<li class="brief-row"/g)).toHaveLength(3)
-    expect(html.match(/<a /g)).toHaveLength(3)
-    expect(html.split(`href="${TO}"`)).toHaveLength(4)
+    expect([...html.matchAll(/<a [^>]*href="[^"]*open=(\w+)"/g)].map((m) => m[1])).toEqual(['F1', 'F2', 'F3'])
   })
 
   it('cuts the title to one line and never uses the native title', () => {
