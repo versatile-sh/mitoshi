@@ -21,6 +21,9 @@ export type Thing = Kinds & { href: string }
  * In the page of a run `inRun` writes it: `data-context={inRun({ job: job.id })}`. An empty one leaves the browser its own menu. */
 export const CONTEXT = 'data-context'
 
+/** The attribute that holds the address of a run around its jobs, on a page that is not the one of that run. */
+export const CONTEXT_RUN = 'data-context-run'
+
 const ANY = { repo: 'any/one', id: 1, attempt: 1 }
 
 type Inside = { job: number; step?: number | undefined; line?: number | undefined }
@@ -127,8 +130,16 @@ const ownLink = <T extends Spot<T>>(row: T): T | null => {
   return null
 }
 
+const runAround = <T extends Spot<T>>(el: T): string | null => {
+  for (let at: T | null = el; at; at = at.parentElement) {
+    const run = at.getAttribute(CONTEXT_RUN)
+    if (run !== null) return run
+  }
+  return null
+}
+
 const found = <T extends Spot<T>>(at: T, mark: T, here: string): Found<T> | null => {
-  const thing = thingAt(addressIn(at) ?? '', here)
+  const thing = thingAt(addressIn(at) ?? '', runAround(at) ?? here)
   return thing && { thing, at, mark }
 }
 

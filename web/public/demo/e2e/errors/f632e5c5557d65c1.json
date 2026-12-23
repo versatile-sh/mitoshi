@@ -2,11 +2,11 @@
  "error": {
   "repo": "versatile-sh/vtc",
   "id": "f632e5c5557d65c1",
-  "rule": 2,
+  "rule": 3,
   "frameworks": [
    "go"
   ],
-  "message": "3 of 4 workers got a shard within \u003cduration\u003e",
+  "message": "3 of 4 workers got a shard within 2s",
   "count": 4,
   "tests": 1,
   "runs": 4,
