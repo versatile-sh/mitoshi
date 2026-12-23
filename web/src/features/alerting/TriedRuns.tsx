@@ -64,7 +64,7 @@ export const FlaggedRuns = ({ tried }: { tried: Tried }) => {
           <li key={`${run.repo}#${run.id}#${run.attempt}`} className="al-run">
             <StatusIcon status={run.status} conclusion={run.conclusion} size={14} />
             <span className="al-run-name">
-              <RouteLink className="goes" to={runHref(run)}>
+              <RouteLink className="row-link" to={runHref(run)}>
                 {runName(run)}
               </RouteLink>
               <span className="al-sub">
