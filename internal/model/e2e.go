@@ -384,7 +384,8 @@ type E2ERunTests struct {
 
 // E2ERunReport is the answer of GET /api/run/e2e: one entry per tool, empty when the run has no browser test report.
 // CanReadDetail says the caller may open errors, steps and media; Machines is there while the run goes, empty until one reported, and nil once it ended.
-// Jira is where the configuration lets a person open an issue beside GitHub.
+// BaseBranch is what the failed tests were compared with, empty without one or without earlier results on it. Jira is where the configuration
+// lets a person open an issue beside GitHub.
 type E2ERunReport struct {
 	Repo          string         `json:"repo"`
 	RunID         int64          `json:"run_id"`
@@ -392,6 +393,7 @@ type E2ERunReport struct {
 	Runs          []E2ERun       `json:"runs"`
 	Coverage      []CoverageNote `json:"coverage"`
 	Machines      []E2EMachine   `json:"machines,omitzero"`
+	BaseBranch    string         `json:"base_branch,omitempty"`
 	CanReadDetail bool           `json:"can_read_detail"`
 	Jira          *JiraProject   `json:"jira,omitempty"`
 }
