@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Banner, Button, Dialog } from '../../ui'
+import { Banner, Button, Dialog, DialogActions } from '../../ui'
 import type { ActionStatus } from './types'
 import './actions.css'
 
@@ -38,14 +38,14 @@ export const ConfirmView = ({
         {error}
       </p>
     ) : null}
-    <div className="gh-confirm-actions">
+    <DialogActions>
       <Button variant="ghost" onClick={onCancel}>
         {keep}
       </Button>
       <Button variant="primary" type="submit" disabled={busy || disabled}>
         {busy ? 'Sending' : confirm}
       </Button>
-    </div>
+    </DialogActions>
   </form>
 )
 
