@@ -1,7 +1,7 @@
 import { useAppDispatch } from '../../app/hooks'
 import { useRouteFact } from '../../app/route'
 import { setHelp } from '../../app/uiSlice'
-import { Button, Drawer, Tabs, tabIds, type TabItem } from '../../ui'
+import { Button, Drawer, DrawerHead, Tabs, tabIds, type TabItem } from '../../ui'
 import { openSetup } from '../onboarding/setupState'
 import { GLOSSARY } from './glossary'
 import { GuideView } from './GuideView'
@@ -32,13 +32,13 @@ const PageView = ({ route }: { route: HelpKey }) => {
             <dd>{p.text}</dd>
           </div>
         ))}
+        {help.reading ? (
+          <div className="help-panel">
+            <dt>How to read it</dt>
+            <dd>{help.reading}</dd>
+          </div>
+        ) : null}
       </dl>
-      {help.reading ? (
-        <section className="help-reading" aria-label="How to read it">
-          <h4 className="help-h">How to read it</h4>
-          <p>{help.reading}</p>
-        </section>
-      ) : null}
       <Button variant="ghost" icon="book" onClick={() => setHelpGuide(guideForRoute(route))}>
         Read the guide for this page
       </Button>
@@ -80,11 +80,8 @@ const Content = () => {
   }
 
   return (
-    <div className="help">
-      <header className="help-head">
-        <h2 className="help-title">Help</h2>
-        <Button variant="ghost" icon="x" aria-label="Close help" onClick={closeHelp} />
-      </header>
+    <div className="drawer-frame help">
+      <DrawerHead title="Help" closeLabel="Close help" onClose={closeHelp} />
       <div className="help-actions">
         <Button icon="list" onClick={startSetup}>
           Setup guide
@@ -98,7 +95,7 @@ const Content = () => {
       </div>
       {page.tour ? null : <p className="help-hint">Tours cover Home and a run page.</p>}
       <Tabs label="Help sections" base={BASE} value={help.view} tabs={tabs} onChange={setHelpView} />
-      <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} className="help-body">
+      <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} className="drawer-body">
         {help.view === 'page' ? <PageView route={route} /> : null}
         {help.view === 'glossary' ? <GlossaryView /> : null}
         {help.view === 'guide' ? (

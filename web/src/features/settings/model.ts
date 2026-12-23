@@ -25,6 +25,7 @@ export type DetectorRow = {
   category: string
   summary: string
   describes: boolean
+  fixed: string
   enabled: boolean
   thresholds: Threshold[]
 }
@@ -224,6 +225,7 @@ export const readSettings = (raw: unknown): SettingsDoc | null => {
       category: str(d['category']),
       summary: str(d['summary']),
       describes: d['describes'] === true,
+      fixed: str(d['fixed']),
       enabled: d['enabled'] !== false,
       thresholds: list(d['thresholds']).map(readThreshold),
     })),

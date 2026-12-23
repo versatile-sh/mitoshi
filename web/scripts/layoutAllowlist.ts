@@ -132,18 +132,6 @@ export const allowlist: Allow[] = [
     reason: 'The assistant thread is the scroller of a drawer exactly as tall as the screen.',
   },
   {
-    file: 'src/features/help/help.css',
-    rule: 'viewport-unit',
-    selector: '.help',
-    reason: 'The help panel is a drawer exactly as tall as the screen; its body scrolls inside.',
-  },
-  {
-    file: 'src/features/help/help.css',
-    rule: 'min-height-zero',
-    selector: '.help-body',
-    reason: 'The help body is the scroller of a drawer exactly as tall as the screen.',
-  },
-  {
     file: 'src/features/logs/logs.css',
     rule: 'contain-size',
     selector: '.lg-row',
@@ -425,12 +413,6 @@ export const allowlist: Allow[] = [
     rule: 'min-height-zero',
     selector: "[data-slot='popover-content'][data-variant='palette'] [data-slot='command']",
     reason: 'The dialog, drawer or popup of the ui-sdk is sized to the screen and scrolls inside by design.',
-  },
-  {
-    file: 'src/features/policy/policy.css',
-    rule: 'ragged-grid',
-    selector: '.pol-form',
-    reason: 'Form fields, not panels: a short last row of fields is the rhythm of a form.',
   },
   {
     file: 'src/ui/parts.css',

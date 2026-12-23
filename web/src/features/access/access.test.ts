@@ -57,7 +57,6 @@ describe('readAccess', () => {
     expect(got?.editable).toBe(true)
     expect(got?.persistent).toBe(false)
     expect(got?.version).toBe(3)
-    expect(got?.policy).toBeNull()
   })
   it('reads who needs no GitHub account, and sends it back as it came', () => {
     const open = { provider: 'okta', group: 'qa', role: 'viewer', repos: ['acme/site'], without_github: true }

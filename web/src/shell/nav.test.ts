@@ -53,6 +53,10 @@ describe('the menu', () => {
     ]
     for (const [route, id] of under) expect(navIdOf(route)).toBe(id)
   })
+
+  it('marks no entry for an address that names no page', () => {
+    expect(navIdOf({ name: 'notfound', path: '/nowhere' })).toBeNull()
+  })
 })
 
 describe('the pages of the menu', () => {

@@ -43,6 +43,3 @@
   display: grid;
   gap: var(--space-4);
 }
-.budget-form > .field {
-  max-inline-size: 24rem;
-}

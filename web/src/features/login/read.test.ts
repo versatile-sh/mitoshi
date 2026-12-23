@@ -41,7 +41,9 @@ describe('loginProblem', () => {
     expect(loginProblem({ ...said, provider: 'gone' }, [okta])?.text).toContain('at the provider.')
   })
   it('keeps the text of an error that needs no reason', () => {
-    expect(loginProblem({ error: 'no_access', reason: 'unknown' }, [])?.text).toContain('access binding')
+    expect(loginProblem({ error: 'no_access', reason: 'unknown' }, [])?.text).toContain(
+      'gave this account access',
+    )
   })
   it.each([
     ['an unknown error', { error: '<script>' }, 'Sign-in failed. Try again.'],

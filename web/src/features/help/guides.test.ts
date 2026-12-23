@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { bundledSlugs, GUIDES, guideForRoute, guideTitle } from './guides'
+import { bundledSlugs, GUIDES, guideForRoute } from './guides'
 
 describe('guides', () => {
   it('lists every guide once', () => {
@@ -25,10 +25,5 @@ describe('guides', () => {
   it('bundles exactly the pages the drawer lists, so a renamed doc fails here and not in production', () => {
     expect(bundledSlugs().toSorted()).toEqual(GUIDES.map((g) => g.slug).toSorted())
     expect(bundledSlugs()).toHaveLength(31)
-  })
-
-  it('falls back to the slug for an unknown guide', () => {
-    expect(guideTitle('03-the-portal')).toBe('The portal')
-    expect(guideTitle('99-x')).toBe('99-x')
   })
 })

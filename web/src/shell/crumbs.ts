@@ -2,7 +2,6 @@ import { href, type Route } from '../app/route'
 import { nameOf, ownerOf } from '../lib/repo'
 import type { Run } from '../model/types'
 import type { IconName } from '../ui'
-import { settingsSectionInfos } from '../features/settings/tabs'
 import { navPage, navPageOf } from './nav'
 
 /** The state of a run, drawn in place of the icon of its crumb. */
@@ -106,17 +105,6 @@ const buildCrumbs = (route: Route, ctx: CrumbContext): Crumb[] => {
             { key: 'test', label: 'History', icon: 'clock' },
           ]
         : [...scope, page]
-    }
-    case 'settings': {
-      const item = navPage('settings')
-      const section = settingsSectionInfos.find((p) => p.value === route.tab)
-      const page: Crumb = { key: 'page', label: item?.label ?? 'Settings', icon: item?.icon ?? 'sliders' }
-      return section
-        ? [
-            { ...page, href: href({ name: 'settings' }) },
-            { key: 'tab', label: section.label, icon: section.icon },
-          ]
-        : [page]
     }
     case 'notfound':
       return [{ key: 'page', label: 'Page not found', icon: 'alert' }]
