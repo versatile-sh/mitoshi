@@ -42,6 +42,31 @@ func TestTheBudgetSaysWhatGitHubStillAcceptsThisHour(t *testing.T) {
 	}
 }
 
+func TestTheBudgetShowsTheNewestNumbersOfGitHub(t *testing.T) {
+	reset := time.Date(2026, 12, 22, 21, 42, 0, 0, time.UTC)
+	rate := func(left int, reset time.Time) github.RateStatus {
+		return github.RateStatus{Limit: 5000, Remaining: left, Reset: reset}
+	}
+	for name, tt := range map[string]struct {
+		probed github.RateStatus
+		seen   int
+		until  time.Time
+		want   github.RateStatus
+	}{
+		"an answer came after the last look at the limit": {rate(4998, reset), 4950, reset, rate(4950, reset)},
+		"another program spent since the last answer":     {rate(4000, reset), 4950, reset, rate(4000, reset)},
+		"the look is from the hour before":                {rate(12, reset.Add(-time.Hour)), 4950, reset, rate(4950, reset)},
+		"the answer is from the hour before":              {rate(4999, reset), 12, reset.Add(-time.Hour), rate(4999, reset)},
+	} {
+		gov := github.NewGovernor(10, func() time.Time { return reset.Add(-2 * time.Hour) })
+		gov.Observe(5000, tt.seen, tt.until, true)
+		got := requestBudget(func(context.Context) github.Status { return github.Status{Rate: &tt.probed} }, gov)(t.Context())
+		if got.Rate == nil || *got.Rate != tt.want {
+			t.Errorf("%s: %+v, want %+v", name, got.Rate, tt.want)
+		}
+	}
+}
+
 func TestTheBudgetIsEmptyWithoutALimitToShow(t *testing.T) {
 	unlimited := func(context.Context) github.Status { return github.Status{Connected: true} }
 	for name, o := range map[string]Options{
