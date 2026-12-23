@@ -125,7 +125,7 @@ type Fake = Pick<Spot<unknown>, 'localName' | 'classList' | 'getAttribute'> & {
   name: string
   children: Fake[]
   parentElement: Fake | null
-  querySelectorAll: () => Fake[]
+  querySelectorAll: (selector: string) => Fake[]
 }
 type Attributes = Record<string, string>
 
@@ -139,7 +139,10 @@ const el = (localName: string, attributes: Attributes = {}, children: Fake[] = [
     children,
     classList: { contains: (name) => classes.includes(name) },
     getAttribute: (name) => attributes[name] ?? null,
-    querySelectorAll: () => all(node).filter((c) => c.localName === 'a' && c.classList.contains('row-link')),
+    querySelectorAll: (selector) =>
+      all(node).filter(
+        (c) => c.localName === 'a' && (selector === 'a' || c.classList.contains(selector.slice(2))),
+      ),
   }
   for (const child of children) child.parentElement = node
   return node
@@ -178,6 +181,24 @@ describe('findThing', () => {
       el('ul', {}, [el('li', { id: 'member' }, [rowLink('first', '/run/acme/shop/1/1')])]),
     ])
     expect(shown(heading)).toBeNull()
+  })
+
+  it('takes the only link to a thing of a row that has none of its own, and marks that link', () => {
+    const text = el('span')
+    el('li', { id: 'row' }, [
+      text,
+      el('a', { id: 'rule', href: '/alerting/rules?open=7' }),
+      el('a', { id: 'run', href: '/run/acme/shop/512/2' }),
+    ])
+    expect(shown(text)).toEqual({ kind: 'run', at: 'run', mark: 'run' })
+  })
+
+  it('takes none of several links to things, and none of an article', () => {
+    const [line, answer] = [el('span'), el('span')]
+    el('li', {}, [line, el('a', { href: '/run/acme/shop/512/2' }), el('a', { href: '/r/acme/shop' })])
+    el('article', {}, [answer, el('a', { href: '/run/acme/shop/512/2' })])
+    expect(shown(line)).toBeNull()
+    expect(shown(answer)).toBeNull()
   })
 
   it('takes a second link in a row for what it leads to', () => {

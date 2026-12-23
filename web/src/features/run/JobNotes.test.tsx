@@ -4,12 +4,12 @@ import { JobNotes, where } from './JobNotes'
 
 describe('where', () => {
   it('names the file and its line range', () => {
-    expect(where({ job_id: 1, level: 'failure', message: 'm', path: 'a.go', start_line: 3, end_line: 5 })).toBe(
-      'a.go:3-5',
-    )
-    expect(where({ job_id: 1, level: 'failure', message: 'm', path: 'a.go', start_line: 3, end_line: 3 })).toBe(
-      'a.go:3',
-    )
+    expect(
+      where({ job_id: 1, level: 'failure', message: 'm', path: 'a.go', start_line: 3, end_line: 5 }),
+    ).toBe('a.go:3-5')
+    expect(
+      where({ job_id: 1, level: 'failure', message: 'm', path: 'a.go', start_line: 3, end_line: 3 }),
+    ).toBe('a.go:3')
     expect(where({ job_id: 1, level: 'notice', message: 'm', path: 'a.go' })).toBe('a.go')
     expect(where({ job_id: 1, level: 'notice', message: 'm' })).toBe('')
   })
@@ -18,6 +18,7 @@ describe('where', () => {
 describe('JobNotes', () => {
   const html = renderToStaticMarkup(
     <JobNotes
+      job={7}
       notes={[
         {
           job_id: 1,

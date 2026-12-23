@@ -228,8 +228,8 @@ const testMenu = (thing: Of<'test'>, { test, quarantining }: Facts): Group[] => 
     {
       entries: [
         aside
-          ? asks('lift', 'Lift quarantine', 'shield', off)
-          : asks('quarantine', 'Quarantine', 'shield', off),
+          ? asks('lift', 'Lift quarantine', 'flag', off)
+          : asks('quarantine', 'Quarantine this test', 'flag', off),
       ],
       note: quarantining.allowed ? null : quarantining.reason,
     },

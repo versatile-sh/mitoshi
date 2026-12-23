@@ -47,7 +47,7 @@ export const runEntry = (run: KnownRun, org: string, near: number): Entry => {
       mark: <StatusIcon status={run.status} conclusion={run.conclusion} />,
       kind: 'Run',
       to: runHref(run),
-      about: run.actor,
+      fact: run.actor,
     },
     near,
   )
@@ -65,7 +65,7 @@ export const prEntry = (pr: PrSummary, org: string, near: number): Entry => {
       icon: pr.state === 'merged' ? 'merge' : 'pr',
       kind: 'Pull request',
       to: href({ name: 'pr', repo: pr.repo, number: pr.number }),
-      about: line(pr.author, pr.state),
+      fact: line(pr.author, pr.state),
     },
     near,
   )

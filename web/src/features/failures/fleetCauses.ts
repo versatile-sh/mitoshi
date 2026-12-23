@@ -1,3 +1,4 @@
+import { runHref } from '../../app/route'
 import { DAY, bucketSize, floorTo, zoneOffset, type Axis } from '../../lib/chart/chartKit'
 import type { RankRow, Series } from '../../lib/chart'
 import { refClassOf } from '../../lib/refClass'
@@ -121,6 +122,10 @@ const keyOf = (r: { repo: string; id: number; attempt: number }): string => `${r
 
 /** What tells one failed run from another. */
 export const runKey = ({ run }: Pick<FailedRow, 'run'>): string => keyOf(run)
+
+/** The address of a failed run, at what failed. */
+export const failuresOf = ({ repo, id, attempt }: RunSummary): string =>
+  runHref({ repo, id, attempt }, { tab: 'failures' })
 
 /** The failed runs of the list, newest first, joined with what the server knows about each. */
 export const rowsOf = (runs: RunSummary[], report: FailuresReport | undefined): FailedRow[] => {

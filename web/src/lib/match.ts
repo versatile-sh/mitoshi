@@ -12,8 +12,12 @@ export type Shown = {
   kind?: string | undefined
 }
 
-/** What a result is found by: the texts it shows, other names it has, and a text about it that is not shown. */
-export type Findable = Shown & { names?: readonly string[] | undefined; about?: string | undefined }
+/** What a result is found by: the texts it shows, other names it has, a fact of it such as who started a run, and words about it. The last three are not shown. */
+export type Findable = Shown & {
+  names?: readonly string[] | undefined
+  fact?: string | undefined
+  about?: string | undefined
+}
 
 /** A `Findable` with its texts ready to be compared, made once for as many searches as follow. */
 export type Prepared = {
@@ -22,6 +26,7 @@ export type Prepared = {
   own: number
   kind: string
   names: readonly string[]
+  fact: string
   about: string
 }
 
@@ -32,14 +37,16 @@ const STARTS_A_WORD = 2
 const INSIDE = 3
 const WHOLE_NUMBER = 0.5
 const BESIDE = 3
+const FACT = 4
 const KIND = 5
-const UNSEEN = 6
 const LETTERS = 10
-const SCATTERED_LABEL = 80
+const ABOUT = 11
+const SHORT_LABEL = 80
 const SCATTERED_WORD = 3
 
 const NOT_ASCII = /[\u0080-\uffff]/g
 const NUMBER = /^#?\d+$/
+const A_LONG_WORD = /[^a-z0-9\u0080-\uffff][a-z0-9\u0080-\uffff]{4}/
 
 /** Small letters without accents, one for each letter of the text, so that a place in it is a place in the text. */
 export const fold = (text: string): string =>
@@ -57,6 +64,7 @@ export const prepare = (found: Findable): Prepared => ({
   own: found.own ?? 0,
   kind: fold(found.kind ?? ''),
   names: (found.names ?? []).map(fold),
+  fact: fold(found.fact ?? ''),
   about: fold(found.about ?? ''),
 })
 
@@ -96,14 +104,16 @@ const costIn = (word: string, s: Prepared): number => {
   const named = hitIn(s.label, word)?.cost ?? Infinity
   if (named <= STARTS) return named
   const others = s.names.map((name) => hitIn(name, word)?.cost ?? Infinity)
-  const seen = Math.min(named, hitBeside(s, word)?.cost ?? Infinity, ...others)
-  if (seen <= KIND) return seen
+  const near = Math.min(named, hitBeside(s, word)?.cost ?? Infinity, ...others)
+  if (near <= FACT) return near
+  const fact = farther(hitIn(s.fact, word), FACT)?.cost ?? Infinity
   const kind = farther(hitIn(s.kind, word), KIND)?.cost ?? Infinity
-  const about = farther(hitIn(s.about, word), UNSEEN)?.cost ?? Infinity
-  return Math.min(seen, kind, about)
+  const about = farther(hitIn(s.about, word), ABOUT)?.cost ?? Infinity
+  return Math.min(near, fact, kind, about)
 }
 
-/** The pieces that spell a word, each at the start of a word of the text, such as `gaw` in "GitHub App and webhook"; null when there are none. */
+/** The pieces that spell a word in a short text, each at the start of the next word, such as `gaw` in "GitHub App and webhook"; null when there are none.
+ * Only a word of three letters or less is left out, or any sentence would spell anything. */
 const initials = (text: string, word: string): Range[] | null => {
   const failed = new Set<number>()
   const from = (start: number, done: number): Range[] | null => {
@@ -113,6 +123,7 @@ const initials = (text: string, word: string): Range[] | null => {
     const letter = word.charAt(done)
     for (let at = text.indexOf(letter, start); at !== -1; at = text.indexOf(letter, at + 1)) {
       if (!startsWord(text, at)) continue
+      if (done > 0 && A_LONG_WORD.test(text.slice(start, at))) break
       let size = 1
       while (done + size < word.length && text.charAt(at + size) === word.charAt(done + size)) size += 1
       for (; size > 0; size -= 1) {
@@ -123,12 +134,12 @@ const initials = (text: string, word: string): Range[] | null => {
     failed.add(state)
     return null
   }
-  return word.length > 1 ? from(0, 0) : null
+  return word.length > 1 && text.length <= SHORT_LABEL ? from(0, 0) : null
 }
 
 /** The letters of a word in their order, wherever they are, the first one at the start of a word of a short text. */
 const scattered = (text: string, word: string): Range[] | null => {
-  if (word.length < SCATTERED_WORD || text.length > SCATTERED_LABEL) return null
+  if (word.length < SCATTERED_WORD || text.length > SHORT_LABEL) return null
   for (
     let first = text.indexOf(word.charAt(0));
     first !== -1;
@@ -167,6 +178,9 @@ export const scoreOf = ({ whole, words }: Query, s: Prepared, loose = false): nu
   }
   return words.length > 1 ? Math.min(sum, costIn(whole, s)) : sum
 }
+
+/** Whether a result with this score has at least one of the words itself, and not only in the words about it. */
+export const isNamed = ({ words }: Query, score: number): boolean => score <= ABOUT * words.length
 
 /** The ranges in the order of the text, those that touch or overlap as one. */
 const joined = (ranges: readonly Range[]): Range[] =>

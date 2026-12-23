@@ -125,10 +125,8 @@ const rowOf = <T extends Spot<T>>(el: T): T | null => {
 const addressIn = <T extends Spot<T>>(el: T): string | null =>
   el.getAttribute(CONTEXT) ?? (el.localName === 'a' ? el.getAttribute('href') : null)
 
-const ownLink = <T extends Spot<T>>(row: T): T | null => {
-  for (const link of row.querySelectorAll(`a.${ROW_LINK}`)) if (rowOf(link) === row) return link
-  return null
-}
+const linksIn = <T extends Spot<T>>(row: T, selector: string): T[] =>
+  [...row.querySelectorAll(selector)].filter((link) => rowOf(link) === row)
 
 const runAround = <T extends Spot<T>>(el: T): string | null => {
   for (let at: T | null = el; at; at = at.parentElement) {
@@ -143,14 +141,27 @@ const found = <T extends Spot<T>>(at: T, mark: T, here: string): Found<T> | null
   return thing && { thing, at, mark }
 }
 
-/** The nearest thing around an element: a link or a `data-context` that holds it, else the link of the row it sits in. Null in a field and where nothing is near. */
+/** The only link of a line to one thing, where the line has no link of its own. Pages do not count, for a line is not about them, and an article is no line. */
+const onlyLink = <T extends Spot<T>>(row: T, here: string): Found<T> | null => {
+  if (row.localName === 'article') return null
+  const all = linksIn(row, 'a').flatMap((link) => {
+    const hit = found(link, link, here)
+    return hit && hit.thing.kind !== 'page' ? [hit] : []
+  })
+  return all.length === 1 ? (all[0] ?? null) : null
+}
+
+/** The nearest thing around an element: a link or a `data-context` that holds it, else the link of the row it sits in, or the only one to a thing. Null in a field and where nothing is near. */
 export const findThing = <T extends Spot<T>>(from: T, here = ''): Found<T> | null => {
   for (let el: T | null = from; el; el = el.parentElement) {
     if (isField(el)) return null
     if (addressIn(el) !== null)
       return found(el, (el.classList.contains(ROW_LINK) ? rowOf(el) : null) ?? el, here)
-    const link = isRow(el) ? ownLink(el) : null
+    if (!isRow(el)) continue
+    const [link] = linksIn(el, `a.${ROW_LINK}`)
     if (link) return found(link, el, here)
+    const only = onlyLink(el, here)
+    if (only) return only
   }
   return null
 }

@@ -327,7 +327,7 @@ export const JobSteps = ({ view, job, drift, mode, toFailure, onOpen }: JobSteps
         </div>
       )}
       {charted ? <Footprint samples={samples ?? []} steps={steps} hasSampler={view.has_samples} /> : null}
-      {notes.length > 0 ? <JobNotes notes={notes} /> : null}
+      {notes.length > 0 ? <JobNotes job={job.id} notes={notes} /> : null}
       {hasSamples(jobFacts(job, drift)) || steps.length === 0 ? null : (
         <p className="job-unmeasured">
           CPU and memory are not measured for this job.{' '}
