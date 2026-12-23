@@ -21,7 +21,6 @@ import { registerOverlayProperties } from './ui/sdk/properties'
 import { setRemote } from './app/workspaceSlice'
 import { firstRepoOf, orgsOf, resolveOrg } from './lib/workspace'
 import { setupFallback } from './features/setup/fallback'
-import { setupLocation } from './features/setup/location'
 
 const mount = () => {
   const el = document.getElementById('root')
@@ -36,8 +35,6 @@ const splashPainted = (): Promise<void> =>
   })
 
 const boot = async (root: Root) => {
-  const setup = setupLocation(location)
-  if (setup) history.replaceState(history.state, '', setup)
   const painted = splashPainted()
   const config = await detectMode().catch((error: unknown) => {
     if (!(error instanceof ConfigUnavailableError)) throw error

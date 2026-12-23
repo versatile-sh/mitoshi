@@ -125,8 +125,9 @@ func dashKnownSeries() map[string]bool {
 }
 
 var (
-	seriesName = regexp.MustCompile(`mitoshi_ci_[a-z_]+`)
-	runIDToken = regexp.MustCompile(`run_id|job_id|run_number`)
+	seriesName  = regexp.MustCompile(`mitoshi_ci_[a-z_]+`)
+	runIDToken  = regexp.MustCompile(`run_id|job_id|run_number`)
+	mitoshiLink = regexp.MustCompile(`^\$\{mitoshi_url\}/(r/[^/?#]+/[^/?#]+/(runs|trends|prs))?\?range=custom&from=\$\{__from:date:iso\}&to=\$\{__to:date:iso\}(&var-[^#]+)?$`)
 )
 
 func flattenPanels(panels []dashPanel) []dashPanel {
@@ -294,11 +295,8 @@ func TestDashboardLinksOpenMitoshiPagesAndNeverARunID(t *testing.T) {
 		t.Fatalf("links = %d, the dashboard should lead to Mitoshi from its repository, workflow and job panels", len(links))
 	}
 	for _, u := range links {
-		if !strings.HasPrefix(u, "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}") {
-			t.Errorf("link %q must open Mitoshi on the dashboard time range", u)
-		}
-		if !strings.Contains(u, "#/") {
-			t.Errorf("link %q has no Mitoshi page", u)
+		if !mitoshiLink.MatchString(u) {
+			t.Errorf("link %q must open a page of Mitoshi on the dashboard time range", u)
 		}
 		if runIDToken.MatchString(u) || strings.Contains(u, "/run/") {
 			t.Errorf("link %q points at a run", u)

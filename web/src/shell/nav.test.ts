@@ -97,7 +97,7 @@ describe('the pages of the menu', () => {
     ]
     const now = navPages.map((p) => href(navRoute(p.id)))
     expect(now.toSorted()).toEqual(known.map((path) => `/${path}`).toSorted())
-    for (const hash of now) expect(parseRoute(hash).name).not.toBe('notfound')
+    for (const at of now) expect(parseRoute(at).name).not.toBe('notfound')
   })
 
   it('name the page on screen, not the entry it is behind', () => {

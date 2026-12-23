@@ -15,7 +15,7 @@ export const readBadges = (config: unknown): OpenBadge[] =>
     workflows: texts(b['workflows']),
   }))
 
-/** Where the server gives the picture, from the address of the page. */
+/** Where the server gives the picture. */
 export const badgePath = (repo: string, { branch, workflow }: BadgePick): string => {
   const q = new URLSearchParams()
   if (branch) q.set('branch', branch)
@@ -24,16 +24,9 @@ export const badgePath = (repo: string, { branch, workflow }: BadgePick): string
   return `/badge/${repo}.svg${asked ? `?${asked}` : ''}`
 }
 
-/** The Markdown that shows a badge and opens the test results of its repository. */
-export const badgeMarkdown = (
-  repo: string,
-  pick: BadgePick,
-  at: Pick<Location, 'origin' | 'pathname'>,
-): string => {
-  const page = `${at.origin}${at.pathname}`
-  const picture = new URL(badgePath(repo, pick), page).href
-  return `[![Test results](${picture})](${page}${href({ name: 'e2e', repo })})`
-}
+/** The Markdown that shows a badge and opens the test results of its repository on the server at `origin`. */
+export const badgeMarkdown = (repo: string, pick: BadgePick, origin: string): string =>
+  `[![Test results](${new URL(badgePath(repo, pick), origin).href})](${origin}${href({ name: 'e2e', repo })})`
 
 /** The lines that open the badge of a repository in the configuration file. */
 export const badgeYaml = (repo: string): string => `badges:\n  - { repo: ${repo} }`

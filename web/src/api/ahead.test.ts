@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createStore } from '../app/store'
-import { ahead, keepAhead, type Needed } from './ahead'
+import { ahead, AIM_MS, keepAhead, type Ahead, type Needed } from './ahead'
 import { api, setTransport } from './api'
 import { createTransport } from './transport'
 
@@ -14,11 +14,12 @@ type Seen = `${string} ${'held' | 'plain'}`
 
 let seen: Seen[] = []
 let bodies: Record<string, object> = {}
-let slow: Promise<void> | null = null
 let waiting: (() => void)[] = []
 const page = { hidden: false, look: () => {} }
 
-const tab = (path: string, ofGitHub = false) => ahead(probe.endpoints.tab, path, { ofGitHub })
+const tab = (path: string) => ahead(probe.endpoints.tab, path)
+
+const costly = (path: string) => ahead(probe.endpoints.tab, path, { tab: 'prs' })
 
 const THE_STORE_TELLS_WITHIN_MS = 600
 
@@ -35,22 +36,20 @@ const idle = async (): Promise<void> => {
 const open = (store: ReturnType<typeof createStore>, path: string) =>
   store.dispatch(probe.endpoints.tab.initiate(path))
 
-const gate = () => {
-  let pass: (() => void) | undefined
-  const passed = new Promise<void>((done) => (pass = done))
-  return { passed, open: () => pass?.() }
-}
+const always =
+  (...all: Ahead[]): Needed =>
+  () =>
+    all
 
 const opened = (needed: Needed) => {
   const store = createStore()
-  return { store, leave: keepAhead(store, needed) }
+  return { store, ...keepAhead(store, needed) }
 }
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   seen = []
   bodies = {}
-  slow = null
   waiting = []
   page.hidden = false
   setTransport({ mode: 'server', url: ({ path }) => `http://127.0.0.1/api/${path}`, stream: () => null })
@@ -69,7 +68,6 @@ beforeEach(() => {
   vi.stubGlobal('fetch', async (r: Request) => {
     const path = new URL(r.url).pathname.slice('/api/'.length)
     seen.push(`${path} ${r.headers.get('Mitoshi-Read') === 'held' ? 'held' : 'plain'}`)
-    await slow
     return Response.json(bodies[path] ?? {})
   })
 })
@@ -149,48 +147,81 @@ describe('what the tabs of a page ask for', () => {
   })
 })
 
-describe('an answer of GitHub that was asked ahead', () => {
-  it('is checked when a tab opens with it, and once', async () => {
-    const { store } = opened(() => [tab('prs', true)])
+describe('what the server may have to ask GitHub for', () => {
+  it('waits for somebody who is about to open its tab', async () => {
+    const { aim } = opened(always(tab('runs'), costly('prs')))
     await idle()
-    const first = open(store, 'prs')
+    await idle()
+    expect(seen).toEqual(['runs held'])
+    aim(['prs'])
     await settle()
-    expect(seen).toEqual(['prs held', 'prs plain'])
-    first.unsubscribe()
-    void open(store, 'prs')
-    await settle()
-    expect(seen).toEqual(['prs held', 'prs plain'])
+    expect(seen).toEqual(['runs held', 'prs plain'])
   })
 
-  it('is checked after it arrived when its tab opened before that', async () => {
-    const held = gate()
-    slow = held.passed
-    const { store } = opened(() => [tab('prs', true)])
-    await idle()
-    void open(store, 'prs')
+  it('is not asked by a pointer that only crosses the tabs', async () => {
+    const { aim } = opened(always(costly('prs')))
+    aim(['prs'])
+    await vi.advanceTimersByTimeAsync(AIM_MS - 1)
+    aim([])
     await settle()
-    expect(seen).toEqual(['prs held'])
-    held.open()
-    await settle()
-    expect(seen).toEqual(['prs held', 'prs plain'])
+    expect(seen).toEqual([])
   })
 
-  it('is checked when the tab opens after the page was left and opened again', async () => {
-    const { store, leave } = opened(() => [tab('prs', true)])
+  it('is asked at once when the tab is pressed', async () => {
+    const { aim } = opened(always(costly('prs')))
+    aim(['prs'], true)
+    await vi.advanceTimersByTimeAsync(AIM_MS - 1)
+    expect(seen).toEqual(['prs plain'])
+  })
+
+  it('is not asked for another tab than the one that is meant', async () => {
+    const { aim } = opened(always(costly('prs')))
+    aim(['logs'], true)
+    await settle()
+    expect(seen).toEqual([])
+  })
+
+  it('brings what depends on its answer without another look at the tab', async () => {
+    bodies['runs'] = { next: 'run' }
+    const runs = costly('runs')
+    const { aim } = opened((state) => {
+      const next = runs.answer(state).data
+      return next && 'next' in next && next.next ? [runs, costly(next.next)] : [runs]
+    })
+    aim(['prs'])
+    await settle()
+    await settle()
+    expect(seen).toEqual(['runs plain', 'run plain'])
+  })
+
+  it('is asked once, however often the pointer comes back', async () => {
+    const { aim } = opened(always(costly('prs')))
+    aim(['prs'])
+    await settle()
+    aim([])
+    aim(['prs'])
+    await settle()
+    expect(seen).toEqual(['prs plain'])
+  })
+
+  it('is not asked again by itself when a refresh made its answer go away', async () => {
+    const { store, aim } = opened(always(costly('prs')))
+    aim(['prs'])
+    await settle()
+    aim([])
+    store.dispatch(api.util.invalidateTags(['Live']))
     await idle()
+    expect(seen).toEqual(['prs plain'])
+    aim(['prs'])
+    await settle()
+    expect(seen).toEqual(['prs plain', 'prs plain'])
+  })
+
+  it('is not asked when the page was left in the meantime', async () => {
+    const { aim, leave } = opened(always(costly('prs')))
+    aim(['prs'])
     leave()
-    keepAhead(store, () => [tab('prs', true)])
-    await idle()
-    void open(store, 'prs')
     await settle()
-    expect(seen).toEqual(['prs held', 'prs plain'])
-  })
-
-  it('leaves what the server works out by itself as it is', async () => {
-    const { store } = opened(() => [tab('findings')])
-    await idle()
-    void open(store, 'findings')
-    await settle()
-    expect(seen).toEqual(['findings held'])
+    expect(seen).toEqual([])
   })
 })

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { replaceSearch, useSearch } from '../../app/urlState'
 import { useVariables } from '../../app/variables'
 import { plural } from '../../lib/format'
 import { useMedia } from '../../lib/media'
@@ -17,17 +16,13 @@ import { NoLines } from './NoLines'
 import { QueryBar } from './QueryBar'
 import { toggleTerm } from './query'
 import { repeatsOf, type Repeat } from './repeats'
-import { QUERY_PARAM, queryIn, scopedQuery } from './scope'
+import { scopedQuery } from './scope'
 import type { LogCoverage, LogLine } from './types'
 import { useLogResults } from './useLogResults'
 import '../fleet/pick.css'
 import './logs.css'
 
-const setQuery = (q: string, fallback: string): void =>
-  replaceSearch((p) => {
-    if (q === fallback) p.delete(QUERY_PARAM)
-    else p.set(QUERY_PARAM, q)
-  })
+const WORDS = 'q'
 
 const missingEndpoint = {
   status: 404,
@@ -70,9 +65,14 @@ const OpenedPanel = ({ open, zone, onClose }: { open: Opened; zone: string; onCl
   </Cell>
 )
 
-/** What the page keeps in its address: the view, and the row that is open beside the list. */
-const useLogsPlace = () => {
+/** What the page keeps in its address: the query, the view, and the row that is open beside the list. */
+const useLogsPlace = (fallback: string) => {
   const [place, change] = usePlaceQuery()
+  const onQuery = (words: string): void =>
+    change((q) => {
+      if (words === fallback) q.delete(WORDS)
+      else q.set(WORDS, words)
+    })
   const onView = (next: LogsView): void =>
     change((q) => {
       q.delete(OPEN)
@@ -90,7 +90,8 @@ const useLogsPlace = () => {
   )
   const onClose = (): void => change((q) => q.delete(OPEN))
   const view: LogsView = place.get('view') === 'repeated' ? 'repeated' : 'lines'
-  return { view, asked: place.get(OPEN), onView, onPick, onClose }
+  const query = place.get(WORDS) ?? fallback
+  return { query, view, asked: place.get(OPEN), onQuery, onView, onPick, onClose }
 }
 
 /** `fallback` is the query of an address that has none, `reader` says and asks for the logs that are not here, and `reading` are the runs on their way, which the search waits for. */
@@ -98,12 +99,11 @@ export type LogSearchProps = { fallback?: string; fleet?: boolean; reader?: Reac
 
 /** The search over job logs: the query, the lines over time and one by one, and beside them the fields that narrow the search or the line that is open. A window without room for two opens a line in its row and the fields in a sheet. */
 export const LogSearch = ({ fallback = '', fleet = false, reader = null, reading = 0 }: LogSearchProps) => {
-  const query = queryIn(useSearch(), fallback)
+  const { query, view, asked, onQuery, onView, onPick, onClose } = useLogsPlace(fallback)
   const answer = useLogs(scopedQuery(query, useVariables()), reading)
   const { data, isLoading, error, searching, failed, refetch } = answer
   const loading = useFirstLoad(isLoading, data !== undefined)
   const found = useLogResults(query, answer)
-  const { view, asked, onView, onPick, onClose } = useLogsPlace()
   const repeats = useMemo(() => (view === 'repeated' ? repeatsOf(found.lines) : []), [view, found.lines])
   const beside = useMedia(BESIDE)
   const root = useRef<HTMLDivElement>(null)
@@ -127,7 +127,6 @@ export const LogSearch = ({ fallback = '', fleet = false, reader = null, reading
     [asked, view, repeats],
   )
   const open: Opened | null = entry ? { line: entry.line } : repeat ? { repeat } : null
-  const onQuery = (q: string): void => setQuery(q, fallback)
   const fields = (
     <Facets
       fields={fleet ? facetFields : facetFields.filter((f) => f !== 'repo')}

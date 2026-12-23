@@ -222,11 +222,8 @@ export const jiraIssue = (f: IssueFacts, jira: JiraProject): string => {
 export const sharedPage = (
   run: RunKey,
   test: string,
-  at: Pick<Location, 'origin' | 'pathname' | 'hostname'>,
-): string =>
-  isLoopback(at.hostname)
-    ? ''
-    : `${at.origin}${at.pathname}${runHref(run, { tab: 'tests', tests: { test } })}`
+  { origin, hostname }: Pick<Location, 'origin' | 'hostname'>,
+): string => (isLoopback(hostname) ? '' : `${origin}${runHref(run, { tab: 'tests', tests: { test } })}`)
 
 /** The error an issue shows: the first one of the last attempt that has any. */
 export const issueError = (attempts: readonly E2EAttempt[]): E2EError | undefined =>
