@@ -433,6 +433,32 @@
     flex: 1 1 0;
   }
 }
+.page:has(.cell[data-large])
+  :not(.cell[data-large], .cell[data-large] *, :has(.cell[data-large]), .visually-hidden) {
+  display: none !important;
+}
+.page:has(.cell[data-large]),
+.page :has(.cell[data-large]) {
+  display: flex !important;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-block-size: 0;
+  max-inline-size: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.page .cell[data-large] {
+  flex: 1 1 0;
+  min-block-size: 0;
+  max-block-size: none;
+}
+.page .cell[data-large] > .cell-body {
+  flex: 1 1 0;
+  min-block-size: 0;
+  max-block-size: none;
+  overflow-y: auto;
+}
 .page-narrow {
   max-inline-size: var(--page-narrow);
 }

@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/react/menu'
-import { replaceSearch, useSearch } from '../../app/urlState'
 import { copyText } from '../../lib/clipboard'
 import { dateTime } from '../../lib/format'
+import { largeLink, useLarge } from '../../lib/panelLink'
 import { isRecord } from '../../lib/record'
 import { Icon, type IconName } from '../Icon'
 import { Table } from '../Table'
@@ -13,6 +13,7 @@ import { Segmented } from '../Segmented'
 import { SaveItems, TableItem, useChartTools, useNote } from './chartTools'
 import { Dialog } from './Dialog'
 import { actOnPlace, PlaceItems } from './PlaceItems'
+import { actOnSize, SizeItem } from './SizeItem'
 import './sdk.css'
 
 export type { PanelMenuProps }
@@ -71,14 +72,6 @@ const InspectTable = ({ rows }: { rows: Flat[] }) => {
   )
 }
 
-const shareUrl = (id: string): string => {
-  const q = new URLSearchParams(location.search)
-  q.set('viewPanel', id)
-  return `${location.origin}${location.pathname}?${q.toString()}${location.hash}`
-}
-
-const closeView = (): void => replaceSearch((q) => q.delete('viewPanel'))
-
 type ItemProps = { value: string; icon: IconName; disabled?: boolean; children: ReactNode }
 
 const Item = ({ value, icon, disabled = false, children }: ItemProps) => (
@@ -97,10 +90,9 @@ export const PanelMenu = ({
   data,
   more = NO_ACTIONS,
   openOnMount = false,
-  children,
 }: PanelMenuProps & OpenOnMount) => {
-  const viewing = new URLSearchParams(useSearch()).get('viewPanel') === id
   const place = usePanelPlace()
+  const large = useLarge(id)
   const [inspect, setInspect] = useState(false)
   const [view, setView] = useState<InspectView>('data')
   const [note, say] = useNote()
@@ -112,12 +104,11 @@ export const PanelMenu = ({
     void copyText(text).then((ok) => say(ok ? done : 'Copy failed'))
   }
   const act = (value: string) => {
-    if (actOnPlace(place, value)) return
-    if (value === 'view') replaceSearch((q) => q.set('viewPanel', id))
-    else if (value === 'inspect') setInspect(true)
+    if (actOnPlace(place, value) || actOnSize(id, large, value)) return
+    if (value === 'inspect') setInspect(true)
     else if (value === 'ai')
       copy(JSON.stringify({ panel: title, id, at: new Date().toISOString(), data }, null, 2), 'Copied for AI')
-    else if (value === 'link') copy(shareUrl(id), 'Link copied')
+    else if (value === 'link') copy(largeLink(id), 'Link copied')
     else {
       const own = more.find((a) => a.label === value)
       if (own?.copy) copy(own.copy(), 'Copied')
@@ -139,11 +130,7 @@ export const PanelMenu = ({
               {a.label}
             </Item>
           ))}
-          {place ? null : (
-            <Item value="view" icon="expand">
-              View
-            </Item>
-          )}
+          {place ? null : <SizeItem id={id} panel={target} />}
           <TableItem panel={target} />
           {hasData ? (
             <Item value="inspect" icon="code">
@@ -168,9 +155,6 @@ export const PanelMenu = ({
           {note}
         </span>
       ) : null}
-      <Dialog open={viewing} onClose={closeView} title={title} size="lg">
-        {viewing ? children : null}
-      </Dialog>
       {charts.table}
       <Dialog open={inspect} onClose={() => setInspect(false)} title={`Inspect: ${title}`} size="lg">
         {inspect ? (

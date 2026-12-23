@@ -26,7 +26,7 @@ Branch type follows the `ref_class` the server puts on each run. A run cached be
 
 Point at a chart to read it, or focus it and use the arrow keys; `Esc` leaves. The charts of a page that cover the same time show the same moment together. In a chart with a legend, press an entry to take it out of the plot and again to bring it back.
 
-The menu at the right of a panel head opens the panel large, copies its data for an AI assistant or copies a link to it. A panel with a chart also has:
+The menu at the right of a panel head gives the panel the whole page (**Maximise**; Escape or **Restore** puts it back), copies its data for an AI assistant or copies a link to it. A panel with a chart also has:
 
 | Entry | What you get |
 |---|---|

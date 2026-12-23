@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/react/menu'
 import { useClipboard } from '../../lib/clipboard'
-import { shareLink } from '../../lib/panelLink'
+import { shareLink, useLarge } from '../../lib/panelLink'
 import { Button } from '../Button'
 import { Icon } from '../Icon'
 import type { OpenOnMount } from '../lazy'
@@ -10,6 +10,7 @@ import type { PanelTools, RunPanelMenuProps } from '../RunPanelMenu'
 import { SaveItems, TableItem, useChartTools, useNote } from './chartTools'
 import { Dialog } from './Dialog'
 import { actOnPlace, PlaceItems } from './PlaceItems'
+import { actOnSize, SizeItem } from './SizeItem'
 import './sdk.css'
 
 export type { PanelTools, RunPanelMenuProps }
@@ -30,16 +31,13 @@ export const RunPanelMenu = ({
   const [jsonCopied, copyJson] = useClipboard()
   const [saved, say] = useNote()
   const charts = useChartTools(title, target, say)
-  const full = document.fullscreenElement !== null && document.fullscreenElement === target.current
+  const large = useLarge(id)
   const aiText = tools.ai ?? `${title}\n${json(tools.data)}`
   const note = saved || (aiCopied ? 'Copied for AI' : linkCopied ? 'Link copied' : '')
 
   const act = (value: string) => {
-    if (actOnPlace(place, value)) return
-    if (value === 'full') {
-      if (full) void document.exitFullscreen()
-      else void target.current?.requestFullscreen?.().catch(() => undefined)
-    } else if (value === 'inspect') setInspecting(true)
+    if (actOnPlace(place, value) || actOnSize(id, large, value)) return
+    if (value === 'inspect') setInspecting(true)
     else if (value === 'ai') void copyAi(aiText)
     else if (value === 'link') void copyLink(shareLink(id))
     else charts.act(value)
@@ -53,12 +51,7 @@ export const RunPanelMenu = ({
         </MenuTrigger>
         <MenuContent aria-label={`${title} actions`} align="end">
           <PlaceItems place={place} />
-          {place ? null : (
-            <MenuItem value="full">
-              <Icon name="expand" />
-              {full ? 'Exit fullscreen' : 'View fullscreen'}
-            </MenuItem>
-          )}
+          {place ? null : <SizeItem id={id} panel={target} />}
           <TableItem panel={target} />
           <MenuItem value="inspect">
             <Icon name="code" />

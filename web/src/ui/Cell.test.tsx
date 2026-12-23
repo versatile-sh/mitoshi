@@ -109,14 +109,14 @@ describe('panel sizes in the stylesheets', () => {
     expect(kit).not.toContain('both-edges')
   })
 
-  it('maps each size to its token and lifts the cap only for flow, grow and fullscreen, and bounds fill by its page', () => {
+  it('maps each size to its token and lifts the cap only for flow, grow and a maximised panel, and bounds fill by its page', () => {
     expect(ruleOf(".cell[data-panel-size='s']")).toContain('--panel-max: var(--panel-max-s)')
     expect(ruleOf(".cell[data-panel-size='m']")).toContain('--panel-max: var(--panel-max-m)')
     expect(ruleOf(".cell[data-panel-size='flow'] > .cell-body")).toContain('max-block-size: none')
     expect(ruleOf(".cell[data-panel-size='grow'] > .cell-body")).toContain('max-block-size: none')
-    expect(ruleOf('.cell:fullscreen > .cell-body')).toContain('max-block-size: none')
+    expect(parts).toMatch(/\.page \.cell\[data-large\] > \.cell-body \{[^}]*max-block-size: none/)
     expect(ruleOf(".cell[data-panel-size='fill']")).toContain('max-block-size: 100%')
-    expect(kit.match(/max-block-size: none/g)).toHaveLength(3)
+    expect(kit.match(/max-block-size: none/g)).toHaveLength(2)
   })
 
   it('stretches a fill panel to the height left under the page head, never a fixed screen fraction', () => {
