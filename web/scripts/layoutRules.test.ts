@@ -76,8 +76,8 @@ describe('scan', () => {
     expect(rulesOf('.cell { overflow: visible; }')).toEqual([])
   })
 
-  it('reads the subject of a selector, and lets a fullscreen panel fill the screen', () => {
-    expect(rulesOf('.cell:fullscreen > .cell-body { max-block-size: none; }')).toEqual([])
+  it('reads the subject of a selector, and lets a maximised panel fill the page', () => {
+    expect(rulesOf('.page .cell[data-large] > .cell-body { max-block-size: none; }')).toEqual([])
     expect(rulesOf('.cell:hover .panel-menu-btn { max-block-size: none; }')).toEqual([])
     expect(rulesOf('.cell-head, .cell-body { max-block-size: none; }')).toEqual(['unbounded-panel'])
     expect(rulesOf(".cell[data-panel-size='flow'] > .cell-body { max-block-size: none; }")).toEqual([
