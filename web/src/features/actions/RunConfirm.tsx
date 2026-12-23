@@ -1,5 +1,5 @@
 import type { Run } from '../../model/types'
-import { Button, Dialog } from '../../ui'
+import { Button, Dialog, DialogActions } from '../../ui'
 import { ConfirmView } from './ActionDialog'
 import type { ActionPath } from './types'
 import type { GitHubActions } from './useGitHubActions'
@@ -68,11 +68,11 @@ export const RunConfirm = ({ ask, run, gh, stays = false, onClose }: RunConfirmP
       {answer ? (
         <div className="gh-confirm">
           <p role="status">{answer.message}</p>
-          <div className="gh-confirm-actions">
+          <DialogActions>
             <Button variant="primary" autoFocus onClick={onClose}>
               Close
             </Button>
-          </div>
+          </DialogActions>
         </div>
       ) : (
         <ConfirmView

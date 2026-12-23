@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useConfig } from '../../app/config'
-import { Button, Dialog, ErrorState, SelectField, TextField, Tip } from '../../ui'
+import { Button, Dialog, DialogActions, ErrorState, SelectField, TextField, Tip } from '../../ui'
 import { useQuarantineMutation, useUnquarantineMutation, type QuarantineArg } from './api'
 import { endOf, termText, terms, type Term } from './quarantine'
 import type { Quarantine } from './types'
@@ -85,14 +85,14 @@ export const QuarantineDialog = ({ target, onClose }: { target: QuarantineTarget
           }}
         />
         {isError ? <ErrorState error={error} /> : null}
-        <div className="fk-form-actions">
+        <DialogActions>
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button variant="primary" type="submit" disabled={isLoading}>
             Quarantine
           </Button>
-        </div>
+        </DialogActions>
       </form>
     </Dialog>
   )

@@ -1,182 +1,312 @@
-import { createElement, lazy, useState, type ReactNode } from 'react'
+import { part, type Loaded } from '../lib/part'
 import type { Route } from './route'
 
-type PageFn<P extends object> = (props: P) => ReactNode
-type Entry<P extends object> = { Page: PageFn<P>; warm: () => Promise<void> }
-
-const entry = <M, P extends object>(load: () => Promise<M>, pick: (m: M) => PageFn<P>): Entry<P> => {
-  const Lazy = lazy(() => load().then((m) => ({ default: pick(m) })))
-  let ready: PageFn<P> | undefined
-  const Page = (props: P) => {
-    const [Body] = useState<PageFn<P>>(() => ready ?? Lazy)
-    return createElement(Body, props)
-  }
-  const warm = async (): Promise<void> => {
-    ready = pick(await load())
-  }
-  return { Page, warm }
-}
-
 const pages = {
-  access: entry(
+  access: part(
     () => import('../features/access/AccessPage'),
     (m) => m.AccessPage,
   ),
-  policy: entry(
+  policy: part(
     () => import('../features/policy/PolicyPage'),
     (m) => m.PolicyPage,
   ),
-  compliance: entry(
+  compliance: part(
     () => import('../features/compliance/CompliancePage'),
     (m) => m.CompliancePage,
   ),
-  cost: entry(
+  cost: part(
     () => import('../features/cost/CostPage'),
     (m) => m.CostPage,
   ),
-  trends: entry(
+  trends: part(
     () => import('../features/trends/FleetTrendsPage'),
     (m) => m.FleetTrendsPage,
   ),
-  delivery: entry(
+  delivery: part(
     () => import('../features/delivery/DeliveryPage'),
     (m) => m.DeliveryPage,
   ),
-  tuning: entry(
+  tuning: part(
     () => import('../features/tuning/TuningPage'),
     (m) => m.TuningPage,
   ),
-  alerting: entry(
+  alerting: part(
     () => import('../features/alerting/AlertingPage'),
     (m) => m.AlertingPage,
   ),
-  audit: entry(
+  audit: part(
     () => import('../features/audit/AuditPage'),
     (m) => m.AuditPage,
   ),
-  login: entry(
+  login: part(
     () => import('../features/login/LoginPage'),
     (m) => m.LoginPage,
   ),
-  setup: entry(
+  setup: part(
     () => import('../features/setup/SetupPage'),
     (m) => m.SetupPage,
   ),
-  integrations: entry(
+  integrations: part(
     () => import('../features/integrations/IntegrationsPage'),
     (m) => m.IntegrationsPage,
   ),
-  local: entry(
+  local: part(
     () => import('../features/local/LocalPage'),
     (m) => m.LocalPage,
   ),
-  pr: entry(
+  pr: part(
     () => import('../features/prs/PrPage'),
     (m) => m.PrPage,
   ),
-  insights: entry(
+  insights: part(
     () => import('../features/insights/FleetInsightsPage'),
     (m) => m.FleetInsightsPage,
   ),
-  logs: entry(
+  logs: part(
     () => import('../features/logs/LogsPage'),
     (m) => m.LogsPage,
   ),
-  failures: entry(
+  failures: part(
     () => import('../features/failures/FleetFailuresPage'),
     (m) => m.FleetFailuresPage,
   ),
-  prs: entry(
+  prs: part(
     () => import('../features/prs/FleetPrsPage'),
     (m) => m.FleetPrsPage,
   ),
-  flaky: entry(
+  flaky: part(
     () => import('../features/flaky/FlakyPage'),
     (m) => m.FlakyPage,
   ),
-  profile: entry(
+  profile: part(
     () => import('../features/livetests/ProfilePage'),
     (m) => m.ProfilePage,
   ),
-  e2e: entry(
+  e2e: part(
     () => import('../features/e2e/E2EPage'),
     (m) => m.E2EPage,
   ),
-  interface: entry(
+  interface: part(
     () => import('../features/interface/InterfacePage'),
     (m) => m.InterfacePage,
   ),
-  runs: entry(
+  runs: part(
     () => import('../features/runs/FleetRunsPage'),
     (m) => m.FleetRunsPage,
   ),
-  repos: entry(
+  repos: part(
     () => import('../features/repos/ReposPage'),
     (m) => m.ReposPage,
   ),
-  repo: entry(
+  repo: part(
     () => import('../features/scope/RepoScope'),
     (m) => m.RepoScope,
   ),
-  run: entry(
+  run: part(
     () => import('../features/run/RunPage'),
     (m) => m.RunPage,
   ),
-  replay: entry(
+  replay: part(
     () => import('../features/replay/ReplayPage'),
     (m) => m.ReplayPage,
   ),
-  queue: entry(
+  queue: part(
     () => import('../features/queue/FleetQueuePage'),
     (m) => m.FleetQueuePage,
   ),
-  settings: entry(
+  settings: part(
     () => import('../features/settings/SettingsPage'),
     (m) => m.SettingsPage,
   ),
 }
 
-export const AccessPage = pages.access.Page
-export const PolicyPage = pages.policy.Page
-export const CompliancePage = pages.compliance.Page
-export const CostPage = pages.cost.Page
-export const FleetTrendsPage = pages.trends.Page
-export const DeliveryPage = pages.delivery.Page
-export const TuningPage = pages.tuning.Page
-export const AlertingPage = pages.alerting.Page
-export const AuditPage = pages.audit.Page
-export const LoginPage = pages.login.Page
-export const SetupPage = pages.setup.Page
-export const IntegrationsPage = pages.integrations.Page
-export const LocalPage = pages.local.Page
-export const PrPage = pages.pr.Page
-export const FleetInsightsPage = pages.insights.Page
-export const LogsPage = pages.logs.Page
-export const FleetFailuresPage = pages.failures.Page
-export const FleetPrsPage = pages.prs.Page
-export const FlakyPage = pages.flaky.Page
-export const ProfilePage = pages.profile.Page
-export const E2EPage = pages.e2e.Page
-export const InterfacePage = pages.interface.Page
-export const FleetRunsPage = pages.runs.Page
-export const ReposPage = pages.repos.Page
-export const FleetQueuePage = pages.queue.Page
-export const RepoScope = pages.repo.Page
-export const RunPage = pages.run.Page
-export const ReplayPage = pages.replay.Page
-export const SettingsPage = pages.settings.Page
+export const AccessPage = pages.access
+export const PolicyPage = pages.policy
+export const CompliancePage = pages.compliance
+export const CostPage = pages.cost
+export const FleetTrendsPage = pages.trends
+export const DeliveryPage = pages.delivery
+export const TuningPage = pages.tuning
+export const AlertingPage = pages.alerting
+export const AuditPage = pages.audit
+export const LoginPage = pages.login
+export const SetupPage = pages.setup
+export const IntegrationsPage = pages.integrations
+export const LocalPage = pages.local
+export const PrPage = pages.pr
+export const FleetInsightsPage = pages.insights
+export const LogsPage = pages.logs
+export const FleetFailuresPage = pages.failures
+export const FleetPrsPage = pages.prs
+export const FlakyPage = pages.flaky
+export const ProfilePage = pages.profile
+export const E2EPage = pages.e2e
+export const InterfacePage = pages.interface
+export const FleetRunsPage = pages.runs
+export const ReposPage = pages.repos
+export const FleetQueuePage = pages.queue
+export const RepoScope = pages.repo
+export const RunPage = pages.run
+export const ReplayPage = pages.replay
+export const SettingsPage = pages.settings
 
-const isPage = (name: string): name is keyof typeof pages => Object.hasOwn(pages, name)
-
-const codeOf = (route: Route): string => {
-  if (route.name === 'pick') return route.tab
-  return route.name === 'run' && route.tests?.replay ? 'replay' : route.name
+/** The tabs of a repository whose code loads apart from the page. */
+export const repoParts = {
+  runs: part(
+    () => import('../features/runs/RunsTab'),
+    (m) => m.RunsTab,
+  ),
+  workflows: part(
+    () => import('../features/workflows/WorkflowsTab'),
+    (m) => m.WorkflowsTab,
+  ),
+  prs: part(
+    () => import('../features/prs/PrsTab'),
+    (m) => m.PrsTab,
+  ),
+  insights: part(
+    () => import('../features/insights/InsightsTab'),
+    (m) => m.InsightsTab,
+  ),
+  failures: part(
+    () => import('../features/failures/FailuresTab'),
+    (m) => m.FailuresTab,
+  ),
+  logs: part(
+    () => import('../features/logs/LogsTab'),
+    (m) => m.LogsTab,
+  ),
+  trends: part(
+    () => import('../features/trends/TrendsTab'),
+    (m) => m.TrendsTab,
+  ),
 }
 
-/** Loads the code of the page a route opens and keeps it, so the swap mounts the page and not a placeholder. */
-export const preload = async (route: Route): Promise<void> => {
-  const name = codeOf(route)
-  if (!isPage(name)) return
-  const section = route.name === 'settings' && route.tab && isPage(route.tab) ? route.tab : null
-  await Promise.all([pages[name].warm(), section ? pages[section].warm() : null])
+/** The sections of Settings whose code loads apart from the page. */
+export const settingsParts = {
+  ai: part(
+    () => import('../features/settings/AiTab'),
+    (m) => m.AiTab,
+  ),
+  orgs: part(
+    () => import('../features/settings/OrgsTab'),
+    (m) => m.OrgsTab,
+  ),
+  cost: part(
+    () => import('../features/settings/CostTab'),
+    (m) => m.CostTab,
+  ),
+  extensions: part(
+    () => import('../features/extensions/ExtensionsTab'),
+    (m) => m.ExtensionsTab,
+  ),
+  access: pages.access,
+  policy: pages.policy,
+  compliance: pages.compliance,
+  audit: pages.audit,
+  integrations: pages.integrations,
 }
+
+export const Dashboard = part(
+  () => import('../features/overview/Dashboard'),
+  (m) => m.Dashboard,
+)
+export const WorkflowFileView = part(
+  () => import('../features/workflows/WorkflowFileView'),
+  (m) => m.WorkflowFileView,
+)
+export const PrPipeline = part(
+  () => import('../features/prs/PrPipeline'),
+  (m) => m.PrPipeline,
+)
+export const RunTests = part(
+  () => import('../features/e2e/RunTests'),
+  (m) => m.RunTests,
+)
+export const RunSurface = part(
+  () => import('../features/interface/RunSurface'),
+  (m) => m.RunSurface,
+)
+export const BrowserFailures = part(
+  () => import('../features/e2e/BrowserFailures'),
+  (m) => m.BrowserFailures,
+)
+
+const oneOf = (parts: Readonly<Record<string, Loaded>>, name: string | undefined): Loaded[] => {
+  const found = name !== undefined && Object.hasOwn(parts, name) ? parts[name] : undefined
+  return found ? [found] : []
+}
+
+const pageCode = (route: Route): Loaded[] => {
+  switch (route.name) {
+    case 'pick':
+      return [pages[route.tab]]
+    case 'runs':
+    case 'prs':
+      return [route.repo ? pages.repo : pages[route.name]]
+    case 'run':
+      return [route.tests?.replay ? pages.replay : pages.run]
+    default:
+      return oneOf(pages, route.name)
+  }
+}
+
+const tabCode = (route: Route): Loaded[] => {
+  switch (route.name) {
+    case 'overview':
+      return route.tab === 'dashboard' ? [Dashboard] : []
+    case 'repo':
+      return [...oneOf(repoParts, route.tab), ...(route.view === 'file' ? [WorkflowFileView] : [])]
+    case 'runs':
+    case 'prs':
+      return route.repo ? [repoParts[route.name]] : []
+    case 'run':
+      return route.tab === 'tests' && !route.tests?.replay ? [RunTests] : []
+    case 'pr':
+      return route.tab === 'pipeline' ? [PrPipeline] : []
+    case 'settings':
+      return oneOf(settingsParts, route.tab)
+    default:
+      return []
+  }
+}
+
+const besideOf = (route: Route): Loaded[] => {
+  switch (route.name) {
+    case 'overview':
+      return [Dashboard]
+    case 'repo':
+    case 'runs':
+    case 'prs':
+      return [...Object.values(repoParts), WorkflowFileView]
+    case 'run':
+      return [RunTests, RunSurface, BrowserFailures]
+    case 'pr':
+      return [PrPipeline]
+    case 'settings':
+      return Object.values(settingsParts)
+    default:
+      return []
+  }
+}
+
+/** The code that the page and the tab of a route are drawn with. */
+export const codeOf = (route: Route): Loaded[] => [...pageCode(route), ...tabCode(route)]
+
+const { login: _login, setup: _setup, ...inTheFrame } = pages
+
+/** All the code of the portal in the order in which a reader may need it: the page on screen, its other tabs, then the pages one click away. */
+export const codeAhead = (route: Route): Loaded[] => [
+  ...codeOf(route),
+  ...besideOf(route),
+  pages.run,
+  RunTests,
+  pages.repo,
+  ...Object.values(repoParts),
+  pages.pr,
+  PrPipeline,
+  ...Object.values(inTheFrame),
+  RunSurface,
+  BrowserFailures,
+  ...Object.values(settingsParts),
+]
