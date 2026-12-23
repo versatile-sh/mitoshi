@@ -69,8 +69,12 @@ describe('the question before a run is cancelled', () => {
     expect(ask([running(2)]).happens).toBe('1 running job of ci #1118 stops now, and no other job starts.')
     expect(ask([queued(1), queued(2)]).happens).toBe('No job of ci #1118 has started yet, and none will.')
     expect(ask([passed(1), queued(2)]).happens).toBe(
-      'No job of ci #1118 is running right now, and no other job starts.',
+      'The waiting job of ci #1118 never starts, and the run ends now.',
     )
+    expect(ask([passed(1), queued(2), queued(3)]).happens).toBe(
+      'The 2 waiting jobs of ci #1118 never start, and the run ends now.',
+    )
+    expect(ask([passed(1), passed(2)]).happens).toBe('No other job of ci #1118 starts, and the run ends now.')
     expect(ask().happens).toBe('The running jobs of ci #1118 stop now, and no other job starts.')
   })
 

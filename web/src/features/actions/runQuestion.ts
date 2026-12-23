@@ -67,9 +67,12 @@ const stopped = (run: string, jobs: readonly JobView[]): string => {
   const running = jobs.filter((j) => j.status === 'in_progress').length
   if (running > 0)
     return `${plural(running, 'running job')} of ${run} ${running === 1 ? 'stops' : 'stop'} now, and no other job starts.`
-  return jobs.some((j) => j.status === 'completed')
-    ? `No job of ${run} is running right now, and no other job starts.`
-    : `No job of ${run} has started yet, and none will.`
+  const waiting = jobs.filter((j) => j.status !== 'completed').length
+  if (waiting === 0) return `No other job of ${run} starts, and the run ends now.`
+  if (waiting === jobs.length) return `No job of ${run} has started yet, and none will.`
+  return waiting === 1
+    ? `The waiting job of ${run} never starts, and the run ends now.`
+    : `The ${waiting} waiting jobs of ${run} never start, and the run ends now.`
 }
 
 const kept = (jobs: readonly JobView[]): string => {
