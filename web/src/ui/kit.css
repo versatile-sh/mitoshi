@@ -322,6 +322,10 @@ button.segmented-item {
   color: var(--muted);
   font-size: var(--text-meta);
 }
+.stat-head > .panel-about::before {
+  margin-inline-end: var(--space-1);
+  content: '·' / '';
+}
 .cell-actions {
   display: flex;
   flex: 0 1 auto;

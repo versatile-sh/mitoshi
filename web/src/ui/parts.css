@@ -691,6 +691,7 @@ h1.page-title {
     display: contents;
   }
   .page-head:has(> .page-actions) .page-views:has(> .tabs) {
+    margin-inline-end: 0;
     grid-area: views;
   }
   .page-head:has(> .page-actions) .page-views:has(> .tabs) + .page-tools {
