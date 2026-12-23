@@ -395,6 +395,46 @@ jobs:
           path: docs/site/lighthouse-runs
           if-no-files-found: ignore
 
+  vxtest-trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [go, native]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/go-setup
+        with:
+          build: race
+          keep: "false"
+      - uses: ./.github/actions/tools
+        with:
+          names: govulncheck vlint vxc
+      - name: The same tests with vxtest and with go test
+        run: |
+          mkdir "$RUNNER_TEMP/trial"
+          cd "$RUNNER_TEMP/trial"
+          run() { local name=$1; shift; echo "== $name: $*"; (cd "$GITHUB_WORKSPACE" && time "$@") > "$name.json" 2> "$name.err" || echo "exit $?"; tail -n 5 "$name.err"; }
+          run first vxtest -all -race -build ${{ matrix.build }} -json ./...
+          du -sm "$(go env GOCACHE)" "$(go env GOCACHE)/vxtest" ~/.cache/vxc
+          run second vxtest -all -race -build ${{ matrix.build }} -json ./...
+          run go go test -race -count=1 -json ./...
+          for name in first second go; do
+            jq -r 'select(.Action == "pass" and .Test) | "\(.Package) \(.Test)"' "$name.json" | sort > "$name.txt"
+            jq -r 'select(.Action == "skip" and .Test) | "\(.Package) \(.Test)"' "$name.json" | sort > "$name.skipped"
+          done
+          wc -l ./*.txt ./*.skipped
+          diff go.txt first.txt && diff go.txt second.txt && diff go.skipped first.skipped && diff go.skipped second.skipped && echo "the same tests passed and were skipped in all three"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: vxtest-trial-${{ matrix.build }}
+          retention-days: 7
+          path: ${{ runner.temp }}/trial
+
   ci-ok:
     name: ${{ (github.event_name != 'pull_request' || github.event.label.name == 'ci') && 'ci-ok' || 'ci was not asked for' }}
     if: always() && (github.event_name != 'pull_request' || github.event.label.name == 'ci')
