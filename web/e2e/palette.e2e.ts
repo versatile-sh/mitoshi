@@ -1,15 +1,31 @@
 import { expect, test, type Page } from '@playwright/test'
+import { at, placeOf } from './open'
 
-const labels = (page: Page) => page.locator('[data-slot="palette-label"]').allTextContents()
+const LABEL = '[data-slot="palette-label"]'
 
-const openPalette = async (page: Page) => {
-  await page.goto('/?demo')
+/** The rows as a person sees them: each stands in the page by its id and is put in its place with a transform. */
+const labels = (page: Page): Promise<string[]> =>
+  page
+    .getByRole('option')
+    .evaluateAll(
+      (rows, label) =>
+        rows
+          .toSorted((a, b) => Number(a.ariaPosInSet) - Number(b.ariaPosInSet))
+          .map((row) => row.querySelector(label)?.textContent ?? ''),
+      LABEL,
+    )
+
+const openPalette = async (page: Page, place = '/') => {
+  await page.goto(at(place))
+  await page.getByRole('button', { name: 'Search or jump to' }).waitFor()
   await page.waitForLoadState('networkidle')
   await page.keyboard.press('Control+k')
   const input = page.getByRole('combobox', { name: 'Command palette' })
   await input.waitFor()
   return input
 }
+
+const marked = (page: Page) => page.locator('[role="option"][data-highlighted]')
 
 test.describe('command palette', () => {
   test.beforeEach(({}, info) => {
@@ -30,12 +46,59 @@ test.describe('command palette', () => {
     }
   })
 
-  test('narrows the list while the query grows, with no row left over from a shorter one', async ({
+  test('has the closest name on top at every letter', async ({ page }) => {
+    const input = await openPalette(page)
+    await page.keyboard.type('settings', { delay: 20 })
+    await expect.poll(() => labels(page).then((l) => l[0])).toBe('Settings')
+    await expect(input).toHaveValue('settings')
+    await input.fill('')
+    for (const letter of 'runs') {
+      await page.keyboard.type(letter)
+      await expect.poll(() => labels(page).then((l) => l[0]?.toLowerCase().startsWith('r'))).toBe(true)
+    }
+    await expect.poll(() => labels(page).then((l) => l[0])).toBe('Runs')
+  })
+
+  test('keeps the row of a result while its name is typed, and underlines the letters', async ({ page }) => {
+    await openPalette(page)
+    await page.keyboard.type('mi')
+    const row = page.getByRole('option').filter({ has: page.locator(LABEL, { hasText: /^mitoshi$/ }) })
+    await expect(row.first().locator(`${LABEL} mark`)).toHaveText('mi')
+    await row.first().evaluate((el) => el.setAttribute('data-seen', ''))
+    await page.keyboard.type('toshi', { delay: 30 })
+    await expect
+      .poll(() => row.first().locator(`${LABEL} mark`).allTextContents())
+      .toEqual(expect.arrayContaining(['mi']))
+    await expect
+      .poll(async () => (await row.first().locator(`${LABEL} mark`).allTextContents()).join(''))
+      .toBe('mitoshi')
+    await expect(row.first()).toHaveAttribute('data-seen', '')
+  })
+
+  test('is driven from the keyboard: the marked row is always in sight', async ({ page }) => {
+    await openPalette(page)
+    await page.keyboard.press('End')
+    await expect(marked(page)).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Home')
+    await expect(marked(page)).toHaveAttribute('aria-posinset', '1')
+    await expect(marked(page)).toBeInViewport({ ratio: 1 })
+    await page.keyboard.type('failures')
+    await expect.poll(() => labels(page).then((l) => l[0])).toBe('Failures')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => placeOf(page)).toBe('/failures')
+    await expect(page.getByRole('combobox', { name: 'Command palette' })).toHaveCount(0)
+  })
+
+  test('opens the actions of the marked result with Tab and gives the focus back to the field', async ({
     page,
   }) => {
     const input = await openPalette(page)
-    await page.keyboard.type('settings', { delay: 20 })
-    await expect.poll(() => labels(page)).toEqual(['Settings'])
-    await expect(input).toHaveValue('settings')
+    await page.keyboard.type('vtc')
+    await expect.poll(() => labels(page).then((l) => l[0])).toBe('vtc')
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('menu')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await expect(input).toBeFocused()
   })
 })

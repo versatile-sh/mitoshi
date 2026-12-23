@@ -7,21 +7,21 @@ import {
   MenuItem,
   MenuSeparator,
 } from '@ui-sdk/react/menu'
+import { DONE_MS, pause, why } from '../answer'
 import type { ContextMenuItem, ContextMenuPlace, ContextMenuProps } from '../ContextMenu'
 import { Icon } from '../Icon'
 import { useKept } from '../useKept'
 import './sdk.css'
 
-const DONE_MS = 650
 const EDGE = 8
 const POINTER = 2
 const FINGER = 16
 const GAP = 4
 
-const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
-
-const why = (error: unknown): string =>
-  error instanceof Error && error.message ? error.message : 'This did not work'
+const heir = (place: ContextMenuPlace | null): HTMLElement | null => {
+  const to = place?.back ?? place?.from
+  return to instanceof HTMLElement ? to : null
+}
 
 const around = ({ at, from }: ContextMenuPlace) => {
   if (!at) return from
@@ -105,7 +105,7 @@ export const ContextMenu = ({ open, place, label, groups, onAct, onClose }: Cont
           align="start"
           sideOffset={place?.at ? 0 : GAP}
           collisionPadding={EDGE}
-          finalFocus={() => (place?.from instanceof HTMLElement ? place.from : null)}
+          finalFocus={() => heir(place)}
         >
           {shown.groups.map((group, i) => (
             <Fragment key={group.items[0]?.id ?? i}>
