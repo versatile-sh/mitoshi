@@ -49,7 +49,18 @@ const reasonText: Record<string, (provider: string) => string> = {
   github_refused: () => 'GitHub did not finish the sign-in. Try again.',
   account_blocked: () => 'This account was turned off. Ask an administrator.',
   session_not_stored: () => 'Mitoshi could not save your session. Try again in a minute.',
+  github_account_taken: () =>
+    'This GitHub account is already linked to another sign-in. Choose another account, or ask an administrator.',
+  another_github_account: () =>
+    'You are linked to another GitHub account. Choose that one, or ask an administrator.',
+  github_account_pinned: () => 'An administrator named another GitHub account for you. Choose that one.',
 }
+
+const withReason = new Set(['login_failed', 'link_refused'])
+
+/** Where the link with GitHub starts. After a refusal GitHub asks which account to use, or it would answer with the same one. */
+export const linkAddress = (said: LoginSaid): string =>
+  said.error ? '/auth/link?account=choose' : '/auth/link'
 
 const requestId = /^[A-Za-z0-9_-]{1,64}$/
 
@@ -60,7 +71,7 @@ export const loginProblem = (
 ): { text: string; request: string | null } | null => {
   if (!said.error) return null
   const name = providers.find((p) => p.id === said.provider)?.name ?? 'the provider'
-  const because = said.error === 'login_failed' ? own(reasonText, said.reason ?? '') : undefined
+  const because = withReason.has(said.error) ? own(reasonText, said.reason ?? '') : undefined
   return {
     text: because?.(name) ?? own(errorText, said.error) ?? 'Sign-in failed. Try again.',
     request: said.request && requestId.test(said.request) ? said.request : null,

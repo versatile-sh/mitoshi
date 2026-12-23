@@ -2,7 +2,7 @@ import { useConfig } from '../../app/config'
 import { Logo, Wordmark } from '../../shell/Logo'
 import { Banner, ErrorState, Icon, Skeleton, RouteLink, type IconName } from '../../ui'
 import { useProvidersQuery } from './api'
-import { loginProblem, type AuthProvider, type LoginSaid } from './read'
+import { linkAddress, loginProblem, type AuthProvider, type LoginSaid } from './read'
 import './login.css'
 import { GuidedEmpty, docsAction } from '../onboarding/empty'
 
@@ -21,22 +21,22 @@ const Providers = ({ providers }: { providers: AuthProvider[] }) => (
   </ul>
 )
 
-const Link = () => (
+const Link = ({ said }: { said: LoginSaid }) => (
   <div className="lg-link">
     <p>
       You are signed in with your company identity. Link your GitHub account so mitoshi can show only the
       repositories you can read.
     </p>
-    <a className="btn btn-primary lg-provider" href="/auth/link">
+    <a className="btn btn-primary lg-provider" href={linkAddress(said)}>
       <Icon name="link" />
-      <span className="btn-label">Link GitHub account</span>
+      <span className="btn-label">{said.error ? 'Choose a GitHub account' : 'Link GitHub account'}</span>
     </a>
   </div>
 )
 
-const Body = ({ linkPending }: { linkPending: boolean }) => {
+const Body = ({ linkPending, said }: { linkPending: boolean; said: LoginSaid }) => {
   const { data, isLoading, isError, error, refetch } = useProvidersQuery()
-  if (linkPending) return <Link />
+  if (linkPending) return <Link said={said} />
   if (isLoading) return <Skeleton lines={3} />
   if (isError) return <ErrorState error={error} onRetry={() => void refetch()} />
   if (!data || data.length === 0)
@@ -87,7 +87,7 @@ export const LoginPage = ({ said }: { said: LoginSaid }) => {
             <span className="btn-label">Open the dashboard</span>
           </RouteLink>
         ) : (
-          <Body linkPending={config.user === 'sso'} />
+          <Body linkPending={config.user === 'sso'} said={said} />
         )}
         <p className="lg-note muted">
           You see the repositories your GitHub account can read, and those that an administrator opened to
