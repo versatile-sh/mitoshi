@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { demoAnswer } from './demoAnswer'
-import { at, placeOf } from './open'
+import { at, goTo, placeOf } from './open'
 import { REPO, RUN } from './pages'
 
 const TESTS = `/run/${RUN}?tab=tests`
@@ -222,11 +222,7 @@ test.describe('browser tests', () => {
     const picker = page.getByRole('button', { name: /^Repository/ })
     await open(page, `/tests/results/${REPO}?tab=flaky`)
     await expect(picker).toContainText(REPO)
-    for (const next of ['/', '/tests'])
-      await page.evaluate((to) => {
-        history.pushState(null, '', to)
-        dispatchEvent(new PopStateEvent('popstate'))
-      }, at(next))
+    for (const place of ['/', '/tests']) await goTo(page, place)
     await expect(picker).toContainText('All')
     await page.reload()
     await expect(picker).toContainText('All')
