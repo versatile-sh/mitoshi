@@ -15,9 +15,9 @@ const blank = (provider: string): ResolveArgs => ({
 })
 
 const Result = ({ args }: { args: ResolveArgs }) => {
-  const { data, isFetching, isError, error } = useResolveQuery(args)
-  if (isFetching) return <Skeleton lines={3} />
+  const { currentData: data, isError, error } = useResolveQuery(args)
   if (isError) return <ErrorState error={error} />
+  if (data === undefined) return <Skeleton lines={3} />
   if (!data) return <Note>The server answered with something unreadable.</Note>
   return (
     <div className="ac-result">

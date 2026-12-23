@@ -1,10 +1,17 @@
-import { createApi, fetchBaseQuery, type BaseQueryFn } from '@reduxjs/toolkit/query/react'
+import {
+  buildCreateApi,
+  coreModule,
+  fetchBaseQuery,
+  reactHooksModule,
+  type BaseQueryFn,
+} from '@reduxjs/toolkit/query/react'
 import type { RepoSync, RunSummary, RunView, Sample, TrendPoint } from '../model/types'
 import { isRepoSyncs, isRunSummaries, isRunView, isSamples, isTrendPoints } from '../model/guards'
 import { redirectToLogin } from '../features/login/redirect'
 import { readRunTests, type RunTests } from '../features/livetests/types'
 import { readRunAttempts, type RunAttempts } from '../features/run/attempts'
 import { howOf, noteAsked, type ReadMode } from '../lib/reads'
+import { quietHooks } from './quiet'
 import { API_ROOT, createTransport, type Params, type Transport } from './transport'
 
 let transport: Transport = createTransport('demo')
@@ -73,6 +80,8 @@ export type RunKey = { repo: string; id: number; attempt: number }
 
 /** For how many seconds a page that is opened again shows what it has without asking the server. */
 const SEEN_LATELY_S = 60
+
+const createApi = buildCreateApi(coreModule(), reactHooksModule({ hooks: quietHooks }))
 
 export const api = createApi({
   reducerPath: 'api',

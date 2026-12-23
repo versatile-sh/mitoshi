@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { runHref } from '../../app/route'
 import { pendingPoll } from '../../api/api'
+import { withAsking } from '../../api/quiet'
 import { RouteLink } from '../../ui'
 import { useDraftEffectQuery } from './api'
 import { draftText, effectText, unjudgedText } from './effect'
@@ -35,7 +36,10 @@ export const EffectBox = ({ effect, counts }: { effect: Effect; counts: Counts |
 export const DraftBox = ({ draft, examples = false }: { draft: AlertDraft; examples?: boolean }) => {
   const settled = useSettled(draft)
   const [pending, setPending] = useState(0)
-  const { data, isError, isFetching } = useDraftEffectQuery(settled, pendingPoll(pending))
+  const { data, isError, asking } = useDraftEffectQuery(settled, {
+    ...pendingPoll(pending),
+    selectFromResult: withAsking,
+  })
   const left = data?.pending ?? 0
   if (left !== pending) setPending(left)
   if (isError) return <p className="fx-line muted">No preview: a value is missing or not valid.</p>
@@ -43,7 +47,7 @@ export const DraftBox = ({ draft, examples = false }: { draft: AlertDraft; examp
   const text = draftText(data.draft, data.now)
   const note = left > 0 ? `reading ${left} more` : unjudgedText(data.draft)
   return (
-    <div className="fx-box" aria-busy={isFetching}>
+    <div className="fx-box" aria-busy={asking}>
       <EffectStrip runs={data.runs} counts={data.draft} now={data.now} label={text} />
       <p className="fx-line" role="status">
         {text}

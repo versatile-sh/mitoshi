@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { withAsking } from '../../api/quiet'
 import { useConfig } from '../../app/config'
 import { Button, Dialog, ErrorState, Note, Picker, Skeleton, TextField } from '../../ui'
 import { AMOUNT_ERROR, draftOfBudget, putOfBudget, type BudgetDoc, type BudgetDraft } from './budget'
@@ -78,11 +79,12 @@ const Form = ({ doc, onClose }: { doc: BudgetDoc; onClose: () => void }) => {
 }
 
 const Loaded = ({ onClose }: { onClose: () => void }) => {
-  const { data, isError, error, isFetching, refetch } = useBudgetQuery(undefined, {
+  const { data, isError, error, asking, refetch } = useBudgetQuery(undefined, {
     refetchOnMountOrArgChange: true,
+    selectFromResult: withAsking,
   })
   if (isError) return <ErrorState error={error} onRetry={() => void refetch()} />
-  if (!data || isFetching) return <Skeleton lines={4} />
+  if (!data || asking) return <Skeleton lines={4} />
   return <Form key={data.version} doc={data} onClose={onClose} />
 }
 
