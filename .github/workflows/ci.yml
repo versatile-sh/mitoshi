@@ -279,6 +279,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/go-setup
+        with:
+          build: image
+          keep: "false"
+      - name: Give the image build the packages that Go compiled before
+        run: |
+          compiled=$(go env GOCACHE)
+          mkdir -p "$compiled"
+          docker build --output type=cacheonly --build-context compiled="$compiled" - << EOF
+          $(grep '^FROM node:' deploy/Dockerfile)
+          RUN --mount=type=bind,from=compiled,target=/compiled --mount=type=cache,target=/root/.cache/go-build cp -a /compiled/. /root/.cache/go-build/
+          EOF
       - name: Build the image
         run: docker build --file deploy/Dockerfile --target source --build-arg VERSION=ci --tag mitoshi:ci .
       - name: The image runs as a non-root user
