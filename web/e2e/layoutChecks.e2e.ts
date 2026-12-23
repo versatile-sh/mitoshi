@@ -214,4 +214,13 @@ test.describe('layoutChecks', () => {
     const under = await run(page, head(menu('<p style="margin:0">On GitHub</p>'), over))
     expect(overlaps(under.violations)).toHaveLength(1)
   })
+
+  test('a readout under the link that covers its row is reported, one above it is not', async ({ page }) => {
+    const row = (style: string) =>
+      `<style>.row-link::after{content:"";position:absolute;inset:0}</style><ul id="content" class="shell-content"><li style="position:relative;display:flex;gap:1rem"><a class="row-link" href="#/one" title="acme/web">acme/web</a><span data-tip="" style="${style}">12 runs</span></li></ul>`
+    const covered = (violations: { check: string }[]) =>
+      violations.filter((v) => v.check === 'covered-readout')
+    expect(covered((await run(page, row(''))).violations)).toHaveLength(1)
+    expect(covered((await run(page, row('position:relative;z-index:2'))).violations)).toEqual([])
+  })
 })

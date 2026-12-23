@@ -33,8 +33,8 @@ test.describe('the charts of a panel', () => {
 
   test('are a table on request, with a row per interval', async ({ page }) => {
     await open(page, TRENDS)
-    await pick(page, 'Runs', 'Show as table')
-    const table = page.getByRole('dialog', { name: 'Runs as a table' }).getByRole('table')
+    await pick(page, 'Runs by result', 'Show as table')
+    const table = page.getByRole('dialog', { name: 'Runs by result as a table' }).getByRole('table')
     await expect(table.getByRole('columnheader')).toHaveText([
       'From',
       'To',
@@ -62,12 +62,12 @@ test.describe('the charts of a panel', () => {
     test(`are saved as a drawing in the ${theme} theme that needs no other file`, async ({ page }) => {
       await seed(page, theme)
       await open(page, TRENDS)
-      const { file, body } = await saved(page, 'Runs', 'Download picture (SVG)')
+      const { file, body } = await saved(page, 'Runs by result', 'Download picture (SVG)')
       expect(file.suggestedFilename()).toMatch(/\.svg$/)
       const svg = body.toString()
-      const paper = await panel(page, 'Runs').evaluate((el) => getComputedStyle(el).backgroundColor)
+      const paper = await panel(page, 'Runs by result').evaluate((el) => getComputedStyle(el).backgroundColor)
       expect(svg).toContain(`fill="${paper}"`)
-      expect(svg).toContain('>Runs</text>')
+      expect(svg).toContain('>Runs by result</text>')
       expect(svg).toContain('>Failed</text>')
       expect(svg).not.toMatch(/var\(|<style|<script|href|url\(/)
       const shapes = await page.evaluate((text) => {
@@ -85,12 +85,12 @@ test.describe('the charts of a panel', () => {
     page,
   }) => {
     await open(page, TRENDS)
-    const box = await panel(page, 'Runs').locator('[data-chart]').boundingBox()
+    const box = await panel(page, 'Runs by result').locator('[data-chart]').boundingBox()
     const asked: string[] = []
     page.on('request', (r) => {
       if (/^https?:/.test(r.url())) asked.push(new URL(r.url()).pathname)
     })
-    const { file, body } = await saved(page, 'Runs', 'Download picture (PNG)')
+    const { file, body } = await saved(page, 'Runs by result', 'Download picture (PNG)')
     expect(file.suggestedFilename()).toMatch(/\.png$/)
     expect(body.subarray(1, 4).toString()).toBe('PNG')
     expect(body.readUInt32BE(16)).toBe(Math.round(((box?.width ?? 0) + EDGES) * DENSITY))
@@ -115,13 +115,13 @@ test.describe('the charts of a panel', () => {
   test('are not offered by the menu of a panel that has none', async ({ page }) => {
     await open(page, '#/?tab=health')
     await page.getByRole('button', { name: 'Menu of Health by repository', exact: true }).click()
-    await expect(page.getByRole('menuitem', { name: 'View' })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: 'Maximise' })).toBeVisible()
     await expect(page.getByRole('menuitem', { name: /table|picture|CSV/ })).toHaveCount(0)
   })
 
   test('give the room of a series that is switched off to the others', async ({ page }) => {
     await open(page, TRENDS)
-    const runs = panel(page, 'Runs')
+    const runs = panel(page, 'Runs by result')
     const passed = runs.getByRole('button', { name: /^Passed/ })
     const bars = runs.locator('.ch-layer')
     await expect(passed).toHaveAttribute('aria-pressed', 'true')
