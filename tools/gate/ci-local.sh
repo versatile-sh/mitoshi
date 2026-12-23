@@ -128,7 +128,8 @@ job_keycloak() {
 }
 
 job_reproducible() {
-  RELEASE_OS="linux windows" RELEASE_ARCH=amd64 "$root/tools/release/reproduce.sh"
+  GOPROXY="file://$(go env GOMODCACHE)/cache/download,$(go env GOPROXY)" \
+    RELEASE_OS="linux windows" RELEASE_ARCH=amd64 "$root/tools/release/reproduce.sh"
 }
 
 job_web() {

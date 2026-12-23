@@ -9,6 +9,7 @@ on:
       - go.mod
       - go.sum
       - mise.toml
+      - tools/gate/cross.sh
       - tools/gate/tools.sh
       - web/package.json
       - web/pnpm-lock.yaml
@@ -34,7 +35,7 @@ jobs:
             compile: go vet ./... && go build ./...
           - build: race
             compile: go list -race -test -export ./... > /dev/null
-          - build: cross
+          - build: release
             compile: tools/gate/cross.sh
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,7 +45,9 @@ jobs:
         with:
           build: ${{ matrix.build }}
       - name: Compile for ${{ matrix.build }}
-        run: ${{ matrix.compile }}
+        run: |
+          go mod download
+          ${{ matrix.compile }}
 
   tools:
     runs-on: ubuntu-latest
@@ -80,6 +83,21 @@ jobs:
         with:
           group: ${{ matrix.group }}
 
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [keycloak]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/container
+        with:
+          name: ${{ matrix.name }}
+
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -88,5 +106,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/web-setup
+        with:
+          store: "true"
       - uses: ./.github/actions/browser
       - uses: ./.github/actions/lhci
