@@ -1,0 +1,48 @@
+== Build the shop
+##[group]Run npm run build
+npm run build
+shell: /usr/bin/bash -e {0}
+##[endgroup]
+@0.6 
+> web-shop@4.18.0 build
+> next build
+
+@1.9    Next.js 16.2.1
+
+@2.2    Creating an optimized production build ...
+@71.4  Compiled successfully in 69s
+@71.6    Collecting page data ...
+@88.2    Generating static pages (0/214)
+@92.7    Generating static pages (53/214)
+@97.1    Generating static pages (107/214)
+@101.6    Generating static pages (160/214)
+@106.2  Generating static pages (214/214)
+@106.5    Finalizing page optimization ...
+
+@112.4 Route                        Size     First load
+ /                            6.2 kB       118 kB
+ /account                    11.7 kB       129 kB
+ /basket                      8.9 kB       124 kB
+ /checkout                   21.4 kB       146 kB
+ /orders                      7.3 kB       121 kB
+ /product/[id]               14.8 kB       137 kB
+ /search                     12.1 kB       131 kB
+ /stores                      9.6 kB       126 kB
+
+== Save the build
+##[group]Run actions/upload-artifact@v5
+with:
+  name: shop-build
+  path: build/
+  if-no-files-found: error
+  compression-level: 6
+##[endgroup]
+@0.4 With the provided path, there will be 2184 files uploaded
+Artifact name is valid!
+Root directory input is valid!
+@1.1 Beginning upload of artifact content to blob storage
+@3.3 Uploaded bytes 16777216
+@5.2 Uploaded bytes 33554432
+@6.1 Uploaded bytes 40265318
+Finished uploading artifact content to blob storage!
+@7.1 Artifact shop-build has been successfully uploaded! Final size is 40265318 bytes.

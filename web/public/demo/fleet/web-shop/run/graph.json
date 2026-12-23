@@ -1,32 +1,42 @@
 {
  "nodes": [
-  {"id":"install","label":"install","job_ids":[5032245996900],"status":"completed","conclusion":"success","pct":100,"duration_s":100,"queue_s":10,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-1"},
-  {"id":"lint","label":"lint","job_ids":[5032245996901],"status":"completed","conclusion":"success","pct":100,"duration_s":160,"queue_s":5,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-1"},
-  {"id":"typecheck","label":"typecheck","job_ids":[5032245996902],"status":"completed","conclusion":"success","pct":100,"duration_s":153,"queue_s":8,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-1"},
-  {"id":"unit#0","label":"unit (1/3)","job_ids":[5032245996903],"status":"completed","conclusion":"success","pct":100,"duration_s":250,"queue_s":2,"cpu_avg":null,"mem_peak_pct":null,"findings":1,"top_severity":"info","lane":"stage-2","matrix":{"group":"unit","index":0,"total":3}},
-  {"id":"unit#1","label":"unit (2/3)","job_ids":[5032245996904],"status":"completed","conclusion":"failure","pct":100,"duration_s":211,"queue_s":17,"cpu_avg":null,"mem_peak_pct":null,"findings":1,"top_severity":"high","lane":"stage-2","matrix":{"group":"unit","index":1,"total":3}},
-  {"id":"unit#2","label":"unit (3/3)","job_ids":[5032245996905],"status":"completed","conclusion":"success","pct":100,"duration_s":249,"queue_s":15,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-2","matrix":{"group":"unit","index":2,"total":3}},
-  {"id":"build","label":"build","job_ids":[5032245996906],"status":"completed","conclusion":"success","pct":100,"duration_s":255,"queue_s":8,"cpu_avg":67.7403240809445,"mem_peak_pct":60.56177727878094,"findings":1,"top_severity":"info","lane":"stage-2"},
-  {"id":"browser#0","label":"browser (1/4)","job_ids":[5032245996907],"status":"completed","conclusion":"success","pct":100,"duration_s":372,"queue_s":20,"cpu_avg":15.641844259081775,"mem_peak_pct":36.49378505360801,"findings":1,"top_severity":"low","lane":"stage-3","matrix":{"group":"browser","index":0,"total":4}},
-  {"id":"browser#1","label":"browser (2/4)","job_ids":[5032245996908],"status":"completed","conclusion":"success","pct":100,"duration_s":395,"queue_s":18,"cpu_avg":15.529472822148175,"mem_peak_pct":36.01856246823445,"findings":1,"top_severity":"low","lane":"stage-3","matrix":{"group":"browser","index":1,"total":4}},
-  {"id":"browser#2","label":"browser (3/4)","job_ids":[5032245996909],"status":"completed","conclusion":"success","pct":100,"duration_s":731,"queue_s":29,"cpu_avg":16.49789476372036,"mem_peak_pct":38.59957833774388,"findings":4,"top_severity":"medium","lane":"stage-3","matrix":{"group":"browser","index":2,"total":4}},
-  {"id":"browser#3","label":"browser (4/4)","job_ids":[5032245996910],"status":"completed","conclusion":"success","pct":100,"duration_s":349,"queue_s":75,"cpu_avg":16.899367128486954,"mem_peak_pct":38.08267657586839,"findings":2,"top_severity":"low","lane":"stage-3","matrix":{"group":"browser","index":3,"total":4}},
-  {"id":"preview","label":"preview","job_ids":[5032245996911],"status":"completed","conclusion":"success","pct":100,"duration_s":140,"queue_s":3,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-3"}
+  {"id":"install","label":"Install","job_ids":[5032259399700],"status":"completed","conclusion":"success","pct":100,"duration_s":72,"queue_s":6,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-1"},
+  {"id":"lint","label":"Lint","job_ids":[5032259399701],"status":"completed","conclusion":"success","pct":100,"duration_s":52,"queue_s":4,"cpu_avg":11.206055654248951,"mem_peak_pct":21.999999997206032,"findings":0,"lane":"stage-2"},
+  {"id":"types","label":"Type check","job_ids":[5032259399702],"status":"completed","conclusion":"success","pct":100,"duration_s":64,"queue_s":5,"cpu_avg":11.128391781712295,"mem_peak_pct":21.999999997206032,"findings":0,"lane":"stage-2"},
+  {"id":"unit","label":"Unit tests","job_ids":[5032259399703],"status":"completed","conclusion":"success","pct":100,"duration_s":166,"queue_s":4,"cpu_avg":79.3972225409488,"mem_peak_pct":55.17159738810733,"findings":1,"top_severity":"info","lane":"stage-2"},
+  {"id":"build","label":"Build","job_ids":[5032259399704],"status":"completed","conclusion":"success","pct":100,"duration_s":138,"queue_s":6,"cpu_avg":68.52194592599714,"mem_peak_pct":60.266023682197556,"findings":0,"lane":"stage-2"},
+  {"id":"api","label":"API tests","job_ids":[5032259399705],"status":"completed","conclusion":"success","pct":100,"duration_s":185,"queue_s":41,"cpu_avg":31.082964975870897,"mem_peak_pct":43.37454958586022,"findings":1,"top_severity":"info","lane":"stage-3"},
+  {"id":"image","label":"Docker image","job_ids":[5032259399706],"status":"completed","conclusion":"success","pct":100,"duration_s":151,"queue_s":8,"cpu_avg":48.529136742516656,"mem_peak_pct":49.53775142785162,"findings":1,"top_severity":"info","lane":"stage-3"},
+  {"id":"browser","label":"Browser tests","job_ids":[5032259399707],"status":"completed","conclusion":"failure","pct":100,"duration_s":708,"queue_s":5,"cpu_avg":25.859825803759858,"mem_peak_pct":40.24300151504576,"findings":2,"top_severity":"high","lane":"stage-3"},
+  {"id":"preview","label":"Deploy preview","job_ids":[5032259399708],"status":"completed","conclusion":"skipped","pct":100,"duration_s":0,"queue_s":0,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-4"},
+  {"id":"checks","label":"All checks","job_ids":[5032259399709],"status":"completed","conclusion":"failure","pct":100,"duration_s":6,"queue_s":3,"cpu_avg":null,"mem_peak_pct":null,"findings":1,"top_severity":"info","lane":"stage-5"}
  ],
  "edges": [
-  {"from":"build","to":"browser#0"},
-  {"from":"build","to":"browser#1"},
-  {"from":"build","to":"browser#2"},
-  {"from":"build","to":"browser#3"},
-  {"from":"build","to":"preview"},
+  {"from":"api","to":"checks"},
+  {"from":"api","to":"preview"},
+  {"from":"browser","to":"checks"},
+  {"from":"browser","to":"preview"},
+  {"from":"build","to":"api"},
+  {"from":"build","to":"browser"},
+  {"from":"build","to":"checks"},
+  {"from":"build","to":"image"},
+  {"from":"image","to":"checks"},
+  {"from":"image","to":"preview"},
   {"from":"install","to":"build"},
-  {"from":"install","to":"unit#0"},
-  {"from":"install","to":"unit#1"},
-  {"from":"install","to":"unit#2"}
+  {"from":"install","to":"checks"},
+  {"from":"install","to":"lint"},
+  {"from":"install","to":"types"},
+  {"from":"install","to":"unit"},
+  {"from":"lint","to":"checks"},
+  {"from":"preview","to":"checks"},
+  {"from":"types","to":"checks"},
+  {"from":"unit","to":"checks"}
  ],
  "lanes": [
   {"id":"stage-1","label":"Stage 1"},
   {"id":"stage-2","label":"Stage 2"},
-  {"id":"stage-3","label":"Stage 3"}
+  {"id":"stage-3","label":"Stage 3"},
+  {"id":"stage-4","label":"Stage 4"},
+  {"id":"stage-5","label":"Stage 5"}
  ]
 }

@@ -2,6 +2,7 @@ package main
 
 import (
 	"path/filepath"
+	"regexp"
 	"slices"
 
 	"github.com/versatile-sh/mitoshi/internal/diag"
@@ -13,6 +14,8 @@ const (
 	searchedRuns = 5
 	searchedJobs = 2
 )
+
+var rePassedTest = regexp.MustCompile(`^\s+✓\s+\d+ `)
 
 func (g *writer) logs() {
 	if g.err != nil {
@@ -57,7 +60,7 @@ func linesOf(s *simRun) []model.LogLine {
 			jobs++
 			for _, seg := range diag.Split(s.logs[j.ID], 0, j.Steps) {
 				for i, raw := range seg.Raw {
-					if seg.Lines[i] == "" || seg.Lines[i] == "##[endgroup]" {
+					if seg.Lines[i] == "" || seg.Lines[i] == "##[endgroup]" || rePassedTest.MatchString(seg.Lines[i]) {
 						continue
 					}
 					out = append(out, model.LogLine{

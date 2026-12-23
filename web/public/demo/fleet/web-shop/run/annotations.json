@@ -1,6 +1,7 @@
 {
  "jobs": [
-  {"job_id":5032245996904,"count":1,"annotations":[{"job_id":5032245996904,"level":"failure","path":".github","start_line":12,"end_line":12,"message":"Process completed with exit code 1.","url":"https://github.com/versatile-sh/web-shop/blob/39954bc9f951b6dfb196e386d12a4693230c51b5/.github#L12"}]}
+  {"job_id":5032259399707,"count":1,"annotations":[{"job_id":5032259399707,"level":"failure","path":".github","start_line":12,"end_line":12,"message":"Process completed with exit code 1.","url":"https://github.com/versatile-sh/web-shop/blob/6fd242312c0e6d593fee38ebdf61c130026719da/.github#L12"}]},
+  {"job_id":5032259399709,"count":1,"annotations":[{"job_id":5032259399709,"level":"failure","path":".github","start_line":12,"end_line":12,"message":"Process completed with exit code 1.","url":"https://github.com/versatile-sh/web-shop/blob/6fd242312c0e6d593fee38ebdf61c130026719da/.github#L12"}]}
  ],
  "truncated": false
 }
