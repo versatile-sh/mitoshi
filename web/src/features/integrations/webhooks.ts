@@ -1,5 +1,4 @@
 import { isPlainRecord } from '../../lib/record'
-import { relative } from '../../lib/format'
 import { asRecord, list, num, numOrNull, str, texts } from '../../model/read'
 
 export type HookStatus = 'healthy' | 'stale' | 'misconfigured' | 'none'
@@ -80,38 +79,4 @@ export const readHookResult = (raw: unknown): HookResult | null => {
     lastStatusCode: num(report['last_status_code']),
     pingSent: raw['ping_sent'] === true,
   }
-}
-
-export const statusLabel: Record<HookStatus, string> = {
-  healthy: 'Healthy',
-  stale: 'Silent',
-  misconfigured: 'Secret mismatch',
-  none: 'No delivery',
-}
-
-export const statusTone = { healthy: 'ok', stale: 'warn', misconfigured: 'danger', none: 'neutral' } as const
-
-const cadence = (s: number | null): string => {
-  if (s === null || s <= 0) return 'polling paused'
-  return s >= 90 ? `polling every ${Math.round(s / 60)} min` : `polling every ${Math.round(s)} s`
-}
-
-/** The hint of one repository: last delivery, counts, and the polling it falls back to. */
-export const hookHint = (r: RepoHook, now: number): string => {
-  const last = r.lastDelivery ? `last delivery ${relative(r.lastDelivery, now)}` : 'no delivery seen'
-  const mismatch = r.mismatches > 0 ? `, ${r.mismatches} signature mismatches` : ''
-  const rejected = r.rejected > 0 ? `, ${r.rejected} not applied` : ''
-  const poll = r.status === 'healthy' ? `safety ${cadence(r.pollIntervalS)}` : cadence(r.pollIntervalS)
-  return `${last}, ${r.accepted} accepted${rejected}${mismatch}, ${poll}`
-}
-
-/** One sentence that says what a setup or verify call found. */
-export const resultLine = (r: HookResult): string => {
-  if (!r.found) return `No webhook points at this server for ${r.scope}.`
-  const parts = [r.action ? `Webhook ${r.action}` : 'Webhook found']
-  if (!r.active) parts.push('inactive')
-  if (r.missingEvents.length > 0) parts.push(`missing ${r.missingEvents.join(', ')}`)
-  if (r.lastStatusCode > 0) parts.push(`last delivery answered ${r.lastStatusCode}`)
-  if (r.pingSent) parts.push('ping sent')
-  return `${parts.join(', ')}.`
 }

@@ -1,17 +1,6 @@
 import { isPlainRecord } from '../../lib/record'
 import { list, num, str, texts } from '../../model/read'
-import {
-  extensionKinds,
-  linkPages,
-  pageKinds,
-  panelCharts,
-  type ExtensionDeed,
-  type ExtensionInfo,
-  type ExtensionKind,
-  type ExtensionLink,
-  type ExtensionPanel,
-} from './types'
-import { plural } from '../../lib/format'
+import { linkPages, pageKinds, panelCharts, type ExtensionLink, type ExtensionPanel } from './types'
 
 export type ExtensionParts = { panels: ExtensionPanel[]; links: ExtensionLink[] }
 
@@ -100,54 +89,3 @@ export const runValues = (run: {
   ...instant('started', run.started_at ?? run.created_at),
   ...instant('completed', run.completed_at),
 })
-
-export const kindLabel: Record<ExtensionKind, { label: string; adds: string }> = {
-  detector: { label: 'Detector', adds: 'Raises findings on a run, from a rule or a program.' },
-  'test-reader': { label: 'Test reader', adds: 'Reads test results from a report of any format.' },
-  sink: { label: 'Sink', adds: 'Sends a message to a tool by an HTTP request you describe.' },
-  panel: { label: 'Panel', adds: 'Draws a chart on Home, a repository or a run.' },
-  prices: { label: 'Prices', adds: 'Says what your runners cost.' },
-  link: { label: 'Link', adds: 'Opens another tool from a run, a job, a test or a pull request.' },
-}
-
-/** What an extension adds, as a count for each kind. */
-export const addsText = (x: ExtensionInfo): string =>
-  extensionKinds
-    .map((k) => ({ k, n: x.adds.filter((a) => a.kind === k).length }))
-    .filter(({ n }) => n > 0)
-    .map(({ k, n }) => plural(n, kindLabel[k].label.toLowerCase(), k === 'prices' ? 'prices' : undefined))
-    .join(', ')
-
-/** What an extension did since the server started, in one line. */
-export const didText = ({ did }: ExtensionInfo): string => {
-  const parts = [
-    did.runs > 0 ? `${plural(did.findings, 'finding')} in ${plural(did.runs, 'run')}` : '',
-    did.messages > 0 ? plural(did.messages, 'message') : '',
-    did.reports > 0 ? `${plural(did.results, 'result')} from ${plural(did.reports, 'report')}` : '',
-    did.errors > 0 ? plural(did.errors, 'error') : '',
-  ].filter(Boolean)
-  return parts.length === 0 ? 'Nothing yet since the server started' : parts.join(', ')
-}
-
-const outcome: Partial<Record<ExtensionKind, string>> = {
-  detector: 'finding',
-  'test-reader': 'result',
-  sink: 'message',
-}
-
-/** One thing an extension did, without its time and place. */
-export const deedText = (d: ExtensionDeed): string =>
-  d.error || `${plural(d.count, outcome[d.kind] ?? 'item')} in ${d.ms} ms`
-
-/** The first characters of a digest, enough to compare two by eye. */
-export const shortDigest = (digest: string): string => digest.replace(/^sha256:/, '').slice(0, 12)
-
-export const stateLook: Record<
-  ExtensionInfo['state'],
-  { tone: 'ok' | 'danger' | 'warn' | 'neutral'; text: string }
-> = {
-  ok: { tone: 'ok', text: 'Works' },
-  broken: { tone: 'danger', text: 'Broken' },
-  refused: { tone: 'warn', text: 'Refused' },
-  off: { tone: 'neutral', text: 'Off' },
-}

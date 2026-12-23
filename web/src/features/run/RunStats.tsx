@@ -2,13 +2,15 @@ import { useTrendsQuery } from '../../api/api'
 import { bytes, duration, pct, plural, signedPct, usd } from '../../lib/format'
 import type { RunView } from '../../model/types'
 import { Stat, StatGrid, type StatTone } from '../../ui'
-import { LockedResources } from './LockedResources'
-import { didRun, jobs, longestQueue, resources, wallOf } from './derive'
+import { NotMeasured } from './NotMeasured'
+import { didRun, jobs, longestQueue, resources, totalQueue, wallOf } from './derive'
 
 /** Sampler installation guide for resource telemetry. */
 export const SAMPLER_DOCS = 'https://github.com/versatile-sh/mitoshi/blob/main/action/README.md'
 
 const HISTORY_RUNS = 20
+
+const SAMPLED = ['CPU', 'memory', 'disk', 'pressure']
 
 const level = (v: number, ok: number, warn: number): StatTone =>
   v < ok ? 'ok' : v < warn ? 'warn' : 'danger'
@@ -24,6 +26,7 @@ const wallTone = (view: RunView): StatTone => {
 export const RunStats = ({ view, drift }: { view: RunView; drift: number }) => {
   const { run, analysis } = view
   const t = analysis.totals
+  const over = run.status === 'completed'
   const wall = wallOf(view, drift)
   const { currentData: history } = useTrendsQuery({ repo: run.repo, workflow: run.workflow })
   const past = (history ?? [])
@@ -34,6 +37,7 @@ export const RunStats = ({ view, drift }: { view: RunView; drift: number }) => {
   const series = [...past, wall]
   const res = resources(view)
   const ran = jobs(view).filter(didRun).length
+  const waited = totalQueue(view, drift)
   const longest = longestQueue(view, drift)
   const billed = Object.values(t.billed_min ?? {}).reduce((n, m) => n + m, 0)
   const trend = view.trend && view.trend.n > 0 ? view.trend : null
@@ -50,7 +54,7 @@ export const RunStats = ({ view, drift }: { view: RunView; drift: number }) => {
           sub={
             trend
               ? `median of ${plural(trend.n, 'earlier run')}: ${duration(trend.p50_s)}`
-              : run.status === 'completed'
+              : over
                 ? 'no earlier green run on this branch'
                 : 'so far'
           }
@@ -74,17 +78,17 @@ export const RunStats = ({ view, drift }: { view: RunView; drift: number }) => {
           id="stat-queue"
           title="Queue"
           info="Time jobs waited for a runner, added up over all jobs. A long queue means too few runners, not slow code."
-          value={duration(t.queue_s)}
+          value={duration(waited)}
           tone={level(longest, 30, 120)}
           sub={longest > 0 ? `longest wait ${duration(longest)}` : 'no job waited'}
-          menu={{ data: { queue_s: t.queue_s, longest_wait_s: longest } }}
+          menu={{ data: { queue_s: waited, longest_wait_s: longest } }}
         />
         <Stat
           id="stat-runner"
           title="Runner time"
           info="Every job running time added up. It is what the runners spent, and what hosted minutes are billed on."
           value={duration(t.runner_s)}
-          sub={`${plural(ran, 'job')} ran`}
+          sub={`${plural(ran, 'job')} ${over ? 'ran' : 'so far'}`}
           menu={{ data: { runner_s: t.runner_s, jobs_ran: ran } }}
         />
         <Stat
@@ -140,7 +144,7 @@ export const RunStats = ({ view, drift }: { view: RunView; drift: number }) => {
           />
         </StatGrid>
       ) : (
-        <LockedResources repo={run.repo} />
+        <NotMeasured repo={run.repo} what={SAMPLED} where={over ? 'this run' : 'this run so far'} />
       )}
     </>
   )
