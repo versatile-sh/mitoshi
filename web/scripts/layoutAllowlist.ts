@@ -522,4 +522,43 @@ export const allowlist: Allow[] = [
     selector: '.follow-word',
     reason: 'On a phone the button shows its icon and the word stays for a screen reader.',
   },
+  {
+    file: 'src/features/e2e/history.css',
+    rule: 'viewport-unit',
+    selector: '.e2e-history .e2e-strip:not(.is-timeless)',
+    reason:
+      'The drawing has the height that the window leaves between two limits, and holds no text; the lists beside it scroll.',
+  },
+  {
+    file: 'src/features/e2e/history.css',
+    rule: 'viewport-unit',
+    selector: '.e2e-history.is-compared .e2e-strip:not(.is-timeless)',
+    reason:
+      'The drawing has the height that the window leaves between two limits, and holds no text; the lists beside it scroll.',
+  },
+  {
+    file: 'src/features/e2e/history.css',
+    rule: 'viewport-unit',
+    selector: '.e2e-history:not(.is-compared) .e2e-strip:not(.is-timeless)',
+    reason:
+      'The drawing has the height that the window leaves between two limits, and holds no text; the lists beside it scroll.',
+  },
+  {
+    file: 'src/features/e2e/opened.css',
+    rule: 'min-height-zero',
+    selector: '.e2e-one',
+    reason: 'The test that is open takes the height of the window: its head stays and its body scrolls.',
+  },
+  {
+    file: 'src/features/interface/interface.css',
+    rule: 'min-height-zero',
+    selector: '.ui-view',
+    reason: 'The two halves of an opened view share the height of the window, and each one scrolls.',
+  },
+  {
+    file: 'src/features/interface/interface.css',
+    rule: 'row-squeeze',
+    selector: '.ui-view',
+    reason: 'The two halves of an opened view share the height of the window, and each one scrolls.',
+  },
 ]

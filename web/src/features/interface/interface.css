@@ -72,17 +72,16 @@
 .ui-share-track {
   inline-size: 4rem;
   block-size: 0.25rem;
-  overflow: hidden;
   border-radius: var(--radius-bar);
   background: var(--sunken);
   box-shadow: inset 0 0 0 1px var(--line);
 }
 .ui-share-track > span {
   display: block;
+  inline-size: calc(var(--fill) * 100%);
   block-size: 100%;
+  border-radius: inherit;
   background: var(--accent);
-  transform: scaleX(var(--fill));
-  transform-origin: left;
 }
 .ui-views .e2e-row-test {
   --e2e-took: 5rem;
@@ -327,7 +326,6 @@
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
-  min-block-size: 0;
   overflow-x: clip;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -371,7 +369,6 @@
 }
 .ui-view-scroll {
   flex: 1 1 auto;
-  min-block-size: 0;
   overflow-x: clip;
   overflow-y: auto;
 }
@@ -398,12 +395,10 @@
 @container page (min-width: 46rem) {
   .ui-view {
     display: grid;
+    min-block-size: 0;
     overflow: clip;
     grid-template-columns: minmax(0, 4fr) minmax(20rem, 3fr);
     grid-template-rows: minmax(0, 1fr);
-  }
-  .ui-view-part {
-    min-block-size: 0;
   }
   .ui-view-part + .ui-view-part {
     border-inline-start: 1px solid var(--line);
