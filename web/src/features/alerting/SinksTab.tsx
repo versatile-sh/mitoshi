@@ -12,11 +12,12 @@ import { Fact } from '../settings/Setting'
 import { Group } from '../settings/Sheet'
 import { AddButton } from './AddButton'
 import { useRecentAlertsQuery } from './api'
+import { AsYaml } from './AsYaml'
 import { sinkLine } from './derive'
 import { ListRow } from './ListRow'
-import { newHref, openHref, useOpenAt } from './openAt'
+import { newHref, openHref, useOpenAt, useRowInView } from './openAt'
 import { Side } from './Side'
-import { AsYaml, SinkFacts } from './SinkFacts'
+import { SinkFacts } from './SinkFacts'
 import { firstRow, SinkPanel, useNewKind, useUnsavedSinks } from './SinkPanel'
 import { NOTHING_SENT, Said, SinkTest } from './SinkTest'
 import type { AlertingView, AlertSink, Delivery } from './types'
@@ -117,6 +118,7 @@ export const SinksTab = ({ view }: { view: AlertingView }) => {
   const unsaved = useUnsavedSinks(view.sinks)
   const reason = useReason(view, TAB)
   const { sinks, edit } = view
+  useRowInView(at.id)
   const editable = edit !== undefined && reason === ''
   const none = sinks.length === 0
   const picked = sinks.find((s) => s.id === at.id)

@@ -16,28 +16,57 @@
       ],
       "state": "active",
       "enabled": true,
-      "params": [
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "value": 0,
+          "custom": false
+        },
         {
           "key": "ratio",
-          "value": 1.5,
-          "default": 1.25,
-          "overridden": true,
-          "unit": "x",
           "label": "Slowest shard against the average",
-          "meaning": "How many times the average of its group the slowest job has to take."
+          "help": "How many times the average of its group the slowest job has to take.",
+          "unit": "x",
+          "default": 1.25,
+          "low": 1.05,
+          "high": 3,
+          "step": 0.05,
+          "min": 1,
+          "max": 1000,
+          "min_open": false,
+          "integer": false,
+          "value": 1.5,
+          "custom": true
         },
         {
           "key": "gap_s",
-          "value": 30,
-          "default": 30,
-          "overridden": false,
-          "unit": "s",
           "label": "Smallest gap to the average",
-          "meaning": "How much longer than the average of its group the slowest job has to take."
+          "help": "How much longer than the average of its group the slowest job has to take.",
+          "unit": "s",
+          "default": 30,
+          "low": 5,
+          "high": 300,
+          "step": 5,
+          "min": 0,
+          "max": 86400,
+          "min_open": true,
+          "integer": false,
+          "value": 30,
+          "custom": false
         }
       ],
-      "min_saving_s": null,
-      "yaml": "thresholds:\n  PAR001: { ratio: 1.25, gap_s: 30 }",
+      "yaml": "thresholds:\n  PAR001: { ratio: 1.5, gap_s: 30 }",
       "disable_yaml": "disable: [PAR001]"
     },
     {
@@ -45,13 +74,31 @@
       "category": "duration",
       "title": "Critical path",
       "summary": "Names the chain of jobs that sets the end of the run; speeding up a job off that chain saves nothing.",
+      "describes": true,
       "needs": [
         "jobs"
       ],
       "state": "active",
       "enabled": true,
-      "params": [],
-      "min_saving_s": null,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        }
+      ],
       "yaml": "thresholds:\n  PAR002: { min_saving_s: 0 }",
       "disable_yaml": "disable: [PAR002]"
     },
@@ -65,27 +112,57 @@
       ],
       "state": "active",
       "enabled": true,
-      "params": [
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        },
         {
           "key": "ratio",
-          "value": 0.5,
-          "default": 0.5,
-          "overridden": false,
-          "unit": "share",
           "label": "Share of the job that one step takes",
-          "meaning": "A step that takes more of its job than this stands out."
+          "help": "A step that takes more of its job than this stands out.",
+          "unit": "share",
+          "default": 0.5,
+          "low": 0.2,
+          "high": 0.95,
+          "step": 0.05,
+          "min": 0,
+          "max": 1,
+          "min_open": true,
+          "integer": false,
+          "value": 0.5,
+          "custom": false
         },
         {
           "key": "min_s",
-          "value": 120,
-          "default": 120,
-          "overridden": false,
-          "unit": "s",
           "label": "Shortest step worth reporting",
-          "meaning": "A shorter step is left out, whatever its share of the job."
+          "help": "A shorter step is left out, whatever its share of the job.",
+          "unit": "s",
+          "default": 120,
+          "low": 0,
+          "high": 900,
+          "step": 10,
+          "min": 0,
+          "max": 86400,
+          "min_open": false,
+          "integer": false,
+          "value": 120,
+          "custom": false
         }
       ],
-      "min_saving_s": null,
       "yaml": "thresholds:\n  PAR004: { ratio: 0.5, min_s: 120 }",
       "disable_yaml": "disable: [PAR004]"
     },
@@ -99,8 +176,24 @@
       ],
       "state": "active",
       "enabled": true,
-      "params": [],
-      "min_saving_s": null,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "value": 0,
+          "custom": false
+        }
+      ],
       "yaml": "thresholds:\n  PAR005: { min_saving_s: 0 }",
       "disable_yaml": "disable: [PAR005]"
     },
@@ -114,18 +207,40 @@
       ],
       "state": "active",
       "enabled": true,
-      "params": [
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "value": 0,
+          "custom": false
+        },
         {
           "key": "min_s",
-          "value": 60,
-          "default": 60,
-          "overridden": false,
-          "unit": "s",
           "label": "Wait of a job for a runner",
-          "meaning": "A job that waits at least this long before it starts is counted."
+          "help": "A job that waits at least this long before it starts is counted.",
+          "unit": "s",
+          "default": 60,
+          "low": 5,
+          "high": 900,
+          "step": 5,
+          "min": 0,
+          "max": 86400,
+          "min_open": true,
+          "integer": false,
+          "value": 60,
+          "custom": false
         }
       ],
-      "min_saving_s": null,
       "yaml": "thresholds:\n  PAR006: { min_s: 60 }",
       "disable_yaml": "disable: [PAR006]"
     },
@@ -139,27 +254,57 @@
       ],
       "state": "active",
       "enabled": true,
-      "params": [
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        },
         {
           "key": "p95_s",
-          "value": 120,
-          "default": 120,
-          "overridden": false,
-          "unit": "s",
           "label": "Wait of the slowest jobs of a label",
-          "meaning": "95 of 100 jobs of the label started sooner than this."
+          "help": "95 of 100 jobs of the label started sooner than this.",
+          "unit": "s",
+          "default": 120,
+          "low": 10,
+          "high": 1800,
+          "step": 10,
+          "min": 0,
+          "max": 86400,
+          "min_open": true,
+          "integer": false,
+          "value": 120,
+          "custom": false
         },
         {
           "key": "min_jobs",
-          "value": 3,
-          "default": 3,
-          "overridden": false,
-          "unit": "jobs",
           "label": "Fewest jobs to judge a label by",
-          "meaning": "A label with fewer jobs in the run is left out."
+          "help": "A label with fewer jobs in the run is left out.",
+          "unit": "jobs",
+          "default": 3,
+          "low": 1,
+          "high": 50,
+          "step": 1,
+          "min": 1,
+          "max": 10000,
+          "min_open": false,
+          "integer": true,
+          "value": 3,
+          "custom": false
         }
       ],
-      "min_saving_s": null,
       "yaml": "thresholds:\n  QUE001: { p95_s: 120, min_jobs: 3 }",
       "disable_yaml": "disable: [QUE001]"
     },
@@ -173,27 +318,56 @@
       ],
       "state": "active",
       "enabled": true,
-      "params": [
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "value": 0,
+          "custom": false
+        },
         {
           "key": "share",
-          "value": 0.25,
-          "default": 0.25,
-          "overridden": false,
-          "unit": "share",
           "label": "Share of the job spent on setup",
-          "meaning": "A job whose setup steps take more of it than this stands out."
+          "help": "A job whose setup steps take more of it than this stands out.",
+          "unit": "share",
+          "default": 0.25,
+          "low": 0.05,
+          "high": 0.9,
+          "step": 0.05,
+          "min": 0,
+          "max": 1,
+          "min_open": true,
+          "integer": false,
+          "value": 0.25,
+          "custom": false
         },
         {
           "key": "min_job_s",
-          "value": 60,
-          "default": 60,
-          "overridden": false,
-          "unit": "s",
           "label": "Shortest job worth checking",
-          "meaning": "A shorter job is left out."
+          "help": "A shorter job is left out.",
+          "unit": "s",
+          "default": 60,
+          "low": 0,
+          "high": 900,
+          "step": 10,
+          "min": 0,
+          "max": 86400,
+          "min_open": false,
+          "integer": false,
+          "value": 60,
+          "custom": false
         }
       ],
-      "min_saving_s": null,
       "yaml": "thresholds:\n  SET001: { share: 0.25, min_job_s: 60 }",
       "disable_yaml": "disable: [SET001]"
     },
@@ -207,27 +381,57 @@
       ],
       "state": "active",
       "enabled": true,
-      "params": [
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        },
         {
           "key": "step_min_s",
-          "value": 30,
-          "default": 30,
-          "overridden": false,
-          "unit": "s",
           "label": "Shortest cache step worth counting",
-          "meaning": "A shorter restore or save is left out."
+          "help": "A shorter restore or save is left out.",
+          "unit": "s",
+          "default": 30,
+          "low": 0,
+          "high": 300,
+          "step": 5,
+          "min": 0,
+          "max": 86400,
+          "min_open": false,
+          "integer": false,
+          "value": 30,
+          "custom": false
         },
         {
           "key": "total_min_s",
-          "value": 60,
-          "default": 60,
-          "overridden": false,
-          "unit": "s",
           "label": "Least cache time of a group of jobs",
-          "meaning": "The counted steps of one name add up to at least this."
+          "help": "The counted steps of one name add up to at least this.",
+          "unit": "s",
+          "default": 60,
+          "low": 0,
+          "high": 900,
+          "step": 10,
+          "min": 0,
+          "max": 86400,
+          "min_open": false,
+          "integer": false,
+          "value": 60,
+          "custom": false
         }
       ],
-      "min_saving_s": null,
       "yaml": "thresholds:\n  CAC001: { step_min_s: 30, total_min_s: 60 }",
       "disable_yaml": "disable: [CAC001]"
     },
@@ -242,36 +446,73 @@
       ],
       "state": "active",
       "enabled": true,
-      "params": [
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        },
         {
           "key": "min_job_s",
-          "value": 120,
-          "default": 120,
-          "overridden": false,
-          "unit": "s",
           "label": "Shortest job worth checking",
-          "meaning": "A shorter job is left out."
+          "help": "A shorter job is left out.",
+          "unit": "s",
+          "default": 120,
+          "low": 0,
+          "high": 1800,
+          "step": 30,
+          "min": 0,
+          "max": 86400,
+          "min_open": false,
+          "integer": false,
+          "value": 120,
+          "custom": false
         },
         {
           "key": "cpu_avg_pct",
-          "value": 25,
-          "default": 25,
-          "overridden": false,
-          "unit": "%",
           "label": "Average CPU of an underused runner",
-          "meaning": "A runner that stays below this over the whole job stands out."
+          "help": "A runner that stays below this over the whole job stands out.",
+          "unit": "%",
+          "default": 25,
+          "low": 1,
+          "high": 80,
+          "step": 1,
+          "min": 0,
+          "max": 100,
+          "min_open": true,
+          "integer": false,
+          "value": 25,
+          "custom": false
         },
         {
           "key": "min_cores",
-          "value": 4,
-          "default": 4,
-          "overridden": false,
-          "unit": "cores",
           "label": "Smallest runner worth checking",
-          "meaning": "A runner with fewer cores is left out."
+          "help": "A runner with fewer cores is left out.",
+          "unit": "cores",
+          "default": 4,
+          "low": 1,
+          "high": 64,
+          "step": 1,
+          "min": 1,
+          "max": 1024,
+          "min_open": false,
+          "integer": true,
+          "value": 4,
+          "custom": false
         }
       ],
-      "min_saving_s": null,
       "yaml": "thresholds:\n  RES001: { min_job_s: 120, cpu_avg_pct: 25, min_cores: 4 }",
       "disable_yaml": "disable: [RES001]"
     },
@@ -286,8 +527,25 @@
       ],
       "state": "active",
       "enabled": true,
-      "params": [],
-      "min_saving_s": null,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        }
+      ],
       "yaml": "thresholds:\n  RES002: { min_saving_s: 0 }",
       "disable_yaml": "disable: [RES002]"
     },
@@ -302,8 +560,25 @@
       ],
       "state": "active",
       "enabled": true,
-      "params": [],
-      "min_saving_s": null,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        }
+      ],
       "yaml": "thresholds:\n  RES003: { min_saving_s: 0 }",
       "disable_yaml": "disable: [RES003]"
     },
@@ -318,8 +593,25 @@
       ],
       "state": "active",
       "enabled": true,
-      "params": [],
-      "min_saving_s": null,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        }
+      ],
       "yaml": "thresholds:\n  RES004: { min_saving_s: 0 }",
       "disable_yaml": "disable: [RES004]"
     },
@@ -333,18 +625,41 @@
       ],
       "state": "active",
       "enabled": true,
-      "params": [
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        },
         {
           "key": "ratio",
-          "value": 0.85,
-          "default": 0.85,
-          "overridden": false,
-          "unit": "share",
           "label": "Share of the timeout a job may use",
-          "meaning": "A job that uses more of its timeout than this stands out."
+          "help": "A job that uses more of its timeout than this stands out.",
+          "unit": "share",
+          "default": 0.85,
+          "low": 0.3,
+          "high": 0.99,
+          "step": 0.01,
+          "min": 0,
+          "max": 1,
+          "min_open": true,
+          "integer": false,
+          "value": 0.85,
+          "custom": false
         }
       ],
-      "min_saving_s": null,
       "yaml": "thresholds:\n  REL003: { ratio: 0.85 }",
       "disable_yaml": "disable: [REL003]"
     },
@@ -359,36 +674,72 @@
       ],
       "state": "active",
       "enabled": true,
-      "params": [
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "value": 0,
+          "custom": false
+        },
         {
           "key": "pct",
-          "value": 15,
-          "default": 15,
-          "overridden": false,
-          "unit": "%",
           "label": "Slowdown against the usual time",
-          "meaning": "How much slower than the median of the earlier runs a job or a step has to be."
+          "help": "How much slower than the median of the earlier runs a job or a step has to be.",
+          "unit": "%",
+          "default": 15,
+          "low": 1,
+          "high": 200,
+          "step": 1,
+          "min": 0,
+          "max": 100000,
+          "min_open": true,
+          "integer": false,
+          "value": 15,
+          "custom": false
         },
         {
           "key": "min_s",
-          "value": 20,
-          "default": 20,
-          "overridden": false,
-          "unit": "s",
           "label": "Smallest slowdown worth reporting",
-          "meaning": "A smaller slowdown is left out, however large its share."
+          "help": "A smaller slowdown is left out, however large its share.",
+          "unit": "s",
+          "default": 20,
+          "low": 1,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 86400,
+          "min_open": true,
+          "integer": false,
+          "value": 20,
+          "custom": false
         },
         {
           "key": "history_runs",
-          "value": 10,
-          "default": 10,
-          "overridden": false,
-          "unit": "runs",
           "label": "Earlier runs to compare with",
-          "meaning": "The last successful runs of the same workflow and branch. With fewer than 5 there is nothing to compare with."
+          "help": "The last successful runs of the same workflow and branch. With fewer than 5 there is nothing to compare with.",
+          "unit": "runs",
+          "default": 10,
+          "low": 5,
+          "high": 50,
+          "step": 1,
+          "min": 1,
+          "max": 100,
+          "min_open": false,
+          "integer": true,
+          "value": 10,
+          "custom": false
         }
       ],
-      "min_saving_s": null,
       "yaml": "thresholds:\n  REG001: { pct: 15, min_s: 20, history_runs: 10 }",
       "disable_yaml": "disable: [REG001]"
     },
@@ -397,23 +748,47 @@
       "category": "ops",
       "title": "Cost budget",
       "summary": "Says what a run cost on hosted runners, and warns when it passes a budget you set.",
+      "describes": true,
       "needs": [
         "jobs"
       ],
       "state": "active",
       "enabled": true,
-      "params": [
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        },
         {
           "key": "budget_usd",
-          "value": 0,
-          "default": 0,
-          "overridden": false,
-          "unit": "usd",
           "label": "Budget of one run",
-          "meaning": "A run that costs more is reported with severity medium. 0 sets no budget."
+          "help": "A run that costs more is reported with severity medium. 0 sets no budget.",
+          "unit": "usd",
+          "default": 0,
+          "low": 0,
+          "high": 50,
+          "step": 0.5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "value": 0,
+          "custom": false
         }
       ],
-      "min_saving_s": null,
       "yaml": "thresholds:\n  CST001: { budget_usd: 0 }",
       "disable_yaml": "disable: [CST001]"
     },
@@ -425,8 +800,25 @@
       "needs": [],
       "state": "active",
       "enabled": true,
-      "params": [],
-      "min_saving_s": null,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        }
+      ],
       "yaml": "thresholds:\n  FAIL001: { min_saving_s: 0 }",
       "disable_yaml": "disable: [FAIL001]"
     },
@@ -438,8 +830,25 @@
       "needs": [],
       "state": "active",
       "enabled": true,
-      "params": [],
-      "min_saving_s": null,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        }
+      ],
       "yaml": "thresholds:\n  FAIL002: { min_saving_s: 0 }",
       "disable_yaml": "disable: [FAIL002]"
     },
@@ -451,8 +860,25 @@
       "needs": [],
       "state": "active",
       "enabled": true,
-      "params": [],
-      "min_saving_s": null,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        }
+      ],
       "yaml": "thresholds:\n  FAIL003: { min_saving_s: 0 }",
       "disable_yaml": "disable: [FAIL003]"
     },
@@ -464,8 +890,25 @@
       "needs": [],
       "state": "disabled",
       "enabled": false,
-      "params": [],
-      "min_saving_s": null,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        }
+      ],
       "yaml": "thresholds:\n  FAIL004: { min_saving_s: 0 }",
       "disable_yaml": "disable: [FAIL004]"
     },
@@ -477,8 +920,25 @@
       "needs": [],
       "state": "active",
       "enabled": true,
-      "params": [],
-      "min_saving_s": null,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        }
+      ],
       "yaml": "thresholds:\n  FAIL005: { min_saving_s: 0 }",
       "disable_yaml": "disable: [FAIL005]"
     },
@@ -490,8 +950,25 @@
       "needs": [],
       "state": "active",
       "enabled": true,
-      "params": [],
-      "min_saving_s": null,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        }
+      ],
       "yaml": "thresholds:\n  FAIL006: { min_saving_s: 0 }",
       "disable_yaml": "disable: [FAIL006]"
     },
@@ -503,8 +980,25 @@
       "needs": [],
       "state": "active",
       "enabled": true,
-      "params": [],
-      "min_saving_s": null,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        }
+      ],
       "yaml": "thresholds:\n  FAIL007: { min_saving_s: 0 }",
       "disable_yaml": "disable: [FAIL007]"
     },
@@ -516,8 +1010,25 @@
       "needs": [],
       "state": "active",
       "enabled": true,
-      "params": [],
-      "min_saving_s": null,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        }
+      ],
       "yaml": "thresholds:\n  OPS001: { min_saving_s: 0 }",
       "disable_yaml": "disable: [OPS001]"
     },
@@ -529,8 +1040,25 @@
       "needs": [],
       "state": "active",
       "enabled": true,
-      "params": [],
-      "min_saving_s": null,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        }
+      ],
       "yaml": "thresholds:\n  OPS002: { min_saving_s: 0 }",
       "disable_yaml": "disable: [OPS002]"
     },
@@ -542,8 +1070,24 @@
       "needs": [],
       "state": "active",
       "enabled": true,
-      "params": [],
-      "min_saving_s": null,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "value": 0,
+          "custom": false
+        }
+      ],
       "yaml": "thresholds:\n  VTC001: { min_saving_s: 0 }",
       "disable_yaml": "disable: [VTC001]"
     }

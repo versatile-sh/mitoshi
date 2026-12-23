@@ -11,6 +11,7 @@ import { Group } from '../settings/Sheet'
 import { Ticks } from '../settings/Ticks'
 import { useSave } from '../settings/useSave'
 import { refreshAlerting } from './api'
+import { AsYaml } from './AsYaml'
 import { sinkBlurb, sinkLabel } from './derive'
 import { Remove } from './Remove'
 import { Side } from './Side'
@@ -30,7 +31,7 @@ import {
   type SinkDraft,
   type SinkSecret,
 } from './sink'
-import { AsYaml, Trouble } from './SinkFacts'
+import { Trouble } from './SinkFacts'
 import { SinkTest } from './SinkTest'
 import { sinkKinds, type AlertingEdit, type AlertSink, type Delivery, type OwnSinkKind } from './types'
 
@@ -330,8 +331,8 @@ export const SinkPanel = (props: SinkPanelProps) => {
   }
   const send = async (value: ReturnType<typeof sinkOf> | null) => {
     if (!(await saver.save({ sinks: { [name]: value } }))) return
-    forget(key)
     await refreshAlerting(dispatch)
+    forget(key)
     if (value) onSaved(name)
     else onRemoved()
   }

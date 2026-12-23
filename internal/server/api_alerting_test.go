@@ -49,8 +49,11 @@ func TestAlertingReportsConfig(t *testing.T) {
 		byID[d.ID] = d
 	}
 	par1 := byID["PAR001"]
-	if par1.Category != detect.CategorySharding || par1.Params[0].Label == "" || par1.Params[0].Unit != "x" || par1.State != "active" || len(par1.Params) != 2 || !par1.Params[0].Overridden || par1.Params[0].Value != 2 || par1.Params[0].Default != 1.25 {
+	if par1.Category != detect.CategorySharding || par1.State != "active" || len(par1.Thresholds) != 3 || par1.Thresholds[0].Key != detect.MinSavingKey || par1.Thresholds[0].Custom {
 		t.Fatalf("PAR001 = %+v", par1)
+	}
+	if ratio := par1.Thresholds[1]; ratio.Key != "ratio" || ratio.Label == "" || ratio.Unit != "x" || !ratio.Custom || ratio.Value != 2 || ratio.Default != 1.25 || ratio.High <= ratio.Low || ratio.Max <= ratio.Min {
+		t.Fatalf("ratio = %+v", ratio)
 	}
 	if !strings.Contains(par1.YAML, "PAR001: { ratio: 2, gap_s: 30 }") || par1.DisableYAML != "disable: [PAR001]" {
 		t.Fatalf("PAR001 yaml = %q", par1.YAML)

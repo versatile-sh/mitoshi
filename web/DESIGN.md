@@ -242,9 +242,15 @@ A pull request page answers one question first: can it merge, and if not, why.
 - Files changed is a two-pane split: a file tree (WAI-ARIA tree, a filter, status glyph and +/- per file) beside the diffs in tree order, each pane scrolling on its own with sticky file headers. A click scrolls to the diff; the active file follows the scroll. Under a 52rem panel the tree opens in a drawer from a "Files" button. Panel controls (Files, Collapse all) sit in the panel header, never in a toolbar row inside the body.
 - The list grids give the title `minmax(0, 1fr)`, the repository at most 11rem, Updated 5.5rem and Checks 13rem; the checks cell is one line of bar and count, plus one clipped line naming failing required checks.
 
-## Alerting rules
+## Alerting
 
-A rule is a row of three columns: the id (4.5rem, monospace), the text (`1fr`: title and state, a summary of at most `--measure`, the parameters) and the actions (`auto`: the YAML snippet toggle, aligned to the end), with `--space-4` between columns. The snippet opens under the text and the actions, across the last two columns. Under 40rem the row is one column: id, text, then the toggle at the end. Under the text sit the strip of the last runs with its sentence (`EffectBox`) and what can be done with the row; the switch is part of the state. A form of a rule or a sink is a `Dialog` with its preview at the end, so nothing under it moves.
+Rules and Sinks are a list with what is open beside it (`.al-frame`, 2 to 3), and the open thing is changed right there: no dialog, and no second page for the thresholds.
+
+- **A row** (`ListRow`) is a name, its id, one state or one figure, and the switch where there is one. A click anywhere opens it, and the switch works without opening it. Where the list is under 36rem the id and the figure stand under the name, so they never squeeze it.
+- **Everything that raises a finding is one list**: the rules of this server first, then what extensions and programs add, then the detectors by category. The search reads names, ids, headings, descriptions and conditions, and every word of it has to hold.
+- **The open thing** (`Side`) has the rows of a Settings form. A person who cannot change it reads the same rows as facts, and the page says once why. The address names it (`?open=`, `?new=1`). In one column it is a sheet over the list, and only once a person picked it.
+- **What a rule says about the last runs stays in view** while the form scrolls: `TriedBand` stands over the bar that saves, one sentence and the strip, both of the height they have when there is nothing to say. It follows what is typed. A mark is a run, the newest at the right: filled, it is flagged; outlined, it could not be judged; ringed, the draft changes it.
+- What was typed and not saved is marked on its row of the list, and it waits there while another one is open.
 
 ## Settings tabs
 

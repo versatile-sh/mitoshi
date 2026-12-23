@@ -4,7 +4,7 @@ import { href, type AlertingTab } from '../../app/route'
 import { Cell, ErrorState, Page, PageBars, SectionTabs, Skeleton, tabIds } from '../../ui'
 import { useAlertEffectQuery, useAlertingQuery, useRecentAlertsQuery } from './api'
 import { LatelyTab } from './LatelyTab'
-import { RulesTab } from './RulesTab'
+import { AddRule, RulesTab } from './RulesTab'
 import { AddSink, SinksTab } from './SinksTab'
 import type { AlertingView } from './types'
 import { useDrawnOnce } from './useDrawnOnce'
@@ -27,6 +27,7 @@ const parts: Part[] = [
     label: 'Rules',
     count: (v) => v.detectors.length + v.rules.length + v.external.length,
     body: RulesTab,
+    add: AddRule,
   },
   { value: 'sinks', label: 'Sinks', count: (v) => v.sinks.length, body: SinksTab, add: AddSink },
   { value: 'lately', label: 'Lately', body: LatelyTab },
@@ -63,7 +64,7 @@ export const AlertingPage = ({ tab }: { tab: AlertingTab }) => {
         />
       </PageBars>
       <div
-        className={tab === 'sinks' ? 'page-body fill-host' : 'page-body'}
+        className={tab === 'lately' ? 'page-body' : 'page-body fill-host'}
         role="tabpanel"
         id={ids.panel}
         aria-labelledby={ids.tab}

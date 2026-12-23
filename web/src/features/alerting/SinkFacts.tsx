@@ -1,10 +1,9 @@
-import { Fragment, useState, type ReactNode } from 'react'
-import { href } from '../../app/route'
-import { CodeBlock, Note, RouteLink } from '../../ui'
-import { OpenRow } from '../settings/OpenRow'
+import { Fragment, type ReactNode } from 'react'
+import { Note } from '../../ui'
 import { Fact } from '../settings/Setting'
 import { Group } from '../settings/Sheet'
 import { eventLabel, sinkBlurb, sinkLabel, sinkRepos } from './derive'
+import { FromExtension } from './FromExtension'
 import type { AlertSink } from './types'
 
 const About = ({ s }: { s: AlertSink }) => {
@@ -62,16 +61,7 @@ export const SinkFacts = ({ s, test }: SinkFactsProps) => (
     <Group title="Where it sends">
       <Trouble s={s} />
       <Fact label="Kind" help={sinkBlurb[s.kind]}>
-        {s.extension ? (
-          <>
-            From the extension{' '}
-            <RouteLink className="goes mono" to={href({ name: 'settings', tab: 'extensions' })}>
-              {s.extension}
-            </RouteLink>
-          </>
-        ) : (
-          sinkLabel[s.kind]
-        )}
+        {s.extension ? <FromExtension name={s.extension} /> : sinkLabel[s.kind]}
       </Fact>
       <Fact label="Address" help="Only the host is shown." note={kept(s)}>
         {s.target ? <span className="mono">{s.target}</span> : 'Not known yet'}
@@ -92,21 +82,3 @@ export const SinkFacts = ({ s, test }: SinkFactsProps) => (
     </Group>
   </>
 )
-
-/** The lines of the configuration file that say the same as the panel, closed until somebody asks. */
-export const AsYaml = ({ code, label }: { code: string; label: string }) => {
-  const [open, setOpen] = useState(false)
-  return (
-    <OpenRow
-      id="alerting-yaml"
-      label="As YAML"
-      help="The same in mitoshi.yaml."
-      open={open}
-      onToggle={() => setOpen((v) => !v)}
-    >
-      <div className="al-file">
-        <CodeBlock code={code} label={label} />
-      </div>
-    </OpenRow>
-  )
-}
