@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { href, runHref } from '../../app/route'
-import { byKeyboard, findThing, inRun, isOn, ofAttempt, thingAt, type Spot } from './target'
+import { byKeyboard, CONTEXT_RUN, findThing, inRun, isOn, ofAttempt, thingAt, type Spot } from './target'
 
 const run = { repo: 'acme/shop', id: 512, attempt: 2 }
 
@@ -193,6 +193,15 @@ describe('findThing', () => {
     const quiet = el('span')
     el('li', {}, [el('div', { 'data-context': '' }, [quiet]), rowLink('name', '/r/acme/shop')])
     expect(shown(quiet)).toBeNull()
+  })
+
+  it('reads a job without its run from the run around it, on a page that is not the one of that run', () => {
+    const label = el('span')
+    el('div', { [CONTEXT_RUN]: runHref(run) }, [
+      el('button', { id: 'job', 'data-context': inRun({ job: 7 }) }, [label]),
+    ])
+    for (const here of ['/pr/acme/shop/41', '/run/acme/shop/9/1'])
+      expect(findThing(label, here)?.thing).toMatchObject({ kind: 'job', run, job: 7 })
   })
 
   it('leaves the browser its menu in fields, on links that leave the app and on the page', () => {
