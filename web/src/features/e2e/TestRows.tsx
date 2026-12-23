@@ -159,9 +159,9 @@ const CauseName = ({ message }: { message: string }) => {
   return (
     <Tooltip title={<span className="e2e-tip-text">{message}</span>}>
       {(bind) => (
-        <span {...bind} tabIndex={0} className="clip e2e-cause-text mono">
-          <span>{name}</span>
-          {about ? <span className="e2e-cause-about ln-quiet"> {about}</span> : null}
+        <span {...bind} tabIndex={0} className="e2e-cause-text mono">
+          <span className="e2e-cause-name">{name}</span>
+          {about ? <span className="clip ln-quiet">{about}</span> : null}
         </span>
       )}
     </Tooltip>
