@@ -26,15 +26,18 @@ describe('isCut', () => {
 })
 
 describe('Tooltip', () => {
-  it('adds nothing to the page but its words for assistive technology', () => {
+  it('adds nothing to the page but its words for assistive technology and the mark of a readout', () => {
     expect(around({ title: 'Remove from favourites', description: 'It goes to the end' })).toBe(
-      '<span aria-description="Remove from favourites. It goes to the end">x</span>',
+      '<span aria-description="Remove from favourites. It goes to the end" data-tip="">x</span>',
     )
   })
 
-  it('says nothing more when it is off, or when it only repeats a text that was cut', () => {
+  it('says nothing more to assistive technology when it only repeats a text that was cut', () => {
+    expect(around({ title: 'name', whenCut: true })).toBe('<span data-tip="">x</span>')
+  })
+
+  it('leaves its element as it is when it is off', () => {
     expect(around({ title: 'name', disabled: true })).toBe('<span>x</span>')
-    expect(around({ title: 'name', whenCut: true })).toBe('<span>x</span>')
   })
 })
 

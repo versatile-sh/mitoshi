@@ -36,7 +36,7 @@ const settled = async (): Promise<void> => {
   await new Promise((resolve) => setTimeout(resolve))
 }
 
-let browser = {} as ReturnType<typeof openBrowser>
+let browser: ReturnType<typeof openBrowser>
 
 beforeEach(() => {
   code.of.clear()

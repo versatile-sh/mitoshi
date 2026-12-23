@@ -50,10 +50,12 @@ describe('an address from before the paths', () => {
 })
 
 describe('an address of now', () => {
-  it('stays as it is, also with a part of the page behind the hash', async () => {
-    for (const address of ['/runs?status=failed&demo', '/run/acme/web/12/1?tab=jobs#content'])
+  it.each(['/runs?status=failed&demo', '/run/acme/web/12/1?tab=jobs#content'])(
+    'stays as it is, also with a part of the page behind the hash: %s',
+    async (address) => {
       expect((await openAt(address)).browser.bar()).toBe(address)
-  })
+    },
+  )
 
   it('has a place and a part every page has in common', async () => {
     const { place, shared } = await openAt('/runs?range=7d&status=failed&var-branch=main&q=a+b')

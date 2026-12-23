@@ -18,7 +18,7 @@ describe('the script a page starts with', () => {
 describe('a tab that looks for a newer version', () => {
   let served = ''
   let onScreen = '/assets/index-A.js'
-  let browser = {} as ReturnType<typeof openBrowser>
+  let browser: ReturnType<typeof openBrowser>
 
   beforeEach(() => {
     const kept = new Map<string, string>()

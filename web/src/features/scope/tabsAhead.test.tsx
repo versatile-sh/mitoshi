@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 import type { Needed } from '../../api/ahead'
 import { repoTabs, type RepoTab } from '../../app/route'
 import type { AppStore } from '../../app/store'
-import { drawn, placeholder, readAhead, serveSamples, stopSamples } from '../../testing/samples'
+import { askedIn, drawn, placeholder, readAhead, serveSamples, stopSamples } from '../../testing/samples'
 import { FailuresTab } from '../failures/FailuresTab'
 import { InsightsTab } from '../insights/InsightsTab'
 import { LogsTab } from '../logs/LogsTab'
@@ -18,7 +18,10 @@ const asked = vi.hoisted(() => ({ needed: null as Needed | null }))
 
 vi.mock('../../api/ahead', async (original) => ({
   ...(await original<typeof import('../../api/ahead')>()),
-  useAhead: (needed: Needed) => (asked.needed = needed),
+  useAhead: (needed: Needed) => {
+    asked.needed = needed
+    return () => {}
+  },
 }))
 vi.mock('../../app/urlState', async (original) => ({
   ...(await original<typeof import('../../app/urlState')>()),
@@ -46,11 +49,12 @@ const Page = (): null => {
 
 let store: AppStore
 
+const needed: Needed = (state) => asked.needed?.(state) ?? []
+
 beforeAll(async () => {
   serveSamples()
   drawn(<Page />, `/r/${REPO}/overview`)
-  if (!asked.needed) throw new Error('the page asks for nothing')
-  store = await readAhead(asked.needed)
+  store = await readAhead(needed, repoTabs)
 }, 30_000)
 
 afterAll(stopSamples)
@@ -62,6 +66,10 @@ describe('a tab of a repository', () => {
       expect(drawn(tabs[tab], at)).toMatch(placeholder)
       expect(drawn(tabs[tab], at, store)).not.toMatch(placeholder)
     })
+
+  it('costs GitHub nothing before somebody is about to open it: only runs and failures are read', async () => {
+    expect(askedIn(await readAhead(needed, [])).toSorted()).toEqual(['failures', 'fleet', 'repoRuns', 'runs'])
+  }, 30_000)
 
   it('has the log lines of the failure that stands open', () => {
     expect(drawn(tabs.failures, `/r/${REPO}/failures`, store)).toContain('aria-label="Log lines"')
