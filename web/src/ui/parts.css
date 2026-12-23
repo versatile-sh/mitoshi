@@ -972,6 +972,12 @@ a.row-link {
   position: relative;
   z-index: var(--z-float);
 }
+:where(.dt tbody tr, li, article, .stat):where(:has(.row-link))
+  :where([data-tip], [title], [role='img']):where(:not(.row-link, :has(.row-link))) {
+  position: relative;
+  z-index: var(--z-float);
+  cursor: pointer;
+}
 :where(.dt tbody tr, li, article, .stat):where(:hover:has(.row-link)) {
   background: var(--wash);
 }

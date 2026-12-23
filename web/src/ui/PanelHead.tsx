@@ -36,7 +36,7 @@ export const PanelHead = ({
   return (
     <header className={variant === 'stat' ? 'stat-head' : 'cell-head'}>
       <Tooltip title={title}>
-        {({ onPointerEnter, onPointerLeave }) => (
+        {({ onPointerEnter, onPointerLeave, 'data-tip': tip }) => (
           <Title
             className={variant === 'stat' ? 'stat-title' : 'cell-title'}
             id={id ? `${id}-title` : undefined}
@@ -44,6 +44,7 @@ export const PanelHead = ({
               if (e.currentTarget.scrollWidth > e.currentTarget.clientWidth) onPointerEnter(e)
             }}
             onPointerLeave={onPointerLeave}
+            data-tip={tip}
           >
             {title}
           </Title>
