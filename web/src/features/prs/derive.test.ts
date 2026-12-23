@@ -6,12 +6,13 @@ import {
   groupChecks,
   hasQuietResources,
   jobRank,
-  mergeOpenPrs,
+  joinOpenPrs,
   rollupSummary,
   rollupText,
   searchPrs,
   headMeta,
   joinPages,
+  prKey,
   searchHint,
   segmentLabel,
   selectPrs,
@@ -21,6 +22,7 @@ import {
   workflowTree,
   type StatCell,
 } from './derive'
+import { OPEN_PRS_LIMIT } from './types'
 import type {
   Check,
   CheckRollup,
@@ -83,14 +85,40 @@ describe('selectPrs', () => {
   })
 })
 
-describe('mergeOpenPrs', () => {
-  it('merges the open pull requests of every repository, newest update first', () => {
-    const a = [pr(1, 'open', '2026-12-18T08:00:00Z', 'o/a'), pr(2, 'merged', '2026-12-18T12:00:00Z', 'o/a')]
-    const b = [pr(1, 'open', '2026-12-18T10:00:00Z', 'o/b')]
-    expect(mergeOpenPrs([a, b]).map((p) => `${p.repo}#${p.number}`)).toEqual(['o/b#1', 'o/a#1'])
+describe('joinOpenPrs', () => {
+  const a = [pr(1, 'open', '2026-12-18T08:00:00Z', 'o/a'), pr(2, 'merged', '2026-12-18T12:00:00Z', 'o/a')]
+  const b = [pr(1, 'open', '2026-12-18T10:00:00Z', 'o/b')]
+
+  it('puts the open pull requests of every repository in one list, newest update first', () => {
+    const joined = joinOpenPrs([
+      { repo: 'o/a', prs: a },
+      { repo: 'o/b', prs: b },
+    ])
+    expect(joined).toMatchObject({ data: { truncated: [], unreachable: [] } })
+    expect('data' in joined && joined.data.prs.map(prKey)).toEqual(['o/b#1', 'o/a#1'])
   })
-  it('is empty without lists', () => {
-    expect(mergeOpenPrs([])).toEqual([])
+
+  it('names the repositories without an answer and keeps the others', () => {
+    const joined = joinOpenPrs([
+      { repo: 'o/a', prs: null, error: 'gone' },
+      { repo: 'o/b', prs: b },
+    ])
+    expect(joined).toEqual({ data: { prs: b, truncated: [], unreachable: ['o/a'] } })
+  })
+
+  it('names the repositories that have more than one answer holds', () => {
+    const many = Array.from({ length: OPEN_PRS_LIMIT }, (_, i) =>
+      pr(i, 'open', '2026-12-18T08:00:00Z', 'o/a'),
+    )
+    const joined = joinOpenPrs([
+      { repo: 'o/a', prs: many },
+      { repo: 'o/b', prs: b },
+    ])
+    expect(joined).toMatchObject({ data: { truncated: ['o/a'] } })
+  })
+
+  it('fails when no repository answered', () => {
+    expect(joinOpenPrs([{ repo: 'o/a', prs: null, error: 'gone' }])).toEqual({ error: 'gone' })
   })
 })
 

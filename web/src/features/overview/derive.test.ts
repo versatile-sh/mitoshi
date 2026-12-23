@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { filterRepos, healthCounts, someOf, sparkTone, totals } from './derive'
-import { defaultPanels, readPanels } from './panelConfig'
+import { noPanels, readPanels } from './panelConfig'
 import { runAt } from '../repos/runAt.fixture'
 import type { Health, RepoCardData } from './types'
 
@@ -83,8 +83,8 @@ describe('sparkTone', () => {
 
 describe('readPanels', () => {
   it('uses defaults without a dashboard', () => {
-    expect(readPanels({ mode: 'server' })).toBe(defaultPanels)
-    expect(readPanels(null)).toBe(defaultPanels)
+    expect(readPanels({ mode: 'server' })).toBe(noPanels)
+    expect(readPanels(null)).toBe(noPanels)
   })
   it('reads valid panels, clamps spans and drops unknown types', () => {
     const panels = readPanels({

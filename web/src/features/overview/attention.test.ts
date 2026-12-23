@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
+import { underWorkflow } from '../../lib/workflow'
 import type { Conclusion, RunSummary } from '../../model/types'
 import { runOf } from '../shares/fixture'
 import { needsAttention } from './attention'
@@ -23,6 +24,11 @@ const lane = (hour: number, repo: string, over: Partial<RunSummary> = {}): RunSu
 const order = (runs: RunSummary[]): string[] => needsAttention(runs).map((t) => t.run.repo)
 
 const at = (hour: number): string => new Date(hour * HOUR).toISOString()
+
+const update = (hour: number, conclusion: Conclusion, name: string): RunSummary => {
+  const title = `${name} - Update #${hour}`
+  return underWorkflow(run(hour, conclusion, { workflow: title, title, branch: 'main' }))
+}
 
 describe('needsAttention', () => {
   describe('when the last runs of a branch failed', () => {
@@ -78,6 +84,25 @@ describe('needsAttention', () => {
         lane(6, 'o/a'),
       ]
       expect(needsAttention(runs).map((t) => t.streak)).toEqual([2, 1, 1])
+    })
+  })
+
+  describe('with updates of Dependabot', () => {
+    it('does not take one update for repaired because another one passed', () => {
+      const runs = [update(9, 'success', 'pip in /.'), update(8, 'failure', 'npm_and_yarn in /web')]
+      expect(needsAttention(runs)).toMatchObject([{ open: true, run: { created_at: at(8) } }])
+    })
+
+    it('takes it for repaired once the same update passed', () => {
+      const runs = [update(9, 'success', 'pip in /.'), update(8, 'failure', 'pip in /.')]
+      expect(needsAttention(runs)).toMatchObject([{ open: false }])
+    })
+
+    it('puts all that fail in one repository in one row and counts them', () => {
+      const runs = ['pip in /.', 'npm_and_yarn in /web', 'docker in /.'].map((name, i) =>
+        update(9 - i, 'failure', name),
+      )
+      expect(needsAttention(runs)).toMatchObject([{ updates: 3, run: { created_at: at(9) } }])
     })
   })
 

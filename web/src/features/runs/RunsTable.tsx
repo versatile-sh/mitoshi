@@ -1,187 +1,113 @@
-import { useRef } from 'react'
-import { href } from '../../app/route'
-import { runLink } from '../../app/runLink'
-import { duration, plural, shortSha } from '../../lib/format'
-import { runName, runWorkflowLine } from '../../lib/runName'
+import { useCallback, useMemo, useState } from 'react'
+import { roomFor, useFirstRows } from '../../lib/firstRows'
+import { relative } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
+import { isFailedItem } from '../../model/conclusion'
 import type { RunSummary } from '../../model/types'
+import { Table, Th } from '../../ui'
+import { lineKey, linesOf, runKey, systemsOf, type RunLine } from './fold'
+import { rowOf, RunRow } from './RunRow'
+import { UpdatesRow } from './UpdatesRow'
 import '../run/parts.css'
-import {
-  Badge,
-  ShareStack,
-  Chip,
-  ClipLink,
-  Delta,
-  Meter,
-  RepoName,
-  RouteLink,
-  SeverityBadge,
-  StatusIcon,
-  Table,
-  Td,
-  Th,
-  RelativeTime,
-  useFlip,
-} from '../../ui'
-import { outcomeShares, progressTone } from '../shares/outcomes'
-import { RepoMark } from '../fleet/RepoMark'
-import { elapsedAt, useElapsed } from './elapsed'
 import './runs.css'
 
-const RunDuration = ({ run, longest }: { run: RunSummary; longest: number }) => {
-  const elapsed = useElapsed(run)
+type LineProps = {
+  line: RunLine
+  now: number
+  showRepo: boolean
+  open: boolean
+  onToggle: (repo: string) => void
+}
+
+const Line = ({ line, now, showRepo, open, onToggle }: LineProps) => {
+  if (line.kind === 'run')
+    return <RunRow {...rowOf(line.run, now)} {...(showRepo ? { repo: line.run.repo } : {})} />
+  const { repo, runs } = line
+  const newest = runs[0]?.created_at ?? ''
   return (
-    <span className="run-duration">
-      <span>{duration(elapsed)}</span>
-      <Meter
-        value={Math.min(100, Math.round((100 * elapsed) / longest))}
-        label={`${duration(elapsed)}; longest visible run ${duration(longest)}`}
-        tone="accent"
+    <>
+      <UpdatesRow
+        repo={repo}
+        showRepo={showRepo}
+        count={runs.length}
+        systems={systemsOf(runs)}
+        running={runs.filter((r) => r.status !== 'completed').length}
+        failed={runs.filter(isFailedItem).length}
+        at={newest}
+        started={relative(newest, now)}
+        open={open}
+        onToggle={onToggle}
       />
-    </span>
+      {open
+        ? runs.map((r) => (
+            <RunRow key={runKey(r)} {...rowOf(r, now)} {...(showRepo ? { repo } : {})} inside />
+          ))
+        : null}
+    </>
   )
 }
 
-/** Workflow runs; `showRepo` adds the repository column for a list that spans repositories. */
+/** Workflow runs, the updates of Dependabot in one repository as one line; `showRepo` adds the repository column for a list that spans repositories. Hand in the same array while nothing changed. */
 export const RunsTable = ({
   runs,
   showRepo = false,
   className,
 }: {
-  runs: RunSummary[]
+  runs: readonly RunSummary[]
   showRepo?: boolean
   className?: string
 }) => {
   const now = useNow(RELATIVE_TICK_MS)
-  const longest = runs.reduce((max, run) => Math.max(max, elapsedAt(run, now)), 1)
-  const outcomes = outcomeShares(runs).filter((o) => o.value > 0)
-  const mix = useRef<HTMLDivElement>(null)
-  useFlip(
-    mix,
-    outcomes.map((o) => o.key),
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
+  const lines = useMemo(() => linesOf(runs), [runs])
+  const { rows, waiting } = useFirstRows(lines, lineKey)
+  const toggle = useCallback(
+    (repo: string) =>
+      setOpen((was) => new Set(was.has(repo) ? [...was].filter((r) => r !== repo) : [...was, repo])),
+    [],
   )
-  const classes = ['runs-table', showRepo ? 'has-repo' : null, className ?? null].filter(Boolean).join(' ')
   return (
-    <>
-      <div className="runs-mix" ref={mix}>
-        <span className="mono">{plural(runs.length, 'visible run')}</span>
-        <ShareStack data={outcomes} label="Visible run outcomes" legend={false} />
-        {outcomes.map((o) => (
-          <Badge key={o.key} tone={o.tone ?? 'neutral'}>
-            {o.value} {o.label}
-          </Badge>
+    <Table
+      className={['runs-table', showRepo ? 'has-repo' : '', className ?? ''].filter(Boolean).join(' ')}
+      sticky
+      stack="lines"
+    >
+      <thead>
+        <tr>
+          <Th tip="Title, workflow, branch, commit, who started it and on which event" className="col-main">
+            Run
+          </Th>
+          {showRepo ? <Th className="col-repo">Repository</Th> : null}
+          <Th num>Started</Th>
+          <Th
+            tip="Wall time so far, and the change against the median of earlier runs of the same workflow"
+            num
+          >
+            Duration
+          </Th>
+          <Th tip="Jobs of the run. While it runs: how many of them are done" num>
+            Jobs
+          </Th>
+          <Th
+            tip="Findings and the most severe one. A run is analysed when you open it, so a dash can also mean not analysed yet."
+            num
+          >
+            Findings
+          </Th>
+        </tr>
+      </thead>
+      <tbody style={roomFor(waiting)}>
+        {rows.map((line) => (
+          <Line
+            key={line.key}
+            line={line}
+            now={now}
+            showRepo={showRepo}
+            open={line.kind === 'updates' && open.has(line.repo)}
+            onToggle={toggle}
+          />
         ))}
-      </div>
-      <Table className={classes} density="default" sticky stack>
-        <thead>
-          <tr>
-            <Th tip="Title, workflow, branch and event of the run" className="col-main">
-              Run
-            </Th>
-            {showRepo ? (
-              <Th tip="The repository the run belongs to" className="col-repo">
-                Repository
-              </Th>
-            ) : null}
-            <Th tip="When the run was created" num>
-              Started
-            </Th>
-            <Th
-              tip="Wall time so far, and the change against the median of earlier runs of the same workflow"
-              num
-            >
-              Duration
-            </Th>
-            <Th tip="Jobs finished out of all jobs of this attempt" num>
-              Job progress
-            </Th>
-            <Th
-              tip="Findings and the most severe one. A run is analysed when you open it, so a dash can also mean not analysed yet."
-              num
-            >
-              Findings
-            </Th>
-          </tr>
-        </thead>
-        <tbody>
-          {runs.map((r) => {
-            const running = r.status !== 'completed'
-            return (
-              <tr key={`${r.repo}-${r.id}-${r.attempt}`} className={running ? 'is-running' : undefined}>
-                <Td className="col-run col-main">
-                  <StatusIcon status={r.status} conclusion={r.conclusion} />
-                  <div className="row-text">
-                    <ClipLink className="row-title row-link" tip={runName(r)} to={runLink(r)}>
-                      {runName(r)}
-                    </ClipLink>
-                    <span className="row-meta">
-                      {runWorkflowLine(r) ? (
-                        <span className="truncate" title={r.workflow}>
-                          {runWorkflowLine(r)}
-                        </span>
-                      ) : null}
-                      {r.branch ? <Chip icon="branch">{r.branch}</Chip> : null}
-                      {r.sha ? <Chip icon="commit">{shortSha(r.sha)}</Chip> : null}
-                      {r.actor ? <span className="truncate">{r.actor}</span> : null}
-                      {r.event ? <span>{r.event}</span> : null}
-                    </span>
-                  </div>
-                </Td>
-                {showRepo ? (
-                  <Td label="Repository" className="col-repo">
-                    <span className="dt-name run-repo">
-                      <RepoMark repo={r.repo} size="sm" />
-                      <RouteLink to={href({ name: 'repo', repo: r.repo, tab: 'runs' })}>
-                        <RepoName repo={r.repo} />
-                      </RouteLink>
-                    </span>
-                  </Td>
-                ) : null}
-                <Td label="Started" className="col-num mono muted">
-                  <RelativeTime at={r.created_at} now={now} />
-                </Td>
-                <Td label="Duration" className="col-num col-figure mono">
-                  {r.trend && (r.trend.verdict === 'worse' || r.trend.verdict === 'better') ? (
-                    <Delta pct={r.trend.delta_pct} verdict={r.trend.verdict} />
-                  ) : null}
-                  <RunDuration run={r} longest={longest} />
-                </Td>
-                <Td label="Jobs" className="col-num col-jobs">
-                  {r.jobs_total > 0 ? (
-                    <span className="run-jobs">
-                      <Meter
-                        label={`${r.jobs_done} of ${r.jobs_total} jobs done`}
-                        value={(100 * r.jobs_done) / r.jobs_total}
-                        tone={progressTone(r)}
-                      />
-                      <span className="mono muted">
-                        {r.jobs_done}/{r.jobs_total} done
-                      </span>
-                    </span>
-                  ) : (
-                    <span className="muted">–</span>
-                  )}
-                </Td>
-                <Td label="Findings" className="col-num col-findings">
-                  {r.findings > 0 ? (
-                    <span className="findings">
-                      <span className="mono">{r.findings}</span>
-                      {r.top_severity && (
-                        <>
-                          <span className="muted">top</span>
-                          <SeverityBadge severity={r.top_severity} />
-                        </>
-                      )}
-                    </span>
-                  ) : (
-                    <span className="muted">–</span>
-                  )}
-                </Td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </Table>
-    </>
+      </tbody>
+    </Table>
   )
 }

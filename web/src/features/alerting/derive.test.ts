@@ -1,20 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { eventLabel, sectionAnchor, sectionOptions, sinkLine, sinkRepos, unitText } from './derive'
-import type { AlertDetector, AlertingView, AlertSink } from './types'
-
-const detector = (over: Partial<AlertDetector> & { id: string }): AlertDetector => ({
-  category: 'duration',
-  title: over.id,
-  summary: '',
-  needs: [],
-  state: 'active',
-  enabled: true,
-  params: [],
-  min_saving_s: null,
-  yaml: '',
-  disable_yaml: '',
-  ...over,
-})
+import { eventLabel, sinkLine, sinkRepos, unitText } from './derive'
+import type { AlertSink } from './types'
 
 const sink = (over: Partial<AlertSink> & { id: string }): AlertSink => ({
   kind: 'webhook',
@@ -26,53 +12,6 @@ const sink = (over: Partial<AlertSink> & { id: string }): AlertSink => ({
   enabled: true,
   yaml: '',
   ...over,
-})
-
-const view = (over: Partial<AlertingView>): AlertingView => ({
-  config_file: '',
-  sampler: false,
-  detectors: [],
-  rules: [],
-  external: [],
-  sinks: [],
-  ...over,
-})
-
-describe('sectionOptions', () => {
-  it('lists the items of the user, then only the categories that have detectors', () => {
-    const options = sectionOptions(
-      view({
-        detectors: [
-          detector({ id: 'A', category: 'cache' }),
-          detector({ id: 'B', category: 'duration' }),
-          detector({ id: 'C', category: 'duration' }),
-        ],
-        rules: [
-          {
-            id: 'R',
-            title: 't',
-            severity: 'high',
-            action: '',
-            scope: 'job',
-            when: [],
-            enabled: true,
-            yaml: '',
-          },
-        ],
-        external: [{ id: 'E', program: 'x', enabled: true, yaml: '' }],
-      }),
-    )
-    expect(options.map((o) => [o.value, o.count])).toEqual([
-      ['yours', 2],
-      ['duration', 2],
-      ['cache', 1],
-    ])
-  })
-
-  it('gives every section its own anchor', () => {
-    expect(sectionAnchor('cache')).toBe('rules-cache')
-    expect(sectionAnchor('yours')).toBe('rules-yours')
-  })
 })
 
 describe('sinkLine', () => {

@@ -6,6 +6,11 @@
   padding-inline-start: calc(var(--icon-status) + var(--space-2));
   font-size: var(--text-label);
 }
+.open-row .codeblock-pre {
+  max-block-size: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .open-main,
 .open-side,
 .open-about {
@@ -78,6 +83,41 @@
 .open-said > dd:last-child {
   max-inline-size: none;
   margin: 0;
+}
+.open-runs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-1);
+}
+.open-runs > p {
+  margin: 0;
+  color: var(--muted);
+}
+.open-runs > ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border-block-start: 1px solid var(--line);
+  list-style: none;
+}
+.open-runs > ul > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: 2rem;
+  border-block-end: 1px solid var(--line);
+}
+.open-runs > ul > li:hover {
+  background: none;
+}
+.open-runs > ul > li > .muted {
+  font-size: var(--text-meta);
+  white-space: nowrap;
+}
+.open-runs > .btn {
+  justify-self: start;
 }
 @container rows (min-width: 40rem) {
   .open-said {

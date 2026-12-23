@@ -2,11 +2,11 @@ import { href } from '../../app/route'
 import { Badge, Icon, RollupBar, RouteLink } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { rollupParts, rollupSummary, rollupText } from './derive'
-import type { CheckRollup, PrSummary } from './types'
+import type { CheckTally, PrSummary } from './types'
 import '../run/parts.css'
 
 /** Pull request lifecycle state. */
-export const PrStateBadge = ({ pr }: { pr: PrSummary }) => {
+export const PrStateBadge = ({ pr }: { pr: Pick<PrSummary, 'state' | 'draft'> }) => {
   if (pr.state === 'open' && pr.draft)
     return (
       <Badge tone="neutral">
@@ -30,7 +30,7 @@ export const PrStateBadge = ({ pr }: { pr: PrSummary }) => {
 }
 
 /** Check outcomes on one line, a bar and the passed count, with the failing required checks named on a second line that ends in an ellipsis. */
-export const PrRollup = ({ checks }: { checks: CheckRollup }) => {
+export const PrRollup = ({ checks }: { checks: CheckTally }) => {
   const summary = rollupSummary(checks)
   const failing = checks.required_failing
   if (checks.total === 0)
