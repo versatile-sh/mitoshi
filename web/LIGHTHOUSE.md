@@ -28,4 +28,5 @@ The manual `ci` workflow runs `lighthouse-portal` and `lighthouse-site`, each wi
 - `lighthouse-site` audits the docs site with `docs/site/lighthouserc.json`.
 - The portal config skips the `is-crawlable` audit because the dashboard is `noindex` on purpose.
 - Several machines share the pages of each config (`.github/actions/lhci/measure.sh`), one browser on a machine at a time. The job `ci-ok` then puts the runs together, checks that each page has all its runs, and asserts the budgets over all of them (`judge.sh`), as one machine would.
+- Now and then Chrome loses the start of the page from the trace (`NO_NAVSTART`, 2 of 42 runs). Lighthouse CI then measures that page again by itself: it costs about ten seconds and leaves no value out. Chrome without its spare renderer (`SpareRendererForSitePerProcess`) never did it in 42 runs, but painted the settings page 6 to 18 percent later, so the gate leaves Chrome as it is.
 - The runs and the container log are uploaded as artifacts.
