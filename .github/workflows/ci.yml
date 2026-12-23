@@ -178,7 +178,6 @@ jobs:
       - uses: ./.github/actions/go-setup
         with:
           build: race
-          keep: "false"
       - uses: ./.github/actions/packages
         with:
           group: postgresql-client-17
@@ -218,7 +217,6 @@ jobs:
       - uses: ./.github/actions/go-setup
         with:
           build: race
-          keep: "false"
       - name: Test the team server on a shared database
         run: go test -race -count=1 ./internal/server/... ./internal/platform/...
       - uses: ./.github/actions/container
@@ -257,7 +255,6 @@ jobs:
       - uses: ./.github/actions/go-setup
         with:
           build: release
-          keep: "false"
       - uses: ./.github/actions/web-setup
         with:
           store: "true"
@@ -303,7 +300,6 @@ jobs:
       - uses: ./.github/actions/go-setup
         with:
           build: host
-          keep: "false"
       - name: Build the binary
         run: tools/gate/reads.py program go build -buildvcs=false -ldflags '-s -w' -o built/mitoshi ./cmd/mitoshi
       - uses: ./.github/actions/tools
@@ -387,7 +383,6 @@ jobs:
       - uses: ./.github/actions/go-setup
         with:
           build: image
-          keep: "false"
       - name: Build the image
         run: |
           compiled=$(go env GOCACHE)

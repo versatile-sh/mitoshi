@@ -1,6 +1,6 @@
 name: caches
 
-# Pull requests only read these caches; this workflow writes them, after a merge that changes what they hold or by hand.
+# The CI only reads these caches; this workflow writes them, after a merge that changes what they hold or by hand.
 on:
   workflow_dispatch:
   push:
