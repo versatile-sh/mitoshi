@@ -172,6 +172,9 @@
 .search-field input::-webkit-search-cancel-button:hover {
   color: var(--fg);
 }
+.search-field input:placeholder-shown::-webkit-search-cancel-button {
+  display: none;
+}
 .search-trigger {
   font-family: inherit;
   text-align: start;
