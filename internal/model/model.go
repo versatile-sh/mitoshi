@@ -27,6 +27,9 @@ const (
 	ConclusionSkipped   Conclusion = "skipped"
 	ConclusionTimedOut  Conclusion = "timed_out"
 	ConclusionNeutral   Conclusion = "neutral"
+
+	// ConclusionActionRequired is what a run says while it waits for a person to approve it.
+	ConclusionActionRequired Conclusion = "action_required"
 )
 
 // RunRef identifies one attempt of one run at one provider.
@@ -57,6 +60,11 @@ type Run struct {
 	CompletedAt  *time.Time `json:"completed_at,omitempty"`
 	Jobs         []Job      `json:"jobs,omitempty"`
 	ObservedAt   time.Time  `json:"observed_at"`
+}
+
+// Over reports whether the attempt cannot change any more: it is completed, and not only waiting for an approval.
+func (r Run) Over() bool {
+	return r.Status == StatusCompleted && r.Conclusion != ConclusionActionRequired
 }
 
 // Job is one job of a run; Group and Index describe its place in a matrix or shard set.

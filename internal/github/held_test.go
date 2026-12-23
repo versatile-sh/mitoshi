@@ -19,6 +19,7 @@ import (
 type page struct {
 	status int
 	body   string
+	to     string
 }
 
 type tellingGitHub struct {
@@ -53,6 +54,10 @@ func (g *tellingGitHub) serve(w http.ResponseWriter, r *http.Request) {
 		case <-r.Context().Done():
 			return
 		}
+	}
+	if p.to != "" {
+		http.Redirect(w, r, "http://"+r.Host+p.to, http.StatusFound)
+		return
 	}
 	if p.status != 0 {
 		w.WriteHeader(p.status)

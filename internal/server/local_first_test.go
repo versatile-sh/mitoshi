@@ -1,6 +1,8 @@
 package server
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -287,6 +289,21 @@ func openEveryPage(t *testing.T, s *localServer, round string) {
 	}
 }
 
+func keptAnswer(path string) (head, body []byte, err error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer func() { _ = f.Close() }()
+	zr, err := gzip.NewReader(f)
+	if err != nil {
+		return nil, nil, err
+	}
+	raw, err := io.ReadAll(zr)
+	head, body, _ = bytes.Cut(raw, []byte("\n"))
+	return head, body, err
+}
+
 func anHourLater(t *testing.T, dir string) {
 	t.Helper()
 	at, _ := json.Marshal(time.Now().Add(-time.Hour))
@@ -295,20 +312,26 @@ func anHourLater(t *testing.T, dir string) {
 		if err != nil || d.IsDir() {
 			return err
 		}
-		raw, err := os.ReadFile(path)
+		head, body, err := keptAnswer(path)
 		if err != nil {
 			return err
 		}
 		var entry map[string]json.RawMessage
-		if err := json.Unmarshal(raw, &entry); err != nil {
+		if err := json.Unmarshal(head, &entry); err != nil {
 			return err
 		}
 		entry["at"] = at
-		if raw, err = json.Marshal(entry); err != nil {
+		if head, err = json.Marshal(entry); err != nil {
+			return err
+		}
+		var packed bytes.Buffer
+		zw := gzip.NewWriter(&packed)
+		_, _ = zw.Write(append(append(head, '\n'), body...))
+		if err := zw.Close(); err != nil {
 			return err
 		}
 		n++
-		return os.WriteFile(path, raw, 0o600)
+		return os.WriteFile(path, packed.Bytes(), 0o600)
 	})
 	if err != nil || n == 0 {
 		t.Fatalf("%d answers in the store: %v", n, err)
