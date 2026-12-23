@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/versatile-sh/vtc/8aa177a659f33307eeea049728505ac4a214cf39/docs/vtc.schema.json
+version: 1
+gates:
+  ci:
+    steps:
+      - id: layout
+        dir: web
+        run: npx playwright test --trace retain-on-failure
+        split:
+          by: playwright
+          shards: 8
+          args: ["--trace", "retain-on-failure"]

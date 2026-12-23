@@ -103,7 +103,7 @@ test.describe('the refresh button', () => {
     const github = await startGithubServer(page, { [ONE]: 'read', [TWO]: 'read' })
     await page.goto('/')
     for (const place of ['/', '/runs', '/failures', '/repos', '/trends', '/queue', '/tests']) {
-      await page.goto(`/${place}`)
+      await page.goto(place)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       github.refreshed.length = 0
       const refresh = page.getByRole('button', { name: 'Refresh from GitHub' })
