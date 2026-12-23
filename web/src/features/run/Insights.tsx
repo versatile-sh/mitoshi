@@ -136,16 +136,10 @@ export const Insights = ({ view, route }: { view: RunView; route: RunRoute }) =>
         size="fill"
         title="Insights"
         meta={gain}
-        menu={{ data: list }}
-        actions={
-          <CopyButton
-            text={() =>
-              findingsMarkdown(list, run, { base: pageBase(), runs: 1 }, view.analysis.totals.saved_s ?? 0)
-            }
-            subject="all insights for AI"
-            label="Copy all for AI"
-          />
-        }
+        menu={{
+          data: list,
+          ai: findingsMarkdown(list, run, { base: pageBase(), runs: 1 }, view.analysis.totals.saved_s ?? 0),
+        }}
       >
         {levelsOf(list).map((level) => (
           <section key={level.severity} aria-label={`Severity: ${level.severity}`}>

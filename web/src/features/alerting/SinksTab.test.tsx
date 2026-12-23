@@ -132,7 +132,7 @@ describe('AddSink', () => {
   it('stays in its place for a person who may not add one, and says why', () => {
     const html = render(<AddSink view={viewOf({})} />)
     expect(html).toMatch(/<button[^>]*disabled=""/)
-    expect(plain(html)).toContain('Only an administrator of this server can change this.')
+    expect(html).toContain('Only an administrator of this server can change this.')
     expect(render(<AddSink view={viewOf({ edit: paste })} />)).not.toContain('disabled')
   })
 })

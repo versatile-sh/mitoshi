@@ -120,11 +120,11 @@ describe('RankBars', () => {
     expect(out.match(/row-link/g)).toHaveLength(1)
   })
 
-  it('keeps a long name on one line, with all of it in its tooltip', () => {
+  it('keeps a long name on one line, whole in the page and never in a native title', () => {
     const long = 'npm_and_yarn in /docs/assets/src, /examples/cypress, /examples/jest - Update #1810799415'
     const out = html(<RankBars label="Slowest" rows={[{ id: 'a', label: long, value: 1 }]} kind="count" />)
     expect(out).toContain(`class="clip ch-rank-name">${long}</span>`)
-    expect(out).toContain(`hidden="">${long}</span>`)
+    expect(out).not.toContain('title=')
   })
 
   it('draws each bar as its share of the largest', () => {

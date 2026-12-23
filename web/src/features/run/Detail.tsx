@@ -20,7 +20,7 @@ export type DetailProps = {
   children: ReactNode
 }
 
-/** The open item of a list: a panel beside the list, or a sheet over it once the reader picked it in a window that stacks its panels. `views` switches what it shows and stays in its head; `closes` is for a list that can stand alone: a button that closes the panel takes the place of its menu. */
+/** The open item of a list: a panel beside the list, or a sheet over it once the reader picked it in a window that stacks its panels. `views` switches what it shows and stays in its head, in a sheet on a line with the `tools`; `closes` is for a list that can stand alone: a button that closes the panel takes the place of its menu. */
 export const Detail = ({
   id,
   title,
@@ -37,8 +37,13 @@ export const Detail = ({
   useMedia(STACKED) ? (
     <Drawer open={picked} onClose={onClose} label={title} side="end" className="run-sheet">
       <div className="drawer-frame">
-        <DrawerHead title={title} sub={meta} actions={tools} onClose={onClose} />
-        {views ? <div className="sheet-views">{views}</div> : null}
+        <DrawerHead title={title} sub={meta} actions={views ? undefined : tools} onClose={onClose} />
+        {views ? (
+          <div className="sheet-views">
+            {views}
+            {tools ? <div className="sheet-tools">{tools}</div> : null}
+          </div>
+        ) : null}
         <div className="drawer-body">
           {children}
           {actions ? <div className="sheet-actions">{actions}</div> : null}

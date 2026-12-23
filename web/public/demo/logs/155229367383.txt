@@ -342,7 +342,7 @@
 2026-12-18T15:41:27.7849290Z Received shutdown signal from the hosted compute agent
 2026-12-18T15:41:37.7849290Z ##[error]The hosted runner lost communication with the server. Verify the machine is running and has a healthy network connection. Anything in your workflow that terminates the runner process, starves it for CPU/Memory, or blocks its network access can cause this error.
 2026-12-18T15:41:38.7849290Z ##[error]The operation was canceled.
-2026-12-18T15:41:41.7849290Z ##[group]Post Run Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+2026-12-18T15:41:41.7849290Z ##[group]Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 2026-12-18T15:41:41.7849290Z ##[endgroup]
 2026-12-18T15:41:41.7849290Z Post job cleanup.
 2026-12-18T15:41:43.7849290Z ##[group]Complete job

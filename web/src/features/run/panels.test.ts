@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import detail from './detail.css?raw'
+import sheet from './detail-sheet.css?raw'
 import footprint from './Footprint.tsx?raw'
 import live from '../livetests/live.css?raw'
 import run from './run.css?raw'
@@ -30,6 +31,11 @@ describe('run panel css', () => {
 
   it('keeps the view switch of a tab off the edge of the window', () => {
     expect(kit).toMatch(/\.section-tools \{[^}]*padding: [^;]*var\(--gutter-page\);/)
+  })
+
+  it('narrows the four views of a job where the panel is narrow, before the kit folds them into a picker', () => {
+    expect(detail).toMatch(/@container job \(inline-size < 24rem\) \{[^@]*--seg-w: 4\.5rem;/)
+    expect(sheet).toMatch(/@container drawer \(width < 28rem\) \{[^@]*--seg-w: 4\.5rem;/)
   })
 
   it('draws the footprint chart at a fixed height, never a ratio of its width', () => {
