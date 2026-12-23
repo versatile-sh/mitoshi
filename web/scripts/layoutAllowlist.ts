@@ -165,6 +165,20 @@ export const allowlist: Allow[] = [
       'Up to 1000 log rows render lazily; contain-intrinsic-block-size auto keeps the measured height after first paint.',
   },
   {
+    file: 'src/features/fleet/pick.css',
+    rule: 'contain-size',
+    selector: '.pick-list > li',
+    reason:
+      'Up to 300 rows beside a panel render lazily; contain-intrinsic-block-size auto keeps the measured height after first paint.',
+  },
+  {
+    file: 'src/features/runs/runs.css',
+    rule: 'negative-margin',
+    selector: '.dt.is-stack.runs-table td.col-main',
+    reason:
+      'The status of a run stands in the inset of its row, so the lines of facts start under the title and not under the icon.',
+  },
+  {
     file: 'src/features/prs/prs.css',
     rule: 'negative-margin',
     selector: '.pr-compact',
@@ -340,13 +354,6 @@ export const allowlist: Allow[] = [
     selector: '.dt-wrap',
     reason:
       'A table wrapper that runs edge to edge inside a padded card; it scrolls sideways when the table is wide.',
-  },
-  {
-    file: 'src/ui/parts.css',
-    rule: 'negative-margin',
-    selector: '.section-nav',
-    reason:
-      'The sticky section bar runs edge to edge inside a padded panel body, so rows scrolling under it never show beside it; the same inline padding is added back.',
   },
   {
     file: 'src/ui/parts.css',
@@ -528,5 +535,26 @@ export const allowlist: Allow[] = [
     rule: 'clip-fixed-size',
     selector: '.follow-word',
     reason: 'On a phone the button shows its icon and the word stays for a screen reader.',
+  },
+  {
+    file: 'src/features/settings/sheet.css',
+    rule: 'min-height-zero',
+    selector: '.page:has(> .st-body), .st-body, .st-body > .st-sheet',
+    reason:
+      'A section of Settings is as tall as the screen: its rows scroll inside their panel, so the head and the bar that saves stay in view.',
+  },
+  {
+    file: 'src/features/settings/sheet.css',
+    rule: 'clip-fixed-size',
+    selector: '.st-sheet.is-section > .cell > .cell-head > .cell-title',
+    reason:
+      'The tab and the path already show the name of the section; here it stays for a screen reader only.',
+  },
+  {
+    file: 'src/features/settings/sheet.css',
+    rule: 'contain-size',
+    selector: '.st-list > li',
+    reason:
+      'A list may hold a thousand repositories: a row off the screen is not drawn and keeps the height it had (contain-intrinsic-block-size), so nothing moves.',
   },
 ]

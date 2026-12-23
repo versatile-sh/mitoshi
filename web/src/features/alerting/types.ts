@@ -1,30 +1,22 @@
 import type { RunSummary } from '../../model/types'
+import type { Threshold } from '../settings/model'
 
 export const categories = ['duration', 'sharding', 'cache', 'resources', 'failures', 'ops'] as const
 export type Category = (typeof categories)[number]
 
 export type DetectorState = 'active' | 'disabled' | 'needs_samples'
 
-export type AlertParam = {
-  key: string
-  label?: string
-  value: number
-  default: number
-  overridden: boolean
-  unit: string
-  meaning: string
-}
-
 export type AlertDetector = {
   id: string
   category: Category
   title: string
   summary: string
+  /** True for one that says something about every run and not only about those that stand out. */
+  describes: boolean
   needs: string[]
   state: DetectorState
   enabled: boolean
-  params: AlertParam[]
-  min_saving_s: number | null
+  thresholds: Threshold[]
   yaml: string
   disable_yaml: string
 }

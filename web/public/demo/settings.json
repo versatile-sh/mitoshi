@@ -206,7 +206,7 @@
       "name": "Infrastructure failure",
       "category": "failures",
       "summary": "Reports runner shutdowns, lost communication, full disks and out-of-memory kills.",
-      "enabled": true,
+      "enabled": false,
       "thresholds": [
         {
           "key": "min_saving_s",
@@ -393,8 +393,8 @@
           "max": 1000,
           "min_open": false,
           "integer": false,
-          "value": 1.25,
-          "custom": false
+          "value": 1.5,
+          "custom": true
         },
         {
           "key": "gap_s",

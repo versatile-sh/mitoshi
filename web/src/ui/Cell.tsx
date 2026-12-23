@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { panelParam, useLarge } from '../lib/panelLink'
 import { PanelHead, type SeeAll } from './PanelHead'
 import { PanelMenu, type PanelAction } from './PanelMenu'
+import { isLeftOut, usePanelPlace } from './PanelPlace'
 import { Restore, restoreOnEscape } from './Restore'
 import { RunPanelMenu, type PanelTools } from './RunPanelMenu'
 
@@ -47,14 +48,17 @@ export const Cell = ({
   stale,
   busy,
   children,
-  id,
+  id: own,
 }: CellProps) => {
   const ref = useRef<HTMLElement>(null)
+  const place = usePanelPlace()
+  const id = place?.id ?? own
   const linked = id !== undefined && panelParam() === id
-  const large = useLarge(id)
+  const large = useLarge(place ? undefined : id)
   useEffect(() => {
     if (linked) ref.current?.scrollIntoView({ block: 'nearest' })
   }, [linked])
+  if (isLeftOut(place, own)) return null
   const tools = id ? (
     menu ? (
       <RunPanelMenu id={id} title={title} target={ref} tools={menu} />
@@ -66,7 +70,7 @@ export const Cell = ({
     <section
       ref={ref}
       id={id}
-      data-panel-size={large ? 'fill' : size}
+      data-panel-size={place || large ? 'fill' : size}
       data-panel-reason={reason}
       data-large={large ? '' : undefined}
       onKeyDown={large ? restoreOnEscape : undefined}
@@ -76,6 +80,7 @@ export const Cell = ({
       <PanelHead
         id={id}
         title={title}
+        about={place?.about}
         info={info}
         meta={meta}
         metaReserve={metaReserve}
