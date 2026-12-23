@@ -141,10 +141,11 @@ func playwrightReason(block []string) string {
 		reason += ", found no element for " + sides["Locator"]
 	case absent:
 		reason += ", found no element"
-	case sides["Locator"] != "":
-		reason += ", received " + sides["Received"] + " in " + sides["Locator"]
 	default:
 		reason += ", received " + sides["Received"]
+		if sides["Locator"] != "" && !strings.HasPrefix(sides["Expected"], `"`) {
+			reason += " in " + sides["Locator"]
+		}
 	}
 	if rePlaywrightCall.MatchString(first) {
 		return reason

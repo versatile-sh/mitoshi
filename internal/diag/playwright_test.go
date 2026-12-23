@@ -28,7 +28,7 @@ func TestPlaywrightReporters(t *testing.T) {
 			})
 			for i, message := range []string{
 				"expect(page).toHaveScreenshot(expected) failed: 28800 pixels (ratio 0.04 of all image pixels) are different.",
-				`expected "42", received "41" in locator('#total')`,
+				`expected "42", received "41"`,
 			} {
 				if got[i].Message != message {
 					t.Errorf("[%d] message = %q, want %q", i, got[i].Message, message)
