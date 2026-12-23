@@ -77,7 +77,12 @@ const commandOfTest = (test: TestFacts): string => {
 const results = async (run: RunKey, held: Held, read: Reads): Promise<string> => {
   const { analysis } = held.view ?? (await or(read.view(run), 'This run could not be read'))
   const { repo, id, attempt } = analysis.run
-  return resultsForAI(analysis, await read.causes({ repo, id, attempt }).catch(() => undefined))
+  const own = { repo, id, attempt }
+  const [failures, tests] = await Promise.all([
+    read.failures(own).catch(() => undefined),
+    read.causes(own).catch(() => undefined),
+  ])
+  return resultsForAI(analysis, { failures, tests })
 }
 
 const nothing = (): never => {
