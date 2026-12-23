@@ -39,6 +39,10 @@ export type Line = Seam & {
 
 export type Laid = { boxes: ReadonlyMap<string, Box>; lines: readonly Line[] }
 
+/** Where something of this size begins to stay inside the room, as near as it can to where it wants to begin. */
+export const heldIn = (start: number, size: number, room: number): number =>
+  clamp(start, 0, Math.max(0, room - size))
+
 const leastOf = (n: Node, m: Measures): Room => {
   if (isFolded(n) && !isSplit(n)) return { w: m.bar, h: m.bar }
   if (!isSplit(n)) return m.floor(n)

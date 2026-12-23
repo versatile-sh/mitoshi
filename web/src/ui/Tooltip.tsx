@@ -32,17 +32,19 @@ export type TooltipProps = {
   children: (bind: TooltipBind) => ReactNode
 }
 
-type Room = { scrollWidth: number; clientWidth: number }
+type Room = { scrollWidth: number; clientWidth: number; scrollHeight: number; clientHeight: number }
 
 type Clipped = Room & {
   matches: (selector: string) => boolean
   querySelector: (selector: string) => Room | null
 }
 
-/** Whether an element, or the `.clip` inside of it, had to cut its text. */
+const LESS_THAN_A_LINE = 6
+
+/** Whether an element, or the `.clip` inside of it, had to cut its text: at the end of its line, or after the lines it may have. */
 export const isCut = (el: Clipped): boolean => {
   const text = el.matches('.clip') ? el : (el.querySelector('.clip') ?? el)
-  return text.scrollWidth > text.clientWidth
+  return text.scrollWidth > text.clientWidth || text.scrollHeight > text.clientHeight + LESS_THAN_A_LINE
 }
 
 const spoken = (title: ReactNode, description: ReactNode): string =>
