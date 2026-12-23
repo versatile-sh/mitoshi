@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -108,7 +109,8 @@ func graphQLReply(t *testing.T, repos map[string]string) string {
 	data := map[string]any{"rateLimit": map[string]any{"cost": 1, "remaining": 4999, "resetAt": "2026-12-18T10:00:00Z"}}
 	for alias, sha := range repos {
 		data[alias] = map[string]any{"pullRequests": map[string]any{"nodes": []any{map[string]any{
-			"number": 7, "title": "t", "state": "OPEN", "isDraft": false, "url": "https://x/7", "updatedAt": "2026-12-18T09:00:00Z",
+			"number": 7, "title": "t", "state": "OPEN", "isDraft": false, "url": "https://x/7", "createdAt": "2026-12-16T09:00:00Z", "updatedAt": "2026-12-18T09:00:00Z",
+			"reviewDecision": nil, "mergeable": "CONFLICTING",
 			"author": map[string]any{"login": "a"}, "headRefName": "f", "headRefOid": sha, "baseRefName": "main",
 			"commits": map[string]any{"nodes": []any{map[string]any{"commit": map[string]any{"statusCheckRollup": map[string]any{"contexts": map[string]any{
 				"pageInfo": map[string]any{"hasNextPage": false},
@@ -173,6 +175,34 @@ func TestPullRequestsOfTwoReposShareOneGraphQLRequest(t *testing.T) {
 	}
 }
 
+func TestPullRequestsSayWhatTheyWaitFor(t *testing.T) {
+	t.Parallel()
+	for name, decision := range map[string]string{"REVIEW_REQUIRED": "REVIEW_REQUIRED", "APPROVED": "APPROVED", model.ReviewNone: ""} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/graphql" {
+				http.Error(w, `{"message":"Not Found"}`, http.StatusNotFound)
+				return
+			}
+			reply := graphQLReply(t, map[string]string{"r0": "aaaaaaa"})
+			if decision != "" {
+				reply = strings.Replace(reply, `"reviewDecision":null`, `"reviewDecision":"`+decision+`"`, 1)
+			}
+			_, _ = fmt.Fprint(w, reply)
+		}))
+		list, err := NewPRSource(NewClient("t", srv.URL)).PullRequests(context.Background(), "o/a", "open", 30)
+		srv.Close()
+		if err != nil || len(list) != 1 {
+			t.Fatalf("%s: list = %v, err = %v", name, list, err)
+		}
+		if got := list[0]; got.ReviewDecision != name || got.Mergeable != "CONFLICTING" {
+			t.Errorf("%s: decision = %q, mergeable = %q", name, got.ReviewDecision, got.Mergeable)
+		}
+		if at := list[0].CreatedAt; at == nil || !at.Equal(time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)) {
+			t.Errorf("%s: created at %v", name, at)
+		}
+	}
+}
+
 func TestPullRequestsBatchFallsBackToREST(t *testing.T) {
 	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -210,7 +240,7 @@ func TestPullRequestsBatchRateLimitedGraphQL(t *testing.T) {
 func TestBuildPRQueryAliasesEveryRepo(t *testing.T) {
 	t.Parallel()
 	q, vars := buildPRQuery([]string{"o/a", "p/b"}, "closed", 20, "")
-	for _, want := range []string{"r0: repository(owner: $o0, name: $n0)", "r1: repository(owner: $o1, name: $n1)", "rateLimit { cost remaining resetAt }"} {
+	for _, want := range []string{"r0: repository(owner: $o0, name: $n0)", "r1: repository(owner: $o1, name: $n1)", "rateLimit { cost remaining resetAt }", "createdAt updatedAt reviewDecision mergeable"} {
 		if !contains(q, want) {
 			t.Errorf("query lacks %q", want)
 		}

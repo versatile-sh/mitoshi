@@ -1,6 +1,7 @@
 package github
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -30,7 +31,7 @@ var (
 const prFragment = `fragment prs on PullRequestConnection {
   pageInfo { hasNextPage endCursor }
   nodes {
-    number title state isDraft mergedAt url updatedAt
+    number title state isDraft mergedAt url createdAt updatedAt reviewDecision mergeable
     author { login }
     headRefName headRefOid baseRefName
     commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) {
@@ -66,14 +67,17 @@ type gqlCheck struct {
 }
 
 type gqlPR struct {
-	Number    int        `json:"number"`
-	Title     string     `json:"title"`
-	State     string     `json:"state"`
-	IsDraft   bool       `json:"isDraft"`
-	MergedAt  *time.Time `json:"mergedAt"`
-	URL       string     `json:"url"`
-	UpdatedAt time.Time  `json:"updatedAt"`
-	Author    *struct {
+	Number         int        `json:"number"`
+	Title          string     `json:"title"`
+	State          string     `json:"state"`
+	IsDraft        bool       `json:"isDraft"`
+	MergedAt       *time.Time `json:"mergedAt"`
+	URL            string     `json:"url"`
+	CreatedAt      *time.Time `json:"createdAt"`
+	UpdatedAt      time.Time  `json:"updatedAt"`
+	ReviewDecision string     `json:"reviewDecision"`
+	Mergeable      string     `json:"mergeable"`
+	Author         *struct {
 		Login string `json:"login"`
 	} `json:"author"`
 	HeadRefName string `json:"headRefName"`
@@ -148,7 +152,7 @@ func (g gqlCheck) wire() wireCheck {
 func (g gqlPR) wire() wirePR {
 	w := wirePR{
 		Number: g.Number, Title: g.Title, State: strings.ToLower(g.State), Draft: g.IsDraft, MergedAt: g.MergedAt,
-		HTMLURL: g.URL, UpdatedAt: g.UpdatedAt,
+		HTMLURL: g.URL, CreatedAt: g.CreatedAt, UpdatedAt: g.UpdatedAt,
 	}
 	if g.Author != nil {
 		w.User.Login = g.Author.Login
@@ -279,6 +283,7 @@ func (p *prSource) convertGraphQL(ctx context.Context, repo string, nodes []gqlP
 	out := make([]model.PRSummary, len(nodes))
 	for i, n := range nodes {
 		pr := convertPR(repo, n.wire())
+		pr.ReviewDecision, pr.Mergeable = cmp.Or(n.ReviewDecision, model.ReviewNone), n.Mergeable
 		checks, complete := graphQLChecks(n, p.now())
 		if !complete {
 			if err := p.withRollup(ctx, &pr); err != nil {

@@ -64,6 +64,7 @@ type wirePR struct {
 	MergedAt  *time.Time `json:"merged_at"`
 	ClosedAt  *time.Time `json:"closed_at"`
 	HTMLURL   string     `json:"html_url"`
+	CreatedAt *time.Time `json:"created_at"`
 	UpdatedAt time.Time  `json:"updated_at"`
 	User      struct {
 		Login string `json:"login"`
@@ -91,7 +92,7 @@ func convertPR(repo string, w wirePR) model.PRSummary {
 	}
 	return model.PRSummary{
 		Repo: repo, Number: w.Number, Title: w.Title, Author: w.User.Login, Branch: w.Head.Ref, Base: w.Base.Ref,
-		State: state, Draft: w.Draft, URL: w.HTMLURL, UpdatedAt: w.UpdatedAt.UTC(), HeadSHA: w.Head.SHA,
+		State: state, Draft: w.Draft, URL: w.HTMLURL, CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt.UTC(), HeadSHA: w.Head.SHA,
 		Checks: model.Rollup(nil),
 	}
 }

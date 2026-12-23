@@ -13,6 +13,9 @@ const (
 	PRStateMerged = "merged"
 )
 
+// ReviewNone is the review decision of a pull request that no rule asks a review of.
+const ReviewNone = "NONE"
+
 // Check rollup states.
 const (
 	RollupSuccess = "success"
@@ -36,20 +39,24 @@ type CheckRollup struct {
 	RequiredFailing []string `json:"required_failing"`
 }
 
-// PRSummary is one pull request with the rollup of the checks on its head commit.
+// PRSummary is one pull request with the rollup of the checks on its head commit. ReviewDecision and Mergeable are the
+// words of GitHub, empty when it was not asked for them.
 type PRSummary struct {
-	Repo      string      `json:"repo"`
-	Number    int         `json:"number"`
-	Title     string      `json:"title"`
-	Author    string      `json:"author"`
-	Branch    string      `json:"branch"`
-	Base      string      `json:"base"`
-	State     string      `json:"state"`
-	Draft     bool        `json:"draft"`
-	URL       string      `json:"url"`
-	UpdatedAt time.Time   `json:"updated_at"`
-	HeadSHA   string      `json:"head_sha"`
-	Checks    CheckRollup `json:"checks"`
+	Repo           string      `json:"repo"`
+	Number         int         `json:"number"`
+	Title          string      `json:"title"`
+	Author         string      `json:"author"`
+	Branch         string      `json:"branch"`
+	Base           string      `json:"base"`
+	State          string      `json:"state"`
+	Draft          bool        `json:"draft"`
+	URL            string      `json:"url"`
+	CreatedAt      *time.Time  `json:"created_at,omitempty"`
+	UpdatedAt      time.Time   `json:"updated_at"`
+	HeadSHA        string      `json:"head_sha"`
+	Checks         CheckRollup `json:"checks"`
+	ReviewDecision string      `json:"review_decision,omitempty"`
+	Mergeable      string      `json:"mergeable,omitempty"`
 }
 
 // Check is one check run; the jobs of Actions runs are check runs.
