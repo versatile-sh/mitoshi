@@ -152,6 +152,7 @@ gates:
           - install.sh
           - "skills/**"
           - .gitignore
+          - internal/server/retention/retention.go
           - "!docs/site/.lighthouseci/**"
           - "!docs/site/.react-router/**"
           - "!docs/site/build/**"
