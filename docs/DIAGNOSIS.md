@@ -13,7 +13,7 @@ Errors are `application/problem+json` with `code`: `bad_request`, `not_found`, `
 
 ## Logs
 
-GitHub serves `GET /repos/{o}/{r}/actions/jobs/{id}/logs` only after the job completes, through a redirect. The client follows it and never sends the token to the redirect host. The log of a completed job is cached by repository and job id (64 MB in total). When a log is longer than 5 MB the tail is kept, because failures are at the end; `skipped_lines` is the count of lines dropped from the head, and every `log_line` already includes it.
+GitHub serves `GET /repos/{o}/{r}/actions/jobs/{id}/logs` only after the job completes, through a redirect. The client follows it and never sends the token to the redirect host. The log of a completed job is cached by repository and job id (64 MB in total). When a page needs the logs of many jobs of a finished run, they come from the archive of the run in one request ([GitHub client](CONTRACT.md#github-client)). When a log is longer than 5 MB the tail is kept, because failures are at the end; `skipped_lines` is the count of lines dropped from the head, and every `log_line` already includes it.
 
 A job log is cut into steps by its markers: the first lines are step 1 (`Set up job`), and each `##[group]Run ` line outside another group, `Post job cleanup.` and `Cleaning up orphan processes` start the next step that produced output. Steps that were skipped or never started produce no log and are left out of the count. If a user group is named `Run ...` the split may drift by one step; extra markers beyond the number of steps are ignored.
 

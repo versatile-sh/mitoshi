@@ -45,6 +45,45 @@ func newEtagFake() *etagFake {
 	return f
 }
 
+func TestAReportAsksForTheJobsAloneOfTheRunsAListNamed(t *testing.T) {
+	var lists, jobs atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch p := r.URL.Path; {
+		case strings.HasSuffix(p, "/actions/runs"):
+			lists.Add(1)
+			runs := make([]string, 10)
+			for i := range runs {
+				runs[i] = fmt.Sprintf(`{"id":%d,"name":"ci","status":"completed","conclusion":"success","run_attempt":1,"created_at":"2026-12-19T10:00:00Z","updated_at":"2026-12-19T10:01:00Z"}`, i+1)
+			}
+			_, _ = fmt.Fprintf(w, `{"workflow_runs":[%s]}`, strings.Join(runs, ","))
+		case strings.HasSuffix(p, "/attempts/1/jobs"):
+			jobs.Add(1)
+			_, _ = fmt.Fprint(w, `{"jobs":[{"id":1,"name":"j","status":"completed","conclusion":"success"}]}`)
+		default:
+			t.Errorf("asked for %s", p)
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	client := github.NewClient("tok", srv.URL)
+	client.SetCache(&memCache{})
+	src := github.NewSource(client)
+	runs, err := src.ListRuns(t.Context(), repo, model.ListOptions{})
+	if err != nil || len(runs) != 10 {
+		t.Fatalf("%d runs, %v", len(runs), err)
+	}
+	p := New(Options{Repos: []string{repo}, Source: src})
+	for _, told := range runs {
+		run, err := p.RunJobs(t.Context(), repo, told.ID, told.Attempt)
+		if err != nil || len(run.Jobs) != 1 || run.Workflow != "ci" || run.Repo != repo {
+			t.Fatalf("run %d = %+v, %v", told.ID, run, err)
+		}
+	}
+	if lists.Load() != 1 || jobs.Load() != 10 {
+		t.Fatalf("%d lists and %d questions for jobs, want 1 and 10", lists.Load(), jobs.Load())
+	}
+}
+
 func TestWarmStartReadsFinishedRunsFromTheStoreWithZeroRequests(t *testing.T) {
 	fake := newEtagFake()
 	defer fake.Close()

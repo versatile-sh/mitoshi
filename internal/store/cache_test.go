@@ -2,6 +2,9 @@ package store
 
 import (
 	"context"
+	"math/rand/v2"
+	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -48,11 +51,14 @@ func TestPruneCacheKeepsTheNewestWithinTheBudget(t *testing.T) {
 		s, err := Open(dsn)
 		must(t, err)
 		c := s.(model.Cache)
+		if _, err := s.(model.CachePruner).PruneCache(ctx, "../x", 0); err == nil {
+			t.Fatalf("%s: invalid kind accepted", dsn)
+		}
 		for i, key := range []string{"old", "mid", "new"} {
-			must(t, c.PutCache(ctx, "http", key, model.CacheEntry{Body: make([]byte, 100), At: time.Unix(int64(100+i), 0).UTC()}))
+			must(t, c.PutCache(ctx, "http", key, model.CacheEntry{Body: noise(100), At: time.Unix(int64(100+i), 0).UTC()}))
 			time.Sleep(20 * time.Millisecond)
 		}
-		removed, err := s.(model.CachePruner).PruneCache(ctx, 250)
+		removed, err := s.(model.CachePruner).PruneCache(ctx, "", 250)
 		must(t, err)
 		if removed == 0 {
 			t.Fatalf("%s: nothing pruned", dsn)
@@ -65,4 +71,63 @@ func TestPruneCacheKeepsTheNewestWithinTheBudget(t *testing.T) {
 		}
 		must(t, s.Close())
 	}
+}
+
+func noise(size int) []byte {
+	body := make([]byte, size)
+	_, _ = rand.NewChaCha8([32]byte{1}).Read(body)
+	return body
+}
+
+func putAged(t *testing.T, s model.Store, kind, key string, size int, at time.Time) {
+	t.Helper()
+	must(t, s.(model.Cache).PutCache(t.Context(), kind, key, model.CacheEntry{Body: noise(size), At: at}))
+	if f, ok := s.(*fileStore); ok {
+		path, err := f.cachePath(kind, key)
+		must(t, err)
+		must(t, os.Chtimes(path+packedCacheExt, at, at))
+	}
+}
+
+func testTrimsOneKindAlone(t *testing.T, s model.Store) {
+	t.Helper()
+	const size = 10_000
+	logs, answers := "log-"+freshOwner(), "http-"+freshOwner()
+	putAged(t, s, answers, "page", size, base)
+	for i, key := range []string{"old", "mid", "new"} {
+		putAged(t, s, logs, key, size, base.Add(time.Duration(i+1)*time.Hour))
+	}
+	kept := func() (keys []string) {
+		for _, slot := range [][2]string{{answers, "page"}, {logs, "old"}, {logs, "mid"}, {logs, "new"}} {
+			_, ok, err := s.(model.Cache).GetCache(t.Context(), slot[0], slot[1])
+			must(t, err)
+			if ok {
+				keys = append(keys, slot[1])
+			}
+		}
+		return keys
+	}
+	for _, step := range []struct {
+		kind    string
+		budget  int64
+		removed int
+		kept    []string
+	}{
+		{logs, 100 * size, 0, []string{"page", "old", "mid", "new"}},
+		{logs, 3*size - size/5, 1, []string{"page", "mid", "new"}},
+		{answers, 3*size - size/5, 0, []string{"page", "mid", "new"}},
+	} {
+		n, err := s.(model.CachePruner).PruneCache(t.Context(), step.kind, step.budget)
+		must(t, err)
+		if got := kept(); n != step.removed || !slices.Equal(got, step.kept) {
+			t.Fatalf("trimming to %d bytes removed %d and kept %v, want %d and %v", step.budget, n, got, step.removed, step.kept)
+		}
+	}
+}
+
+func TestPruneCacheTrimsOneKindAlone(t *testing.T) {
+	for name, dsn := range map[string]string{"memory": "memory", "file": "file:" + t.TempDir()} {
+		t.Run(name, func(t *testing.T) { testTrimsOneKindAlone(t, mustOpen(t, dsn)) })
+	}
+	t.Run("postgres", func(t *testing.T) { testTrimsOneKindAlone(t, openAppRoleStore(t)) })
 }

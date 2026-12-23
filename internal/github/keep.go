@@ -13,8 +13,6 @@ import (
 
 const keptPrefix = "kept|"
 
-// kept describes a value that is not the body of one address: its name, how often GitHub is asked for it and how.
-// A poller asks every time unless young is set, slower lengthens every for a value read at the given time, and a value that does not hold is waited for once it is old.
 type kept[T any] struct {
 	key, repo string
 	every     time.Duration
@@ -24,7 +22,6 @@ type kept[T any] struct {
 	holds     func(v T) bool
 }
 
-// keep answers k as the client answers an address: from what is held when the mode of ctx allows it, asking GitHub behind the answer once every k.every.
 func keep[T any](ctx context.Context, c *Client, k kept[T]) (T, error) {
 	key, mode, checks := keptPrefix+k.key, c.modeOf(ctx), c.behind.ended.Load()
 	e, v, hit := heldValue[T](ctx, c, key)

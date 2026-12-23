@@ -78,7 +78,7 @@ func (p *Poller) dormantLocked(r *repoState) bool {
 		}
 	}
 	for _, w := range r.watches {
-		if !w.done {
+		if w.goesOnLocked() {
 			return false
 		}
 	}

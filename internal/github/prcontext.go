@@ -85,7 +85,6 @@ func (p *prSource) PullRequestContext(ctx context.Context, repo string, number i
 	return v, err
 }
 
-// holdsFor returns how long a context read at the given time holds: an hour when the pull request was closed by then, as nothing it shows is expected to change until it is opened again.
 func (p *prSource) holdsFor(ctx context.Context, root string, number int, at time.Time) time.Duration {
 	u, err := p.c.resolve(root + "/pulls/" + strconv.Itoa(number))
 	if err != nil {

@@ -108,9 +108,12 @@ type Cache interface {
 	PutCache(ctx context.Context, kind, key string, e CacheEntry) error
 }
 
-// CachePruner is a Cache that can trim itself to a byte budget, dropping the least recently used entries first.
+// CacheKindLog is the kind under which a Cache keeps whole job logs, most of what it holds.
+const CacheKindLog = "log"
+
+// CachePruner is a Cache that can trim the entries of one kind, or of all when kind is empty, to a byte budget, dropping the least recently used first.
 type CachePruner interface {
-	PruneCache(ctx context.Context, maxBytes int64) (int, error)
+	PruneCache(ctx context.Context, kind string, maxBytes int64) (int, error)
 }
 
 // AuditEntry records who did what in server mode.
