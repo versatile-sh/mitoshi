@@ -722,6 +722,22 @@
   color: var(--muted);
   font-size: var(--text-meta);
 }
+[data-far] {
+  display: flex;
+  align-items: baseline;
+  white-space: pre;
+}
+[data-far] > [data-slot='palette-between'] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-far] > [data-slot='palette-between']:last-child {
+  flex-shrink: 1000;
+}
+[data-far] > [data-slot='palette-match'] {
+  flex: none;
+  line-height: normal;
+}
 [data-slot='palette-match'] {
   position: relative;
   background: none;

@@ -27,6 +27,11 @@ export const rowsOf = (items: readonly PaletteItem[]): { rows: PaletteRow[]; hea
   return { rows: rows.toSorted(byId), heads }
 }
 
+const NEAR = 20
+
+/** Whether a match stands so far into a text that the row may cut it off before the match. */
+export const isFar = (now: readonly Range[]): boolean => now.some(([start]) => start > NEAR)
+
 /** A piece of a shown text. Its line was there before, grows now under letters just typed, or shrinks under letters taken back. */
 export type Piece = { key: string; text: string; line: 'none' | 'kept' | 'grows' | 'shrinks' }
 

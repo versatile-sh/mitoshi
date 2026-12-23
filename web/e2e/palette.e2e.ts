@@ -69,11 +69,28 @@ test.describe('command palette', () => {
     await page.keyboard.type('mi')
     await expect.poll(async () => (await underlined()).join('')).toBe('mi')
     await row.evaluate((el) => el.setAttribute('data-seen', ''))
-    await page.keyboard.type('t')
-    await expect.poll(underlined).toEqual(['mi', 't'])
-    await page.keyboard.type('oshi', { delay: 30 })
-    await expect.poll(async () => (await underlined()).join('')).toBe('mitoshi')
+    let typed = 'mi'
+    for (const letter of 'toshi') {
+      await page.keyboard.type(letter)
+      await expect.poll(underlined).toEqual([typed, letter])
+      typed += letter
+    }
     await expect(row).toHaveAttribute('data-seen', '')
+  })
+
+  test('shows the letters that match in a row too narrow for its text', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await openPalette(page)
+    await page.keyboard.type('keyboard')
+    const row = page.getByRole('option').filter({ hasText: 'A date field that reads the keyboard' }).first()
+    await expect(row.locator(`${LABEL} mark`)).toHaveText('keyboard')
+    const room = await row.locator(LABEL).evaluate((label) => {
+      const mark = label.querySelector('mark')?.getBoundingClientRect()
+      const box = label.getBoundingClientRect()
+      return mark ? { left: mark.left - box.left, right: box.right - mark.right } : null
+    })
+    expect(room?.left).toBeGreaterThan(0)
+    expect(room?.right).toBeGreaterThanOrEqual(-1)
   })
 
   test('is driven from the keyboard: the marked row is always in sight', async ({ page }) => {

@@ -28,7 +28,7 @@ import { DONE_MS, pause, why } from '../answer'
 import { Icon } from '../Icon'
 import { Kbd } from '../Kbd'
 import type { PaletteItem, PalettePlacement, PaletteProps } from '../Palette'
-import { FIRST_ROWS, piecesOf, rowsOf, type Place } from '../paletteRows'
+import { FIRST_ROWS, isFar, piecesOf, rowsOf, type Place } from '../paletteRows'
 import { useKept } from '../useKept'
 import './sdk.css'
 
@@ -51,7 +51,14 @@ const Marked = ({ text, now, was }: { text: string; now: Range[]; was: Range[] }
   now.length + was.length === 0
     ? text
     : piecesOf(text, now, was).map(({ key, text: piece, line }) => {
-        if (line === 'none') return piece
+        if (line === 'none')
+          return isFar(now) ? (
+            <span key={key} data-slot="palette-between">
+              {piece}
+            </span>
+          ) : (
+            piece
+          )
         const Letters = line === 'shrinks' ? 'span' : 'mark'
         return (
           <Letters key={key} data-slot="palette-match" data-line={line}>
@@ -73,10 +80,18 @@ const Face = ({ item, told }: { item: PaletteItem; told: Told | undefined }) => 
       <span data-slot="palette-icon">
         {told ? <Icon name={told.failed ? 'alert' : 'check'} /> : (item.mark ?? <Icon name={item.icon} />)}
       </span>
-      <span data-slot="palette-label" data-alone={item.detail && !told ? undefined : ''}>
+      <span
+        data-slot="palette-label"
+        data-alone={item.detail && !told ? undefined : ''}
+        data-far={isFar(now.label) && !told ? '' : undefined}
+      >
         {told ? told.text : text('label')}
       </span>
-      {item.detail && !told ? <span data-slot="palette-detail">{text('detail')}</span> : null}
+      {item.detail && !told ? (
+        <span data-slot="palette-detail" data-far={isFar(now.detail) ? '' : undefined}>
+          {text('detail')}
+        </span>
+      ) : null}
       {item.kind ? <span data-slot="palette-kind">{text('kind')}</span> : null}
     </>
   )

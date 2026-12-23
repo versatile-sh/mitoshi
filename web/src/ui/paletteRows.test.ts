@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { Range } from '../lib/match'
 import type { PaletteItem } from './Palette'
-import { piecesOf, rowsOf } from './paletteRows'
+import { isFar, piecesOf, rowsOf } from './paletteRows'
 
 const item = (id: string, group?: string): PaletteItem => ({
   id,
@@ -36,6 +36,14 @@ describe('rowsOf', () => {
 
   it('is empty without results', () => {
     expect(rowsOf([])).toEqual({ rows: [], heads: [] })
+  })
+})
+
+describe('isFar', () => {
+  it('tells a match that a narrow row would cut off from one it shows', () => {
+    expect(isFar([])).toBe(false)
+    expect(isFar([[0, 40]])).toBe(false)
+    expect(isFar([[0, 2], [31, 36]])).toBe(true)
   })
 })
 
