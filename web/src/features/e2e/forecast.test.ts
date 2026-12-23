@@ -63,7 +63,7 @@ describe('what another number of machines would change', () => {
       duration_ms: 95_000,
       machine_ms: 95_000,
       model_ms: 95_000,
-      limit: { machines: 2, duration_ms: 18_320, spec: 'cypress/e2e/profile.cy.ts', project: 'chrome' },
+      limit: { machines: 2, duration_ms: 18_320, spec: 'cypress/e2e/profile.cy.ts' },
       choices: [
         { machines: 1, duration_ms: 95_000, machine_ms: 95_000 },
         { machines: 2, duration_ms: 92_470, machine_ms: 168_250 },
