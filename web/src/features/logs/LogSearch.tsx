@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { plural } from '../../lib/format'
 import { useConfig } from '../../app/config'
 import { rangeSeconds, useTimeRange } from '../../app/range'
-import { replaceSearch, useSearch } from '../../app/urlState'
 import { useVariables } from '../../app/variables'
 import { dayLabel } from '../../lib/chart/chartKit'
 import { useRoomForLists } from '../../lib/media'
@@ -10,6 +9,7 @@ import { useNow } from '../../lib/now'
 import { isNotFound } from '../../lib/problem'
 import { usePrefs } from '../../lib/prefs'
 import { Button, Cell, Empty, ErrorState, Segmented, Skeleton, useFirstLoad } from '../../ui'
+import { usePlaceQuery } from '../fleet/usePlaceQuery'
 import { docsAction, GuidedEmpty } from '../onboarding/empty'
 import { useLogs, useLogsAsking } from './api'
 import {
@@ -35,18 +35,13 @@ import { QueryBar } from './QueryBar'
 import { toggleTerm, type Field } from './query'
 import { RepeatRow } from './RepeatRow'
 import { repeatsOf } from './repeats'
-import { countsOthers, QUERY_PARAM, queryIn, scopedQuery } from './scope'
+import { countsOthers, scopedQuery } from './scope'
 import type { LogCoverage } from './types'
 import './logs.css'
 
 const PAGE = 200
 const EXAMPLES = ['level:error', 'job:test-shard -level:info']
-
-const setQuery = (q: string, fallback: string): void =>
-  replaceSearch((p) => {
-    if (q === fallback) p.delete(QUERY_PARAM)
-    else p.set(QUERY_PARAM, q)
-  })
+const PARAM = 'q'
 
 const missingEndpoint = {
   status: 404,
@@ -332,8 +327,13 @@ export const LogSearch = ({
   reader = null,
   reading = 0,
 }: LogSearchProps) => {
-  const query = queryIn(useSearch(), fallback)
-  const onQuery = (q: string): void => setQuery(q, fallback)
+  const [own, change] = usePlaceQuery()
+  const query = own.get(PARAM) ?? fallback
+  const onQuery = (q: string): void =>
+    change((p) => {
+      if (q === fallback) p.delete(PARAM)
+      else p.set(PARAM, q)
+    })
   const asked = scopedQuery(query, useVariables())
   const answer = useLogs(asked, reading)
   const { data, refetch } = answer

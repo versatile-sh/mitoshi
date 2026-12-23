@@ -1,10 +1,16 @@
-import { describe, expect, it } from 'vite-plus/test'
+import { afterAll, describe, expect, it, vi } from 'vite-plus/test'
+import { openBrowser } from '../../app/address.fixture'
 import type { Finding } from '../../model/types'
 import { findingMarkdown, insightMarkdown, insightsMarkdown } from './copy'
 import { rankInsights } from './derive'
 import type { FindingGroup, Insight } from './types'
 
-const ctx = { base: 'https://ci.example/app', repo: 'o/a', runs: 12 }
+const ctx = { repo: 'o/a', runs: 12 }
+
+openBrowser('/insights?severity=high&range=7d')
+afterAll(() => {
+  vi.unstubAllGlobals()
+})
 
 const finding = (over: Partial<Finding>): Finding => ({
   id: 'f1',
@@ -77,9 +83,9 @@ describe('insightMarkdown', () => {
     })
 
     it('links the worst run, job and step with absolute addresses', () => {
-      expect(text).toContain('Worst run: #77 https://ci.example/app/')
-      expect(text).toMatch(/Job: https:\/\/ci\.example\/app\/\S*job=9/)
-      expect(text).toMatch(/Step 4: https:\/\/ci\.example\/app\/\S*step=4/)
+      expect(text).toContain('Worst run: #77 https://ci.example/run/o/a/77/1?range=7d\n')
+      expect(text).toContain('Job: https://ci.example/run/o/a/77/1?job=9&range=7d\n')
+      expect(text).toContain('Step 4: https://ci.example/run/o/a/77/1?job=9&step=4&range=7d\n')
     })
 
     it('carries the fix text and ends with the instruction', () => {
@@ -144,7 +150,7 @@ describe('insightMarkdown', () => {
 describe('findingMarkdown', () => {
   it('points at the run it was found in', () => {
     const text = findingMarkdown(finding({ job_id: 3 }), { repo: 'o/a', id: 5, attempt: 1 }, ctx)
-    expect(text).toContain('Worst run: #5 https://ci.example/app/')
+    expect(text).toContain('Worst run: #5 https://ci.example/run/o/a/5/1?range=7d\n')
     clean(text)
   })
 })
@@ -168,6 +174,6 @@ describe('insightsMarkdown', () => {
 
   it('prints no undefined or null for an empty list either', () => {
     clean(text)
-    clean(insightsMarkdown([], { base: 'https://ci.example/app' }))
+    clean(insightsMarkdown([], {}))
   })
 })

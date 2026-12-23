@@ -9,7 +9,7 @@ import { BESIDE } from '../fleet/room'
 import { usePlaceQuery } from '../fleet/usePlaceQuery'
 import { SCOPE } from '../scope/tabs'
 import { useInsights } from './api'
-import { insightsMarkdown, pageBase } from './copy'
+import { insightsMarkdown } from './copy'
 import { rankInsights } from './derive'
 import { titleOf } from './explain'
 import { filterInsights, insightsCsv, noFilter, readInsightFilter, writeInsightFilter } from './fleet'
@@ -81,7 +81,7 @@ const Insights = () => {
             label: 'Copy all for AI',
             icon: 'copy',
             disabled,
-            copy: () => insightsMarkdown(shown, { base: pageBase(), repo, runs: coverage.runs_analysed }),
+            copy: () => insightsMarkdown(shown, { repo, runs: coverage.runs_analysed }),
           },
         ]}
         onFilter={(next) => change((q) => writeInsightFilter(q, next))}

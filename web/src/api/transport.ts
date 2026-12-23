@@ -22,8 +22,8 @@ const query = (params: Route['params']): string => {
 }
 
 const demoVariant = (...known: string[]): string => {
-  const run = new URLSearchParams(location.search).get('run') ?? ''
-  return known.includes(run) ? `-${run}` : ''
+  const asked = new URLSearchParams(location.search).get('demo') ?? ''
+  return known.includes(asked) ? `-${asked}` : ''
 }
 
 const e2eSamples: Readonly<Record<string, string>> = {

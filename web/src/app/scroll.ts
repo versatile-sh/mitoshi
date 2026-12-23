@@ -1,4 +1,5 @@
-import { place } from './address'
+import { onPlace, pathOf, place, queryOf } from './address'
+
 type Entry = { id: string; y: number }
 
 const CAP_MS = 5000
@@ -6,12 +7,10 @@ const MAX_ENTRIES = 200
 const CONTENT = 'content'
 const FLOOR = 'content-floor'
 
-/** What identifies the page a hash shows: its path, its tab and the replay that takes its place, never a selection inside the tab, such as the test open beside its list. */
-export const scrollIdentity = (hash: string): string => {
-  const raw = hash.replace(/^\/?/, '')
-  const at = raw.indexOf('?')
-  const path = at === -1 ? raw : raw.slice(0, at)
-  const query = new URLSearchParams(at === -1 ? '' : raw.slice(at + 1))
+/** What identifies the page a place shows: its path, its tab and the replay that takes its place, never a selection inside the tab, such as the test open beside its list. */
+export const scrollIdentity = (to: string): string => {
+  const path = pathOf(to)
+  const query = queryOf(to)
   const tab = query.get('tab')
   const test = tab === 'tests' && query.has('replay') ? query.get('test') : null
   return tab ? `${path}?tab=${tab}${test ? `&test=${test}&replay` : ''}` : path
@@ -167,7 +166,7 @@ export const restoreScroll = (): (() => void) => {
     follow(box, at)
   }
 
-  const onHashChange = (): void => {
+  const onMove = (): void => {
     const box = content()
     const top = box?.scrollTop ?? 0
     if (box && !restoring) book.record(top)
@@ -204,12 +203,12 @@ export const restoreScroll = (): (() => void) => {
   const acts = ['click', 'keydown'] as const
   document.addEventListener('scroll', onScroll, { capture: true, passive: true })
   for (const t of acts) document.addEventListener(t, onAct, { capture: true, passive: true })
-  addEventListener('hashchange', onHashChange)
-  onHashChange()
+  const unhear = onPlace(onMove)
+  onMove()
   return () => {
     stop()
+    unhear()
     document.removeEventListener('scroll', onScroll, { capture: true })
     for (const t of acts) document.removeEventListener(t, onAct, { capture: true })
-    removeEventListener('hashchange', onHashChange)
   }
 }
