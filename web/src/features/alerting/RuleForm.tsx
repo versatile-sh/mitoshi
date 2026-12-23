@@ -32,7 +32,7 @@ export const RuleForm = ({
     setDraft((x) => ({ ...x, numbers: { ...x.numbers, [key]: { ...x.numbers[key], ...change } } }))
   const send = async (value: RuleSpec | null) => {
     if (!(await saver.save({ rules: { [d.id.trim()]: value } }))) return
-    refreshAlerting(dispatch)
+    void refreshAlerting(dispatch)
     onClose()
   }
   return (

@@ -1,7 +1,7 @@
 import { runHref } from '../../app/route'
 import { Badge, CopyButton, LinkButton, RouteLink } from '../../ui'
 import { Said } from '../fleet/Said'
-import { failureMarkdown, jobsOf, kindOfFailure, locator } from './derive'
+import { excerptOf, failureMarkdown, jobsOf, kindOfFailure, locator, messageOf } from './derive'
 import { Excerpt } from './Excerpt'
 import type { Failure } from './types'
 
@@ -12,6 +12,7 @@ export const FailureCard = ({ failure: f, run }: { failure: Failure; run: Run })
   const kind = kindOfFailure(f)
   const where = locator(f)
   const hit = jobsOf(f).length
+  const message = messageOf(f, excerptOf(f).lines)
   return (
     <li className="fail-card">
       <p className="fail-title">{f.title}</p>
@@ -27,7 +28,7 @@ export const FailureCard = ({ failure: f, run }: { failure: Failure; run: Run })
           </RouteLink>
         ) : null}
       </p>
-      {f.message && f.message !== f.title ? <p className="fail-message">{f.message}</p> : null}
+      {message && message !== f.title ? <p className="fail-message">{message}</p> : null}
       <Excerpt f={f} />
       {f.hint ? (
         <p className="fail-hint">

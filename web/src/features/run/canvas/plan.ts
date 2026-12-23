@@ -10,6 +10,9 @@ export type Box = { id: string; name: string; legs: Leg[] }
 
 export type Plan = { boxes: Box[]; links: GraphEdge[] }
 
+/** What is drawn while the page still asks how the jobs depend on each other. */
+export const NO_PLAN: Plan = { boxes: [], links: [] }
+
 const byName = new Intl.Collator('en', { numeric: true })
 
 const stemOf = (node: GraphNode): string => {
@@ -70,6 +73,13 @@ export const planOf = (jobs: readonly JobView[], graph: RunGraph): Plan => {
     return [{ from, to }]
   })
   return { boxes: [...members].map(([id, of]) => boxOf(id, of)), links: withoutShortcuts(links) }
+}
+
+/** How many of the boxes hold the first so many jobs. */
+export const boxesWith = (boxes: readonly Box[], jobs: number): number => {
+  let seen = 0
+  const last = boxes.findIndex((b) => (seen += b.legs.length) >= jobs)
+  return last < 0 ? boxes.length : last + 1
 }
 
 /** Every box before and after one box, itself included. */

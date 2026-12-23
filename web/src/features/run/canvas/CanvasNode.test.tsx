@@ -35,7 +35,12 @@ const caching: StepView = {
   kind: 'cache',
 }
 
-const draw = (jobs: Partial<JobView>[], caches?: RunCaches, going: RunView | null = null): string => {
+const draw = (
+  jobs: Partial<JobView>[],
+  caches?: RunCaches,
+  going: RunView | null = null,
+  bare = false,
+): string => {
   const box: Box = {
     id: 'race',
     name: 'race',
@@ -52,7 +57,7 @@ const draw = (jobs: Partial<JobView>[], caches?: RunCaches, going: RunView | nul
           picked={2}
           stop={1}
           after="after build"
-          dim={false}
+          bare={bare}
         />
       </ul>
     </Provider>,
@@ -101,6 +106,15 @@ describe('CanvasNode', () => {
       ['cv-foot', 'job', 1, null],
       ['strip-note', 'step', 2, 3],
     ])
+  })
+
+  it('keeps its place and its state while its turn to be drawn has not come', () => {
+    const failed = [{ conclusion: 'failure' as const }]
+    const whole = draw(failed)
+    const bare = draw(failed, undefined, null, true)
+    const box = /<li class="cv-node is-failed" style="[^"]+" data-box="race">/
+    expect(bare.match(box)?.[0]).toBe(whole.match(box)?.[0])
+    expect(bare).toMatch(/data-box="race"><\/li>/)
   })
 
   it('tells a screen reader what a job waited for', () => {

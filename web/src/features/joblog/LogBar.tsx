@@ -53,7 +53,7 @@ export const LogBar = ({
       <div className="log-find" role="search" onKeyDown={onKey}>
         <SearchField
           label="Find in this log"
-          placeholder="Find in this log"
+          placeholder="Find in log"
           value={query}
           onChange={onQuery}
           trailing={
