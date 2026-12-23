@@ -59,6 +59,8 @@ type memory struct {
 	e2e        map[model.RunRef]memE2E
 	e2eStep    sync.Mutex
 	ui         map[model.RunRef]uiBlob
+	follows    followBook
+	localFollows
 }
 
 type logKey struct {
@@ -67,11 +69,13 @@ type logKey struct {
 }
 
 func newMemory() *memory {
-	return &memory{
+	m := &memory{
 		runs:     map[model.RunRef]memRun{},
 		samples:  map[model.RunRef]map[sampleKey][]byte{},
 		analyses: map[model.RunRef][]memAnalysis{},
 	}
+	m.localFollows = localFollows{edit: m.editFollows}
+	return m
 }
 
 func (m *memory) PutRun(ctx context.Context, r model.Run) error {

@@ -148,15 +148,18 @@ func (p *Poller) lookAtView(l look) trail.Outcome {
 }
 
 // readView reads the view of w while the caller waits; everybody who waits for the same view shares one read.
-func (p *Poller) readView(ctx context.Context, r *repoState, w *watch) error {
+func (p *Poller) readView(ctx context.Context, r *repoState, w *watch, now bool) error {
 	mode, read := modeFirst, github.Waiting(ctx)
 	r.mu.Lock()
 	if w.unsureLocked(w.key.attempt) {
 		mode = modeLook
 	}
 	r.mu.Unlock()
+	if now {
+		mode = modeAsk
+	}
 	if github.Asked(ctx) {
-		mode, read = modeAsk, trail.Without(ctx)
+		read = trail.Without(ctx)
 	}
 	p.reading(r, w, 1)
 	defer p.reading(r, w, -1)
@@ -171,9 +174,10 @@ func (p *Poller) reading(r *repoState, w *watch, n int) {
 	w.readers += n
 }
 
-// RefreshRun asks GitHub for one run because a person pressed refresh, and returns its new view. Calls within MinGap of the last one share its answer.
+// RefreshRun asks GitHub for one run and returns its new view; calls within MinGap of the last one share its answer.
+// What GitHub refused a while ago is asked for again only with a context made by github.WithAsk, for a person who pressed refresh.
 func (p *Poller) RefreshRun(ctx context.Context, repo string, id int64, attempt int) (model.RunView, error) {
-	return p.View(github.WithAsk(ctx), repo, id, attempt)
+	return p.viewOf(ctx, repo, id, attempt, true)
 }
 
 func longEnded(run model.Run, now time.Time) bool {
@@ -295,7 +299,7 @@ func (p *Poller) viewWatch(r *repoState, id int64, attempt int) *watch {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if w = r.watches[key]; w == nil {
-		w = &watch{key: key}
+		w = newWatch(key)
 		if best := r.watchOfLocked(id, 0); best != nil && best.has && best.run.Attempt >= latest {
 			if !best.done {
 				best.lastWant = p.now()

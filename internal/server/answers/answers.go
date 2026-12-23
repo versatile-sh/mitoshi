@@ -26,6 +26,9 @@ const (
 
 const apiPrefix = "/api/"
 
+// Pressed reports whether r was sent because a person pressed refresh, and not by a timer.
+func Pressed(r *http.Request) bool { return r.Header.Get(Header) == Fresh }
+
 // Reader names the person whose page sends r; ok is false for a caller without a page, such as a token.
 type Reader func(r *http.Request) (name string, ok bool)
 

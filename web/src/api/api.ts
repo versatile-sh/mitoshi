@@ -27,6 +27,7 @@ type Arg = {
   params?: Params
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
   body?: unknown
+  read?: ReadMode | undefined
 }
 
 const raw = fetchBaseQuery({ baseUrl: './', headers: { accept: 'application/json' } })
@@ -40,7 +41,7 @@ const cannotAsk = (status: unknown): boolean =>
 const baseQuery: BaseQueryFn<Arg> = async (arg, api, extra) => {
   const url = transport.url(arg)
   const asker = transport.mode === 'demo' ? undefined : api.queryCacheKey
-  const how = asker ? howOf(api.signal) : null
+  const how = asker ? howOf(api.signal) : (arg.read ?? null)
   if (asker) noteAsked(url.slice(API_ROOT.length), asker)
   const ask = (mode: ReadMode | null) =>
     raw(
@@ -54,7 +55,7 @@ const baseQuery: BaseQueryFn<Arg> = async (arg, api, extra) => {
       extra,
     )
   const first = await ask(how)
-  const result = how === 'fresh' && cannotAsk(first.error?.status) ? await ask('held') : first
+  const result = asker && how === 'fresh' && cannotAsk(first.error?.status) ? await ask('held') : first
   if (result.error) redirectToLogin(result.error.status, transport.mode)
   return result
 }
@@ -101,11 +102,12 @@ export const api = createApi({
       providesTags: ['Live'],
       transformResponse: narrow(isRepoSyncs, 'sync', () => []),
     }),
-    refresh: b.mutation<RepoSync[], { repos: string[]; run?: Omit<RunKey, 'repo'> }>({
-      query: ({ repos, run }) => ({
+    refresh: b.mutation<RepoSync[], { repos: string[]; run?: Omit<RunKey, 'repo'>; asked?: boolean }>({
+      query: ({ repos, run, asked }) => ({
         path: 'refresh',
         method: 'POST',
         params: { repo: repos.join(','), ...run },
+        read: asked ? 'fresh' : undefined,
       }),
       transformResponse: narrow(isRepoSyncs, 'refresh', () => []),
     }),

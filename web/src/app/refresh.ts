@@ -105,7 +105,7 @@ export const syncAndRefetch = (
   const step = async (call: RefreshCall, i: number): Promise<void> => {
     const arg = Array.isArray(call)
       ? { repos: call }
-      : { repos: [call.repo], run: { id: call.id, attempt: call.attempt } }
+      : { repos: [call.repo], run: { id: call.id, attempt: call.attempt }, asked }
     await dispatch(api.endpoints.refresh.initiate(arg))
     if (i < calls.length - 1) refetch()
   }

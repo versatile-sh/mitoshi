@@ -51,6 +51,11 @@ type RunRefresher interface {
 	RefreshRun(ctx context.Context, repo string, id int64, attempt int) (model.RunView, error)
 }
 
+// Glancer is the optional part of a Hub that looks at one run for those who follow it, asking GitHub only when what is known is older than fresh.
+type Glancer interface {
+	Glance(ctx context.Context, repo string, id int64, held model.Glimpse, fresh time.Duration) (model.Glimpse, error)
+}
+
 // TestHub is the optional part of a Hub that keeps the live per-test state pushed by samplers; *live.Poller satisfies it.
 type TestHub interface {
 	IngestTests(ref model.RunRef, b model.TestBatch) error

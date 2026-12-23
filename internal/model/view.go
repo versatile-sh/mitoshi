@@ -181,6 +181,7 @@ type Event struct {
 // Event types of the live stream.
 const (
 	EventAnswer        = "answer"
+	EventFollows       = "follows"
 	EventRuns          = "runs"
 	EventRunView       = "run.view"
 	EventStepProgress  = "step.progress"

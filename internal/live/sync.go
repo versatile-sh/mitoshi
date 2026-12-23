@@ -75,7 +75,7 @@ func (p *Poller) SyncFor(ctx context.Context, repo string) (model.RepoSync, bool
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	out := model.RepoSync{Repo: r.name, Stored: len(r.runs), Syncing: p.onDemand(r) && (r.syncing || !r.hasRuns && r.attemptAt.IsZero() && r.actions != actionsNone) || !p.onDemand(r) && r.syncedAt.IsZero() && r.actions != actionsNone && !(p.shared != nil && r.hasRuns)}
+	out := model.RepoSync{Repo: r.name, Stored: len(r.runs), Syncing: p.onDemand(r) && (r.syncing || !r.hasRuns && r.attemptAt.IsZero() && r.actions != actionsNone) || !p.onDemand(r) && r.actions != actionsNone && (!r.hasRuns || p.shared == nil && r.syncedAt.IsZero())}
 	if pc := p.pace(); pc.Paused {
 		out.Stale = "budget"
 		if pc.Exhausted {

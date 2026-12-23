@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/follow"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/answers"
@@ -30,12 +31,13 @@ type Authorizer interface {
 	Authorize(w http.ResponseWriter, r *http.Request, repo string, actions ...rbac.Action) bool
 }
 
-// Config carries what the stream handler reads from the server.
+// Config carries what the stream handler reads from the server. Follows hears of the runs that the person of a request follows.
 type Config struct {
 	G          *guard.Guard
 	Authz      Authorizer
 	Hub        core.Hub
 	Answers    *answers.Service
+	Follows    func(r *http.Request) *follow.Sub
 	Metrics    *obs.Metrics
 	Log        *slog.Logger
 	Now        func() time.Time
@@ -47,6 +49,7 @@ type Config struct {
 type deps struct {
 	Hub     core.Hub
 	Answers *answers.Service
+	Follows func(r *http.Request) *follow.Sub
 }
 
 type opt struct {
@@ -72,7 +75,7 @@ func New(c Config) *Handlers {
 	return &Handlers{
 		G:       c.G,
 		authz:   c.Authz,
-		deps:    deps{Hub: c.Hub, Answers: c.Answers},
+		deps:    deps{Hub: c.Hub, Answers: c.Answers, Follows: c.Follows},
 		opt:     opt{AuthOn: c.AuthOn, MaxStreams: c.MaxStreams, PingEvery: c.PingEvery},
 		metrics: c.Metrics,
 		log:     c.Log,
@@ -164,6 +167,20 @@ func (s *Handlers) tell(w http.ResponseWriter, r *http.Request, rc *http.Respons
 	return rc.Flush()
 }
 
+func (s *Handlers) followsOf(r *http.Request) *follow.Sub {
+	if s.deps.Follows == nil {
+		return nil
+	}
+	return s.deps.Follows(r)
+}
+
+func (s *Handlers) tellFollows(w http.ResponseWriter, rc *http.ResponseController) error {
+	if err := writeEvent(w, model.Event{T: s.now(), Type: model.EventFollows}); err != nil {
+		return err
+	}
+	return rc.Flush()
+}
+
 func (s *Handlers) mayKnow(r *http.Request, path string) bool {
 	_, query, _ := strings.Cut(path, "?")
 	q, err := url.ParseQuery(query)
@@ -174,7 +191,7 @@ func (s *Handlers) mayKnow(r *http.Request, path string) bool {
 	return code == 0
 }
 
-// pageStream tells a page that follows no repository what the checks behind its answers found.
+// pageStream tells a page that reads no single repository what the checks behind its answers found, and that a followed run changed.
 func (s *Handlers) pageStream(w http.ResponseWriter, r *http.Request) {
 	reader, page := s.deps.Answers.Reader(r)
 	if !page {
@@ -191,6 +208,8 @@ func (s *Handlers) pageStream(w http.ResponseWriter, r *http.Request) {
 	defer s.metrics.Streams.Add(-1)
 	told := s.deps.Answers.Subscribe(reader)
 	defer told.Close()
+	followed := s.followsOf(r)
+	defer followed.Close()
 	rc := begin(w)
 	if comment(w, rc, "open") != nil {
 		return
@@ -205,6 +224,10 @@ func (s *Handlers) pageStream(w http.ResponseWriter, r *http.Request) {
 			if s.tell(w, r, rc, told) != nil {
 				return
 			}
+		case <-followed.Ready():
+			if s.tellFollows(w, rc) != nil {
+				return
+			}
 		case <-ping.C:
 			if now, still := s.deps.Answers.Reader(r); !still || now != reader || comment(w, rc, "ping") != nil {
 				return
@@ -213,7 +236,7 @@ func (s *Handlers) pageStream(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// Stream serves one SSE subscription to the run list or a single run view, together with what the page is told about its answers; with answers=true it carries only the latter.
+// Stream serves one SSE subscription to the run list or a single run view, together with what the page is told about its answers and the followed runs; with answers=true it carries only the latter two.
 func (s *Handlers) Stream(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	if q.Get("answers") == "true" {
@@ -245,6 +268,8 @@ func (s *Handlers) Stream(w http.ResponseWriter, r *http.Request) {
 		defer told.Close()
 		ready = told.Ready()
 	}
+	followed := s.followsOf(r)
+	defer followed.Close()
 	first, err := s.snapshot(r.Context(), repo, id, attempt)
 	if err != nil {
 		s.log.Warn("snapshot failed", "repo", repo, "run", id, "err", err.Error())
@@ -273,6 +298,10 @@ func (s *Handlers) Stream(w http.ResponseWriter, r *http.Request) {
 			}
 		case <-ready:
 			if s.tell(w, r, rc, told) != nil {
+				return
+			}
+		case <-followed.Ready():
+			if s.tellFollows(w, rc) != nil {
 				return
 			}
 		case <-ping.C:

@@ -7,7 +7,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/answers"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
@@ -72,6 +74,9 @@ func (s *Handlers) refreshRun(w http.ResponseWriter, r *http.Request, hub core.R
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), refreshTimeout)
 	defer cancel()
+	if answers.Pressed(r) {
+		ctx = github.WithAsk(ctx)
+	}
 	if _, err := hub.RefreshRun(ctx, repo, id, attempt); err != nil {
 		s.log.WarnContext(ctx, "refresh of a run failed", "repo", repo, "run", id, "err", err.Error())
 		httpx.UpstreamProblem(s.now, w, r, err, "run unavailable")

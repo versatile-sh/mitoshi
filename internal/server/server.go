@@ -15,6 +15,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/export"
 	"github.com/versatile-sh/mitoshi/internal/extension"
+	"github.com/versatile-sh/mitoshi/internal/follow"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/notify"
@@ -30,6 +31,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/e2e"
 	"github.com/versatile-sh/mitoshi/internal/server/erasure"
 	"github.com/versatile-sh/mitoshi/internal/server/fleet"
+	"github.com/versatile-sh/mitoshi/internal/server/followapi"
 	"github.com/versatile-sh/mitoshi/internal/server/ghactions"
 	"github.com/versatile-sh/mitoshi/internal/server/governance"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
@@ -85,6 +87,7 @@ type Deps struct {
 	UserClient    func(token string) *github.Client
 	Answers       *trail.Board
 	Outdated      func(repo string)
+	Follows       *follow.Service
 
 	PlatformMetrics func(w io.Writer)
 	AuditStreams    *auditstream.Streamer
@@ -160,6 +163,7 @@ type Server struct {
 	aiH           *aiapi.Handlers
 	integrationsH *integrations.Handlers
 	ghActionsH    *ghactions.Handlers
+	followH       *followapi.Handlers
 	draining      atomic.Bool
 	readiness     readiness
 	streamH       *stream.Handlers
@@ -248,6 +252,7 @@ func New(deps Deps, opt Options) *Server {
 	s.mcpH = s.newMCP()
 	s.aiH = s.newAI()
 	s.integrationsH = integrations.New(integrations.Config{G: s.guard, MCP: s.mcpH, Hub: deps.Hub, Identity: deps.Identity, Actions: s.configNow, Auth: opt.Auth, WebhookSecret: opt.WebhookSecret, Mode: opt.Mode, App: s.settings.App, Metrics: s.metrics, Health: s.health, HookClient: deps.HookClient, PublicURL: opt.PublicURL, Repos: s.repos})
+	s.followH = s.newFollowAPI()
 	s.streamH = s.newStream()
 	if deps.Export != nil {
 		deps.Export.SetRates(func() map[string]int { return s.api.CiRates(context.Background()) })
@@ -315,8 +320,12 @@ func (s *Server) newMCP() *mcpapi.Handlers {
 	return mcpapi.New(mcpapi.Config{G: s.guard, Sessions: s.authH, API: s.api, Hub: s.deps.Hub, Auth: s.opt.Auth, AI: s.opt.AI, LocalUser: s.opt.LocalUser, TrustedProxies: s.opt.TrustedProxies, Repos: s.repos, Limiter: s.mcpLimiter, Store: s.mcpStore, Health: s.health, Log: s.log, Now: s.now})
 }
 
+func (s *Server) newFollowAPI() *followapi.Handlers {
+	return followapi.New(followapi.Config{G: s.guard, Sessions: s.authH, Rights: s.api, Service: s.deps.Follows, Sinks: s.api.EndSinks, Team: s.opt.Auth != nil, Log: s.log, Now: s.now})
+}
+
 func (s *Server) newStream() *stream.Handlers {
-	return stream.New(stream.Config{G: s.guard, Authz: s.api, Hub: s.deps.Hub, Answers: s.answers, Metrics: s.metrics, Log: s.log, Now: s.now, AuthOn: s.opt.Auth != nil, MaxStreams: s.opt.MaxStreams, PingEvery: s.opt.PingEvery})
+	return stream.New(stream.Config{G: s.guard, Authz: s.api, Hub: s.deps.Hub, Answers: s.answers, Follows: s.followH.Subscribe, Metrics: s.metrics, Log: s.log, Now: s.now, AuthOn: s.opt.Auth != nil, MaxStreams: s.opt.MaxStreams, PingEvery: s.opt.PingEvery})
 }
 
 func (s *Server) readerOf(r *http.Request) (string, bool) {
@@ -405,6 +414,7 @@ func (s *Server) routes(mux httpx.Router) {
 	s.api.Mount(pages)
 	mux.HandleFunc("GET /api/retention", s.settingsH.Retention)
 	s.streamH.Mount(mux)
+	s.followH.Mount(mux)
 	s.ghActionsH.Mount(pages)
 	s.intakeH.Mount(mux)
 	s.settingsH.Mount(mux)

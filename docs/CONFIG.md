@@ -186,7 +186,7 @@ sinks:
 
 Delivery:
 
-- A run notifies when it completes, whether or not somebody has it open. A local `serve` reads GitHub on demand by default, and there only the runs somebody opens notify; `--sync background` reports every run.
+- A run notifies when it completes, whether or not somebody has it open. A local `serve` reads GitHub on demand by default, and there only the runs somebody opens notify; `--sync background` reports every run. How a [followed run](#followed-runs) ended is told in both modes.
 - Only runs that complete after the process started notify, each event once per sink and run attempt, so a restart does not replay history.
 - While the [GitHub budget](#a-completed-run) is low, a failed run nobody opened still notifies, with what GitHub's listing says of it. Its findings are then not read: the body carries `"findings_unread": true`, and `regression` and `finding:<severity>` send nothing for it.
 - Analysis never waits for a sink: events go to a bounded queue per sink and are dropped when it is full.
@@ -213,6 +213,15 @@ Webhook body (`mitoshi/notify/1`):
 
 `tests` has at most ten entries and `total` counts all of them. `url` is there when the server has a `public_url`, `project` when the test has one.
 
+`followed` says how a [followed run](#followed-runs) ended; its `findings` are empty too:
+
+```json
+"followed":{"number":1117,"started_at":"2026-12-22T21:10:00Z","ended_at":"2026-12-22T21:31:40Z","duration_s":1300,"jobs_total":28,"jobs_failed":1,
+  "first_failure":"test (28), step Run the tests","page":"https://mitoshi.example.com/#/run/acme/app/50322554217/1"}
+```
+
+`first_failure` is there when a job failed, and `page` is the address of the run in this Mitoshi.
+
 Headers: `X-Versatile-Event`, `X-Versatile-Delivery` (same value on every retry, use it to deduplicate), `X-Versatile-Timestamp` (Unix seconds) and `X-Versatile-Signature: sha256=<hex>`, the HMAC-SHA256 of `<timestamp>.<body>` with the secret. Verify in constant time and reject old timestamps:
 
 ```go
@@ -230,6 +239,15 @@ ok := notify.Verify(secret, r.Header.Get("X-Versatile-Timestamp"), body, r.Heade
 - What was sent follows from the stored results, so a restart repeats nothing. The runs that a server catches up after it was off do count here, unlike for the other events. Without a store that lasts (`--store memory`), the runs that ended before the start are only the history of the next ones.
 - A run whose results are read more than 6 hours after it ended is stored and sends nothing. While the GitHub budget is low the results of a run are not read, and that run counts for nothing here.
 - Neither event costs a GitHub request: the results are read and stored anyway.
+
+### Followed runs
+
+Somebody who [follows a run](CONTRACT.md#following-a-run) can choose sinks that hear how it ends. The message says the result, the workflow, how long the run took, which job failed first, and links to the run in Mitoshi and on GitHub.
+
+- It goes only to the chosen sinks, whatever their `on` says, and `on` cannot name it: following is a wish of one person for one run.
+- A sink can be chosen when it takes the repository of the run. The incident sinks (`incident_io`, `pagerduty`, `opsgenie`) cannot: the end of a run is no incident.
+- It is sent on a server that reads GitHub on demand too.
+- One message leaves for each sink and run attempt, whoever chose the sink, also after a restart and with several replicas. When it cannot be delivered it is tried again every five minutes for an hour, and the follow says so.
 
 ### Microsoft Teams
 

@@ -91,6 +91,8 @@ func headline(p Payload) string {
 	switch {
 	case p.Event == EventTest:
 		return testNote
+	case p.Followed != nil:
+		return endHeadline(p)
 	case p.BrokenTests != nil:
 		return plural(p.BrokenTests.Total, "browser test broke", "browser tests broke") + " in " + p.Run.Repo
 	case p.FlakyRate != nil:
@@ -136,13 +138,23 @@ func cardLines(p Payload) (head []cardBlock, lines []cardBlock, more int) {
 	return head, lines, more
 }
 
+func cardParts(p Payload) (head, lines []cardBlock, more int, actions []cardAction) {
+	if p.Followed != nil {
+		head, actions = cardEnd(p)
+		return head, nil, 0, actions
+	}
+	head, lines, more = cardLines(p)
+	if a := openURL("Open the run", p.Run.URL); a != nil {
+		actions = append(actions, *a)
+	}
+	return head, lines, more, actions
+}
+
 func teamsBody(p Payload) ([]byte, error) {
-	head, lines, more := cardLines(p)
+	head, lines, more, actions := cardParts(p)
 	card := adaptiveCard{
 		Schema: cardSchema, Type: "AdaptiveCard", Version: cardVersion, Speak: headline(p), Fallback: headline(p), Teams: map[string]string{"width": "Full"},
-	}
-	if a := openURL("Open the run", p.Run.URL); a != nil {
-		card.Actions = append(card.Actions, *a)
+		Actions: actions,
 	}
 	for {
 		card.Body = append(append([]cardBlock{}, head...), lines...)
