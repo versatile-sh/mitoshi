@@ -1,0 +1,33 @@
+name: packages
+description: A group of system packages from a cache of the files they install, so that a job does not ask the package servers
+
+inputs:
+  group:
+    description: A file of this folder that installs the group, without .sh
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Name the system
+      id: system
+      shell: bash
+      run: (. /etc/os-release && echo "name=$ID-$VERSION_ID-$(uname -m)") >> "$GITHUB_OUTPUT"
+    - id: read-files
+      if: github.event_name == 'pull_request'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/packages/${{ inputs.group }}.tar.zst
+        key: packages-${{ inputs.group }}-${{ steps.system.outputs.name }}-${{ hashFiles('.github/actions/packages/**') }}
+    - id: keep-files
+      if: github.event_name != 'pull_request'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/packages/${{ inputs.group }}.tar.zst
+        key: packages-${{ inputs.group }}-${{ steps.system.outputs.name }}-${{ hashFiles('.github/actions/packages/**') }}
+    - name: Install ${{ inputs.group }}
+      shell: bash
+      env:
+        GROUP: ${{ inputs.group }}
+        KEPT: ${{ steps.read-files.outputs.cache-hit || steps.keep-files.outputs.cache-hit }}
+      run: bash "$GITHUB_ACTION_PATH/packages.sh" "$GROUP" "$KEPT"
