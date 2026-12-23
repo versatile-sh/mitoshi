@@ -1,6 +1,5 @@
 import {
   categories,
-  sinkKinds,
   type AlertDetector,
   type AlertingView,
   type AlertSink,
@@ -29,7 +28,7 @@ export const categoryBlurb: Record<Category, string> = {
 }
 
 export const sinkLabel: Record<SinkKind, string> = {
-  http: 'From extensions',
+  http: 'Extension',
   webhook: 'Webhook',
   slack: 'Slack',
   teams: 'Microsoft Teams',
@@ -41,28 +40,39 @@ export const sinkLabel: Record<SinkKind, string> = {
 
 export const sinkBlurb: Record<SinkKind, string> = {
   http: 'A request that an extension describes.',
-  webhook: 'Signed JSON posted to your endpoint, verifiable with a shared secret.',
-  slack: 'A message posted to a Slack incoming webhook.',
-  teams: 'A card posted to a channel through a webhook of the Workflows app.',
-  generic: 'Unsigned JSON posted to your endpoint.',
-  incident_io: 'An alert that is resolved when the workflow is green again.',
-  pagerduty: 'An event that is resolved when the workflow is green again.',
-  opsgenie: 'An alert that is closed when the workflow is green again.',
+  webhook: 'A signed message to an endpoint of your own.',
+  slack: 'A message in a channel.',
+  teams: 'A card in a channel.',
+  generic: 'A message without a signature to an endpoint of your own.',
+  incident_io: 'An alert, resolved when the workflow is green again.',
+  pagerduty: 'An incident, resolved when the workflow is green again.',
+  opsgenie: 'An alert, closed when the workflow is green again.',
+}
+
+const findingText = (severity: string): string => {
+  if (severity === '' || severity === 'info') return 'a finding is raised'
+  if (severity === 'critical') return 'a critical finding is raised'
+  return severity === 'high'
+    ? 'a high or critical finding is raised'
+    : `a finding of ${severity} or worse is raised`
 }
 
 const events: Record<string, (limit: string) => string> = {
   failure: () => 'a run fails',
   test: () => 'you send a test message',
-  regression: () => 'a run regresses',
-  finding: (severity) => (severity ? `a ${severity} finding is raised` : 'a finding is raised'),
+  regression: () => 'a run gets slower',
+  finding: findingText,
   broken_test: () => 'a browser test breaks',
   flaky_rate: (percent) => `the flaky rate goes above ${percent}%`,
 }
 
+/** What an event of a sink stands for, as the end of a sentence that starts with "when". */
 export const eventLabel = (event: string): string => {
   const [kind = '', limit = ''] = event.split(':')
   return events[kind]?.(limit) ?? event
 }
+
+const either = new Intl.ListFormat('en', { style: 'long', type: 'disjunction' })
 
 const shownRepos = 4
 
@@ -73,6 +83,15 @@ export const sinkRepos = (
   shown: s.repos.slice(0, shownRepos),
   more: Math.max(0, s.repos.length - shownRepos) + (s.repos_hidden ?? 0),
 })
+
+/** One line about a sink: what it is, when it sends, and about what when that is not everything. */
+export const sinkLine = (s: Pick<AlertSink, 'kind' | 'on' | 'repos' | 'repos_hidden'>): string => {
+  const when = s.on.length === 0 ? 'sends nothing yet' : `when ${either.format(s.on.map(eventLabel))}`
+  const [first] = s.repos
+  const more = s.repos.length + (s.repos_hidden ?? 0) - 1
+  const about = first ? `, in ${first}${more > 0 ? ` and ${more} more` : ''}` : ''
+  return `${sinkLabel[s.kind]}, ${when}${about}`
+}
 
 export type RuleSection = Category | 'yours'
 
@@ -91,12 +110,6 @@ export const sectionOptions = (view: AlertingView): SectionOption[] => {
     .filter((o) => o.count > 0)
   return [{ value: 'yours', label: 'Yours', count: own }, ...cats]
 }
-
-/** The sinks grouped by kind in a fixed order; kinds with no sink are left out. */
-export const sinkGroups = (sinks: AlertSink[]): { kind: SinkKind; sinks: AlertSink[] }[] =>
-  [...sinkKinds, 'http' as const]
-    .map((kind) => ({ kind, sinks: sinks.filter((s) => s.kind === kind) }))
-    .filter((g) => g.sinks.length > 0)
 
 export const stateLabel: Record<DetectorState, { text: string; tip: string }> = {
   active: { text: 'Active', tip: 'The detector runs on every analysed run.' },
