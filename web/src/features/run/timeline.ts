@@ -23,7 +23,6 @@ export type GroupEntry = Base & {
   open: boolean
   span: Span | null
   rows: JobRow[]
-  slowest_s: number
   failed: number
 }
 
@@ -75,7 +74,6 @@ export const entriesOf = (chart: Chart, boxes: readonly Box[], opts: EntryOption
         open,
         span: groupSpan(chart, lane),
         rows,
-        slowest_s: Math.max(0, ...rows.map((r) => r.runTo - r.runFrom)),
         failed: failed.length,
       })
     for (const row of !nested || open ? rows : isSmall(rows.length) ? [] : failed.slice(0, FEW)) {

@@ -215,6 +215,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.cv-world[data-crowd] .spin {
+  animation: none;
+}
 .cv-stage[data-detail='most'] .cv-world {
   --line-size: 8px;
 }

@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useLayoutEffect,
   useMemo,
   useState,
@@ -8,7 +9,6 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react'
-import { useHash } from '../../app/route'
 import { duration } from '../../lib/format'
 import { focusedByKeyboard } from '../../lib/keyboardFocus'
 import type { RunView } from '../../model/types'
@@ -20,17 +20,19 @@ import { headlineOf } from './canvas/headline'
 import { waitShows, type Scene } from './canvas/ink'
 import { marksOf } from './canvas/legend'
 import { Legend } from './canvas/Legend'
+import { momentsOf } from './canvas/moments'
 import { PieceTips, type Tip, type TipHands } from './canvas/PieceTips'
 import { planOf } from './canvas/plan'
-import { cacheCount, pieceText, stepOfPiece, stripOf, type CacheCount, type Piece } from './canvas/strip'
-import { TimeName } from './canvas/TimeNames'
+import { cacheCount, pieceText, stepOfPiece, type CacheCount, type Piece } from './canvas/strip'
+import { TimeName, wordsOf } from './canvas/TimeNames'
 import { TimePlot } from './canvas/TimePlot'
-import { createTimeStage, type Under } from './canvas/timeStage'
+import { createTimeStage, type TimeStage, type Under } from './canvas/timeStage'
+import { useAddressGroups } from './canvas/useAddressGroups'
 import { useRunCaches } from './canvas/useRunCaches'
 import { ZoomTools } from './canvas/ZoomTools'
-import { buildChart } from './chart'
-import { wallOf } from './derive'
-import { flipGroup, groupsOf, writeGroups, type Groups } from './groups'
+import { drift, wallOf } from './derive'
+import { flipGroup, writeGroups, type Groups } from './groups'
+import { Moving } from './Moving'
 import {
   entriesOf,
   groupKey,
@@ -42,6 +44,7 @@ import {
   stopsOf,
   stretchOf,
   tabStopOf,
+  type Entry,
 } from './timeline'
 import './parts.css'
 import './timeline.css'
@@ -60,15 +63,12 @@ const isLow = (row: HTMLElement | null | undefined): boolean =>
 const rowUnder = (target: EventTarget | null): HTMLElement | null =>
   target instanceof Element ? target.closest<HTMLElement>('[data-row]') : null
 
-const wordsOfRow = (row: HTMLElement | null): { title: string; text: string } => {
-  const { full = '', note = '' } = row?.querySelector<HTMLElement>('.tl-text')?.dataset ?? {}
-  return { title: full, text: note }
-}
+type Words = { title: string; text: string }
 
-const tipOf = (at: Under | null, row: HTMLElement | null): Tip | null => {
+const tipOf = (at: Under | null, wordsOfRow: (entry: Entry) => Words): Tip | null => {
   if (!at) return null
   const { entry, low, hit, box } = at
-  if (low) return { key: entry.key, box, ...wordsOfRow(row) }
+  if (low) return { key: entry.key, box, ...wordsOfRow(entry) }
   if (!hit) return null
   const key = `${entry.key} ${hit.on === 'piece' ? hit.piece.key : hit.on}`
   switch (hit.on) {
@@ -79,7 +79,7 @@ const tipOf = (at: Under | null, row: HTMLElement | null): Tip | null => {
       return { key, box, title: `Waited ${waited} for a runner`, text: hit.row.job.name }
     }
     default:
-      return { key, box, title: wordsOfRow(row).title, text: 'Click to see each job' }
+      return { key, box, title: wordsOfRow(entry).title, text: 'Click to see each job' }
   }
 }
 
@@ -101,9 +101,21 @@ const moveOn = (e: KeyboardEvent<HTMLElement>): void => {
   rows[next]?.focus()
 }
 
+type DrawingProps = { stage: TimeStage; sceneAt: (drift: number) => Scene; drift: number }
+
+const Drawing = ({ stage, sceneAt, drift: seconds }: DrawingProps) => {
+  const scene = useMemo(() => sceneAt(seconds), [sceneAt, seconds])
+  useLayoutEffect(
+    function drawWhatThePageKnows() {
+      stage.draw(scene)
+    },
+    [stage, scene],
+  )
+  return null
+}
+
 export type TimelineProps = {
   view: RunView
-  drift: number
   selected: number | null
   onSelect: (id: number, step?: number) => void
   withQueue: boolean
@@ -119,7 +131,6 @@ export type TimelineProps = {
 /** The jobs of a run on one time axis, from all of them on one screen to single seconds of one: a matrix folds, a job opens its steps, a piece opens its log. Its open groups live in the address of the run page unless `groups` holds them. */
 export const Timeline = ({
   view,
-  drift,
   selected,
   onSelect,
   withQueue,
@@ -130,8 +141,7 @@ export const Timeline = ({
   groups: held,
   onGroups = writeGroups,
 }: TimelineProps) => {
-  const hash = useHash()
-  const inAddress = useMemo(() => groupsOf(hash), [hash])
+  const inAddress = useAddressGroups()
   const groups = held ?? inAddress
   const [stage] = useState(createTimeStage)
   const [steps, setSteps] = useState<ReadonlySet<number>>(NO_STEPS)
@@ -142,25 +152,27 @@ export const Timeline = ({
   const { data: graph = NO_GRAPH } = useRunGraphQuery({ ...key, jobs: count })
 
   const { boxes } = useMemo(() => planOf(view.jobs ?? [], graph), [view.jobs, graph])
-  const chart = useMemo(() => buildChart(view, drift, withQueue), [view, drift, withQueue])
+  const momentAt = useMemo(() => momentsOf(view, caches, withQueue), [view, caches, withQueue])
+  const { chart, strips } = useMemo(() => momentAt(0), [momentAt])
+  const rows = [...chart.rows.values()]
+  const atFirst = useMemo(() => entriesOf(chart, boxes, AT_FIRST).map(needOf), [chart, boxes])
   const entries = useMemo(() => entriesOf(chart, boxes, { groups, steps }), [chart, boxes, groups, steps])
-  const rows = useMemo(() => [...chart.rows.values()], [chart])
-  const strips = useMemo(
-    () => new Map(rows.map((r) => [r.job.id, stripOf(r.job, caches, drift, 0)] as const)),
-    [rows, caches, drift],
-  )
-  const scene = useMemo(
-    (): Scene => ({
-      entries,
-      atFirst: entriesOf(chart, boxes, AT_FIRST).map(needOf),
-      strips,
-      path: stopsOf(chart, entries),
-      span: chart.span,
-      now: chart.now,
-      waits: withQueue,
-      picked: selected,
-    }),
-    [entries, chart, boxes, strips, withQueue, selected],
+  const sceneAt = useCallback(
+    (seconds: number): Scene => {
+      const now = momentAt(seconds)
+      const seen = seconds === 0 ? entries : entriesOf(now.chart, boxes, { groups, steps })
+      return {
+        entries: seen,
+        atFirst,
+        strips: now.strips,
+        path: stopsOf(now.chart, seen),
+        span: now.chart.span,
+        now: now.chart.now,
+        waits: withQueue,
+        picked: selected,
+      }
+    },
+    [momentAt, entries, atFirst, boxes, groups, steps, withQueue, selected],
   )
   const counts = useMemo(
     () =>
@@ -180,22 +192,19 @@ export const Timeline = ({
     [
       ...(withQueue && rows.some((r) => waitShows(r, USUAL_WIDTH / chart.span)) ? (['wait'] as const) : []),
       ...(rows.some((r) => r.etaTo > r.runTo) ? (['left'] as const) : []),
-      ...(scene.path.length > 0 ? (['crit'] as const) : []),
+      ...(stopsOf(chart, entries).length > 0 ? (['crit'] as const) : []),
       ...(chart.now === null ? [] : (['now'] as const)),
     ],
   )
   const headline = headlineOf(boxes)
   const tabStop = tabStopOf(entries, remembered, selected)
   const pickedRow = rowOf(entries, selected)
-  const wall = chart.now === null ? wallOf(view, drift) : 0
+  const wall = chart.now === null ? wallOf(view, 0) : 0
 
-  useLayoutEffect(
-    function drawWhatThePageKnows() {
-      stage.draw(scene)
-    },
-    [stage, scene],
-  )
-
+  const wordsOfRow = (entry: Entry | undefined): Words =>
+    entry
+      ? wordsOf(entry, counts.get(entry.key) ?? NO_CACHES, drift(view, Date.now()), wall)
+      : { title: '', text: '' }
   const pieceOf = (job: number, piece: number): Piece | undefined =>
     strips.get(job)?.pieces.find((p) => p.key === piece)
   const flipSteps = (id: number) => {
@@ -247,14 +256,14 @@ export const Timeline = ({
     setRemembered(row)
     if (!focusedByKeyboard(e.target)) return
     bringIn(row)
-    if (isLow(rowUnder(e.target))) tips.focus(wordsOfRow(rowUnder(e.target)), e)
+    if (isLow(rowUnder(e.target))) tips.focus(wordsOfRow(entries.find((x) => x.key === row)), e)
   }
   const aim = (e: PointerEvent<HTMLElement>, tips: TipHands) => {
     const el = e.currentTarget
     if (el.dataset['dragging'] !== undefined) return
     const at = stage.under(e)
     el.toggleAttribute('data-aim', at !== null && (at.low || (at.hit !== null && at.hit.on !== 'wait')))
-    tips.point(tipOf(at, rowUnder(e.target)), e)
+    tips.point(tipOf(at, wordsOfRow), e)
   }
 
   return (
@@ -319,9 +328,9 @@ export const Timeline = ({
                       <TimeName
                         key={entry.key}
                         entry={entry}
+                        view={view}
                         caches={counts.get(entry.key) ?? NO_CACHES}
                         picked={entry.key === pickedRow}
-                        drift={entry.type === 'job' && entry.job.status !== 'completed' ? drift : 0}
                         wall={wall}
                         stop={tabStop === entry.key}
                       />
@@ -332,6 +341,7 @@ export const Timeline = ({
               </div>
             )}
           </PieceTips>
+          <Moving view={view}>{(d) => <Drawing stage={stage} sceneAt={sceneAt} drift={d} />}</Moving>
           <footer className="pane-foot" data-foot>
             <Legend marks={marks} />
           </footer>

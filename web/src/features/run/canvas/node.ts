@@ -93,6 +93,11 @@ export const nodePieces = (
   return drawnPieces(strip, box.legs.length > 1 ? legWidth(strip.total, longest, room) : room)
 }
 
+const PACES = [1, 2, 5, 10, 30]
+
+/** After how many seconds the strips of a node have moved enough to be seen: about a pixel of them. */
+export const paceOf = (box: Box): number => PACES.find((s) => s >= longestOf(box, 0) / stripRoom(box)) ?? 30
+
 /** The longest a job of the box takes, with what is still expected of one that runs. */
 export const longestOf = (box: Box, drift: number): number =>
   Math.max(
