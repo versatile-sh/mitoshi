@@ -419,7 +419,7 @@ func serveLocal(ctx context.Context, signedIn func(), f *localFlags, fragment st
 	follows := newFollows(followParts{store: lst, hub: hub, sinks: act.n, budget: pacer(gov), left: rate, base: base, zone: time.Local, log: log})
 	srv := New(Deps{
 		Hub: hub, Store: st, Source: src, Samples: samples, RateRemaining: rate, Export: act.x, Branches: act.branches, Follows: follows,
-		Logger: log, LocalStore: lst, ExtraRepos: hub.Repos, E2E: browser,
+		Logger: log, LocalStore: lst, Facts: cache, ExtraRepos: hub.Repos, E2E: browser,
 		PRs: prs, Workflows: workflowsOf(remoteSrc), Follow: hub.Add, Settings: hooks, GitHub: ghStatus, Identity: identity,
 		HookClient: localHookClient(client), Answers: board, Outdated: outdated,
 		Rediscover: func() {

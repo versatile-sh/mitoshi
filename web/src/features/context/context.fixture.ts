@@ -21,6 +21,7 @@ export const aJob = (id: number, more: Partial<JobView> = {}): JobView => ({
   status: 'completed',
   conclusion: 'success',
   created_at: '2026-12-22T10:00:00Z',
+  started_at: '2026-12-22T10:00:01Z',
   queue_s: 1,
   duration_s: 60,
   offset_s: 0,

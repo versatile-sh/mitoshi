@@ -124,7 +124,6 @@ func (s *Handlers) RunAnnotations(w http.ResponseWriter, r *http.Request) {
 	writeExtras(w, out.Freshness, out)
 }
 
-// writeExtras lets the browser keep v for a minute, unless GitHub is being asked behind it: then it may be outdated in a moment.
 func writeExtras(w http.ResponseWriter, f model.Freshness, v any) {
 	if f.Reading == 0 {
 		w.Header().Set("Cache-Control", runExtrasMaxAge)

@@ -2,18 +2,11 @@ package store
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
-	"os"
-	"path/filepath"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
-
-const cacheDirName = "~cache"
 
 func validCacheKind(kind string) bool { return validName(kind) }
 
@@ -42,60 +35,6 @@ func (m *memory) PutCache(_ context.Context, kind, key string, e model.CacheEntr
 	}
 	m.cache[cacheSlot(kind, key)] = e
 	return nil
-}
-
-type fileCacheRecord struct {
-	Key string `json:"key"`
-	model.CacheEntry
-}
-
-func (f *fileStore) cachePath(kind, key string) (string, error) {
-	if !validCacheKind(kind) {
-		return "", ErrInvalidRef
-	}
-	sum := sha256.Sum256([]byte(key))
-	return filepath.Join(f.dir, cacheDirName, kind, hex.EncodeToString(sum[:])+".json"), nil
-}
-
-// GetCache returns the entry stored under kind and key.
-func (f *fileStore) GetCache(_ context.Context, kind, key string) (model.CacheEntry, bool, error) {
-	path, err := f.cachePath(kind, key)
-	if err != nil {
-		return model.CacheEntry{}, false, err
-	}
-	raw, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return model.CacheEntry{}, false, nil
-	}
-	if err != nil {
-		return model.CacheEntry{}, false, err
-	}
-	var rec fileCacheRecord
-	if json.Unmarshal(raw, &rec) != nil || rec.Key != key {
-		return model.CacheEntry{}, false, nil
-	}
-	if info, err := os.Stat(path); err == nil {
-		f.touch(path, info)
-	}
-	return rec.CacheEntry, true, nil
-}
-
-// PutCache stores e under kind and key with an atomic file replace.
-func (f *fileStore) PutCache(_ context.Context, kind, key string, e model.CacheEntry) error {
-	path, err := f.cachePath(kind, key)
-	if err != nil {
-		return err
-	}
-	raw, err := json.Marshal(fileCacheRecord{Key: key, CacheEntry: e})
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
-		return err
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return writeAtomic(path, [][]byte{raw})
 }
 
 // GetCache returns the entry stored under kind and key.

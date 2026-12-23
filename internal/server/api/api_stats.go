@@ -89,7 +89,6 @@ func (s *Handlers) Stats(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, rep)
 }
 
-// readableRepos returns the repositories a page over many of them is about, and looks behind the answer for newer runs of each.
 func (s *Handlers) readableRepos(w http.ResponseWriter, r *http.Request, org string, actions ...rbac.Action) ([]string, bool) {
 	var repos []string
 	if one := r.URL.Query().Get("repo"); one != "" {
