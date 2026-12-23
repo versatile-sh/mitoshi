@@ -79,8 +79,8 @@ test.describe('command palette', () => {
   })
 
   test('shows the letters that match in a row too narrow for its text', async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 568 })
     await openPalette(page)
+    await page.setViewportSize({ width: 320, height: 568 })
     await page.keyboard.type('keyboard')
     const row = page.getByRole('option').filter({ hasText: 'A date field that reads the keyboard' }).first()
     await expect(row.locator(`${LABEL} mark`)).toHaveText('keyboard')

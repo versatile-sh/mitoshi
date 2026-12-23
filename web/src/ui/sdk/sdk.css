@@ -732,7 +732,7 @@
   text-overflow: ellipsis;
 }
 [data-far] > [data-slot='palette-between']:last-child {
-  flex-shrink: 1000;
+  flex: 1 1 0;
 }
 [data-far] > [data-slot='palette-match'] {
   flex: none;
