@@ -121,7 +121,8 @@ export const screenTabEntries = (route: Route, view: RunView | undefined): Entry
   return tabEntries(`#${number}`, [
     { label: 'Overview', route: { name: 'pr', repo, number }, icon: 'pr' },
     { label: 'Pipeline', route: { name: 'pr', repo, number, tab: 'pipeline' }, icon: 'workflow' },
-    { label: 'Files changed', route: { name: 'pr', repo, number, tab: 'files' }, icon: 'code' },
+    { label: 'Tests', route: { name: 'pr', repo, number, tab: 'tests' }, icon: 'flask' },
+    { label: 'Files', route: { name: 'pr', repo, number, tab: 'files' }, icon: 'code' },
   ])
 }
 
