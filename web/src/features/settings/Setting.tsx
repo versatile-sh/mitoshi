@@ -143,7 +143,7 @@ export const NumberBox = ({
 
 export type StandingProps = {
   error?: string | undefined
-  /** The value in force, when the box holds another one. */
+  /** The value in force, when the box holds another one; empty when it is too long to say. */
   was?: string | undefined
   /** What a person can compare the value with: the default, the usual values or the limits. */
   facts?: ReactNode
@@ -183,10 +183,13 @@ export const Standing = ({
   if (was !== undefined)
     return (
       <>
-        <span className="st-pending">Not saved, was {was}</span>
+        <span className={facts ? 'st-pending' : 'st-pending is-alone'}>
+          Not saved{was === '' ? null : <span className="st-was">, was {was}</span>}
+        </span>
         {back}
       </>
     )
+  if (!custom && !facts) return null
   return (
     <>
       <span>

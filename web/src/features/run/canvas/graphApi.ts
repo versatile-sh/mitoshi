@@ -3,7 +3,7 @@ import { readRunGraph, type RunGraph } from './graph'
 
 export type RunGraphArg = RunKey & { jobs: number }
 
-const graphApi = api.injectEndpoints({
+export const graphApi = api.injectEndpoints({
   endpoints: (b) => ({
     runGraph: b.query<RunGraph, RunGraphArg>({
       query: ({ repo, id, attempt }) => ({ path: 'run/graph', params: { repo, id, attempt } }),
