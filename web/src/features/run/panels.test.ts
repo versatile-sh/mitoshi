@@ -47,7 +47,8 @@ describe('run panel css', () => {
     for (const css of [detail, findings, run]) {
       const reaching = css.match(/margin(?:-inline)?: [^;]*\* -1\)[^;]*;/g) ?? []
       expect(reaching.length).toBeGreaterThan(0)
-      for (const rule of reaching) expect(rule).toContain('min(var(--space-2), var(--pad-end, var(--space-2)))')
+      for (const rule of reaching)
+        expect(rule).toContain('min(var(--space-2), var(--pad-end, var(--space-2)))')
     }
   })
 
