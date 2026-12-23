@@ -1,36 +1,105 @@
 .runs-table {
-  --dt-cols: minmax(14rem, 2fr) minmax(5rem, 7rem) minmax(5rem, 8rem) minmax(8rem, 12rem) minmax(5rem, 7rem);
+  --row: 3.75rem;
+  --dt-cols: minmax(0, 3.2fr) minmax(5.5rem, 0.6fr) minmax(8rem, 0.6fr) minmax(4rem, 0.4fr)
+    minmax(6.5rem, 0.5fr);
 }
 .runs-table.has-repo {
-  --dt-cols: minmax(12rem, 3fr) minmax(6rem, 1fr) minmax(5rem, 6rem) minmax(5rem, 8rem) minmax(9rem, 11rem)
-    minmax(7rem, 8rem);
+  --dt-cols: minmax(0, 3.2fr) minmax(5.5rem, 1fr) minmax(5.5rem, 0.5fr) minmax(8rem, 0.6fr)
+    minmax(4rem, 0.4fr) minmax(6.5rem, 0.5fr);
 }
-.run-repo {
-  gap: var(--space-2);
+.dt.is-stack.runs-table tbody tr {
+  contain-intrinsic-block-size: auto var(--row);
 }
 .col-run {
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
 }
-.col-run .status-icon {
+.col-run > :is(.status-icon, .icon) {
+  flex: none;
   margin-block-start: var(--space-0);
 }
-.run-jobs {
-  display: grid;
-  grid-template-columns: minmax(2rem, 4rem) auto;
-  justify-content: end;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-meta);
+.is-inside > .col-run {
+  padding-inline-start: calc(var(--icon-status) + var(--space-3));
 }
-.run-jobs .mono {
-  text-align: end;
+.runs-table .row-meta {
+  flex-wrap: nowrap;
+  min-inline-size: 0;
+  overflow: hidden;
+}
+.runs-table .row-meta > * {
+  flex: none;
+}
+.runs-table .row-meta > .chip:first-of-type {
+  flex: 0 1 auto;
+}
+.runs-table .row-meta .chip {
+  max-inline-size: 24ch;
+  min-inline-size: 0;
+}
+.run-flow {
+  max-inline-size: 24ch;
+}
+.runs-table .row-meta > .run-actor {
+  flex: 0 10 auto;
+  max-inline-size: 18ch;
+}
+.runs-table .row-meta > .run-event {
+  flex: 0 100 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.run-open {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-soft);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.run-open > b {
+  margin-inline-end: var(--space-1);
+  color: var(--fg);
+  font-weight: 600;
+}
+.runs-table .col-outcome {
+  grid-column: span 3;
+}
+.run-live {
+  color: var(--running);
+}
+.run-bad {
+  color: var(--failure);
+}
+.dt.is-stack td:is(.col-took, .col-findings) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
 }
 .findings {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+}
+.run-done {
+  display: inline-grid;
+  gap: var(--space-1);
+  color: var(--fg);
+}
+.run-done::after {
+  content: '';
+  block-size: 2px;
+  border-radius: 1px;
+  background: linear-gradient(
+    to right,
+    var(--running) calc(var(--done) * 100%),
+    var(--line-strong) calc(var(--done) * 100%)
+  );
 }
 .trend {
   display: grid;
@@ -121,43 +190,43 @@
   font-weight: 600;
 }
 
-.runs-table .row-meta {
-  flex-wrap: wrap;
-}
-.runs-table .row-meta > * {
-  max-inline-size: 100%;
-}
-.runs-table .row-meta .chip {
-  max-inline-size: min(100%, 24ch);
-  min-inline-size: 0;
-  flex-shrink: 1;
-}
-.run-duration {
-  display: grid;
-  gap: var(--space-1);
-  inline-size: 5rem;
-  text-align: end;
-}
-@container dt (max-width: 52rem) {
-  .dt.is-stack .run-duration {
-    text-align: start;
+@container dt (max-width: 66rem) {
+  .runs-table :is(.run-event, .chip ~ .chip) {
+    display: none;
   }
 }
-.runs-mix {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--muted);
-  font-size: var(--text-meta);
-}
-.runs-mix .sharestack {
-  flex: 1 1 8rem;
-  margin-inline: var(--space-2);
-}
-.runs-mix .sharestack-bar {
-  block-size: var(--space-2);
-}
-.runs-table .row-meta > .truncate {
-  max-inline-size: min(100%, 18ch);
+@container dt (max-width: 52rem) {
+  .runs-table {
+    --row: 5.75rem;
+  }
+  .dt.is-stack.runs-table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
+    padding-inline-start: calc(var(--pad-card) + var(--icon-status) + var(--space-3));
+    contain-intrinsic-block-size: auto var(--row);
+  }
+  .dt.is-stack.runs-table td {
+    padding-block: 0;
+  }
+  .dt.is-stack.runs-table td[data-label] {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--space-1);
+    font-size: var(--text-meta);
+  }
+  .dt.is-stack.runs-table td[data-label]::before {
+    content: none;
+  }
+  .dt.is-stack.runs-table td.is-none {
+    display: none;
+  }
+  .dt.is-stack.runs-table td.col-main {
+    flex: 1 0 100%;
+    margin-inline-start: calc((var(--icon-status) + var(--space-3)) * -1);
+  }
+  .runs-table .col-jobs::after {
+    content: attr(data-label);
+  }
 }
