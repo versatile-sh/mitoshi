@@ -25,7 +25,13 @@
 .gallery-head > .tabs {
   flex: 1 1 24rem;
   min-inline-size: 0;
+  margin-inline-start: calc(var(--space-3) * -1);
   box-shadow: none;
+}
+@media (max-width: 37.5rem) {
+  .gallery-head > .search-field {
+    flex-basis: 100%;
+  }
 }
 .gallery-found {
   flex: 1 1 24rem;
@@ -79,7 +85,12 @@
 .gallery-view .panel-menu {
   display: none;
 }
+.gallery-card:hover {
+  background: none;
+}
 .gallery-add {
+  position: static;
+  z-index: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
