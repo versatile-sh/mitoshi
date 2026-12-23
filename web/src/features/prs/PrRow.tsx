@@ -45,8 +45,13 @@ export const rowOf = (p: PrSummary, now: number): Omit<PrRowProps, 'showRepo' | 
 
 const Branches = ({ from, into }: { from: string; into: string }) => (
   <Tooltip title={`${from} → ${into}`} whenCut>
-    {({ onPointerEnter, onPointerLeave }) => (
-      <span className="pr-branches" onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave}>
+    {({ onPointerEnter, onPointerLeave, 'data-tip': tip }) => (
+      <span
+        className="pr-branches"
+        data-tip={tip}
+        onPointerEnter={onPointerEnter}
+        onPointerLeave={onPointerLeave}
+      >
         <Chip icon="branch">{from}</Chip>
         <Icon name="arrow-right" size={12} label="into" />
         <span className="mono">{into}</span>

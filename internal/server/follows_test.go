@@ -473,7 +473,7 @@ func TestARunThatEndsWhileTheServerIsOffIsToldOnceAtTheNextStart(t *testing.T) {
 		again.stop()
 	}
 	want := "*ci failed in o/r after 5m 00s*\n#1 one, on feat\n1 of 1 job failed, first test, step Run go test ./...\n" +
-		"<" + bases[0] + "/#/run/o/r/100/1|Open in Mitoshi> · <https://github.test/o/r/actions/runs/100|Open on GitHub>"
+		"<" + bases[0] + "/run/o/r/100/1|Open in Mitoshi> · <https://github.test/o/r/actions/runs/100|Open on GitHub>"
 	if got := slack.texts(); !slices.Equal(got, []string{want}) {
 		t.Fatalf("told %q, want once\n%s", got, want)
 	}

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { Loaded } from '../lib/part'
-import { place } from './address'
+import { openBrowser } from './address.fixture'
 import type { Route } from './route'
 
 type Piece = Loaded & { land: () => void; lose: () => void }
@@ -36,27 +36,22 @@ const settled = async (): Promise<void> => {
   await new Promise((resolve) => setTimeout(resolve))
 }
 
-const reload = vi.fn()
-const pushState = vi.fn()
+let browser: ReturnType<typeof openBrowser>
 
 beforeEach(() => {
   code.of.clear()
-  vi.stubGlobal('location', { pathname: '/run/acme/web/7/1', search: '', reload })
-  vi.stubGlobal('history', { pushState })
+  browser = openBrowser('/run/acme/web/7/1?range=7d')
 })
 
-afterEach(() => {
-  vi.clearAllMocks()
-  vi.unstubAllGlobals()
-})
+afterEach(() => vi.unstubAllGlobals())
 
 describe('a click on a tab or a page', () => {
   it('changes the address at once when the code is here', () => {
     code.of.set('tests', piece(true))
     go('/run/acme/web/7/1?tab=tests')
-    expect(place()).toBe('/run/acme/web/7/1?tab=tests')
+    expect(browser.bar()).toBe('/run/acme/web/7/1?tab=tests&range=7d')
     go('/logs')
-    expect(place()).toBe('/logs')
+    expect(browser.bar()).toBe('/logs?range=7d')
   })
 
   it('keeps the tab on screen until the code of the next one is here', async () => {
@@ -64,10 +59,10 @@ describe('a click on a tab or a page', () => {
     code.of.set('tests', tests)
     go('/run/acme/web/7/1?tab=tests')
     await settled()
-    expect(place()).toBe('/run/acme/web/7/1')
+    expect(browser.bar()).toBe('/run/acme/web/7/1?range=7d')
     tests.land()
     await settled()
-    expect(place()).toBe('/run/acme/web/7/1?tab=tests')
+    expect(browser.bar()).toBe('/run/acme/web/7/1?tab=tests&range=7d')
   })
 
   it('goes where the last click said, also when an earlier one loads later', async () => {
@@ -77,7 +72,7 @@ describe('a click on a tab or a page', () => {
     go('/run/acme/web/7/1?tab=jobs')
     tests.land()
     await settled()
-    expect(place()).toBe('/run/acme/web/7/1?tab=jobs')
+    expect(browser.bar()).toBe('/run/acme/web/7/1?tab=jobs&range=7d')
   })
 
   it('loads the page again at the new address when its code is gone from the server', async () => {
@@ -86,7 +81,6 @@ describe('a click on a tab or a page', () => {
     go('/run/acme/web/7/1?tab=tests')
     tests.lose()
     await settled()
-    expect(pushState).toHaveBeenCalledWith(null, '', '/run/acme/web/7/1?tab=tests')
-    expect(reload).toHaveBeenCalledTimes(1)
+    expect(browser.assign.mock.calls).toEqual([['/run/acme/web/7/1?tab=tests&range=7d']])
   })
 })

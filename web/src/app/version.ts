@@ -1,4 +1,4 @@
-import { place } from './address'
+import { addressOf, onPlace, place } from './address'
 import { createExternalStore } from '../lib/externalStore'
 
 const SEEN = 'mitoshi:versions'
@@ -13,7 +13,7 @@ const OPEN = '[role="dialog"], [role="alertdialog"], [role="menu"], dialog[open]
 const WORDS = 'textarea, input:not([type="search"], [type="checkbox"], [type="radio"], [role="combobox"])'
 
 type Place = { path: string; top: number }
-type Kept = { hash: string; places: Place[] }
+type Kept = { at: string; places: Place[] }
 
 /** The script a page starts with; its name changes with every build of the app. */
 export const scriptOf = (html: string): string | null =>
@@ -54,26 +54,28 @@ const placesNow = (): Place[] =>
     .filter((el) => el.scrollTop > 0)
     .map((el) => ({ path: pathOf(el), top: el.scrollTop }))
 
-/** Loads the newer version, at the address `to` or where the reader is now. */
+/** Loads the newer version, at the place `to` or where the reader is now. */
 export const loadVersion = (next: string, to: string = place()): void => {
   const known = [...seen(), running() ?? '', next].filter(Boolean)
   sessionStorage.setItem(SEEN, [...new Set(known)].slice(-MOST_SEEN).join(' '))
-  if (to === place()) {
-    const kept: Kept = { hash: to, places: placesNow() }
-    sessionStorage.setItem(PLACES, JSON.stringify(kept))
-  } else history.pushState(null, '', to)
+  if (to !== place()) {
+    location.assign(addressOf(to))
+    return
+  }
+  const kept: Kept = { at: to, places: placesNow() }
+  sessionStorage.setItem(PLACES, JSON.stringify(kept))
   location.reload()
 }
 
 const isKept = (v: unknown): v is Kept =>
-  typeof v === 'object' && v !== null && 'hash' in v && 'places' in v && Array.isArray(v.places)
+  typeof v === 'object' && v !== null && 'at' in v && 'places' in v && Array.isArray(v.places)
 
 const keptPlaces = (): Place[] => {
   const text = sessionStorage.getItem(PLACES)
   sessionStorage.removeItem(PLACES)
   if (text === null) return []
   const kept: unknown = JSON.parse(text)
-  return isKept(kept) && kept.hash === place() ? kept.places : []
+  return isKept(kept) && kept.at === place() ? kept.places : []
 }
 
 /** After `loadVersion`, puts every list back to where it stood as soon as it is long enough, unless the reader moves first. */
@@ -111,7 +113,7 @@ export const watchVersion = (): void => {
     },
     true,
   )
-  addEventListener('hashchange', () => written.clear())
+  onPlace(() => written.clear())
   addEventListener('submit', () => written.clear(), true)
   addEventListener('focus', () => void lookForVersion())
   document.addEventListener('visibilitychange', () => {
