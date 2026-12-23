@@ -96,6 +96,20 @@ func TestLightRunsReadsAFinishedRunOnceAcrossRequests(t *testing.T) {
 	}
 }
 
+func TestARunThatWaitedForAnApprovalIsReadAgainOnceItEnded(t *testing.T) {
+	t.Parallel()
+	h := &loaderHub{status: model.StatusCompleted}
+	s := lightHandlers(h, time.Second)
+	refs := lightRefs(1)
+	for i, conclusion := range []model.Conclusion{model.ConclusionActionRequired, model.ConclusionActionRequired, model.ConclusionSuccess, model.ConclusionSuccess} {
+		refs[0].rs.Conclusion = conclusion
+		s.lightRuns(t.Context(), refs)
+		if got, want := h.calls.Load(), int32(1+i/2); got != want {
+			t.Fatalf("%d reads after report %d, want %d", got, i+1, want)
+		}
+	}
+}
+
 func TestALoadedRunIsReadAgainOnceSomethingItWasMadeFromChanged(t *testing.T) {
 	t.Parallel()
 	h := &loaderHub{status: model.StatusCompleted, piece: "run"}

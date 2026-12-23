@@ -49,6 +49,7 @@ type deps struct {
 	Hub           core.Hub
 	Store         model.Store
 	LocalStore    model.Store
+	Facts         model.Cache
 	Source        model.Source
 	Samples       model.SampleSource
 	Branches      *model.BranchBook
@@ -83,7 +84,7 @@ type opt struct {
 	Extensions   func() *extension.Set
 }
 
-// Config carries the collaborators of Handlers; Hub is required.
+// Config carries the collaborators of Handlers; Hub is required. Facts keeps what was read out of job logs, nil in memory only.
 type Config struct {
 	G             *guard.Guard
 	Live          func(r *http.Request) (*auth.Session, bool)
@@ -96,6 +97,7 @@ type Config struct {
 	Hub           core.Hub
 	Store         model.Store
 	LocalStore    model.Store
+	Facts         model.Cache
 	Source        model.Source
 	Samples       model.SampleSource
 	Branches      *model.BranchBook
@@ -182,7 +184,7 @@ func New(cfg Config) *Handlers {
 	h := &Handlers{
 		G: cfg.G,
 		deps: deps{
-			Hub: cfg.Hub, Store: cfg.Store, LocalStore: cfg.LocalStore, Source: cfg.Source, Samples: cfg.Samples, Branches: cfg.Branches,
+			Hub: cfg.Hub, Store: cfg.Store, LocalStore: cfg.LocalStore, Facts: cfg.Facts, Source: cfg.Source, Samples: cfg.Samples, Branches: cfg.Branches,
 			ExtraRepos: cfg.ExtraRepos, PRs: cfg.PRs, Workflows: cfg.Workflows, RateRemaining: cfg.RateRemaining,
 			Export: cfg.Export, GitHub: cfg.GitHub, Identity: cfg.Identity, Logs: cfg.Logs, StoreLater: cfg.StoreLater,
 			Prices: cfg.Prices, Rediscover: cfg.Rediscover, Listing: cfg.Listing,

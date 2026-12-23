@@ -302,7 +302,7 @@ func (p *Poller) fullView(ctx context.Context, r *repoState, light model.RunView
 }
 
 func (p *Poller) notice(r *repoState, u unsettled) {
-	if u.run.Status != model.StatusCompleted || u.run.Provider == localProvider || p.v == nil || !p.reports() || p.onDemand(r) || !u.claimed && p.follower() {
+	if !u.run.Over() || u.run.Provider == localProvider || p.v == nil || !p.reports() || p.onDemand(r) || !u.claimed && p.follower() {
 		return
 	}
 	u.p, u.r = p, r
