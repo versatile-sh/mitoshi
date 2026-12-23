@@ -93,3 +93,14 @@
 .e2e-band:hover .e2e-band-name {
   color: var(--accent);
 }
+@container hm-body (max-width: 21rem) {
+  .e2e-bands {
+    gap: var(--space-2);
+  }
+  .e2e-band {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .e2e-band-about {
+    display: none;
+  }
+}

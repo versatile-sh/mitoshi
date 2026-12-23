@@ -2,6 +2,7 @@ import { Fragment, useState, type ReactNode } from 'react'
 import { go } from '../../app/navigate'
 import { href } from '../../app/route'
 import { duration } from '../../lib/format'
+import { nameOf } from '../../lib/repo'
 import {
   Badge,
   Cell,
@@ -103,7 +104,7 @@ const Ranking = ({
                           {r.name}
                         </ClipText>
                         <ClipText className="tests-suite mono muted" tabbable={false}>
-                          {fleet ? `${r.repo} ${shortPkg(r.pkg)}` : shortPkg(r.pkg)}
+                          {fleet ? `${nameOf(r.repo)} · ${shortPkg(r.pkg)}` : shortPkg(r.pkg)}
                         </ClipText>
                       </button>
                     </td>

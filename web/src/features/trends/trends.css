@@ -156,7 +156,7 @@
     grid-column: 1 / -1;
   }
 }
-@container dt (max-width: 22rem) {
+@container hm-body (max-width: 22rem) {
   .queue-repos .queue-jobs {
     display: none;
   }
@@ -168,7 +168,7 @@
     overflow-wrap: anywhere;
   }
 }
-@container dt (max-width: 15rem) {
+@container hm-body (max-width: 17rem) {
   .queue-repos .meter {
     display: none;
   }
