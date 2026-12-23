@@ -31,21 +31,6 @@
   :is(#run-canvas, #timeline) > .cell-head .zoom-tools {
     margin-inline-start: auto;
   }
-  .pane-pipeline > #timeline > .cell-head > .cell-title {
-    flex: 1 1 calc(100% - 9rem);
-  }
-  .pane-pipeline > #timeline > .cell-head > .cell-meta {
-    display: none;
-  }
-  .pane-pipeline > #timeline > .cell-head > .cell-actions {
-    display: contents;
-  }
-  .pane-pipeline > #timeline > .cell-head .switch {
-    order: 1;
-  }
-  .pane-pipeline > #timeline > .cell-head .zoom-tools {
-    order: 2;
-  }
 }
 .pane-foot {
   display: flex;
