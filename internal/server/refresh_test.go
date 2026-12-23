@@ -159,7 +159,7 @@ func TestLoginWithoutAMatchingBindingIsDenied(t *testing.T) {
 		switch {
 		case accept == "" && rec.Code != http.StatusForbidden:
 			t.Fatalf("api client: %d", rec.Code)
-		case accept != "" && (rec.Code != http.StatusSeeOther || !strings.HasPrefix(rec.Header().Get("Location"), "/login?error=no_access&request=")):
+		case accept != "" && (rec.Code != http.StatusSeeOther || !strings.HasPrefix(rec.Header().Get("Location"), "/login?error=no_access&provider=github&request=")):
 			t.Fatalf("browser: %d %s", rec.Code, rec.Header().Get("Location"))
 		}
 		for _, ck := range rec.Result().Cookies() {
