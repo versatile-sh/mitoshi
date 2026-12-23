@@ -22,10 +22,10 @@ describe('help content', () => {
     const names = GLOSSARY.map((t) => t.term.toLowerCase())
     for (const want of [
       'shard imbalance',
-      'critical path',
+      'longest path',
       'saturation',
       'queue time',
-      'gate failure',
+      'only reports other jobs',
       'flaky',
     ])
       expect(names).toContain(want)

@@ -55,7 +55,7 @@ The menu at the right of a panel head gives the panel the whole page (**Maximise
 
 ## Help and setup
 
-The **?** button in the top bar opens Help on the right. It explains the page you are on and how to read it, defines the terms (shard imbalance, critical path, saturation, queue time, gate failure, flaky) and shows these guides, which are bundled into the binary and work offline. A picker in the drawer switches between every guide page.
+The **?** button in the top bar opens Help on the right. It explains the page you are on and how to read it, defines the terms (shard imbalance, longest path, saturation, queue time, a job that only reports others, flaky) and shows these guides, which are bundled into the binary and work offline. A picker in the drawer switches between every guide page.
 
 From Help you can:
 

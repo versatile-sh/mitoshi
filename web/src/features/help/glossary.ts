@@ -4,17 +4,12 @@ export const GLOSSARY: Term[] = [
   {
     term: 'Better or worse',
     meaning:
-      'A run, job or step compared with the median of earlier comparable runs. A step is flagged slower when it is at least 15% and 20 s above that median (REG001). With too little history it says unknown.',
+      'A run, job or step compared with its usual time. With too few earlier runs it says unknown.',
   },
   {
     term: 'Billed minutes',
     meaning:
       'Hosted runner minutes at list price, rounded up per job. The cost shown is an estimate, not an invoice.',
-  },
-  {
-    term: 'Critical path',
-    meaning:
-      'The chain of jobs, linked by needs, that decides when the run ends. Speeding up a job off the path does not shorten the run (PAR002).',
   },
   {
     term: 'Dominant step',
@@ -35,9 +30,9 @@ export const GLOSSARY: Term[] = [
     meaning: 'The CPU, memory, disk and pressure of the runner during a step, from the sampler.',
   },
   {
-    term: 'Gate failure',
+    term: 'Longest path',
     meaning:
-      'The failure of a job such as ci-ok that only collects the result of other jobs. Its own failure says nothing; Mitoshi points to the jobs it needs.',
+      'The chain of jobs, linked by needs, that decides when the run ends, also called the critical path. Speeding up a job off the path does not shorten the run (PAR002).',
   },
   {
     term: 'Median (p50) and p90',
@@ -47,7 +42,12 @@ export const GLOSSARY: Term[] = [
   {
     term: 'Now versus ideal',
     meaning:
-      'Every insight states where the run is now and what it is compared with: the slowest shard against an even split, a step against its history, setup against the whole job, CPU against the 90% line.',
+      'Every insight states where the run is now and what it is compared with: the slowest shard against an even split, a step against its usual time, setup against the whole job, CPU against the 90% line.',
+  },
+  {
+    term: 'Only reports other jobs',
+    meaning:
+      'Said of a job such as All checks or ci-ok, often called a gate: it turns red only because another job failed. Its own log says nothing, so Mitoshi points to the jobs that broke.',
   },
   {
     term: 'Queue time',
@@ -73,5 +73,10 @@ export const GLOSSARY: Term[] = [
     term: 'Shard imbalance',
     meaning:
       'A matrix group whose slowest job runs much longer than its siblings: flagged at 1.25 times the group mean and at least 30 s slower (PAR001). Rebalance so siblings finish together.',
+  },
+  {
+    term: 'Usual time',
+    meaning:
+      'The median time of the same job or step in the last green runs of the same workflow and branch: ten runs, unless you set another number. A job or step is slower than usual when it takes at least 15% and 20 s longer (REG001). With fewer than five earlier runs there is nothing to compare with.',
   },
 ]
