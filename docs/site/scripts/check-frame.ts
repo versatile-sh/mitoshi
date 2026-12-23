@@ -8,7 +8,7 @@ type Edges = { logo: number; button: number; left: number; right: number; before
 const read = (path: string) => readFileSync(join(import.meta.dir, '..', path), 'utf8');
 const { collect } = JSON.parse(read('lighthouserc.json')).ci;
 const post = read('build/client/sitemap.xml').match(/\/blog\/[^<]+/)![0];
-const widths = [1280, 1440, 1904, 2560];
+const widths = [992, 1280, 1440, 1904, 2560];
 const menu = { left: '#nd-sidebar a svg', right: '#nd-toc, #nd-page' };
 const run = { left: '.run', right: '.run' };
 const pages: Record<string, { left: string; right: string }> = {
@@ -39,7 +39,8 @@ const measure = (left: string, right: string) => `(() => {
 })()`;
 
 const crossed = `(() => {
-  const words = [...document.querySelectorAll('.run .row-bar i')].map((bar) => ({ box: bar.getBoundingClientRect(), text: 'a bar of the run', bar }));
+  const drawn = (selector, text) => [...document.querySelectorAll(selector)].map((part) => ({ box: part.getBoundingClientRect(), text, drawn: true }));
+  const words = [...drawn('.run .row-bar i', 'a bar of the run'), ...drawn('.site-header .logo', 'the logo')];
   const range = document.createRange();
   const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let text; (text = texts.nextNode()); ) {
@@ -50,10 +51,10 @@ const crossed = `(() => {
   }
   words.sort((a, b) => a.box.top - b.box.top);
   const found = [];
-  words.forEach(({ box, text, bar }, index) => {
+  words.forEach(({ box, text, drawn }, index) => {
     for (const other of words.slice(index + 1)) {
       if (other.box.top >= box.bottom) break;
-      if (bar && other.bar) continue;
+      if (drawn && other.drawn) continue;
       const wide = Math.min(box.right, other.box.right) - Math.max(box.left, other.box.left);
       const high = Math.min(box.bottom, other.box.bottom) - other.box.top;
       if (wide > 1 && high > 0.4 * Math.min(box.height, other.box.height)) found.push('"' + text + '" and "' + other.text + '"');
