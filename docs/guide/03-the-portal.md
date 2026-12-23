@@ -39,7 +39,7 @@ The places you opened lately are kept in this browser only.
 
 ## The right mouse button
 
-A right click on a run, a job, a step, a line of a log, a test, a pull request, a workflow or a repository opens what you can do with it: open it here, in a new tab or on GitHub, copy its link, its name, its command or its failing lines, follow it, run it again or cancel it. On touch hold it for a moment; on the keyboard use the menu key or `shift+F10`. What changes something asks first, and what your role does not allow says why. `shift` with a right click opens the menu of your browser, and so does a right click on selected text or in a field.
+A right click on a run, a job, a step, a line of a log, a test, a pull request, a workflow or a repository, and on a row that stands for one, such as a failure or an insight, opens what you can do with it: open it here, in a new tab or on GitHub, copy its link, its name, its command or its failing lines, follow it, run it again or cancel it. On touch hold it for a moment; on the keyboard use the menu key or `shift+F10`. What changes something asks first, and what your role does not allow says why. `shift` with a right click opens the menu of your browser, and so does a right click on selected text or in a field. Nothing is only there: open the same thing, or find it with `ctrl+k`, and the [search](#search) lists its actions.
 
 ## Charts and panels
 
