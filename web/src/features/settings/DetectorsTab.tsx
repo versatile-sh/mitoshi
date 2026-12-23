@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { pendingPoll } from '../../api/api'
 import { useAppDispatch } from '../../app/hooks'
+import { plural } from '../../lib/format'
 import { Button, Switch } from '../../ui'
 import { refreshAlerting, useAlertEffectQuery } from '../alerting/api'
 import { categoryLabel } from '../alerting/derive'
@@ -217,13 +218,10 @@ export const DetectorsTab = ({ doc }: { doc: SettingsDoc }) => {
       }),
     )
   const changes = doc.detectors.reduce((n, d) => n + changesOf(d.id), 0)
-  const wrong = doc.detectors.reduce(
-    (n, d) =>
-      n + d.thresholds.filter((t) => thresholdError(t, typed[d.id]?.thresholds[t.key] ?? '') !== '').length,
-    0,
-  )
+  const wrongOf = (d: DetectorRow): number => Object.keys(errorsOf(d)).length
+  const wrong = doc.detectors.reduce((n, d) => n + wrongOf(d), 0)
   const type = (id: string, key: string, text: string | undefined) => {
-    saver.clear()
+    saver.touch(`detectors.${id}.thresholds.${key}`)
     drafts.edit((all) => {
       const { [key]: _, ...rest } = all[id]?.thresholds ?? {}
       return { ...all, [id]: { thresholds: text === undefined ? rest : { ...rest, [key]: text } } }
@@ -231,7 +229,7 @@ export const DetectorsTab = ({ doc }: { doc: SettingsDoc }) => {
   }
   const send = async (detectors: Patch): Promise<boolean> => {
     const ok = await saver.save({ detectors })
-    if (ok) refreshAlerting(dispatch)
+    if (ok) void refreshAlerting(dispatch)
     return ok
   }
   const toggle = async (id: string, on: boolean) => {
@@ -260,7 +258,7 @@ export const DetectorsTab = ({ doc }: { doc: SettingsDoc }) => {
           rest="A switch applies at once, a number waits for Save"
           {...(saver.problem ? { problem: saver.problem.detail || saver.problem.title } : {})}
           onDiscard={() => {
-            saver.clear()
+            saver.touch(...Object.keys(saver.errors))
             drafts.clear()
           }}
         />
@@ -292,7 +290,15 @@ export const DetectorsTab = ({ doc }: { doc: SettingsDoc }) => {
                     onChange={(next) => void toggle(d.id, next)}
                   />
                 }
-                aside={asideOf(d, on, effect, changesOf(d.id))}
+                aside={
+                  wrongOf(d) > 0 ? (
+                    <span className="st-bad" data-wrong>
+                      {plural(wrongOf(d), 'value')} cannot be saved
+                    </span>
+                  ) : (
+                    asideOf(d, on, effect, changesOf(d.id))
+                  )
+                }
               >
                 <Tried d={d} effect={effect} change={patch[d.id]?.thresholds} />
                 {shown.map((t) => (

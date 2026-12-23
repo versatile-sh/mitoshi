@@ -59,6 +59,8 @@ const row = (card: RepoCardData): string =>
 const cell = (html: string, label: string): string =>
   html.split('<td').find((td) => td.includes(`data-label="${label}"`)) ?? ''
 
+const described = (html: string): string => /aria-description="([^"]*)"/.exec(html)?.[1] ?? ''
+
 const text = (html: string): string =>
   html
     .slice(html.indexOf('>') + 1)
@@ -74,24 +76,25 @@ describe('a repository in the list', () => {
   })
 
   it('says its health with the reason in words', () => {
-    expect(text(cell(row(busy), 'Health'))).toMatch(/^Failing ci broke 2 h ago, 2 red runs /)
+    expect(text(cell(row(busy), 'Health'))).toBe('Failing ci broke 2 h ago, 2 red runs')
   })
 
   it('keeps what is running apart from the number of runs', () => {
     const html = row(busy)
     expect(text(cell(html, 'Runs'))).toBe('42')
-    expect(text(cell(html, 'By day'))).toMatch(/ 1 running, 2 queued$/)
+    expect(text(cell(html, 'By day'))).toBe('1 running, 2 queued')
   })
 
   it('names the workflow of the duration and how much slower it got', () => {
     const html = cell(row(busy), 'Duration')
-    expect(text(html)).toMatch(/^9m 10s ci \+20% Median of 6 runs of ci, newer half 10m 00s, was 8m 20s$/)
+    expect(text(html)).toBe('9m 10s ci +20%')
+    expect(described(html)).toMatch(/^Median of 6 runs of ci.* newer half 10m 00s, was 8m 20s$/)
     expect(html).toContain('is-slower')
   })
 
   it('leaves out a change that is noise', () => {
     const steady = { ...history, main: { ...history.main, after_s: 510 } }
-    expect(text(cell(row({ ...busy, history: steady }), 'Duration'))).toMatch(/^9m 10s ci Median /)
+    expect(text(cell(row({ ...busy, history: steady }), 'Duration'))).toBe('9m 10s ci')
   })
 
   it('shows a title from a commit as text', () => {
@@ -102,7 +105,7 @@ describe('a repository in the list', () => {
 describe('a repository without runs', () => {
   it('says that it never had one', () => {
     expect(text(cell(row(blank), 'Last run'))).toBe('No runs yet')
-    expect(text(cell(row(blank), 'Health'))).toMatch(/^Not enough data No run in this range /)
+    expect(text(cell(row(blank), 'Health'))).toBe('Not enough data No run in this range')
   })
 
   it('says that it is being read, or that GitHub refused it', () => {

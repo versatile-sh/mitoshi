@@ -123,13 +123,25 @@ const picked = (html: string): string =>
 
 describe('Failures', () => {
   it('starts with the first failure open and marked, and its own log beside the list', () => {
-    const html = render({ data: read([gate, lint, test]) })
+    const html = render({ data: read([test, lint, gate]) })
     expect(picked(html)).toBe('TestSum failed')
     const open = panel(html, 'failure')
     expect(open).toContain('got 3, want 2')
     expect(open).toMatch(/What to do:<\/b> Run <code class="mono">go test \.\/sum<\/code> alone\./)
     expect(open).toContain('class="logs"')
     expect(html).toContain('3 of 4 jobs')
+  })
+
+  it('leaves the message to the log when the marked line holds it, but not to the log of another job', () => {
+    const said = fail('Race', {
+      message: 'race detected',
+      log_line: 2,
+      job_ids: [1, 2],
+      excerpt: ['go test', 'WARNING: race detected'],
+    })
+    expect(panel(render({ data: read([said]) }), 'failure')).not.toContain('race detected')
+    const other = render({ data: read([said]), at: { open: ['Race'], job: 2 } })
+    expect(panel(other, 'failure')).toContain('<p>race detected</p>')
   })
 
   it('opens the failure the address names, or the one at a place in a log', () => {
@@ -152,6 +164,23 @@ describe('Failures', () => {
     expect(open.match(/class="finding-row has-mark"/g)).toHaveLength(2)
     expect(open).not.toContain('holds no cause')
     expect(open).not.toContain('class="logs"')
+  })
+
+  it('sets what came after another failure apart, and leads from it to the first one', () => {
+    const later = fail('Command', { job_id: 2, kind: 'dependency', upstream: ['TestSum'] })
+    const html = render({ data: read([test, later, gate]), at: { open: ['Command'] } })
+    expect(picked(html)).toBe('Command failed')
+    expect(listOf(html)).toMatch(/TestSum failed.*Later failures .*Command failed.*Gates .*Gate failed/)
+    const open = panel(html, 'failure')
+    expect(open).toMatch(/Start with<\/b> <a [^>]*job=1[^>]*open=TestSum[^>]*>TestSum failed<\/a>/)
+    expect(open).toContain('unit had failed before this job ran, and this job needs it.')
+    expect(open).toContain('class="logs')
+  })
+
+  it('says of a later step that an earlier one of its job had failed', () => {
+    const later = fail('Upload', { upstream: ['TestSum'] })
+    const html = render({ data: read([test, later]), at: { open: ['Upload'] } })
+    expect(panel(html, 'failure')).toContain('that step had failed before this one ran.')
   })
 
   it('lists a failed job that has no diagnosis, so that the list is never empty beside a log', () => {
@@ -205,6 +234,13 @@ describe('Failures on a small screen', () => {
     expect(html).not.toContain('aria-current')
     expect(html).not.toContain('class="excerpt')
     expect(html).not.toContain('class="logs"')
+  })
+})
+
+describe('the facts of a failure', () => {
+  it('give the picker of the job a line as tall as it is, so that it never lies on the next one', () => {
+    expect(findings).toMatch(/\.failure > \.finding-facts \{\s*min-block-size: var\(--control-height\);/)
+    expect(findings).not.toMatch(/popover-trigger[^}]*margin/)
   })
 })
 
