@@ -413,6 +413,11 @@ jobs:
         timeout-minutes: 5
         working-directory: docs/site
         run: bun scripts/check-shift.ts
+      - name: Measure that every page keeps to one frame
+        if: matrix.part == 0
+        timeout-minutes: 5
+        working-directory: docs/site
+        run: bun scripts/check-frame.ts
       - uses: ./.github/actions/lhci
         with:
           working-directory: docs/site
