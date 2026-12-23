@@ -36,13 +36,16 @@ type AccessGate struct {
 	browsers map[string]time.Time
 	file     string
 	secure   bool
+	guest    func(w http.ResponseWriter, r *http.Request, page []byte) bool
 	now      func() time.Time
 }
 
 // AccessOptions says where the browsers let in are kept over a restart, and how their cookie is sent; without a File they last as long as the process.
+// Guest may answer a caller the gate does not know in place of the refusal, with the page of the refusal, and reports whether it did; it never spends the link.
 type AccessOptions struct {
 	File   string
 	Secure bool
+	Guest  func(w http.ResponseWriter, r *http.Request, page []byte) bool
 	Now    func() time.Time
 }
 
@@ -51,7 +54,7 @@ func NewAccessGate(token string, o AccessOptions) *AccessGate {
 	if o.Now == nil {
 		o.Now = time.Now
 	}
-	g := &AccessGate{once: token, file: o.File, secure: o.Secure, now: o.Now}
+	g := &AccessGate{once: token, file: o.File, secure: o.Secure, guest: o.Guest, now: o.Now}
 	g.browsers = g.load()
 	return g
 }
@@ -66,7 +69,7 @@ func RandomToken(n int) string {
 }
 
 func gateExempt(path string) bool {
-	return path == "/api/ingest" || path == "/api/ingest/tests" || path == "/mcp" || path == "/api/webhook" || path == "/healthz" || path == "/readyz" || strings.HasPrefix(path, "/badge/")
+	return path == "/api/ingest" || path == "/api/ingest/tests" || path == "/mcp" || path == "/api/webhook" || path == "/healthz" || path == "/readyz" || strings.HasPrefix(path, "/badge/") || strings.HasPrefix(path, "/card/")
 }
 
 func (g *AccessGate) load() map[string]time.Time {
@@ -180,6 +183,9 @@ func (g *AccessGate) Wrap(next http.Handler) http.Handler {
 			return
 		}
 		if !known {
+			if g.guest != nil && g.guest(w, r, signInPage) {
+				return
+			}
 			v, ok := g.redeem(link)
 			if !ok {
 				refuse(w, r)
