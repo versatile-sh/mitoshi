@@ -1,62 +1,148 @@
-import raw from './run.json';
+type Kind = 'ready' | 'work';
+export type JobId = 'install' | 'lint' | 'types' | 'unit' | 'build' | 'api' | 'image' | 'browser' | 'preview' | 'checks';
+export type Result = 'passed' | 'failed' | 'skipped';
 
-export type Step = { name: string; start: number; end: number };
-export type Job = { name: string; queued: number; start: number; end: number; result: string; steps: Step[] };
-export type Tally = { waiting: number; running: number; passed: number; stopped: number; failed: number };
+const kinds = {
+  setUp: 'ready',
+  code: 'ready',
+  node: 'ready',
+  docker: 'ready',
+  install: 'ready',
+  restore: 'ready',
+  keep: 'ready',
+  linter: 'work',
+  types: 'work',
+  unit: 'work',
+  build: 'work',
+  keepBuild: 'ready',
+  database: 'ready',
+  api: 'work',
+  image: 'work',
+  keepImage: 'ready',
+  browser: 'ready',
+  shop: 'ready',
+  tests: 'work',
+  report: 'ready',
+  others: 'work',
+  done: 'ready',
+} satisfies Record<string, Kind>;
 
-type RawJob = [name: string, queued: number, start: number, end: number, result: string, steps: number[][]];
+export type StepId = keyof typeof kinds;
+export type Step = { id: StepId; kind: Kind; start: number; end: number };
+export type Job = { id: JobId; free: number; start: number; end: number; result: Result; steps: Step[] };
+export type Part = { kind: 'wait' | Kind | 'bad'; from: number; to: number };
+export type Tally = { waiting: number; running: number; passed: number; failed: number; skipped: number };
 
-const longest = 'portability (macos-15-intel, darwin, 3, 0)';
-const chain = ['changes', longest, 'portability-check (darwin)'];
+type Plan = { id: JobId; after: JobId[]; wait?: number; result?: Result; steps?: [StepId, number][] };
 
-/** The jobs of one real run of versatile-sh/vtc in the order they started; times are seconds since the run was created. */
-export const jobs: Job[] = (raw.jobs as RawJob[]).map(([name, queued, start, end, result, steps]) => ({
-  name,
-  queued,
-  start,
-  end,
-  result,
-  steps: steps.map(([step, from, to]) => ({ name: raw.names[step!]!, start: from!, end: to! })),
-}));
+const shop: Plan[] = [
+  { id: 'install', after: [], wait: 6, steps: [['setUp', 2], ['code', 4], ['node', 5], ['install', 58], ['keep', 2], ['done', 1]] },
+  { id: 'lint', after: ['install'], wait: 4, steps: [['setUp', 2], ['code', 3], ['node', 4], ['restore', 6], ['linter', 35], ['done', 2]] },
+  { id: 'types', after: ['install'], wait: 5, steps: [['setUp', 2], ['code', 3], ['node', 4], ['restore', 6], ['types', 47], ['done', 2]] },
+  { id: 'unit', after: ['install'], wait: 4, steps: [['setUp', 2], ['code', 3], ['node', 4], ['restore', 6], ['unit', 148], ['report', 2], ['done', 1]] },
+  { id: 'build', after: ['install'], wait: 6, steps: [['setUp', 2], ['code', 3], ['node', 4], ['restore', 6], ['build', 114], ['keepBuild', 8], ['done', 1]] },
+  { id: 'api', after: ['build'], wait: 41, steps: [['setUp', 2], ['code', 3], ['node', 4], ['restore', 6], ['database', 21], ['api', 146], ['report', 2], ['done', 1]] },
+  { id: 'image', after: ['build'], wait: 8, steps: [['setUp', 2], ['code', 3], ['docker', 9], ['image', 129], ['keepImage', 7], ['done', 1]] },
+  { id: 'browser', after: ['build'], wait: 5, result: 'failed', steps: [['setUp', 2], ['code', 5], ['node', 4], ['install', 61], ['browser', 33], ['shop', 11], ['tests', 583], ['report', 8], ['done', 1]] },
+  { id: 'preview', after: ['browser', 'api', 'image'], result: 'skipped' },
+  { id: 'checks', after: ['lint', 'types', 'unit', 'browser', 'preview'], wait: 3, result: 'failed', steps: [['setUp', 2], ['others', 3], ['done', 1]] },
+];
 
-export const wall = Math.max(...jobs.map((job) => job.end));
-export const runId = 50322554217;
-export const runUrl = `https://github.com/versatile-sh/vtc/actions/runs/${runId}/attempts/1`;
-export const slowest = jobs.findIndex((job) => job.name === longest);
+function schedule(plans: Plan[]): Job[] {
+  const ends = new Map<JobId, number>();
+  return plans.map(({ id, after, wait = 0, result = 'passed', steps = [] }) => {
+    const free = Math.max(0, ...after.map((need) => ends.get(need)!));
+    let at = free + wait;
+    const start = at;
+    const ran = steps.map(([step, seconds]) => ({ id: step, kind: kinds[step], start: at, end: (at += seconds) }));
+    ends.set(id, at);
+    return { id, free, start, end: at, result, steps: ran };
+  });
+}
 
-/** The moment every job but the slowest one and the checks behind it was over. */
-export const aloneFrom = Math.max(...jobs.filter((job) => job.end < jobs[slowest]!.end).map((job) => job.end));
-export const aloneFor = jobs[slowest]!.end - aloneFrom;
+const endOf = (jobs: Job[]): number => Math.max(...jobs.map((job) => job.end));
+const lengthOf = ({ start, end }: { start: number; end: number }): number => end - start;
 
-/** Whether the job is one of the three that set when the run ended. */
-export const onPath = (job: Job): boolean => chain.includes(job.name);
+/** The example of the site: one run of an online shop, its times in seconds from the start of the run. */
+export const jobs: Job[] = schedule(shop);
+export const wall: number = endOf(jobs);
 
-const prep = /^(Set up job|Complete job|Post |actions\/|jdx\/|\.\/action\/)/;
+/** The tests that ran in the browser, and how many of them broke. */
+export const browserTests = { all: 148, broken: 1 };
 
-/** What a step is drawn as: on the chain that set the end of the run, preparation, or work. */
-export const toneOf = (job: Job, step: Step): 'path' | 'prep' | 'work' => (onPath(job) ? 'path' : prep.test(step.name) ? 'prep' : 'work');
+const jobOf = (id: JobId): Job => jobs.find((job) => job.id === id)!;
 
-/** Seconds as the product writes them: 31m 27s, 7s. */
+/** The job that decided how long the run took, and its longest step. */
+export const slowJob: Job = jobOf('browser');
+export const slowStep: Step = slowJob.steps.reduce((a, b) => (lengthOf(b) > lengthOf(a) ? b : a));
+
+/** The moment every other job that did work was over, and how long the slow one ran on by itself. */
+export const aloneFrom: number = Math.max(...jobs.filter((job) => job.end < slowJob.end).map((job) => job.end));
+export const aloneFor: number = slowJob.end - aloneFrom;
+
+/** The parts of a bar: steps of one kind that follow each other are one part, and what comes after a failed step is red. */
+export function partsOf(job: Job): Part[] {
+  const broken = job.result === 'failed' ? Math.max(...job.steps.filter((step) => step.kind === 'work').map((step) => step.end)) : Infinity;
+  const parts: Part[] = job.start > job.free ? [{ kind: 'wait', from: job.free, to: job.start }] : [];
+  for (const { kind, start, end } of job.steps) {
+    const shown = start >= broken ? 'bad' : kind;
+    const last = parts.at(-1);
+    if (last?.kind === shown) last.to = end;
+    else parts.push({ kind: shown, from: start, to: end });
+  }
+  return parts;
+}
+
+const machines = 5;
+const slowestPart = 1.1;
+
+function change(id: JobId, edit: (plan: Plan) => Partial<Plan>): Job[] {
+  return schedule(shop.map((plan) => (plan.id === id ? { ...plan, ...edit(plan) } : plan)));
+}
+
+function steps(edit: (step: StepId, seconds: number) => [StepId, number]) {
+  return (plan: Plan): Partial<Plan> => ({ steps: plan.steps!.map(([step, seconds]) => edit(step, seconds)) });
+}
+
+/** The run with the browser tests on several machines, the slowest a tenth above the mean, as the tuning model of Mitoshi takes it. */
+export function splitOver(count: number): Job[] {
+  return change('browser', steps((step, seconds) => [step, step === 'tests' ? (seconds / count) * slowestPart : seconds]));
+}
+
+export type Change = { id: 'split' | 'cache' | 'image' | 'machine'; job: JobId; jobs: Job[]; end: number; saved: number; machines?: number };
+
+function changed(id: Change['id'], job: JobId, after: Job[]): Change {
+  const end = endOf(after);
+  return { id, job, jobs: after, end, saved: wall - end };
+}
+
+/** Four changes to the example and what the run becomes with each of them, the one that saves the most first. */
+export const changes: Change[] = [
+  { ...changed('split', 'browser', splitOver(machines)), machines },
+  changed('cache', 'browser', change('browser', steps((step, seconds) => (step === 'install' ? ['restore', 6] : [step, seconds])))),
+  changed('image', 'image', change('image', steps((step, seconds) => [step, step === 'image' ? 0 : seconds]))),
+  changed('machine', 'api', change('api', () => ({ wait: 5 }))),
+];
+
+/** Seconds as the product writes them, 15m 44s or 7s, in one piece that no line breaks. */
 export function clock(seconds: number): string {
   const whole = Math.round(seconds);
-  return whole < 60 ? `${whole}s` : `${Math.floor(whole / 60)}m ${String(whole % 60).padStart(2, '0')}s`;
+  return whole < 60 ? `${whole}s` : `${Math.floor(whole / 60)}m\u00a0${String(whole % 60).padStart(2, '0')}s`;
 }
 
 /** How many jobs are in each state at one second of the run. */
 export function tallyAt(second: number): Tally {
-  const tally: Tally = { waiting: 0, running: 0, passed: 0, stopped: 0, failed: 0 };
+  const tally: Tally = { waiting: 0, running: 0, passed: 0, failed: 0, skipped: 0 };
   for (const job of jobs) {
-    if (second < job.queued) continue;
+    if (second < job.free) continue;
     if (second < job.start) tally.waiting++;
     else if (second < job.end) tally.running++;
-    else if (job.result === 'success') tally.passed++;
-    else if (job.result === 'failure') tally.failed++;
-    else tally.stopped++;
+    else tally[job.result]++;
   }
   return tally;
 }
 
-/** The step a job is in at one second, or undefined between two steps. */
+/** The step a job is in at one second, or undefined before and after it. */
 export function stepAt(job: Job, second: number): Step | undefined {
   return job.steps.find((step) => second >= step.start && second < step.end);
 }

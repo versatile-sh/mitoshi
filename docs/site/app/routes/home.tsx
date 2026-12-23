@@ -1,22 +1,21 @@
 import '../landing.css';
-import '../live-run.css';
+import '../run.css';
 import '../story.css';
+import '../system.css';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
 import { PageShell } from '@/components/page-shell';
 import { Hero } from '@/components/hero';
-import { OneStep } from '@/components/one-step';
+import { System } from '@/components/system';
+import { Premise } from '@/components/premise';
+import { SlowStep } from '@/components/slow-step';
 import { FirstChange } from '@/components/first-change';
-import { Cause } from '@/components/cause';
-import { LogLines } from '@/components/log-lines';
+import { Broke } from '@/components/broke';
 import { Tests } from '@/components/tests';
-import { Agent } from '@/components/agent';
-import { Scale } from '@/components/scale';
 import { Faq } from '@/components/faq';
-import { Start } from '@/components/start';
-import { faq } from '@/lib/copy';
 import { faqPage, seo, softwareApplication } from '@/lib/seo';
 import { meta as siteMeta } from '@/lib/shared';
+import { en } from '@/messages/en';
 
 export function meta() {
   return seo({
@@ -25,7 +24,7 @@ export function meta() {
     description: siteMeta.description,
     ogTitle: siteMeta.ogTitle,
     ogDescription: siteMeta.ogDescription,
-    extra: [softwareApplication(), faqPage(faq.items)],
+    extra: [softwareApplication(), faqPage(en.faq.items)],
   });
 }
 
@@ -35,15 +34,13 @@ export default function Home() {
       <SiteHeader />
       <main id="main">
         <Hero />
-        <OneStep />
+        <System />
+        <Premise />
+        <SlowStep />
         <FirstChange />
-        <Cause />
-        <LogLines />
+        <Broke />
         <Tests />
-        <Agent />
-        <Scale />
         <Faq />
-        <Start />
       </main>
       <SiteFooter />
     </PageShell>

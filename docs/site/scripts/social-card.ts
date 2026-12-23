@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { aloneFor, aloneFrom, clock, jobs, slowest, toneOf, wall } from '../src/run';
+import type { Messages } from '../app/messages/en';
+import { aloneFor, aloneFrom, clock, jobs, partsOf, slowJob, wall, type Part } from '../src/run';
 
 type Card = { corner: string; title: string; description: string };
 type Text = { font: 'title' | 'body'; size: number; fill: string; under?: string; x: number; y: number; words: string };
@@ -8,13 +9,15 @@ type Text = { font: 'title' | 'body'; size: number; fill: string; under?: string
 const width = 1200;
 const height = 630;
 const edge = 64;
-const top = 372;
-const pitch = 7;
+const names = 152;
+const top = 340;
+const pitch = 22;
+const thick = 11;
 const bottom = top + jobs.length * pitch;
-const right = 20;
+const beside = 672;
 
-const at = (second: number) => +(edge + (second / wall) * (width - 2 * edge)).toFixed(1);
-const row = (index: number) => bottom - (index + 0.5) * pitch;
+const at = (second: number) => +(edge + names + (second / wall) * (width - 2 * edge - names)).toFixed(1);
+const row = (index: number) => top + (index + 0.5) * pitch;
 
 function darkTokens(site: string): Record<string, string> {
   const css = readFileSync(join(site, 'app/app.css'), 'utf8');
@@ -31,34 +34,35 @@ function lines(text: string, limit: number): string[] {
   }, []);
 }
 
-/** The picture a shared link shows: the recorded run of the landing page under the words of one part of the site. */
-export function socialCard(site: string, brand: { mark: string; word: string }, card: Card): { ground: string; texts: Text[] } {
+/** The picture a shared link shows: the example run of the landing page under the words of one part of the site. */
+export function socialCard(site: string, brand: { mark: string; word: string }, card: Card, said: Messages): { ground: string; texts: Text[] } {
   const color = darkTokens(site);
-  const bar = (index: number, from: number, to: number, fill: string, thick = 5) =>
-    `<rect x="${at(from)}" y="${+(row(index) - thick / 2).toFixed(2)}" width="${+Math.max(at(to) - at(from) - 0.6, 0.5).toFixed(1)}" height="${thick}" fill="${fill}"/>`;
-  const tones = { path: color.path!, prep: color['bar-prep']!, work: color.bar! };
+  const rect = (x: number, y: number, wide: number, high: number, fill: string) => `<rect x="${x}" y="${+y.toFixed(2)}" width="${+wide.toFixed(1)}" height="${high}" fill="${fill}"/>`;
+  const bar = (index: number, { kind, from, to }: Part) => {
+    const wide = Math.max(at(to) - at(from), kind === 'bad' ? 6 : 1);
+    const high = kind === 'wait' ? 3 : thick;
+    return rect(at(to) - wide, row(index) - high / 2, wide, high, color[`bar-${kind}`]!);
+  };
   const minutes = Array.from({ length: Math.floor(wall / 300) + 1 }, (_, index) => index * 5);
-  const y = row(slowest);
+  const y = row(jobs.indexOf(slowJob)) - thick;
   const ground = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="${color.canvas}"/>`,
-    ...minutes.map((minute) => `<rect x="${at(minute * 60)}" y="${minute < right ? top - 8 : 0}" width="1" height="${height}" fill="${color.line}"/>`),
-    `<rect x="${edge}" y="${bottom + 6}" width="${width - 2 * edge}" height="1" fill="${color['line-strong']}"/>`,
-    ...jobs.flatMap((job, index) => [
-      job.start > job.queued ? bar(index, job.queued, job.start, color.wait!, 1) : '',
-      ...(job.result === 'failure' ? [bar(index, job.end - 9, job.end, color.danger!)] : index === slowest ? [] : job.steps.map((step) => bar(index, step.start, step.end, tones[toneOf(job, step)]))),
-    ]),
-    bar(slowest, jobs[slowest]!.start, jobs[slowest]!.end, color.path!, 10),
-    `<path d="M${at(aloneFrom)} ${y + 10}v7H${at(jobs[slowest]!.end)}v-7" fill="none" stroke="${color.path}" stroke-width="1.5"/>`,
+    rect(at(0), bottom + 4, width - edge - at(0), 1, color['line-strong']!),
+    ...minutes.map((minute) => rect(at(minute * 60), bottom + 4, 1, 7, color['line-strong']!)),
+    ...jobs.flatMap((job, index) => partsOf(job).map((part) => bar(index, part))),
+    `<path d="M${at(aloneFrom)} ${y}v-6H${at(slowJob.end)}v6" fill="none" stroke="${color['bar-work']}" stroke-width="1.5"/>`,
     `<g transform="translate(${edge} 56) scale(1.75)"><path fill="${color.brand}" d="${brand.mark}"/></g><g transform="translate(${edge + 38} 56.5) scale(.0835)"><path fill="${color.fg}" d="${brand.word}"/></g></svg>`,
   ].join('');
-  const beside = at(right * 60) + 14;
+  const title = lines(card.title, 18);
+  const description = lines(card.description, 32);
   const texts: Text[] = [
-    { font: 'body', size: 20, fill: color.muted!, under: color.canvas, x: beside, y: 78, words: card.corner },
-    ...lines(card.title, 18).map((words, index) => ({ font: 'title' as const, size: 82, fill: color.fg!, x: edge - 4, y: 172 + index * 80, words })),
-    ...lines(card.description, 48).map((words, index) => ({ font: 'body' as const, size: 24, fill: color.muted!, x: edge, y: 308 + index * 32, words })),
-    { font: 'title', size: 56, fill: color.fg!, under: color.canvas, x: beside - 2, y: y - 40, words: clock(wall) },
-    { font: 'body', size: 22, fill: color.fg!, under: color.canvas, x: beside, y: y + 48, words: `One shard ran alone for ${clock(aloneFor)}.` },
-    ...minutes.map((minute) => ({ font: 'body' as const, size: 15, fill: color.muted!, x: at(minute * 60) + 8, y: bottom + 32, words: `${minute}m` })),
+    { font: 'body', size: 20, fill: color.muted!, x: beside, y: 78, words: card.corner },
+    ...title.map((words, index) => ({ font: 'title' as const, size: 70, fill: color.fg!, x: edge - 3, y: 296 - (title.length - 1 - index) * 69, words })),
+    ...description.map((words, index) => ({ font: 'body' as const, size: 24, fill: color['fg-soft']!, x: beside, y: 294 - (description.length - 1 - index) * 34, words })),
+    { font: 'title', size: 54, fill: color.fg!, x: beside - 2, y: 396, words: clock(wall).replace('\u00a0', ' ') },
+    { font: 'body', size: 22, fill: color.muted!, x: beside, y: 434, words: said.meta.alone(clock(aloneFor).replace('\u00a0', ' ')) },
+    ...jobs.map((job, index) => ({ font: 'body' as const, size: 15, fill: color['fg-soft']!, x: edge, y: row(index) + 5, words: said.run.jobs[job.id] })),
+    ...minutes.map((minute) => ({ font: 'body' as const, size: 15, fill: color.muted!, x: at(minute * 60), y: bottom + 28, words: `${minute}m` })),
   ];
   return { ground, texts };
 }

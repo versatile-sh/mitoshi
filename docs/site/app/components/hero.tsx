@@ -1,30 +1,54 @@
 import { LiveRun } from '@/components/live-run';
-import { CopyCommand } from '@/components/ui';
-import { aloneFor, clock } from '../../src/run';
-import { installCommand, released } from '@/lib/shared';
+import { Stressed } from '@/components/run-rows';
+import { Link } from '@/components/site-link';
+import { CopyLine } from '@/components/ui';
+import { installCommand } from '@/lib/shared';
+import { button } from '@/lib/skin';
+import { useText } from '@/lib/text';
+import { docRoutes } from '../../src/nav';
+import { aloneFor, aloneFrom, browserTests, clock } from '../../src/run';
 
-/** What Mitoshi is, the one command, and one real run of our own that shows it. */
+/** The two ways in: follow your own runs, or host it for a team. */
+export function StartLinks() {
+  const text = useText().hero;
+  return (
+    <div className="start-links">
+      <Link className={button()} to={docRoutes.quickStart}>
+        {text.start}
+      </Link>
+      <Link className={button({ variant: 'secondary' })} to={docRoutes.deploy}>
+        {text.deploy}
+      </Link>
+    </div>
+  );
+}
+
+/** What Mitoshi is good for, the two ways in, and a run that shows it: why it was slow and why it failed. */
 export function Hero() {
+  const text = useText().hero;
   return (
     <section className="hero" aria-labelledby="hero-title">
-      <div className="hero-say">
-        <div className="hero-words">
-          <h1 id="hero-title">See what your pipeline is doing.</h1>
-          <p className="lead">
-            An open source dashboard for GitHub Actions, on your own machine or server. See where the time goes, what broke and what to change first.
-          </p>
-        </div>
-        <div className="hero-start">
-          <CopyCommand command={installCommand} />
-          <p>
-            {released ? 'For Linux and macOS. ' : 'For Linux and macOS. Until the first release it builds with Go and leaves out the browser dashboard. '}
-            <a href="#start">{released ? 'Then open the dashboard' : 'Build the dashboard'}</a>
-          </p>
+      <div className="hero-words">
+        <h1 id="hero-title">{text.title}</h1>
+        <div>
+          <p className="lead">{text.lead}</p>
+          <StartLinks />
+          <CopyLine command={installCommand} label={text.copy} />
+          <p className="hero-note">{text.platforms}</p>
         </div>
       </div>
       <LiveRun>
         <p>
-          <strong>One shard ran alone for {clock(aloneFor)}.</strong> It took 2.16 times the average of its group, hit its 30 minute limit and took two checks down with it.
+          <strong>
+            <Stressed text={text.slow(clock(aloneFor))} />
+          </strong>{' '}
+          {text.rest(clock(aloneFrom))}
+        </p>
+        <p>
+          <strong>
+            <Stressed text={text.failed(browserTests.broken, browserTests.all)} />
+          </strong>{' '}
+          {text.broke}
         </p>
       </LiveRun>
     </section>

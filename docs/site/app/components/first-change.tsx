@@ -1,83 +1,50 @@
-import { useState } from 'react';
-import { CaretDown } from '@/components/icons';
+import { useState, type CSSProperties } from 'react';
 import { Minutes } from '@/components/minutes';
-import { RunShape } from '@/components/run-picture';
+import { Legend, percent, RunRows } from '@/components/run-rows';
 import { Link } from '@/components/site-link';
-import { findings } from '@/lib/findings';
+import { useText } from '@/lib/text';
 import { docRoutes } from '../../src/nav';
-import { clock, jobs, wall } from '../../src/run';
+import { changes, clock, jobs, slowJob } from '../../src/run';
 
-const percent = (part: number, whole: number) => `${+((part / whole) * 100).toFixed(3)}%`;
-
-/** Six findings of the run, each pointing at its evidence in the same drawing, and the run again with even shards. */
+/** Four changes to the example, the one that saves the most first, and the run as each of them would make it. */
 export function FirstChange() {
+  const text = useText().first;
   const [index, setIndex] = useState(0);
-  const [even, setEven] = useState(false);
-  const finding = findings[index]!;
-  const split = even ? finding.even : undefined;
+  const { id, job, end, saved, machines, jobs: after } = changes[index]!;
   return (
     <section id="insights" className="first-change" aria-labelledby="change-title">
       <div className="words">
-        <h2 id="change-title">What to change first.</h2>
-        <p>
-          Mitoshi found 14 things in this run and ranks them. Each one carries its rule, its numbers and what to do. <Link to={docRoutes.diagnosis}>See every detector</Link>.
-        </p>
+        <h2 id="change-title">{text.title}</h2>
+        <p>{text.text}</p>
       </div>
-      <ul className="findings">
-        {findings.map((item, i) => (
+      <ul className="choices" aria-label={text.choose}>
+        {changes.map((item, i) => (
           <li key={item.id}>
-            <button
-              type="button"
-              aria-pressed={i === index}
-              onClick={() => {
-                setIndex(i);
-                setEven(false);
-              }}
-            >
-              <strong>{item.gain}</strong>
-              <span>
-                {item.title}
-                <small>{item.target}</small>
-              </span>
-              <CaretDown />
+            <button type="button" aria-pressed={i === index} onClick={() => setIndex(i)}>
+              <strong>
+                {clock(item.saved)} <small>{text.saved}</small>
+              </strong>{' '}
+              <span>{text.changes[item.id].name(item.machines ?? 1)}</span>
             </button>
           </li>
         ))}
       </ul>
-      <div className="stage">
-        <div className="evidence">
-          <RunShape />
-          {finding.marks.map((mark) => (
-            <i
-              key={`${finding.id}-${mark.lane}`}
-              style={
-                {
-                  bottom: percent(mark.lane, jobs.length),
-                  left: percent(mark.from, wall),
-                  width: percent(mark.to - mark.from, wall),
-                  transform: split ? `scaleX(${(split.mean / (mark.to - mark.from)).toFixed(4)})` : undefined,
-                } as React.CSSProperties
-              }
-            />
-          ))}
-          <div className="run-end" aria-hidden="true" style={{ transform: `translateX(${percent((split?.end ?? wall) - wall, wall)})` }}>
-            <span>The run ends at {clock(split?.end ?? wall)}</span>
-          </div>
+      <div className="stage" style={{ '--end': percent(end) } as CSSProperties}>
+        <div className="advice" aria-live="polite">
+          <h3>{(saved ? text.ends : text.same)(clock(end))}</h3>
+          <p>{text.changes[id].text}</p>
+          <p>
+            {text.note} <Link to={docRoutes.tuning}>{text.yours}</Link>.
+          </p>
+        </div>
+        <div className="stage-plot">
+          <RunRows jobs={after} before={jobs} big={slowJob.id} machines={machines ? { [job]: machines } : undefined} />
+          <div className="freed" aria-hidden="true" />
         </div>
         <div className="run-axis">
           <Minutes />
         </div>
-      </div>
-      <div className="advice" aria-live="polite">
-        <p>{finding.action}</p>
-        {finding.even && (
-          <p>
-            <button type="button" className="btn btn-secondary" aria-pressed={even} onClick={() => setEven(!even)}>
-              {even ? 'Show the run as it was' : 'Split them evenly'}
-            </button>
-            {even && <span>{finding.even.text} Modelled from the recorded times.</span>}
-          </p>
-        )}
+        <Legend />
       </div>
     </section>
   );

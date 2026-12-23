@@ -1,42 +1,84 @@
 import { describe, expect, it } from 'bun:test';
 import { join } from 'node:path';
-import { aloneFor, aloneFrom, clock, jobs, slowest, stepAt, tallyAt, wall } from './run';
+import { aloneFor, aloneFrom, browserTests, changes, clock, jobs, partsOf, slowJob, slowStep, splitOver, stepAt, tallyAt, wall } from './run';
 
-const group = (prefix: string) => jobs.filter((job) => job.name.startsWith(prefix)).map((job) => job.end - job.start);
-const mean = (list: number[]) => list.reduce((sum, n) => sum + n, 0) / list.length;
+const took = ({ start, end }: { start: number; end: number }) => end - start;
+const lengthOf = (count: number) => Math.max(...splitOver(count).map((job) => job.end));
 
-describe('the run on the landing page', () => {
-  it('is the recorded run, job for job', async () => {
-    const file = Bun.file(join(import.meta.dir, '../../../internal/model/testdata/vtc-675-attempt1.run.json'));
-    if (!(await file.exists())) return;
-    const fixture = (await file.json()) as { created_at: string; jobs: { name: string; started_at: string; completed_at: string }[] };
-    const zero = Date.parse(fixture.created_at);
-    const real = fixture.jobs.map((job) => [job.name, (Date.parse(job.started_at) - zero) / 1000, (Date.parse(job.completed_at) - zero) / 1000]);
-    expect(jobs.map((job) => [job.name, job.start, job.end]).sort()).toEqual(real.sort());
+describe('the example run', () => {
+  it('starts, takes and ends as agreed, job for job', () => {
+    expect(jobs.map((job) => [job.id, job.free, job.start - job.free, job.start, took(job), job.end, job.result])).toEqual([
+      ['install', 0, 6, 6, 72, 78, 'passed'],
+      ['lint', 78, 4, 82, 52, 134, 'passed'],
+      ['types', 78, 5, 83, 64, 147, 'passed'],
+      ['unit', 78, 4, 82, 166, 248, 'passed'],
+      ['build', 78, 6, 84, 138, 222, 'passed'],
+      ['api', 222, 41, 263, 185, 448, 'passed'],
+      ['image', 222, 8, 230, 151, 381, 'passed'],
+      ['browser', 222, 5, 227, 708, 935, 'failed'],
+      ['preview', 935, 0, 935, 0, 935, 'skipped'],
+      ['checks', 935, 3, 938, 6, 944, 'failed'],
+    ]);
   });
 
-  it('took 31m 27s over 28 jobs and failed', () => {
-    expect(jobs).toHaveLength(28);
-    expect(clock(wall)).toBe('31m 27s');
-    expect(tallyAt(wall)).toEqual({ waiting: 0, running: 0, passed: 25, stopped: 1, failed: 2 });
+  it('took 15m 44s over ten jobs and failed', () => {
+    expect(clock(wall)).toBe('15m\u00a044s');
+    expect(tallyAt(wall)).toEqual({ waiting: 0, running: 0, passed: 7, failed: 2, skipped: 1 });
   });
 
-  it('left one shard running alone for 12m 41s', () => {
-    expect(clock(aloneFrom)).toBe('18m 33s');
-    expect(clock(aloneFor)).toBe('12m 41s');
+  it('left the browser tests running alone for 8m 07s', () => {
+    expect([clock(aloneFrom), clock(aloneFor)]).toEqual(['7m\u00a028s', '8m\u00a007s']);
     expect(tallyAt(aloneFrom).running).toBe(1);
   });
 
-  it('gave that shard 2.16 times the mean of its group', () => {
-    const shards = group('portability (macos');
-    expect(Math.max(...shards) / mean(shards)).toBeCloseTo(2.16, 2);
-    expect(clock(mean(shards))).toBe('14m 05s');
+  it('spent 82% of that job and 62% of the run in one step', () => {
+    expect(slowStep.id).toBe('tests');
+    expect(clock(took(slowStep))).toBe('9m\u00a043s');
+    expect([took(slowJob), wall].map((whole) => Math.round((took(slowStep) / whole) * 100))).toEqual([82, 62]);
+    expect(stepAt(slowJob, 600)).toBe(slowStep);
   });
 
-  it('spent 88% of that shard in one step', () => {
-    const job = jobs[slowest]!;
-    const step = stepAt(job, 1000)!;
-    expect(step.name).toBe('Plan, then run shard 0 of 3');
-    expect(Math.round(((step.end - step.start) / (job.end - job.start)) * 100)).toBe(88);
+  it('broke one browser test', () => {
+    expect(browserTests.broken).toBe(1);
+  });
+});
+
+describe('partsOf', () => {
+  it('tells waiting, getting ready, the work and what came after a failure apart', () => {
+    expect(partsOf(slowJob).map(({ kind, from, to }) => [kind, from, to])).toEqual([
+      ['wait', 222, 227],
+      ['ready', 227, 343],
+      ['work', 343, 926],
+      ['bad', 926, 935],
+    ]);
+  });
+
+  it('draws nothing for a job that was skipped', () => {
+    expect(partsOf(jobs.find((job) => job.result === 'skipped')!)).toEqual([]);
+  });
+});
+
+describe('the changes to the example', () => {
+  it('stand in the order of what they save', () => {
+    expect(changes.map(({ id, saved, end }) => [id, clock(saved), clock(end)])).toEqual([
+      ['split', '7m\u00a035s', '8m\u00a009s'],
+      ['cache', '55s', '14m\u00a049s'],
+      ['image', '0s', '15m\u00a044s'],
+      ['machine', '0s', '15m\u00a044s'],
+    ]);
+  });
+
+  it('use as many machines as Mitoshi would: the fewest within a tenth of the best', () => {
+    const counts = [2, 3, 4, 5, 6, 7, 8];
+    const best = Math.min(...counts.map(lengthOf));
+    expect(counts.find((count) => lengthOf(count) <= best * 1.1)).toBe(changes[0]!.machines!);
+  });
+
+  it('take the slowest part a tenth above the mean, as the tuning model does', async () => {
+    const model = Bun.file(join(import.meta.dir, '../../../internal/tuning/edit.go'));
+    if (!(await model.exists())) return;
+    expect(/evenSkew\s*=\s*([\d.]+)/.exec(await model.text())?.[1]).toBe('1.1');
+    const tests = splitOver(2).find((job) => job.id === 'browser')!.steps.find((step) => step.id === 'tests')!;
+    expect(took(tests)).toBeCloseTo((583 / 2) * 1.1, 5);
   });
 });

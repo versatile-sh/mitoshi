@@ -76,7 +76,7 @@ describe('the frame of the site', () => {
     const blocks = [
       '.site-header-inner',
       '.site-footer',
-      '.hero-say',
+      '.hero-words',
       '.run',
       ':where(.landing main > section:not(.hero))',
       '.blog-head',
