@@ -40,6 +40,28 @@ describe('Stat', () => {
     })
   })
 
+  describe('with a state in words', () => {
+    const { value: _none, ...rest } = base
+    const html = renderToStaticMarkup(
+      <Stat
+        {...rest}
+        words="2 required failing"
+        drill={{ to: '/runs', label: 'Open the pipeline' }}
+        parts={{ segments: [{ tone: 'danger', count: 2, label: 'failed' }], label: '2 checks: 2 failed' }}
+      />,
+    )
+
+    it('sets them as words, not as a figure', () => {
+      expect(html).toContain('class="stat-value is-words"')
+      expect(html).toContain('>2 required failing</a>')
+      expect(html).toContain('aria-label="Open the pipeline: In flight now 2 required failing"')
+    })
+
+    it('shows how the whole divides at its foot', () => {
+      expect(html).toMatch(/class="rollup"[^>]*aria-label="2 checks: 2 failed"/)
+    })
+  })
+
   describe('without a drill-down link', () => {
     it('renders the value as plain text', () => {
       expect(renderToStaticMarkup(<Stat {...base} />)).not.toContain('<a ')

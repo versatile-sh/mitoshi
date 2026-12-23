@@ -901,6 +901,17 @@ button.segmented-item {
   letter-spacing: var(--tracking-display);
   white-space: nowrap;
 }
+.stat-value.is-words {
+  align-items: center;
+  min-block-size: calc(var(--text-display) * 1.15);
+  font-size: var(--text-heading);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.stat > .rollup {
+  block-size: 4px;
+  margin-block-start: var(--space-1);
+}
 .stat.tone-ok .stat-value {
   color: var(--ok);
 }
