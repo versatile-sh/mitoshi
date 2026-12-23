@@ -35,7 +35,14 @@
         "rate_micros": 22000
       }
     },
-    "self_hosted_rate_micros": 0
+    "self_hosted_rate_micros": 0,
+    "budget": {
+      "monthly_micros": 360000000,
+      "repositories": {
+        "versatile-sh/mobile-app": 120000000,
+        "versatile-sh/web-shop": 90000000
+      }
+    }
   },
   "defaults": {
     "currency": "USD",
