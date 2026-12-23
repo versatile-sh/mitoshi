@@ -21,7 +21,12 @@ export const useLarge = (id: string | undefined): boolean =>
   )
 
 /** The panel that has the whole page, or null. */
-export const useLargeId = (): string | null => useSyncExternalStore(onSearch, large, () => null)
+export const useLargeId = (): string | null =>
+  useSyncExternalStore(
+    onPlace,
+    () => queryOf(place()).get(LARGE),
+    () => null,
+  )
 
 /** Gives a panel the whole page, without an entry of the history. */
 export const openLarge = (id: string): void => replacePlace(withPanel(LARGE, id))
