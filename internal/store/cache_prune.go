@@ -78,7 +78,7 @@ func (f *fileStore) PruneCache(ctx context.Context, kind string, maxBytes int64)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		if d.IsDir() || !strings.HasSuffix(path, ".json") {
+		if d.IsDir() || !strings.HasSuffix(path, packedCacheExt) && !strings.HasSuffix(path, plainCacheExt) {
 			return nil
 		}
 		info, err := d.Info()

@@ -55,7 +55,7 @@ func TestPruneCacheKeepsTheNewestWithinTheBudget(t *testing.T) {
 			t.Fatalf("%s: invalid kind accepted", dsn)
 		}
 		for i, key := range []string{"old", "mid", "new"} {
-			must(t, c.PutCache(ctx, "http", key, model.CacheEntry{Body: make([]byte, 100), At: time.Unix(int64(100+i), 0).UTC()}))
+			must(t, c.PutCache(ctx, "http", key, model.CacheEntry{Body: noise(100), At: time.Unix(int64(100+i), 0).UTC()}))
 			time.Sleep(20 * time.Millisecond)
 		}
 		removed, err := s.(model.CachePruner).PruneCache(ctx, "", 250)
@@ -73,15 +73,19 @@ func TestPruneCacheKeepsTheNewestWithinTheBudget(t *testing.T) {
 	}
 }
 
-func putAged(t *testing.T, s model.Store, kind, key string, size int, at time.Time) {
-	t.Helper()
+func noise(size int) []byte {
 	body := make([]byte, size)
 	_, _ = rand.NewChaCha8([32]byte{1}).Read(body)
-	must(t, s.(model.Cache).PutCache(t.Context(), kind, key, model.CacheEntry{Body: body, At: at}))
+	return body
+}
+
+func putAged(t *testing.T, s model.Store, kind, key string, size int, at time.Time) {
+	t.Helper()
+	must(t, s.(model.Cache).PutCache(t.Context(), kind, key, model.CacheEntry{Body: noise(size), At: at}))
 	if f, ok := s.(*fileStore); ok {
 		path, err := f.cachePath(kind, key)
 		must(t, err)
-		must(t, os.Chtimes(path, at, at))
+		must(t, os.Chtimes(path+packedCacheExt, at, at))
 	}
 }
 

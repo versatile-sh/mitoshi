@@ -633,6 +633,8 @@ A run or a list that was read once is answered at once from memory or the store,
 | The latest attempt (`attempt=0`) of a finished run | once every `MinGap`, with one request that says whether a new attempt began |
 | The runs of a repository read on demand | once every 30 seconds; the jobs of new runs only while the list is on screen |
 
+What a local `serve` keeps of the answers of GitHub is trimmed every hour to 256 MB, the least recently used first, and its job logs to half of that. The file store packs every answer with gzip, about a tenth of its size, and still reads the unpacked files of an older version.
+
 Four looks run at a time for all the pollers of a process (`live.Looks`), at most 64 runs wait per poller, and each ends after a minute. The times grow with the budget that is spent, and nothing is looked at while the budget is paused, after a failure until its backoff ends, or on a pod that does not lead. `Options.OnChecked` hears what each look found. `Poller.RefreshRun`, for a person who presses refresh on a run, reads that run alone and waits for it; when GitHub does not answer, the held view is returned.
 
 Push first, polling as the fallback, decided per repository by `live.Poller`:
