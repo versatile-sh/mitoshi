@@ -392,6 +392,25 @@ button.e2e-row-name {
   #e2e-compare > .cell-head .segmented-picker {
     justify-self: end;
   }
+  #e2e-compare > .cell-head:has(> .cell-meta) > .cell-title {
+    flex: none;
+  }
+  #e2e-compare > .cell-head:has(> .cell-actions > :only-child) > .cell-meta {
+    order: 0;
+    flex-basis: auto;
+  }
+}
+@media (max-width: 30rem) {
+  #e2e-compare > .cell-head:has(> .cell-actions > :only-child):has(> .cell-meta) {
+    flex-wrap: wrap;
+  }
+  #e2e-compare > .cell-head:has(> .cell-meta) > .cell-title {
+    flex: 1 1 8rem;
+  }
+  #e2e-compare > .cell-head:has(> .cell-actions > :only-child) > .cell-meta {
+    order: 1;
+    flex-basis: 100%;
+  }
 }
 .e2e-one-body .cell-body {
   padding-block-start: var(--space-1);
