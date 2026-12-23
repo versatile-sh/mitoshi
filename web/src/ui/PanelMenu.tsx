@@ -1,5 +1,5 @@
 import type { ReactNode, RefObject } from 'react'
-import { useSearch } from '../app/urlState'
+import { useLarge } from '../lib/panelLink'
 import { Button } from './Button'
 import type { IconName } from './Icon'
 import { lazyTrigger, type Gate } from './lazy'
@@ -19,8 +19,7 @@ export type PanelMenuProps = {
   children: ReactNode
 }
 
-const useViewing = ({ id }: PanelMenuProps): boolean =>
-  new URLSearchParams(useSearch()).get('viewPanel') === id
+const useViewing = ({ id }: PanelMenuProps): boolean => useLarge(id)
 
 const PanelMenuStatic = ({ title, gate }: PanelMenuProps & { gate: Gate }) => (
   <div className="panel-menu" {...gate.root}>
