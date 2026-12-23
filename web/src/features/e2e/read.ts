@@ -51,6 +51,11 @@ const known = <T extends string>(all: readonly T[], v: unknown): T | null => all
 
 const strOrNull = (v: unknown): string | null => (typeof v === 'string' && v ? v : null)
 
+const textsById = (v: unknown): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(asRecord(v)).flatMap(([id, text]) => (str(text) ? [[id, str(text)]] : [])),
+  )
+
 const nums = (v: unknown): number[] =>
   Array.isArray(v) ? v.filter((x): x is number => typeof x === 'number' && Number.isFinite(x)) : []
 
@@ -143,6 +148,7 @@ const run = (o: Json): E2ERun => ({
   failure_groups: list(o['failure_groups']).map((g) => ({
     id: str(g['id']),
     message: str(g['message']),
+    others: textsById(g['others']),
     count: num(g['count']),
     tests: texts(g['tests']),
     framework: framework(o['framework']),

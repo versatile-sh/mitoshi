@@ -40,7 +40,7 @@ func Errors(repo string, runs []model.E2ERunFailures) []model.E2EErrorStat {
 		for _, g := range r.Groups {
 			c := index[g.ID]
 			if c == nil {
-				c = &cause{stat: model.E2EErrorStat{Repo: repo, ID: g.ID, Rule: g.Rule, Message: g.Message}, tests: map[string]bool{}}
+				c = &cause{stat: model.E2EErrorStat{Repo: repo, ID: g.ID, Rule: g.Rule, Message: g.Text()}, tests: map[string]bool{}}
 				index[g.ID] = c
 			}
 			c.seen.add(r.Run)

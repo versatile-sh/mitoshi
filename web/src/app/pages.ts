@@ -211,6 +211,14 @@ export const Dashboard = part(
   () => import('../features/overview/Dashboard'),
   (m) => m.Dashboard,
 )
+export const BoardActions = part(
+  () => import('../features/board/BoardActions'),
+  (m) => m.BoardActions,
+)
+export const EditTools = part(
+  () => import('../features/board/EditTools'),
+  (m) => m.EditTools,
+)
 
 /** The panels a board can hold, by the page they come from: their code loads when one of them is on the board. */
 export const boardParts = {
@@ -262,7 +270,7 @@ const pageCode = (route: Route): Loaded[] => {
 const tabCode = (route: Route): Loaded[] => {
   switch (route.name) {
     case 'overview':
-      return route.tab === 'dashboard' ? [Dashboard, boardParts.home] : []
+      return route.tab === 'dashboard' ? [Dashboard, BoardActions, boardParts.home] : []
     case 'repo':
       return [...oneOf(repoParts, route.tab), ...(route.view === 'file' ? [WorkflowFileView] : [])]
     case 'runs':
@@ -271,7 +279,7 @@ const tabCode = (route: Route): Loaded[] => {
     case 'run':
       return route.tab === 'tests' && !route.tests?.replay ? [RunTests] : []
     case 'pr':
-      return route.tab === 'pipeline' ? [PrPipeline] : []
+      return route.tab === 'pipeline' || route.tab === 'timeline' ? [PrPipeline] : []
     case 'settings':
       return oneOf(settingsParts, route.tab)
     default:
@@ -282,7 +290,7 @@ const tabCode = (route: Route): Loaded[] => {
 const besideOf = (route: Route): Loaded[] => {
   switch (route.name) {
     case 'overview':
-      return [Dashboard, ...Object.values(boardParts)]
+      return [Dashboard, BoardActions, EditTools, ...Object.values(boardParts)]
     case 'repo':
     case 'runs':
     case 'prs':

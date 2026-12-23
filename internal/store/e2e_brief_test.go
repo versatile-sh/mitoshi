@@ -190,7 +190,7 @@ func TestManyCausesOfOneRunShareTheirRoom(t *testing.T) {
 	eachStore(t, func(t *testing.T, st model.Store) {
 		es, rec := st.(model.E2EStore), failingRecord(freshOwner()+"/app", 1)
 		for i := range causes {
-			rec.Runs[0].Run.FailureGroups = append(rec.Runs[0].Run.FailureGroups, model.E2EFailureGroup{ID: strconv.Itoa(i), Rule: 2, Message: text, Count: 1, Tests: []string{"t1"}})
+			rec.Runs[0].Run.FailureGroups = append(rec.Runs[0].Run.FailureGroups, model.E2EFailureGroup{ID: strconv.Itoa(i), Rule: 3, Message: text, Others: map[string]string{"t1": text}, Count: 1, Tests: []string{"t1"}})
 		}
 		must(t, es.PutE2E(t.Context(), rec))
 		list, _, err := es.E2EFailures(t.Context(), rec.Ref.Repo, model.E2EWindow{})
@@ -199,14 +199,14 @@ func TestManyCausesOfOneRunShareTheirRoom(t *testing.T) {
 			t.Fatalf("%d runs", len(list))
 		}
 		for _, g := range list[0].Groups {
-			if len(g.Message) != 348 || !strings.HasPrefix(text, g.Message) {
+			if len(g.Message) != 348 || !strings.HasPrefix(text, g.Message) || g.Others != nil {
 				t.Fatalf("cause %s keeps %d bytes: %q", g.ID, len(g.Message), g.Message)
 			}
 		}
 		report, _, err := es.E2ERun(t.Context(), rec.Ref)
 		must(t, err)
-		if got := report.Runs[0].FailureGroups[causes-1].Message; got != text {
-			t.Errorf("the report of the run keeps %d bytes of the text", len(got))
+		if got := report.Runs[0].FailureGroups[causes-1]; got.Message != text || got.Others["t1"] != text {
+			t.Errorf("the report of the run keeps %d and %d bytes of the texts", len(got.Message), len(got.Others["t1"]))
 		}
 	})
 }

@@ -40,12 +40,13 @@ const same = (a: Term, field: Field, value: string, negate: boolean): boolean =>
 export const hasTerm = (query: string, field: Field, value: string, negate = false): boolean =>
   parseQuery(query).some((t) => same(t, field, value, negate))
 
+/** The values a query asks of a field. */
+export const valuesOf = (query: string, field: Field): string[] =>
+  parseQuery(query).flatMap((t) => (t.field === field && !t.negate ? [t.value] : []))
+
 /** Adds `field:value` to the query, or removes it when it is already there. */
 export const toggleTerm = (query: string, field: Field, value: string, negate = false): string => {
   const terms = parseQuery(query)
   const kept = terms.filter((t) => !same(t, field, value, negate))
   return stringifyQuery(kept.length === terms.length ? [...terms, { field, value, negate }] : kept)
 }
-
-export const removeTermAt = (query: string, index: number): string =>
-  stringifyQuery(parseQuery(query).filter((_, i) => i !== index))

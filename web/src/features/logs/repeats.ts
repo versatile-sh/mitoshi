@@ -16,6 +16,15 @@ export const shapeOf = (text: string): string =>
 /** Lines that say the same thing; `sample` is the newest of them. */
 export type Repeat = { key: string; sample: LogLine; lines: LogLine[]; repos: string[] }
 
+/** The newest line of each job that wrote one of `lines`, given newest first. */
+export const jobsOf = (lines: readonly LogLine[]): LogLine[] => {
+  const seen = new Set<string>()
+  return lines.filter((l) => {
+    const job = `${l.repo}/${l.run_id}/${l.job}`
+    return !seen.has(job) && seen.add(job)
+  })
+}
+
 const ECHO = /^(?:error: )?process completed with exit code \*\.?$/i
 
 const isEcho = (r: Repeat): boolean => ECHO.test(shapeOf(r.sample.text))

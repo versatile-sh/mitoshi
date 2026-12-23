@@ -3,8 +3,10 @@ import { folded, type Node } from '../../lib/board'
 import { nameOf } from '../../lib/repo'
 import { Button, Icon, PanelPlaceProvider, Tooltip, type PanelAction, type PanelPlace } from '../../ui'
 import { panelOf } from './catalog'
+import { EditLayer } from './EditLayer'
 import { PanelBody } from './PanelBody'
 import type { Stage } from './stage'
+import { placeId, setWhole } from './whole'
 
 export type Change = (next: (root: Node) => Node) => void
 
@@ -17,8 +19,8 @@ type BoardPaneProps = {
   isWhole: boolean
   isCovered: boolean
   isAlone: boolean
+  isEdited: boolean
   oneColumn: boolean
-  onWhole: (id: string | null) => void
   change: Change
 }
 
@@ -28,7 +30,7 @@ const CONTROL = 'a, button, input, [role="tablist"], [role="radiogroup"]'
 const isOnHead = (at: EventTarget): boolean =>
   at instanceof Element && at.closest(HEAD) !== null && at.closest(CONTROL) === null
 
-/** One panel in its place. Minimised it is a bar that opens it again; maximised it covers the board; and while nobody can see its content, the content asks for nothing. */
+/** One panel in its place. Minimised it is a bar that opens it again; maximised it covers the board; and while nobody can see its content, the content asks for nothing. While the board is edited the content rests under a layer that carries the panel. */
 export const BoardPane = memo(function BoardPane({
   id,
   panel,
@@ -38,8 +40,8 @@ export const BoardPane = memo(function BoardPane({
   isWhole,
   isCovered,
   isAlone,
+  isEdited,
   oneColumn,
-  onWhole,
   change,
 }: BoardPaneProps) {
   const [keep] = useState(() => stage.keep(id))
@@ -47,20 +49,20 @@ export const BoardPane = memo(function BoardPane({
   const draws = panelOf(panel)?.draws
   const actions = useMemo<PanelAction[]>(() => {
     const whole: PanelAction = isWhole
-      ? { label: 'Restore', icon: 'fit', run: () => onWhole(null) }
-      : { label: 'Maximise', icon: 'expand', run: () => onWhole(id) }
+      ? { label: 'Restore', icon: 'fit', run: () => setWhole(null) }
+      : { label: 'Maximise', icon: 'expand', run: () => setWhole(id) }
     const fold: PanelAction = {
       label: 'Minimise',
       icon: 'minus',
       run: () => {
-        onWhole(null)
+        if (isWhole) setWhole(null)
         change((root) => folded(root, id, true))
       },
     }
     return oneColumn ? [fold] : [whole, fold]
-  }, [id, isWhole, oneColumn, onWhole, change])
+  }, [id, isWhole, oneColumn, change])
   const place = useMemo<PanelPlace>(
-    () => ({ id: `pane-${id}`, only: draws, about: repo, actions }),
+    () => ({ id: placeId(id), only: draws, about: repo, actions }),
     [id, draws, repo, actions],
   )
   return (
@@ -72,7 +74,7 @@ export const BoardPane = memo(function BoardPane({
       data-whole={isWhole ? '' : undefined}
       data-alone={isAlone ? '' : undefined}
       onDoubleClick={(e) => {
-        if (!oneColumn && isOnHead(e.target)) onWhole(isWhole ? null : id)
+        if (!oneColumn && isOnHead(e.target)) setWhole(isWhole ? null : id)
       }}
     >
       {isFolded ? (
@@ -83,6 +85,7 @@ export const BoardPane = memo(function BoardPane({
               type="button"
               className="board-bar"
               aria-label={`Open ${title}${repo ? ` of ${repo}` : ''}`}
+              inert={isEdited}
               onClick={() => change((root) => folded(root, id, false))}
             >
               <span className="board-bar-title clip">{title}</span>
@@ -93,16 +96,16 @@ export const BoardPane = memo(function BoardPane({
         </Tooltip>
       ) : null}
       <Activity mode={isFolded || isCovered ? 'hidden' : 'visible'}>
-        <div className="board-content">
+        <div className="board-content" inert={isEdited}>
           <PanelPlaceProvider value={place}>
             <PanelBody panel={panel} repo={repo} />
           </PanelPlaceProvider>
         </div>
-        {oneColumn ? null : (
+        {oneColumn || isEdited ? null : (
           <span className="board-pane-tools">
-            {actions.map((a) => (
+            {actions.map((a, i) => (
               <Button
-                key={a.label}
+                key={i}
                 variant="ghost"
                 icon={a.icon}
                 aria-label={`${a.label} ${title}`}
@@ -113,6 +116,16 @@ export const BoardPane = memo(function BoardPane({
           </span>
         )}
       </Activity>
+      {isEdited ? (
+        <EditLayer
+          id={id}
+          title={title}
+          repo={repo}
+          stage={stage}
+          isFolded={isFolded}
+          oneColumn={oneColumn}
+        />
+      ) : null}
     </div>
   )
 })
