@@ -278,8 +278,8 @@ export const matchesView = (view: string, q: string | undefined): boolean => fin
 
 export const linkedFrom = ({ from }: Unopened): string =>
   from.length === 0
-    ? 'a link leads there'
-    : `linked from ${viewTitle(from[0] ?? '')}${from.length > 1 ? ` and ${plural(from.length - 1, 'more view')}` : ''}`
+    ? 'A link leads there'
+    : `Linked from ${viewTitle(from[0] ?? '')}${from.length > 1 ? ` and ${plural(from.length - 1, 'more view')}` : ''}`
 
 type SeverityLook = { label: string; tone: Tone }
 

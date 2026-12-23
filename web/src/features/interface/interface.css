@@ -556,3 +556,6 @@
 .ui-pair > .cell {
   min-block-size: 23rem;
 }
+.ui-pair > .cell[data-panel-size='m'] {
+  max-block-size: 23rem;
+}
