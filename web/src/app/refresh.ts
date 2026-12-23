@@ -7,6 +7,7 @@ import { isLocalRepo } from '../features/fleet/derive'
 import { getPrefs } from '../lib/prefs'
 import { whileSeen } from '../lib/whileSeen'
 import type { AppConfig } from '../model/types'
+import { place } from './address'
 import { useConfig } from './config'
 import { useAppDispatch, useAppStore } from './hooks'
 import { refreshLock, settle } from './refreshLock'
@@ -125,7 +126,7 @@ export const syncAndRefetch = (
 /** Says what a refresh of the page on screen has to ask the server for, read at the moment it is asked. */
 const useRefreshCalls = (): (() => RefreshCall[]) => {
   const followed = useRepoList()
-  return useCallback(() => callsOf(routeOf(location.hash), followed), [followed])
+  return useCallback(() => callsOf(routeOf(place()), followed), [followed])
 }
 
 /** Syncs the repositories in view and refetches on the chosen interval, pausing while the tab is hidden; a fleet larger than one call takes its groups in turn. */

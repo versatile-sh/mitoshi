@@ -4,7 +4,7 @@ import type { BaseDelta } from './baseline'
 import type { PullFigure } from './derive'
 import { PrStats } from './PrStats'
 
-vi.stubGlobal('location', { hash: '', search: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 const wall: PullFigure = {
   key: 'wall',

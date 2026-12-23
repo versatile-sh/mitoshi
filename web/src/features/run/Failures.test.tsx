@@ -18,7 +18,7 @@ vi.mock('../../app/urlState', async (original) => ({
   ...(await original<typeof import('../../app/urlState')>()),
   useSearch: () => '',
 }))
-vi.stubGlobal('location', { hash: '', search: '', origin: '', pathname: '/' })
+vi.stubGlobal('location', { pathname: '/', search: '', origin: '' })
 
 afterEach(() => {
   small.on = false

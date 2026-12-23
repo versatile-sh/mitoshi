@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { place } from '../../app/address'
 import { useConfig } from '../../app/config'
 import { go } from '../../app/navigate'
 import { rank } from '../../shell/palette'
@@ -16,7 +17,7 @@ const PLACEHOLDER = 'Find a setting'
 
 const open = (entry: SettingEntry): void => {
   const to = settingHref(entry)
-  const row = entry.id && location.hash === to ? document.getElementById(settingId(entry.id)) : null
+  const row = entry.id && place() === to ? document.getElementById(settingId(entry.id)) : null
   if (row) showSetting(row)
   else go(to)
 }

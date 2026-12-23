@@ -2,10 +2,11 @@ import type { Mode } from '../../model/types'
 import { Suspense, useState, type KeyboardEvent } from 'react'
 import { useLiveRun } from '../../api/live'
 import { poll, useRunAttemptsQuery, useRunQuery } from '../../api/api'
+import { replacePlace } from '../../app/address'
 import { go as navigate } from '../../app/navigate'
 import { RunTests } from '../../app/pages'
 import { useLivePollMs, useOpenRun } from '../../app/refresh'
-import { href, replaceHash, type JobPane, type LogFocus } from '../../app/route'
+import { href, type JobPane, type LogFocus } from '../../app/route'
 import { useMedia } from '../../lib/media'
 import { isFailedItem } from '../../model/conclusion'
 import {
@@ -124,7 +125,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   const picked = route.job === undefined ? undefined : all.find((j) => j.id === route.job)
   const pick = (id: number | undefined, step?: number) => {
     const next = withPipelineJob(route, id, step, paneOf(route, picked?.id))
-    if (picked) replaceHash(href(next))
+    if (picked) replacePlace(href(next))
     else go(next)
   }
   const togglePick = (id: number, step?: number) =>
@@ -250,7 +251,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
                     route={route}
                     picked={picked !== undefined}
                     onPane={showPane(job.id)}
-                    onClose={() => replaceHash(href(withoutJob(route)))}
+                    onClose={() => replacePlace(href(withoutJob(route)))}
                   />
                 )}
               </Moving>

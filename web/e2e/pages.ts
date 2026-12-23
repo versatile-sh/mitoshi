@@ -14,7 +14,7 @@ export const bottomGapWaivers: Record<string, string> = {}
 
 export type PageCase = {
   id: string
-  hash: string
+  place: string
   query?: string
   mock?: (page: Page) => Promise<void>
   prepare?: (page: Page) => Promise<void>
@@ -34,13 +34,13 @@ const runTabs = [
   'artifacts',
 ]
 
-const RUN_TESTS = `#/run/${RUN}?tab=tests`
+const RUN_TESTS = `/run/${RUN}?tab=tests`
 
 /** A run of the sample data with the reports of a browser suite and of three unit stacks. */
 export const STACKS_RUN = 'versatile-sh/vtc/50322550471/1'
 
-const STACKS_TESTS = `#/run/${STACKS_RUN}?tab=tests`
-const JAVA_TESTS = '#/run/acme/api-gateway/50322550099/1?tab=tests'
+const STACKS_TESTS = `/run/${STACKS_RUN}?tab=tests`
+const JAVA_TESTS = '/run/acme/api-gateway/50322550099/1?tab=tests'
 
 const testIds = {
   failed: 'ea9c3f6d3e0c34f917334f1b7ab7a895',
@@ -99,7 +99,7 @@ export const choose = (label: string, option: string) => async (page: Page) => {
 const edited = (path: string, edit: (body: Record<string, unknown>) => unknown) => (page: Page) =>
   demoAnswer(page, `${path}.json`, edit)
 
-const MACHINES = { hash: `${RUN_TESTS}&view=timeline`, query: 'e2e=machines' }
+const MACHINES = { place: `${RUN_TESTS}&view=timeline`, query: 'e2e=machines' }
 
 const compareMachines = async (page: Page) => {
   await page.getByRole('button', { name: /^Compare 1 to/ }).click()
@@ -261,10 +261,10 @@ const openIssueMenu = async (page: Page) => {
 }
 
 const issueMenus: PageCase[] = [
-  { id: 'run-test-issue', hash: `${RUN_TESTS}&test=${testIds.failed}`, prepare: openIssueMenu },
+  { id: 'run-test-issue', place: `${RUN_TESTS}&test=${testIds.failed}`, prepare: openIssueMenu },
   {
     id: 'run-test-closed-issue',
-    hash: `${RUN_TESTS}&test=${testIds.failed}`,
+    place: `${RUN_TESTS}&test=${testIds.failed}`,
     mock: patched('run/e2e', { can_read_detail: false, jira: null }),
     prepare: openIssueMenu,
   },
@@ -273,11 +273,14 @@ const issueMenus: PageCase[] = [
 const runTests: PageCase[] = [
   ...['compare', 'specs', 'tests', 'timeline'].map((view) => ({
     id: `run-tests-${view}`,
-    hash: `${RUN_TESTS}&view=${view}`,
+    place: `${RUN_TESTS}&view=${view}`,
   })),
-  { id: 'run-tests-filtered', hash: `${RUN_TESTS}&view=tests&outcome=failed&outcome=flaky&project=chromium` },
-  { id: 'run-tests-no-match', hash: `${RUN_TESTS}&view=tests&q=zzzz` },
-  { id: 'run-tests-timeline-filtered', hash: `${RUN_TESTS}&view=timeline&project=firefox` },
+  {
+    id: 'run-tests-filtered',
+    place: `${RUN_TESTS}&view=tests&outcome=failed&outcome=flaky&project=chromium`,
+  },
+  { id: 'run-tests-no-match', place: `${RUN_TESTS}&view=tests&q=zzzz` },
+  { id: 'run-tests-timeline-filtered', place: `${RUN_TESTS}&view=timeline&project=firefox` },
   { id: 'run-tests-machines', ...MACHINES },
   { id: 'run-tests-machines-open', ...MACHINES, prepare: compareMachines },
   {
@@ -289,91 +292,96 @@ const runTests: PageCase[] = [
   ...['cypress', 'junit'].flatMap((tool) =>
     ['causes', 'compare', 'timeline'].map((view) => ({
       id: `run-tests-${tool}-${view}`,
-      hash: `${RUN_TESTS}&view=${view}`,
+      place: `${RUN_TESTS}&view=${view}`,
       query: `e2e=${tool}`,
     })),
   ),
   {
     id: 'run-tests-unit',
-    hash: RUN_TESTS,
+    place: RUN_TESTS,
     mock: patched('run/tests', { jobs: [unitJob] }),
     prepare: choose('Source of the tests', 'By job'),
   },
   ...['causes', 'compare', 'specs', 'tests', 'timeline'].map((view) => ({
     id: `run-tests-stacks-${view}`,
-    hash: `${STACKS_TESTS}&view=${view}`,
+    place: `${STACKS_TESTS}&view=${view}`,
   })),
   ...['causes', 'compare', 'specs', 'tests'].map((view) => ({
     id: `run-tests-go-${view}`,
-    hash: `${STACKS_TESTS}&tool=go&view=${view}`,
+    place: `${STACKS_TESTS}&tool=go&view=${view}`,
   })),
   ...['causes', 'tests', 'timeline'].map((view) => ({
     id: `run-tests-java-${view}`,
-    hash: `${JAVA_TESTS}&view=${view}`,
+    place: `${JAVA_TESTS}&view=${view}`,
   })),
-  { id: 'run-tests-live', hash: RUN_TESTS, query: 'run=live' },
-  { id: 'run-tests-live-all', hash: `${RUN_TESTS}&view=specs`, query: 'run=live' },
-  { id: 'run-tests-live-start', hash: RUN_TESTS, query: 'run=live', mock: noSpecYet },
-  { id: 'run-tests-live-no-report', hash: `${RUN_TESTS}&tool=report`, query: 'run=live', mock: noReportYet },
-  { id: 'run-tests-live-reported', hash: `${RUN_TESTS}&tool=playwright`, query: 'run=live' },
+  { id: 'run-tests-live', place: RUN_TESTS, query: 'demo=live' },
+  { id: 'run-tests-live-all', place: `${RUN_TESTS}&view=specs`, query: 'demo=live' },
+  { id: 'run-tests-live-start', place: RUN_TESTS, query: 'demo=live', mock: noSpecYet },
+  {
+    id: 'run-tests-live-no-report',
+    place: `${RUN_TESTS}&tool=report`,
+    query: 'demo=live',
+    mock: noReportYet,
+  },
+  { id: 'run-tests-live-reported', place: `${RUN_TESTS}&tool=playwright`, query: 'demo=live' },
   {
     id: 'run-tests-live-ended',
-    hash: RUN_TESTS,
-    query: 'run=live',
+    place: RUN_TESTS,
+    query: 'demo=live',
     mock: endedWith({ runs: [], coverage: [] }),
   },
-  { id: 'run-tests-live-over', hash: `${RUN_TESTS}&tool=live`, query: 'run=live', mock: endedWith({}) },
-  { id: 'run-tests-live-on-demand', hash: RUN_TESTS, query: 'run=live&sync=on-demand' },
+  { id: 'run-tests-live-over', place: `${RUN_TESTS}&tool=live`, query: 'demo=live', mock: endedWith({}) },
+  { id: 'run-tests-live-on-demand', place: RUN_TESTS, query: 'demo=live&sync=on-demand' },
   {
     id: 'run-tests-live-crowd',
-    hash: `${RUN_TESTS}&view=specs`,
-    query: 'run=live',
+    place: `${RUN_TESTS}&view=specs`,
+    query: 'demo=live',
     mock: crowdOf(4, 200, 12),
   },
   {
     id: 'run-job-live-suite',
-    hash: `#/run/${RUN}?tab=jobs&job=155260000011&pane=tests`,
-    query: 'run=live',
+    place: `/run/${RUN}?tab=jobs&job=155260000011&pane=tests`,
+    query: 'demo=live',
   },
-  { id: 'run-tests-none', hash: RUN_TESTS, mock: patched('run/e2e', { runs: [], coverage: [] }) },
-  { id: 'run-tests-unread', hash: RUN_TESTS, mock: patched('run/e2e', { runs: [] }) },
-  { id: 'run-tests-names', hash: RUN_TESTS, query: 'e2e=names' },
-  { id: 'run-tests-names-picked', hash: RUN_TESTS, query: 'e2e=names', prepare: pickReport },
+  { id: 'run-tests-none', place: RUN_TESTS, mock: patched('run/e2e', { runs: [], coverage: [] }) },
+  { id: 'run-tests-unread', place: RUN_TESTS, mock: patched('run/e2e', { runs: [] }) },
+  { id: 'run-tests-names', place: RUN_TESTS, query: 'e2e=names' },
+  { id: 'run-tests-names-picked', place: RUN_TESTS, query: 'e2e=names', prepare: pickReport },
   ...Object.entries(testIds).map(([name, id]) => ({
     id: `run-test-${name}`,
-    hash: `${RUN_TESTS}&test=${id}`,
+    place: `${RUN_TESTS}&test=${id}`,
   })),
   ...Object.entries(cypressIds).map(([name, id]) => ({
     id: `run-test-cypress${name}`,
-    hash: `${RUN_TESTS}&test=${id}`,
+    place: `${RUN_TESTS}&test=${id}`,
     query: 'e2e=cypress',
   })),
-  { id: 'run-test-junit', hash: `${RUN_TESTS}&test=${testIds.failed}`, query: 'e2e=junit' },
+  { id: 'run-test-junit', place: `${RUN_TESTS}&test=${testIds.failed}`, query: 'e2e=junit' },
   ...['specs', 'tests', 'timeline'].map((view) => ({
     id: `run-tests-rerun-${view}`,
-    hash: `${RUN_TESTS}&view=${view}`,
+    place: `${RUN_TESTS}&view=${view}`,
     query: 'e2e=rerun',
   })),
-  { id: 'run-test-rerun', hash: `${RUN_TESTS}&test=${keptId}`, query: 'e2e=rerun' },
+  { id: 'run-test-rerun', place: `${RUN_TESTS}&test=${keptId}`, query: 'e2e=rerun' },
   {
     id: 'run-test-closed',
-    hash: `${RUN_TESTS}&test=${testIds.failed}`,
+    place: `${RUN_TESTS}&test=${testIds.failed}`,
     mock: patched('run/e2e', { can_read_detail: false }),
   },
-  { id: 'run-test-gone', hash: `${RUN_TESTS}&test=${'f'.repeat(32)}` },
+  { id: 'run-test-gone', place: `${RUN_TESTS}&test=${'f'.repeat(32)}` },
   {
     id: 'run-test-machines',
-    hash: `${RUN_TESTS}&test=${testIds.flaky}`,
+    place: `${RUN_TESTS}&test=${testIds.flaky}`,
     mock: patched(`run/e2e/test/${testIds.flaky}`, { attempts: onMachines }),
   },
   {
     id: 'run-test-one-image',
-    hash: `${RUN_TESTS}&test=${testIds.visual}`,
+    place: `${RUN_TESTS}&test=${testIds.visual}`,
     mock: patched(`run/e2e/test/${testIds.visual}`, { attempts: [actualOnly] }),
   },
 ]
 
-const RESULTS = `#/tests/results/${REPO}`
+const RESULTS = `/tests/results/${REPO}`
 const ERROR = `${RESULTS}?tab=errors&error=bb8253d5d158fe64`
 
 const openBadge = async (page: Page) => {
@@ -382,116 +390,116 @@ const openBadge = async (page: Page) => {
 }
 
 const e2ePages: PageCase[] = [
-  { id: 'fleet-e2e-narrowed', hash: '#/tests?framework=go&branch=feat/vtc-shards&actor=dev' },
-  { id: 'fleet-e2e-suites', hash: '#/tests?tab=suites' },
-  { id: 'fleet-e2e-runs', hash: '#/tests?tab=runs' },
-  { id: 'fleet-e2e-often-flaky', hash: '#/tests?tab=flaky&severity=often' },
-  { id: 'fleet-e2e-nothing-left', hash: '#/tests?tab=slowest&framework=cypress&q=no+such+test' },
-  { id: 'fleet-e2e-specs', hash: '#/tests?tab=specs' },
-  { id: 'fleet-e2e-errors', hash: '#/tests?tab=errors' },
-  { id: 'fleet-e2e-errors-no-text', hash: '#/tests?tab=errors', mock: withoutErrorText('e2e/errors') },
-  { id: 'fleet-e2e-errors-none', hash: '#/tests?tab=errors', mock: patched('e2e/errors', noErrors) },
-  { id: 'repo-e2e-error', hash: ERROR },
-  { id: 'repo-e2e-error-no-text', hash: ERROR, mock: withoutErrorText('e2e/errors/bb8253d5d158fe64') },
+  { id: 'fleet-e2e-narrowed', place: '/tests?framework=go&branch=feat/vtc-shards&actor=dev' },
+  { id: 'fleet-e2e-suites', place: '/tests?tab=suites' },
+  { id: 'fleet-e2e-runs', place: '/tests?tab=runs' },
+  { id: 'fleet-e2e-often-flaky', place: '/tests?tab=flaky&severity=often' },
+  { id: 'fleet-e2e-nothing-left', place: '/tests?tab=slowest&framework=cypress&q=no+such+test' },
+  { id: 'fleet-e2e-specs', place: '/tests?tab=specs' },
+  { id: 'fleet-e2e-errors', place: '/tests?tab=errors' },
+  { id: 'fleet-e2e-errors-no-text', place: '/tests?tab=errors', mock: withoutErrorText('e2e/errors') },
+  { id: 'fleet-e2e-errors-none', place: '/tests?tab=errors', mock: patched('e2e/errors', noErrors) },
+  { id: 'repo-e2e-error', place: ERROR },
+  { id: 'repo-e2e-error-no-text', place: ERROR, mock: withoutErrorText('e2e/errors/bb8253d5d158fe64') },
   {
     id: 'repo-e2e-error-gone',
-    hash: ERROR,
+    place: ERROR,
     mock: patched('e2e/errors/bb8253d5d158fe64', { error: null, tests: [], total: 0 }),
   },
-  { id: 'fleet-e2e-none', hash: '#/tests', mock: patched('e2e', noRuns) },
-  { id: 'repo-e2e', hash: RESULTS },
-  { id: 'repo-e2e-badge', hash: `${RESULTS}?tab=runs`, prepare: openBadge },
+  { id: 'fleet-e2e-none', place: '/tests', mock: patched('e2e', noRuns) },
+  { id: 'repo-e2e', place: RESULTS },
+  { id: 'repo-e2e-badge', place: `${RESULTS}?tab=runs`, prepare: openBadge },
   {
     id: 'repo-e2e-no-badge',
-    hash: `${RESULTS}?tab=runs`,
+    place: `${RESULTS}?tab=runs`,
     mock: patched('config', { badges: [] }),
     prepare: openBadge,
   },
   ...['specs', 'tests', 'errors', 'flaky', 'slowest'].map((tab) => ({
     id: `repo-e2e-${tab}`,
-    hash: `${RESULTS}?tab=${tab}`,
+    place: `${RESULTS}?tab=${tab}`,
   })),
-  { id: 'repo-e2e-one-spec', hash: `${RESULTS}?tab=tests&spec=tests/checkout.spec.ts` },
-  { id: 'e2e-test-history', hash: `${RESULTS}/test/${testIds.failed}` },
+  { id: 'repo-e2e-one-spec', place: `${RESULTS}?tab=tests&spec=tests/checkout.spec.ts` },
+  { id: 'e2e-test-history', place: `${RESULTS}/test/${testIds.failed}` },
 ]
 
 const repoTabs = ['overview', 'runs', 'workflows', 'prs', 'insights', 'failures', 'logs', 'trends']
 
 export const pages: PageCase[] = [
-  { id: 'fleet-home', hash: '#/' },
-  { id: 'repositories', hash: '#/repos' },
+  { id: 'fleet-home', place: '/' },
+  { id: 'repositories', place: '/repos' },
   ...['runs', 'prs', 'flaky', 'profile', 'e2e', 'queue', 'cost'].map((name) => ({
     id: `fleet-${name}`,
-    hash: `#/${name}`,
+    place: `/${name}`,
   })),
-  ...['failures', 'insights', 'logs'].map((tab) => ({ id: `pick-${tab}`, hash: `#/${tab}` })),
+  ...['failures', 'insights', 'logs'].map((tab) => ({ id: `pick-${tab}`, place: `/${tab}` })),
   ...fleetPages,
   ...performancePages,
-  ...['flaky', 'profile'].map((name) => ({ id: `repo-${name}`, hash: `#/${name}/${REPO}` })),
+  ...['flaky', 'profile'].map((name) => ({ id: `repo-${name}`, place: `/${name}/${REPO}` })),
   ...repoTabs.map((t) => ({
     id: `repo-${t}`,
-    hash: t === 'overview' ? `#/r/${REPO}` : `#/r/${REPO}/${t}`,
+    place: t === 'overview' ? `/r/${REPO}` : `/r/${REPO}/${t}`,
   })),
   ...runTabs.map((t) => ({
     id: `run-${t}`,
-    hash: t === 'summary' ? `#/run/${RUN}` : `#/run/${RUN}?tab=${t}`,
+    place: t === 'summary' ? `/run/${RUN}` : `/run/${RUN}?tab=${t}`,
   })),
   ...runTests,
   ...issueMenus,
   ...e2ePages,
-  ...comparePages(RUN_TESTS, `#/pr/${REPO}/712`),
-  ...interfacePages(RUN_TESTS, `#/pr/${REPO}/712`, REPO),
+  ...comparePages(RUN_TESTS, `/pr/${REPO}/712`),
+  ...interfacePages(RUN_TESTS, `/pr/${REPO}/712`, REPO),
   ...replayPages(RUN_TESTS),
-  { id: 'run-small', hash: `#/run/${RUN}`, query: 'run=small' },
-  { id: 'run-small-failures', hash: `#/run/${RUN}?tab=failures`, query: 'run=small' },
-  ...['701', '704', '709', '712'].map((n) => ({ id: `pr-${n}`, hash: `#/pr/${REPO}/${n}` })),
-  ...['701', '712'].map((n) => ({ id: `pr-${n}-pipeline`, hash: `#/pr/${REPO}/${n}?tab=pipeline` })),
+  { id: 'run-small', place: `/run/${RUN}`, query: 'demo=small' },
+  { id: 'run-small-failures', place: `/run/${RUN}?tab=failures`, query: 'demo=small' },
+  ...['701', '704', '709', '712'].map((n) => ({ id: `pr-${n}`, place: `/pr/${REPO}/${n}` })),
+  ...['701', '712'].map((n) => ({ id: `pr-${n}-pipeline`, place: `/pr/${REPO}/${n}?tab=pipeline` })),
   {
     id: 'pr-701-folded-runs',
-    hash: `#/pr/${REPO}/701?tab=pipeline`,
+    place: `/pr/${REPO}/701?tab=pipeline`,
     prepare: async (page) => {
       await page.getByRole('button', { name: 'Show 2 other runs' }).click()
     },
   },
-  { id: 'pr-709-files', hash: `#/pr/${REPO}/709?tab=files` },
+  { id: 'pr-709-files', place: `/pr/${REPO}/709?tab=files` },
   {
     id: 'pr-704-notes',
-    hash: `#/pr/${REPO}/704`,
+    place: `/pr/${REPO}/704`,
     prepare: async (page) => {
       for (const summary of await page.locator('.pr-md-details > summary').all()) await summary.click()
     },
   },
-  { id: 'run-graph-job', hash: `#/run/${RUN}?tab=graph&job=155249746937` },
-  { id: 'alerting-rules', hash: '#/alerting/rules' },
-  { id: 'alerting-sinks', hash: '#/alerting/sinks' },
-  { id: 'alerting-lately', hash: '#/alerting/lately' },
-  { id: 'trends', hash: `#/trends/${REPO}` },
-  { id: 'logs', hash: `#/logs/${REPO}` },
-  { id: 'failures', hash: `#/failures/${REPO}` },
-  { id: 'failures-fleet', hash: '#/failures' },
-  { id: 'insights', hash: `#/insights/${REPO}` },
-  { id: 'local-runs', hash: '#/local' },
+  { id: 'run-graph-job', place: `/run/${RUN}?tab=graph&job=155249746937` },
+  { id: 'alerting-rules', place: '/alerting/rules' },
+  { id: 'alerting-sinks', place: '/alerting/sinks' },
+  { id: 'alerting-lately', place: '/alerting/lately' },
+  { id: 'trends', place: `/trends/${REPO}` },
+  { id: 'logs', place: `/logs/${REPO}` },
+  { id: 'failures', place: `/failures/${REPO}` },
+  { id: 'failures-fleet', place: '/failures' },
+  { id: 'insights', place: `/insights/${REPO}` },
+  { id: 'local-runs', place: '/local' },
   ...settingsTabs.map((t) => ({
     id: `settings-${t}`,
-    hash: `#/settings/${t}`,
+    place: `/settings/${t}`,
   })),
-  { id: 'integrations', hash: '#/settings/integrations' },
-  { id: 'access', hash: '#/settings/access' },
-  { id: 'audit', hash: '#/settings/audit' },
-  { id: 'policy', hash: '#/settings/policy' },
-  { id: 'compliance', hash: '#/settings/compliance' },
-  { id: 'login', hash: '#/login' },
-  { id: 'login-error', hash: '#/login?error=denied' },
+  { id: 'integrations', place: '/settings/integrations' },
+  { id: 'access', place: '/settings/access' },
+  { id: 'audit', place: '/settings/audit' },
+  { id: 'policy', place: '/settings/policy' },
+  { id: 'compliance', place: '/settings/compliance' },
+  { id: 'login', place: '/login' },
+  { id: 'login-error', place: '/login?error=denied' },
   {
     id: 'login-reason',
-    hash: '#/login?error=login_failed&reason=auth_time_missing&provider=okta&request=8f2c1b7a9d3e4f60',
+    place: '/login?error=login_failed&reason=auth_time_missing&provider=okta&request=8f2c1b7a9d3e4f60',
   },
-  { id: 'setup', hash: '#/setup?token=demo' },
+  { id: 'setup', place: '/setup?token=demo' },
 ]
 
 export type StateCase = {
   id: string
-  hash: string
+  place: string
   wideOnly?: boolean
   narrowOnly?: boolean
   skipNarrow?: boolean
@@ -511,16 +519,16 @@ const openMedia = (nth: number) => async (page: Page) => {
 }
 
 const testStates: StateCase[] = [
-  { id: 'run-test-slider', hash: VISUAL_TEST, setup: choose('Comparison view', 'Slider') },
-  { id: 'run-test-difference', hash: VISUAL_TEST, setup: choose('Comparison view', 'Difference') },
+  { id: 'run-test-slider', place: VISUAL_TEST, setup: choose('Comparison view', 'Slider') },
+  { id: 'run-test-difference', place: VISUAL_TEST, setup: choose('Comparison view', 'Difference') },
   ...['image', 'tall-image', 'video'].map((kind, i) => ({
     id: `run-test-${kind}-dialog`,
-    hash: `${RUN_TESTS}&test=${testIds.failed}`,
+    place: `${RUN_TESTS}&test=${testIds.failed}`,
     setup: openMedia(i),
   })),
   {
     id: 'run-test-steps-open',
-    hash: `${RUN_TESTS}&test=${testIds.failed}`,
+    place: `${RUN_TESTS}&test=${testIds.failed}`,
     setup: async (page) => {
       for (const name of [/^Before Hooks/, /^beforeEach hook/, /^After Hooks/])
         await page.locator('#e2e-steps').getByRole('button', { name }).click()
@@ -528,7 +536,7 @@ const testStates: StateCase[] = [
   },
   {
     id: 'run-test-actual-size',
-    hash: `${RUN_TESTS}&test=${testIds.failed}`,
+    place: `${RUN_TESTS}&test=${testIds.failed}`,
     setup: async (page) => {
       await openMedia(1)(page)
       await page.getByRole('button', { name: 'Actual size' }).click()
@@ -537,7 +545,7 @@ const testStates: StateCase[] = [
   },
   {
     id: 'run-tests-filter-dropdown',
-    hash: RUN_TESTS,
+    place: RUN_TESTS,
     setup: async (page) => {
       await page.locator('.e2e-filters button').first().click()
       await page.getByRole('listbox').waitFor()
@@ -545,13 +553,13 @@ const testStates: StateCase[] = [
   },
 ]
 
-const shellStates: StateCase[] = ['#/', `#/run/${RUN}`, `#/r/${REPO}/runs`].flatMap((hash, i) => {
+const shellStates: StateCase[] = ['/', `/run/${RUN}`, `/r/${REPO}/runs`].flatMap((place, i) => {
   const tag = ['fleet', 'run', 'repo'][i] ?? 'page'
   return [
-    { id: `${tag}-sidebar-collapsed`, hash, wideOnly: true, collapsed: true },
+    { id: `${tag}-sidebar-collapsed`, place, wideOnly: true, collapsed: true },
     {
       id: `${tag}-help-drawer`,
-      hash,
+      place,
       skipNarrow: true,
       setup: async (page: Page) => {
         await page.getByRole('button', { name: /^Help, setup guide/ }).click()
@@ -560,16 +568,16 @@ const shellStates: StateCase[] = ['#/', `#/run/${RUN}`, `#/r/${REPO}/runs`].flat
     },
     {
       id: `${tag}-command-palette`,
-      hash,
+      place,
       setup: async (page: Page) => {
         await page.keyboard.press('Control+k')
         await page.getByRole('combobox').first().waitFor()
       },
     },
-    { id: `${tag}-time-range-dropdown`, hash, setup: openDropdown('Time range') },
+    { id: `${tag}-time-range-dropdown`, place, setup: openDropdown('Time range') },
     {
       id: `${tag}-nav-drawer`,
-      hash,
+      place,
       narrowOnly: true,
       setup: async (page: Page) => {
         await page.getByRole('button', { name: 'Open menu' }).click()
