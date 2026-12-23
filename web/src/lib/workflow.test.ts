@@ -1,22 +1,12 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { askedWorkflow, underWorkflow, workflowOf } from './workflow'
+import cases from './workflow.cases.json'
 
 describe('workflowOf', () => {
-  it('puts every update of Dependabot under its package system', () => {
-    expect(workflowOf('npm_and_yarn in /examples/shared for glob - Update #1810799602')).toBe(
-      'Dependabot · npm',
-    )
-    expect(workflowOf('npm_and_yarn in /docs, /examples/jest - Update #1810799403')).toBe('Dependabot · npm')
-    expect(workflowOf('go_modules in /. - Update #1810799401')).toBe('Dependabot · Go modules')
-    expect(workflowOf('github_actions in /., /action/cache - Update #1810799409')).toBe(
-      'Dependabot · GitHub Actions',
-    )
-    expect(workflowOf('docker_compose in /. - Update #7')).toBe('Dependabot · docker compose')
-  })
-
-  it('leaves the name a person wrote', () => {
-    for (const name of ['ci', 'Deploy in production', 'Update #12', 'build in docker - Update', ''])
-      expect(workflowOf(name)).toBe(name)
+  it('puts every update of Dependabot under its package system, and leaves the name a person wrote', () => {
+    expect(Object.keys(cases).length).toBeGreaterThan(10)
+    for (const [name, workflow] of Object.entries(cases))
+      expect([name, workflowOf(name)]).toEqual([name, workflow])
   })
 })
 
