@@ -392,21 +392,8 @@ export const allowlist: Allow[] = [
   {
     file: 'src/ui/sdk/sdk.css',
     rule: 'min-height-zero',
-    selector: "[data-slot='dialog-content'][data-variant='palette'] [data-slot='command']",
-    reason: 'The dialog, drawer or popup of the ui-sdk is sized to the screen and scrolls inside by design.',
-  },
-  {
-    file: 'src/ui/sdk/sdk.css',
-    rule: 'row-squeeze',
-    selector: "[data-slot='dialog-content'][data-variant='palette'] [data-slot='command']",
-    reason: 'The dialog, drawer or popup of the ui-sdk is sized to the screen and scrolls inside by design.',
-  },
-  {
-    file: 'src/ui/sdk/sdk.css',
-    rule: 'min-height-zero',
-    selector:
-      ":is([data-slot='dialog-content'], [data-slot='popover-content'])[data-variant='palette'] [data-slot='command-list']",
-    reason: 'The dialog, drawer or popup of the ui-sdk is sized to the screen and scrolls inside by design.',
+    selector: "[data-variant='palette'] > [data-slot='command']",
+    reason: 'The search is capped to the screen; its body must shrink so that only the results scroll.',
   },
   {
     file: 'src/ui/sdk/sdk.css',
@@ -418,12 +405,6 @@ export const allowlist: Allow[] = [
     file: 'src/ui/sdk/sdk.css',
     rule: 'viewport-unit',
     selector: "[data-slot='popover-content'][data-variant='palette']",
-    reason: 'The dialog, drawer or popup of the ui-sdk is sized to the screen and scrolls inside by design.',
-  },
-  {
-    file: 'src/ui/sdk/sdk.css',
-    rule: 'min-height-zero',
-    selector: "[data-slot='popover-content'][data-variant='palette'] [data-slot='command']",
     reason: 'The dialog, drawer or popup of the ui-sdk is sized to the screen and scrolls inside by design.',
   },
   {
