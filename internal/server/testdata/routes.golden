@@ -33,6 +33,7 @@ GET /api/trends
 GET /api/overview
 GET /api/setup
 GET /api/logs
+GET /api/logs/around
 GET /api/findings
 GET /api/failures
 POST /api/runs/read
@@ -168,6 +169,7 @@ GET /api/trends
 GET /api/overview
 GET /api/setup
 GET /api/logs
+GET /api/logs/around
 GET /api/findings
 GET /api/failures
 POST /api/runs/read
@@ -325,6 +327,7 @@ GET /api/trends
 GET /api/overview
 GET /api/setup
 GET /api/logs
+GET /api/logs/around
 GET /api/findings
 GET /api/failures
 POST /api/runs/read
@@ -499,6 +502,7 @@ GET /api/trends
 GET /api/overview
 GET /api/setup
 GET /api/logs
+GET /api/logs/around
 GET /api/findings
 GET /api/failures
 POST /api/runs/read
@@ -658,6 +662,7 @@ GET /api/trends
 GET /api/overview
 GET /api/setup
 GET /api/logs
+GET /api/logs/around
 GET /api/findings
 GET /api/failures
 POST /api/runs/read

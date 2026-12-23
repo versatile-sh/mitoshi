@@ -272,6 +272,7 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/overview", s.Overview)
 	mux.HandleFunc("GET /api/setup", s.Setup)
 	mux.HandleFunc("GET /api/logs", s.LogSearch)
+	mux.HandleFunc("GET /api/logs/around", s.LogsAround)
 	mux.HandleFunc("GET /api/findings", s.Findings)
 	mux.HandleFunc("GET /api/failures", s.Failures)
 	mux.HandleFunc("POST /api/runs/read", s.ReadRuns)

@@ -171,7 +171,7 @@ func TestLogSearchReadsCachedLogsOnly(t *testing.T) {
 		t.Fatalf("total=%d lines=%d, want 3 error lines", out.Total, len(out.Lines))
 	}
 	for _, l := range out.Lines {
-		if l.Level != model.LevelError || l.Repo != "o/r" || l.RunID != 1 || l.Job != "test" || l.JobID != 11 || l.T.IsZero() {
+		if l.Level != model.LevelError || l.Repo != "o/r" || l.RunID != 1 || l.Job != "test" || l.JobID != 11 || l.T.IsZero() || l.N < 5 || l.N > 8 {
 			t.Fatalf("line = %+v", l)
 		}
 	}
