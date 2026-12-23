@@ -2,10 +2,11 @@ import { Suspense, type ReactNode } from 'react'
 import { go as navigate } from '../../app/navigate'
 import { PrPipeline } from '../../app/pages'
 import { useOpenPull } from '../../app/refresh'
-import { href, type Route } from '../../app/route'
+import { href } from '../../app/route'
 import type { RunSummary } from '../../model/types'
 import { relative, shortSha } from '../../lib/format'
 import { safeHref } from '../../lib/safeHref'
+import { useMedia } from '../../lib/media'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import {
   Cell,
@@ -17,8 +18,10 @@ import {
   Page,
   RollupBar,
   SectionTabs,
+  sectionOf,
   Skeleton,
   Tip,
+  type TabSection,
 } from '../../ui'
 import { tabIds } from '../../ui/Tabs'
 import { ExtensionLinks } from '../extensions/ExtensionLinks'
@@ -38,12 +41,21 @@ import { PrActions } from '../actions/PrActions'
 import { usePullTests } from '../e2e/compareApi'
 import { type SilentHead, useHead } from './head'
 import { usePullInterface } from '../interface/interfaceApi'
+import { STACKED } from '../run/Detail'
 import { canParseHtml, HtmlBody } from './HtmlBody'
 import { PrBody } from './PrBody'
 import { PrFindings } from './PrAside'
 import { PrFacts } from './PrFacts'
 import { PrFiles } from './PrFiles'
 import { PrStateBadge } from './PrBits'
+import {
+  isPipelineTab,
+  lastPipelineTab,
+  pipelineViews,
+  rememberPipelineTab,
+  type PipelineTab,
+  type PrRoute,
+} from './pipeline'
 import { PrStats, PrStatsSkeleton } from './PrStats'
 import { PrTests, type PrTestsProps } from './PrTests'
 import { PrVerdict, PrVerdictSkeleton } from './PrVerdict'
@@ -53,8 +65,6 @@ import type { PrContext, PrDetail, PrSummary } from './types'
 import { checksCondition, verdictOf } from './verdict'
 import '../run/parts.css'
 import './prs.css'
-
-type PrRoute = Extract<Route, { name: 'pr' }>
 
 const UNAVAILABLE: PrContext = { available: false, closing: [], reviews: [], labels: [] }
 
@@ -108,16 +118,32 @@ export const PrHeaderActions = ({ pr, children }: { pr: PrSummary; children?: Re
 
 const BASE = 'pr'
 
-type PrView = 'overview' | 'pipeline' | 'files'
+type PrView = 'overview' | PipelineTab | 'files'
+
+const viewOf = (tab: PrRoute['tab']): PrView => (isPipelineTab(tab) || tab === 'files' ? tab : 'overview')
 
 const tabsOf = (
+  view: PrView,
   runs: number | undefined,
   files: number | undefined,
-): { value: PrView; label: string; count?: number }[] => [
+  narrow: boolean,
+): TabSection<PrView>[] => [
   { value: 'overview', label: 'Overview' },
-  { value: 'pipeline', label: 'Pipeline', ...(runs ? { count: runs } : {}) },
+  {
+    value: isPipelineTab(view) ? view : lastPipelineTab(),
+    label: 'Pipeline',
+    ...(runs ? { count: runs } : {}),
+    ...(narrow ? {} : { views: pipelineViews }),
+  },
   { value: 'files', label: 'Files changed', ...(files === undefined ? {} : { count: files }) },
 ]
+
+/** The address of a tab; the two pictures of the pipeline show the same run and the same job. */
+const tabRoute = (route: PrRoute, view: PrView): PrRoute => {
+  if (isPipelineTab(view) && isPipelineTab(route.tab)) return { ...route, tab: view }
+  const { repo, number } = route
+  return { name: 'pr', repo, number, ...(view === 'overview' ? {} : { tab: view }) }
+}
 
 const WORKFLOWS_REASON =
   'The CI of the pull request is what a reviewer checks first, so it shows whole at the top: passing jobs fold behind one row and failing ones come first.'
@@ -286,23 +312,20 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
   const head = useHead({ repo: route.repo, number: route.number }, data, context)
   useOpenPull(route.repo, data !== undefined && goesOn(data))
   const aim = useTabsAhead(data?.pr)
-  const view: PrView = route.tab === 'pipeline' || route.tab === 'files' ? route.tab : 'overview'
-  const ids = tabIds(BASE, view)
-  const onTab = (v: PrView) =>
-    navigate(
-      href({
-        name: 'pr',
-        repo: route.repo,
-        number: route.number,
-        ...(v === 'overview' ? {} : { tab: v }),
-      }),
-    )
+  const narrow = useMedia(STACKED)
+  const view = viewOf(route.tab)
+  const sections = tabsOf(view, data?.runs.length, context?.changed_files, narrow)
+  const ids = tabIds(BASE, sectionOf(sections, view))
+  const onTab = (v: PrView) => {
+    if (isPipelineTab(v)) rememberPipelineTab(v)
+    navigate(href(tabRoute(route, v)))
+  }
   const tabs = (
     <SectionTabs
       label="Pull request sections"
       base={BASE}
       value={view}
-      sections={tabsOf(data?.runs.length, context?.changed_files)}
+      sections={sections}
       onChange={onTab}
       onAim={aim}
       short
@@ -324,8 +347,8 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
         className="pr-page"
       >
         {tabs}
-        <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} className="page-body" key={view}>
-          {view === 'files' || view === 'pipeline' ? (
+        <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} className="page-body" key={ids.panel}>
+          {view !== 'overview' ? (
             <Cell
               id={view === 'files' ? 'pr-files' : 'pr-runs'}
               size="fill"
@@ -344,10 +367,10 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
   return (
     <Page title={pr.title} subtitle={<Subtitle pr={pr} silent={head.silent} now={now} />} className="pr-page">
       {tabs}
-      <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} className="page-body" key={view}>
+      <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} className="page-body" key={ids.panel}>
         {view === 'files' ? (
           <PrFiles pr={pr} />
-        ) : view === 'pipeline' ? (
+        ) : isPipelineTab(view) ? (
           <Suspense
             fallback={
               <Cell id="pr-runs" size="fill" title="Runs">
@@ -355,7 +378,7 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
               </Cell>
             }
           >
-            <PrPipeline pr={pr} context={context} wanted={route.run} now={now} />
+            <PrPipeline pr={pr} context={context} route={route} now={now} />
           </Suspense>
         ) : (
           <Overview

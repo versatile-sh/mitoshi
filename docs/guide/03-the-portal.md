@@ -16,6 +16,8 @@ The filters sit in the header row of the page, above the content, which scrolls 
 
 Branch type follows the `ref_class` the server puts on each run. A run cached before the server knew it is classified in the browser by the same rule, and where the default branch is not known, `main`, `master` and `trunk` count as the default branch. Home, Runs, Failures and Trends follow it; pages whose rows carry no branch or event (Insights, Logs) leave it out. The time range (the last hour, 6 or 24 hours, 7, 14 or 30 days, or two moments of your own) and every variable live in the address, so a copied link reopens the same view.
 
+**Every page has an address of its own**, such as `/run/acme/web/50322554217/1?tab=jobs`: first what the page shows, then the time range and the variables, which stay while you go from page to page. A tool that reads the links people send, such as Slack or Discord, sees which page a link leads to. A link from before, with `#/` in it, still opens its page.
+
 **Without a server of your own**, add `?demo` to the address of any Mitoshi: it opens a sample organization of nine repositories with two weeks of runs, pull requests, failures and costs. Nothing in it asks GitHub.
 
 **Saved views** keep a set of filters and a time range under a name. The **Views** button next to the filters lists them: pick one to apply it, copy its link, delete it, or save what is set now. A view holds the filters of the page it was saved on (the repository only on fleet pages) and its time range. A name is 1 to 40 characters and unique, and a browser keeps at most 20 views. Views are stored in this browser only; to share one, copy its link.
@@ -148,7 +150,7 @@ On a run, open a job and choose its **Tests** tab: the test functions running no
 
 ### Queue time
 
-**Performance**, Queue (address `#/queue`) is the Queue view of [Trends](#trends) for every followed repository at once, plus a table of queue wait per repository. A repository filter in the header starts on **All repositories**; choosing one keeps it in the address (`#/queue?repo=owner/name`). It never opens a repository on its own.
+**Performance**, Queue (address `/queue`) is the Queue view of [Trends](#trends) for every followed repository at once, plus a table of queue wait per repository. A repository filter in the header starts on **All repositories**; choosing one keeps it in the address (`/queue?repo=owner/name`). It never opens a repository on its own.
 
 Three panels help to decide how many runners you need:
 
@@ -162,7 +164,7 @@ Choose a label to see the wait with other numbers of runners. The replay takes t
 
 ### Trends
 
-**For every repository.** **Performance**, Trends (address `#/trends`) answers for the fleet: the median duration with a band up to p95, the success rate and the runs by result over the range, and a table with the biggest changes against the period before. It starts on **All repositories**; choose one, or one of its workflows, in the header. A mark on the duration chart is the moment a workflow got slower or faster. **Since when** lists each one with its size and the first run after it: [how a change is found](28-tuning.md#when-a-workflow-got-slower).
+**For every repository.** **Performance**, Trends (address `/trends`) answers for the fleet: the median duration with a band up to p95, the success rate and the runs by result over the range, and a table with the biggest changes against the period before. It starts on **All repositories**; choose one, or one of its workflows, in the header. A mark on the duration chart is the moment a workflow got slower or faster. **Since when** lists each one with its size and the first run after it: [how a change is found](28-tuning.md#when-a-workflow-got-slower).
 
 **For one repository.** Trends is also a tab of an open repository. The tiles above it show runs, failure rate, median duration, queue time and cost, then the default branch, time to green and runs in flight. A switch in the header compares them with the previous period. A bar below the tiles switches between five views:
 
@@ -186,26 +188,33 @@ The other three views of **Performance** have guides of their own:
 
 | View | Answers |
 |---|---|
-| [CI cost](25-ci-cost.md) (`#/cost`) | What the runs cost by day, where the month is going, and what bought nothing |
-| [Delivery](29-delivery.md) (`#/delivery`) | How often changes reach their users, how long they take, and how often a deploy goes wrong |
-| [Tuning](28-tuning.md) (`#/tuning`) | Where the time goes, and the next change to make with what it saves |
+| [CI cost](25-ci-cost.md) (`/cost`) | What the runs cost by day, where the month is going, and what bought nothing |
+| [Delivery](29-delivery.md) (`/delivery`) | How often changes reach their users, how long they take, and how often a deploy goes wrong |
+| [Tuning](28-tuning.md) (`/tuning`) | Where the time goes, and the next change to make with what it saves |
 
 ## The card of a link
 
-A link to a run that you send on Discord, Slack, WhatsApp, Telegram, Teams or X opens there as a card. Its picture is a poster of the run: the result, the title, the time, and the run's own timeline of jobs. Beside it stand the title, the branch, the repository and the jobs that failed, and the stripe of Discord has the colour of the result. A link to any other page has the general card, which only says what Mitoshi is.
+A link to a run that you send on Discord, Slack, WhatsApp, Telegram, Teams or X opens there as a card. Its picture is a poster of the run: the result, the title, the time, and the run's own timeline of jobs. Beside it stand the title, the branch, the repository and the jobs that failed, and the stripe of Discord has the colour of the result.
 
-The robot of a chat reads the link without a login, and everybody in the chat sees the card. So a card shows a run only where nobody needs a login to read it:
-
-| Server | A link to a run shows |
+| A link to | Shows |
 |---|---|
-| `mitoshi serve` that anybody who reaches it can read, behind a tunnel for example | The card of the run, when the server follows its repository |
+| A run | Its result and its timeline |
+| A pull request | Whether it is merged or closed, else the result of its checks, with the timeline of what ran for the newest commit. Times in which nothing ran are left out |
+| A repository, on any of its tabs | Its health on the default branch, the share of runs that passed in 7 days, and the times of the last 20 runs |
+| Any other page | The general card, which only says what Mitoshi is |
+
+The robot of a chat reads the link without a login, and everybody in the chat sees the card. So a card shows a run, a pull request or a repository only where nobody needs a login to read it:
+
+| Server | The link shows |
+|---|---|
+| `mitoshi serve` that anybody who reaches it can read, behind a tunnel for example | Its own card, when the server follows the repository |
 | `mitoshi serve` that asks for its [one-time URL](07-auth-and-access.md#sharing-a-local-server) | The general card |
 | A [team server](06-team-server.md) | The general card, for a public repository too |
 
-A run that may not be read, one that does not exist and one that the server does not know give the same general card.
+What may not be read, does not exist or is not known to the server gives the same general card.
 
-- **What it is made of.** Only what the server already has: a card never asks GitHub. A run that nobody opened here yet shows the times of the runs before it in place of its jobs, and an old run that is not in the list has the general card until somebody opens it.
-- **While a run goes on** its card says so. A chat keeps the card it has read, so an old message does not change when the run ends; send the link again for the result.
+- **What it is made of.** Only what the server already has: a card never asks GitHub. A run that nobody opened here yet shows the times of the runs before it in place of its jobs, and an old run or a pull request that is not in a list has the general card until somebody opens it.
+- **While a run goes on** its card says so. A chat keeps the card it has read, so an old message does not change when the run ends or the pull request is merged; send the link again for the result.
 - **Behind a tunnel or a proxy** the picture needs an address that the chat can reach. A team server takes it from `public_url`. `mitoshi serve` takes it from `X-Forwarded-Host` and `X-Forwarded-Proto`, which it believes only from a proxy on the same machine; without them the picture points at the address the proxy asked for.
 - **To turn cards off**, set [`features: { cards: false }`](../CONFIG.md#dashboard-and-features). Links then show the name of the app and nothing else.
 
@@ -218,7 +227,7 @@ What a stranger can and cannot learn from a card is in [Security](12-security-an
 | **Alerting** | Three tabs: **Rules** (your own rules, the ones of extensions and every detector, each with a switch and how many of the last runs it flags), **Sinks** (the places that hear of a run, each with its last message, the host of its address and a test) and **Lately** (which rules fired and which messages were sent). What you click opens beside its list; rules, sinks and the numbers of a detector are changed there and are in force at once. See [alerting](21-alerting.md) |
 | **Settings** | Four tabs, each with a switch between its pages: **General** (repositories, display, server), **Detection** (detectors and, for administrators, CI prices), **Connections** (tokens, integrations and, for administrators, organizations and extensions) and, for administrators, **Security** (access, policy, audit log, compliance). When the operator turned the assistant on, administrators also get **Assistant**. See [settings](23-settings.md) |
 
-Every page of Settings has its own address, such as `#/settings/integrations` and `#/settings/audit`. The old `#/integrations` and `#/admin/...` addresses still open the right page and keep their query. **Integrations** says of each repository how its runs are read and how many GitHub requests that takes ([data sources](22-data-sources.md)). Security appears only to people the policy lets administer. See [auth and access](07-auth-and-access.md).
+Every page of Settings has its own address, such as `/settings/integrations` and `/settings/audit`. The old `/integrations` and `/admin/...` addresses still open the right page and keep their query. **Integrations** says of each repository how its runs are read and how many GitHub requests that takes ([data sources](22-data-sources.md)). Security appears only to people the policy lets administer. See [auth and access](07-auth-and-access.md).
 
 ## Live behaviour
 

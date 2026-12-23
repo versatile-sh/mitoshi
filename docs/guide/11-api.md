@@ -79,7 +79,7 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `POST /api/ingest` | Sampler push (NDJSON) |
 | `POST /api/webhook` | GitHub webhook, server mode only |
 | `GET /badge/{owner}/{repo}.svg` | The [badge](27-end-to-end-tests.md#a-badge-for-a-readme) of the browser tests: public, for the repositories the configuration lists |
-| `GET /card/run/{owner}/{repo}/{id}/{attempt}.png`, `/card/mitoshi.png` | The picture of the [card of a link](03-the-portal.md#the-card-of-a-link): of a run that anybody who reaches the server may read, and the general one for every other |
+| `GET /card/run/{owner}/{repo}/{id}/{attempt}.png`, `/card/pr/{owner}/{repo}/{number}.png`, `/card/repo/{owner}/{repo}.png`, `/card/mitoshi.png` | The picture of the [card of a link](03-the-portal.md#the-card-of-a-link): of what anybody who reaches the server may read, and the general one for everything else |
 | `GET /healthz`, `GET /readyz`, `GET /metrics` | Liveness, readiness (database ping) and Prometheus text |
 
 ## How fresh an answer is

@@ -1,0 +1,36 @@
+name: shinsoku
+description: Runs a step of shinsoku.yml with the results that the job plan found, and keeps its own for the runs after this one
+
+inputs:
+  step:
+    description: The step, as shinsoku.yml names it
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: plan
+        path: .shinsoku
+    - name: Run ${{ inputs.step }}
+      shell: bash
+      env:
+        STEP: ${{ inputs.step }}
+      run: |
+        chmod +x .shinsoku/shinsoku
+        tools/gate/results.sh run "$STEP"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: result-${{ inputs.step }}
+        include-hidden-files: true
+        path: |
+          .shinsoku/cache
+          !.shinsoku/cache/digests
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      if: failure()
+      with:
+        name: log-${{ inputs.step }}
+        include-hidden-files: true
+        path: .shinsoku/runs
+        if-no-files-found: ignore

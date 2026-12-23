@@ -67,10 +67,33 @@ func (c *cardHub) View(_ context.Context, _ string, id int64, _ int) (model.RunV
 	return c.views[id], nil
 }
 
+type heldPulls struct {
+	*fakePRs
+	hub *cardHub
+}
+
+func (p *heldPulls) HeldPullRequest(_ context.Context, repo string, number int) (model.PRSummary, []model.Check, bool) {
+	p.hub.reads.Add(1)
+	at := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
+	pr := model.PRSummary{Repo: repo, Number: number, Title: "feat: veiled pull", Author: "veiled-author", Branch: "veiled-branch", Base: "veiled-base", State: model.PRStateOpen}
+	switch number {
+	case 7:
+		return pr, []model.Check{{Name: "veiled-check", Status: model.StatusCompleted, Conclusion: model.ConclusionFailure, StartedAt: &at, DurationS: 754}}, true
+	case 9:
+		pr.HeadSHA = "feedbeef"
+		return pr, []model.Check{{Name: "veiled-test", RunID: 42, Status: model.StatusInProgress, StartedAt: &at, DurationS: 5}, {Name: "veiled-other", Status: model.StatusCompleted, Conclusion: model.ConclusionSuccess, StartedAt: &at, DurationS: 5}}, true
+	case 11:
+		pr.HeadSHA = "cafebabe"
+		return pr, nil, true
+	}
+	return model.PRSummary{}, nil, false
+}
+
 type cardSite struct {
 	t   *testing.T
 	srv *Server
 	hub *cardHub
+	prs *fakePRs
 	h   http.Handler
 
 	mu  sync.Mutex
@@ -92,7 +115,7 @@ func shownRun(repo string, id int64, end model.Conclusion) model.RunView {
 	v.Run = model.Run{RunRef: model.RunRef{Provider: "github", Repo: repo, ID: id, Attempt: 1}, Workflow: "nightly-build", Title: "fix: veiled title", Branch: "veiled-branch", Number: 77, Status: model.StatusCompleted, Conclusion: end}
 	for i, name := range []string{"veiled-lint", "veiled-test", "veiled-deploy"} {
 		j := model.JobView{QueueS: 2, OffsetS: float64(i * 100), DurationS: 90}
-		j.Job = model.Job{Name: name, Status: model.StatusCompleted, Conclusion: model.ConclusionSuccess, StartedAt: &at}
+		j.Job = model.Job{ID: 10*id + int64(i), Name: name, Status: model.StatusCompleted, Conclusion: model.ConclusionSuccess, StartedAt: &at}
 		v.Jobs = append(v.Jobs, j)
 	}
 	v.Jobs[2].Conclusion = end
@@ -101,7 +124,7 @@ func shownRun(repo string, id int64, end model.Conclusion) model.RunView {
 
 func newCardSite(t *testing.T, yaml string, tweak func(*Options)) *cardSite {
 	t.Helper()
-	s := &cardSite{t: t, hub: &cardHub{fakeHub: newFakeHub()}, now: time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC)}
+	s := &cardSite{t: t, hub: &cardHub{fakeHub: newFakeHub()}, prs: &fakePRs{}, now: time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC)}
 	s.hub.views = map[int64]model.RunView{42: shownRun("acme/shop", 42, model.ConclusionFailure), 43: shownRun("acme/secret", 43, model.ConclusionFailure)}
 	for _, repo := range []string{"acme/shop", "acme/secret"} {
 		s.hub.runs[repo] = []model.RunSummary{{RunRef: model.RunRef{Repo: repo, ID: 44, Attempt: 1}, Workflow: "nightly-build", Title: "chore: only in the veiled list", Branch: "veiled-branch", Status: model.StatusCompleted, Conclusion: model.ConclusionSuccess, DurationS: 90, JobsTotal: 3, JobsDone: 3}}
@@ -110,7 +133,7 @@ func newCardSite(t *testing.T, yaml string, tweak func(*Options)) *cardSite {
 	if tweak != nil {
 		tweak(&opt)
 	}
-	s.srv = New(Deps{Hub: s.hub, UI: dashboardPage(t), Now: s.clock}, opt)
+	s.srv = New(Deps{Hub: s.hub, PRs: &heldPulls{s.prs, s.hub}, UI: dashboardPage(t), Now: s.clock}, opt)
 	s.h = s.srv.Handler()
 	return s
 }
@@ -135,7 +158,15 @@ func as(agent string) func(*http.Request) {
 }
 
 func (s *cardSite) robot(target string) *httptest.ResponseRecorder {
-	return do(s.h, http.MethodGet, target, as(previewRobots["Discord"]))
+	return s.ask(target, previewRobots["Discord"])
+}
+
+func (s *cardSite) ask(target, agent string) *httptest.ResponseRecorder {
+	rec := do(s.h, http.MethodGet, target, as(agent))
+	for tries := 0; tries < 20 && rec.Code == http.StatusServiceUnavailable && rec.Header().Get("Retry-After") != ""; tries++ {
+		rec = do(s.h, http.MethodGet, target, as(agent))
+	}
+	return rec
 }
 
 func (s *cardSite) questions() int32 { return s.hub.reads.Load() + s.hub.github.Load() }
@@ -172,9 +203,11 @@ func sameAnswer(t *testing.T, name string, got, want *httptest.ResponseRecorder)
 	}
 }
 
+var marks = regexp.MustCompile(`[0-9a-f]{16,}`)
+
 func saysNothing(t *testing.T, name string, rec *httptest.ResponseRecorder) {
 	t.Helper()
-	all := rec.Body.String() + fmt.Sprint(rec.Header())
+	all := marks.ReplaceAllString(rec.Body.String()+fmt.Sprint(rec.Header()), "")
 	for _, word := range []string{"veiled", "acme", "secret", "nightly", "Failed", "o/web", "754", "12m"} {
 		if strings.Contains(all, word) {
 			t.Errorf("%s says %q", name, word)
@@ -197,6 +230,7 @@ func hiddenPictures(repo string) (pictures []string) {
 		for _, id := range []string{"42", "43", "44", "9"} {
 			pictures = append(pictures, "/card/run/"+of+"/"+id+"/1.png", "/card/run/"+of+"/"+id+"/0.png?v=0123456789abcdef")
 		}
+		pictures = append(pictures, "/card/pr/"+of+"/7.png", "/card/pr/"+of+"/8.png?v=0123456789abcdef", "/card/repo/"+of+".png")
 	}
 	return pictures
 }
@@ -224,7 +258,7 @@ func TestALinkToARunShowsItsCard(t *testing.T) {
 		if !ours || !regexp.MustCompile(`^/card/run/acme/shop/42/1\.png\?v=[0-9a-f]{16}$`).MatchString(path) {
 			t.Fatalf("%s: the picture is at %q", name, tags["og:image"])
 		}
-		pic := do(s.h, http.MethodGet, path, as(agent))
+		pic := s.ask(path, agent)
 		size, err := png.DecodeConfig(bytes.NewReader(pic.Body.Bytes()))
 		if pic.Code != http.StatusOK || pic.Header().Get("Content-Type") != "image/png" || err != nil || size.Width != 1200 || size.Height != 630 || bytes.Equal(pic.Body.Bytes(), general.Body.Bytes()) {
 			t.Errorf("%s: the picture: %d %v %v", name, pic.Code, pic.Header(), err)
@@ -252,6 +286,63 @@ func TestARunThatOnlyTheListKnowsHasACard(t *testing.T) {
 	}
 }
 
+func (s *cardSite) shows(target string, want map[string]string, picture string) {
+	s.t.Helper()
+	tags := tagsOf(s.t, s.robot(target))
+	for tag, value := range want {
+		if tags[tag] != value {
+			s.t.Errorf("GET %s has %s as %q, want %q", target, tag, tags[tag], value)
+		}
+	}
+	path, ours := strings.CutPrefix(tags["og:image"], "http://example.com")
+	if bare, mark, _ := strings.Cut(path, "?v="); !ours || bare != picture || len(mark) != 16 {
+		s.t.Fatalf("GET %s: the picture is at %q", target, tags["og:image"])
+	}
+	pic := s.robot(path)
+	if _, err := png.DecodeConfig(bytes.NewReader(pic.Body.Bytes())); pic.Code != http.StatusOK || err != nil || bytes.Equal(pic.Body.Bytes(), s.robot("/card/mitoshi.png").Body.Bytes()) {
+		s.t.Errorf("GET %s: %d %v", path, pic.Code, err)
+	}
+	s.prs.mu.Lock()
+	defer s.prs.mu.Unlock()
+	if n := s.hub.github.Load(); n != 0 || s.prs.listHits+s.prs.metaHits+s.prs.countHit != 0 || s.hub.touchedCount() != 0 {
+		s.t.Errorf("GET %s asked GitHub", target)
+	}
+}
+
+func TestALinkToAPullRequestShowsItsCard(t *testing.T) {
+	t.Parallel()
+	s := newCardSite(t, "", nil)
+	s.shows("/pr/acme/shop/7?tab=checks", map[string]string{
+		"title": "feat: veiled pull · Mitoshi", "og:title": "feat: veiled pull", "og:url": "http://example.com/pr/acme/shop/7?tab=checks",
+		"og:description": "#7 in acme/shop by veiled-author. Failed: veiled-check.", "theme-color": "#f7616c",
+		"twitter:label1": "Took", "twitter:data1": "12m 34s", "twitter:label2": "Checks", "twitter:data2": "1 failed",
+	}, "/card/pr/acme/shop/7.png")
+	s.hub.runs["acme/shop"] = append(s.hub.runs["acme/shop"],
+		model.RunSummary{RunRef: model.RunRef{Repo: "acme/shop", ID: 42, Attempt: 1}, SHA: "feedbeef", Workflow: "nightly-build", Status: model.StatusCompleted, Conclusion: model.ConclusionFailure},
+		model.RunSummary{RunRef: model.RunRef{Repo: "acme/shop", ID: 91, Attempt: 1}, SHA: "cafebabe", Workflow: "veiled-ci", Status: model.StatusCompleted, Conclusion: model.ConclusionSuccess, DurationS: 60},
+		model.RunSummary{RunRef: model.RunRef{Repo: "acme/shop", ID: 92, Attempt: 1}, SHA: "cafebabe", Workflow: "veiled-docs", Status: model.StatusCompleted, Conclusion: model.ConclusionFailure, DurationS: 5})
+	s.shows("/pr/acme/shop/9", map[string]string{"og:description": "#9 in acme/shop by veiled-author. Failed: veiled-deploy.", "twitter:label2": "Checks", "twitter:data2": "3 passed, 1 failed"}, "/card/pr/acme/shop/9.png")
+	s.shows("/pr/acme/shop/11", map[string]string{"og:description": "#11 in acme/shop by veiled-author. Failed: veiled-docs.", "twitter:data1": "1m 00s", "twitter:label2": "Runs", "twitter:data2": "1 passed, 1 failed"}, "/card/pr/acme/shop/11.png")
+	general := s.robot("/")
+	for _, target := range []string{"/pr/acme/shop/8", "/pr/acme/shop/0", "/pr/acme/shop", "/pr/acme/shop/7/files", "/pr/acme/nothing/7"} {
+		sameAnswer(t, target, s.robot(target), general)
+	}
+	without := New(Deps{Hub: s.hub, UI: dashboardPage(t), Now: s.clock}, Options{Mode: core.ModeLocal, Repos: []string{"acme/shop"}}).Handler()
+	sameAnswer(t, "without a source of pull requests", do(without, http.MethodGet, "/pr/acme/shop/7", as(previewRobots["Discord"])), general)
+}
+
+func TestALinkToARepositoryShowsItsCard(t *testing.T) {
+	t.Parallel()
+	s := newCardSite(t, "", nil)
+	for target, link := range map[string]string{"/r/acme/shop": "/r/acme/shop", "/r/acme/shop/": "/r/acme/shop", "/r/acme/shop/runs?q=x": "/r/acme/shop/runs?q=x"} {
+		s.shows(target, map[string]string{"title": "acme/shop · Mitoshi", "og:title": "acme/shop", "og:description": "Healthy.", "og:url": "http://example.com" + link, "theme-color": "#45b36b", "twitter:data1": "1m 30s"}, "/card/repo/acme/shop.png")
+	}
+	general := s.robot("/")
+	for _, target := range []string{"/r/acme/empty", "/r/acme/nothing", "/r/acme", "/r", "/r/acme/shop/runs/x"} {
+		sameAnswer(t, target, s.robot(target), general)
+	}
+}
+
 func TestWhatMayNotBeReadShowsTheGeneralCard(t *testing.T) {
 	t.Parallel()
 	s := newCardSite(t, "", nil)
@@ -271,6 +362,9 @@ func TestWhatMayNotBeReadShowsTheGeneralCard(t *testing.T) {
 		rec := s.robot(target)
 		sameAnswer(t, target, rec, pic)
 		saysNothing(t, target, rec)
+	}
+	for _, target := range []string{"/runs", "/settings/access", "/tests/speed/acme/site.io", "/queue/acme/next.js", "/nowhere"} {
+		sameAnswer(t, target, s.robot(target), page)
 	}
 	if n := s.questions(); n != 0 {
 		t.Errorf("%d questions about what may not be read", n)
@@ -336,7 +430,7 @@ func TestATeamShowsOnlyTheGeneralCard(t *testing.T) {
 	f := newSSOFixtureTweaked(t, ssoPolicy, nil)
 	hub.fakeHub = f.hub
 	hub.views = map[int64]model.RunView{42: shownRun("o/web", 42, model.ConclusionFailure), 43: shownRun("o/secret", 43, model.ConclusionFailure)}
-	f.srv = New(Deps{Hub: hub, UI: dashboardPage(t), Store: f.store, Now: f.srv.now}, f.srv.opt)
+	f.srv = New(Deps{Hub: hub, PRs: &heldPulls{&fakePRs{}, hub}, UI: dashboardPage(t), Store: f.store, Now: f.srv.now}, f.srv.opt)
 	f.h = f.srv.Handler()
 	f.allow("alice", "o/web")
 	alice := f.signIn(t, "alice", []string{"platform"}, "alice")
@@ -386,6 +480,8 @@ func TestEveryAddressThatIsNoPictureIsTheSame404(t *testing.T) {
 		"/card/run/acme/shop/x/1.png", "/card/run/acme/shop/-42/1.png", "/card/run/acme/shop/0/1.png", "/card/run/acme/shop/42/-1.png", "/card/run/acme/shop/42/+1.png", "/card/run/acme/shop/42/1%20.png", "/card/run/acme/shop/99999999999999999999/1.png", "/card/run/acme/shop/42/1/1.png",
 		"/card/run/acme/sh%00op/42/1.png", "/card/run/acme%2Fshop/42/1.png", "/card/run/acme/shop%2F42/1.png", "/card/run/*/*/42/1.png", "/card/run/acme/sh%D0%BEp/42/1.png", "/card/run/acme/" + strings.Repeat("a", 300) + "/42/1.png",
 		"/card/run/acme/secret/x/1.png", "/card/run/acme/shop/42%0A/1.png",
+		"/card/pr", "/card/pr/acme/shop", "/card/pr/acme/shop/7", "/card/pr/acme/shop/x.png", "/card/pr/acme/shop/0.png", "/card/pr/acme/shop/-7.png", "/card/pr/acme/shop/7/1.png", "/card/pr/acme/secret/7.svg", "/card/pr/acme/sh%00op/7.png",
+		"/card/repo", "/card/repo/acme", "/card/repo/acme/shop", "/card/repo/acme/shop.svg", "/card/repo/acme/.png", "/card/repo/acme/..png", "/card/repo/acme/sh%00op.png", "/card/repo/acme/secret/runs.png", "/card/repo/acme%2Fshop.png",
 	}
 	s, off := newCardSite(t, "", nil), newCardSite(t, "features: { cards: false }\n", nil)
 	check := func(s *cardSite, target string) {
@@ -430,7 +526,7 @@ func TestCardsThatAreOffLeaveEveryPageAlone(t *testing.T) {
 	t.Parallel()
 	s := newCardSite(t, "features: { cards: false }\n", nil)
 	file, _ := os.ReadFile("../../web/index.html")
-	for _, target := range []string{"/", "/run/acme/shop/42/1", "/runs"} {
+	for _, target := range []string{"/", "/run/acme/shop/42/1", "/pr/acme/shop/7", "/r/acme/shop", "/runs"} {
 		if rec := s.robot(target); rec.Code != http.StatusOK || rec.Body.String() != string(file) {
 			t.Errorf("GET %s: %d %s", target, rec.Code, rec.Body.String())
 		}
@@ -576,7 +672,7 @@ func TestACardFollowsItsRun(t *testing.T) {
 func TestTheHeadersOfACard(t *testing.T) {
 	t.Parallel()
 	s := newCardSite(t, "", nil)
-	for _, target := range []string{"/card/mitoshi.png", "/card/run/acme/shop/42/1.png"} {
+	for _, target := range []string{"/card/mitoshi.png", "/card/run/acme/shop/42/1.png", "/card/pr/acme/shop/7.png", "/card/repo/acme/shop.png"} {
 		rec := s.robot(target)
 		tag := rec.Header().Get("ETag")
 		for name, want := range map[string]string{

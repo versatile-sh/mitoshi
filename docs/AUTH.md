@@ -7,7 +7,7 @@ This page is about who you are and which role you get. What a role may do, and t
 | Mode | Identity | Login screen |
 | --- | --- | --- |
 | `mitoshi serve` (local) | The GitHub token the binary already uses for the API (`MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` or `gh auth token`). The GitHub login behind it is read once at start and shown in the sidebar footer | None. The token never leaves the binary and the server listens on loopback |
-| `mitoshi server` (team) | GitHub OAuth in the browser (PKCE), GitHub device flow in the terminal, or any OIDC provider | A page at `#/login` with one button per provider. Any `401` from the API sends the browser there |
+| `mitoshi server` (team) | GitHub OAuth in the browser (PKCE), GitHub device flow in the terminal, or any OIDC provider | A page at `/login` with one button per provider. Any `401` from the API sends the browser there, and the sign-in ends at the page that was asked for |
 
 Repository visibility always mirrors GitHub. Every endpoint that names a repository (`overview`, `runs`, `run`, `prs`, `pr`, `trends`, `run/logs`, `run/diagnosis`, `run/graph`, `run/analysis`, `run/samples`, `stream`) asks GitHub, with the person's own token, whether they can read it, and then asks the policy. `GET /api/config` lists only the repositories the caller may read, and none when signed out. With `discover` on, the list also holds the allowed repositories the caller's GitHub token can see ([guide](guide/06-team-server.md#repository-discovery)).
 
@@ -101,7 +101,7 @@ The three are checked on the verified ID token, at sign-in. A session also keeps
 
 ### When a sign-in is refused
 
-The browser returns to `/#/login?error=<error>&reason=<reason>&provider=<id>&request=<request id>`. The page says what happened in plain words, and the request id is the one in the server log and in the audit log, where the line has the detail for the operator (the error of the provider, both issuers, the claim that is missing). Nothing of the provider's text reaches the page.
+The browser returns to `/login?error=<error>&reason=<reason>&provider=<id>&request=<request id>`. The page says what happened in plain words, and the request id is the one in the server log and in the audit log, where the line has the detail for the operator (the error of the provider, both issuers, the claim that is missing). Nothing of the provider's text reaches the page.
 
 | `reason` | What to look at |
 | --- | --- |

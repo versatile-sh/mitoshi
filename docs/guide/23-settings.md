@@ -1,6 +1,6 @@
 # Settings
 
-**Settings** (`g` then `s`) is one page with four tabs: General, Detection, Connections and Security. A tab that holds several pages has a switch at the end of the tabs. Every page has its own address, such as `#/settings/data`, so you can link to one, and so has every setting (`#/settings/data?at=<name>`): **Find a setting**, on every page, takes you to it. Changes to followed repositories, polling, detectors and thresholds are written to the `mitoshi.yaml` in use and applied to the running server.
+**Settings** (`g` then `s`) is one page with four tabs: General, Detection, Connections and Security. A tab that holds several pages has a switch at the end of the tabs. Every page has its own address, such as `/settings/data`, so you can link to one, and so has every setting (`/settings/data?at=<name>`): **Find a setting**, on every page, takes you to it. Changes to followed repositories, polling, detectors and thresholds are written to the `mitoshi.yaml` in use and applied to the running server.
 
 ## Tabs
 

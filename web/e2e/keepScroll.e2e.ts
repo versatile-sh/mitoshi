@@ -1,40 +1,61 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { at } from './open'
+import { at, goTo } from './open'
 import { RUN } from './pages'
 
 const TEST = `/run/${RUN}?tab=tests&test=ea9c3f6d3e0c34f917334f1b7ab7a895`
 const INSIGHTS = `/run/${RUN}?tab=insights`
 const HEIGHT = 620
 
+/** Places that the shorter of the two sizes can scroll to as well. */
+const [NEAR, FAR] = [80, 200]
+
 const open = async (page: Page, place: string) => {
   await page.goto(at(place))
   await page.waitForLoadState('networkidle')
 }
 
-const offset = (page: Page) => page.evaluate(() => document.getElementById('content')?.scrollTop ?? 0)
+/** The longest part of the page: the body of a panel in a wide window, the whole page in a narrow one. */
+const longest = (page: Page) =>
+  page.evaluateHandle(() => {
+    const boxes = [...document.querySelectorAll('#content, #content *')].filter((el) =>
+      /auto|scroll/.test(getComputedStyle(el).overflowY),
+    )
+    const rest = (el: Element) => el.scrollHeight - el.clientHeight
+    return boxes.toSorted((a, b) => rest(b) - rest(a))[0] ?? document.body
+  })
 
-const scrollTo = async (page: Page, y: number) => {
-  await page.evaluate((top) => document.getElementById('content')?.scrollTo({ top, behavior: 'instant' }), y)
-  await expect.poll(() => offset(page)).toBeGreaterThan(0)
-}
+const offset = async (page: Page) => (await longest(page)).evaluate((el) => Math.round(el.scrollTop))
 
 /** Scrolls until the page is at exactly `y`: a page that still loads is too short to get there at first. */
 const scrollToExactly = (page: Page, y: number) =>
   expect
-    .poll(() =>
-      page.evaluate((top) => {
-        const content = document.getElementById('content')
-        content?.scrollTo({ top, behavior: 'instant' })
-        return content?.scrollTop
-      }, y),
-    )
+    .poll(async () => {
+      const box = await longest(page)
+      await box.evaluate((el, top) => el.scrollTo({ top, behavior: 'instant' }), y)
+      return offset(page)
+    })
     .toBe(y)
 
 const topOf = async (control: Locator) => (await control.boundingBox())?.y ?? Number.NaN
 
-/** Scrolls until `control` is near the top of the page and returns where it is on the screen. */
-const bringUp = async (page: Page, control: Locator) => {
-  await scrollTo(page, (await offset(page)) + (await topOf(control)) - 120)
+/** Scrolls whatever holds `control` until its top edge is just out of sight, and returns where the control is on the screen. */
+const bringUp = async (control: Locator) => {
+  await control.waitFor()
+  const moved = await control.evaluate((el) => {
+    let box = el.parentElement
+    while (
+      box &&
+      !(/auto|scroll/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight)
+    )
+      box = box.parentElement
+    if (!box) return 0
+    box.scrollBy({
+      top: el.getBoundingClientRect().top - box.getBoundingClientRect().top + 8,
+      behavior: 'instant',
+    })
+    return box.scrollTop
+  })
+  expect(moved).toBeGreaterThan(0)
   return topOf(control)
 }
 
@@ -52,7 +73,7 @@ test.describe('the scroll of the page', () => {
     test(`stays when the pointer picks ${name.source.slice(1)}`, async ({ page }) => {
       await open(page, TEST)
       const attempt = page.getByRole('tab', { name })
-      const before = await bringUp(page, attempt)
+      const before = await bringUp(attempt)
       await attempt.click()
       await expect(attempt).toHaveAttribute('aria-selected', 'true')
       await page.waitForLoadState('networkidle')
@@ -63,7 +84,7 @@ test.describe('the scroll of the page', () => {
   test('stays when the arrow keys move between attempts', async ({ page }) => {
     await open(page, TEST)
     const third = page.getByRole('tab', { name: /^Attempt 3/ })
-    const before = await bringUp(page, third)
+    const before = await bringUp(third)
     await third.focus()
     for (const [key, name] of [
       ['ArrowLeft', /^Attempt 2/],
@@ -80,23 +101,29 @@ test.describe('the scroll of the page', () => {
 
   test('starts at the top of another tab and returns to its place on back', async ({ page }) => {
     await open(page, INSIGHTS)
-    await scrollToExactly(page, 400)
-    await page.evaluate((place) => (location.hash = place), `/run/${RUN}?tab=artifacts`)
+    await scrollToExactly(page, FAR)
+    await goTo(page, `/run/${RUN}?tab=artifacts`)
+    await expect(page.getByRole('tab', { name: 'Artifacts' })).toHaveAttribute('aria-selected', 'true')
     await expect.poll(() => offset(page)).toBe(0)
     await page.goBack()
-    await expect.poll(() => offset(page)).toBe(400)
+    await expect.poll(() => offset(page)).toBe(FAR)
   })
 
   test('returns to its place when the reader scrolled and left within one frame', async ({ page }) => {
     await open(page, INSIGHTS)
-    await scrollToExactly(page, 200)
-    await page.evaluate((place) => {
-      document.getElementById('content')?.scrollTo({ top: 400, behavior: 'instant' })
-      location.hash = place
-    }, `/run/${RUN}?tab=artifacts`)
+    await scrollToExactly(page, NEAR)
+    const box = await longest(page)
+    await box.evaluate(
+      (el, [top, place]) => {
+        el.scrollTo({ top, behavior: 'instant' })
+        history.pushState(null, '', place)
+        dispatchEvent(new PopStateEvent('popstate'))
+      },
+      [FAR, at(`/run/${RUN}?tab=artifacts`)] as const,
+    )
     await expect(page.getByRole('tab', { name: 'Artifacts' })).toHaveAttribute('aria-selected', 'true')
     await expect.poll(() => offset(page)).toBe(0)
     await page.goBack()
-    await expect.poll(() => offset(page)).toBe(400)
+    await expect.poll(() => offset(page)).toBe(FAR)
   })
 })
