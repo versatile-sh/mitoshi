@@ -8,7 +8,7 @@ export const useDrawnOnce = (own: boolean, others: boolean): boolean => {
   if (own && others && !drawn) setDrawn(true)
   useEffect(
     function drawWithoutTheOthers() {
-      if (!own || drawn) return
+      if (!own || drawn) return undefined
       const timer = setTimeout(() => setDrawn(true), PATIENCE_MS)
       return () => clearTimeout(timer)
     },
