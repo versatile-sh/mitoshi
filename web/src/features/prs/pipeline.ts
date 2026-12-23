@@ -1,3 +1,4 @@
+import type { RunKey } from '../../api/api'
 import type { Conclusion, RunSummary, Status } from '../../model/types'
 import { jobRank } from './derive'
 import type { PrCommit, PrContext, PrDetail, PrRuns, PrSummary } from './types'
@@ -38,6 +39,9 @@ export const pickRun = (commits: CommitRuns[], wanted?: number): RunSummary | un
   const all = commits.flatMap((c) => [...c.main, ...c.rest])
   return all.find((r) => r.id === wanted) ?? commits.find((c) => c.main.length > 0)?.main[0]
 }
+
+/** What a run of the pipeline is asked with: its latest attempt. */
+export const latestAttempt = (repo: string, id: number): RunKey => ({ repo, id, attempt: 0 })
 
 /** True when a workflow of GitHub Actions ran, or runs, on the latest commit. */
 export const ranOnHead = (detail: PrDetail): boolean =>

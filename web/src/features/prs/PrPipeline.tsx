@@ -29,6 +29,7 @@ import {
   commitRuns,
   commitState,
   COMMITS_SHOWN,
+  latestAttempt,
   noRunReason,
   pickRun,
   type CommitRuns,
@@ -126,7 +127,7 @@ const Commit = ({ commit, pr, context, picked, now }: CommitProps) => {
 const NO_GROUPS: Groups = { open: [], shut: [] }
 
 const Jobs = ({ repo, id }: { repo: string; id: number }) => {
-  const key = { repo, id, attempt: 0 }
+  const key = latestAttempt(repo, id)
   const { currentData: view, isError, error, refetch } = useRunQuery(key, { refetchOnMountOrArgChange: true })
   useLiveRun(key)
   const [withQueue, setWithQueue] = useState(false)

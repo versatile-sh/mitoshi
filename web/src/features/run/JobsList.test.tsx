@@ -67,7 +67,7 @@ describe('JobsList', () => {
     it('names a cut job in the kit tooltip, never in a native title on the row', () => {
       for (const row of rowsOf(html)) {
         expect(row).not.toContain('title=')
-        expect(row).toContain('aria-describedby=')
+        expect(row).toContain('aria-description=')
       }
       expect(html).toContain('a-job-name-that-is-longer-than-its-column-can-hold-on-one-line</span>')
     })

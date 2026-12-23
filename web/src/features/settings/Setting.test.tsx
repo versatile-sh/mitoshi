@@ -106,9 +106,13 @@ describe('Standing', () => {
 
   it('says what is in force while the box holds something else', () => {
     const out = show({ was: '10', custom: true })
-    expect(out).toContain('Not saved, was 10')
+    expect(out.replace(/<[^>]+>/g, '')).toContain('Not saved, was 10')
     expect(out).toContain('Undo')
     expect(out).not.toContain('Use the default')
+  })
+
+  it('takes no room when there is nothing to say', () => {
+    expect(renderToStaticMarkup(<Standing />)).toBe('')
   })
 
   it('puts what is wrong before everything else', () => {
@@ -126,6 +130,12 @@ describe('SaveBar', () => {
     expect(bar({})).toMatch(/btn-primary" disabled=""/)
     expect(bar({ changes: 2, wrong: 1 })).toMatch(/btn-primary" disabled=""/)
     expect(bar({ changes: 2, wrong: 1 })).toContain('1 value cannot be saved yet')
+    expect(bar({ missing: 'Give it a name', fresh: true })).toMatch(/btn-primary" disabled=""/)
+  })
+
+  it('offers the way to a value that cannot be saved, which may be out of sight', () => {
+    expect(bar({ changes: 2, wrong: 1 })).toContain('Show it')
+    expect(bar({ changes: 2 })).not.toContain('Show it')
   })
 
   it('counts what waits and lets it go or stay', () => {

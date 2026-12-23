@@ -1,59 +1,59 @@
-2026-12-18T15:06:41.3000000Z ##[group]Set up job
-2026-12-18T15:06:41.3000000Z Current runner version: '2.329.0'
-2026-12-18T15:06:41.3000000Z Runner Image: ubuntu-24.04 (20260210.1.0)
-2026-12-18T15:06:41.3000000Z Runner name: 'GitHub Actions 1000471923'
-2026-12-18T15:06:41.3000000Z ##[endgroup]
-2026-12-18T15:06:43.3000000Z ##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-2026-12-18T15:06:43.3000000Z with:
-2026-12-18T15:06:43.3000000Z   repository: versatile-sh/vtc
-2026-12-18T15:06:43.3000000Z   fetch-depth: 1
-2026-12-18T15:06:43.3000000Z ##[endgroup]
-2026-12-18T15:06:43.3000000Z Syncing repository: versatile-sh/vtc
-2026-12-18T15:06:44.7000000Z Fetching the repository
-2026-12-18T15:06:45.5000000Z Checking out the ref
-2026-12-18T15:06:46.5000000Z ##[group]Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
-2026-12-18T15:06:46.5000000Z with:
-2026-12-18T15:06:46.5000000Z   go-version-file: go.mod
-2026-12-18T15:06:46.5000000Z   cache: true
-2026-12-18T15:06:46.5000000Z ##[endgroup]
-2026-12-18T15:06:46.5000000Z Setup go version spec from go.mod
-2026-12-18T15:06:47.1000000Z go version go1.26.0 linux/amd64
-2026-12-18T15:06:49.1000000Z ##[group]Run go build ./...
-2026-12-18T15:06:49.1000000Z go build ./...
-2026-12-18T15:06:49.1000000Z ##[endgroup]
-2026-12-18T15:07:05.1000000Z 
-2026-12-18T15:07:06.1000000Z ##[group]Run mise run lint
-2026-12-18T15:07:06.1000000Z mise run lint
-2026-12-18T15:07:06.1000000Z ##[endgroup]
-2026-12-18T15:07:07.1000000Z [lint:go] $ golangci-lint run ./...
-2026-12-18T15:07:16.1000000Z [lint:go] 0 issues.
-2026-12-18T15:07:16.3000000Z [lint:web] $ oxlint site/src
-2026-12-18T15:07:16.3000000Z [lint:web]
-2026-12-18T15:07:18.3000000Z [lint:web]   x typescript-eslint(no-floating-promises): Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.
-2026-12-18T15:07:18.3000000Z [lint:web]    ,-[site/src/components/Bench.tsx:57:5]
-2026-12-18T15:07:18.3000000Z [lint:web]  55 |   const onShare = () => {
-2026-12-18T15:07:18.3000000Z [lint:web]  56 |     setBusy(true)
-2026-12-18T15:07:18.3000000Z [lint:web]  57 |     navigator.clipboard.writeText(link)
-2026-12-18T15:07:18.3000000Z [lint:web]     :     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-2026-12-18T15:07:18.3000000Z [lint:web]  58 |     setBusy(false)
-2026-12-18T15:07:18.3000000Z [lint:web]  59 |   }
-2026-12-18T15:07:18.3000000Z [lint:web]    `----
-2026-12-18T15:07:18.3000000Z [lint:web]   help: Add `await`, or prefix the call with `void` if the result is deliberately ignored.
-2026-12-18T15:07:18.3000000Z [lint:web]
-2026-12-18T15:07:18.3000000Z [lint:web] Found 0 warnings and 1 error.
-2026-12-18T15:07:18.3000000Z [lint:web] Finished in 38ms on 41 files with 94 rules using 4 threads.
-2026-12-18T15:07:18.6000000Z [lint:web] $ tsc --noEmit -p site
-2026-12-18T15:07:23.6000000Z [lint:web] site/src/lib/grid.ts(41,17): error TS2322: Type 'string | undefined' is not assignable to type 'string'.
-2026-12-18T15:07:23.6000000Z [lint:web]   Type 'undefined' is not assignable to type 'string'.
-2026-12-18T15:07:23.6000000Z [lint:web] site/src/lib/grid.ts(58,9): error TS2532: Object is possibly 'undefined'.
-2026-12-18T15:07:23.6000000Z [lint:web] Found 2 errors in 1 file.
-2026-12-18T15:07:23.6000000Z [lint:web] Errors  Files
-2026-12-18T15:07:23.6000000Z [lint:web]      2  site/src/lib/grid.ts:41
-2026-12-18T15:07:23.7000000Z ##[error]mise ERROR task lint:web failed
-2026-12-18T15:07:23.8000000Z ##[error]Process completed with exit code 1.
-2026-12-18T15:07:24.3000000Z ##[group]Post Run Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-2026-12-18T15:07:24.3000000Z ##[endgroup]
-2026-12-18T15:07:24.3000000Z Post job cleanup.
-2026-12-18T15:07:24.6000000Z ##[group]Complete job
-2026-12-18T15:07:24.6000000Z ##[endgroup]
-2026-12-18T15:07:24.6000000Z Cleaning up orphan processes
+2026-12-18T15:06:40.1000000Z ##[group]Set up job
+2026-12-18T15:06:40.1000000Z Current runner version: '2.329.0'
+2026-12-18T15:06:40.1000000Z Runner Image: ubuntu-24.04 (20260210.1.0)
+2026-12-18T15:06:40.1000000Z Runner name: 'GitHub Actions 1000471923'
+2026-12-18T15:06:40.1000000Z ##[endgroup]
+2026-12-18T15:06:42.1000000Z ##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+2026-12-18T15:06:42.1000000Z with:
+2026-12-18T15:06:42.1000000Z   repository: versatile-sh/vtc
+2026-12-18T15:06:42.1000000Z   fetch-depth: 1
+2026-12-18T15:06:42.1000000Z ##[endgroup]
+2026-12-18T15:06:42.1000000Z Syncing repository: versatile-sh/vtc
+2026-12-18T15:06:43.2000000Z Fetching the repository
+2026-12-18T15:06:43.9000000Z Checking out the ref
+2026-12-18T15:06:44.1000000Z ##[group]Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+2026-12-18T15:06:44.1000000Z with:
+2026-12-18T15:06:44.1000000Z   go-version-file: go.mod
+2026-12-18T15:06:44.1000000Z   cache: true
+2026-12-18T15:06:44.1000000Z ##[endgroup]
+2026-12-18T15:06:44.1000000Z Setup go version spec from go.mod
+2026-12-18T15:06:44.7000000Z go version go1.26.0 linux/amd64
+2026-12-18T15:07:11.1000000Z ##[group]Run go build ./...
+2026-12-18T15:07:11.1000000Z go build ./...
+2026-12-18T15:07:11.1000000Z ##[endgroup]
+2026-12-18T15:07:27.1000000Z 
+2026-12-18T15:07:28.1000000Z ##[group]Run mise run lint
+2026-12-18T15:07:28.1000000Z mise run lint
+2026-12-18T15:07:28.1000000Z ##[endgroup]
+2026-12-18T15:07:29.1000000Z [lint:go] $ golangci-lint run ./...
+2026-12-18T15:07:38.1000000Z [lint:go] 0 issues.
+2026-12-18T15:07:38.3000000Z [lint:web] $ oxlint site/src
+2026-12-18T15:07:38.3000000Z [lint:web]
+2026-12-18T15:07:40.3000000Z [lint:web]   x typescript-eslint(no-floating-promises): Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.
+2026-12-18T15:07:40.3000000Z [lint:web]    ,-[site/src/components/Bench.tsx:57:5]
+2026-12-18T15:07:40.3000000Z [lint:web]  55 |   const onShare = () => {
+2026-12-18T15:07:40.3000000Z [lint:web]  56 |     setBusy(true)
+2026-12-18T15:07:40.3000000Z [lint:web]  57 |     navigator.clipboard.writeText(link)
+2026-12-18T15:07:40.3000000Z [lint:web]     :     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-18T15:07:40.3000000Z [lint:web]  58 |     setBusy(false)
+2026-12-18T15:07:40.3000000Z [lint:web]  59 |   }
+2026-12-18T15:07:40.3000000Z [lint:web]    `----
+2026-12-18T15:07:40.3000000Z [lint:web]   help: Add `await`, or prefix the call with `void` if the result is deliberately ignored.
+2026-12-18T15:07:40.3000000Z [lint:web]
+2026-12-18T15:07:40.3000000Z [lint:web] Found 0 warnings and 1 error.
+2026-12-18T15:07:40.3000000Z [lint:web] Finished in 38ms on 41 files with 94 rules using 4 threads.
+2026-12-18T15:07:40.6000000Z [lint:web] $ tsc --noEmit -p site
+2026-12-18T15:07:45.6000000Z [lint:web] site/src/lib/grid.ts(41,17): error TS2322: Type 'string | undefined' is not assignable to type 'string'.
+2026-12-18T15:07:45.6000000Z [lint:web]   Type 'undefined' is not assignable to type 'string'.
+2026-12-18T15:07:45.6000000Z [lint:web] site/src/lib/grid.ts(58,9): error TS2532: Object is possibly 'undefined'.
+2026-12-18T15:07:45.6000000Z [lint:web] Found 2 errors in 1 file.
+2026-12-18T15:07:45.6000000Z [lint:web] Errors  Files
+2026-12-18T15:07:45.6000000Z [lint:web]      2  site/src/lib/grid.ts:41
+2026-12-18T15:07:45.7000000Z ##[error]mise ERROR task lint:web failed
+2026-12-18T15:07:45.8000000Z ##[error]Process completed with exit code 1.
+2026-12-18T15:09:22.1000000Z ##[group]Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+2026-12-18T15:09:22.1000000Z ##[endgroup]
+2026-12-18T15:09:22.1000000Z Post job cleanup.
+2026-12-18T15:09:22.1000000Z ##[group]Complete job
+2026-12-18T15:09:22.1000000Z ##[endgroup]
+2026-12-18T15:09:22.1000000Z Cleaning up orphan processes

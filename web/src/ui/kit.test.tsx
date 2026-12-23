@@ -191,7 +191,7 @@ describe('ClipLink', () => {
     expect(named).not.toContain('title="')
   })
   it('describes the link with the full text for assistive technology', () => {
-    expect(link).toContain('aria-describedby=')
+    expect(link).toContain('aria-description=')
     expect(link).toContain('o/a: a very long title that the column cuts')
   })
 })

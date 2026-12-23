@@ -1,6 +1,6 @@
 import { setPref, usePrefs } from '../../../lib/prefs'
-import { Tip } from '../../../ui'
-import { legendText, type LegendKey } from './legend'
+import { Tooltip } from '../../../ui'
+import { afterPress, legendText, type LegendKey } from './legend'
 import './strip.css'
 
 /** The hits of a run: how many so far, null while nobody knows, and whether logs are still to be read. */
@@ -8,24 +8,23 @@ export type Hits = { count: number | null; pending: boolean }
 
 const HitsToggle = ({ count, pending }: Hits) => {
   const { cacheHits } = usePrefs()
-  const on = cacheHits === 'shown'
-  const button = (
-    <button
-      type="button"
-      className="strip-toggle"
-      aria-pressed={on}
-      aria-disabled={count === 0}
-      onClick={() => setPref('cacheHits', on ? 'hidden' : 'shown')}
-    >
-      <i className="strip-swatch is-hit" aria-hidden />
-      Cache hit
-      {count === null ? null : <span className="mono">{count}</span>}
-    </button>
-  )
-  return count === 0 ? (
-    <Tip tip={pending ? 'No cache hit so far' : 'No cache hit in this run'}>{button}</Tip>
-  ) : (
-    button
+  return (
+    <Tooltip title={pending ? 'No cache hit so far' : 'No cache hit in this run'} disabled={count !== 0}>
+      {(bind) => (
+        <button
+          type="button"
+          className="strip-toggle"
+          aria-pressed={cacheHits === 'shown'}
+          aria-disabled={count === 0}
+          onClick={() => setPref('cacheHits', afterPress(cacheHits, count))}
+          {...bind}
+        >
+          <i className="strip-swatch is-hit" aria-hidden />
+          Cache hit
+          {count === null ? null : <span className="mono">{count}</span>}
+        </button>
+      )}
+    </Tooltip>
   )
 }
 

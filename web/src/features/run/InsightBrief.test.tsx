@@ -32,7 +32,7 @@ describe('InsightBrief', () => {
   })
 
   it('gives the full text to the kit tooltip for assistive technology', () => {
-    expect(html).toContain('aria-describedby=')
+    expect(html).toContain('aria-description=')
     expect(html).toContain('macOS shards are unbalanced')
   })
 
