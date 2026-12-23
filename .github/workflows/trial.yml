@@ -30,11 +30,10 @@ jobs:
           (cd web && pnpm build)
           go build -o mitoshi ./cmd/mitoshi
           printf '\ntest("fails on purpose", async ({ page }) => { await page.goto("/?demo#/"); expect(1).toBe(2) })\n' >> web/e2e/loadingPage.e2e.ts
-          vtc playwright plan layout --shards 40
-          shard=$(jq '[.plan.shards[] | select(any(.ids[]; contains("fails on purpose"))).index][0] - 1' .vtc/playwright-plan.json)
-          echo "== shard $shard"
-          if vtc playwright test --plan .vtc/playwright-plan.json --shard "$shard"; then exit 1; fi
-          tail -n 12 ".vtc/playwright/$shard/log.txt"
+          printf '          args: [loadingPage]\n' >> vtc.yml
+          vtc playwright plan layout --shards 1
+          if vtc playwright test --plan .vtc/playwright-plan.json --shard 0; then exit 1; fi
+          tail -n 12 .vtc/playwright/0/log.txt
           echo "== again, with a trace"
           if tools/gate/traces.sh; then exit 1; fi
           echo "== what is left"
