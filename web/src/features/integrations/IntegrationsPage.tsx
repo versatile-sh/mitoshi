@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
-import { href, integrationKeys, replaceHash, useRoute, type IntegrationKey } from '../../app/route'
+import { replacePlace } from '../../app/address'
+import { href, integrationKeys, useRoute, type IntegrationKey } from '../../app/route'
 import { relative } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import {
@@ -240,7 +241,7 @@ const Ghosts = () => (
 )
 
 const openIntegration = (key: IntegrationKey | null): void =>
-  replaceHash(
+  replacePlace(
     href(
       key === null
         ? { name: 'settings', tab: 'integrations' }

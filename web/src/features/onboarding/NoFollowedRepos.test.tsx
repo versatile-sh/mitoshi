@@ -49,7 +49,7 @@ describe('NoFollowedRepos', () => {
     })
 
     it('has one primary action that opens the sign-in page', () => {
-      expect(out).toMatch(/<a href="#\/login" class="route-link btn btn-primary"/)
+      expect(out).toMatch(/<a href="\/login" class="route-link btn btn-primary"/)
     })
   })
 
@@ -67,7 +67,7 @@ describe('NoFollowedRepos', () => {
 
     it('offers to switch account and does not open a repository', () => {
       expect(out).toContain('Switch account')
-      expect(out).not.toContain('href="#/r/')
+      expect(out).not.toContain('href="/r/')
     })
 
     it('names every organization the server lists', () => {

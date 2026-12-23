@@ -8,7 +8,7 @@ import { nameOf } from '../../lib/repo'
 import { sum } from '../../lib/stats'
 import { Button, Cell, ErrorState, Page, Stat, StatGrid, useFirstLoad } from '../../ui'
 import { saveCsv } from '../fleet/csv'
-import { useHashQuery } from '../fleet/useHashQuery'
+import { usePlaceQuery } from '../fleet/usePlaceQuery'
 import { useOverview } from '../overview/api'
 import type { RepoCardData } from '../overview/types'
 import {
@@ -63,9 +63,7 @@ const Figures = ({ cards, loading }: FiguresProps) => {
         info="Repositories with a workflow whose newest finished run on the default branch failed. Scheduled runs count; pull requests do not."
         {...(loading ? {} : { value: String(failing.length) })}
         tone={failing.length > 0 ? 'danger' : quiet === ALL_GREEN ? 'ok' : 'neutral'}
-        {...(first
-          ? { drill: { to: '#/repos?health=failing', label: 'List the failing repositories' } }
-          : {})}
+        {...(first ? { drill: { to: '/repos?health=failing', label: 'List the failing repositories' } } : {})}
         sub={
           first
             ? failing.length === 1 && since
@@ -81,7 +79,7 @@ const Figures = ({ cards, loading }: FiguresProps) => {
         {...(loading ? {} : { value: String(warn.length) })}
         tone={warn.length > 0 ? 'warn' : 'neutral'}
         {...(warn.length > 0
-          ? { drill: { to: '#/repos?health=warn', label: 'List the repositories that need attention' } }
+          ? { drill: { to: '/repos?health=warn', label: 'List the repositories that need attention' } }
           : {})}
         sub={
           warn.length > 0 ? someNames(warn) : failing.length > 0 ? 'No other one' : 'Nothing failed lately'
@@ -93,7 +91,7 @@ const Figures = ({ cards, loading }: FiguresProps) => {
         info="Repositories whose main workflow, the one that takes most of the run time, got at least 10% and 10 seconds slower: the median of the newer half of its runs in the range against the older half."
         {...(loading ? {} : { value: String(slower.length) })}
         tone={slower.length > 0 ? 'warn' : 'neutral'}
-        {...(most ? { drill: { to: '#/repos?slower=1', label: 'List the slower repositories' } } : {})}
+        {...(most ? { drill: { to: '/repos?slower=1', label: 'List the slower repositories' } } : {})}
         sub={
           most
             ? slower.length > 1
@@ -107,7 +105,7 @@ const Figures = ({ cards, loading }: FiguresProps) => {
         title="Failure rate"
         info="Finished runs that failed or timed out, over every branch, out of every finished run in the range."
         {...(loading ? {} : { value: finished > 0 ? pct((100 * failed) / finished) : '–' })}
-        {...(failed > 0 ? { drill: { to: '#/failures', label: 'See why they fail' } } : {})}
+        {...(failed > 0 ? { drill: { to: '/failures', label: 'See why they fail' } } : {})}
         sub={finished > 0 ? `${failed} of ${plural(finished, 'finished run')}` : 'No finished run'}
       />
     </StatGrid>
@@ -115,7 +113,7 @@ const Figures = ({ cards, loading }: FiguresProps) => {
 }
 
 const useRepoFilter = (): [RepoFilter, (next: Partial<RepoFilter>) => void] => {
-  const [query, change] = useHashQuery()
+  const [query, change] = usePlaceQuery()
   const read = useMemo(() => readRepoFilter(query), [query])
   const caughtUp = useCaughtUp()
   const [search, setSearch] = useState(read.search)

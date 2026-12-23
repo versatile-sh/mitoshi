@@ -8,7 +8,7 @@ type RunState = Pick<RunSummary, 'repo' | 'status' | 'conclusion'>
 
 vi.mock('../../app/route', async (original) => ({
   ...(await original<typeof import('../../app/route')>()),
-  useHash: () => '',
+  usePlace: () => '/',
 }))
 
 vi.mock('../../app/urlState', async (original) => ({
@@ -16,7 +16,7 @@ vi.mock('../../app/urlState', async (original) => ({
   useSearch: () => '',
 }))
 
-vi.stubGlobal('location', { hash: '', search: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 const note = (over: Partial<CoverageNote>): CoverageNote => ({
   reason: 'other_names',

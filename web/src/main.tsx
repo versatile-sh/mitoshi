@@ -4,6 +4,7 @@ import { Provider } from 'react-redux'
 import { setupListeners } from '@reduxjs/toolkit/query'
 import { setTransport } from './api/api'
 import { ConfigUnavailableError, createTransport, detectMode } from './api/transport'
+import { place } from './app/address'
 import { App } from './app/App'
 import { Unreachable } from './app/Unreachable'
 import { createStore } from './app/store'
@@ -40,7 +41,7 @@ const boot = async (root: Root) => {
   const painted = splashPainted()
   const config = await detectMode().catch((error: unknown) => {
     if (!(error instanceof ConfigUnavailableError)) throw error
-    const fallback = setupFallback(location.hash)
+    const fallback = setupFallback(place())
     if (fallback) return fallback
     root.render(<Unreachable detail={error.message} onRetry={() => void start(root)} />)
     return null

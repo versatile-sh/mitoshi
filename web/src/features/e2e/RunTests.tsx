@@ -1,9 +1,10 @@
 import { Suspense, useMemo, useState } from 'react'
 import { useRunTestsQuery, type RunKey } from '../../api/api'
+import { replacePlace } from '../../app/address'
 import { go } from '../../app/navigate'
 import { RunSurface } from '../../app/pages'
 import { useLivePollMs } from '../../app/refresh'
-import { replaceHash, runHref, type TestsFocus } from '../../app/route'
+import { runHref, type TestsFocus } from '../../app/route'
 import type { RunSummary } from '../../model/types'
 import { AtTabsEnd, Button, Cell, ErrorState, Note, Segmented } from '../../ui'
 import '../bounded.css'
@@ -79,7 +80,7 @@ export const RunTests = ({ run, state, route, jobs }: RunTestsProps) => {
   const data = report.currentData
   const runs = useMemo(() => data?.runs ?? [], [data])
   const all = useMemo(() => joinRuns(runs), [runs])
-  const onFocus = (next: TestsFocus) => replaceHash(runHref(route, { tab: 'tests', tests: next }))
+  const onFocus = (next: TestsFocus) => replacePlace(runHref(route, { tab: 'tests', tests: next }))
   const unread = !data && (report.reading || !report.isError)
   const more = useSurfaces(run, unread ? null : runs.map((r) => r.framework))
   const {

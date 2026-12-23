@@ -1,5 +1,6 @@
 import { createContext, useContext, useSyncExternalStore } from 'react'
 import { own } from '../lib/own'
+import { place } from './address'
 import { performanceHref, performanceRoute, type PerformanceRoute } from './performance'
 import { LAST_REPO_KEY, readStored, writeStored } from './persist'
 import { replayFocus, replayQuery, type ReplayFocus } from './replayFocus'
@@ -159,7 +160,7 @@ export type Route =
   | { name: 'sinks' }
 
 const splitHash = (hash: string): { path: string; query: URLSearchParams } => {
-  const raw = hash.replace(/^#\/?/, '')
+  const raw = hash.replace(/^\/?/, '')
   const at = raw.indexOf('?')
   return {
     path: at === -1 ? raw : raw.slice(0, at),
@@ -334,12 +335,12 @@ const testViewsBefore: Readonly<Record<string, string>> = {
 }
 
 const resultsHref = (r: ResultsRoute): string => {
-  if (r.repo && r.test) return `#/tests/results/${r.repo}/test/${encodeURIComponent(r.test)}`
+  if (r.repo && r.test) return `/tests/results/${r.repo}/test/${encodeURIComponent(r.test)}`
   const tab = r.tab ?? 'overview'
   const q = new URLSearchParams(tab === 'overview' ? {} : { tab })
   for (const [k, v] of Object.entries(focusIn(tab, r.repo, r))) q.set(k, v)
   const rest = q.toString()
-  return `#/tests${r.repo ? `/results/${r.repo}` : ''}${rest ? `?${rest}` : ''}`
+  return `/tests${r.repo ? `/results/${r.repo}` : ''}${rest ? `?${rest}` : ''}`
 }
 
 const tabAliases: Record<string, RepoTab> = {
@@ -529,33 +530,33 @@ const repoHref = (
   view: RunsView = {},
 ): string =>
   !repo
-    ? '#/repos'
+    ? '/repos'
     : tab === 'overview'
-      ? `#/r/${repo}`
-      : `#/r/${repo}/${tab}${repoQuery(tab, state, pick, view)}`
+      ? `/r/${repo}`
+      : `/r/${repo}/${tab}${repoQuery(tab, state, pick, view)}`
 
 const withFilters = (query: string | undefined): string => (query ? `?${query}` : '')
 
 export const href = (r: Route): string => {
   switch (r.name) {
     case 'overview':
-      return r.tab ? `#/?tab=${r.tab}` : '#/'
+      return r.tab ? `/?tab=${r.tab}` : '/'
     case 'repos':
-      return `#/repos${withFilters(r.query)}`
+      return `/repos${withFilters(r.query)}`
     case 'repo':
       return repoHref(r.repo, r.tab, r.state, r, r)
     case 'runs':
-      return r.repo ? repoHref(r.repo, 'runs', undefined, {}, r) : `#/runs${runsQuery(r)}`
+      return r.repo ? repoHref(r.repo, 'runs', undefined, {}, r) : `/runs${runsQuery(r)}`
     case 'prs':
-      return r.repo ? repoHref(r.repo, 'prs') : `#/prs${withFilters(r.query)}`
+      return r.repo ? repoHref(r.repo, 'prs') : `/prs${withFilters(r.query)}`
     case 'flaky':
-      return `#/tests/flaky${r.repo ? `/${r.repo}` : ''}`
+      return `/tests/flaky${r.repo ? `/${r.repo}` : ''}`
     case 'profile':
-      return `#/tests/speed${r.repo ? `/${r.repo}` : ''}`
+      return `/tests/speed${r.repo ? `/${r.repo}` : ''}`
     case 'e2e':
       return resultsHref(r)
     case 'interface':
-      return `#/tests/interface${r.repo ? `/${r.repo}` : ''}`
+      return `/tests/interface${r.repo ? `/${r.repo}` : ''}`
     case 'trends':
     case 'queue':
     case 'cost':
@@ -563,37 +564,37 @@ export const href = (r: Route): string => {
     case 'tuning':
       return performanceHref(r)
     case 'failures':
-      return `#/failures${withFilters(r.query)}`
+      return `/failures${withFilters(r.query)}`
     case 'pick':
-      return `#/${r.tab}${withFilters(r.query)}`
+      return `/${r.tab}${withFilters(r.query)}`
     case 'run':
-      return `#/run/${r.repo}/${r.id}/${r.attempt}${focusQuery(r)}`
+      return `/run/${r.repo}/${r.id}/${r.attempt}${focusQuery(r)}`
     case 'pr':
-      return `#/pr/${r.repo}/${r.number}${prQuery(r)}`
+      return `/pr/${r.repo}/${r.number}${prQuery(r)}`
     case 'notfound':
-      return '#/'
+      return '/'
     case 'local':
-      return '#/local'
+      return '/local'
     case 'alerting':
-      return `#/alerting/${r.tab ?? 'rules'}`
+      return `/alerting/${r.tab ?? 'rules'}`
     case 'rules':
-      return '#/alerting/rules'
+      return '/alerting/rules'
     case 'sinks':
-      return '#/alerting/sinks'
+      return '/alerting/sinks'
     case 'settings':
-      return `${r.tab ? `#/settings/${r.tab}` : '#/settings'}${r.query ? `?${r.query}` : ''}`
+      return `${r.tab ? `/settings/${r.tab}` : '/settings'}${r.query ? `?${r.query}` : ''}`
     case 'login': {
       const q = new URLSearchParams()
       for (const k of ['error', 'reason', 'provider', 'request'] as const) if (r[k]) q.set(k, r[k])
       const rest = q.toString()
-      return rest ? `#/login?${rest}` : '#/login'
+      return rest ? `/login?${rest}` : '/login'
     }
     case 'setup': {
       const q = new URLSearchParams()
       if (r.token) q.set('token', r.token)
       if (r.error) q.set('error', r.error)
       const rest = q.toString()
-      return rest ? `#/setup?${rest}` : '#/setup'
+      return rest ? `/setup?${rest}` : '/setup'
     }
     default:
       return unreachable(r)
@@ -648,7 +649,7 @@ const legacyHeads = new Set([
 ])
 
 /** The current form of a link written before a rename, or the hash itself when it is already current. */
-export const canonicalHash = (hash: string): string => {
+export const canonicalPlace = (hash: string): string => {
   const { path, query } = splitHash(hash)
   const parts = path.split('/').filter(Boolean)
   const head = parts[0] ?? ''
@@ -664,13 +665,13 @@ export const canonicalHash = (hash: string): string => {
 let lastRepo = readStored(LAST_REPO_KEY) ?? ''
 
 const settle = (): void => {
-  const hash = location.hash
+  const hash = place()
   const repo = repoOf(parseRoute(hash))
   if (repo && repo !== lastRepo) {
     lastRepo = repo
     writeStored(LAST_REPO_KEY, repo)
   }
-  const next = canonicalHash(hash)
+  const next = canonicalPlace(hash)
   if (next !== hash) history.replaceState(history.state, '', `${location.pathname}${location.search}${next}`)
 }
 
@@ -707,14 +708,14 @@ export const routeOf = (hash: string): Route => {
 const ShownHash = createContext<string | null>(null)
 
 /** Holds the hash the page tree renders, so a page keeps one route while the next page loads. */
-export const ShownHashProvider = ShownHash.Provider
+export const ShownPlaceProvider = ShownHash.Provider
 
 /** True while the page on screen renders the address in the bar, false for the instant a deferred render still lags behind it. */
 export const useAddressShown = (): boolean => {
   const shown = useContext(ShownHash)
   return useSyncExternalStore(
     subscribe,
-    () => shown === null || shown === location.hash,
+    () => shown === null || shown === place(),
     () => true,
   )
 }
@@ -722,21 +723,21 @@ export const useAddressShown = (): boolean => {
 /** The same question for a part of the page, asked while it is drawn: it is drawn again anyway once the page has caught up, so it does not listen. */
 export const useCaughtUp = (): boolean => {
   const shown = useContext(ShownHash)
-  return shown === null || shown === location.hash
+  return shown === null || shown === place()
 }
 
 /** The location hash; inside a page, the one that page renders, whatever the bar says meanwhile. */
-export const useHash = (): string => {
+export const usePlace = (): string => {
   const shown = useContext(ShownHash)
   return useSyncExternalStore(
     subscribe,
-    () => shown ?? location.hash,
+    () => shown ?? place(),
     () => shown ?? '',
   )
 }
 
 /** The route of the location hash. */
-export const useRoute = (): Route => routeOf(useHash())
+export const useRoute = (): Route => routeOf(usePlace())
 
 /** One fact of the route, such as the page it names: its reader is drawn again only when that fact changes. */
 export const useRouteFact = <T extends string | number | boolean | null | undefined>(
@@ -745,7 +746,7 @@ export const useRouteFact = <T extends string | number | boolean | null | undefi
   const shown = useContext(ShownHash)
   return useSyncExternalStore(
     subscribe,
-    () => factOf(routeOf(shown ?? location.hash)),
+    () => factOf(routeOf(shown ?? place())),
     () => factOf(routeOf(shown ?? '')),
   )
 }
@@ -756,8 +757,8 @@ export const runHref = (r: { repo: string; id: number; attempt: number }, focus:
   href({ name: 'run', repo: r.repo, id: r.id, attempt: r.attempt, ...focus })
 
 /** Rewrites the hash without a history entry and wakes every hash reader. */
-export const replaceHash = (next: string): void => {
-  if (next === location.hash) return
+export const replacePlace = (next: string): void => {
+  if (next === place()) return
   const oldURL = location.href
   history.replaceState(history.state, '', `${location.pathname}${location.search}${next}`)
   dispatchEvent(new HashChangeEvent('hashchange', { oldURL, newURL: location.href }))

@@ -1,8 +1,9 @@
 import { useMemo, type ReactNode } from 'react'
+import { replacePlace } from '../../app/address'
 import { useConfig } from '../../app/config'
 import { go } from '../../app/navigate'
 import { deliveryLists, type DeliveryList, type PerformanceRoute } from '../../app/performance'
-import { href, replaceHash, runHref } from '../../app/route'
+import { href, runHref } from '../../app/route'
 import { TimeSeries } from '../../lib/chart'
 import { dateTime, duration, plural, shortSha } from '../../lib/format'
 import { useNow } from '../../lib/now'
@@ -617,7 +618,7 @@ const Lists = ({
             label="List"
             value={list}
             options={deliveryLists.map((l) => ({ value: l, label: `${listNames[l].title} ${counts[l]}` }))}
-            onChange={(v) => replaceHash(listHref(route, v))}
+            onChange={(v) => replacePlace(listHref(route, v))}
           />
           {named ? null : <CsvLink to={csv(list)} part />}
         </>

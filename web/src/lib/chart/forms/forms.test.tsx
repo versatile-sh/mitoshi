@@ -7,7 +7,7 @@ import { RankBars, RANK_MAX } from './RankBars'
 import { TimeSeries } from './TimeSeries'
 import type { Series } from './types'
 
-vi.stubGlobal('location', { hash: '', search: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 const html = (node: ReactNode): string => renderToStaticMarkup(node)
 
@@ -108,7 +108,7 @@ describe('HeatGrid', () => {
 
 describe('RankBars', () => {
   const rows = [
-    { id: 'a', label: 'e2e / shard <1>', value: 120, note: '3 runs', to: '#/runs' },
+    { id: 'a', label: 'e2e / shard <1>', value: 120, note: '3 runs', to: '/runs' },
     { id: 'b', label: 'lint', value: 30 },
   ]
 
