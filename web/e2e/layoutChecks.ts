@@ -329,7 +329,7 @@ export const layoutChecks = (): LayoutResult => {
   probe.remove()
   const stacked = 52 * parseFloat(getComputedStyle(document.documentElement).fontSize)
   for (const el of all) {
-    if (!el.matches('.cell') || el.closest(IGNORE) || el.matches(':fullscreen')) continue
+    if (!el.matches('.cell') || el.closest(IGNORE) || el.matches('[data-large]')) continue
     const body = [...el.children].find((c) => c.classList.contains('cell-body'))
     if (!body || (el.closest('.page')?.clientWidth ?? Infinity) < stacked) continue
     const rect = el.getBoundingClientRect()
