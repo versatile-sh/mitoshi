@@ -9,10 +9,19 @@ const CONTROLS =
 /** The element id of a setting, which the search and a link with `?at=` go to. */
 export const settingId = (id: string): string => `set-${id}`
 
+/** The row of a setting, while it is on the page. */
+export const settingRow = (id: string): HTMLElement | null => document.getElementById(settingId(id))
+
+/** The control of a row, or a link in its help where it has none. */
+export const settingControl = (row: HTMLElement | null): HTMLElement | null =>
+  row?.querySelector('.st-control')?.querySelector<HTMLElement>(CONTROLS) ??
+  row?.querySelector<HTMLElement>(CONTROLS) ??
+  null
+
 /** Brings a setting into view, puts the focus on its control and lights the row for a moment. */
 export const showSetting = (row: HTMLElement): void => {
   row.scrollIntoView({ block: 'center', behavior: scrollBehavior() })
-  row.querySelector<HTMLElement>(CONTROLS)?.focus({ preventScroll: true })
+  settingControl(row)?.focus({ preventScroll: true })
   if (typeof row.animate === 'function')
     row.animate([{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0 }], {
       duration: FLASH_MS,

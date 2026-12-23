@@ -1,8 +1,8 @@
-import { createContext, useContext, useId, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useId, useState, type ReactNode } from 'react'
 import type { SettingsTab } from '../../app/route'
 import { Cell, Icon } from '../../ui'
 import { Finder } from './Finder'
-import { settingId, useShownSetting } from './settingAnchor'
+import { settingControl, settingId, settingRow, useShownSetting } from './settingAnchor'
 import { settingsTabInfo } from './tabs'
 import './sheet.css'
 
@@ -23,6 +23,46 @@ const Lead = ({ text, locked }: { text: string; locked: string }) => (
   </span>
 )
 
+export type SheetFormProps = {
+  className?: string
+  /** Why nothing in it can be changed; the rows are greyed out and say it. */
+  locked?: string
+  /** The row whose control takes the focus, for a form that a person asked for. */
+  first?: string | undefined
+  onSave?: (() => void) | undefined
+  children: ReactNode
+}
+
+/** What holds the rows of a form and the foot that saves them: a section of Settings, a panel beside a list, or a sheet over it. The rows answer to the room they have there. */
+export const SheetForm = ({ className = '', locked = '', first, onSave, children }: SheetFormProps) => {
+  const name = `st-sheet ${className}`.trim()
+  const [start] = useState(first)
+  useEffect(
+    function focusFirstRow() {
+      if (start) settingControl(settingRow(start))?.focus({ preventScroll: true })
+    },
+    [start],
+  )
+  return (
+    <Locked.Provider value={locked}>
+      {onSave ? (
+        <form
+          className={name}
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault()
+            onSave()
+          }}
+        >
+          {children}
+        </form>
+      ) : (
+        <div className={name}>{children}</div>
+      )}
+    </Locked.Provider>
+  )
+}
+
 export type SheetProps = {
   tab: SettingsTab
   /** Why nothing here can be changed. */
@@ -36,27 +76,13 @@ export type SheetProps = {
 /** One section of Settings: what it is for and the search on top, its groups in the one part that scrolls, and the foot that saves. */
 export const Sheet = ({ tab, locked = '', foot, onSave, children }: SheetProps) => {
   const { label, lead } = settingsTabInfo(tab)
-  const inside = (
-    <Locked.Provider value={locked}>
+  return (
+    <SheetForm className="is-section" locked={locked} onSave={onSave}>
       <Cell size="fill" title={label} meta={<Lead text={lead} locked={locked} />} actions={<Finder />}>
         {children}
       </Cell>
       {locked ? null : foot}
-    </Locked.Provider>
-  )
-  return onSave ? (
-    <form
-      className="st-sheet"
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault()
-        onSave()
-      }}
-    >
-      {inside}
-    </form>
-  ) : (
-    <div className="st-sheet">{inside}</div>
+    </SheetForm>
   )
 }
 
