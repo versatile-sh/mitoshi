@@ -189,7 +189,11 @@ func (s *source) withJobs(ctx context.Context, run model.Run) (model.Run, error)
 }
 
 func (s *source) GetRun(ctx context.Context, repo string, id int64, attempt int) (model.Run, error) {
-	if run, ok := listedRun(ctx, repo, id, attempt); ok {
+	run, listed := listedRun(ctx, repo, id, attempt)
+	if !listed {
+		run, listed = s.runAsListed(ctx, repo, id, attempt)
+	}
+	if listed {
 		return s.withJobs(ctx, run)
 	}
 	base, err := repoPath(repo)

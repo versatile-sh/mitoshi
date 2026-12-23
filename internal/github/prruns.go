@@ -51,8 +51,6 @@ func newestRunFirst(a, b model.Run) int {
 	return cmp.Or(b.CreatedAt.Compare(a.CreatedAt), cmp.Compare(b.ID, a.ID))
 }
 
-// PullRequestBranch reads the newest runs of the branch of a pull request in one request after the pull request itself, without those of the same branch name in another fork.
-// The runs of a closed pull request that have all ended are checked once an hour until it is opened again.
 func (p *prSource) PullRequestBranch(ctx context.Context, repo string, number int) (model.PRBranch, error) {
 	pr, err := p.readPR(ctx, repo, number)
 	if err != nil {

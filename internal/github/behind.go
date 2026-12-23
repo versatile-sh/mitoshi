@@ -27,7 +27,6 @@ type question struct {
 	ask       func(ctx context.Context) trail.Outcome
 }
 
-// behind holds the questions asked behind the answers: 4 at a time, at most 256 waiting, one per address, none twice within its gap.
 type behind struct {
 	mu      sync.Mutex
 	base    context.Context
@@ -84,7 +83,6 @@ func (b *behind) outdatedLocked(repo string, at time.Time) bool {
 	return ok && !at.After(changed)
 }
 
-// check queues q behind the answer under ctx unless it was asked within its gap or the budget is paused; the answer is recorded as being checked.
 func (c *Client) check(ctx context.Context, q question) {
 	g := c.budget()
 	paused := g != nil && g.Pace().Paused

@@ -58,7 +58,7 @@ import (
 	"github.com/versatile-sh/mitoshi/web"
 )
 
-// Deps are the collaborators of a Server; only Hub is required.
+// Deps are the collaborators of a Server; only Hub is required. Facts keeps what was read out of job logs, nil in memory only.
 type Deps struct {
 	Hub           core.Hub
 	Store         model.Store
@@ -71,6 +71,7 @@ type Deps struct {
 	Export        *export.Exporter
 	Branches      *model.BranchBook
 	LocalStore    model.Store
+	Facts         model.Cache
 	E2E           *e2e.Service
 	ExtraRepos    func() []string
 	PRs           model.PRSource
@@ -490,6 +491,7 @@ func (s *Server) newAPI() *api.Handlers {
 		Now:           s.now,
 		Hub:           s.deps.Hub,
 		LocalStore:    s.deps.LocalStore,
+		Facts:         s.deps.Facts,
 		Store:         s.deps.Store,
 		Source:        s.deps.Source,
 		Samples:       s.deps.Samples,

@@ -14,8 +14,10 @@ import (
 
 const touchEvery = time.Hour
 
-// PruneCache removes the oldest entries until the bodies fit in maxBytes and returns how many it removed.
-func (m *memory) PruneCache(_ context.Context, maxBytes int64) (int, error) {
+func (m *memory) PruneCache(_ context.Context, kind string, maxBytes int64) (int, error) {
+	if kind != "" && !validCacheKind(kind) {
+		return 0, ErrInvalidRef
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	type slot struct {
@@ -26,6 +28,9 @@ func (m *memory) PruneCache(_ context.Context, maxBytes int64) (int, error) {
 	slots := make([]slot, 0, len(m.cache))
 	var total int64
 	for k, e := range m.cache {
+		if kind != "" && !strings.HasPrefix(k, cacheSlot(kind, "")) {
+			continue
+		}
 		slots = append(slots, slot{k, e.At, int64(len(e.Body))})
 		total += int64(len(e.Body))
 	}
@@ -49,8 +54,10 @@ func (f *fileStore) touch(path string, info fs.FileInfo) {
 	}
 }
 
-// PruneCache removes the least recently used cache files until they fit in maxBytes and returns how many it removed.
-func (f *fileStore) PruneCache(ctx context.Context, maxBytes int64) (int, error) {
+func (f *fileStore) PruneCache(ctx context.Context, kind string, maxBytes int64) (int, error) {
+	if kind != "" && !validCacheKind(kind) {
+		return 0, ErrInvalidRef
+	}
 	type entry struct {
 		path string
 		mod  time.Time
@@ -58,7 +65,7 @@ func (f *fileStore) PruneCache(ctx context.Context, maxBytes int64) (int, error)
 	}
 	var files []entry
 	var total int64
-	root := filepath.Join(f.dir, cacheDirName)
+	root := filepath.Join(f.dir, cacheDirName, kind)
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if os.IsNotExist(err) {
@@ -69,7 +76,7 @@ func (f *fileStore) PruneCache(ctx context.Context, maxBytes int64) (int, error)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		if d.IsDir() || !strings.HasSuffix(path, ".json") {
+		if d.IsDir() || !strings.HasSuffix(path, packedCacheExt) && !strings.HasSuffix(path, plainCacheExt) {
 			return nil
 		}
 		info, err := d.Info()
@@ -98,14 +105,16 @@ func (f *fileStore) PruneCache(ctx context.Context, maxBytes int64) (int, error)
 	return removed, nil
 }
 
-// PruneCache removes the oldest entries until the bodies fit in maxBytes and returns how many it removed.
-func (p *postgres) PruneCache(ctx context.Context, maxBytes int64) (int, error) {
+func (p *postgres) PruneCache(ctx context.Context, kind string, maxBytes int64) (int, error) {
+	if kind != "" && !validCacheKind(kind) {
+		return 0, ErrInvalidRef
+	}
 	removed := 0
 	err := p.withTenant(ctx, systemTenant, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `DELETE FROM cache_entries c USING (
 			SELECT kind, key, SUM(octet_length(body)) OVER (ORDER BY at DESC, kind, key) AS running
-			FROM cache_entries WHERE tenant = $1
-		) o WHERE c.tenant = $1 AND c.kind = o.kind AND c.key = o.key AND o.running > $2::bigint`, systemTenant, maxBytes)
+			FROM cache_entries WHERE tenant = $1 AND ($3::text = '' OR kind = $3)
+		) o WHERE c.tenant = $1 AND c.kind = o.kind AND c.key = o.key AND o.running > $2::bigint`, systemTenant, maxBytes, kind)
 		removed = int(tag.RowsAffected())
 		return err
 	})

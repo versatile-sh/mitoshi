@@ -136,6 +136,24 @@ func listedRun(ctx context.Context, repo string, id int64, attempt int) (model.R
 	return run, ok && run.Repo == repo && run.ID == id && run.Attempt == attempt && attempt > 0
 }
 
+type asListedKey struct{}
+
+// AsListed lets GetRun under ctx take a finished first attempt from the stored list that named it, so that GitHub is asked only for its jobs.
+// It is for reports over many runs: the times that the run itself tells can differ by a second.
+func AsListed(ctx context.Context) context.Context {
+	return context.WithValue(ctx, asListedKey{}, true)
+}
+
+func (s *source) runAsListed(ctx context.Context, repo string, id int64, attempt int) (model.Run, bool) {
+	if ctx.Value(asListedKey{}) == nil || attempt != 1 {
+		return model.Run{}, false
+	}
+	w, ok := s.c.toldByList(ctx, repo, id)
+	run := convertRun(w, s.now())
+	run.Repo = repo
+	return run, ok
+}
+
 func (s *source) askDefs(ctx context.Context, run model.Run) func(*model.Run) {
 	if ctx.Value(noDefsKey{}) != nil {
 		return func(*model.Run) {}

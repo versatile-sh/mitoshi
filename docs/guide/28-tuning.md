@@ -90,7 +90,7 @@ Choose a repository for the rest:
 | **Does the cache pay** | The time to restore and save against the time that installs take less with a hit. A job is judged only when its runs show both a hit and a miss |
 | **What to change** | A shorter retention, or caches saved on the default branch only |
 
-**Did a run hit its cache?** The log of each job says it: `GET /api/run/cache` gives, for each step, a hit with the key asked for, a partial hit from a restore key, a miss or a save, with the size and the time.
+**Did a run hit its cache?** The log of each job says it: `GET /api/run/cache` gives, for each step, a hit with the key asked for, a partial hit from a restore key, a miss or a save, with the size and the time. A local `mitoshi serve` reads the logs of a finished run once, in one request, and keeps what they said: an older run still shows it when GitHub has deleted its logs.
 
 A cache that a pull request saves can be read by that pull request alone. Many of them push out the caches everybody uses.
 

@@ -117,8 +117,12 @@ describe('the menu of a run', () => {
   })
 })
 
+const jobAt = runHref(key, { tab: 'jobs', job: 7 })
+
+const logOf = (more: Parameters<typeof aJob>[1]) => entry(menu(jobAt, { job: aJob(7, more) }), 'log')
+
 describe('the menu of a job', () => {
-  const address = runHref(key, { tab: 'jobs', job: 7 })
+  const address = jobAt
 
   it('offers its failing lines when it failed, or when nobody knows', () => {
     expect(labels(menu(address, { job: aJob(7, { conclusion: 'failure' }) }))).toEqual([
@@ -131,6 +135,13 @@ describe('the menu of a job', () => {
 
   it('opens its log in the app', () => {
     expect(entry(menu(address), 'log')?.act).toEqual({ kind: 'go', to: logHref(key, 7) })
+  })
+
+  it('has no way to a log that is not there', () => {
+    expect(logOf({})).toBeDefined()
+    expect(logOf({ status: 'in_progress', conclusion: '' })).toBeDefined()
+    expect(logOf({ conclusion: 'skipped' })).toBeUndefined()
+    expect(logOf({ status: 'queued', conclusion: '', started_at: '' })).toBeUndefined()
   })
 
   it('opens beside the canvas or the timeline it was found on', () => {
@@ -178,6 +189,34 @@ describe('the menu of a step', () => {
     expect(command('Unit tests', { conclusion: 'skipped' })).toBeUndefined()
     expect(command('Unit tests', { status: 'in_progress' })).toBeUndefined()
     expect(command('Unit tests', {}, { status: 'in_progress' })).toBeUndefined()
+  })
+})
+
+describe('the menu of a step without a log', () => {
+  const address = logHref(key, 7, { step: 3 })
+  const of = (more: Parameters<typeof aStep>[2], at = address) =>
+    menu(at, { step: aStep(3, 'Unit tests', more), job: aJob(7) })
+
+  it('leads only to GitHub and says why', () => {
+    const [only, ...rest] = of({ conclusion: 'skipped' })
+    expect(rest).toEqual([])
+    expect(only?.entries.map((e) => e.label)).toEqual(['Open step on GitHub'])
+    expect(only?.note).toContain('Skipped')
+  })
+
+  it('says of one that waits for its turn that it has not started', () => {
+    for (const status of ['queued', 'pending'] as const)
+      expect(of({ status, conclusion: '' })[0]?.note).toContain('Not started')
+  })
+
+  it('leads to its job when GitHub does not know it', () => {
+    const local = logHref({ ...key, repo: 'local/web' }, 7, { step: 3 })
+    expect(of({ conclusion: 'skipped' }, local)[0]?.entries.map((e) => e.label)).toEqual(['Open job'])
+  })
+
+  it('leaves a running and a failed step their log', () => {
+    expect(entry(of({ status: 'in_progress', conclusion: '' }), 'open')?.label).toBe('Open step log')
+    expect(entry(of({ conclusion: 'failure' }), 'open')?.label).toBe('Open step log')
   })
 })
 

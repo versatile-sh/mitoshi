@@ -191,7 +191,6 @@ func (s *Handlers) mayKnow(r *http.Request, path string) bool {
 	return code == 0
 }
 
-// pageStream tells a page that reads no single repository what the checks behind its answers found, and that a followed run changed.
 func (s *Handlers) pageStream(w http.ResponseWriter, r *http.Request) {
 	reader, page := s.deps.Answers.Reader(r)
 	if !page {

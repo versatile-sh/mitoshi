@@ -1,4 +1,5 @@
 import { median } from '../../lib/stats'
+import { isUpdates } from '../../lib/workflow'
 import { isFailedItem } from '../../model/conclusion'
 import type { RunSummary } from '../../model/types'
 import type { RepoWorkflow } from './types'
@@ -25,6 +26,8 @@ const stamp = (r: RunSummary): number => {
 
 const newestFirst = (runs: RunSummary[]): RunSummary[] => runs.toSorted((a, b) => stamp(b) - stamp(a))
 
+const DEPENDABOT = 'dynamic/dependabot/'
+
 const byName = (set: RunSummary[], name: string): RunSummary[] => set.filter((r) => r.workflow === name)
 
 const statsOf = (runs: RunSummary[]): Pick<WorkflowRow, 'total' | 'finished' | 'passRate' | 'medianS'> => {
@@ -47,7 +50,9 @@ export const workflowRows = (
   runs: RunSummary[],
   inRange: RunSummary[],
 ): WorkflowRow[] => {
-  const registered = (listed ?? []).map((w) => ({
+  const updates = runs.some((r) => isUpdates(r.workflow))
+  const own = (listed ?? []).filter((w) => !(updates && w.path.startsWith(DEPENDABOT)))
+  const registered = own.map((w) => ({
     name: w.name,
     path: w.path || null,
     disabled: w.disabled,
