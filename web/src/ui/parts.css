@@ -1135,6 +1135,7 @@ a.row-link {
     position: sticky;
     inset-block-start: var(--page-stick, 0px);
     z-index: var(--z-sticky);
+    background: var(--canvas);
   }
   .cell[data-panel-size='flow']:has(> .cell-head .segmented-host) > .cell-body {
     --bar-h: calc(var(--control-height) + var(--space-2) * 2 + 1px);
