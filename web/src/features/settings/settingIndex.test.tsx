@@ -59,7 +59,7 @@ const ai = must(
 const saver = { save: () => {}, saving: false, saved: false, error: undefined, reload: () => {} }
 
 beforeEach(() =>
-  vi.stubGlobal('location', { hash: '', search: '', hostname: 'localhost', href: 'http://localhost/' }),
+  vi.stubGlobal('location', { pathname: '/', search: '', hostname: 'localhost', href: 'http://localhost/' }),
 )
 
 const sections: [SettingsTab, ReactElement][] = [
@@ -114,7 +114,7 @@ describe('the settings a person can search for', () => {
 
   it('lead to an address that opens the section and names the row', () => {
     const entry = must(settingEntries(everyone, doc).find((e) => e.id === 'PAR001.ratio'))
-    expect(settingHref(entry)).toBe('#/settings/detectors?at=PAR001.ratio')
+    expect(settingHref(entry)).toBe('/settings/detectors?at=PAR001.ratio')
     expect(parseRoute(settingHref(entry))).toMatchObject({ name: 'settings', tab: 'detectors' })
   })
 

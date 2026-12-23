@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { parseRoute, useHash } from '../../app/route'
+import { parseRoute, usePlace } from '../../app/route'
 import { EASE, scrollBehavior } from '../../lib/motion'
 
 const FLASH_MS = 1600
@@ -32,7 +32,7 @@ export const showSetting = (row: HTMLElement): void => {
 
 /** The setting that the address names with `?at=`, or with the `?open=` of an older link. */
 export const useSettingAt = (): string | null => {
-  const route = parseRoute(useHash())
+  const route = parseRoute(usePlace())
   if (route.name !== 'settings') return null
   const asked = new URLSearchParams(route.query)
   return asked.get('at') ?? asked.get('open')

@@ -53,7 +53,7 @@ const needed: Needed = (state) => asked.needed?.(state) ?? []
 
 beforeAll(async () => {
   serveSamples()
-  drawn(<Page />, `#/r/${REPO}/overview`)
+  drawn(<Page />, `/r/${REPO}/overview`)
   store = await readAhead(needed, repoTabs)
 }, 30_000)
 
@@ -62,7 +62,7 @@ afterAll(stopSamples)
 describe('a tab of a repository', () => {
   for (const tab of repoTabs)
     it(`opens with its answer: ${tab}`, () => {
-      const hash = `#/r/${REPO}/${tab}`
+      const hash = `/r/${REPO}/${tab}`
       expect(drawn(tabs[tab], hash)).toMatch(placeholder)
       expect(drawn(tabs[tab], hash, store)).not.toMatch(placeholder)
     })
@@ -72,6 +72,6 @@ describe('a tab of a repository', () => {
   }, 30_000)
 
   it('has the log lines of the failure that stands open', () => {
-    expect(drawn(tabs.failures, `#/r/${REPO}/failures`, store)).toContain('aria-label="Log lines"')
+    expect(drawn(tabs.failures, `/r/${REPO}/failures`, store)).toContain('aria-label="Log lines"')
   })
 })

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { Provider } from 'react-redux'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { ConfigProvider } from '../../app/config'
-import { ShownHashProvider } from '../../app/route'
+import { ShownPlaceProvider } from '../../app/route'
 import { createStore } from '../../app/store'
 import type { Threshold } from '../settings/model'
 import { AddRule, RulesTab } from './RulesTab'
@@ -14,7 +14,7 @@ vi.mock('../../app/urlState', async (original) => ({
   useSearch: () => '',
 }))
 
-vi.stubGlobal('location', { hash: '', search: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 const ratio: Threshold = {
   key: 'ratio',
@@ -84,7 +84,7 @@ const render = (body: ReactNode, { mode = 'local', at = '' }: Page = {}): string
   renderToStaticMarkup(
     <Provider store={createStore()}>
       <ConfigProvider value={{ mode, repos: [] }}>
-        <ShownHashProvider value={`#/alerting/rules${at}`}>{body}</ShownHashProvider>
+        <ShownPlaceProvider value={`/alerting/rules${at}`}>{body}</ShownPlaceProvider>
       </ConfigProvider>
     </Provider>,
   )
@@ -175,7 +175,7 @@ describe('RulesTab', () => {
   it('leads from a rule of an extension to the extension', () => {
     const { rule: _, ...bare } = own
     const html = markup({ rules: [{ ...bare, extension: 'slow-tests' }], edit })
-    expect(html).toContain('href="#/settings/extensions?at=x-slow-tests"')
+    expect(html).toContain('href="/settings/extensions?at=x-slow-tests"')
     expect(html).not.toContain('id="set-rule-title"')
   })
 })

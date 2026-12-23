@@ -20,7 +20,7 @@ export const emptyFilters: AuditFilters = {
   until: '',
 }
 
-const base = '#/settings/audit'
+const base = '/settings/audit'
 
 const queryOf = (hash: string): URLSearchParams => {
   const at = hash.indexOf('?')
@@ -29,7 +29,7 @@ const queryOf = (hash: string): URLSearchParams => {
 
 const date = (v: string | null): string => (v !== null && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '')
 
-/** Reads the audit filters from a hash such as `#/settings/audit?actor=ana&decision=deny`. */
+/** Reads the audit filters from a hash such as `/settings/audit?actor=ana&decision=deny`. */
 export const readFilters = (hash: string): AuditFilters => {
   const q = queryOf(hash)
   const decision = q.get('decision')
@@ -54,7 +54,7 @@ export const askedParams = (f: AuditFilters, zone: string): Record<string, strin
 })
 
 /** The hash that holds exactly the non-empty filters. */
-export const filtersHash = (f: AuditFilters): string => {
+export const filtersPlace = (f: AuditFilters): string => {
   const q = new URLSearchParams(filterParams(f)).toString()
   return q ? `${base}?${q}` : base
 }

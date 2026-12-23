@@ -5,7 +5,7 @@ import { Choice } from '../settings/Choice'
 import {
   emptyFilters,
   filterParams,
-  filtersHash,
+  filtersPlace,
   isFiltered,
   type AuditFilters,
   type Decision,
@@ -70,8 +70,8 @@ export const FilterForm = ({ applied, onAgain }: FilterFormProps) => {
       aria-label="Filter the events"
       onSubmit={(e) => {
         e.preventDefault()
-        if (filtersHash(draft) === filtersHash(applied)) onAgain()
-        else go(filtersHash(draft))
+        if (filtersPlace(draft) === filtersPlace(applied)) onAgain()
+        else go(filtersPlace(draft))
       }}
     >
       <div className="au-first">
@@ -120,7 +120,7 @@ export const FilterForm = ({ applied, onAgain }: FilterFormProps) => {
               disabled={!isFiltered(applied) && !isFiltered(draft)}
               onClick={() => {
                 setDraft(emptyFilters)
-                if (isFiltered(applied)) go(filtersHash(emptyFilters))
+                if (isFiltered(applied)) go(filtersPlace(emptyFilters))
               }}
             >
               Clear

@@ -56,7 +56,7 @@ const NONE = 'This server uses none.'
 
 const signOut = (html: string): string => /<button[^>]*aria-label="Sign ana out"[^>]*>/.exec(html)?.[0] ?? ''
 
-beforeEach(() => vi.stubGlobal('location', { hash: '', search: '', href: 'https://ci.acme.com/' }))
+beforeEach(() => vi.stubGlobal('location', { pathname: '/', search: '', href: 'https://ci.acme.com/' }))
 
 describe('the lines that give a role', () => {
   it('can be changed and added to where the server keeps them', () => {

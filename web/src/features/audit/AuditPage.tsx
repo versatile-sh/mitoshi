@@ -1,6 +1,6 @@
 import { useCallback, useContext, useMemo } from 'react'
 import { useConfig } from '../../app/config'
-import { useHash } from '../../app/route'
+import { usePlace } from '../../app/route'
 import { useFirstRows, roomFor } from '../../lib/firstRows'
 import { plural } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
@@ -15,7 +15,7 @@ import { exportUrl, useAuditChainQuery, useAuditPageInfiniteQuery } from './api'
 import { chainLook, type AuditPageData } from './derive'
 import { EventRow } from './EventRow'
 import { FilterForm } from './FilterForm'
-import { filtersHash, isFiltered, readFilters, type AuditFilters } from './filters'
+import { filtersPlace, isFiltered, readFilters, type AuditFilters } from './filters'
 import { byDay, dayOf, dayText, visitsOf, type Visit } from './visits'
 import './audit.css'
 
@@ -158,9 +158,9 @@ const Log = ({ filters, query }: { filters: AuditFilters; query: AuditQuery }) =
             ? 'Only the ones that fit, the newest first.'
             : 'The newest first. Reading them is an event too.'
         }
-        tools={<FilterForm key={filtersHash(filters)} applied={filters} onAgain={again} />}
+        tools={<FilterForm key={filtersPlace(filters)} applied={filters} onAgain={again} />}
       >
-        <Events key={filtersHash(filters)} query={query} filtered={filtered} />
+        <Events key={filtersPlace(filters)} query={query} filtered={filtered} />
       </Group>
     </Sheet>
   )
@@ -168,7 +168,7 @@ const Log = ({ filters, query }: { filters: AuditFilters; query: AuditQuery }) =
 
 /** Who did what on this server, day by day and in sentences, with why it was refused; filters that live in the address, the proof that nothing was changed, and the download. */
 export const AuditPage = () => {
-  const filters = readFilters(useHash())
+  const filters = readFilters(usePlace())
   const query = useAuditPageInfiniteQuery(filters)
   if (query.isError && isNotFound(query.error))
     return (

@@ -74,12 +74,12 @@ const row = (to: string | null, end?: string) =>
 
 describe('a row of a list that opens beside itself', () => {
   it('has a chevron when it opens, and none when it does not', () => {
-    expect(row('#/cart')).toContain('e2e-row-go')
+    expect(row('/cart')).toContain('e2e-row-go')
     expect(row(null)).not.toContain('e2e-row-go')
   })
 
   it('keeps no room for a figure that it does not have', () => {
-    expect(row('#/cart').match(/<td/g)).toHaveLength(1)
-    expect(row('#/cart', '37%').match(/<td/g)).toHaveLength(2)
+    expect(row('/cart').match(/<td/g)).toHaveLength(1)
+    expect(row('/cart', '37%').match(/<td/g)).toHaveLength(2)
   })
 })

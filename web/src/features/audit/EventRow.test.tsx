@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
-import { ShownHashProvider } from '../../app/route'
+import { ShownPlaceProvider } from '../../app/route'
 import { EventRow, Facts } from './EventRow'
 import { event } from './testData'
 import { visitsOf } from './visits'
@@ -18,7 +18,7 @@ const visit = visitsOf([refused(9, '12'), refused(8, '11'), refused(7, '10')], '
 
 const plain = (html: string): string => html.replaceAll(/<[^>]+>/g, ' ').replaceAll(/\s+/g, ' ')
 
-beforeEach(() => vi.stubGlobal('location', { hash: '', search: '' }))
+beforeEach(() => vi.stubGlobal('location', { pathname: '/', search: '' }))
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -26,11 +26,11 @@ describe('a row of the audit log', () => {
   it('is a sentence with its answer, and says nothing in codes before it is opened', () => {
     const text = plain(
       renderToStaticMarkup(
-        <ShownHashProvider value="#/settings/audit">
+        <ShownPlaceProvider value="/settings/audit">
           {visit.map((v) => (
             <EventRow key={v.key} visit={v} org="acme" />
           ))}
-        </ShownHashProvider>,
+        </ShownPlaceProvider>,
       ),
     )
     expect(text).toContain('Ana asked for the runs of payments , 3 times')

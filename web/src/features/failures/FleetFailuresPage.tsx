@@ -10,7 +10,7 @@ import { ClipText } from '../fleet/ClipText'
 import { saveCsv } from '../fleet/csv'
 import { totalsOf } from '../fleet/derive'
 import { ROOM_ROWS } from '../fleet/room'
-import { useHashQuery } from '../fleet/useHashQuery'
+import { usePlaceQuery } from '../fleet/usePlaceQuery'
 import { NoFollowedRepos } from '../onboarding/empty'
 import { greenReading, redNow, timeToGreen } from '../trends/ci'
 import { Most, OverTime } from './FailureCharts'
@@ -51,7 +51,7 @@ const Figures = ({ runs, rows, loading }: FiguresProps) => {
         title="Failed runs"
         info="Finished runs that failed or timed out, out of every finished run in the range."
         {...(loading ? {} : { value: String(rows.length) })}
-        {...(rows.length > 0 ? { drill: { to: '#/failures?view=runs', label: 'List the failed runs' } } : {})}
+        {...(rows.length > 0 ? { drill: { to: '/failures?view=runs', label: 'List the failed runs' } } : {})}
         sub={
           totals.failureRate === null
             ? 'No finished run'
@@ -74,7 +74,7 @@ const Figures = ({ runs, rows, loading }: FiguresProps) => {
             'Every default branch is green'
           )
         }
-        {...(first ? { drill: { to: '#/failures?red=1', label: 'Show what is red now' } } : {})}
+        {...(first ? { drill: { to: '/failures?red=1', label: 'Show what is red now' } } : {})}
       />
       <Stat
         id="failures-green"
@@ -88,7 +88,7 @@ const Figures = ({ runs, rows, loading }: FiguresProps) => {
         title="Flaky failures"
         info="Failed runs whose every cause also passed on the same commit: a rerun turns them green, the code is not to blame."
         {...(loading ? {} : { value: read.length > 0 ? String(flaky) : '–' })}
-        {...(flaky > 0 ? { drill: { to: '#/failures?kind=flaky', label: 'Show only these' } } : {})}
+        {...(flaky > 0 ? { drill: { to: '/failures?kind=flaky', label: 'Show only these' } } : {})}
         sub={
           read.length > 0
             ? `${pct((100 * flaky) / read.length)} of ${plural(read.length, 'failed run')} read`
@@ -118,7 +118,7 @@ export const FleetFailuresPage = () => {
   const room = useRoomForLists(ROOM_ROWS)
   const now = useNow(null)
   const { timezone } = usePrefs()
-  const [query, change] = useHashQuery()
+  const [query, change] = usePlaceQuery()
   const filter = useMemo(() => readFailFilter(query), [query])
   const shown = useMemo(() => filterRows(rows, filter, timezone), [rows, filter, timezone])
   const causes = useMemo(() => causesOf(shown), [shown])

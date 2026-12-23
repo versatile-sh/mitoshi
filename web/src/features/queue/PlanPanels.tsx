@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
+import { replacePlace } from '../../app/address'
 import { go } from '../../app/navigate'
 import type { PerformanceRoute } from '../../app/performance'
-import { href, replaceHash } from '../../app/route'
+import { href } from '../../app/route'
 import { HeatGrid, RankBars, TimeSeries } from '../../lib/chart'
 import { duration, plural } from '../../lib/format'
 import {
@@ -287,7 +288,7 @@ export const PlanPanels = ({ route }: { route: QueueRoute }) => {
               label="Longest p95 wait"
               value={String(target)}
               options={targets.map((t) => ({ value: String(t), label: duration(t) }))}
-              onChange={(v) => replaceHash(href({ ...route, target: Number(v) }))}
+              onChange={(v) => replacePlace(href({ ...route, target: Number(v) }))}
             />
           }
         >

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { Provider } from 'react-redux'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { ConfigProvider } from '../../app/config'
-import { ShownHashProvider } from '../../app/route'
+import { ShownPlaceProvider } from '../../app/route'
 import { createStore } from '../../app/store'
 import { AddSink, SinksTab } from './SinksTab'
 import type { AlertingEdit, AlertingView, AlertSink } from './types'
@@ -13,7 +13,7 @@ vi.mock('../../app/urlState', async (original) => ({
   useSearch: () => '',
 }))
 
-vi.stubGlobal('location', { hash: '', search: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 const sink = (over: Partial<AlertSink>): AlertSink => ({
   id: 'browser-tests',
@@ -47,7 +47,7 @@ const render = (body: ReactNode, { mode = 'local', at = '' }: Page = {}): string
   renderToStaticMarkup(
     <Provider store={createStore()}>
       <ConfigProvider value={{ mode, repos: [] }}>
-        <ShownHashProvider value={`#/alerting/sinks${at}`}>{body}</ShownHashProvider>
+        <ShownPlaceProvider value={`/alerting/sinks${at}`}>{body}</ShownPlaceProvider>
       </ConfigProvider>
     </Provider>,
   )

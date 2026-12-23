@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import { InsightBrief } from './Insights'
 import { finding } from './testViews'
 
-const TO = '#/run/o/r/1/1?tab=insights'
+const TO = '/run/o/r/1/1?tab=insights'
 
 const rows = [
   finding({ id: 'F1', severity: 'critical', savings: { seconds: 720, usd: null } }),

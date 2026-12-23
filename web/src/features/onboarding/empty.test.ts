@@ -16,7 +16,7 @@ describe('routeAction', () => {
   it('links a portal route', () => {
     expect(routeAction({ name: 'settings', tab: 'detectors' }, 'Open detector settings')).toEqual({
       kind: 'link',
-      href: '#/settings/detectors',
+      href: '/settings/detectors',
       label: 'Open detector settings',
     })
   })
