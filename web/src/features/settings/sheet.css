@@ -356,7 +356,7 @@ label.st-row {
   color: var(--accent);
 }
 .st-control .popover {
-  flex: 0 1 16rem;
+  flex: 1 1 0;
   min-inline-size: 0;
 }
 .popover-trigger.st-choice {
@@ -405,7 +405,7 @@ label.st-row {
   color: var(--danger);
 }
 .st-foot-state.is-ok {
-  color: var(--ok);
+  color: var(--fg);
 }
 .st-foot-acts,
 .st-foot-more {
@@ -704,6 +704,9 @@ label.st-row {
   .st-foot-row,
   .st-foot-row:has(> .st-foot-more) {
     grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .st-foot-row > .st-foot-acts {
+    flex-direction: row-reverse;
   }
   .st-foot-row > .st-foot-more {
     grid-row: 2;
