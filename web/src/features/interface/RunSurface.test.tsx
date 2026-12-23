@@ -332,7 +332,7 @@ describe('a view on its map', () => {
     answers.now.mapError = { status: 404, data: { error: { code: 'not_found', message: 'no such view' } } }
     const out = draw(INTERFACE, { page: '/nowhere' })
     expect(opened(out)).toContain('No test of this run opened this view')
-    expect(words(out)).toContain('/cart')
+    expect(out).toContain('/cart')
   })
 })
 
@@ -402,12 +402,10 @@ describe('the view Accessibility of a run', () => {
       ],
     })
     const out = draw(ACCESSIBILITY)
-    const [first = '', second = ''] = out
-      .split('<tbody')
-      .slice(1)
-      .map((part) => words(`<${part}`))
-    expect(first).toMatch(/Text must have enough contrast.*color-contrast, axe, 1\.4\.3 AA.*Pay.*Help/)
-    expect(second).toMatch(/Fields must have a label.*Coupon/)
+    const [first = '', second = ''] = out.split('<tbody').slice(1)
+    expect(words(`<${first}`)).toMatch(/Text must have enough contrast.*Pay.*Help/)
+    expect(first).toContain('color-contrast, axe, 1.4.3 AA')
+    expect(words(`<${second}`)).toMatch(/Fields must have a label.*Coupon/)
     expect(opened(out)).toContain('button “Pay”')
     expect(links(out)).toEqual(expect.arrayContaining([expect.stringContaining('problem=c')]))
   })

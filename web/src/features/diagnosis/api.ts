@@ -11,4 +11,4 @@ export const diagnosisApi = api.injectEndpoints({
   }),
 })
 
-export const { useDiagnosisQuery } = diagnosisApi
+export const { useDiagnosisQuery, useLazyDiagnosisQuery } = diagnosisApi
