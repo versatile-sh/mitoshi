@@ -10,7 +10,7 @@ The storage controls (row-level security, the reach of a request, append-only au
 | --- | --- | --- |
 | Run metadata: workflow, branch, commit SHA, title, actor login, status, timestamps, URLs | GitHub API and webhooks | The runs list and trends |
 | Run revision (`rev`) and GitHub's last update time (`github_updated_at`) on each stored run, and bus hints made of ids and the revision | The server | Replicas agree on what changed and an older update never overwrites a newer one; in `platform.mode: ha` every pod reads runs from Postgres instead of GitHub |
-| Job and step names, timings, conclusions, runner labels | GitHub API | Durations, shard balance, critical path |
+| Job and step names, timings, conclusions, runner labels | GitHub API | Durations, shard balance, longest path |
 | Runner samples: CPU, memory, disk and network counters, pressure stall figures, the **executable names** of the heaviest processes, test progress counters | The `sample` command in the job | Footprint per step, saturation findings |
 | Analyses: the findings and their evidence numbers | Computed by the server | History, "better or worse than before" |
 | Audit entries: time, actor, action, target | The server | Accountability |

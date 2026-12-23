@@ -13,7 +13,7 @@ The words Mitoshi uses, in the order a run produces them. Each one is a field of
 
 Status is where the run is (queued, in progress, completed). Conclusion is how it ended (success, failure, cancelled and so on). A run that is still going has no conclusion yet.
 
-From these Mitoshi derives, per job and step: the duration, the percent of the job a step took, a progress estimate for the step under way, a trend against earlier runs of the same workflow, and the critical path through the `needs` graph. Open a run in the [portal](03-the-portal.md#a-run) to see them.
+From these Mitoshi derives, per job and step: the duration, the percent of the job a step took, a progress estimate for the step under way, a trend against earlier runs of the same workflow, and the longest path (also called the critical path) through the `needs` graph. Open a run in the [portal](03-the-portal.md#a-run) to see them.
 
 ## Samples
 

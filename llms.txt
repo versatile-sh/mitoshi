@@ -18,7 +18,7 @@
 - [docs/guide/22-data-sources.md](docs/guide/22-data-sources.md): webhook, active, idle and no-Actions states per repository
 - [docs/guide/26-vtc.md](docs/guide/26-vtc.md): read vtc run records, cache and flaky data, and serve timings back to vtc
 - [docs/guide/24-faq.md](docs/guide/24-faq.md): short answers
-- [docs/guide/17-agent-task-guides.md](docs/guide/17-agent-task-guides.md): follow a pull request check, find the critical path, rebalance shards, with the MCP calls
+- [docs/guide/17-agent-task-guides.md](docs/guide/17-agent-task-guides.md): follow a pull request check, find the longest path, rebalance shards, with the MCP calls
 - [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md): what the tool reads, stores and sends, and how the token is handled
 - [SECURITY.md](SECURITY.md): how to report a vulnerability
 

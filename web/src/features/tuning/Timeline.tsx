@@ -45,7 +45,7 @@ export const Timeline = ({
       <ul className="wi-legend">
         {after ? <li className="is-now">Today</li> : null}
         <li className="is-next">{after ? 'With the changes' : 'Working'}</li>
-        <li className="is-critical">On the critical path</li>
+        <li className="is-critical">On the longest path</li>
         <li className="is-wait">Waiting for a runner</li>
       </ul>
       <div className="wi-axis" aria-hidden>

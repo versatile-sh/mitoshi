@@ -5,7 +5,7 @@
 | Tab | Use it to |
 |---|---|
 | **Next changes** | See where the runner time goes, and the changes worth making with what each one saves |
-| **What if** | Change a workflow on paper and compare the new wall time, critical path and cost with those of today |
+| **What if** | Change a workflow on paper and compare the new wall time, longest path and cost with those of today |
 | **Runner sizes** | Compare the CPU and memory a job used with the runner it has |
 | **Caches and storage** | See what each repository keeps on GitHub, what nobody reads, and whether a cache pays |
 | **Waste** | List the runner time that bought nothing |
@@ -16,7 +16,7 @@ The repository, the workflow, the tab and the changes you try are part of the ad
 
 The map draws the runner time of the range: a box per workflow, split by kind of step. Select a workflow to see its jobs and their steps. The colour is the kind of step, the same everywhere: tests, builds, installs, lint, checkout, tool setup, cache, uploads and other steps. **Table** shows the same numbers as rows.
 
-Runner time adds up every machine. A job of ten minutes on four machines is forty minutes here and ten minutes of waiting. To shorten the wait, look at the critical path in **What if**; to spend less, look at this map.
+Runner time adds up every machine. A job of ten minutes on four machines is forty minutes here and ten minutes of waiting. To shorten the wait, look at the longest path (also called the critical path) in **What if**; to spend less, look at this map.
 
 GitHub lists every run of the range, but the jobs of a run need one request each, so they are read for a sample: the newest 20 runs of each workflow, 150 in all. Each workflow is then scaled to the number of its runs. The line under the map says how many were read.
 
@@ -26,10 +26,10 @@ Each row is one change to one workflow, with what it saves on a run and in 30 da
 
 | Change | Offered when | Confidence |
 |---|---|---|
-| Run the tests on another number of machines | The job is on the critical path and its longest step runs tests | Medium with 5 runs and a model within 5%, else low |
-| Start a job without waiting for another | Both are on the critical path and no step of either hands over files | Low: only the workflow file can say whether the job needs the other |
+| Run the tests on another number of machines | The job is on the longest path and its longest step runs tests | Medium with 5 runs and a model within 5%, else low |
+| Start a job without waiting for another | Both are on the longest path and no step of either hands over files | Low: only the workflow file can say whether the job needs the other |
 | Make the cache hit every time | The installs of a job are much faster in the fastest quarter of its runs | Low |
-| Move the longest step to a job of its own | One step is more than half of the work of a job on the critical path | Low |
+| Move the longest step to a job of its own | One step is more than half of the work of a job on the longest path | Low |
 | Run two short jobs as one | Two jobs under a minute each are billed a minute each | Medium with 5 runs and a model within 5%, else low |
 | Use a smaller runner | The samples show that a smaller one is enough | High with 3 sampled runs, else medium |
 | Use a larger runner | The CPU was full for half of the time | Low: the time shown is the best case |
@@ -41,7 +41,7 @@ A change to a job is listed when it saves at least 10 seconds and 5% of the run,
 
 ## What if
 
-Choose a workflow. Its jobs, what each one waits for and the median time of each step become a model of a run, drawn as a timeline with the critical path in its own colour. Then switch an idea on, or choose a job and change it:
+Choose a workflow. Its jobs, what each one waits for and the median time of each step become a model of a run, drawn as a timeline with the longest path in its own colour. Then switch an idea on, or choose a job and change it:
 
 - the number of machines of a job that runs tests;
 - the runner it uses;

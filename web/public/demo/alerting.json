@@ -72,8 +72,8 @@
     {
       "id": "PAR002",
       "category": "duration",
-      "title": "Critical path",
-      "summary": "Names the chain of jobs that sets the end of the run; speeding up a job off that chain saves nothing.",
+      "title": "Longest path",
+      "summary": "Names the chain of jobs that sets the end of the run, also called the critical path; speeding up a job off that chain saves no time.",
       "describes": true,
       "needs": [
         "jobs"

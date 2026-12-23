@@ -13,7 +13,7 @@
 
 **Run.** A header (title, workflow, branch, short sha, event, actor, elapsed, ETA, overall percent, jobs done, trend), then:
 
-- jobs: one horizontal bar per job scaled to the terminal width, queue time dim, steps tinted by kind, the running step animated, a `┃` marker for now, `◆` on the critical path, a time axis below.
+- jobs: one horizontal bar per job scaled to the terminal width, queue time dim, steps tinted by kind, the running step animated, a `┃` marker for now, `◆` on the longest path, a time axis below.
 - steps of the selected job: duration, percent of the job, progress level and percent, the basis of the estimate (140 columns and wider), trend delta against history, saturation tag.
 - footprint: CPU average and memory peak per step of the selected job as level bars, with `│` between steps. Without runner samples it says so.
 - shard sets: ratio, max and mean duration, balanced or imbalanced.

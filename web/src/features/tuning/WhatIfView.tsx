@@ -363,7 +363,7 @@ const Model = ({ repo, workflow, edits: texts }: { repo: string; workflow: strin
           id="tuning-model"
           title="When each job works"
           size={size}
-          info="One bar for each job, from its first machine to its last. A job on the critical path delays the run when it takes longer."
+          info="One bar for each job, from its first machine to its last. A job on the longest path delays the run when it takes longer."
           busy={result.asking && result.currentData === undefined && !first}
           data={after?.legs ?? today?.legs}
           actions={
@@ -408,7 +408,7 @@ const Model = ({ repo, workflow, edits: texts }: { repo: string; workflow: strin
                 }}
               />
               <section className="wi-part" aria-labelledby="wi-critical">
-                <h4 id="wi-critical">Critical path</h4>
+                <h4 id="wi-critical">Longest path</h4>
                 <Path label={after ? 'Today' : 'The jobs that set the wall time'} ids={today.critical} />
                 {after ? <Path label="With the changes" ids={after.critical} /> : null}
               </section>
@@ -474,7 +474,7 @@ const Model = ({ repo, workflow, edits: texts }: { repo: string; workflow: strin
                 value={job.id}
                 options={data.jobs.map((j) => ({
                   value: j.id,
-                  label: j.critical ? `${j.name} (on the critical path)` : j.name,
+                  label: j.critical ? `${j.name} (on the longest path)` : j.name,
                 }))}
                 onChange={setChosen}
               />
@@ -493,7 +493,7 @@ const Model = ({ repo, workflow, edits: texts }: { repo: string; workflow: strin
   )
 }
 
-/** What a change to a workflow would do to its wall time, its critical path and its cost, from a model that is checked against its runs. */
+/** What a change to a workflow would do to its wall time, its longest path and its cost, from a model that is checked against its runs. */
 export const WhatIfView = ({ route }: { route: TuningRoute }) =>
   route.only && route.workflow ? (
     <Model

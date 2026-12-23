@@ -575,7 +575,7 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       },
       {
         name: 'What if',
-        text: 'A model of one workflow, checked against its own runs. Change the machines, the runner, the cache, a dependency or a step and read the new wall time, critical path and cost.',
+        text: 'A model of one workflow, checked against its own runs. Change the machines, the runner, the cache, a dependency or a step and read the new wall time, longest path and cost.',
       },
       {
         name: 'Runner sizes',

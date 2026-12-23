@@ -55,7 +55,7 @@ func (shardImbalance) Detect(in model.Input) []model.Finding {
 		f.Evidence["jobs"] = metric(float64(len(g.JobIDs)), "count")
 		f.Evidence["cv"] = metric(g.CV, "ratio")
 		f.Baseline = &model.Baseline{Metric: "job_duration", Statistic: "mean", Value: round2(g.MeanS), Unit: "s", N: len(g.JobIDs), Cohort: "siblings"}
-		f.Savings = model.Savings{Seconds: ptr(round2(saved)), Method: "slowest job reduced to the group mean with perfect balancing; wall clock gain is bounded by the critical path"}
+		f.Savings = model.Savings{Seconds: ptr(round2(saved)), Method: "slowest job reduced to the group mean with perfect balancing; wall clock gain is bounded by the longest path"}
 		f.Action = model.Action{Kind: "rebalance_shards", Text: "Rebalance the " + itoa(len(g.JobIDs)) + " sibling jobs so they finish together: the slowest ran " + f0(g.MaxS) + " s against a mean of " + f0(g.MeanS) + " s. Split the work by measured duration, not by file count."}
 		f.Untrusted = map[string]string{"group": g.Group, "slowest_job": slowJob.Name}
 		out = append(out, f)
@@ -99,9 +99,9 @@ func (criticalPath) Detect(in model.Input) []model.Finding {
 
 func criticalPathTitle(jobs int) string {
 	if jobs == 1 {
-		return "Critical path: 1 job sets the run end"
+		return "Longest path: 1 job sets the run end"
 	}
-	return "Critical path: " + nJobs(jobs) + " set the run end"
+	return "Longest path: " + nJobs(jobs) + " set the run end"
 }
 
 func criticalPathAdvice(jobs int, wall float64) string {
@@ -311,7 +311,7 @@ func (queueWait) Detect(in model.Input) []model.Finding {
 	f.Evidence["jobs"] = metric(float64(count), "count")
 	f.Evidence["total_s"] = metric(total, "s")
 	f.Evidence["worst_s"] = metric(worst, "s")
-	f.Savings = model.Savings{Seconds: ptr(round2(worst)), Method: "upper bound: the longest wait removed; the gain on wall clock is bounded by the critical path"}
+	f.Savings = model.Savings{Seconds: ptr(round2(worst)), Method: "upper bound: the longest wait removed; the gain on wall clock is bounded by the longest path"}
 	f.Action = model.Action{Kind: "add_runner_capacity", Text: "Add runner capacity or start fewer jobs at once: " + nJobs(count) + " waited at least " + f0(cfg.QueueMinS) + " s and the longest wait was " + f0(worst) + " s."}
 	f.Untrusted = map[string]string{"worst_job": worstJob.Name}
 	return []model.Finding{f}

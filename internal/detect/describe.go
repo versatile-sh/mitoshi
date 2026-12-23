@@ -63,7 +63,7 @@ var abouts = map[string]about{
 		"ratio": {"Slowest shard against the average", "How many times the average of its group the slowest job has to take.", "x", 1.05, 3, 0.05},
 		"gap_s": {"Smallest gap to the average", "How much longer than the average of its group the slowest job has to take.", "s", 5, 300, 5},
 	}},
-	"PAR002": {CategoryDuration, "Critical path", "Names the chain of jobs that sets the end of the run; speeding up a job off that chain saves nothing.", false, nil},
+	"PAR002": {CategoryDuration, "Longest path", "Names the chain of jobs that sets the end of the run, also called the critical path; speeding up a job off that chain saves no time.", false, nil},
 	"PAR004": {CategoryDuration, "Dominant step", "Flags a step that takes most of its job and is long enough to be worth splitting or caching.", false, map[string]scale{
 		"ratio": {"Share of the job that one step takes", "A step that takes more of its job than this stands out.", "share", 0.2, 0.95, 0.05},
 		"min_s": {"Shortest step worth reporting", "A shorter step is left out, whatever its share of the job.", "s", 0, 900, 10},

@@ -239,7 +239,7 @@ export const readFindings = (body: unknown): FindingsReport => {
 
 export const detectorNames: Record<string, string> = {
   PAR001: 'Shard imbalance',
-  PAR002: 'Critical path',
+  PAR002: 'Longest path',
   PAR004: 'Dominant step',
   PAR005: 'Duplicate work',
   PAR006: 'Queue time',

@@ -25,7 +25,7 @@ The assistant only reads. It calls the same tools as an MCP client, with the sam
 | Tool | Answers |
 | --- | --- |
 | `list_runs`, `get_run` | Which runs exist; one run's jobs, steps, durations, share of the job, shard sets and footprint |
-| `analyze_run` | Where the time goes: critical path, CPU and memory saturation, shard imbalance |
+| `analyze_run` | Where the time goes: longest path, CPU and memory saturation, shard imbalance |
 | `compare_runs` | What got slower or heavier against an earlier run |
 | `get_findings`, `get_insights`, `get_trend` | Findings, insights and the 7 and 30 day trend of a workflow |
 | `get_diagnosis`, `search_logs`, `get_fix_prompt` | Why a run failed, matching log lines, and a fix prompt for a coding agent |
