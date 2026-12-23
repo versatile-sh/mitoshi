@@ -271,7 +271,10 @@ func TestARunThatWaitsForAnApprovalIsLookedAtAgain(t *testing.T) {
 			if restart {
 				b.stop()
 				b = newBehindPoller(t, src, clock, cache)
-				b.view(t, 7, 1)
+				src.take()
+				if got := b.view(t, 7, 1); got.Conclusion != model.ConclusionActionRequired || len(src.take()) != 0 {
+					t.Fatalf("after a restart the page waited for GitHub, or shows %+v", got)
+				}
 			}
 			clock.Advance(time.Hour)
 			src.set(attemptOf(7, 1, model.StatusInProgress, clock.Now()))
@@ -283,6 +286,65 @@ func TestARunThatWaitsForAnApprovalIsLookedAtAgain(t *testing.T) {
 				t.Fatalf("after the approval the page shows %s %s with %d jobs", got.Status, got.Conclusion, len(got.Jobs))
 			}
 		})
+	}
+}
+
+func TestTheJobsOfARunThatWaitsForAnApprovalAreCountedAgainOnlyOnceItGoesOn(t *testing.T) {
+	t.Parallel()
+	clock, cache := newFakeClock(), &memCache{}
+	run := attemptOf(7, 1, model.StatusCompleted, clock.Now().Add(-time.Hour))
+	run.Conclusion, run.Jobs = model.ConclusionActionRequired, nil
+	src := newAttemptSource(run)
+	src.lists(run)
+	started := func() *Poller {
+		p := New(Options{Repos: []string{repo}, Source: src, Cache: cache})
+		p.v, p.now = fakeViewer{}, clock.Now
+		p.warm(p.repo(repo))
+		return p
+	}
+	listed := func(p *Poller, want ...string) {
+		t.Helper()
+		clock.Advance(time.Hour)
+		p.refreshList(t.Context(), p.repo(repo), func() {})
+		if asked := src.take(); !slices.Equal(asked, want) {
+			t.Fatalf("asked %v, want %v", asked, want)
+		}
+	}
+	p := started()
+	listed(p, "list", "run 7/1")
+	listed(p, "list")
+	p = started()
+	listed(p, "list")
+	goesOn := attemptOf(7, 1, model.StatusInProgress, clock.Now())
+	src.set(goesOn)
+	goesOn.Jobs = nil
+	src.lists(goesOn)
+	listed(p, "list", "run 7/1")
+}
+
+func TestAnOpenPageOfARunThatWaitsForAnApprovalDoesNotHurryThePoller(t *testing.T) {
+	t.Parallel()
+	for conclusion, hurry := range map[model.Conclusion]bool{model.ConclusionActionRequired: false, "": true} {
+		clock := newFakeClock()
+		run := attemptOf(7, 1, model.StatusInProgress, clock.Now())
+		if conclusion != "" {
+			run.Status, run.Conclusion = model.StatusCompleted, conclusion
+		}
+		p := New(Options{Repos: []string{repo}, Source: newAttemptSource(run)})
+		p.v, p.now = fakeViewer{}, clock.Now
+		r := p.repo(repo)
+		_, leave := p.Subscribe(repo, 7)
+		defer leave()
+		if _, err := p.View(t.Context(), repo, 7, 1); err != nil {
+			t.Fatal(err)
+		}
+		active := p.cycle(t.Context(), r, modeFull)
+		r.mu.Lock()
+		live := r.viewedRunLiveLocked()
+		r.mu.Unlock()
+		if active != hurry || live != hurry {
+			t.Errorf("conclusion %q: active %v, viewed live %v, want %v", conclusion, active, live, hurry)
+		}
 	}
 }
 

@@ -60,7 +60,7 @@ func (p *Poller) loadAt(kind, key string, v any) (time.Time, bool) {
 // toKeepLocked returns the view of w when the store should have it: a finished one as soon as it is final, one that goes on every 30 seconds.
 func (p *Poller) toKeepLocked(w *watch) *model.RunView {
 	now := p.now()
-	if p.opt.Cache == nil || !w.has || !w.done && (w.run.Status == model.StatusCompleted || now.Sub(w.keptAt) < keepEvery) {
+	if p.opt.Cache == nil || !w.has || !w.done && (w.run.Over() || now.Sub(w.keptAt) < keepEvery) {
 		return nil
 	}
 	w.keptAt = now
@@ -103,7 +103,7 @@ func (p *Poller) finishedView(repo string, k watchKey) (model.RunView, bool) {
 }
 
 func settledRow(s model.RunSummary) bool {
-	return s.Status == model.StatusCompleted && s.Conclusion != "" && s.JobsTotal > 0
+	return s.Status == model.StatusCompleted && s.Conclusion != "" && (s.JobsTotal > 0 || waits(s.Conclusion))
 }
 
 func (p *Poller) warm(r *repoState) {
@@ -126,7 +126,7 @@ func (p *Poller) warm(r *repoState) {
 	r.runsRev++
 	for _, row := range rows {
 		if settledRow(row) {
-			r.counts[row.RunRef] = jobCounts{done: row.JobsDone, total: row.JobsTotal, queueS: row.QueueS, final: true}
+			r.counts[row.RunRef] = countsOf(row, true, time.Time{})
 		}
 	}
 }

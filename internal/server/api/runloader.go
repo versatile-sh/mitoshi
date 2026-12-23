@@ -70,7 +70,11 @@ func (l *loader[V]) within(limit int, size func(V) int) *loader[V] {
 }
 
 func refKey(ref scanRef) string {
-	return ref.rs.RunRef.Repo + "#" + strconv.FormatInt(ref.rs.ID, 10) + "#" + strconv.Itoa(ref.rs.Attempt)
+	key := ref.rs.RunRef.Repo + "#" + strconv.FormatInt(ref.rs.ID, 10) + "#" + strconv.Itoa(ref.rs.Attempt)
+	if ref.rs.Conclusion == model.ConclusionActionRequired {
+		key += "#waits"
+	}
+	return key
 }
 
 func (l *loader[V]) cached(ctx context.Context, key string) (loaded[V], bool) {
