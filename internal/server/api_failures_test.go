@@ -167,6 +167,25 @@ func TestFailuresNameACauseOnceForEveryRunItHits(t *testing.T) {
 	}
 }
 
+func TestAJobThatOnlyReportsOthersIsNoFailedJobOfTheRun(t *testing.T) {
+	t.Parallel()
+	hub := newHeldHub()
+	both := failedView("o/a", 1, "Run make")
+	both.Run.Jobs = append(both.Run.Jobs, model.Job{ID: 12, Name: "All checks", Status: model.StatusCompleted, Conclusion: model.ConclusionFailure})
+	both.Diagnosis = &model.Diagnosis{Failures: []model.Failure{
+		{JobID: 11, Kind: model.FailTest, Title: "TestA failed", Test: "TestA"}, {JobID: 12, Kind: model.FailGate, Title: "Red only because test failed"},
+	}}
+	hub.add("o/a", 1, model.ConclusionFailure, &both)
+	alone := failedView("o/a", 2, "Run make")
+	alone.Diagnosis = &model.Diagnosis{Failures: []model.Failure{{JobID: 11, Kind: model.FailGate, Title: "Red only because build failed"}}}
+	hub.add("o/a", 2, model.ConclusionFailure, &alone)
+	for _, run := range failuresOf(t, failServer(t, hub), "").Runs {
+		if len(run.Jobs) != 1 || run.Jobs[0].Name != "test" {
+			t.Errorf("run %d: failed jobs = %+v, want only test", run.ID, run.Jobs)
+		}
+	}
+}
+
 func TestFailuresSayWhatTheLogDoesNotExplain(t *testing.T) {
 	t.Parallel()
 	hub := newHeldHub()

@@ -84,7 +84,7 @@ func factsOf(v model.RunView, digest string) runFacts {
 	f := runFacts{run: v.Run, analysed: true, config: v.Analysis.Config, asked: digest, findings: v.Analysis.Findings}
 	f.run.Jobs = nil
 	if isFailure(v.Run.Conclusion) {
-		f.jobs = failedJobsOf(v.Run)
+		f.jobs = brokenJobsOf(v)
 		f.causes = causesOf(v)
 	}
 	return f
@@ -106,6 +106,34 @@ func failedJobsOf(run model.Run) []model.FailedJob {
 		out = append(out, job)
 	}
 	return out
+}
+
+func brokenJobsOf(v model.RunView) []model.FailedJob {
+	failed := failedJobsOf(v.Run)
+	if v.Diagnosis == nil {
+		return failed
+	}
+	names, reporting := jobNames(v.Run), map[string]bool{}
+	for _, f := range v.Diagnosis.Failures {
+		if f.Kind != model.FailGate {
+			continue
+		}
+		for _, id := range jobsHit(f) {
+			reporting[names[id]] = true
+		}
+	}
+	broken := slices.DeleteFunc(slices.Clone(failed), func(j model.FailedJob) bool { return reporting[j.Name] })
+	if len(broken) == 0 {
+		return failed
+	}
+	return broken
+}
+
+func jobsHit(f model.Failure) []int64 {
+	if len(f.JobIDs) > 0 {
+		return f.JobIDs
+	}
+	return []int64{f.JobID}
 }
 
 func jobNames(run model.Run) map[int64]string {
@@ -136,11 +164,7 @@ func diagnosedCauses(run model.Run, failures []model.Failure) []foundCause {
 			FailureCause: model.FailureCause{Kind: f.Kind, Tool: f.Tool, Title: f.Title, Test: f.Test, File: f.File, Message: f.Message, Hint: f.Hint},
 			flaky:        f.Flaky || f.Quarantined,
 		}
-		ids := f.JobIDs
-		if len(ids) == 0 {
-			ids = []int64{f.JobID}
-		}
-		for _, id := range ids {
+		for _, id := range jobsHit(f) {
 			if name := names[id]; name != "" {
 				c.jobs = append(c.jobs, name)
 			}
