@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useId, useState, type ReactNode } from 'react'
 import type { SettingsTab } from '../../app/route'
+import { useMedia } from '../../lib/media'
 import { Cell, Icon } from '../../ui'
+import { STACKED } from '../run/Detail'
 import { Finder } from './Finder'
 import { settingControl, settingId, settingRow, useShownSetting } from './settingAnchor'
 import { settingsTabInfo } from './tabs'
@@ -73,12 +75,18 @@ export type SheetProps = {
   children: ReactNode
 }
 
-/** One section of Settings: what it is for and the search on top, its groups in the one part that scrolls, and the foot that saves. */
+/** One section of Settings: what it is for and the search on top, its groups in the one part that scrolls, and the foot that saves. On a small screen the search stands beside the switch between the sections. */
 export const Sheet = ({ tab, locked = '', foot, onSave, children }: SheetProps) => {
   const { label, lead } = settingsTabInfo(tab)
+  const stacked = useMedia(STACKED)
   return (
     <SheetForm className="is-section" locked={locked} onSave={onSave}>
-      <Cell size="fill" title={label} meta={<Lead text={lead} locked={locked} />} actions={<Finder />}>
+      <Cell
+        size="fill"
+        title={label}
+        meta={<Lead text={lead} locked={locked} />}
+        actions={stacked ? undefined : <Finder />}
+      >
         {children}
       </Cell>
       {locked ? null : foot}

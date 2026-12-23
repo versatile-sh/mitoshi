@@ -190,14 +190,35 @@ The other three views of **Performance** have guides of their own:
 | [Delivery](29-delivery.md) (`#/delivery`) | How often changes reach their users, how long they take, and how often a deploy goes wrong |
 | [Tuning](28-tuning.md) (`#/tuning`) | Where the time goes, and the next change to make with what it saves |
 
+## The card of a link
+
+A link to a run that you send on Discord, Slack, WhatsApp, Telegram, Teams or X opens there as a card. Its picture is a poster of the run: the result, the title, the time, and the run's own timeline of jobs. Beside it stand the title, the branch, the repository and the jobs that failed, and the stripe of Discord has the colour of the result. A link to any other page has the general card, which only says what Mitoshi is.
+
+The robot of a chat reads the link without a login, and everybody in the chat sees the card. So a card shows a run only where nobody needs a login to read it:
+
+| Server | A link to a run shows |
+|---|---|
+| `mitoshi serve` that anybody who reaches it can read, behind a tunnel for example | The card of the run, when the server follows its repository |
+| `mitoshi serve` that asks for its [one-time URL](07-auth-and-access.md#sharing-a-local-server) | The general card |
+| A [team server](06-team-server.md) | The general card, for a public repository too |
+
+A run that may not be read, one that does not exist and one that the server does not know give the same general card.
+
+- **What it is made of.** Only what the server already has: a card never asks GitHub. A run that nobody opened here yet shows the times of the runs before it in place of its jobs, and an old run that is not in the list has the general card until somebody opens it.
+- **While a run goes on** its card says so. A chat keeps the card it has read, so an old message does not change when the run ends; send the link again for the result.
+- **Behind a tunnel or a proxy** the picture needs an address that the chat can reach. A team server takes it from `public_url`. `mitoshi serve` takes it from `X-Forwarded-Host` and `X-Forwarded-Proto`, which it believes only from a proxy on the same machine; without them the picture points at the address the proxy asked for.
+- **To turn cards off**, set [`features: { cards: false }`](../CONFIG.md#dashboard-and-features). Links then show the name of the app and nothing else.
+
+What a stranger can and cannot learn from a card is in [Security](12-security-and-verification.md#the-card-of-a-link).
+
 ## Alerting and Settings
 
 | Page | What it shows |
 |---|---|
-| **Alerting** | Three tabs: **Rules** (your own rules, the ones of extensions and every detector, each with a switch and how many of the last runs it flags), **Sinks** (by kind, with the host of each address only, the last message and a test) and **Lately** (what fired and what was sent). Rules and sinks are edited in place and are in force at once. See [alerting](21-alerting.md) |
-| **Settings** | Four tabs, each with a switch between its pages: **General** (repositories, display, data), **Detection** (detectors and, for administrators, CI prices), **Connections** (tokens, integrations and, for administrators, organizations) and, for administrators, **Security** (access, policy, audit log, compliance). When the operator turned the assistant on, administrators also get **Assistant**. See [settings](23-settings.md) |
+| **Alerting** | Three tabs: **Rules** (your own rules, the ones of extensions and every detector, each with a switch and how many of the last runs it flags), **Sinks** (the places that hear of a run, each with its last message, the host of its address and a test) and **Lately** (which rules fired and which messages were sent). What you click opens beside its list; rules, sinks and the numbers of a detector are changed there and are in force at once. See [alerting](21-alerting.md) |
+| **Settings** | Four tabs, each with a switch between its pages: **General** (repositories, display, server), **Detection** (detectors and, for administrators, CI prices), **Connections** (tokens, integrations and, for administrators, organizations and extensions) and, for administrators, **Security** (access, policy, audit log, compliance). When the operator turned the assistant on, administrators also get **Assistant**. See [settings](23-settings.md) |
 
-Every page of Settings has its own address, such as `#/settings/integrations` and `#/settings/audit`. The old `#/integrations` and `#/admin/...` addresses still open the right page and keep their query. **Integrations** shows, per repository, whether runs arrive by webhook or by polling and what that costs ([data sources](22-data-sources.md)). Security appears only to people the policy lets administer. See [auth and access](07-auth-and-access.md).
+Every page of Settings has its own address, such as `#/settings/integrations` and `#/settings/audit`. The old `#/integrations` and `#/admin/...` addresses still open the right page and keep their query. **Integrations** says of each repository how its runs are read and how many GitHub requests that takes ([data sources](22-data-sources.md)). Security appears only to people the policy lets administer. See [auth and access](07-auth-and-access.md).
 
 ## Live behaviour
 

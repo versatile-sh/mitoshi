@@ -1,20 +1,20 @@
 # Settings
 
-**Settings** (`g` then `s`) is one page with four tabs: General, Detection, Connections and Security. A tab that holds several pages has a switch at the end of the tabs. Every page has its own address, such as `#/settings/data`, so you can link to one. Changes to followed repositories, polling, detectors and thresholds are written to the `mitoshi.yaml` in use and applied to the running server.
+**Settings** (`g` then `s`) is one page with four tabs: General, Detection, Connections and Security. A tab that holds several pages has a switch at the end of the tabs. Every page has its own address, such as `#/settings/data`, so you can link to one, and so has every setting (`#/settings/data?at=<name>`): **Find a setting**, on every page, takes you to it. Changes to followed repositories, polling, detectors and thresholds are written to the `mitoshi.yaml` in use and applied to the running server.
 
 ## Tabs
 
 | Page | What you do there |
 |---|---|
-| **General**, Repositories | Follow or unfollow repositories (adding one checks that the token can read it), set the fast and slow poll intervals, set how many history runs detectors compare with, star favourites, and see the state of the configuration file: when it was read, the line of a mistake, and the keys that wait for a start |
-| **General**, Display | Theme, density, time zone, number and duration formats, default time range and default refresh. Kept in this browser only |
-| **General**, Data | The store (kind and path), retention for runs, samples, logs and audit when the server exposes it, whether the sweep is enforced, the server caches, and buttons to clear the browser cache and the server caches |
-| **Detection**, Detectors | Turn a detector on or off and tune its numbers. Each one has a name, its unit, the usual range and the default, and the card says how many of the last 30 finished runs the detector flags, or would flag with what you typed. An empty box goes back to the default |
+| **General**, Repositories | Follow or unfollow repositories (adding one checks that the token can read it), and star favourites |
+| **General**, Display | Theme, density, the GitHub requests in the menu, time zone, number and duration formats, default time range and default refresh. Kept in this browser only, and applied at once |
+| **General**, Server | How often GitHub is asked, how many earlier runs the detectors compare with, the store (kind and path), how long runs, samples, logs and the audit log are kept, the caches of the server and of this browser with a button to clear each, the state of the configuration file (when it was read, the line of a mistake, the keys that wait for a start), and how people sign in: on your own machine nobody has to |
+| **Detection**, Detectors | Turn a detector on or off and tune its numbers. Each number has a name, its unit, the usual range and the default, and the row of the detector says how many of the last 30 finished runs the detector flags, or would flag with what you typed. An empty box goes back to the default |
 | **Detection**, CI prices | Administrators only: the multiplier and the dollars per minute of each runner class, and the self-hosted rate, that price the [CI cost](25-ci-cost.md) page. Saves are versioned and audited |
-| **Connections**, Tokens | Where the GitHub token comes from, its scopes and rate limit, the sampler ingest token, the run data source per repository and your session. Values are never shown |
+| **Connections**, Tokens | Where the GitHub token comes from, its scopes and rate limit, the sampler ingest token and the tokens for scripts. Values are never shown |
 | **Connections**, Organizations | Administrators only, when the server discovers repositories: tick the owners to show (with their repository counts) or choose Show all. Saved, audited and applied at once to the sidebar, fleet pages and polling; read-only with the reason when `--org` or `discover.orgs` fixes it. See [quick start](02-quick-start-local.md) |
-| **Connections**, Integrations | MCP clients, the GitHub App and webhook, run sources and sinks: [data sources](22-data-sources.md) |
-| **Connections**, Extensions | On a local server, and for administrators of a team server: the [extensions](31-extensions.md) that are installed, what each adds and did lately, what is wrong and where, a switch, **Read again**, and templates to copy |
+| **Connections**, Integrations | AI clients, the GitHub App and its events, the sinks, and how each repository is read: [data sources](22-data-sources.md) |
+| **Connections**, Extensions | On a local server, and for administrators of a team server: the [extensions](31-extensions.md) that are installed, each with a switch, what it adds and did, what is wrong and where; **Read it now**, and templates to copy |
 | **Security**: Access, Policy, Audit log, Compliance | Administrators of a team server only: [auth and access](07-auth-and-access.md) and [governance](../GOVERNANCE.md) |
 | **Assistant** | Administrators only, and only when the operator configured the assistant: the operator ceiling and the organization switches. See [the AI assistant](18-ai-assistant.md) |
 

@@ -43,18 +43,17 @@ export type RunSource = {
 }
 
 export type IntegrationsDoc = {
-  mode: string
   sources: RunSource[]
-  mcp: { command: string; reporting: boolean; httpOffered: boolean; tools: McpTool[]; clients: McpClient[] }
-  snippets: Snippet[]
-  github: {
-    configured: boolean
-    appId: number
-    installationId: number
-    oauth: boolean
-    webhookConfigured: boolean
-    deliveries: Record<string, number>
+  mcp: {
+    command: string
+    /** Where a client connects over HTTP; empty on a server that offers no address. */
+    address: string
+    reporting: boolean
+    tools: McpTool[]
+    clients: McpClient[]
   }
+  snippets: Snippet[]
+  github: { configured: boolean; appId: number; installationId: number }
   sinks: SinkStatus[]
 }
 
@@ -69,11 +68,7 @@ export const readIntegrations = (raw: unknown): IntegrationsDoc | null => {
   const mcp = asRecord(raw['mcp'])
   const stdio = asRecord(mcp['stdio'])
   const gh = asRecord(raw['github'])
-  const hook = asRecord(gh['webhook'])
-  const deliveries: Record<string, number> = {}
-  for (const [k, v] of Object.entries(asRecord(hook['deliveries']))) deliveries[k] = num(v)
   return {
-    mode: str(raw['mode']),
     sources: list(raw['sources']).map((r) => ({
       repo: str(r['repo']),
       source: r['source'] === 'webhook' ? 'webhook' : 'polling',
@@ -89,7 +84,7 @@ export const readIntegrations = (raw: unknown): IntegrationsDoc | null => {
     mcp: {
       command: str(stdio['command']) || 'mitoshi mcp',
       reporting: stdio['reporting'] === true,
-      httpOffered: isPlainRecord(mcp['http']),
+      address: str(asRecord(mcp['http'])['url']),
       tools: list(mcp['tools']).map((t) => ({ name: str(t['name']), description: str(t['description']) })),
       clients: list(mcp['clients']).map((c) => ({
         id: str(c['id']),
@@ -115,9 +110,6 @@ export const readIntegrations = (raw: unknown): IntegrationsDoc | null => {
       configured: gh['configured'] === true,
       appId: num(gh['app_id']),
       installationId: num(gh['installation_id']),
-      oauth: gh['oauth'] === true,
-      webhookConfigured: hook['configured'] === true,
-      deliveries,
     },
     sinks: list(raw['sinks']).map((s) => ({
       id: str(s['id']),
@@ -128,14 +120,4 @@ export const readIntegrations = (raw: unknown): IntegrationsDoc | null => {
       signed: s['signed'] === true,
     })),
   }
-}
-
-/** Total webhook deliveries by outcome, accepted first, for one summary line. */
-export const deliverySummary = (d: Record<string, number>): string => {
-  const keys = Object.keys(d).toSorted((a, b) =>
-    a === 'accepted' ? -1 : b === 'accepted' ? 1 : a.localeCompare(b),
-  )
-  return keys.length === 0
-    ? 'No delivery yet'
-    : keys.map((k) => `${d[k] ?? 0} ${k.replaceAll('_', ' ')}`).join(', ')
 }
