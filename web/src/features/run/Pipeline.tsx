@@ -59,7 +59,12 @@ export const Pipeline = ({
       ?.focus()
     pick(undefined)
   }
-  const named = { ...(title === undefined ? {} : { title }), ...(actions === undefined ? {} : { actions }) }
+  const shared = {
+    ...(title === undefined ? {} : { title }),
+    ...(actions === undefined ? {} : { actions }),
+    ...(groups ? { groups } : {}),
+    ...(onGroups ? { onGroups } : {}),
+  }
   return (
     <div
       className={`panel-frame pane-graph${picked ? ' has-detail' : ''}`}
@@ -74,12 +79,10 @@ export const Pipeline = ({
           withQueue={withQueue}
           onQueue={onQueue}
           withCaches
-          {...named}
-          {...(groups ? { groups } : {})}
-          {...(onGroups ? { onGroups } : {})}
+          {...shared}
         />
       ) : (
-        <JobCanvas view={view} picked={picked?.id ?? null} onPick={toggle} {...named} />
+        <JobCanvas view={view} picked={picked?.id ?? null} onPick={toggle} {...shared} />
       )}
       {picked ? (
         <Moving view={picked.status === 'completed' ? null : view}>

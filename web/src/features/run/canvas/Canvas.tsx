@@ -16,7 +16,7 @@ import { usePrefs } from '../../../lib/prefs'
 import { Cell, Empty } from '../../../ui'
 import { ClipText } from '../../fleet/ClipText'
 import { drift, jobs } from '../derive'
-import { flipGroup, writeGroups } from '../groups'
+import { flipGroup, writeGroups, type Groups } from '../groups'
 import { CanvasNode } from './CanvasNode'
 import { faceOf, nodesWith, stripsIn } from './fold'
 import { headlineOf } from './headline'
@@ -71,10 +71,20 @@ export type JobCanvasProps = {
   onPick: (job: number, step?: number) => void
   title?: string
   actions?: ReactNode
+  groups?: Groups
+  onGroups?: (groups: Groups) => void
 }
 
-/** The jobs of a run as a graph to move around in: what ran before what, where the time went and what the caches did. A large matrix is folded until the address says it is open. */
-export const JobCanvas = ({ view, picked, onPick, title = TITLE, actions }: JobCanvasProps) => {
+/** The jobs of a run as a graph to move around in: what ran before what, where the time went and what the caches did. A large matrix is folded until its group is open, in the address of the run page unless `groups` holds it. */
+export const JobCanvas = ({
+  view,
+  picked,
+  onPick,
+  title = TITLE,
+  actions,
+  groups: held,
+  onGroups = writeGroups,
+}: JobCanvasProps) => {
   const all = jobs(view)
   const { graph, caches, ready } = useRunFacts(view)
   const [stage] = useState(createStage)
@@ -82,7 +92,8 @@ export const JobCanvas = ({ view, picked, onPick, title = TITLE, actions }: JobC
   const flow = useExternalStore(stage.flow)
   const { cacheHits } = usePrefs()
 
-  const groups = useAddressGroups()
+  const inAddress = useAddressGroups()
+  const groups = held ?? inAddress
 
   const plan = useMemo(() => (ready ? planOf(view.jobs ?? [], graph) : NO_PLAN), [ready, view.jobs, graph])
   const folded = useMemo(() => plan.boxes.map((b) => faceOf(b, false)), [plan])
@@ -167,7 +178,7 @@ export const JobCanvas = ({ view, picked, onPick, title = TITLE, actions }: JobC
     const fold = e.target.closest<HTMLElement>('[data-fold]')?.dataset.fold
     if (fold !== undefined) {
       stage.keep(fold)
-      writeGroups(flipGroup(groups, fold, groups.open.includes(fold)))
+      onGroups(flipGroup(groups, fold, groups.open.includes(fold)))
       return
     }
     const job = e.target.closest<HTMLElement>('[data-job]')
