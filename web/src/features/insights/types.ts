@@ -1,5 +1,6 @@
 import type { Finding, Metric, Severity } from '../../model/types'
 import { isRecord } from '../../lib/record'
+import { underWorkflow } from '../../lib/workflow'
 import { numOrNull, str } from '../../model/read'
 
 export type Trend = 'new' | 'rising' | 'falling' | 'steady'
@@ -180,7 +181,7 @@ export const readOccurrence = (v: unknown): Finding | null => {
 }
 
 const readGroup = (g: FindingGroup): FindingGroup => ({
-  ...g,
+  ...underWorkflow(g),
   confidence: str(g.confidence),
   per_week_s: numOrNull(g.per_week_s),
   per_week_usd: numOrNull(g.per_week_usd),

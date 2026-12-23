@@ -5,6 +5,7 @@ import { isLiveEvent, isRunSummaries, isRunView } from '../model/guards'
 import { applyEvent } from '../features/livetests/derive'
 import { readBatch, type TestBatch } from '../features/livetests/types'
 import { gather, type Gather } from '../lib/gather'
+import { underWorkflow } from '../lib/workflow'
 import type { LiveEvent } from '../model/types'
 import { api, currentTransport, type RunKey } from './api'
 
@@ -86,7 +87,7 @@ export const useLiveRuns = (repo: string): LiveState => {
   const dispatch = useAppDispatch()
   return useStream(currentTransport().stream({ repo }), (e) => {
     if (e.type !== 'runs' || !isRunSummaries(e.data)) return
-    void dispatch(api.util.upsertQueryData('runs', { repo }, e.data))
+    void dispatch(api.util.upsertQueryData('runs', { repo }, e.data.map(underWorkflow)))
   })
 }
 

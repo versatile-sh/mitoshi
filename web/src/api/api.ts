@@ -4,6 +4,7 @@ import { isRepoSyncs, isRunSummaries, isRunView, isSamples, isTrendPoints } from
 import { redirectToLogin } from '../features/login/redirect'
 import { readRunTests, type RunTests } from '../features/livetests/types'
 import { readRunAttempts, type RunAttempts } from '../features/run/attempts'
+import { underWorkflow } from '../lib/workflow'
 import { createTransport, type Params, type Transport } from './transport'
 
 let transport: Transport = createTransport('demo')
@@ -54,6 +55,8 @@ export const narrow =
     return body
   }
 
+const runsOf = narrow(isRunSummaries, 'runs', () => [])
+
 export type RunKey = { repo: string; id: number; attempt: number }
 
 export const api = createApi({
@@ -66,7 +69,7 @@ export const api = createApi({
     runs: b.query<RunSummary[], { repo: string }>({
       query: ({ repo }) => ({ path: 'runs', params: { repo, limit: 50 } }),
       providesTags: ['Live'],
-      transformResponse: narrow(isRunSummaries, 'runs', () => []),
+      transformResponse: (body: unknown) => runsOf(body).map(underWorkflow),
     }),
     sync: b.query<RepoSync[], { org: string }>({
       query: ({ org }) => ({ path: 'sync', params: { org } }),
