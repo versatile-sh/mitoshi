@@ -1,13 +1,12 @@
 .pr-test {
   display: grid;
   align-items: center;
-  gap: var(--space-3);
-  min-block-size: var(--row-height);
-  padding: var(--space-2) var(--space-3);
-  grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 6rem) auto;
-}
-.pr-test.is-failed {
-  background: var(--danger-soft);
+  gap: var(--space-2);
+  min-block-size: var(--control-height);
+  padding: var(--space-1) var(--pad-card) var(--space-1) calc(var(--pad-card) + 1.5rem);
+  color: var(--muted);
+  font-size: var(--text-meta);
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 8rem) 6rem 4rem;
 }
 .pr-test-text,
 .pr-test-tip,
@@ -18,13 +17,36 @@
 }
 .pr-test-wait {
   gap: var(--space-4);
+  padding: var(--space-3) var(--pad-card);
+}
+.pr-wf {
+  display: grid;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-inline-size: 0;
+  padding: var(--space-2) var(--pad-card) var(--space-3) calc(var(--pad-card) + 1.5rem);
+  border-block-end: 1px solid var(--line);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.pr-wf-name {
+  min-inline-size: 0;
+  font-size: var(--text-label);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.pr-wf-links {
+  display: flex;
+  gap: var(--space-4);
+  font-size: var(--text-label);
+}
+.pr-wf > .pr-test-line {
+  grid-column: 2 / -1;
 }
 .pr-test-name {
   display: flex;
   gap: var(--space-1);
   color: var(--fg);
   font-size: var(--text-label);
-  text-decoration: none;
 }
 .pr-test-name > span {
   min-inline-size: 0;
@@ -54,21 +76,29 @@
   display: none;
 }
 .pr-test-line,
-:is(.pr-wf, .pr-test-wait) > .note {
+.pr-test-wait > .note {
   margin: 0;
 }
 .pr-test-tally {
   display: inline-flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
   color: var(--muted);
 }
 @container page (max-width: 48rem) {
+  .pr-wf {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .pr-wf-links {
+    grid-row: 3;
+    grid-column: 2;
+    min-block-size: var(--control-height);
+    align-items: center;
+  }
   .pr-test {
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
-  .pr-test > :is(.pr-test-project, .pr-job-time),
+  .pr-test > :is(.pr-test-project, .fold-row-time),
   .pr-test-name > :is(.pr-test-suite, .pr-test-sep) {
     display: none;
   }

@@ -124,7 +124,7 @@ describe('PrPipeline', () => {
       expect(out).toContain('The branch conflicts with main')
     })
     it('opens on the newest run that did something and lists one run for each workflow', () => {
-      expect(out.match(/<li class="commit-run is-picked">/g)).toHaveLength(1)
+      expect(out.match(/<li class="fold-row is-picked">/g)).toHaveLength(1)
       expect(out).toMatch(/run=515"[^>]*aria-current="page"/)
       expect(out).toContain('Show 2 other runs')
       expect(out).not.toContain('run=514')
@@ -193,7 +193,7 @@ describe('PrPipeline', () => {
   describe('on a branch with many commits', () => {
     it('lists every one, since the list scrolls, and says how many runs there are', () => {
       const out = draw(many(12))
-      expect(out.match(/<li class="commit">/g)).toHaveLength(12)
+      expect(out.match(/<li class="fold">/g)).toHaveLength(12)
       expect(out).toContain('60 on 12 commits')
     })
     it('leads to the host for the runs beyond the ones it reads', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { branchCondition, checksCondition, reviewCondition, verdictOf } from './verdict'
+import { branchCondition, checksCondition, reviewCondition, verdictOf, type Condition } from './verdict'
 import type { CheckRollup, PrContext, PrSummary } from './types'
 
 const rollup = (over: Partial<CheckRollup> = {}): CheckRollup => ({
@@ -41,25 +41,26 @@ const context = (over: Partial<PrContext> = {}): PrContext => ({
   ...over,
 })
 
+const said = (c: Condition | undefined): string => `${c?.words} | ${c?.note}`
+
 describe('checksCondition', () => {
   describe('with required checks failing', () => {
     it('blocks and counts what is still running', () => {
       const c = checksCondition(rollup({ success: 6, failure: 2, running: 2, required_failing: ['a', 'b'] }))
       expect(c).toMatchObject({ state: 'fail', blocking: true })
-      expect(c.text).toBe('2 required checks failing · 2 pending · 6 of 10 passed')
+      expect(said(c)).toBe('2 required failing | 6 of 10 passed · 2 pending')
     })
   })
   describe('with only optional checks failing', () => {
-    it('warns without blocking', () => {
-      expect(checksCondition(rollup({ success: 9, failure: 1 }))).toMatchObject({
-        state: 'warn',
-        blocking: false,
-      })
+    it('warns without blocking and says that none of them is required', () => {
+      const c = checksCondition(rollup({ success: 9, failure: 1 }))
+      expect(c).toMatchObject({ state: 'warn', blocking: false })
+      expect(said(c)).toBe('1 failing | None required · 9 of 10 passed')
     })
   })
   describe('with checks running', () => {
     it('waits', () => {
-      expect(checksCondition(rollup({ success: 7, running: 3 })).text).toBe('3 pending · 7 of 10 passed')
+      expect(said(checksCondition(rollup({ success: 7, running: 3 })))).toBe('3 pending | 7 of 10 passed')
     })
   })
   describe('with no checks', () => {
@@ -68,8 +69,10 @@ describe('checksCondition', () => {
     })
   })
   it('passes when every check passed and says how many were skipped', () => {
-    expect(checksCondition(rollup()).text).toBe('All 10 checks passed')
-    expect(checksCondition(rollup({ success: 8, skipped: 2 })).text).toBe('All 8 passed · 2 skipped')
+    expect(said(checksCondition(rollup()))).toBe('All passed | 10 checks')
+    expect(said(checksCondition(rollup({ success: 8, skipped: 2 })))).toBe(
+      'All passed | 8 checks · 2 skipped',
+    )
   })
 })
 
@@ -77,19 +80,21 @@ describe('checksCondition of a commit without CI', () => {
   it('says so instead of counting the checks of other apps as a pass', () => {
     const c = checksCondition(rollup({ total: 1, success: 1 }), true)
     expect(c).toMatchObject({ state: 'warn', blocking: false })
-    expect(c.text).toBe('No CI run on this commit · 1 other check passed')
+    expect(said(c)).toBe('No CI run | on the latest commit · 1 other check passed')
   })
   it('has no bar, which would be full and green', () => {
     expect(checksCondition(rollup({ total: 1, success: 1 }), true).rollup).toBeUndefined()
     expect(checksCondition(rollup({ total: 1, success: 1 })).rollup).toMatchObject({ success: 1 })
   })
   it('counts the other checks that did not pass', () => {
-    expect(checksCondition(rollup({ total: 3, success: 2, failure: 1 }), true).text).toBe(
-      'No CI run on this commit · 2 of 3 other checks passed',
+    expect(said(checksCondition(rollup({ total: 3, success: 2, failure: 1 }), true))).toBe(
+      'No CI run | on the latest commit · 2 of 3 other checks passed',
     )
   })
   it('has nothing to add when no app reported', () => {
-    expect(checksCondition(rollup({ total: 0, success: 0 }), true).text).toBe('No CI run on this commit')
+    expect(said(checksCondition(rollup({ total: 0, success: 0 }), true))).toBe(
+      'No CI run | on the latest commit',
+    )
   })
   it('still blocks on a required check that failed', () => {
     const c = checksCondition(rollup({ total: 1, success: 0, failure: 1, required_failing: ['a'] }), true)
@@ -110,17 +115,30 @@ describe('reviewCondition', () => {
         reviews: [{ author: 'cy', state: 'CHANGES_REQUESTED' }],
       }),
     )
-    expect(c).toMatchObject({ state: 'fail', text: 'Changes requested by cy', blocking: true })
+    expect(c).toMatchObject({ state: 'fail', blocking: true })
+    expect(said(c)).toBe('Changes requested | by cy')
   })
   it('blocks while a required approval is missing', () => {
-    expect(reviewCondition(context({ review_decision: 'REVIEW_REQUIRED', reviews: [] }))).toMatchObject({
-      state: 'warn',
-      text: 'An approving review is required',
-      blocking: true,
-    })
+    const c = reviewCondition(context({ review_decision: 'REVIEW_REQUIRED', reviews: [] }))
+    expect(c).toMatchObject({ state: 'warn', blocking: true })
+    expect(said(c)).toBe('Approval needed | Nobody has approved it yet')
   })
   it('names the approvers', () => {
-    expect(reviewCondition(context()).text).toBe('Approved by bob')
+    expect(said(reviewCondition(context()))).toBe('Approved | by bob')
+    const three = ['bob', 'cy', 'di'].map((author) => ({ author, state: 'APPROVED' }))
+    expect(reviewCondition(context({ reviews: three })).note).toBe('by bob, cy and 1 more')
+    expect(said(reviewCondition(context({ review_decision: 'REVIEW_REQUIRED' })))).toBe(
+      'More approvals needed | approved by bob',
+    )
+  })
+  it('tells a pull request that is over in the past, without asking for anything', () => {
+    const asked = context({ review_decision: 'REVIEW_REQUIRED', reviews: [] })
+    expect(said(reviewCondition(asked, true))).toBe('Not approved | Nobody approved it')
+    expect(reviewCondition(asked, true)).toMatchObject({ state: 'none', blocking: false })
+    const free = context({ reviews: [] })
+    delete free.review_decision
+    expect(said(reviewCondition(free, true))).toBe('Not required | Nobody had to approve it')
+    expect(said(reviewCondition(free))).toBe('Not required | It can merge without an approval')
   })
   describe('without a review rule', () => {
     it('does not block', () => {
@@ -132,15 +150,15 @@ describe('reviewCondition', () => {
   describe('while the context loads or when the host cannot answer', () => {
     it('waits, then says it is unavailable', () => {
       expect(reviewCondition(undefined).state).toBe('wait')
-      expect(reviewCondition(context({ available: false })).text).toBe('Review state unavailable')
+      expect(said(reviewCondition(context({ available: false })))).toBe(' | GitHub did not send the reviews')
     })
   })
 })
 
 describe('branchCondition', () => {
   it('puts a conflict first and names the base', () => {
-    expect(branchCondition(pr(), context({ mergeable: 'CONFLICTING' }), false).text).toBe(
-      'Conflicts with main',
+    expect(said(branchCondition(pr(), context({ mergeable: 'CONFLICTING' }), false))).toBe(
+      'Conflicts | with main',
     )
   })
   it('asks to update a branch that is behind', () => {
@@ -151,16 +169,19 @@ describe('branchCondition', () => {
   })
   describe('when the merge state is blocked', () => {
     it('blames a rule only when checks and review do not explain it', () => {
-      expect(branchCondition(pr(), context({ merge_state: 'BLOCKED' }), false).text).toBe(
-        'A branch rule blocks the merge',
+      expect(said(branchCondition(pr(), context({ merge_state: 'BLOCKED' }), false))).toBe(
+        'Blocked by a rule | of main on GitHub',
       )
-      expect(branchCondition(pr(), context({ merge_state: 'BLOCKED' }), true).text).toBe(
-        'No conflicts with main',
+      expect(said(branchCondition(pr(), context({ merge_state: 'BLOCKED' }), true))).toBe(
+        'No conflicts | with main',
       )
     })
   })
-  it('flags a draft before anything else', () => {
-    expect(branchCondition(pr({ draft: true }), context(), false).text).toContain('Draft')
+  it('flags a draft, unless its branch conflicts, because no run starts until that is resolved', () => {
+    const draft = pr({ draft: true })
+    expect(branchCondition(draft, undefined, false).words).toBe('Draft')
+    expect(branchCondition(draft, context(), false).words).toBe('Draft')
+    expect(branchCondition(draft, context({ mergeable: 'CONFLICTING' }), false).words).toBe('Conflicts')
   })
   it('waits while GitHub has not worked out the merge state', () => {
     expect(
@@ -173,14 +194,14 @@ describe('verdictOf', () => {
   it('is ready when nothing stands in the way', () => {
     expect(verdictOf(pr(), context())).toMatchObject({ kind: 'ready', tone: 'ok', title: 'Ready to merge' })
   })
-  it('is blocked and says every reason in one sentence', () => {
+  it('is blocked and says every reason', () => {
     const v = verdictOf(
       pr({ checks: rollup({ success: 8, failure: 2, required_failing: ['lint', 'test'] }) }),
       context({ review_decision: 'REVIEW_REQUIRED', reviews: [], merge_state: 'BEHIND' }),
     )
     expect(v.kind).toBe('blocked')
-    expect(v.summary).toBe(
-      '2 required checks failing, an approving review is required and behind main: update the branch.',
+    expect(v.reason).toBe(
+      'Checks: 2 required failing, 8 of 10 passed. Review: approval needed, nobody has approved it yet. Branch: behind main, update the branch to merge.',
     )
   })
   it('waits while checks run', () => {
@@ -189,14 +210,15 @@ describe('verdictOf', () => {
   it('warns about optional failures', () => {
     expect(verdictOf(pr({ checks: rollup({ success: 9, failure: 1 }) }), context()).kind).toBe('attention')
   })
-  it('says nothing about conflicts once the pull request is over', () => {
+  it('says nothing about conflicts once the pull request is over, and keeps the place of the branch', () => {
     const unknown = context({ mergeable: 'UNKNOWN', merge_state: 'UNKNOWN' })
-    for (const state of ['merged', 'closed'] as const)
-      expect(verdictOf(pr({ state }), unknown).conditions.map((c) => c.key)).toEqual(['checks', 'review'])
-    expect(verdictOf(pr(), unknown).conditions.map((c) => c.key)).toEqual(['checks', 'review', 'branch'])
+    const branch = (state: PrSummary['state']) => said(verdictOf(pr({ state }), unknown).conditions[2])
+    expect(branch('merged')).toBe('Merged | into main')
+    expect(branch('closed')).toBe('Closed | without merging')
+    expect(branch('open')).toBe('Not known yet | GitHub is still looking for conflicts')
   })
   it('reports merged, closed and draft pull requests as such', () => {
-    expect(verdictOf(pr({ state: 'merged' }), context()).summary).toBe('Merged into main.')
+    expect(verdictOf(pr({ state: 'merged' }), context()).reason).toBe('Merged into main.')
     expect(verdictOf(pr({ state: 'closed' }), context()).kind).toBe('closed')
     expect(verdictOf(pr({ draft: true }), context()).kind).toBe('draft')
   })

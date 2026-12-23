@@ -362,14 +362,30 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
   },
   pr: {
     title: 'Pull request',
-    summary: 'The workflows, top findings and failing checks of one pull request.',
+    summary: 'Whether it can merge, what stands in the way and what its checks took.',
     panels: [
-      { name: 'Workflows', text: 'Every workflow run on the head commit.' },
       {
-        name: 'Findings and failing checks',
-        text: 'What the latest runs found and which finished checks failed.',
+        name: 'Checks, Review, Branch and Tests',
+        text: 'What decides about the merge, one state for each. Checks opens the pipeline, Tests the tests.',
+      },
+      {
+        name: 'Wall time to Time to green',
+        text: 'What the runs of the latest commit took, and how long the pull request took until every check had passed.',
+      },
+      {
+        name: 'Checks',
+        text: 'Every check by workflow, the failed ones first with the lines of the log that say why. A job opens in the pipeline.',
+      },
+      {
+        name: 'Details',
+        text: 'Its labels, size and age, the reviewers, the issues it closes and the description.',
+      },
+      {
+        name: 'Pipeline, Tests and Files',
+        text: 'The runs of the branch commit by commit, what the latest commit did to the tests, and the diff.',
       },
     ],
+    reading: 'A required check that fails blocks the merge. Any other check only warns.',
   },
   'repo-insights': {
     title: 'Insights',

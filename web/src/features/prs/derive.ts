@@ -1,14 +1,13 @@
 import type { Tone } from '../../ui'
-import { duration, plural, usd } from '../../lib/format'
+import { plural } from '../../lib/format'
 import { sum } from '../../lib/stats'
 import { isFailedItem } from '../../model/conclusion'
-import type { Conclusion, Severity, RunSummary, Status } from '../../model/types'
+import type { Conclusion, RunSummary, Status } from '../../model/types'
 import {
   OPEN_PRS_LIMIT,
   type Check,
   type CheckTally,
   type PrDetail,
-  type PrFinding,
   type PrCounts,
   type PrState,
   type PrSummary,
@@ -179,59 +178,28 @@ export const groupChecks = (checks: Check[], runs: RunSummary[]): CheckGroup[] =
   return sorted.toSorted((a, b) => Number(b.failing > 0) - Number(a.failing > 0))
 }
 
-export type PullFigure = {
-  key: 'wall' | 'queue' | 'runner' | 'cost'
-  label: string
-  value: string
-  sub: string
-  hint: string
+/** The time and the money that the runs of the latest commit took; null for what the server does not know. */
+export type PullFigures = {
+  wall: { seconds: number; run: number; workflow: string; runs: number }
+  queue_s: number | null
+  runner: { seconds: number; jobs: number } | null
+  cost_usd: number | null
 }
 
-/** The time and the money that the runs of the latest commit took, as far as the server knows them; nothing without a run. */
-export const figuresOf = ({ runs, checks }: Pick<PrDetail, 'runs' | 'checks'>): PullFigure[] => {
+/** What the runs of the latest commit took; null when nothing ran on it. */
+export const figuresOf = ({ runs, checks }: Pick<PrDetail, 'runs' | 'checks'>): PullFigures | null => {
   const longest = runs.toSorted((a, b) => b.duration_s - a.duration_s)[0]
-  if (!longest) return []
+  if (!longest) return null
   const waits = runs.flatMap((r) => r.queue_s ?? [])
   const costs = runs.flatMap((r) => r.cost_usd ?? [])
   const jobs = checks.filter((c) => c.run_id !== undefined)
-  const ran = sum(jobs.map((c) => c.duration_s))
-  const figures: (PullFigure | null)[] = [
-    {
-      key: 'wall',
-      label: 'Wall time',
-      value: duration(longest.duration_s),
-      sub: runs.length === 1 ? longest.workflow : `${longest.workflow}, the longest of ${runs.length} runs`,
-      hint: 'How long the longest run on the latest commit took.',
-    },
-    waits.length === 0
-      ? null
-      : {
-          key: 'queue',
-          label: 'Queue',
-          value: duration(Math.max(...waits)),
-          sub: 'Longest wait for a runner',
-          hint: 'The longest that a run waited until its first job got a runner.',
-        },
-    ran === 0
-      ? null
-      : {
-          key: 'runner',
-          label: 'Runner time',
-          value: duration(ran),
-          sub: `${plural(jobs.length, 'job')} added up`,
-          hint: 'The time of all jobs on the latest commit added up. It is what the runners spent.',
-        },
-    costs.length === 0
-      ? null
-      : {
-          key: 'cost',
-          label: 'Billed',
-          value: usd(sum(costs)),
-          sub: `${plural(costs.length, 'run')} at list price`,
-          hint: 'What the runs cost at the GitHub list price, rounded up per job.',
-        },
-  ]
-  return figures.filter((f) => f !== null)
+  const seconds = sum(jobs.map((c) => c.duration_s))
+  return {
+    wall: { seconds: longest.duration_s, run: longest.id, workflow: longest.workflow, runs: runs.length },
+    queue_s: waits.length === 0 ? null : Math.max(...waits),
+    runner: seconds === 0 ? null : { seconds, jobs: jobs.length },
+    cost_usd: costs.length === 0 ? null : sum(costs),
+  }
 }
 
 export type JobNode = {
@@ -241,7 +209,7 @@ export type JobNode = {
   status: Status
   conclusion: Conclusion | undefined
   duration_s: number
-  progressPct: number | null
+  required: boolean
   url: string | null
 }
 
@@ -256,7 +224,6 @@ export type WorkflowNode = {
   duration_s: number
   jobsDone: number
   jobsTotal: number
-  progressPct: number | null
   failing: number
   jobs: JobNode[]
 }
@@ -287,11 +254,6 @@ const workflowRank = (w: WorkflowNode): number => {
 const sortWorkflows = (nodes: WorkflowNode[]): WorkflowNode[] =>
   nodes.toSorted((a, b) => workflowRank(a) - workflowRank(b) || byName(a.name, b.name))
 
-const runPct = (status: Status, done: number, total: number, reported?: number): number | null => {
-  if (reported !== undefined) return reported
-  return status === 'in_progress' && total > 0 ? Math.round((done / total) * 100) : null
-}
-
 const aggregateStatus = (checks: Check[]): Status => {
   if (checks.some((c) => c.status === 'in_progress')) return 'in_progress'
   return checks.every((c) => c.status === 'completed') ? 'completed' : 'queued'
@@ -307,7 +269,7 @@ const fromChecks = (detail: PrDetail): WorkflowNode[] =>
         status: c.status,
         conclusion: c.conclusion,
         duration_s: c.duration_s,
-        progressPct: null,
+        required: c.required,
         url: c.url || null,
       })),
     )
@@ -324,7 +286,6 @@ const fromChecks = (detail: PrDetail): WorkflowNode[] =>
       duration_s: g.run?.duration_s ?? Math.max(0, ...g.checks.map((c) => c.duration_s)),
       jobsDone,
       jobsTotal: g.checks.length,
-      progressPct: runPct(status, jobsDone, g.checks.length),
       failing: g.failing,
       jobs,
     }
@@ -341,57 +302,21 @@ const jobless = (r: RunSummary): WorkflowNode => ({
   duration_s: r.duration_s,
   jobsDone: 0,
   jobsTotal: 0,
-  progressPct: null,
   failing: isFailingState(r.status, r.conclusion) ? 1 : 0,
   jobs: [],
 })
 
-const withEveryRun = (nodes: WorkflowNode[], runs: RunSummary[]): WorkflowNode[] => {
-  const known = new Set(nodes.map((n) => n.runId))
-  return sortWorkflows([...nodes, ...runs.filter((r) => !known.has(r.id)).map(jobless)])
-}
-
-/** Workflow runs with their jobs, failing first; falls back to the checks when the server sends no tree. A run without a job, because it waits or failed to start, has its place too. */
+/** Workflow runs with their jobs, what needs a look first. A run without a job, because it waits or failed to start, has its place too. */
 export const workflowTree = (detail: PrDetail): WorkflowNode[] => {
-  if (!detail.workflows) return withEveryRun(fromChecks(detail), detail.runs)
-  return withEveryRun(
-    detail.workflows.map((w) => {
-      const jobs = sortJobs(
-        w.jobs.map((j) => ({
-          key: `job:${j.job_id}`,
-          jobId: j.job_id,
-          name: j.name,
-          status: j.status,
-          conclusion: j.conclusion,
-          duration_s: j.duration_s,
-          progressPct: j.status === 'in_progress' ? (j.progress_pct ?? null) : null,
-          url: null,
-        })),
-      )
-      return {
-        key: `run:${w.run_id}`,
-        runId: w.run_id,
-        number: detail.runs.find((r) => r.id === w.run_id)?.number,
-        attempt: w.attempt,
-        name: w.workflow,
-        status: w.status,
-        conclusion: w.conclusion,
-        duration_s: w.duration_s,
-        jobsDone: w.jobs_done,
-        jobsTotal: w.jobs_total,
-        progressPct: runPct(w.status, w.jobs_done, w.jobs_total, w.progress_pct),
-        failing: jobs.filter((j) => isFailingState(j.status, j.conclusion)).length,
-        jobs,
-      }
-    }),
-    detail.runs,
-  )
+  const nodes = fromChecks(detail)
+  const known = new Set(nodes.map((n) => n.runId))
+  return sortWorkflows([...nodes, ...detail.runs.filter((r) => !known.has(r.id)).map(jobless)])
 }
 
 /** What the workflow list holds: the runs with their jobs, then the checks of other apps. */
-export const treeSummary = (nodes: WorkflowNode[]): string | undefined => {
+export const treeSummary = (nodes: readonly WorkflowNode[]): string | undefined => {
   const runs = nodes.filter((n) => n.runId !== null)
-  const count = (of: WorkflowNode[]) => of.reduce((n, w) => n + w.jobsTotal, 0)
+  const count = (of: readonly WorkflowNode[]) => of.reduce((n, w) => n + w.jobsTotal, 0)
   const others = count(nodes.filter((n) => n.runId === null))
   const parts = [
     ...(runs.length > 0 ? [plural(runs.length, 'run'), plural(count(runs), 'job')] : []),
@@ -400,28 +325,17 @@ export const treeSummary = (nodes: WorkflowNode[]): string | undefined => {
   return parts.length > 0 ? parts.join(' · ') : undefined
 }
 
-/** Splits sorted jobs into the rows always shown and the passing ones folded behind a button. */
-export const capPassing = (jobs: JobNode[], cap: number): { head: JobNode[]; rest: JobNode[] } => {
-  const first = jobs.findIndex((j) => jobRank(j.status, j.conclusion) === PASSING_RANK)
-  if (first === -1) return { head: jobs, rest: [] }
-  return { head: jobs.slice(0, first + cap), rest: jobs.slice(first + cap) }
+/** The jobs that need a look, as sorted, and the passing ones, the longest first. */
+export const splitPassing = (jobs: readonly JobNode[]): { open: JobNode[]; passing: JobNode[] } => {
+  const open = jobs.filter((j) => jobRank(j.status, j.conclusion) !== PASSING_RANK)
+  const passing = jobs.filter((j) => !open.includes(j))
+  return { open, passing: passing.toSorted((a, b) => b.duration_s - a.duration_s || byName(a.name, b.name)) }
 }
 
-const severityRank: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 }
-
-/** The most severe findings across the runs, then the largest time savings first. */
-export const topFindings = (detail: PrDetail, limit: number): PrFinding[] =>
-  (detail.findings ?? [])
-    .toSorted(
-      (a, b) =>
-        severityRank[a.severity] - severityRank[b.severity] ||
-        (b.savings.seconds ?? 0) - (a.savings.seconds ?? 0) ||
-        a.id.localeCompare(b.id),
-    )
-    .slice(0, limit)
-
-/** Failing checks of the head commit, required ones first. */
-export const failingChecks = (detail: PrDetail): Check[] =>
-  detail.checks
-    .filter(isFailing)
-    .toSorted((a, b) => Number(b.required) - Number(a.required) || byName(a.name, b.name))
+/** The workflows that are open at first: every one that failed or goes on, and when all is well the longest one. */
+export const openAtFirst = (nodes: readonly WorkflowNode[]): string[] => {
+  const look = nodes.filter((n) => n.failing > 0 || n.status !== 'completed')
+  if (look.length > 0) return look.map((n) => n.key)
+  const longest = nodes.toSorted((a, b) => b.duration_s - a.duration_s)[0]
+  return longest ? [longest.key] : []
+}

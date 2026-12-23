@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { href } from '../../app/route'
 import { duration, plural, shortSha } from '../../lib/format'
 import {
@@ -6,7 +6,6 @@ import {
   Button,
   Cell,
   ClipLink,
-  Collapse,
   ErrorState,
   Icon,
   LinkButton,
@@ -17,7 +16,7 @@ import {
 import type { RunSummary } from '../../model/types'
 import { ClipText } from '../fleet/ClipText'
 import { formatCount } from '../logs/derive'
-import { Caret } from '../run/Caret'
+import { Fold } from './Fold'
 import { branchRunsUrl, commitState, noRunReason, type CommitRuns, type PrRoute } from './pipeline'
 import type { PrContext, PrRuns, PrSummary } from './types'
 
@@ -28,10 +27,10 @@ const runAt = (route: PrRoute, run: number): string =>
   href({ name: 'pr', repo: route.repo, number: route.number, tab: route.tab ?? 'pipeline', run })
 
 const Run = ({ run, route, picked }: { run: RunSummary; route: PrRoute; picked: boolean }) => (
-  <li className={picked ? 'commit-run is-picked' : 'commit-run'}>
+  <li className={picked ? 'fold-row is-picked' : 'fold-row'}>
     <StatusIcon status={run.status} conclusion={run.conclusion} size={14} />
     <ClipLink
-      className="commit-run-name row-link"
+      className="fold-row-name row-link"
       to={runAt(route, run.id)}
       tip={run.workflow}
       current={picked}
@@ -39,7 +38,7 @@ const Run = ({ run, route, picked }: { run: RunSummary; route: PrRoute; picked: 
       {run.workflow}
     </ClipLink>
     <span className="mono">{run.number ? `#${run.number}` : ''}</span>
-    <span className="commit-run-time mono">{run.duration_s > 0 ? duration(run.duration_s) : '–'}</span>
+    <span className="fold-row-time mono">{run.duration_s > 0 ? duration(run.duration_s) : '–'}</span>
   </li>
 )
 
@@ -54,7 +53,6 @@ type CommitProps = {
 }
 
 const Commit = ({ commit, route, why, open, picked, onFold, now }: CommitProps) => {
-  const body = useId()
   const [all, setAll] = useState(false)
   const { main, rest, head } = commit
   const first = main[0]
@@ -63,58 +61,53 @@ const Commit = ({ commit, route, why, open, picked, onFold, now }: CommitProps) 
   const name = commit.subject || short
   const every = all || rest.some((r) => r.id === picked)
   return (
-    <li className="commit">
-      <div className={first ? 'commit-head is-link' : 'commit-head'}>
-        <button
-          type="button"
-          className="commit-fold"
-          aria-expanded={open}
-          aria-controls={body}
-          aria-label={first ? `Runs of ${short}` : `Why ${short} has no run`}
-          onClick={() => onFold(commit.sha)}
-        >
-          <Caret open={open} />
-        </button>
-        {state ? (
+    <Fold
+      open={open}
+      onFold={() => onFold(commit.sha)}
+      label={first ? `Runs of ${short}` : `Why ${short} has no run`}
+      leads={first !== undefined}
+      mark={
+        state ? (
           <StatusIcon status={state.status} conclusion={state.conclusion} size={14} />
         ) : (
-          <Icon name="slash" size={14} className="commit-none" />
-        )}
-        {first ? (
-          <ClipLink className="commit-name row-link" to={runAt(route, first.id)} tip={name}>
+          <Icon name="slash" size={14} className="fold-none" />
+        )
+      }
+      name={
+        first ? (
+          <ClipLink className="fold-name row-link" to={runAt(route, first.id)} tip={name}>
             {name}
           </ClipLink>
         ) : (
-          <ClipText className="commit-name" tabbable={false}>
+          <ClipText className="fold-name" tabbable={false}>
             {name}
           </ClipText>
-        )}
-        <span className="commit-time">
-          {first ? <RelativeTime at={first.created_at} now={now} short /> : null}
-        </span>
-        <span className="commit-foot">
+        )
+      }
+      end={first ? <RelativeTime at={first.created_at} now={now} short /> : null}
+      foot={
+        <>
           {commit.subject ? <span className="mono">{short}</span> : null}
           {head ? <Badge tone="neutral">latest</Badge> : null}
           <span>{first ? plural(commit.runs.length, 'run') : 'No CI run'}</span>
-        </span>
-      </div>
-      <Collapse open={open} id={body}>
-        {first ? (
-          <ul className="commit-runs" aria-label={`Runs of ${short}`}>
-            {[...main, ...(every ? rest : [])].map((r) => (
-              <Run key={r.id} run={r} route={route} picked={r.id === picked} />
-            ))}
-          </ul>
-        ) : (
-          <p className="commit-why">{why}</p>
-        )}
-        {rest.length > 0 && !every ? (
-          <Button variant="ghost" onClick={() => setAll(true)}>
-            {`Show ${plural(rest.length, 'other run')}`}
-          </Button>
-        ) : null}
-      </Collapse>
-    </li>
+        </>
+      }
+    >
+      {first ? (
+        <ul className="fold-rows" aria-label={`Runs of ${short}`}>
+          {[...main, ...(every ? rest : [])].map((r) => (
+            <Run key={r.id} run={r} route={route} picked={r.id === picked} />
+          ))}
+        </ul>
+      ) : (
+        <p className="fold-why">{why}</p>
+      )}
+      {rest.length > 0 && !every ? (
+        <Button variant="ghost" onClick={() => setAll(true)}>
+          {`Show ${plural(rest.length, 'other run')}`}
+        </Button>
+      ) : null}
+    </Fold>
   )
 }
 
@@ -174,7 +167,7 @@ export const PrCommits = ({ pr, context, route, commits, picked, answer, now }: 
     >
       {data ? (
         <>
-          <ol className="commits" aria-label="Commits of this branch, the latest first">
+          <ol className="folds" aria-label="Commits of this branch, the latest first">
             {commits.map((c) => (
               <Commit
                 key={c.sha}
@@ -189,7 +182,7 @@ export const PrCommits = ({ pr, context, route, commits, picked, answer, now }: 
             ))}
           </ol>
           {data.more ? (
-            <p className="commits-more">
+            <p className="folds-more">
               <LinkButton href={branchRunsUrl(pr)} icon="external" external>
                 Older runs on GitHub
               </LinkButton>

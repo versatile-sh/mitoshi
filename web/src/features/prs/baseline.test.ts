@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { RunSummary } from '../../model/types'
-import { BASE_SAMPLES, baseDelta, greenAt, openToGreen } from './baseline'
+import { BASE_SAMPLES, baseDelta, greenAt, openToGreen, toGreen } from './baseline'
 import type { Check, CheckRollup, PrDetail } from './types'
 
 let seq = 0
@@ -69,13 +69,13 @@ const detail = (over: Partial<PrDetail> = {}, state: CheckRollup['state'] = 'suc
 
 describe('baseDelta', () => {
   it('compares each successful head run with the median of the same workflow on the base branch', () => {
-    const d = baseDelta(detail({ runs: [run({ branch: 'feat/x', duration_s: 90 })] }), [
+    const d = baseDelta(detail({ runs: [run({ id: 77, branch: 'feat/x', duration_s: 90 })] }), [
       run({ duration_s: 100 }),
       run({ duration_s: 120 }),
       run({ duration_s: 80 }),
     ])
     expect(d).toMatchObject({ base: 'main', head_s: 90, base_s: 100, pct: -10 })
-    expect(d?.workflows).toEqual([{ workflow: 'ci', head_s: 90, base_s: 100, pct: -10, samples: 3 }])
+    expect(d?.workflows).toEqual([{ run: 77, workflow: 'ci', head_s: 90, base_s: 100, pct: -10, samples: 3 }])
   })
   it('matches workflow names without case and ignores failed, cancelled and other-branch runs', () => {
     const d = baseDelta(detail({ runs: [run({ workflow: 'CI', branch: 'feat/x', duration_s: 200 })] }), [
@@ -88,9 +88,13 @@ describe('baseDelta', () => {
     expect(d?.pct).toBe(100)
   })
   it(`keeps only the ${BASE_SAMPLES} newest base runs`, () => {
-    const old = Array.from({ length: 5 }, () => run({ duration_s: 10_000, created_at: '2026-12-01T00:00:00Z' }))
+    const old = Array.from({ length: 5 }, () =>
+      run({ duration_s: 10_000, created_at: '2026-12-01T00:00:00Z' }),
+    )
     const recent = Array.from({ length: BASE_SAMPLES }, () => run({ duration_s: 100 }))
-    expect(baseDelta(detail({ runs: [run({ branch: 'feat/x' })] }), [...old, ...recent])?.workflows[0]).toMatchObject({
+    expect(
+      baseDelta(detail({ runs: [run({ branch: 'feat/x' })] }), [...old, ...recent])?.workflows[0],
+    ).toMatchObject({
       base_s: 100,
       samples: BASE_SAMPLES,
     })
@@ -103,12 +107,16 @@ describe('baseDelta', () => {
   })
   describe('without a cost on one side', () => {
     it('leaves the cost out', () => {
-      expect(baseDelta(detail({ runs: [run({ branch: 'feat/x' })] }), [run({ cost_usd: 2 })])?.cost).toBeNull()
+      expect(
+        baseDelta(detail({ runs: [run({ branch: 'feat/x' })] }), [run({ cost_usd: 2 })])?.cost,
+      ).toBeNull()
     })
   })
   it('is null when no workflow has a baseline or no head run succeeded', () => {
     expect(baseDelta(detail({ runs: [run({ branch: 'feat/x', workflow: 'lint' })] }), [run()])).toBeNull()
-    expect(baseDelta(detail({ runs: [run({ branch: 'feat/x', status: 'in_progress' })] }), [run()])).toBeNull()
+    expect(
+      baseDelta(detail({ runs: [run({ branch: 'feat/x', status: 'in_progress' })] }), [run()]),
+    ).toBeNull()
   })
 })
 
@@ -128,5 +136,24 @@ describe('greenAt and openToGreen', () => {
     const green = detail({ checks: [check('2026-12-18T10:00:00Z')] })
     expect(openToGreen(green, undefined)).toBeNull()
     expect(openToGreen(green, '2026-12-18T11:00:00Z')).toBeNull()
+  })
+})
+
+describe('toGreen', () => {
+  const now = Date.parse('2026-12-18T12:00:00Z')
+  const opened = { available: true, closing: [], reviews: [], created_at: '2026-12-18T10:00:00Z' }
+  const of = (state: CheckRollup['state'], pull: 'open' | 'merged') => {
+    const read = detail({}, state)
+    return toGreen({ ...read, pr: { ...read.pr, state: pull } }, opened, now)
+  }
+
+  it('counts on while an open pull request is not green', () => {
+    expect(of('failure', 'open')).toEqual({ seconds: 7200, over: false })
+  })
+  it('does not count on after the merge', () => {
+    expect(of('failure', 'merged')).toBeNull()
+  })
+  it('waits for the time of the opening', () => {
+    expect(toGreen(detail({}, 'failure'), undefined, now)).toBe('reading')
   })
 })

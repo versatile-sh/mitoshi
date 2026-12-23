@@ -62,6 +62,8 @@ const changed = (over: Partial<ToolComparison> = {}): ToolComparison =>
 
 const one = (tool: ToolComparison, over = {}): PullTests => pullTests([runComparison([tool], over)])
 
+const lacking = (framework: string): ToolComparison => toolComparison({ framework, gaps: ['failed'] })
+
 const stateOf = (tool: Partial<ToolComparison>, running: boolean) =>
   /status-icon [^"]*" role="img" aria-label="([^"]*)"/.exec(draw(one(toolComparison(tool), { running })))?.[1]
 
@@ -77,11 +79,22 @@ const incomplete = (known: boolean): Partial<ToolComparison> => ({
 })
 
 describe('the tests of a pull request', () => {
-  it('are not there while nothing says that there are any', () => {
-    expect(draw(undefined)).toBe('')
-    expect(draw(pullTests())).toBe('')
-    expect(draw(pullTests([], { looking: 3, not_read: 4 }))).toBe('')
-    expect(draw(undefined, { isError: true, reading: true, error: { status: 503 } })).toBe('')
+  it('wait while nobody knows whether there are any', () => {
+    for (const out of [
+      draw(undefined),
+      draw(pullTests([], { looking: 3, not_read: 4 })),
+      draw(undefined, { isError: true, reading: true, error: { status: 503 } }),
+    ]) {
+      expect(out).toContain('aria-busy="true"')
+      expect(out).not.toContain('No test report')
+    }
+  })
+
+  it('say how to send a report when the commit has none', () => {
+    const out = words(draw(pullTests()))
+    expect(out).toContain('No test report on this commit')
+    expect(out).not.toContain('could not be looked into')
+    expect(words(draw(pullTests([], { not_read: 2 })))).toContain('2 runs of it could not be looked into.')
   })
 
   it('come with what broke first, then what has no history, is newly flaky, was broken or is fixed', () => {
@@ -89,7 +102,7 @@ describe('the tests of a pull request', () => {
     const at = ['new a', 'unknown c', 'flaky e', 'known b', 'fixed d'].map((name) => html.indexOf(name))
     expect(at).not.toContain(-1)
     expect(at).toEqual(at.toSorted((a, b) => a - b))
-    expect(html.match(/<li class="pr-test is-failed"/g)).toHaveLength(1)
+    expect(html.match(/<li class="pr-test"/g)).toHaveLength(5)
     expect(words(html)).toContain('6 of 9 passed · 34s')
     expect(html).not.toContain('calm f')
     expect(words(html)).toContain('1 no longer flaky.')
@@ -115,8 +128,8 @@ describe('the tests of a pull request', () => {
       flaky: { new: null, known: null, unknown: null, gone: null },
     })
     const html = draw(one(long))
-    expect(html.match(/<li/g)).toHaveLength(6)
-    expect(html).toContain('Show 3 more tests')
+    expect(html.match(/<li class="pr-test"/g)).toHaveLength(6)
+    expect(html).toContain('3 more tests')
     expect(html).toContain('30 new failures')
     expect(html).toContain('21 more tests are not listed.')
   })
@@ -131,8 +144,17 @@ describe('the tests of a pull request', () => {
         }),
       ),
     )
-    expect(html).toContain('Show 44 more tests')
+    expect(html).toContain('44 more tests')
     expect(words(html)).toContain('10 more tests are not listed. Open the comparison')
+  })
+
+  it('say once what several tools of a run lack, and name the others', () => {
+    const pull = pullTests([
+      runComparison([toolComparison(), lacking('go'), lacking('pytest'), lacking('vitest')]),
+    ])
+    const out = words(draw(pull))
+    expect(out.split('This run may lack tests')).toHaveLength(2)
+    expect(out).toContain('The same goes for pytest and Vitest.')
   })
 
   it('say why there is nothing to compare with', () => {
@@ -189,7 +211,6 @@ describe('the tests of a pull request', () => {
     expect(stateOf(failed(2), false)).toBe('Tests failed')
     const html = draw(one(toolComparison(failed(1))))
     expect(html).toContain('aside q')
-    expect(html).not.toContain('is-failed')
     expect(words(html)).toContain('1 quarantined')
   })
 
