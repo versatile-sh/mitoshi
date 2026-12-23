@@ -21,6 +21,17 @@ describe('runName', () => {
   })
 })
 
+describe('an update of Dependabot', () => {
+  const title = 'go_modules in /. - Update #1810799401'
+
+  it('is named in words, with Dependabot and the run number beside it', () => {
+    for (const workflow of [title, 'Dependabot']) {
+      expect(runName({ title, workflow, number: 53 })).toBe('Go modules in /')
+      expect(runWorkflowLine({ title, workflow, number: 53 })).toBe('Dependabot #53')
+    }
+  })
+})
+
 describe('runWorkflowLine', () => {
   it('shows the workflow and number under a real title', () => {
     expect(runWorkflowLine({ title: 'Fix cache key', workflow: 'ci', number: 7 })).toBe('ci #7')

@@ -86,9 +86,11 @@ const DefaultBranch = ({ runs }: { runs: RunSummary[] }) => {
             </thead>
             <tbody>
               {periods.map((e) => (
-                <tr key={`${e.repo}/${e.workflow}/${e.startedAt}`}>
+                <tr key={`${e.repo}/${e.stream}/${e.startedAt}`}>
                   <td className="trends-name">
-                    <ClipText className="trends-label">{e.workflow}</ClipText>
+                    <ClipText className="trends-label">
+                      {[e.workflow, e.update].filter(Boolean).join(': ')}
+                    </ClipText>
                   </td>
                   <td className="col-num mono">
                     <RelativeTime at={new Date(e.startedAt).toISOString()} now={now} />
