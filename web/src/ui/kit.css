@@ -296,7 +296,9 @@ button.segmented-item {
   padding: var(--space-1) var(--pad-card);
 }
 .cell-title {
+  align-content: center;
   min-inline-size: 0;
+  min-block-size: var(--control-height);
   overflow: hidden;
   font-size: var(--text-label);
   font-weight: 600;
@@ -515,7 +517,8 @@ button.segmented-item {
   --menu-edge: calc(var(--space-2) - (var(--control-height) - 1rem) / 2);
 }
 :is(.cell-head, .stat-head):has(> .panel-menu) {
-  padding-inline-end: calc(var(--menu-edge) + var(--control-height) + var(--space-1));
+  --menu-room: calc(var(--menu-edge) + var(--control-height) + var(--space-1));
+  padding-inline-end: var(--menu-room);
 }
 .panel-menu {
   position: absolute;

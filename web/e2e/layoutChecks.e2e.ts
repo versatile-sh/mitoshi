@@ -223,4 +223,14 @@ test.describe('layoutChecks', () => {
     expect(covered((await run(page, row(''))).violations)).toHaveLength(1)
     expect(covered((await run(page, row('position:relative;z-index:2'))).violations)).toEqual([])
   })
+
+  test('the menu of a panel beside the second line of its head is reported, on the line of the title it is not', async ({
+    page,
+  }) => {
+    const panel = (top: number) =>
+      `<header class="cell-head" style="position:relative;block-size:60px"><h2 class="cell-title" style="margin:0;font-size:16px;line-height:20px">Rules</h2><span class="cell-meta">24 of 25 active</span><div class="panel-menu" style="position:absolute;inset-inline-end:0;inset-block-start:${top}px"><button type="button" style="block-size:20px">Menu</button></div></header>`
+    const off = (violations: { check: string }[]) => violations.filter((v) => v.check === 'menu-off-title')
+    expect(off((await run(page, panel(20))).violations)).toHaveLength(1)
+    expect(off((await run(page, panel(0))).violations)).toEqual([])
+  })
 })
