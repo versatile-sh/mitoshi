@@ -31,6 +31,9 @@ const slower = (now: number, usual: number, untrusted: Record<string, string>) =
     },
   })
 
+const change = (now: number, usual: number) =>
+  detailsOf(slower(now, usual, { job: 'build' })).find((d) => d.key === 'delta_pct')?.value
+
 describe('plainTitle', () => {
   it('names the platform of an unbalanced shard set', () => {
     expect(plainTitle(finding({}))).toBe('macOS shards are unbalanced')
@@ -235,8 +238,6 @@ describe('details', () => {
     expect(rows.map((r) => r.value)).toEqual(['12m 01s', '83%', '3'])
   })
   it('says how many times as long from about double on, and a share below that', () => {
-    const change = (now: number, usual: number) =>
-      detailsOf(slower(now, usual, { job: 'build' })).find((d) => d.key === 'delta_pct')?.value
     expect(change(190, 145)).toBe('31%')
     expect(change(120, 60)).toBe('twice as long')
     expect(change(144, 60)).toBe('2.4 times as long')

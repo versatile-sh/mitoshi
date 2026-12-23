@@ -34,6 +34,11 @@ const shards = finding('PAR001', 'rebalance_shards', {
   jobs: 4,
 })
 
+const slow = (now: number, usual: number) =>
+  happenedOf(
+    finding('REG001', 'investigate_regression', { current_s: now, median_s: usual, history_runs: 20 }),
+  )
+
 describe('happenedOf', () => {
   it('states what the detector saw from its own numbers', () => {
     expect(happenedOf(shards)).toBe(
@@ -51,10 +56,6 @@ describe('happenedOf', () => {
   })
 
   it('says both times of a slowdown, how much longer it took and what usual is', () => {
-    const slow = (now: number, usual: number) =>
-      happenedOf(
-        finding('REG001', 'investigate_regression', { current_s: now, median_s: usual, history_runs: 20 }),
-      )
     expect(slow(47, 2)).toBe(
       'It took 47s, usually 2s: 24 times as long as usual. Usual is the median of 20 earlier runs.',
     )

@@ -520,6 +520,9 @@ describe('topFindings', () => {
   })
 })
 
+const red = (id: number, name: string, completed_at?: string): Check =>
+  check(id, name, { conclusion: 'failure', required: true, ...(completed_at ? { completed_at } : {}) })
+
 describe('failingChecks', () => {
   it('lists failed and timed out checks, required first', () => {
     const out = failingChecks(
@@ -536,8 +539,6 @@ describe('failingChecks', () => {
   })
 
   it('puts the check that broke first before the one that only waited for it', () => {
-    const red = (id: number, name: string, completed_at?: string): Check =>
-      check(id, name, { conclusion: 'failure', required: true, ...(completed_at ? { completed_at } : {}) })
     const out = failingChecks(
       detail({
         checks: [

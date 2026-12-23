@@ -170,7 +170,9 @@ describe('Failures', () => {
     const later = fail('Command', { job_id: 2, kind: 'dependency', upstream: ['TestSum'] })
     const html = render({ data: read([test, later, gate]), at: { open: ['Command'] } })
     expect(picked(html)).toBe('Command failed')
-    expect(listOf(html)).toMatch(/TestSum failed.*Later failures .*Command failed.*Only report other jobs .*Gate failed/)
+    expect(listOf(html)).toMatch(
+      /TestSum failed.*Later failures .*Command failed.*Only report other jobs .*Gate failed/,
+    )
     const open = panel(html, 'failure')
     expect(open).toMatch(/Start with<\/b> <a [^>]*job=1[^>]*open=TestSum[^>]*>TestSum failed<\/a>/)
     expect(open).toContain('unit had failed before this job ran, and this job needs it.')

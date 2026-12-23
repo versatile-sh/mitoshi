@@ -76,9 +76,9 @@ describe('the notes over the tests of a run', () => {
   })
 })
 
-describe('the figure of the passed tests', () => {
-  const said = (over: Partial<Totals>): string => draw({ runs: [e2eRun({ totals: totals(over) })] })
+const said = (over: Partial<Totals>): string => draw({ runs: [e2eRun({ totals: totals(over) })] })
 
+describe('the figure of the passed tests', () => {
   it('says 100% only when every test passed', () => {
     expect(said({ tests: 844, passed: 842, failed: 1, flaky: 1 })).toContain('of 844 tests, 99%')
     expect(said({ tests: 844, passed: 844 })).toContain('of 844 tests, 100%')

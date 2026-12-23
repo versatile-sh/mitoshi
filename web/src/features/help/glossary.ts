@@ -3,8 +3,7 @@ export type Term = { term: string; meaning: string }
 export const GLOSSARY: Term[] = [
   {
     term: 'Better or worse',
-    meaning:
-      'A run, job or step compared with its usual time. With too few earlier runs it says unknown.',
+    meaning: 'A run, job or step compared with its usual time. With too few earlier runs it says unknown.',
   },
   {
     term: 'Billed minutes',

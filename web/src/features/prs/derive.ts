@@ -427,6 +427,5 @@ export const failingChecks = (detail: PrDetail): Check[] =>
   detail.checks
     .filter(isFailing)
     .toSorted(
-      (a, b) =>
-        Number(b.required) - Number(a.required) || endedAt(a) - endedAt(b) || byName(a.name, b.name),
+      (a, b) => Number(b.required) - Number(a.required) || endedAt(a) - endedAt(b) || byName(a.name, b.name),
     )
