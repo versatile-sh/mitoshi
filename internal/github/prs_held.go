@@ -20,8 +20,6 @@ func (c *Client) heldJSON(ctx context.Context, path string, v any) (next string,
 	return e.next, hit && e.refused == nil && json.Unmarshal(e.body, v) == nil
 }
 
-// HeldPullRequest returns what is kept of one pull request and of the checks of its head commit: from their own answers, or from the first page of a list that named it.
-// It never asks GitHub, so both can be old.
 func (p *prSource) HeldPullRequest(ctx context.Context, repo string, number int) (model.PRSummary, []model.Check, bool) {
 	root, err := repoPath(repo)
 	if err != nil || number <= 0 {
