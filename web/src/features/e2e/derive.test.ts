@@ -45,6 +45,7 @@ import type { Carried, CoverageNote, E2ESpec, FailureGroup, Lane, Span } from '.
 const group = (id: string, tests: string[], framework = 'playwright'): FailureGroup => ({
   id,
   message: `cause ${id}`,
+  others: {},
   count: 1,
   tests,
   framework,
@@ -242,6 +243,19 @@ describe('causesOf', () => {
     const causes = causesOf([group('N', ['fresh'])], tests)
     expect(causes.at(-1)).toMatchObject({ id: '', age: 'known' })
     expect(causes.at(-1)?.tests.map((t) => t.id)).toEqual(['old', 'old2'])
+  })
+
+  it('says the text of the first test that it lists, and keeps the ones that differ from it', () => {
+    const said = {
+      ...group('K', ['old', 'old2', 'fresh']),
+      message: 'waited 5 s',
+      others: { fresh: 'waited 7 s' },
+    }
+    const [all] = causesOf([said], tests)
+    expect([all?.tests[0]?.id, all?.message]).toEqual(['fresh', 'waited 7 s'])
+    expect(all?.own).toEqual({ old: 'waited 5 s', old2: 'waited 5 s' })
+    const [part] = causesOf([said], tests.slice(0, 2))
+    expect([part?.message, part?.own]).toEqual(['waited 5 s', {}])
   })
 
   it('leaves out a cause whose tests are filtered away or unknown', () => {

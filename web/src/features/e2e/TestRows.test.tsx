@@ -159,7 +159,7 @@ describe('the rows of tests', () => {
 describe('the rows of causes', () => {
   const go = { framework: 'go', limited: false }
   const failed = e2eTest({ id: 'g', framework: 'go', project: '', spec: 'ex.com/net', outcome: 'failed' })
-  const cause = { id: 'x', framework: 'go', message: 'boom', age: null, tests: [failed], more: 0 }
+  const cause = { id: 'x', framework: 'go', message: 'boom', own: {}, age: null, tests: [failed], more: 0 }
   const list = (over: Partial<typeof cause>) =>
     renderToStaticMarkup(<CauseRows causes={[{ ...cause, ...over }]} to={to} tools={[go]} />)
 
@@ -175,6 +175,17 @@ describe('the rows of causes', () => {
     expect(out.match(/e2e-cause-text/g)).toHaveLength(1)
     expect(out).toContain('2 tests')
     expect(out).not.toContain('e2e-line-error')
+  })
+
+  it('show under a test of a shared error only the text that differs', () => {
+    const out = list({
+      message: 'waited 5 s',
+      own: { h: 'waited 7 s' },
+      tests: [failed, { ...failed, id: 'h' }],
+    })
+    expect(out).toMatch(/e2e-cause-text.*waited 5 s/s)
+    expect(out.match(/e2e-line-error/g)).toHaveLength(1)
+    expect(out).toMatch(/e2e-line-error[^>]*>waited 7 s/)
   })
 
   it('count the tests that are not listed', () => {

@@ -271,6 +271,11 @@ func (s *Service) recorded(ctx context.Context, run model.Run) (model.E2ERunRepo
 	} else if rep, _, err = s.store.E2ERun(ctx, run.RunRef); err != nil {
 		return model.E2ERunReport{}, nil, err
 	}
+	for _, r := range rep.Runs {
+		for i, g := range r.FailureGroups {
+			r.FailureGroups[i].Message = g.Text()
+		}
+	}
 	rep.Repo, rep.RunID, rep.RunAttempt = run.Repo, run.ID, run.Attempt
 	if rep.Runs == nil {
 		rep.Runs = []model.E2ERun{}

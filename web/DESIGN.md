@@ -152,6 +152,16 @@ A list whose rows have more to say than fits in them answers a click where the c
 - What is open reads the same in both (`openRow.css`): the log lines of a failure on the whole width, the facts and the runs it failed under them. A run is named by its title, as a link, never by its id; six of them, then a button for older ones.
 - The only link that leaves the page says so: "Open the run".
 
+## Side panels and dialogs
+
+Most answers need neither: a click opens the thing beside its list, or in its row. The two that lie over the page are for these cases.
+
+- **A side panel (`Drawer`) shows one more thing about what is on screen**, and the page stays readable beside it: the history of a test, the files of a pull request on a narrow page, the help. Its head is `DrawerHead`: the title, one line that says where the thing belongs, its actions, and the cross. Below that it has one scroll, and its content keeps the space of a panel at every edge; a table in it stacks before it is cut.
+- **A dialog (`Dialog`) asks one question** and is gone after the answer: a run that starts again, a budget, a reason for a quarantine. It names the thing in its title, says in figures what will happen, and ends in `DialogActions`: the way back first, the action last, in its own words ("Run 3 failed jobs", never "OK"). An answer of the server, good or bad, comes in the same dialog.
+- **A form that a person fills more than once is no dialog.** Rules, sinks, integrations and extensions open in the place of the panel beside their list, with an address.
+- **What opens never moves the page.** The scrollbar keeps its room, the page behind keeps its scroll, and the focus returns to what was pressed.
+- **On a phone** a panel is a sheet on the whole width that opens for the row that was tapped, or for an address that names the thing; a change of tab never opens one.
+
 ## Long lists
 
 A list that may hold more than thirty rows is drawn in steps, so the page answers at once and the browser still finds every row.
@@ -163,6 +173,16 @@ A list that may hold more than thirty rows is drawn in steps, so the page answer
 - Rows are held back by a button only where the page scrolls and something stands under the list.
 
 On a run, failures of one job form a fill grid with a 26rem minimum, so a lone failure takes the full width.
+
+## Pages that are ready before the click
+
+A tab answers in the frame of its click, also the first time. Three things make that so.
+
+- **The code is here already.** Every page and tab whose code comes late is declared once, in `src/app/pages.ts`, as a `part`. While the browser is idle they arrive eight at a time, the nearest to the page on screen first (`warmWhileIdle`), because a stylesheet that arrives alone styles the whole page again. `pages.test.ts` refuses a `lazy()` in a feature, apart from the layers that lie over the page (`*Layer.tsx`).
+- **The answers are here already.** A page says in its `tabsAhead.ts` what its other tabs will ask for (`ahead`). What the server holds itself is read while the browser is idle. What may cost a request to GitHub is read when somebody is about to open the tab: the pointer rests on it for 65 ms, the focus is on its neighbour, or it is pressed (`useAhead` gives `onAim` to `SectionTabs`).
+- **An answer that is known is shown at once**, and the newer one takes its place without a sign unless something changed.
+
+A page that is older than its server loads itself again in a pause of the reader, on the same address with the same scroll, never while a dialog is open or a text is being typed. Until then a card in the corner offers it (`VersionNotice`).
 
 ## Stacked tables
 
@@ -257,14 +277,14 @@ Every grid of panels, cards or stat cells fills its rows at every width: no regi
 
 A pull request page answers one question first: can it merge, and if not, why.
 
-- The Overview opens with the merge box (`PrVerdict`, one `Card`): the verdict and one sentence with every blocking reason, beside three condition rows (Checks with the rollup bar, Review, Branch). When checks fail, up to four failing checks follow in the card, each with a link to its run's Failures tab and the diagnosis excerpt (six lines around the focus line) in a box of fixed minimum height.
+- The Overview opens with the merge box (`PrVerdict`, one `Card`): the verdict and one sentence with every blocking reason, beside three condition rows (Checks with the rollup bar, Review, Branch). When checks fail, up to four failing checks follow in the card, each with a link to its run's Failures tab and the diagnosis excerpt (six lines around the focus line) in a box that ends where the excerpt ends.
 - The stat strip compares the wall time and cost with the median of up to ten successful runs of the same workflow on the base branch, from the runs the server already holds; each workflow head carries its own delta.
 - **The strip shows what the server knows, and nothing for what it does not.** Wall time, Queue, Runner time and Billed come from the runs and the checks of the latest commit; a figure without data is left out, never drawn as a placeholder under a note. CPU and memory are on the page of each run, the one place that knows whether its jobs measure them.
 - Below, the description (Markdown through the help parser: no raw HTML, only http(s) links, `#123` linked to the issues) and Workflows sit beside Details (labels, size, timing, reviewers, closed issues) and Top findings. The page scrolls and each panel is whole; the description and Top findings are `grow`, so both columns end together, at least at the bottom of the screen.
 - **Tests** (`PrTests`) stands under Workflows when a run of the latest commit has test reports, or when its workflow had them before. Without any there is no panel, not an empty one. Each tool of each run is a section in the form of a workflow: its state, the counts that decide a review as badges, the base it is compared with, one `Note` for each thing that may be missing, and its tests, new failures first: six of them, the next ones up to 50 behind one row, and a count of the others. What does not decide (added, removed, flaky before too) is one muted line, which ends with the link to the comparison of the run, where every list is whole. A row opens its test there.
 - **That panel does not push what somebody reads.** The description keeps its skeleton until the server has said which runs have test reports, 2.5 s at most, so both come in one step. Only when the server cannot tell by then does the panel come in later.
 - **Everything that can be opened says so.** Each workflow has an "Open pipeline" button, and each job row ends with a chevron, or with the external mark when the check lives in another app. A job in Workflows, and a finding on a job, open the run's Timeline with the job selected; the timeline scrolls the selected row into view. A check whose run this server does not follow still opens here.
-- **Pipeline** is a tab, with the runs of the latest commit as its count. On the left the runs of the branch by commit, the latest first: one run for each workflow (the newest that was not cancelled or skipped), what needs a look first, and the others behind "Show n other runs". The latest commit and the one with the selected run are open. On the right the Timeline of the selected run, the same component as on the run page, under the name of the run and with "Open run". The address keeps the run (`?tab=pipeline&run=`), and a job opens the run page with that job.
+- **Pipeline** is a tab, with the runs of the latest commit as its count, and it works as on the page of a run, because it is the same part (`src/features/run/Pipeline.tsx`): Canvas or Timeline in the row of the tabs, a job opens beside the picture with its steps and its log, Escape closes it. On the left the runs of the branch by commit, the latest first (`PrCommits`). A commit opens on the run that needs a look first; its arrow shows its runs, one for each workflow, and those that were cancelled, skipped or run again are behind "Show n other runs". The address keeps the run and the job (`?tab=pipeline&run=&job=`). On a phone the list comes first and the pipeline takes its place, with "All runs" as the way back.
 - **A latest commit without CI is said, not hidden.** Checks reads "No CI run on this commit", as a warning, and counts the checks of other apps apart, so a check of a bot never looks like a green pipeline. Workflows says why (a conflict, or the usual causes) and has one primary button, "Open last pipeline". The stat strip is not drawn, because there is nothing to measure.
 - The header actions take review and merge actions as children of `PrHeaderActions`, before "Open on GitHub".
 - Files changed is a two-pane split: a file tree (WAI-ARIA tree, a filter, status glyph and +/- per file) beside the diffs in tree order, each pane scrolling on its own with sticky file headers. A click scrolls to the diff; the active file follows the scroll. Under a 52rem panel the tree opens in a drawer from a "Files" button. Panel controls (Files, Collapse all) sit in the panel header, never in a toolbar row inside the body.
