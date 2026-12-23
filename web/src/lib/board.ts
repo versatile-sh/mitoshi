@@ -379,9 +379,9 @@ const readNode = (v: unknown, depth: number, seen: Set<string>): Node | null => 
 /** The board a stored or received value stands for; a part that cannot be read is left out, and nothing readable gives null. */
 export const readBoard = (v: unknown): Node | null => whole(readNode(v, 0, new Set()))
 
-const short = (size: number): number => Math.max(0.0001, Math.round(size * 10_000) / 10_000)
+const short = (size: number): number => Math.max(0.00001, Math.round(size * 100_000) / 100_000)
 
-/** The board with sizes of four decimals, as it is stored. */
+/** The board with sizes of five decimals, as it is stored: no line moves by a pixel. */
 export const sizedShort = (n: Node): Node =>
   isSplit(n) ? { ...n, size: short(n.size), parts: n.parts.map(sizedShort) } : { ...n, size: short(n.size) }
 

@@ -8,7 +8,7 @@ const START = 4
 const RIM = 18
 const SMALL = { w: 260, h: 160 }
 
-type Drag = { stage: Stage; id: string; onDrop: (root: Node) => void }
+type Drag = { stage: Stage; id: string; onDrop: (root: Node, drop: Drop) => void }
 
 const isSame = (a: Drop | null, b: Drop | null): boolean => a?.on === b?.on && a?.side === b?.side
 
@@ -93,7 +93,7 @@ export const dragPane = (press: Press<HTMLElement>, { stage, id, onDrop }: Drag)
     if (keep) aim()
     stage.mark(null)
     land()
-    if (keep && next) onDrop(next)
+    if (keep && next && drop) onDrop(next, drop)
   }
 
   grip.setPointerCapture(press.pointerId)

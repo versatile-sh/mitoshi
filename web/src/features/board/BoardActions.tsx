@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react'
-import { plural } from '../../lib/format'
 import { Button } from '../../ui'
 import type { PanelSpec } from '../overview/types'
 import { useHomeBoard } from './home'
@@ -12,14 +11,15 @@ const Cancel = ({ changes, onCancel }: { changes: number; onCancel: () => void }
   const asks = isAsked && changes > 0
   return (
     <Button
-      {...(asks ? { className: 'board-drop' } : { icon: 'x' })}
+      className={asks ? 'board-cancel board-drop' : 'board-cancel'}
+      {...(asks ? {} : { icon: 'x' })}
       onClick={() => {
         if (changes > 0 && !asks) setAsked(true)
         else onCancel()
       }}
       onBlur={() => setAsked(false)}
     >
-      {asks ? `Drop ${plural(changes, 'change')}` : 'Cancel'}
+      {asks ? 'Drop changes' : 'Cancel'}
     </Button>
   )
 }

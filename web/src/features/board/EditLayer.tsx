@@ -3,7 +3,7 @@ import type { Side } from '../../lib/board'
 import { Button } from '../../ui'
 import { dragPane } from './drag'
 import { PaneMenu, removePane } from './PaneMenu'
-import { saidOfSize, saidOfStep } from './say'
+import { saidOfDrop, saidOfSize, saidOfStep } from './say'
 import { redraft } from './session'
 import type { Stage } from './stage'
 import { notched, reordered, steppedTo } from './steps'
@@ -85,7 +85,16 @@ export const EditLayer = memo(function EditLayer({
         aria-describedby={EDIT_HELP}
         onKeyDown={onKeyDown}
         onPointerDown={(e) => {
-          if (!oneColumn && e.button === 0) dragPane(e, { stage, id, onDrop: (root) => redraft(() => root) })
+          if (oneColumn || e.button !== 0) return
+          dragPane(e, {
+            stage,
+            id,
+            onDrop: (root, drop) =>
+              redraft(
+                () => root,
+                (_, before) => saidOfDrop(before, id, drop),
+              ),
+          })
         }}
       />
       <span className="board-edit-tools">

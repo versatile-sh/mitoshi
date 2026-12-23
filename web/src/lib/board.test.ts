@@ -337,7 +337,7 @@ describe('a board that is stored', () => {
   it('has short sizes, and reads back as the board it was', () => {
     const stored = sizedShort(thirds)
     expect(sizes(stored)).toEqual([0.333, 0.333, 0.333])
-    expect(JSON.stringify(stored)).not.toContain('33333')
+    expect(JSON.stringify(stored)).not.toContain('333333')
     const back = readBoard(JSON.parse(JSON.stringify(stored)))
     expect(back && isAlike(back, thirds)).toBe(true)
   })
