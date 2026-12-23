@@ -283,16 +283,11 @@ jobs:
         with:
           build: image
           keep: "false"
-      - name: Give the image build the packages that Go compiled before
+      - name: Build the image
         run: |
           compiled=$(go env GOCACHE)
           mkdir -p "$compiled"
-          docker build --output type=cacheonly --build-context compiled="$compiled" - << EOF
-          $(grep '^FROM node:' deploy/Dockerfile)
-          RUN --mount=type=bind,from=compiled,target=/compiled --mount=type=cache,target=/root/.cache/go-build cp -a /compiled/. /root/.cache/go-build/
-          EOF
-      - name: Build the image
-        run: docker build --file deploy/Dockerfile --target source --build-arg VERSION=ci --tag mitoshi:ci .
+          docker build --file deploy/Dockerfile --target source --build-arg VERSION=ci --build-context compiled="$compiled" --tag mitoshi:ci .
       - name: The image runs as a non-root user
         run: test "$(docker image inspect --format '{{.Config.User}}' mitoshi:ci)" = nonroot
       - name: Save the image

@@ -13,62 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  spare-renderer:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        machine: [0, 1, 2]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/web-setup
-      - uses: ./.github/actions/go-setup
-        with:
-          build: host
-          keep: "false"
-      - uses: ./.github/actions/tools
-        with:
-          names: lhci
-      - name: Build
-        run: |
-          (cd web && pnpm build)
-          go build -o mitoshi ./cmd/mitoshi
-      - name: Lighthouse with and without the spare renderer of Chrome
-        env:
-          MACHINE_NUMBER: ${{ matrix.machine }}
-        run: |
-          ./mitoshi serve --open=false --discover=false --github-budget 1 --addr 127.0.0.1:7788 > server.log 2>&1 &
-          for _ in $(seq 1 60); do curl --fail --silent --output /dev/null http://127.0.0.1:7788/readyz && break; sleep 1; done
-          modules=$(tools/gate/tools.sh lhci)/node_modules
-          listed=$(cd "$modules/lighthouse" && node --input-type=module -e 'import { Launcher } from "chrome-launcher"; console.log(Launcher.defaultFlags().find((f) => f.startsWith("--disable-features=")))')
-          echo "$listed"
-          google-chrome --version
-          flags() { jq --arg flags "$1" '.ci.collect.settings | .chromeFlags = $flags' web/lighthouserc.json; }
-          flags "--no-sandbox --headless=new" > default.json
-          flags "--no-sandbox --headless=new $listed,SpareRendererForSitePerProcess" > spare.json
-          arms=(default spare)
-          [ $((MACHINE_NUMBER % 2)) = 0 ] || arms=(spare default)
-          for round in $(seq 1 14); do
-            page=$([ $((round % 2)) = 0 ] && echo '#/' || echo '#/settings')
-            for arm in "${arms[@]}"; do
-              code=0
-              began=$(date +%s%N)
-              node "$modules/lighthouse/cli/index.js" "http://127.0.0.1:7788/?demo$page" --output json --output-path run.json --cli-flags-path "$arm.json" > /dev/null 2> said.log || code=$?
-              ms=$((($(date +%s%N) - began) / 1000000))
-              if [ "$code" = 0 ]; then
-                jq -r --arg arm "$arm" --arg page "$page" --arg ms "$ms" '[$arm, $page, "ok", $ms, .categories.performance.score, .categories["best-practices"].score] + ([.audits["first-contentful-paint", "largest-contentful-paint", "speed-index", "total-blocking-time", "cumulative-layout-shift"].numericValue] | map(. * 100 | round / 100)) + [.environment.benchmarkIndex] | @tsv' run.json
-              else
-                printf '%s\t%s\tfailed\t%s\t%s\n' "$arm" "$page" "$ms" "$(grep -o 'Runtime error.*' said.log | tail -n 1)"
-              fi | tee -a runs.tsv
-            done
-          done
-          echo "arm page runs failed mean-ms score fcp lcp si tbt cls"
-          awk -F'\t' '{k=$1" "$2; n[k]++; ms[k]+=$4; if ($3=="failed") bad[k]++; else {g[k]++; s[k]+=$5; a[k]+=$7; b[k]+=$8; c[k]+=$9; d[k]+=$10; e[k]+=$11}} END {for (k in n) printf "%s %d %d %.0f %.3f %.0f %.0f %.0f %.1f %.4f\n", k, n[k], bad[k], ms[k]/n[k], s[k]/g[k], a[k]/g[k], b[k]/g[k], c[k]/g[k], d[k]/g[k], e[k]/g[k]}' runs.tsv | sort
-
-  traces:
+  workers:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -89,21 +34,55 @@ jobs:
         run: |
           (cd web && pnpm build)
           go build -o mitoshi ./cmd/mitoshi
-      - name: The same tests with three ways to record a trace
+      - name: The same tests with three numbers of workers, without traces
         working-directory: web
         env:
           MACHINE_NUMBER: ${{ matrix.machine }}
         run: |
-          write() {
-            printf "import base from './playwright.config'\nexport default { ...base, workers: 4, use: { ...base.use, trace: %s } }\n" "$2" > "trial-$1.config.ts"
-          }
-          write whole "'retain-on-failure'"
-          write lean "{ mode: 'retain-on-failure', screenshots: false, snapshots: true, sources: true }"
-          write none "'off'"
-          arms=(whole lean none)
+          arms=(4 6 8)
           for _ in $(seq 1 "$MACHINE_NUMBER"); do arms=("${arms[@]:1}" "${arms[0]}"); done
           for arm in "${arms[@]}"; do
-            echo "== $arm"
-            time pnpm exec playwright test --config "trial-$arm.config.ts" --shard="$((MACHINE_NUMBER * 2 + 2))/8" --reporter=line > "$arm.log" 2>&1 || echo "red"
+            echo "== $arm workers"
+            time pnpm exec playwright test --trace off --workers "$arm" --shard="$((MACHINE_NUMBER * 2 + 2))/8" --reporter=line > "$arm.log" 2>&1 || echo "red"
             tail -n 4 "$arm.log"
           done
+      - name: A failed test leaves its trace
+        if: matrix.machine == 0
+        working-directory: web
+        run: |
+          printf '\ntest("fails on purpose", async ({ page }) => { await page.goto("/?demo#/"); expect(1).toBe(2) })\n' >> e2e/loadingPage.e2e.ts
+          pnpm exec playwright test loadingPage --trace off --reporter line && exit 1
+          find layout-report -type f | head -30
+          mv layout-report/artifacts layout-report/failed
+          mkdir layout-report/artifacts
+          cp layout-report/failed/.last-run.json layout-report/artifacts/
+          pnpm exec playwright test --last-failed --trace on --reporter line || echo "red again"
+          find layout-report -type f | head -60
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        compiled: [brought, none]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/go-setup
+        if: matrix.compiled == 'brought'
+        with:
+          build: image
+          keep: "false"
+      - name: Build the image
+        run: |
+          contexts=()
+          if [ "${{ matrix.compiled }}" = brought ]; then contexts=(--build-context compiled="$(go env GOCACHE)"); fi
+          time docker build --file deploy/Dockerfile --target source --build-arg VERSION=ci "${contexts[@]}" --tag mitoshi:ci .
+          docker create --name one mitoshi:ci
+          docker cp one:/mitoshi ./program
+          sha256sum program
+          echo "again, with a changed source"
+          printf '\nvar _ = 1\n' >> internal/server/actions.go
+          time docker build --file deploy/Dockerfile --target source --build-arg VERSION=ci "${contexts[@]}" --tag mitoshi:ci .
