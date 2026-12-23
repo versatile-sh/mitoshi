@@ -161,7 +161,10 @@ const MATTERS: Record<string, string> = {
 }
 
 /** The one-line reason the detector's finding is worth fixing. */
-export const matterOf = (f: Finding): string => MATTERS[f.detector] ?? ''
+export const matterOf = (f: Finding): string =>
+  f.detector === 'PAR004' && num(f, 'path_jobs') === 0
+    ? 'Every runner minute is billed, also in a job that the run does not wait for.'
+    : (MATTERS[f.detector] ?? '')
 
 /** What each occurrence is estimated to cost, with the estimate's own method; null when the detector gives no estimate. */
 export const costOf = (f: Finding): { text: string; method: string } | null => {
@@ -207,6 +210,22 @@ const fixes: Record<string, (f: Finding, where: Where) => Fix | null> = {
         'steps:',
         `  - name: ${quote(`${step || 'Long step'} (part ${expr('matrix.part')} of 3)`)}`,
         `    run: ./run-part.sh ${expr('matrix.part')} 3`,
+      ].join('\n'),
+    }
+  },
+  speed_up_step: (f) => {
+    const step = text(f, 'step')
+    return {
+      lang: 'yaml',
+      note: 'Keep what the step makes for the next run. More machines would shorten this job, not the run.',
+      code: [
+        'steps:',
+        '  - uses: actions/cache@v4',
+        '    with:',
+        '      path: <the folder the step fills>',
+        `      key: ${expr('runner.os')}-step-${expr("hashFiles('<the files the step reads>')")}`,
+        `  - name: ${quote(step || 'Long step')}`,
+        '    run: ./run-step.sh',
       ].join('\n'),
     }
   },

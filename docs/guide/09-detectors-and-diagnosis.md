@@ -14,7 +14,7 @@ mitoshi analyze <run-url> --format json
 |---|---|---|---|
 | PAR001 | Shard imbalance in a matrix group | Slowest shard against the group mean or even split (default flag at 1.25x and 30 s) | Rebalance the work so siblings finish together |
 | PAR002 | Critical path (info) | The jobs that set the run end, against wall clock | Shorten or parallelize the jobs on the chain |
-| PAR004 | A step that dominates its job | Step share of the job (over 50% and at least 120 s) | Split or speed up that step |
+| PAR004 | A step that dominates its job | Step share of the job (over 50% and at least 120 s) | Split or speed up that step; off the longest path that saves runner time only |
 | PAR005 | The same step repeated in many jobs | Total runner time of all copies against running it once (3 or more jobs, 120 s or more) | Run it once and share the result by artifact or cache |
 | PAR006 | Jobs waiting for a runner | Queue per job (60 s or more) | Add runner capacity or lower parallel starts |
 | QUE001 | Runner label with a long p95 queue wait in one run | p95 wait of one label at 120 s or more over 3 or more started jobs | Add capacity for that label or lower parallel starts |

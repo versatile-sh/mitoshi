@@ -1,6 +1,7 @@
 package detect
 
 import (
+	"slices"
 	"sort"
 	"strings"
 
@@ -128,12 +129,26 @@ type domEntry struct {
 	maxS   float64
 	maxJob float64
 	totalS float64
+	onPath int
+}
+
+func (e *domEntry) advice() model.Action {
+	took := "it takes " + f0(e.maxS) + " s of a " + f0(e.maxJob) + " s job"
+	if e.onPath > 0 {
+		return model.Action{Kind: "split_step", Text: "Split or speed up the step: " + took + ", so the job cannot finish faster than that step does."}
+	}
+	off := "This job is not"
+	if len(e.jobs) > 1 {
+		off = "None of these jobs is"
+	}
+	return model.Action{Kind: "speed_up_step", Text: "Speed up the step to save runner time: " + took + ". " + off + " on the longest path, so the run ends at the same time."}
 }
 
 func (dominantStep) Detect(in model.Input) []model.Finding {
 	now := Clock(in)
 	cfg := Resolve(in.Config)
 	domMin := Param(cfg, "PAR004", "min_s", DominantStepMinS)
+	path := CriticalPath(in.Run)
 	entries := map[string]*domEntry{}
 	for _, j := range CurrentJobs(in.Run) {
 		jd := JobDurationS(j, now)
@@ -150,6 +165,9 @@ func (dominantStep) Detect(in model.Input) []model.Finding {
 			}
 			e.jobs = append(e.jobs, j.Name)
 			e.totalS += sd
+			if slices.Contains(path, j.ID) {
+				e.onPath++
+			}
 			if sd > e.maxS {
 				e.maxS, e.maxJob, e.worst, e.number = sd, jd, j, s.Number
 			}
@@ -176,7 +194,8 @@ func (dominantStep) Detect(in model.Input) []model.Finding {
 		f.Evidence["total_step_s"] = metric(e.totalS, "s")
 		f.Evidence["job_s"] = metric(e.maxJob, "s")
 		f.Evidence["share"] = metric(e.maxS/e.maxJob, "ratio")
-		f.Action = model.Action{Kind: "split_step", Text: "Split or speed up the step: it takes " + f0(e.maxS) + " s of a " + f0(e.maxJob) + " s job, so the job cannot finish faster than that step does."}
+		f.Evidence["path_jobs"] = metric(float64(e.onPath), "count")
+		f.Action = e.advice()
 		f.Untrusted = map[string]string{"job": e.worst.Name, "jobs": listJobs(e.jobs), "step": e.step}
 		out = append(out, f)
 	}

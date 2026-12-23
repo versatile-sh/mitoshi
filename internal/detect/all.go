@@ -114,6 +114,11 @@ func savingsOf(f model.Finding) float64 {
 	return *f.Savings.Seconds
 }
 
+func offPath(f model.Finding) bool {
+	jobs, counted := f.Evidence["path_jobs"]
+	return counted && jobs.V == 0
+}
+
 func sortFindings(fs []model.Finding) {
 	sort.SliceStable(fs, func(a, b int) bool {
 		ra, rb := model.SeverityRank(fs[a].Severity), model.SeverityRank(fs[b].Severity)
@@ -122,6 +127,9 @@ func sortFindings(fs []model.Finding) {
 		}
 		if sa, sb := savingsOf(fs[a]), savingsOf(fs[b]); sa != sb {
 			return sa > sb
+		}
+		if oa, ob := offPath(fs[a]), offPath(fs[b]); oa != ob && fs[a].Detector == fs[b].Detector {
+			return ob
 		}
 		return fs[a].ID < fs[b].ID
 	})

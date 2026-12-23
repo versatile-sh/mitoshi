@@ -553,6 +553,30 @@ func TestDominantStepSkipsTrivialAndMerges(t *testing.T) {
 	near(t, "total", got[0].Evidence["total_step_s"].V, 900, 0)
 }
 
+func TestDominantStepOffTheLongestPathComesLastAndSavesRunnerTimeOnly(t *testing.T) {
+	t.Parallel()
+	for _, longest := range []int{0, 1, 2} {
+		seconds := []float64{200, 200, 200}
+		seconds[longest] = 500
+		run := dominantRun(seconds...)
+		for i := range run.Jobs {
+			run.Jobs[i].Name, run.Jobs[i].Group = []string{"unit", "api", "browser"}[i], ""
+		}
+		got := byDetector(detect.Analyze(model.Input{Run: run, Now: run.ObservedAt}, detect.All()), "PAR004")
+		if len(got) != 3 {
+			t.Fatalf("findings = %d, want 3", len(got))
+		}
+		if got[0].JobID != run.Jobs[longest].ID || got[0].Action.Kind != "split_step" || got[0].Evidence["path_jobs"].V != 1 {
+			t.Errorf("first = job %d, %s, %v, want job %d", got[0].JobID, got[0].Action.Kind, got[0].Evidence["path_jobs"], run.Jobs[longest].ID)
+		}
+		for _, f := range got[1:] {
+			if f.Action.Kind != "speed_up_step" || !strings.HasSuffix(f.Action.Text, "This job is not on the longest path, so the run ends at the same time.") {
+				t.Errorf("job %d: %s, %q", f.JobID, f.Action.Kind, f.Action.Text)
+			}
+		}
+	}
+}
+
 func TestCacheCostAggregatesAndSkipsMisclassifiedBuild(t *testing.T) {
 	t.Parallel()
 	a := analyzeFixture(t)

@@ -103,6 +103,18 @@ describe('matterOf', () => {
     }
     expect(matterOf(finding('FAIL001', 'fix_failure', {}))).toBe('')
   })
+
+  it('tells a step the run waits for from one it does not wait for', () => {
+    expect(matterOf(finding('PAR004', 'split_step', { path_jobs: 1 }))).toBe(
+      'A job cannot finish faster than its longest step.',
+    )
+    expect(matterOf(finding('PAR004', 'split_step', {}))).toBe(
+      'A job cannot finish faster than its longest step.',
+    )
+    expect(matterOf(finding('PAR004', 'speed_up_step', { path_jobs: 0 }))).toBe(
+      'Every runner minute is billed, also in a job that the run does not wait for.',
+    )
+  })
 })
 
 describe('costOf', () => {
@@ -161,11 +173,20 @@ describe('fixOf', () => {
     expect(fixOf(finding('ORG001', 'custom_rule', {}))).toBeNull()
   })
 
+  it('does not offer more machines for a job the run does not wait for', () => {
+    const fix = fixOf(
+      finding('PAR004', 'speed_up_step', { path_jobs: 0 }, { untrusted: { step: 'Run the unit tests' } }),
+    )
+    expect(fix?.code).toContain('name: "Run the unit tests"')
+    expect(fix?.code).not.toContain('matrix')
+  })
+
   it('covers every action kind a built-in detector emits', () => {
     const kinds = [
       'rebalance_shards',
       'shorten_critical_path',
       'split_step',
+      'speed_up_step',
       'share_step_result',
       'add_runner_capacity',
       'reduce_setup',

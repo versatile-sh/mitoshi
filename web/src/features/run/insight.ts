@@ -32,6 +32,7 @@ const LABELS: Record<string, string> = {
   usd: 'Cost',
   budget: 'Budget',
   path_s: 'Critical path',
+  path_jobs: 'Jobs on the longest path',
   wall_s: 'Run wall time',
   total: 'Total',
   total_s: 'Total',
