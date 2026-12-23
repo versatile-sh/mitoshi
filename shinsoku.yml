@@ -39,6 +39,8 @@ gates:
           - web/scripts/brotli.mjs
           - web/tsconfig.json
           - web/vite.config.ts
+          - web/.gitignore
+          - .gitignore
           - "!web/src/**/*.test.ts"
           - "!web/src/**/*.test.tsx"
         outputs: []
@@ -77,9 +79,9 @@ gates:
       - id: web
         run:
           - tools/gate/reads.py web tools/release/web-sbom.sh 0.0.0 "$TMPDIR/web-sbom"
-          - tools/gate/reads.py web pnpm -C web typecheck
-          - tools/gate/reads.py web pnpm -C web lint
-          - tools/gate/reads.py web pnpm -C web test
+          - cd web && ../tools/gate/reads.py web pnpm typecheck
+          - cd web && ../tools/gate/reads.py web pnpm lint
+          - cd web && ../tools/gate/reads.py web pnpm test
         inputs:
           - "web/src/**"
           - "web/public/**"
@@ -126,6 +128,7 @@ gates:
           - "docs/**"
           - install.sh
           - "skills/**"
+          - .gitignore
           - "!docs/site/.lighthouseci/**"
           - "!docs/site/.react-router/**"
           - "!docs/site/build/**"

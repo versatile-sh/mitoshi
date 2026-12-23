@@ -10,6 +10,7 @@ import os
 import subprocess
 import sys
 
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CONFIG = "shinsoku.yml"
 LONG_AGO = 10**18
 
@@ -65,10 +66,10 @@ def was_read(file):
     return os.path.lexists(file) and os.lstat(file).st_atime_ns != LONG_AGO
 
 
-def run(command):
-    """Runs a command with a git that does not take a changed read time for a changed file."""
+def run(command, folder):
+    """Runs a command in a folder, with a git that does not take a changed read time for a changed file."""
     quiet = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.trustctime", "GIT_CONFIG_VALUE_0": "false"}
-    return subprocess.run(command, env={**os.environ, **quiet}, check=False).returncode
+    return subprocess.run(command, cwd=folder, env={**os.environ, **quiet}, check=False).returncode
 
 
 def is_go_test(file):
@@ -81,10 +82,12 @@ def main():
     if not os.environ.get("GITHUB_ACTIONS"):
         os.execvp(command[0], command)
 
+    folder = os.getcwd()
+    os.chdir(ROOT)
     lists = inputs(step)
     files = tracked()
     forget_reads(files)
-    if code := run(command):
+    if code := run(command, folder):
         sys.exit(code)
 
     read = [file for file in files if was_read(file)]

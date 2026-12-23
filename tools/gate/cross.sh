@@ -5,5 +5,5 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 for system in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
   echo "$system"
-  CGO_ENABLED=0 GOOS=${system%/*} GOARCH=${system#*/} go build -o /dev/null ./cmd/mitoshi
+  CGO_ENABLED=0 GOOS=${system%/*} GOARCH=${system#*/} go build -buildvcs=false -o /dev/null ./cmd/mitoshi
 done

@@ -203,7 +203,8 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/web-setup
       - name: Build the dashboard
-        run: tools/gate/reads.py layout-integrity pnpm -C web build
+        working-directory: web
+        run: ../tools/gate/reads.py layout-integrity pnpm build
       - uses: ./.github/actions/go-setup
         with:
           build: host
@@ -359,13 +360,15 @@ jobs:
       - name: Install bun
         run: npm install --global bun@1.4.4
       - name: Build the site
+        working-directory: docs/site
         run: |
-          bun install --cwd docs/site --frozen-lockfile
-          tools/gate/reads.py lighthouse-site bun run --cwd docs/site build
+          bun install --frozen-lockfile
+          ../../tools/gate/reads.py lighthouse-site bun run build
       - name: Draw the pages while they arrive
         if: matrix.part == 0
         timeout-minutes: 5
-        run: tools/gate/reads.py lighthouse-site bun run --cwd docs/site scripts/check-shift.ts
+        working-directory: docs/site
+        run: ../../tools/gate/reads.py lighthouse-site bun scripts/check-shift.ts
       - uses: ./.github/actions/lhci
         with:
           working-directory: docs/site
@@ -386,8 +389,6 @@ jobs:
     needs: [plan, check, test, cross, postgres, web, build, layout-integrity, image, lighthouse-portal, lighthouse-site]
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      NEEDS: ${{ toJSON(needs) }}
     steps:
       - name: the base the merge commit was made on
         if: github.event_name == 'pull_request'
@@ -397,6 +398,8 @@ jobs:
           base=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq '.parents[0].sha')
           echo "::notice title=base::$base"
       - name: every job succeeded, now or in an earlier run with the same inputs
+        env:
+          NEEDS: ${{ toJSON(needs) }}
         run: |
           jq -r '
             (.plan.outputs.reused // "[]" | fromjson) as $reused | to_entries[]
@@ -423,13 +426,15 @@ jobs:
           for shard in parts/layout-shard-*; do mv "$shard" ".vtc/playwright/${shard##*-}"; done
           for part in parts/lighthouse-portal-*; do cp -r "$part/lighthouse-runs/." web/lighthouse-runs/; done
           for part in parts/lighthouse-site-*; do cp -r "$part/." docs/site/lighthouse-runs/; done
-          tools/gate/results.sh join parts/plan/cache parts/result-*
           mv parts/plan/shinsoku .shinsoku/
-          chmod +x .shinsoku/shinsoku parts/built/vtc
+          chmod +x .shinsoku/shinsoku parts/*/vtc
+          tools/gate/results.sh join parts/plan/cache parts/result-*
       - uses: ./.github/actions/lhci
         if: always()
       - name: every layout test ran once, and the pages meet their budget
         if: always()
+        env:
+          NEEDS: ${{ toJSON(needs) }}
         run: |
           read -r -a measured <<< "$(jq -r '["layout-integrity", "lighthouse-portal", "lighthouse-site"] - (.plan.outputs.reused | fromjson) | join(" ")' <<< "$NEEDS")"
           [ ${#measured[@]} = 0 ] || tools/gate/results.sh run "${measured[@]}"

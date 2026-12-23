@@ -32,12 +32,14 @@ fetch() {
 
 # Results older than a week are left out: what a step takes from the clock or from outside is an input without a name.
 join() {
-  local folder ledgers=() week_ago entry dir newest
+  local folder part ledgers=() week_ago entry dir newest
   mkdir -p "$cache/entries" "$cache/components"
   touch "$cache/ledger.jsonl"
   for folder in "$@"; do
     [ -f "$folder/ledger.jsonl" ] || continue
-    cp -r "$folder/entries" "$folder/components" "$cache/"
+    for part in entries components; do
+      if [ -d "$folder/$part" ]; then cp -r "$folder/$part" "$cache/"; fi
+    done
     ledgers+=("$folder/ledger.jsonl")
   done
   jq -cs 'unique | sort_by(.time) | .[-1000:][]' "$cache/ledger.jsonl" "${ledgers[@]}" > "$cache/ledger.new"
