@@ -496,15 +496,6 @@ button.segmented-item {
   z-index: var(--z-raise);
   box-shadow: 0 0 0 1px var(--accent-line);
 }
-.cell:fullscreen {
-  overflow: auto;
-  border: 0;
-  border-radius: 0;
-}
-.cell:fullscreen > .cell-body {
-  max-block-size: none;
-  overflow: auto;
-}
 .cell-head {
   --menu-edge: max(0px, calc(var(--pad-card) - (var(--control-height) - 1rem) / 2));
 }
