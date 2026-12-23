@@ -145,8 +145,10 @@ job_layout_integrity() {
     fi
   fi
   if [ -z "$chromium" ]; then pnpm exec playwright install chromium; fi
-  PW_PORT=$port PW_CHROMIUM=$chromium \
-    pnpm exec playwright test --trace retain-on-failure
+  export PW_PORT=$port PW_CHROMIUM=$chromium
+  pnpm exec playwright test && return
+  "$root/tools/gate/traces.sh" || true
+  return 1
 }
 
 lighthouse() {

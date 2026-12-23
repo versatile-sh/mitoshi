@@ -44,7 +44,8 @@ mise run ci-local -- --skip lighthouse-site
 
 `--fast` skips `cross` and both Lighthouse jobs. `layout-integrity` passes `PW_PORT` (a free port) and `PW_CHROMIUM`
 (the system Chromium) to Playwright; `web/playwright.config.ts` must read them, otherwise the job needs port 7788 free.
-Docker and Chromium must be installed.
+Docker and Chromium must be installed. The layout tests record no trace while they pass; those that fail run once more
+with a trace, which changes nothing about the result.
 
 ### A check that does not run again
 
