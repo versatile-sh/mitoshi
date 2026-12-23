@@ -10,11 +10,10 @@ import { useCost } from '../cost/api'
 import { reportUsd } from '../cost/derive'
 import { useFleetRuns } from '../fleet/api'
 import { useJobsPending } from '../fleet/useJobsPending'
-import { bucketsFor, summarize, windowOf } from '../trends/derive'
 import { TrendTiles, type TrendTilesProps } from '../trends/TrendTiles'
 import { useOverview } from './api'
 import { someOf } from './derive'
-import { fleetBaseline } from './metrics'
+import { baselineOf, frameOf, summaryOf } from './shared'
 
 const drill = {
   runs: { to: href({ name: 'runs' }), label: 'Open the runs' },
@@ -43,12 +42,12 @@ export const useTiles = () => {
   const { data: cost } = useCost()
   const jobsPending = useJobsPending()
   const totals = activeCount(vars) === 0 ? data?.summary : undefined
-  const summary = useMemo(() => summarize(runs), [runs])
+  const summary = summaryOf(runs)
   const costUsd = cost ? reportUsd(cost) : null
-  const frame = useMemo(() => bucketsFor(runs, time, mode !== 'demo', now), [runs, time, mode, now])
+  const frame = useMemo(() => frameOf(runs, time, mode !== 'demo', now), [runs, time, mode, now])
   const previous = useMemo(
-    () => (mode === 'demo' ? null : fleetBaseline(all, repos, vars, windowOf(time, now), summary)),
-    [mode, all, repos, vars, time, now, summary],
+    () => (mode === 'demo' ? null : baselineOf(runs, { all, repos, vars, time, now })),
+    [mode, runs, all, repos, vars, time, now],
   )
   const loading = useFirstLoad(isLoading || fleet.isLoading, data !== undefined && fleet.data !== undefined)
   const tiles: TrendTilesProps = {

@@ -4,6 +4,7 @@ import {
   dropAt,
   evenedAt,
   laidOut,
+  linesAt,
   markOf,
   pulled,
   restOf,
@@ -189,6 +190,29 @@ describe('a line that is pulled', () => {
     const line = lineOf(laid, '1/0')
     const next = laidOut(evenedAt(pulled(board, line, 300), line), room, measures)
     expect(Math.abs(boxOf(next, 'd').w - boxOf(next, 'e').w)).toBeLessThanOrEqual(1)
+  })
+})
+
+describe('lines that meet', () => {
+  const laid = laidOut(board, room, measures)
+  const upright = lineOf(laid, '1/0')
+  const level = lineOf(laid, '1.1/0')
+  const idsAt = (x: number, y: number): string[] => linesAt(laid.lines, { x, y }, 4).map((l) => l.id)
+
+  it('are found together where they meet and alone elsewhere', () => {
+    expect(idsAt(upright.at, level.at).toSorted()).toEqual([level.id, upright.id].toSorted())
+    expect(idsAt(upright.at - 3, level.at + 3).toSorted()).toEqual([level.id, upright.id].toSorted())
+    expect(idsAt(upright.at, level.at + 40)).toEqual([upright.id])
+    expect(idsAt(upright.at + 40, level.at)).toEqual([level.id])
+    expect(idsAt(upright.at + 40, level.at + 40)).toEqual([])
+  })
+
+  it('can both be pulled at once', () => {
+    const both = pulled(pulled(board, upright, upright.at + 100), level, level.at - 50)
+    const next = laidOut(both, room, measures)
+    expect(Math.round(lineOf(next, upright.id).at)).toBe(Math.round(upright.at + 100))
+    expect(Math.round(lineOf(next, level.id).at)).toBe(Math.round(level.at - 50))
+    fills(next, room, 1)
   })
 })
 

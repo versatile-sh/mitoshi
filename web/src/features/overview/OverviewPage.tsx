@@ -1,10 +1,11 @@
 import { Suspense, useMemo } from 'react'
 import { useConfig } from '../../app/config'
 import { go } from '../../app/navigate'
-import { Dashboard } from '../../app/pages'
+import { BoardActions, Dashboard, EditTools } from '../../app/pages'
 import { timeLabel, useTimeRange } from '../../app/range'
 import { href, type HomeTab } from '../../app/route'
-import { Cell, Empty, Page, Skeleton, Tabs, tabIds, type TabItem } from '../../ui'
+import { Button, Cell, Empty, Page, Skeleton, Tabs, tabIds, type TabItem } from '../../ui'
+import { useIsEditing } from '../board/editing'
 import { ExportsBanner } from '../exports/ExportsBanner'
 import { ExtensionPanels } from '../extensions/ExtensionPanels'
 import { useExtensionParts } from '../extensions/parts'
@@ -41,6 +42,14 @@ const waiting = (
   </Cell>
 )
 
+const edit = (
+  <span className="toolbar">
+    <Button icon="pencil" disabled>
+      Edit
+    </Button>
+  </span>
+)
+
 const FleetExports = () => <ExportsBanner runs={useFleetRuns().runs} />
 
 /** The panels of the configuration the page was opened with until a newer answer comes; not known yet in the sample data, which has them in a file. */
@@ -60,6 +69,7 @@ export const OverviewPage = ({ tab }: { tab: HomeView }) => {
   const time = useTimeRange()
   const extended = useExtensionParts().panels.some((p) => p.on.includes('home'))
   const first = useFirstStart()
+  const isEditing = useIsEditing() && tab === 'dashboard'
   const ids = tabIds(BASE, tab)
   return (
     <Page
@@ -73,6 +83,18 @@ export const OverviewPage = ({ tab }: { tab: HomeView }) => {
           tabs={[...tabs, ...(extended || tab === 'extensions' ? [extensionsTab] : [])]}
           onChange={open}
         />
+      }
+      tools={
+        isEditing && panels ? (
+          <Suspense fallback={<span className="toolbar" />}>
+            <EditTools panels={panels} />
+          </Suspense>
+        ) : undefined
+      }
+      actions={
+        tab === 'dashboard' ? (
+          <Suspense fallback={edit}>{panels ? <BoardActions panels={panels} /> : edit}</Suspense>
+        ) : undefined
       }
     >
       <div key={tab} className="page-body fill-host" role="tabpanel" id={ids.panel} aria-labelledby={ids.tab}>
