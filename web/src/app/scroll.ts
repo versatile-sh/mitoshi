@@ -1,4 +1,5 @@
 import { onPlace, pathOf, place, queryOf } from './address'
+import { createPanelScroll } from './panelScroll'
 
 type Entry = { id: string; y: number }
 
@@ -64,9 +65,13 @@ const setFloor = (box: HTMLElement | null): void => {
 }
 
 let shown = idle
+let panelsShown = idle
 
 /** Tells the scroll that the page on screen now draws the address in the bar. */
-export const pageShown = (): void => shown()
+export const pageShown = (): void => {
+  shown()
+  panelsShown()
+}
 
 type Scroller = {
   scrollHeight: number
@@ -128,10 +133,14 @@ const watchContent =
     }
   }
 
-/** Gives each page its own scroll: a new page opens at the top, back and forward return to where the page was left, and a part swapped inside a page leaves the reader in place. A page that stood at the top and opens at the top costs nothing.
+/** Gives each page and each of its panels its own scroll: a new page opens at the top, back and forward return to where it was left, and a part swapped inside a page leaves the reader in place. A page that stood at the top and opens at the top costs nothing.
  * Call it before anything that draws on an address change. */
 export const restoreScroll = (): (() => void) => {
   const book = createScrollBook()
+  const panels = createPanelScroll((change) => {
+    const box = content()
+    return box ? watchContent(box)(change) : idle
+  })
   let restoring = false
   let stop = idle
 
@@ -171,7 +180,9 @@ export const restoreScroll = (): (() => void) => {
     const top = box?.scrollTop ?? 0
     if (box && !restoring) book.record(top)
     stop()
-    const y = book.visit(entryKey(), scrollIdentity(place()), top)
+    const [key, id] = [entryKey(), scrollIdentity(place())]
+    panels.move(key, id)
+    const y = book.visit(key, id, top)
     if (!box || (top === 0 && (y ?? 0) === 0)) return
     restoring = true
     if (y === null) setFloor(box)
@@ -198,15 +209,20 @@ export const restoreScroll = (): (() => void) => {
   const onScroll = (e: Event): void => {
     const box = content()
     if (!restoring && box && e.target === box) book.record(box.scrollTop)
+    else if (e.target !== box && e.target instanceof Element && box?.contains(e.target))
+      panels.scrolled(e.target)
   }
 
   const acts = ['click', 'keydown'] as const
   document.addEventListener('scroll', onScroll, { capture: true, passive: true })
   for (const t of acts) document.addEventListener(t, onAct, { capture: true, passive: true })
   const unhear = onPlace(onMove)
+  panelsShown = panels.shown
   onMove()
   return () => {
     stop()
+    panels.stop()
+    panelsShown = idle
     unhear()
     document.removeEventListener('scroll', onScroll, { capture: true })
     for (const t of acts) document.removeEventListener(t, onAct, { capture: true })
