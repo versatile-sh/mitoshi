@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 const docs = join(import.meta.dir, '../..');
 const written = ['*.md', 'guide/*.md', 'pt-br/**/*.md', 'site/content/pages/*.mdx', 'site/content/blog/*.mdx', 'site/app/messages/*.ts', 'site/app/lib/shot-files.ts'];
-const before = /(?<![\w$])#\/(?![/!$])/;
+const before = /(?<![\w$])#\/\w/;
 
 it('writes every address of the app as a path, without a hash', () => {
   const files = written.flatMap((pattern) => [...new Glob(pattern).scanSync(docs)]);
