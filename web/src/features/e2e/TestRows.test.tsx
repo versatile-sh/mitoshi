@@ -125,6 +125,14 @@ describe('the rows of tests', () => {
     expect(both).toContain('pytest · tests/a.py')
   })
 
+  it('say of a failure that the base branch has no such test, when there is one to compare with', () => {
+    const lone = { ...failed, failure: 'unknown' as const }
+    const drawn = (base: string) =>
+      renderToStaticMarkup(<TestRows tests={[lone]} to={to} tools={[go]} base={base} />)
+    expect(drawn('main')).toContain('Not on main')
+    expect(drawn('')).not.toMatch(/Not on|No history/)
+  })
+
   it('do not repeat on each row what is true of every test of the list', () => {
     const doubled = [
       { ...failed, duplicate: true },

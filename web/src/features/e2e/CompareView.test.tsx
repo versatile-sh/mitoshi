@@ -54,6 +54,8 @@ const changed = (over: Partial<ToolComparison> = {}): ToolComparison =>
     ...over,
   })
 
+const lone = comparedTest({ id: 'n', title_path: ['Cart', 'pays'], outcome: 'failed', failure: 'unknown' })
+
 const many = (name: string) =>
   Array.from({ length: 60 }, (_, i) => comparedTest({ id: `${name}${i}`, title_path: [`${name} ${i}.`] }))
 
@@ -86,6 +88,14 @@ describe('the comparison of a run', () => {
     expect(html).toContain('Failed1 → 2')
     expect(html).toContain('Flakynot available')
     expect(html).toContain('Durationnot available → 34s')
+  })
+
+  it('marks a failed test that the base does not have, once, and never without a base', () => {
+    const tag = '>Not on main<'
+    expect(draw(runComparison([toolComparison({ changed: delta([lone]) })]))).toContain(tag)
+    expect(draw(runComparison([toolComparison({ added: delta([lone]) })]))).not.toContain(tag)
+    const alone = toolComparison({ base: null, no_base: 'no_run', changed: delta([lone]) })
+    expect(draw(runComparison([alone]))).not.toContain(tag)
   })
 
   it('says that nothing differs only when there is a base', () => {

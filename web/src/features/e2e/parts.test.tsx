@@ -7,13 +7,24 @@ import { outcomes } from './types'
 
 const html = (node: ReactNode): string => renderToStaticMarkup(node)
 
-const labels = (over: Parameters<typeof e2eTest>[0]): string[] => marksOf(e2eTest(over)).map((m) => m.label)
+const labels = (over: Parameters<typeof e2eTest>[0], base = 'main'): string[] =>
+  marksOf(e2eTest(over), base).map((m) => m.label)
 
 describe('marksOf', () => {
   it('says first if a failure is new, then that the test is broken', () => {
     expect(labels({ outcome: 'failed', failure: 'new', broken: true })).toEqual(['New', 'Broken'])
     expect(labels({ outcome: 'failed', failure: 'known' })).toEqual(['Known'])
-    expect(labels({ outcome: 'failed', failure: 'unknown' })).toEqual(['No history'])
+  })
+
+  it('names the base branch that does not have a failed test, and is silent when there is nothing to compare with', () => {
+    const failed = { outcome: 'failed', failure: 'unknown' } as const
+    expect(labels(failed)).toEqual(['Not on main'])
+    expect(labels(failed, 'release/2026-12-payments-hotfix')).toEqual(['Not on the base branch'])
+    expect(marksOf(e2eTest(failed), 'main')[0]?.tip).toBe(
+      'The newest runs of main have no result of this test.',
+    )
+    expect(labels(failed, '')).toEqual([])
+    expect(labels({ outcome: 'failed', failure: 'known' }, '')).toEqual(['Known'])
   })
 
   it('keeps the two signs of a flaky test apart, on any result', () => {
