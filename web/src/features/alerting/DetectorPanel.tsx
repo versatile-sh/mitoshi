@@ -6,7 +6,7 @@ import { SaveBar } from '../settings/SaveBar'
 import { Fact } from '../settings/Setting'
 import { Group } from '../settings/Sheet'
 import { useThresholdDrafts } from '../settings/thresholdDrafts'
-import { ThresholdRow } from '../settings/ThresholdRow'
+import { NothingToSet, ThresholdRow } from '../settings/ThresholdRow'
 import { useSave } from '../settings/useSave'
 import { refreshAlerting } from './api'
 import { AsYaml } from './AsYaml'
@@ -98,7 +98,7 @@ export const DetectorPanel = ({ d, editable, picked, onClose }: DetectorPanelPro
       </div>
       <Group title="Thresholds">
         {shown.length === 0 ? (
-          <p className="st-row muted">It has no number to set: a failure is a failure.</p>
+          <NothingToSet fixed={d.fixed} />
         ) : editable ? (
           shown.map((t) => (
             <ThresholdRow
