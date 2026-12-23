@@ -39,7 +39,7 @@ const measure = (left: string, right: string) => `(() => {
 })()`;
 
 const crossed = `(() => {
-  const words = [];
+  const words = [...document.querySelectorAll('.run .row-bar i')].map((bar) => ({ box: bar.getBoundingClientRect(), text: 'a bar of the run', bar }));
   const range = document.createRange();
   const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let text; (text = texts.nextNode()); ) {
@@ -50,9 +50,10 @@ const crossed = `(() => {
   }
   words.sort((a, b) => a.box.top - b.box.top);
   const found = [];
-  words.forEach(({ box, text }, index) => {
+  words.forEach(({ box, text, bar }, index) => {
     for (const other of words.slice(index + 1)) {
       if (other.box.top >= box.bottom) break;
+      if (bar && other.bar) continue;
       const wide = Math.min(box.right, other.box.right) - Math.max(box.left, other.box.left);
       const high = Math.min(box.bottom, other.box.bottom) - other.box.top;
       if (wide > 1 && high > 0.4 * Math.min(box.height, other.box.height)) found.push('"' + text + '" and "' + other.text + '"');
@@ -76,13 +77,15 @@ await view.navigate('about:blank');
 for (const [path, { left, right }] of Object.entries(pages)) {
   await open(new URL(path, server.url).href);
   for (const width of widths) {
-    await view.cdp('Emulation.setDeviceMetricsOverride', { width, height: 900, mobile: false, deviceScaleFactor: 1 });
-    const at = await inPage<Edges>(measure(left, right));
-    const say = (what: string, a: number, b: number) => same(a, b) || wrong.push(`${path} at ${width}: ${what}, ${a.toFixed(1)} and ${b.toFixed(1)}`);
-    say('the content does not begin under the logo', at.left, at.logo);
-    say('the content does not end under the last button of the header', at.right, at.button);
-    say('the divider of the menu has two different gaps', at.before, at.after);
-    for (const pair of await inPage<string[]>(crossed)) wrong.push(`${path} at ${width}: one text lies on another, ${pair}`);
+    for (const height of left === run.left ? [720, 900] : [900]) {
+      await view.cdp('Emulation.setDeviceMetricsOverride', { width, height, mobile: false, deviceScaleFactor: 1 });
+      const at = await inPage<Edges>(measure(left, right));
+      const say = (what: string, a: number, b: number) => same(a, b) || wrong.push(`${path} at ${width}: ${what}, ${a.toFixed(1)} and ${b.toFixed(1)}`);
+      say('the content does not begin under the logo', at.left, at.logo);
+      say('the content does not end under the last button of the header', at.right, at.button);
+      say('the divider of the menu has two different gaps', at.before, at.after);
+      for (const pair of await inPage<string[]>(crossed)) wrong.push(`${path} at ${width} by ${height}: one lies on the other, ${pair}`);
+    }
   }
 }
 
