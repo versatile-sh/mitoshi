@@ -40,6 +40,7 @@ gates:
           - web/tsconfig.json
           - web/vite.config.ts
           - web/.gitignore
+          - "docs/guide/**"
           - .gitignore
           - "!web/src/**/*.test.ts"
           - "!web/src/**/*.test.tsx"
@@ -100,15 +101,21 @@ gates:
 
       # The jobs of these names measure in parts, on several machines. The job ci-ok judges the parts together with these commands.
       - id: layout-integrity
-        needs: [program, dashboard]
+        needs: [program]
         run:
           - parts/built/vtc playwright check parts/built/playwright-plan.json .vtc/playwright/* --junit .vtc/layout-junit.xml --summary "$GITHUB_STEP_SUMMARY"
           - printf %s "$NEEDS" | jq -e '."layout-integrity".result == "success"'
         inputs:
-          - "web/e2e/**"
-          - web/playwright.config.ts
+          - "web/**"
           - "docs/guide/**"
           - vtc.yml
+          - .gitignore
+          - "!web/.lighthouseci/**"
+          - "!web/layout-report/**"
+          - "!web/lighthouse-report/**"
+          - "!web/lighthouse-runs/**"
+          - "!web/node_modules/**"
+          - "!web/static/**"
         outputs: []
       - id: lighthouse-portal
         needs: [program, dashboard]

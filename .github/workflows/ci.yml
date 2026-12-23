@@ -204,7 +204,7 @@ jobs:
       - uses: ./.github/actions/web-setup
       - name: Build the dashboard
         working-directory: web
-        run: ../tools/gate/reads.py layout-integrity pnpm build
+        run: ../tools/gate/reads.py dashboard pnpm build
       - uses: ./.github/actions/go-setup
         with:
           build: host
