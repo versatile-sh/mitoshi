@@ -10,9 +10,9 @@ type Seen = {
   properties: string[]
 }
 
-const HOME = '#/'
-const RUNS = '#/runs'
-const REPOS = '#/repos'
+const HOME = '/'
+const RUNS = '/runs'
+const REPOS = '/repos'
 const MANY = 300
 
 /** More rows than two screens can show. */
@@ -153,46 +153,46 @@ const newRun = async (page: Page) => {
 
 type Change = {
   name: string
-  hash: string
+  place: string
   prepare?: (page: Page) => Promise<unknown>
   act: (page: Page) => Promise<void>
 }
 
 const changes: Change[] = [
-  { name: 'another tab of a repository', hash: `#/r/${REPO}`, act: (p) => tab(p, /^Runs/).click() },
-  { name: 'another tab of a run', hash: `#/run/${RUN}`, act: (p) => tab(p, /^Jobs/).click() },
+  { name: 'another tab of a repository', place: `/r/${REPO}`, act: (p) => tab(p, /^Runs/).click() },
+  { name: 'another tab of a run', place: `/run/${RUN}`, act: (p) => tab(p, /^Jobs/).click() },
   {
     name: 'another attempt of a test',
-    hash: `#/run/${RUN}?tab=tests&test=9dfa2ec86c9f9c35a6307b106fa2df0d`,
+    place: `/run/${RUN}?tab=tests&test=9dfa2ec86c9f9c35a6307b106fa2df0d`,
     act: (p) =>
       p
         .getByRole('tab', { selected: false, name: /^Attempt/ })
         .first()
         .click(),
   },
-  { name: 'another view of a tab', hash: `#/r/${REPO}/trends`, act: choose('Trends view', 'Health') },
+  { name: 'another view of a tab', place: `/r/${REPO}/trends`, act: choose('Trends view', 'Health') },
   {
     name: 'a filter that hides rows',
-    hash: RUNS,
+    place: RUNS,
     act: choose('Status', 'Failed'),
   },
-  { name: 'a search', hash: RUNS, act: (p) => p.getByPlaceholder(/^Search runs/).fill('shard') },
-  { name: 'another time range', hash: HOME, act: (p) => pickRange(p, /7 days/) },
-  { name: 'another tab of the settings', hash: '#/settings', act: (p) => p.getByRole('tab').nth(1).click() },
+  { name: 'a search', place: RUNS, act: (p) => p.getByPlaceholder(/^Search runs/).fill('shard') },
+  { name: 'another time range', place: HOME, act: (p) => pickRange(p, /7 days/) },
+  { name: 'another tab of the settings', place: '/settings', act: (p) => p.getByRole('tab').nth(1).click() },
   {
     name: 'a filter of the repositories',
-    hash: REPOS,
+    place: REPOS,
     prepare: crowd(12),
     act: (p) => p.getByPlaceholder(/^Search repositories/).fill('-01'),
   },
   {
     name: 'an insight that opens',
-    hash: '#/insights',
+    place: '/insights',
     act: (p) => p.locator('.ins-toggle[aria-expanded="false"]').first().click(),
   },
   {
     name: 'runs that arrive',
-    hash: RUNS,
+    place: RUNS,
     prepare: newRun,
     act: (p) =>
       p
@@ -214,12 +214,12 @@ test.describe('movement', () => {
     await seed(page, 'light')
   })
 
-  for (const { name, hash, prepare, act } of changes)
+  for (const { name, place, prepare, act } of changes)
     test(`moves without a shift, by paint alone and within a third of a second for ${name}`, async ({
       page,
     }) => {
       await prepare?.(page)
-      await open(page, hash)
+      await open(page, place)
       await rest(page)
       await watch(page)
       await act(page)
@@ -283,7 +283,7 @@ test.describe('movement', () => {
       await held
       await route.continue()
     })
-    await page.goto('/?demo#/alerting')
+    await page.goto('/alerting?demo')
     const title = page.locator('#content h1')
     await expect(title).toHaveText('Alerting')
     await expect(page.locator('#content .skeleton').first()).toBeVisible()
@@ -294,7 +294,7 @@ test.describe('movement', () => {
   })
 
   test('shows the new tab at once and ends with nothing of the old one', async ({ page }) => {
-    await open(page, `#/r/${REPO}`)
+    await open(page, `/r/${REPO}`)
     await tab(page, /^Trends/).click()
     await tab(page, /^Failures/).click()
     await tab(page, /^Insights/).click()
@@ -318,7 +318,7 @@ test.describe('movement', () => {
   })
 
   test('keeps a dialog whole while it fades out', async ({ page }) => {
-    await open(page, '#/?tab=trends')
+    await open(page, '/?tab=trends')
     await page.getByRole('button', { name: 'Menu of Run duration', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Show as table' }).click()
     const dialog = page.getByRole('dialog', { name: 'Run duration as a table', exact: true })
@@ -365,10 +365,10 @@ test.describe('movement for a reader who asked for less', () => {
     await seed(page, 'light')
   })
 
-  for (const { name, hash, prepare, act } of changes)
+  for (const { name, place, prepare, act } of changes)
     test(`does not happen for ${name}`, async ({ page }) => {
       await prepare?.(page)
-      await open(page, hash)
+      await open(page, place)
       await act(page)
       expect(await ghosts(page).count()).toBe(0)
       const moved = await page.evaluate(

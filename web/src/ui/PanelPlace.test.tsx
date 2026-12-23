@@ -4,7 +4,7 @@ import { Cell } from './Cell'
 import { PanelPlaceProvider, type PanelPlace } from './PanelPlace'
 import { Stat } from './Stat'
 
-vi.stubGlobal('location', { hash: '', search: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 const onBoard = (place: Partial<PanelPlace>): string =>
   renderToStaticMarkup(

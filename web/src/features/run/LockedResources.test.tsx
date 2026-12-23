@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { LockedResources } from './LockedResources'
 
-vi.stubGlobal('location', { hash: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 describe('LockedResources', () => {
   const out = renderToStaticMarkup(<LockedResources repo="o/a" />)

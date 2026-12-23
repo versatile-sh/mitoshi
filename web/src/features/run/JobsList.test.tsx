@@ -8,10 +8,10 @@ import { job, view } from './testViews'
 
 vi.mock('../../app/route', async (original) => ({
   ...(await original<typeof import('../../app/route')>()),
-  useHash: () => '',
+  usePlace: () => '/',
 }))
 
-vi.stubGlobal('location', { hash: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 const jobs = [
   job({ id: 1, name: 'lint', critical: true }),
@@ -91,7 +91,7 @@ describe('JobsList', () => {
 
   describe('as a preview, on a Summary with no room for the list', () => {
     const failed = job({ id: 4, name: 'deploy', conclusion: 'failure' })
-    const html = render([...jobs, failed], { rows: 2, to: '#/jobs' })
+    const html = render([...jobs, failed], { rows: 2, to: '/jobs' })
 
     it('shows its first rows whole, a failed job before the others', () => {
       expect(html).toContain('data-panel-size="grow"')
@@ -101,12 +101,12 @@ describe('JobsList', () => {
 
     it('counts every job and links to the whole list', () => {
       expect(html).toContain('4 jobs · 1 failed')
-      expect(html).toContain('href="#/jobs"')
+      expect(html).toContain('href="/jobs"')
       expect(html).toContain('All 4')
     })
 
     it('has no link when every row is already there', () => {
-      expect(render(jobs, { rows: 6, to: '#/jobs' })).not.toContain('All 3')
+      expect(render(jobs, { rows: 6, to: '/jobs' })).not.toContain('All 3')
     })
   })
 })

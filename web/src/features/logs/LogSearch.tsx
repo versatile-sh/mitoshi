@@ -7,7 +7,7 @@ import { isNotFound } from '../../lib/problem'
 import { Button, Cell, Drawer, DrawerHead, ErrorState, Skeleton, useFirstLoad } from '../../ui'
 import { OPEN, shortKey } from '../fleet/pick'
 import { BESIDE } from '../fleet/room'
-import { useHashQuery } from '../fleet/useHashQuery'
+import { usePlaceQuery } from '../fleet/usePlaceQuery'
 import { useLogs } from './api'
 import { facetFields, formatCount, stampOf } from './derive'
 import { Facets } from './Facets'
@@ -72,7 +72,7 @@ const OpenedPanel = ({ open, zone, onClose }: { open: Opened; zone: string; onCl
 
 /** What the page keeps in its address: the view, and the row that is open beside the list. */
 const useLogsPlace = () => {
-  const [place, change] = useHashQuery()
+  const [place, change] = usePlaceQuery()
   const onView = (next: LogsView): void =>
     change((q) => {
       q.delete(OPEN)

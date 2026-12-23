@@ -20,7 +20,7 @@ vi.mock('../../lib/externalStore', async (original) => ({
   useExternalStore: <T,>(store: { get: () => T }) => store.get(),
 }))
 
-vi.stubGlobal('location', { hash: '', search: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 const step = (id: Step['id'], done: boolean): Step => ({ id, title: id, detail: '', done, manual: false })
 

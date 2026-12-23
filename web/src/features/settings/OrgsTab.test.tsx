@@ -73,7 +73,7 @@ describe('OrgScopePromptView', () => {
   it('links to the Organizations tab and can be dismissed', () => {
     const out = renderToStaticMarkup(<OrgScopePromptView count={3} onDismiss={() => {}} />)
     expect(out).toContain('Your token sees 3 organizations.')
-    expect(out).toContain('href="#/settings/orgs"')
+    expect(out).toContain('href="/settings/orgs"')
     expect(out).toContain('aria-label="Dismiss"')
   })
 })

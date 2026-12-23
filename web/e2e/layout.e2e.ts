@@ -45,7 +45,7 @@ for (const theme of themes) {
         const errors = track(page)
         await seed(page, theme)
         if (c.mock) await c.mock(page)
-        await open(page, c.hash, c.query)
+        await open(page, c.place, c.query)
         if (c.prepare) {
           await c.prepare(page)
           await settle(page)
@@ -68,7 +68,7 @@ for (const theme of themes) {
         test.skip(Boolean(c.skipNarrow) && width < MID, 'the control is hidden on narrow screens')
         const errors = track(page)
         await seed(page, theme, c.collapsed ? { 'mitoshi-sidebar': 'collapsed' } : {})
-        await open(page, c.hash)
+        await open(page, c.place)
         if (c.setup) await c.setup(page)
         await page.evaluate(
           () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
