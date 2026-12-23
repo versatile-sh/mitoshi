@@ -1,5 +1,6 @@
-import { memo, useDeferredValue, useMemo, useState } from 'react'
+import { memo, startTransition, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { MAX_PANES, panesOf, type Node } from '../../lib/board'
+import { createTurns } from '../../lib/turns'
 import {
   Button,
   Dialog,
@@ -26,14 +27,25 @@ const add = ({ id, title }: Listed): void =>
     () => `${title} added`,
   )
 
-type CardProps = { panel: Listed; times: number; isFull: boolean }
+const inTurn = createTurns()
 
-const Card = memo(function Card({ panel, times, isFull }: CardProps) {
-  const { id, title, asks, shape, draws } = panel
+const useTurn = (): boolean => {
+  const [hasTurn, setTurn] = useState(false)
+  useEffect(
+    function waitForTheTurn() {
+      return hasTurn ? undefined : inTurn(() => startTransition(() => setTurn(true)))
+    },
+    [hasTurn],
+  )
+  return hasTurn
+}
+
+const Preview = ({ panel: { id, shape, draws } }: { panel: Listed }) => {
+  const isDrawn = useTurn()
   const place = useMemo<PanelPlace>(() => ({ id: `gallery-${id}`, only: draws, actions: [] }), [id, draws])
   return (
-    <li className="gallery-card">
-      <div className="board gallery-view" data-shape={shape} inert>
+    <div className="board gallery-view" data-shape={shape} inert>
+      {isDrawn ? (
         <div className="board-pane">
           <div className="board-content">
             <PanelPlaceProvider value={place}>
@@ -41,7 +53,18 @@ const Card = memo(function Card({ panel, times, isFull }: CardProps) {
             </PanelPlaceProvider>
           </div>
         </div>
-      </div>
+      ) : null}
+    </div>
+  )
+}
+
+type CardProps = { panel: Listed; times: number; isFull: boolean }
+
+const Card = memo(function Card({ panel, times, isFull }: CardProps) {
+  const { id, title, asks } = panel
+  return (
+    <li className="gallery-card">
+      <Preview panel={panel} />
       <button
         type="button"
         className="gallery-add"
