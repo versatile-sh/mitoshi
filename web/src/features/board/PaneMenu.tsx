@@ -1,0 +1,139 @@
+import { useMemo, useState } from 'react'
+import { changed, folded, paneOf, scaled, without, type Node } from '../../lib/board'
+import { nameOf } from '../../lib/repo'
+import { Icon, Menu, MenuItem, PickerList, Popover, type PickerOption } from '../../ui'
+import { useAllRepos } from '../workspace/org'
+import { nameOfPane, saidOfSize } from './say'
+import { redraft } from './session'
+import { added } from './steps'
+
+const ALL = ''
+const STEP = 1.25
+
+const heldTo = (root: Node, id: string, repo: string): Node =>
+  changed(root, id, ({ repo: _was, ...p }) => (repo === ALL ? p : { ...p, repo }))
+
+const twice = (root: Node, id: string): Node => {
+  const pane = paneOf(root, id)
+  if (!pane) return root
+  const { folded: _was, ...open } = pane
+  return added(root, open)
+}
+
+const resize = (id: string, by: number): void =>
+  redraft(
+    (root) => scaled(root, id, by),
+    (root) => saidOfSize(root, id),
+  )
+
+const focusBeside = (id: string): void => {
+  const grips = [...document.querySelectorAll<HTMLElement>('.board-grip')]
+  const at = grips.findIndex((g) => g.dataset['pane'] === id)
+  const next = grips[at + 1] ?? grips[at - 1]
+  if (next) requestAnimationFrame(() => next.focus({ preventScroll: true }))
+}
+
+/** Takes a panel off the board that is edited; the keyboard goes on with the one after it. */
+export const removePane = (id: string): void => {
+  focusBeside(id)
+  redraft(
+    (root) => without(root, id),
+    (_, before) => `${nameOfPane(before, id)} removed`,
+  )
+}
+
+type PaneMenuProps = {
+  id: string
+  title: string
+  repo: string | undefined
+  isFolded: boolean
+  oneColumn: boolean
+}
+
+type Closing = { close: () => void }
+
+const RepoChoice = ({ id, title, repo, close }: Pick<PaneMenuProps, 'id' | 'title' | 'repo'> & Closing) => {
+  const repos = useAllRepos()
+  const options = useMemo<PickerOption[]>(
+    () => [{ value: ALL, text: 'All repositories' }, ...repos.map((r) => ({ value: r, text: r }))],
+    [repos],
+  )
+  return (
+    <PickerList
+      open
+      label={`Repository of ${title}`}
+      placeholder="Search repositories"
+      options={options}
+      value={repo ?? ALL}
+      searchable
+      onSelect={(picked) => {
+        redraft(
+          (root) => heldTo(root, id, picked),
+          () => `${title} shows ${picked === ALL ? 'all repositories' : picked}`,
+        )
+        close()
+      }}
+    />
+  )
+}
+
+const Items = ({ id, title, repo, isFolded, oneColumn, close }: PaneMenuProps & Closing) => {
+  const [choosing, setChoosing] = useState(false)
+  if (choosing) return <RepoChoice id={id} title={title} repo={repo} close={close} />
+  const then = (act: () => void) => () => {
+    act()
+    close()
+  }
+  return (
+    <Menu label={`Change ${title}`}>
+      <MenuItem
+        icon="repo"
+        trailing={<span className="board-now">{repo ? nameOf(repo) : 'All'}</span>}
+        onSelect={() => setChoosing(true)}
+      >
+        Repository
+      </MenuItem>
+      {isFolded ? (
+        <MenuItem icon="expand" onSelect={then(() => redraft((root) => folded(root, id, false)))}>
+          Open
+        </MenuItem>
+      ) : oneColumn ? null : (
+        <>
+          <MenuItem icon="plus" onSelect={() => resize(id, STEP)}>
+            Bigger
+          </MenuItem>
+          <MenuItem icon="minus" onSelect={() => resize(id, 1 / STEP)}>
+            Smaller
+          </MenuItem>
+        </>
+      )}
+      <MenuItem
+        icon="copy"
+        onSelect={then(() =>
+          redraft(
+            (root) => twice(root, id),
+            () => `${title} is there twice`,
+          ),
+        )}
+      >
+        Duplicate
+      </MenuItem>
+      <MenuItem icon="x" onSelect={then(() => removePane(id))}>
+        Remove
+      </MenuItem>
+    </Menu>
+  )
+}
+
+/** What can be done with a panel while the board is edited. */
+export const PaneMenu = (props: PaneMenuProps) => (
+  <Popover
+    label={`Change ${props.title}`}
+    trigger={<Icon name="more" />}
+    triggerClassName="btn btn-ghost btn-icon"
+    placement="end"
+    caret={false}
+  >
+    {(close) => <Items {...props} close={close} />}
+  </Popover>
+)
