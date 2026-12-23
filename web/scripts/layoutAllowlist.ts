@@ -132,18 +132,6 @@ export const allowlist: Allow[] = [
     reason: 'The assistant thread is the scroller of a drawer exactly as tall as the screen.',
   },
   {
-    file: 'src/features/help/help.css',
-    rule: 'viewport-unit',
-    selector: '.help',
-    reason: 'The help panel is a drawer exactly as tall as the screen; its body scrolls inside.',
-  },
-  {
-    file: 'src/features/help/help.css',
-    rule: 'min-height-zero',
-    selector: '.help-body',
-    reason: 'The help body is the scroller of a drawer exactly as tall as the screen.',
-  },
-  {
     file: 'src/features/logs/logs.css',
     rule: 'contain-size',
     selector: '.lg-row',
