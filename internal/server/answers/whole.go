@@ -54,7 +54,6 @@ func (w *wholeWriter) refuse() {
 	httpx.WriteProblemCode(w.ResponseWriter, w.r, http.StatusPreconditionFailed, model.CodeNotHeld, msgNotHeld)
 }
 
-// WriteHeader sends the header of a whole answer, or the refusal in its place.
 func (w *wholeWriter) WriteHeader(code int) {
 	switch {
 	case w.refused:
@@ -69,7 +68,6 @@ func (w *wholeWriter) WriteHeader(code int) {
 	}
 }
 
-// Write implements io.Writer.
 func (w *wholeWriter) Write(p []byte) (int, error) {
 	if !w.began {
 		w.WriteHeader(http.StatusOK)
@@ -80,7 +78,6 @@ func (w *wholeWriter) Write(p []byte) (int, error) {
 	return w.ResponseWriter.Write(p)
 }
 
-// FlushError sends what was written so far.
 func (w *wholeWriter) FlushError() error {
 	if !w.began {
 		w.WriteHeader(http.StatusOK)
@@ -91,7 +88,6 @@ func (w *wholeWriter) FlushError() error {
 	return http.NewResponseController(w.ResponseWriter).Flush()
 }
 
-// Unwrap gives the writer below to http.ResponseController.
 func (w *wholeWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 func (w *wholeWriter) finish() {
