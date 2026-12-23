@@ -20,25 +20,7 @@
     "graph": true
   },
   "dashboard": {
-    "panels": [
-      {
-        "id": "repos",
-        "type": "repos",
-        "span": 12
-      },
-      {
-        "id": "vtc-prs",
-        "type": "prs",
-        "repo": "versatile-sh/vtc",
-        "span": 6
-      },
-      {
-        "id": "vtc-runs",
-        "type": "runs",
-        "repo": "versatile-sh/vtc",
-        "span": 6
-      }
-    ]
+    "panels": []
   },
   "thresholds": {
     "shard_ratio": 1.25,

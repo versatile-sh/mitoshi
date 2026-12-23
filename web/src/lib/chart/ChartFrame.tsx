@@ -55,6 +55,7 @@ export const ChartFrame = ({
             width={size.w}
             height={size.h}
             viewBox={`0 0 ${size.w} ${size.h}`}
+            preserveAspectRatio="none"
             aria-hidden
           >
             {scale.ticks.map((t) => (
