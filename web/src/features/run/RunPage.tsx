@@ -294,9 +294,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
       default:
         return (
           <Moving view={view}>
-            {(d) => (
-              <RunSummary view={view} route={route} drift={d} selected={job?.id ?? null} onSelect={openJob} />
-            )}
+            {(d) => <RunSummary view={view} route={route} drift={d} onSelect={openJob} />}
           </Moving>
         )
     }

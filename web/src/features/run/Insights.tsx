@@ -19,7 +19,7 @@ import './findings.css'
 export const rankInsights = (view: RunView): Finding[] => (view.analysis.findings ?? []).toSorted(byImpact)
 
 /** One line per finding for a dashboard panel: severity, the title cut to one line, the saving; the full text opens in the tooltip and the row opens the Insights tab. */
-export const InsightBrief = ({ list, to }: { list: Finding[]; to: string }) => (
+export const InsightBrief = ({ list, to }: { list: Finding[]; to: (f: Finding) => string }) => (
   <div className="brief">
     <div className="brief-head" aria-hidden>
       <span>Severity</span>
@@ -35,7 +35,7 @@ export const InsightBrief = ({ list, to }: { list: Finding[]; to: string }) => (
             <SeverityBadge severity={f.severity} />
             <Tooltip title={title} description={happenedOf(f)}>
               {(bind) => (
-                <RouteLink to={to} {...bind} className="brief-title row-link clip">
+                <RouteLink to={to(f)} {...bind} className="brief-title row-link clip">
                   {title}
                 </RouteLink>
               )}
