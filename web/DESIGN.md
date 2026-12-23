@@ -334,7 +334,7 @@ A menu is read many times a day, so it is short, it names questions and it never
 - **A view is still a page.** It keeps its address, its help and its breadcrumb, and the command palette lists it under its full name (`label`, "Queue time"). The switch uses the short one (`short`, "Queue").
 - **A count in the menu asks for attention now**: the runs in progress and the failures. A total that is only information (repositories, open pull requests, findings) belongs on its page.
 - **At most seven tabs on a page.** Views of the same thing are one tab with a switch at the end of the strip (`SectionTabs`): the jobs of a run as a list, a timeline, shards or the workflow file; the runs of a repository, all of them or by workflow; the pages of a Settings tab. The strip has one height with and without a switch, so the panel under it does not move. On a narrow page the switch goes under the strip.
-- **A switch without room is a picker.** When the segments no longer fit, `Segmented` and `SectionNav` give way to the `Picker` of the kit with the chosen one on its button, so the list looks and works like every other one (`SegmentHost`). No option is cut off, and no native select stands outside a form.
+- **A switch without room is a picker.** When the segments no longer fit, `Segmented` gives way to the `Picker` of the kit with the chosen one on its button, so the list looks and works like every other one (`SegmentHost`). No option is cut off, and no native select stands outside a form.
 
 ## Names and click targets
 
