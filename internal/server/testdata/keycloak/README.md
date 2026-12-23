@@ -23,4 +23,6 @@ docker run --rm --network host \
 MITOSHI_TEST_KEYCLOAK_URL=http://127.0.0.1:8080 go test -count=1 -run '^TestKeycloak$' -v ./internal/server/
 ```
 
+Every run makes up its own GitHub accounts, because Keycloak gives the people of the realm new ids at every import and Mitoshi links an account to one id only. So the test passes again against a database that it used before. A scenario that fails prints what the two servers wrote.
+
 Keycloak must reach the test at `127.0.0.1` for the back-channel sign-out, which is why it shares the network of the host. The job `keycloak` of `.github/workflows/ci.yml` does the same.
