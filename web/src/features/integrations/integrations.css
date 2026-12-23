@@ -83,11 +83,6 @@ button.ig-card:hover::before {
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }
-.brand-mark {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
-  color: var(--fg);
-}
 .ig-sink-mark {
   display: inline-grid;
   place-items: center;

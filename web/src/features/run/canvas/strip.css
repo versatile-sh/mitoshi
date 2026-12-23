@@ -6,17 +6,13 @@
   min-inline-size: 0;
 }
 .strip-piece {
-  position: relative;
+  box-sizing: content-box;
   flex: 1 1 0;
   min-inline-size: 2px;
   block-size: var(--line-size, 6px);
-  border-radius: 1.5px;
-  background: var(--piece);
-}
-.strip-piece::after {
-  content: '';
-  position: absolute;
-  inset: -0.5rem -1px;
+  padding-block: 0.5rem;
+  border-radius: 1.5px / calc(0.5rem + 1.5px);
+  background: var(--piece) content-box;
 }
 .strip-piece.is-work {
   --piece: var(--work);
@@ -50,6 +46,8 @@
   --piece: var(--line);
 }
 .strip > .strip-piece[data-context-open] {
+  padding-block: 0;
+  border-radius: 1.5px;
   outline: 1px solid var(--fg);
   outline-offset: 1px;
   background: var(--piece);

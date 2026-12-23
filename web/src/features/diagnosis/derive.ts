@@ -3,19 +3,6 @@ import { stepLabel } from '../../model/read'
 import type { JobView } from '../../model/types'
 import type { DeliveryKind, Failure, FailureKind } from './types'
 
-const kindRank: Record<FailureKind, number> = {
-  infra: 0,
-  timeout: 1,
-  build: 2,
-  dependency: 3,
-  permission: 4,
-  test: 5,
-  lint: 6,
-  unknown: 7,
-  cancelled: 8,
-  gate: 9,
-}
-
 export const kindLabel: Record<FailureKind, string> = {
   test: 'Test',
   lint: 'Lint',
@@ -37,14 +24,8 @@ export const deliveryLabel: Record<DeliveryKind, string> = {
   rate_limited: 'GitHub rate limit',
 }
 
-const tierOf = (f: Failure): number => {
-  if (f.kind === 'gate') return 3
-  if (f.kind === 'cancelled') return 2
-  return f.flaky ? 1 : 0
-}
-
-const impact = (f: Failure, critical: ReadonlySet<number>): number =>
-  tierOf(f) * 100 + (critical.has(f.job_id) ? 0 : 20) + kindRank[f.kind]
+/** True for a failure that stands by itself: no step and no job it needs had failed before it. */
+export const isRoot = (f: Failure): boolean => f.kind !== 'gate' && !f.upstream?.length
 
 /** Splits the failures into the ones that count and the ones of a quarantined test, which are shown apart. */
 export const splitQuarantined = (
@@ -71,17 +52,12 @@ const unexplained = (job: JobView): Failure => {
   }
 }
 
-/** All that failed in a run, the best place to start first: what broke by itself, then flaky tests, cancelled jobs and gates; a failed job that no failure explains stands for itself. */
+/** All that failed in a run in the order of the server, the best place to start first. A failed job that no failure explains stands for itself, behind those that broke by themselves. */
 export const problemsOf = (failures: readonly Failure[], jobs: readonly JobView[]): Failure[] => {
   const told = new Set(failures.flatMap(jobsOf))
-  const critical = new Set(jobs.filter((j) => j.critical).map((j) => j.id))
   const bare = jobs.filter((j) => isFailedConclusion(j.conclusion) && !told.has(j.id)).map(unexplained)
-  return [...failures, ...bare].toSorted(
-    (a, b) =>
-      impact(a, critical) - impact(b, critical) ||
-      a.job_id - b.job_id ||
-      (a.log_line ?? 0) - (b.log_line ?? 0),
-  )
+  const rest = failures.findIndex((f) => f.kind === 'cancelled' || !isRoot(f))
+  return failures.toSpliced(rest < 0 ? failures.length : rest, 0, ...bare)
 }
 
 type Place = {
@@ -149,11 +125,21 @@ const MARKER = /^(?:##\[[a-z-]+\]|\[command\])/
 export type Excerpt = { lines: string[]; focus: number }
 
 const LEAD_IN = 3
+const MOST_LINES = 12
 
-/** At most `most` lines of the log around a failure without the marks of the runner, from just before the first one that says it failed. */
-export const excerptOf = (f: Failure, most: number): Excerpt => {
+const says = (line: string, f: Failure): boolean => f.message !== '' && line.includes(f.message)
+
+/** The message of a failure, unless one of the log lines that stand under it says the same. */
+export const messageOf = (f: Failure, below: readonly string[]): string =>
+  below.some((l) => says(l, f)) ? '' : f.message
+
+/** At most `most` lines of the log around a failure without the marks of the runner, from just before the first one that says it failed. Empty when they only repeat its message. */
+export const excerptOf = (f: Failure, most = MOST_LINES): Excerpt => {
   const all = f.excerpt ?? []
-  const said = all.findIndex((l) => signal.test(l))
+  const [only = ''] = all
+  if (all.length === 1 && f.message.includes(only.replace(MARKER, ''))) return { lines: [], focus: -1 }
+  const told = all.findIndex((l) => says(l, f))
+  const said = told >= 0 ? told : all.findIndex((l) => signal.test(l))
   const marked = said >= 0 ? said : focusIndex(f, all)
   const kept = all
     .map((l, i) => ({ text: l.replace(MARKER, ''), failed: i === marked }))

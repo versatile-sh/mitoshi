@@ -70,6 +70,10 @@ describe('Insights', () => {
       expect(panel(html, 'finding')).toMatch(/<a [^>]*tab=jobs[^>]*step=4[^>]*>.*?Open in Jobs/)
     })
 
+    it('has one button for AI, on the open insight: the whole list is copied from its menu', () => {
+      expect(render(run([queue, slow])).match(/>[^<]*for AI</g)).toEqual(['>Copy for AI<'])
+    })
+
     it('says each severity once, over the rows that have it, the worst first', () => {
       const html = panel(
         render(run([queue, slow, finding({ id: 'D', severity: 'high', title: 'Another' })])),

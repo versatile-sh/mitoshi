@@ -133,6 +133,13 @@ describe('the command of a test', () => {
 })
 
 describe('the results for an assistant', () => {
+  it('start with what failed, as the button of the page does', async () => {
+    const said = await copied('results', runHref(key), {
+      read: { view: async () => aView(), failures: async () => [failure({ id: 'root' })] },
+    })
+    expect(said).toMatch(/^\{\s*"failures": \[\s*\{\s*"id": "root"/)
+  })
+
   it('carry the analysis of the run, and say when its failed tests could not be read', async () => {
     const said: unknown = JSON.parse(
       await copied('results', runHref(key), { read: { view: async () => aView() } }),
