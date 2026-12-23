@@ -142,6 +142,10 @@ const runMenu = (thing: Of<'run'>, facts: Facts): Group[] => [
   runChanges(thing, facts),
 ]
 
+/** A job that nobody has read may have failed, unless its whole run passed. */
+const mayHaveFailed = ({ job, run }: Facts): boolean =>
+  job ? isFailedItem(job) : run?.conclusion !== 'success'
+
 const jobMenu = (thing: Of<'job'>, facts: Facts): Group[] => [
   group(
     opens('Open job', jobHref(thing.run, thing.job, facts.screen)),
@@ -151,7 +155,7 @@ const jobMenu = (thing: Of<'job'>, facts: Facts): Group[] => [
     newTab(thing.href),
     ...onGithub(thing, facts),
   ),
-  group(link, ...(facts.job && !isFailedItem(facts.job) ? [] : [copies('failing', 'Copy failing lines')])),
+  group(link, ...(mayHaveFailed(facts) ? [copies('failing', 'Copy failing lines')] : [])),
 ]
 
 const silentStepMenu = (thing: Of<'step'>, facts: Facts, skipped: boolean): Group[] => {

@@ -47,6 +47,14 @@ describe('heldFor', () => {
     expect(held.step).toEqual(step)
   })
 
+  it('knows the run of a job from a list, where nobody has opened that run', async () => {
+    const held = await heldAt(runHref(key, { tab: 'jobs', job: 7 }), (dispatch) =>
+      list(dispatch, 'acme/web', [aSummary({ id: 41 }), aSummary({ conclusion: 'success' })]),
+    )
+    expect(held.run).toMatchObject({ id: 42, conclusion: 'success' })
+    expect(held.job).toBeUndefined()
+  })
+
   it('takes the newest attempt for an address that names none', async () => {
     const held = await heldAt(runHref({ ...key, attempt: 0 }), (dispatch) =>
       list(dispatch, 'acme/web', [aSummary({ attempt: 3 })]),

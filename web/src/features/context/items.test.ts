@@ -131,6 +131,8 @@ describe('the menu of a job', () => {
     ])
     expect(entry(menu(address), 'copy-failing')).toBeDefined()
     expect(entry(menu(address, { job: aJob(7) }), 'copy-failing')).toBeUndefined()
+    expect(entry(menu(address, ofRun({ conclusion: 'failure' })), 'copy-failing')).toBeDefined()
+    expect(entry(menu(address, ofRun({ conclusion: 'success' })), 'copy-failing')).toBeUndefined()
   })
 
   it('opens its log in the app', () => {

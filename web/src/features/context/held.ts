@@ -147,12 +147,13 @@ const heldRun = (queries: Queries, asked: RunKey): Held => {
 const heldPart = (queries: Queries, { run, job: id, ...part }: Part): Held => {
   const view = viewOf(queries, run)
   const job = view?.jobs?.find((j) => j.id === id)
+  const around = view?.run ?? listedRun(queries, (r) => sameRun(r, run))
   return {
     view,
-    run: view?.run,
+    run: around,
     job,
     step: 'step' in part ? job?.step_views?.find((s) => s.number === part.step) : undefined,
-    origin: view?.run ?? listedRun(queries, (r) => r.repo === run.repo),
+    origin: around ?? listedRun(queries, (r) => r.repo === run.repo),
   }
 }
 
