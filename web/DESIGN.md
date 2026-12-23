@@ -152,6 +152,16 @@ A list whose rows have more to say than fits in them answers a click where the c
 - What is open reads the same in both (`openRow.css`): the log lines of a failure on the whole width, the facts and the runs it failed under them. A run is named by its title, as a link, never by its id; six of them, then a button for older ones.
 - The only link that leaves the page says so: "Open the run".
 
+## Side panels and dialogs
+
+Most answers need neither: a click opens the thing beside its list, or in its row. The two that lie over the page are for these cases.
+
+- **A side panel (`Drawer`) shows one more thing about what is on screen**, and the page stays readable beside it: the history of a test, the files of a pull request on a narrow page, the help. Its head is `DrawerHead`: the title, one line that says where the thing belongs, its actions, and the cross. Below that it has one scroll, and its content keeps the space of a panel at every edge; a table in it stacks before it is cut.
+- **A dialog (`Dialog`) asks one question** and is gone after the answer: a run that starts again, a budget, a reason for a quarantine. It names the thing in its title, says in figures what will happen, and ends in `DialogActions`: the way back first, the action last, in its own words ("Run 3 failed jobs", never "OK"). An answer of the server, good or bad, comes in the same dialog.
+- **A form that a person fills more than once is no dialog.** Rules, sinks, integrations and extensions open in the place of the panel beside their list, with an address.
+- **What opens never moves the page.** The scrollbar keeps its room, the page behind keeps its scroll, and the focus returns to what was pressed.
+- **On a phone** a panel is a sheet on the whole width that opens for the row that was tapped, or for an address that names the thing; a change of tab never opens one.
+
 ## Long lists
 
 A list that may hold more than thirty rows is drawn in steps, so the page answers at once and the browser still finds every row.
@@ -163,6 +173,16 @@ A list that may hold more than thirty rows is drawn in steps, so the page answer
 - Rows are held back by a button only where the page scrolls and something stands under the list.
 
 On a run, failures of one job form a fill grid with a 26rem minimum, so a lone failure takes the full width.
+
+## Pages that are ready before the click
+
+A tab answers in the frame of its click, also the first time. Three things make that so.
+
+- **The code is here already.** Every page and tab whose code comes late is declared once, in `src/app/pages.ts`, as a `part`. While the browser is idle they arrive eight at a time, the nearest to the page on screen first (`warmWhileIdle`), because a stylesheet that arrives alone styles the whole page again. `pages.test.ts` refuses a `lazy()` in a feature, apart from the layers that lie over the page (`*Layer.tsx`).
+- **The answers are here already.** A page says in its `tabsAhead.ts` what its other tabs will ask for (`ahead`). What the server holds itself is read while the browser is idle. What may cost a request to GitHub is read when somebody is about to open the tab: the pointer rests on it for 65 ms, the focus is on its neighbour, or it is pressed (`useAhead` gives `onAim` to `SectionTabs`).
+- **An answer that is known is shown at once**, and the newer one takes its place without a sign unless something changed.
+
+A page that is older than its server loads itself again in a pause of the reader, on the same address with the same scroll, never while a dialog is open or a text is being typed. Until then a card in the corner offers it (`VersionNotice`).
 
 ## Stacked tables
 
