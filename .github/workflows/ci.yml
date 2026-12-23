@@ -2,6 +2,11 @@ name: ci
 
 on:
   workflow_dispatch:
+    inputs:
+      fresh:
+        description: Run everything, and take no result of an earlier run
+        type: boolean
+        default: false
   pull_request:
     types: [labeled]
 
@@ -13,6 +18,46 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  plan:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'ci'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      reused: ${{ steps.plan.outputs.reused }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/tools
+        with:
+          names: shinsoku
+      - name: Take the results of earlier runs
+        if: ${{ !inputs.fresh }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_BRANCH: ${{ !github.event.pull_request.head.repo.fork && (github.head_ref || github.ref_name) || '' }}
+        run: |
+          tools/gate/results.sh fetch || {
+            echo "::warning title=no earlier results::they could not be read, so everything runs"
+            rm -rf .shinsoku
+          }
+      - name: Choose what runs
+        id: plan
+        run: |
+          tools/gate/results.sh plan
+          cp "$(command -v shinsoku)" .shinsoku/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plan
+          include-hidden-files: true
+          path: |
+            .shinsoku/shinsoku
+            .shinsoku/cache
+            !.shinsoku/cache/digests
+
   check:
     if: github.event_name != 'pull_request' || github.event.label.name == 'ci'
     runs-on: ubuntu-latest
@@ -46,7 +91,8 @@ jobs:
         run: govulncheck ./...
 
   test:
-    if: github.event_name != 'pull_request' || github.event.label.name == 'ci'
+    needs: plan
+    if: ${{ !contains(needs.plan.outputs.reused, '"test"') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -63,22 +109,17 @@ jobs:
         with:
           names: mitoshi
       - uses: versatile-sh/mitoshi/action@51d6868e2aea2652b7dc8abbbb2c481305f3df03
-      - name: Test
-        shell: bash
-        run: go test -race -count=1 ./... 2>&1 | tee go-test.log
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
+      - uses: ./.github/actions/shinsoku
         with:
-          name: go-test-log
-          path: go-test.log
-          if-no-files-found: ignore
+          step: test
       - uses: versatile-sh/mitoshi/action@51d6868e2aea2652b7dc8abbbb2c481305f3df03
         if: always()
         with:
           command: stop
 
   cross:
-    if: github.event_name != 'pull_request' || github.event.label.name == 'ci'
+    needs: plan
+    if: ${{ !contains(needs.plan.outputs.reused, '"cross"') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -88,11 +129,13 @@ jobs:
       - uses: ./.github/actions/go-setup
         with:
           build: cross
-      - name: Build for every system
-        run: tools/gate/cross.sh
+      - uses: ./.github/actions/shinsoku
+        with:
+          step: cross
 
   postgres:
-    if: github.event_name != 'pull_request' || github.event.label.name == 'ci'
+    needs: plan
+    if: ${{ !contains(needs.plan.outputs.reused, '"postgres"') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -120,19 +163,20 @@ jobs:
         with:
           build: race
           keep: "false"
-      - name: Test store against Postgres
-        run: go test -race -count=1 ./internal/store/...
       - uses: ./.github/actions/packages
         with:
           group: postgresql-client-17
-      - name: Backup and restore round trip against Postgres
+      - name: Put the client of this version first
         run: |
-          export PATH="/usr/lib/postgresql/17/bin:$PATH"
-          pg_dump --version
-          go test -race -count=1 -v ./internal/backup/...
+          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
+          /usr/lib/postgresql/17/bin/pg_dump --version
+      - uses: ./.github/actions/shinsoku
+        with:
+          step: postgres
 
   web:
-    if: github.event_name != 'pull_request' || github.event.label.name == 'ci'
+    needs: plan
+    if: ${{ !contains(needs.plan.outputs.reused, '"web"') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -140,24 +184,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/web-setup
-      - name: Licences of the dashboard
-        run: tools/release/web-sbom.sh 0.0.0 "$RUNNER_TEMP/web-sbom"
-      - name: Typecheck
-        working-directory: web
-        run: pnpm typecheck
-      - name: Lint and layout guard
-        working-directory: web
-        run: pnpm lint
-      - name: Unit tests
-        working-directory: web
-        shell: bash
-        run: pnpm test 2>&1 | tee vitest.log
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
+      - uses: ./.github/actions/shinsoku
         with:
-          name: web-log
-          path: web/vitest.log
-          if-no-files-found: ignore
+          step: web
 
   build:
     if: github.event_name != 'pull_request' || github.event.label.name == 'ci'
@@ -174,14 +203,13 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/web-setup
       - name: Build the dashboard
-        working-directory: web
-        run: pnpm build
+        run: tools/gate/reads.py layout-integrity pnpm -C web build
       - uses: ./.github/actions/go-setup
         with:
           build: host
           keep: "false"
       - name: Build the binary
-        run: go build -ldflags '-s -w' -o built/mitoshi ./cmd/mitoshi
+        run: tools/gate/reads.py program go build -buildvcs=false -ldflags '-s -w' -o built/mitoshi ./cmd/mitoshi
       - uses: ./.github/actions/tools
         with:
           names: vtc
@@ -202,7 +230,8 @@ jobs:
           if-no-files-found: error
 
   layout-integrity:
-    needs: build
+    needs: [plan, build]
+    if: ${{ !contains(needs.plan.outputs.reused, '"layout-integrity"') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -223,7 +252,8 @@ jobs:
         run: |
           chmod +x built/mitoshi built/vtc
           mv built/mitoshi mitoshi
-          built/vtc playwright test --plan built/playwright-plan.json --shard ${{ matrix.shard }}
+          tools/gate/reads.py layout-integrity built/vtc playwright test --plan built/playwright-plan.json --shard ${{ matrix.shard }}
+          tools/gate/machine.sh > .vtc/playwright/${{ matrix.shard }}/machine
       - name: The tests of this part
         if: always()
         run: cat .vtc/playwright/${{ matrix.shard }}/log.txt
@@ -262,7 +292,8 @@ jobs:
           if-no-files-found: error
 
   lighthouse-portal:
-    needs: image
+    needs: [plan, image]
+    if: ${{ !contains(needs.plan.outputs.reused, '"lighthouse-portal"') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -294,6 +325,8 @@ jobs:
           working-directory: web
           part: ${{ strategy.job-index }}
           parts: ${{ strategy.job-total }}
+      - name: Name the machine
+        run: tools/gate/machine.sh > web/lighthouse-runs/machine
       - name: Container log
         if: always()
         run: docker logs mitoshi > web/container.log 2>&1 || true
@@ -307,13 +340,14 @@ jobs:
           if-no-files-found: ignore
 
   lighthouse-site:
-    if: github.event_name != 'pull_request' || github.event.label.name == 'ci'
+    needs: plan
+    if: ${{ !contains(needs.plan.outputs.reused, '"lighthouse-site"') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        part: [0, 1]
+        part: [0, 1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -325,20 +359,20 @@ jobs:
       - name: Install bun
         run: npm install --global bun@1.4.4
       - name: Build the site
-        working-directory: docs/site
         run: |
-          bun install --frozen-lockfile
-          bun run build
+          bun install --cwd docs/site --frozen-lockfile
+          tools/gate/reads.py lighthouse-site bun run --cwd docs/site build
       - name: Draw the pages while they arrive
         if: matrix.part == 0
         timeout-minutes: 5
-        working-directory: docs/site
-        run: bun scripts/check-shift.ts
+        run: tools/gate/reads.py lighthouse-site bun run --cwd docs/site scripts/check-shift.ts
       - uses: ./.github/actions/lhci
         with:
           working-directory: docs/site
           part: ${{ strategy.job-index }}
           parts: ${{ strategy.job-total }}
+      - name: Name the machine
+        run: tools/gate/machine.sh > docs/site/lighthouse-runs/machine
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -349,9 +383,11 @@ jobs:
   ci-ok:
     name: ${{ (github.event_name != 'pull_request' || github.event.label.name == 'ci') && 'ci-ok' || 'ci was not asked for' }}
     if: always() && (github.event_name != 'pull_request' || github.event.label.name == 'ci')
-    needs: [check, test, cross, postgres, web, build, layout-integrity, image, lighthouse-portal, lighthouse-site]
+    needs: [plan, check, test, cross, postgres, web, build, layout-integrity, image, lighthouse-portal, lighthouse-site]
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      NEEDS: ${{ toJSON(needs) }}
     steps:
       - name: the base the merge commit was made on
         if: github.event_name == 'pull_request'
@@ -360,12 +396,15 @@ jobs:
         run: |
           base=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq '.parents[0].sha')
           echo "::notice title=base::$base"
-      - name: every job succeeded
-        env:
-          NEEDS: ${{ toJSON(needs) }}
+      - name: every job succeeded, now or in an earlier run with the same inputs
         run: |
-          jq -r 'to_entries[] | "\(.key) \(.value.result)"' <<< "$NEEDS"
-          jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$NEEDS" > /dev/null || { echo "::error::a job did not succeed"; exit 1; }
+          jq -r '
+            (.plan.outputs.reused // "[]" | fromjson) as $reused | to_entries[]
+            | "\(.key) \(.value.result)\(if .value.result == "skipped" and IN(.key; $reused[]) then ", the job plan names the run that passed" else "" end)"' <<< "$NEEDS"
+          jq -e '
+            (.plan.outputs.reused // "[]" | fromjson) as $reused | length > 0
+            and all(to_entries[]; .value.result == "success" or (.value.result == "skipped" and IN(.key; $reused[])))' <<< "$NEEDS" > /dev/null ||
+            { echo "::error::a job did not succeed"; exit 1; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: always()
         with:
@@ -374,42 +413,51 @@ jobs:
         if: always()
         with:
           path: parts
-          pattern: "{built,layout-shard-*,lighthouse-*}"
-      - name: every layout test ran once
+          pattern: "{plan,built,result-*,layout-shard-*,lighthouse-*}"
+      - name: put the parts together
         if: always()
         run: |
-          chmod +x parts/built/vtc
-          mkdir -p .vtc/playwright
+          shopt -s nullglob
+          echo "MACHINE=$(find parts -name machine -exec cat {} + | sort -u | paste -sd +)" >> "$GITHUB_ENV"
+          mkdir -p .vtc/playwright web/lighthouse-runs docs/site/lighthouse-runs .shinsoku
           for shard in parts/layout-shard-*; do mv "$shard" ".vtc/playwright/${shard##*-}"; done
-          parts/built/vtc playwright check parts/built/playwright-plan.json .vtc/playwright/* --junit parts/layout-junit.xml --summary "$GITHUB_STEP_SUMMARY"
-          parts/built/vtc playwright times merge .vtc/playwright/* --out .vtc/playwright-times.json
+          for part in parts/lighthouse-portal-*; do cp -r "$part/lighthouse-runs/." web/lighthouse-runs/; done
+          for part in parts/lighthouse-site-*; do cp -r "$part/." docs/site/lighthouse-runs/; done
+          tools/gate/results.sh join parts/plan/cache parts/result-*
+          mv parts/plan/shinsoku .shinsoku/
+          chmod +x .shinsoku/shinsoku parts/built/vtc
+      - uses: ./.github/actions/lhci
+        if: always()
+      - name: every layout test ran once, and the pages meet their budget
+        if: always()
+        run: |
+          read -r -a measured <<< "$(jq -r '["layout-integrity", "lighthouse-portal", "lighthouse-site"] - (.plan.outputs.reused | fromjson) | join(" ")' <<< "$NEEDS")"
+          [ ${#measured[@]} = 0 ] || tools/gate/results.sh run "${measured[@]}"
+      - name: the times of the layout tests
+        if: needs.layout-integrity.result == 'success'
+        run: parts/built/vtc playwright times merge .vtc/playwright/* --out .vtc/playwright-times.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.layout-integrity.result == 'success'
         with:
           name: layout-times
           include-hidden-files: true
           path: .vtc/playwright-times.json
-      - name: put the Lighthouse runs together
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        run: |
-          mkdir -p docs/site/lighthouse-runs
-          for part in parts/lighthouse-portal-*; do cp -r "$part/lighthouse-runs" web/; done
-          for part in parts/lighthouse-site-*; do cp -r "$part"/* docs/site/lighthouse-runs/; done
-      - name: the portal meets its budget
-        if: always()
-        uses: ./.github/actions/lhci
         with:
-          working-directory: web
-      - name: the site meets its budget
-        if: always()
-        uses: ./.github/actions/lhci
-        with:
-          working-directory: docs/site
+          name: results
+          retention-days: 7
+          include-hidden-files: true
+          path: |
+            .shinsoku/cache
+            !.shinsoku/cache/digests
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: reports
+          include-hidden-files: true
           path: |
-            parts/layout-junit.xml
+            .vtc/layout-junit.xml
             web/lighthouse-report
             docs/site/lighthouse-report
           if-no-files-found: ignore

@@ -28,7 +28,7 @@ dir = "web"
 run = ["pnpm typecheck", "pnpm lint"]
 
 [tasks.ci-local]
-description = "Every job of .github/workflows/ci.yml on this machine (--fast, --only, --skip); logs in .ci-local/"
+description = "Every job of .github/workflows/ci.yml on this machine (--fast, --only, --skip, --fresh); logs in .ci-local/"
 run = "tools/gate/ci-local.sh"
 
 [tasks.deploy]
