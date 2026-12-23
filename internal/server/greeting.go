@@ -20,19 +20,19 @@ const (
 )
 
 type greeting struct {
-	base, fragment, access string
-	repos, owners          []string
-	most                   int
-	account, source, app   string
-	ingest                 string
-	bare                   bool
+	base, page, access   string
+	repos, owners        []string
+	most                 int
+	account, source, app string
+	ingest               string
+	bare                 bool
 }
 
 func (g greeting) write(w io.Writer) {
 	say(w, "mitoshi listening on", g.base)
 	line := func(name, text string) { _, _ = fmt.Fprintf(w, "  %-13s %s\n", name, text) }
-	if g.fragment != "" {
-		line("run", g.base+"/"+g.fragment)
+	if g.page != "" {
+		line("run", g.base+"/"+g.page)
 	}
 	if g.access != "" {
 		line("sign in", g.base+"/?access="+g.access+" for one new browser; those already signed in stay in")

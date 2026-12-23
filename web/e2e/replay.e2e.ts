@@ -1,13 +1,14 @@
 import { expect, test, type Page } from '@playwright/test'
+import { at, placeOf } from './open'
 import { RUN } from './pages'
 import { press } from './replayPages'
 
-const TEST = `#/run/${RUN}?tab=tests&test=ea9c3f6d3e0c34f917334f1b7ab7a895`
+const TEST = `/run/${RUN}?tab=tests&test=ea9c3f6d3e0c34f917334f1b7ab7a895`
 const PAGES = '**/demo/run/e2e/replay/*/page-*.html'
 const OUTSIDE = 'http://outside.test'
 
-const open = async (page: Page, hash: string) => {
-  await page.goto(`/?demo${hash}`)
+const open = async (page: Page, place: string) => {
+  await page.goto(at(place))
   await page.waitForLoadState('networkidle')
 }
 
@@ -15,7 +16,6 @@ const steps = (page: Page) => page.getByRole('listbox', { name: 'Steps of the te
 const chosen = (page: Page) => steps(page).getByRole('option', { selected: true })
 const shown = (page: Page) => page.locator('iframe.replay-sheet.is-shown')
 const timeLine = (page: Page) => page.getByRole('slider', { name: 'Time line' })
-const hashOf = (page: Page) => page.evaluate(() => location.hash)
 const holder = (page: Page) => page.evaluate(() => document.activeElement?.tagName)
 
 test.describe('the replay of a test', () => {
@@ -31,9 +31,9 @@ test.describe('the replay of a test', () => {
     await page.getByRole('link', { name: 'Replay' }).first().click()
     await expect(chosen(page)).toContainText('Expect "toHaveText"')
     await expect(shown(page)).toHaveAttribute('title', /^Page after step 18, Expect "toHaveText"/)
-    await expect.poll(() => hashOf(page)).toMatch(/retry=2&replay=18$/)
+    await expect.poll(() => placeOf(page)).toMatch(/retry=2&replay=18$/)
     await page.keyboard.press('ArrowLeft')
-    await expect.poll(() => hashOf(page)).toMatch(/replay=17$/)
+    await expect.poll(() => placeOf(page)).toMatch(/replay=17$/)
     await page.goBack()
     await expect(page.getByRole('heading', { name: 'pays with a saved card' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Replay' }).first()).toBeVisible()
@@ -54,7 +54,7 @@ test.describe('the replay of a test', () => {
     await page.keyboard.press('b')
     await expect(shown(page)).toHaveAttribute('title', /^Page before step 18/)
     await expect(page.getByRole('radio', { name: 'Before' })).toBeChecked()
-    await expect.poll(() => hashOf(page)).toMatch(/replay=18&side=before$/)
+    await expect.poll(() => placeOf(page)).toMatch(/replay=18&side=before$/)
     expect(await page.evaluate(() => history.length)).toBe(entries)
   })
 
@@ -90,7 +90,7 @@ test.describe('the replay of a test', () => {
     const list = page.getByRole('tabpanel', { name: /^Differences/ })
     await expect(list).toContainText('503 here, 200 in attempt 1')
     await list.getByRole('button').first().click()
-    await expect.poll(() => hashOf(page)).toMatch(/show=differences&with=0$/)
+    await expect.poll(() => placeOf(page)).toMatch(/show=differences&with=0$/)
     await page.getByLabel('Compare with another attempt').selectOption({ label: 'Stop comparing' })
     await expect(shown(page)).toHaveCount(1)
   })

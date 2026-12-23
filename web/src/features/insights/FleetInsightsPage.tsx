@@ -21,10 +21,10 @@ import {
 import { useRepoList } from '../fleet/api'
 import { saveCsv } from '../fleet/csv'
 import { NARROW_BAR, ROOM_ROWS } from '../fleet/room'
-import { useHashQuery } from '../fleet/useHashQuery'
+import { usePlaceQuery } from '../fleet/usePlaceQuery'
 import { GuidedEmpty, NoFollowedRepos } from '../onboarding/empty'
 import { useInsights } from './api'
-import { insightsMarkdown, pageBase } from './copy'
+import { insightsMarkdown } from './copy'
 import { rankInsights } from './derive'
 import {
   filterInsights,
@@ -45,7 +45,7 @@ import './fleetInsights.css'
 
 const BARS = 50
 
-const NEW_LINK = '#/insights?new=1'
+const NEW_LINK = '/insights?new=1'
 
 type FiguresProps = {
   insights: Insight[]
@@ -169,7 +169,7 @@ export const FleetInsightsPage = () => {
   const now = useNow(null)
   const { data, everywhere, isLoading, isError, error, refetch } = useInsights()
   const loading = useFirstLoad(isLoading, data !== undefined)
-  const [query, change] = useHashQuery()
+  const [query, change] = usePlaceQuery()
   const filter = useMemo(() => readInsightFilter(query), [query])
   const groups = useMemo(() => data?.groups ?? [], [data])
   const insights = useMemo(() => rankInsights(groups), [groups])
@@ -182,7 +182,7 @@ export const FleetInsightsPage = () => {
   const disabled = shown.length === 0
   const save = (): void =>
     saveCsv(`mitoshi-insights-${new Date(now).toISOString().slice(0, 10)}.csv`, insightsCsv(shown))
-  const told = (): string => insightsMarkdown(shown, { base: pageBase(), runs: coverage.runs_analysed })
+  const told = (): string => insightsMarkdown(shown, { runs: coverage.runs_analysed })
 
   if (followed.length === 0 || (isError && data === undefined))
     return (

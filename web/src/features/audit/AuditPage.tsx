@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { go } from '../../app/navigate'
-import { useHash } from '../../app/route'
+import { usePlace } from '../../app/route'
 import {
   Badge,
   Button,
@@ -22,7 +22,7 @@ import { actionTone, chainLook, type AuditEntry } from './derive'
 import { stamp } from '../../model/read'
 import {
   emptyFilters,
-  filtersHash,
+  filtersPlace,
   isFiltered,
   readFilters,
   type AuditFilters,
@@ -139,7 +139,7 @@ const FilterForm = ({ applied }: { applied: AuditFilters }) => {
   const set = (patch: Partial<AuditFilters>) => setDraft((d) => ({ ...d, ...patch }))
   const apply = (e: FormEvent) => {
     e.preventDefault()
-    go(filtersHash(draft))
+    go(filtersPlace(draft))
   }
   return (
     <form className="au-filters" onSubmit={apply} aria-label="Filter the audit log">
@@ -174,7 +174,7 @@ const FilterForm = ({ applied }: { applied: AuditFilters }) => {
           Apply
         </Button>
         {isFiltered(applied) ? (
-          <LinkButton href={filtersHash(emptyFilters)} icon="x">
+          <LinkButton href={filtersPlace(emptyFilters)} icon="x">
             Clear
           </LinkButton>
         ) : null}
@@ -239,16 +239,16 @@ const Events = ({ filters }: { filters: AuditFilters }) => {
 
 /** Server audit log: server side filters kept in the URL, cursor pages, chain status and export. */
 export const AuditPage = () => {
-  const hash = useHash()
-  const filters = readFilters(hash)
+  const at = usePlace()
+  const filters = readFilters(at)
   return (
     <Page
       title="Audit log"
       subtitle="Who did what on this server, as the audit store recorded it. Filters live in the address."
       width="wide"
     >
-      <FilterForm key={hash} applied={filters} />
-      <Events key={filtersHash(filters)} filters={filters} />
+      <FilterForm key={at} applied={filters} />
+      <Events key={filtersPlace(filters)} filters={filters} />
     </Page>
   )
 }

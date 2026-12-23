@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import { openBrowser } from '../../app/address.fixture'
 import { href, runHref } from '../../app/route'
 import type { Failure } from '../diagnosis/types'
 import { logHref } from './addresses'
@@ -19,12 +20,12 @@ const copied = async (
 ): Promise<string> => {
   const thing = thingAt(address)
   if (!thing) throw new Error(`nothing at ${address}`)
-  return copyOf(
-    what,
-    { thing, held, line, page: 'https://ci.example.com/?demo#/runs' },
-    { ...offline, ...read },
-  )
+  return copyOf(what, { thing, held, line }, { ...offline, ...read })
 }
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 const failure = (more: Partial<Failure>): Failure => ({
   id: 'f',
@@ -39,7 +40,8 @@ const failure = (more: Partial<Failure>): Failure => ({
 
 describe('copyOf', () => {
   it('copies a link that keeps the settings of the page', async () => {
-    expect(await copied('link', runHref(key))).toBe(`https://ci.example.com/?demo${runHref(key)}`)
+    openBrowser('/runs?status=failed&demo')
+    expect(await copied('link', runHref(key))).toBe(`https://ci.example${runHref(key)}?demo`)
   })
 
   it('copies a line as it was read', async () => {

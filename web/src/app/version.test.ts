@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { openBrowser } from './address.fixture'
 import { loadVersion, lookForVersion, scriptOf, versionStore, whenPaused } from './version'
 
 const page = (script: string): string =>
-  `<!doctype html><script src="./theme.js"></script><script type="module" crossorigin src="./assets/${script}"></script>`
+  `<!doctype html><script src="/theme.js"></script><script type="module" crossorigin src="/assets/${script}"></script>`
 
 describe('the script a page starts with', () => {
   it('is its module, whatever stands before it', () => {
-    expect(scriptOf(page('index-B.js'))).toBe('./assets/index-B.js')
+    expect(scriptOf(page('index-B.js'))).toBe('/assets/index-B.js')
   })
 
   it('is nothing on the page of a proxy that asks to sign in', () => {
@@ -16,8 +17,8 @@ describe('the script a page starts with', () => {
 
 describe('a tab that looks for a newer version', () => {
   let served = ''
-  let onScreen = './assets/index-A.js'
-  const reload = vi.fn()
+  let onScreen = '/assets/index-A.js'
+  let browser: ReturnType<typeof openBrowser>
 
   beforeEach(() => {
     const kept = new Map<string, string>()
@@ -31,18 +32,16 @@ describe('a tab that looks for a newer version', () => {
       querySelectorAll: () => [],
     })
     vi.stubGlobal('fetch', () => Promise.resolve(new Response(served)))
-    vi.stubGlobal('location', { hash: '#/runs', reload })
-    vi.stubGlobal('history', { pushState: vi.fn() })
-    onScreen = './assets/index-A.js'
+    browser = openBrowser('/runs?range=7d')
+    onScreen = '/assets/index-A.js'
     versionStore.set(null)
-    reload.mockClear()
   })
   afterEach(() => vi.unstubAllGlobals())
 
   it('remembers it once the server hands it out', async () => {
     served = page('index-B.js')
     await lookForVersion()
-    expect(versionStore.get()).toBe('./assets/index-B.js')
+    expect(versionStore.get()).toBe('/assets/index-B.js')
   })
 
   it('finds nothing while the server hands out the page on screen, or none', async () => {
@@ -54,12 +53,18 @@ describe('a tab that looks for a newer version', () => {
   })
 
   it('never goes back to a version it left, so two servers cannot throw it back and forth', async () => {
-    loadVersion('./assets/index-B.js')
-    onScreen = './assets/index-B.js'
+    loadVersion('/assets/index-B.js')
+    onScreen = '/assets/index-B.js'
     served = page('index-A.js')
     await lookForVersion()
-    expect(reload).toHaveBeenCalledTimes(1)
+    expect(browser.reload).toHaveBeenCalledTimes(1)
     expect(versionStore.get()).toBeNull()
+  })
+
+  it('opens it at the page the reader goes to', () => {
+    loadVersion('/assets/index-B.js', '/logs')
+    expect(browser.assign.mock.calls).toEqual([['/logs?range=7d']])
+    expect(browser.reload).not.toHaveBeenCalled()
   })
 })
 

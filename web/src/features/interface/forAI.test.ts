@@ -11,7 +11,7 @@ const run = {
   sha: 'abc1234',
   url: 'https://github.com/o/shop/actions/runs/42',
 } as Parameters<typeof controlsForAI>[1]
-const page = 'https://ci.example/#/run/o/shop/42/1'
+const page = 'https://ci.example/run/o/shop/42/1'
 
 describe('the prompt with controls without a test', () => {
   const data = runInterface({

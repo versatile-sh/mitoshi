@@ -96,8 +96,8 @@ describe('the pages of the menu', () => {
       'settings',
     ]
     const now = navPages.map((p) => href(navRoute(p.id)))
-    expect(now.toSorted()).toEqual(known.map((path) => `#/${path}`).toSorted())
-    for (const hash of now) expect(parseRoute(hash).name).not.toBe('notfound')
+    expect(now.toSorted()).toEqual(known.map((path) => `/${path}`).toSorted())
+    for (const at of now) expect(parseRoute(at).name).not.toBe('notfound')
   })
 
   it('name the page on screen, not the entry it is behind', () => {
@@ -117,10 +117,10 @@ describe('navSwitchOf', () => {
   it('keeps the repository when the other page can show one', () => {
     const s = navSwitchOf({ name: 'flaky', repo: 'o/r' })
     expect(s?.views.map((v) => href(v.route))).toEqual([
-      '#/tests/results/o/r',
-      '#/tests/flaky/o/r',
-      '#/tests/speed/o/r',
-      '#/tests/interface/o/r',
+      '/tests/results/o/r',
+      '/tests/flaky/o/r',
+      '/tests/speed/o/r',
+      '/tests/interface/o/r',
     ])
     expect(s?.views.map((v) => v.label)).toEqual(['Results', 'Flaky', 'Speed', 'Interface'])
   })

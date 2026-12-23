@@ -1,12 +1,13 @@
 import { expect, test, type Page } from '@playwright/test'
+import { at } from './open'
 import { crowdOf, RUN } from './pages'
 
-const TESTS = `#/run/${RUN}?tab=tests&view=specs`
+const TESTS = `/run/${RUN}?tab=tests&view=specs`
 const LIST = '#live-specs > .cell-body'
 const ROW = 36
 
-const open = async (page: Page, query = '') => {
-  await page.goto(`/?demo&run=live${query}${TESTS}`)
+const open = async (page: Page, query = 'demo=live') => {
+  await page.goto(at(TESTS, query))
   await expect(page.locator(`${LIST} tbody`).first()).toBeVisible()
   await page.waitForLoadState('networkidle')
 }
@@ -67,7 +68,7 @@ test.describe('the specs of a run that goes', () => {
   })
 
   test('follow the tabs without a gap when the page asks for a refresh', async ({ page }) => {
-    await open(page, '&sync=on-demand')
+    await open(page, 'demo=live&sync=on-demand')
     await expect(page.getByText('Running, refresh to update.')).toBeVisible()
     const gap = await page.evaluate(() => {
       const of = (selector: string) => document.querySelector(selector)?.getBoundingClientRect()

@@ -40,9 +40,9 @@ import {
 import {
   pageKey,
   routeOf,
-  ShownHashProvider,
+  ShownPlaceProvider,
   useAddressShown,
-  useHash,
+  usePlace,
   useRoute,
   useRouteFact,
   type Route,
@@ -114,32 +114,32 @@ const crash = ({ error, reset }: { error: unknown; reset: () => void }) => (
 )
 
 const ShownSignal = () => {
-  const hash = useHash()
+  const at = usePlace()
   const current = useAddressShown()
   useLayoutEffect(
     function landScroll() {
       if (current) pageShown()
     },
-    [current, hash],
+    [current, at],
   )
   return null
 }
 
 /** The page of the address on screen. It alone follows the address, so the frame around it stays as it is. */
 const ShownPage = ({ mode }: { mode: AppConfig['mode'] }) => {
-  const hash = usePageAddress()
-  const route = routeOf(hash)
+  const at = usePageAddress()
+  const route = routeOf(at)
   return (
-    <ShownHashProvider value={hash}>
+    <ShownPlaceProvider value={at}>
       <ShownSignal />
       <PageControls>
-        <Boundary fallback={crash} resetKey={hash}>
+        <Boundary fallback={crash} resetKey={at}>
           <Suspense fallback={<RouteFallback route={route} />}>
             <Page route={route} mode={mode} />
           </Suspense>
         </Boundary>
       </PageControls>
-    </ShownHashProvider>
+    </ShownPlaceProvider>
   )
 }
 
@@ -151,10 +151,10 @@ const frontOf = (route: Route): Front =>
 
 const FrontPage = ({ config }: { config: AppConfig }) => {
   const route = useRoute()
-  const hash = useHash()
+  const at = usePlace()
   return (
     <ConfigProvider value={config}>
-      <Boundary fallback={crash} resetKey={hash}>
+      <Boundary fallback={crash} resetKey={at}>
         <Suspense fallback={null}>
           {route.name === 'setup' ? (
             <SetupPage

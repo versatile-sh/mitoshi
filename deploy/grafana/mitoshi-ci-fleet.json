@@ -57,7 +57,7 @@
       "type": "link",
       "icon": "external link",
       "tooltip": "Open Mitoshi at this time range",
-      "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}#/",
+      "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}",
       "targetBlank": true,
       "asDropdown": false,
       "includeVars": false,
@@ -359,7 +359,7 @@
           "links": [
             {
               "title": "Open Mitoshi",
-              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}#/",
+              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}",
               "targetBlank": true
             }
           ]
@@ -450,7 +450,7 @@
           "links": [
             {
               "title": "Open Mitoshi",
-              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}#/",
+              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}",
               "targetBlank": true
             }
           ]
@@ -877,7 +877,7 @@
           "links": [
             {
               "title": "Open Mitoshi",
-              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}#/",
+              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}",
               "targetBlank": true
             }
           ]
@@ -1134,7 +1134,7 @@
           "links": [
             {
               "title": "Open runs in Mitoshi",
-              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__field.labels.workflow:percentencode}&var-ref=default#/r/${__field.labels.org}/${__field.labels.repo}/runs",
+              "url": "${mitoshi_url}/r/${__field.labels.org}/${__field.labels.repo}/runs?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__field.labels.workflow:percentencode}&var-ref=default",
               "targetBlank": true
             }
           ]
@@ -1195,7 +1195,7 @@
           "links": [
             {
               "title": "Open runs in Mitoshi",
-              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__data.fields.Workflow:percentencode}&var-ref=default#/r/${__data.fields.Org}/${__data.fields.Repository}/runs",
+              "url": "${mitoshi_url}/r/${__data.fields.Org}/${__data.fields.Repository}/runs?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__data.fields.Workflow:percentencode}&var-ref=default",
               "targetBlank": true
             }
           ]
@@ -1285,7 +1285,7 @@
           "links": [
             {
               "title": "Open trends in Mitoshi",
-              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}#/r/${__field.labels.org}/${__field.labels.repo}/trends",
+              "url": "${mitoshi_url}/r/${__field.labels.org}/${__field.labels.repo}/trends?range=custom&from=${__from:date:iso}&to=${__to:date:iso}",
               "targetBlank": true
             }
           ]
@@ -1686,7 +1686,7 @@
           "links": [
             {
               "title": "Open Mitoshi",
-              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}#/",
+              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}",
               "targetBlank": true
             }
           ]
@@ -1746,7 +1746,7 @@
           "links": [
             {
               "title": "Open runs in Mitoshi",
-              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__data.fields.Workflow:percentencode}#/r/${__data.fields.Org}/${__data.fields.Repository}/runs",
+              "url": "${mitoshi_url}/r/${__data.fields.Org}/${__data.fields.Repository}/runs?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__data.fields.Workflow:percentencode}",
               "targetBlank": true
             }
           ]
@@ -1832,7 +1832,7 @@
           "links": [
             {
               "title": "Open runs in Mitoshi",
-              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__field.labels.workflow:percentencode}#/r/${__field.labels.org}/${__field.labels.repo}/runs",
+              "url": "${mitoshi_url}/r/${__field.labels.org}/${__field.labels.repo}/runs?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__field.labels.workflow:percentencode}",
               "targetBlank": true
             }
           ]
@@ -1893,7 +1893,7 @@
           "links": [
             {
               "title": "Open runs in Mitoshi",
-              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__data.fields.Workflow:percentencode}#/r/${__data.fields.Org}/${__data.fields.Repository}/runs",
+              "url": "${mitoshi_url}/r/${__data.fields.Org}/${__data.fields.Repository}/runs?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__data.fields.Workflow:percentencode}",
               "targetBlank": true
             }
           ]
@@ -2040,7 +2040,7 @@
           "links": [
             {
               "title": "Open trends in Mitoshi",
-              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}#/r/${__field.labels.org}/${__field.labels.repo}/trends",
+              "url": "${mitoshi_url}/r/${__field.labels.org}/${__field.labels.repo}/trends?range=custom&from=${__from:date:iso}&to=${__to:date:iso}",
               "targetBlank": true
             }
           ]
@@ -2163,7 +2163,7 @@
           "links": [
             {
               "title": "Open pull requests in Mitoshi",
-              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}#/r/${__field.labels.org}/${__field.labels.repo}/prs",
+              "url": "${mitoshi_url}/r/${__field.labels.org}/${__field.labels.repo}/prs?range=custom&from=${__from:date:iso}&to=${__to:date:iso}",
               "targetBlank": true
             }
           ]
@@ -2359,7 +2359,7 @@
           "links": [
             {
               "title": "Open runs in Mitoshi",
-              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}#/r/${__field.labels.org}/${__field.labels.repo}/runs",
+              "url": "${mitoshi_url}/r/${__field.labels.org}/${__field.labels.repo}/runs?range=custom&from=${__from:date:iso}&to=${__to:date:iso}",
               "targetBlank": true
             }
           ]
@@ -2419,7 +2419,7 @@
           "links": [
             {
               "title": "Open runs in Mitoshi",
-              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__data.fields.Workflow:percentencode}#/r/${__data.fields.Org}/${__data.fields.Repository}/runs",
+              "url": "${mitoshi_url}/r/${__data.fields.Org}/${__data.fields.Repository}/runs?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__data.fields.Workflow:percentencode}",
               "targetBlank": true
             }
           ]
@@ -2893,7 +2893,7 @@
           "links": [
             {
               "title": "Open runs in Mitoshi",
-              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}#/r/${__field.labels.org}/${__field.labels.repo}/runs",
+              "url": "${mitoshi_url}/r/${__field.labels.org}/${__field.labels.repo}/runs?range=custom&from=${__from:date:iso}&to=${__to:date:iso}",
               "targetBlank": true
             }
           ]
@@ -2970,7 +2970,7 @@
           "links": [
             {
               "title": "Open trends in Mitoshi",
-              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}#/r/${__field.labels.org}/${__field.labels.repo}/trends",
+              "url": "${mitoshi_url}/r/${__field.labels.org}/${__field.labels.repo}/trends?range=custom&from=${__from:date:iso}&to=${__to:date:iso}",
               "targetBlank": true
             }
           ]

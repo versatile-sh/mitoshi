@@ -1,4 +1,5 @@
-import { href, parseRoute, repoOf, runHref, type RepoTab, type Route } from '../../app/route'
+import { placeOf } from '../../app/address'
+import { href, isPage, parseRoute, repoOf, runHref, type RepoTab, type Route } from '../../app/route'
 
 export type RunKey = { repo: string; id: number; attempt: number }
 
@@ -65,15 +66,15 @@ const kindOf = (r: Route): Kinds | null => {
   }
 }
 
-const RUN_PAGE = '#/run/'
+const RUN_PAGE = '/run/'
 
 const whole = (address: string, here: string): string =>
   address.startsWith('?') && here.startsWith(RUN_PAGE) ? `${here.split('?')[0]}${address}` : address
 
-/** What an address inside the app leads to, seen from the address on screen; null for one that leaves the app or leads nowhere. */
+/** What an address inside the app leads to, seen from the place on screen; null for one that leaves the app or leads nowhere. */
 export const thingAt = (address: string, here = ''): Thing | null => {
-  const to = whole(address, here)
-  if (!to.startsWith('#/')) return null
+  const to = placeOf(whole(address, here))
+  if (!isPage(to)) return null
   const kind = kindOf(parseRoute(to))
   return kind && { ...kind, href: to }
 }
@@ -118,7 +119,7 @@ const rowOf = <T extends Spot<T>>(el: T): T | null => {
   return at
 }
 
-const addressOf = <T extends Spot<T>>(el: T): string | null =>
+const addressIn = <T extends Spot<T>>(el: T): string | null =>
   el.getAttribute(CONTEXT) ?? (el.localName === 'a' ? el.getAttribute('href') : null)
 
 const ownLink = <T extends Spot<T>>(row: T): T | null => {
@@ -127,7 +128,7 @@ const ownLink = <T extends Spot<T>>(row: T): T | null => {
 }
 
 const found = <T extends Spot<T>>(at: T, mark: T, here: string): Found<T> | null => {
-  const thing = thingAt(addressOf(at) ?? '', here)
+  const thing = thingAt(addressIn(at) ?? '', here)
   return thing && { thing, at, mark }
 }
 
@@ -135,7 +136,7 @@ const found = <T extends Spot<T>>(at: T, mark: T, here: string): Found<T> | null
 export const findThing = <T extends Spot<T>>(from: T, here = ''): Found<T> | null => {
   for (let el: T | null = from; el; el = el.parentElement) {
     if (isField(el)) return null
-    if (addressOf(el) !== null)
+    if (addressIn(el) !== null)
       return found(el, (el.classList.contains(ROW_LINK) ? rowOf(el) : null) ?? el, here)
     const link = isRow(el) ? ownLink(el) : null
     if (link) return found(link, el, here)

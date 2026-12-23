@@ -12,10 +12,10 @@ vi.mock('./e2eApi', () => ({
 
 vi.mock('../../app/route', async (original) => ({
   ...(await original<typeof import('../../app/route')>()),
-  useHash: () => '',
+  usePlace: () => '/',
 }))
 
-vi.stubGlobal('location', { hash: '', search: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 const run = { repo: 'o/r', id: 9, attempt: 1 }
 
@@ -38,7 +38,7 @@ describe('the failed tests on the Failures tab', () => {
     expect(out).toContain('7 tests failed')
     expect(out).toContain('3 failed, 1 flaky of 8 tests')
     expect(out.indexOf('Playwright')).toBeLessThan(out.indexOf('Cypress'))
-    expect(out).toContain('href="#/run/o/r/9/1?tab=tests&amp;tool=cypress"')
+    expect(out).toContain('href="/run/o/r/9/1?tab=tests&amp;tool=cypress"')
   })
 
   it('leaves out a tool whose tests passed', () => {

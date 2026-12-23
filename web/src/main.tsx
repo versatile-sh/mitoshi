@@ -4,6 +4,7 @@ import { Provider } from 'react-redux'
 import { setupListeners } from '@reduxjs/toolkit/query'
 import { setTransport } from './api/api'
 import { ConfigUnavailableError, createTransport, detectMode } from './api/transport'
+import { place } from './app/address'
 import { App } from './app/App'
 import { Unreachable } from './app/Unreachable'
 import { createStore } from './app/store'
@@ -20,7 +21,6 @@ import { registerOverlayProperties } from './ui/sdk/properties'
 import { setRemote } from './app/workspaceSlice'
 import { firstRepoOf, orgsOf, resolveOrg } from './lib/workspace'
 import { setupFallback } from './features/setup/fallback'
-import { setupLocation } from './features/setup/location'
 
 const mount = () => {
   const el = document.getElementById('root')
@@ -35,12 +35,10 @@ const splashPainted = (): Promise<void> =>
   })
 
 const boot = async (root: Root) => {
-  const setup = setupLocation(location)
-  if (setup) history.replaceState(history.state, '', setup)
   const painted = splashPainted()
   const config = await detectMode().catch((error: unknown) => {
     if (!(error instanceof ConfigUnavailableError)) throw error
-    const fallback = setupFallback(location.hash)
+    const fallback = setupFallback(place())
     if (fallback) return fallback
     root.render(<Unreachable detail={error.message} onRetry={() => void start(root)} />)
     return null

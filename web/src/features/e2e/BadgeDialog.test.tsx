@@ -7,13 +7,7 @@ import type { OpenBadge } from './badgeText'
 
 const stay = (address: string): void => {
   const u = new URL(address)
-  vi.stubGlobal('location', {
-    origin: u.origin,
-    pathname: u.pathname,
-    hostname: u.hostname,
-    hash: '',
-    search: '',
-  })
+  vi.stubGlobal('location', { pathname: u.pathname, search: '', origin: u.origin, hostname: u.hostname })
 }
 
 const shop: OpenBadge = { repo: 'acme/shop', branches: [], workflows: [] }
@@ -31,7 +25,7 @@ afterEach(() => vi.unstubAllGlobals())
 describe('an open badge', () => {
   it('shows the picture of the server, its Markdown and who can see it', () => {
     const markup = snippet()
-    expect(markup).toContain('src="badge/acme/shop.svg"')
+    expect(markup).toContain('src="/badge/acme/shop.svg"')
     expect(markup).toContain('[![Test results](https://ci.example.com/badge/acme/shop.svg)]')
     expect(markup).toContain('Anybody who has the address sees it, without a login.')
     expect(markup).toContain('they must reach ci.example.com.')
@@ -55,7 +49,7 @@ describe('an open badge', () => {
 
   it('has a picture in the sample data, which has no server', () => {
     setTransport(createTransport('demo'))
-    expect(snippet()).toContain('src="demo/badge.svg"')
+    expect(snippet()).toContain('src="/demo/badge.svg"')
   })
 })
 

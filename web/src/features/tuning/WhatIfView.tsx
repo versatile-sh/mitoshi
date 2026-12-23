@@ -1,7 +1,8 @@
 import { useMemo, useState, type ComponentProps } from 'react'
+import { replacePlace } from '../../app/address'
 import { useConfig } from '../../app/config'
 import type { PerformanceRoute } from '../../app/performance'
-import { href, replaceHash } from '../../app/route'
+import { href } from '../../app/route'
 import { exact } from '../../lib/chart/forms/exact'
 import { duration, pct, plural } from '../../lib/format'
 import { useRoomForLists } from '../../lib/media'
@@ -13,6 +14,7 @@ import {
   ClipLink,
   ErrorState,
   Icon,
+  RouteLink,
   Segmented,
   SelectField,
   Skeleton,
@@ -308,7 +310,7 @@ const Model = ({ repo, workflow, edits: texts }: { repo: string; workflow: strin
   const size = room ? 'fill' : 'grow'
   const answer = data ? answerOf(data, edits) : null
   const after = answer?.after ?? null
-  const change = (next: Edit[]): void => replaceHash(href(modelRoute(repo, workflow, next.map(editText))))
+  const change = (next: Edit[]): void => replacePlace(href(modelRoute(repo, workflow, next.map(editText))))
   const changes: Changes = {
     edits,
     offers: (next) => (data ? offered(data, next, sample) : false),
@@ -459,7 +461,10 @@ const Model = ({ repo, workflow, edits: texts }: { repo: string; workflow: strin
               )}
               <p className="pf-note">
                 The YAML of the changes worth making is under{' '}
-                <a href={href({ name: 'tuning', only: repo, workflow })}>Next changes</a>.
+                <RouteLink className="goes" to={href({ name: 'tuning', only: repo, workflow })}>
+                  Next changes
+                </RouteLink>
+                .
               </p>
             </div>
           ) : job ? (

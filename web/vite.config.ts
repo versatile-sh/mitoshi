@@ -28,7 +28,6 @@ const reactScan = (): Plugin => ({
 
 export default defineConfig({
   plugins: [react(), reactScan()],
-  base: './',
   build: {
     outDir: 'static',
     emptyOutDir: true,
@@ -53,7 +52,11 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    proxy: { '/api': 'http://127.0.0.1:7788', '/badge': 'http://127.0.0.1:7788' },
+    proxy: {
+      '/api': 'http://127.0.0.1:7788',
+      '/badge': 'http://127.0.0.1:7788',
+      '/card': 'http://127.0.0.1:7788',
+    },
   },
   lint: {
     ignorePatterns: [

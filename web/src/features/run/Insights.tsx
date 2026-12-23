@@ -1,11 +1,12 @@
 import { useState } from 'react'
+import { replacePlace } from '../../app/address'
 import { go } from '../../app/navigate'
-import { href, replaceHash, runHref } from '../../app/route'
+import { href, runHref } from '../../app/route'
 import { approx, usd } from '../../lib/format'
 import { useMedia } from '../../lib/media'
 import type { Finding, RunView, Severity } from '../../model/types'
 import { Cell, CopyButton, Empty, Icon, LinkButton, RouteLink, SeverityBadge, Tooltip } from '../../ui'
-import { findingMarkdown, findingsMarkdown, pageBase } from '../insights/copy'
+import { findingMarkdown, findingsMarkdown } from '../insights/copy'
 import { happenedOf } from '../insights/explain'
 import { detectorNames } from '../insights/types'
 import { Detail, STACKED } from './Detail'
@@ -138,7 +139,7 @@ export const Insights = ({ view, route }: { view: RunView; route: RunRoute }) =>
         meta={gain}
         menu={{
           data: list,
-          ai: findingsMarkdown(list, run, { base: pageBase(), runs: 1 }, view.analysis.totals.saved_s ?? 0),
+          ai: findingsMarkdown(list, run, { runs: 1 }, view.analysis.totals.saved_s ?? 0),
         }}
       >
         {levelsOf(list).map((level) => (
@@ -164,11 +165,11 @@ export const Insights = ({ view, route }: { view: RunView; route: RunRoute }) =>
         title={findingTitle(open)}
         data={open}
         picked={picked !== undefined}
-        onClose={() => replaceHash(href(withFinding(route)))}
+        onClose={() => replacePlace(href(withFinding(route)))}
         actions={
           <>
             <CopyButton
-              text={() => findingMarkdown(open, run, { base: pageBase() })}
+              text={() => findingMarkdown(open, run)}
               subject="this insight for AI"
               label="Copy for AI"
             />

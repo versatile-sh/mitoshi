@@ -8,10 +8,9 @@ import { e2eTest } from './testData'
 import type { JiraProject } from './types'
 
 vi.stubGlobal('location', {
-  hash: '',
+  pathname: '/',
   search: '',
   origin: 'https://ci.example.com',
-  pathname: '/',
   hostname: 'ci.example.com',
 })
 

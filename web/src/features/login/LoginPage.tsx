@@ -82,7 +82,7 @@ export const LoginPage = ({ said }: { said: LoginSaid }) => {
         </h1>
         <Problem said={said} />
         {signedIn ? (
-          <RouteLink className="btn btn-primary lg-provider" to="#/">
+          <RouteLink className="btn btn-primary lg-provider" to="/">
             <Icon name="arrow-right" />
             <span className="btn-label">Open the dashboard</span>
           </RouteLink>

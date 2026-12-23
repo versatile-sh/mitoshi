@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useRunQuery } from '../../api/api'
+import { addressOf, place } from '../../app/address'
 import { useAppDispatch, useAppSelector, useAppStore } from '../../app/hooks'
 import { go } from '../../app/navigate'
+import { isPage } from '../../app/route'
 import type { RootState } from '../../app/store'
 import { selectFavourite, toggleFavourite } from '../../app/workspaceSlice'
 import { copyText } from '../../lib/clipboard'
@@ -56,15 +58,15 @@ const partsOf = (mark: Element): Element[] => {
 const openedAt = (
   { api: { queries } }: RootState,
   { thing: named, at, mark }: Found<Element>,
-  place: ContextMenuPlace,
+  spot: ContextMenuPlace,
 ): Opened => {
   const held = heldFor(queries, named)
   const thing = ofAttempt(named, held.view?.run.attempt)
-  const here = location.hash
+  const here = place()
   return {
     thing,
     mark,
-    place,
+    place: spot,
     line: lineIn(at, thing),
     here,
     screen: screenOf(queries, here, thing),
@@ -102,14 +104,14 @@ const gateOf = (caps: Capabilities | undefined, failed: boolean): Gate | null =>
 const shownAs = ({ entries, note }: Group): ContextMenuGroup => ({
   items: entries.map(({ act, ...item }) => ({
     ...item,
-    ...(act.kind === 'out' ? { to: act.to } : {}),
+    ...(act.kind === 'out' ? { to: isPage(act.to) ? addressOf(act.to) : act.to } : {}),
     ...(act.kind === 'copy' ? { done: 'Copied' } : {}),
     ...(act.kind === 'follow' && act.on ? { done: 'Following' } : {}),
   })),
   ...(note === null ? {} : { note }),
 })
 
-const NOWHERE: Thing = { kind: 'page', href: '#/' }
+const NOWHERE: Thing = { kind: 'page', href: '/' }
 
 const useFacts = (opened: Opened | null, open: boolean): Facts => {
   const { thing = NOWHERE, held = {}, line = '', here = '', screen = null, off } = opened ?? {}
@@ -156,9 +158,9 @@ export const ContextHost = () => {
   useEffect(
     function answerTheRightButton() {
       return listenForMenus({
-        open: (found, place) => {
+        open: (found, spot) => {
           closeNow()
-          setOpened(openedAt(store.getState(), found, place))
+          setOpened(openedAt(store.getState(), found, spot))
           setOpen(true)
         },
         leave: () => setOpen(false),
@@ -194,8 +196,7 @@ export const ContextHost = () => {
     const act = groups.flatMap((g) => g.entries).find((e) => e.id === id)?.act
     if (!opened || !act) return undefined
     const { thing, line } = opened
-    if (act.kind === 'copy')
-      return copy(copyOf(act.what, { thing, held: facts, line, page: location.href }, reads))
+    if (act.kind === 'copy') return copy(copyOf(act.what, { thing, held: facts, line }, reads))
     if (act.kind === 'ask') return askAbout(act.what, thing)
     if (act.kind === 'follow' && facts.run) {
       const { run, view } = facts

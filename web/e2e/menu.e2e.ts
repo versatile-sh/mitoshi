@@ -1,14 +1,13 @@
 import { expect, test, type Page } from '@playwright/test'
+import { at, placeOf } from './open'
 import { choose, REPO, RUN } from './pages'
 
-const open = async (page: Page, hash: string) => {
-  await page.goto(`/?demo${hash}`)
+const open = async (page: Page, place: string) => {
+  await page.goto(at(place))
   await page.waitForLoadState('networkidle')
 }
 
 const title = (page: Page) => page.getByRole('heading', { level: 1 })
-
-const hashOf = (page: Page) => page.evaluate(() => location.hash)
 
 const boxesOf = (page: Page, ...selectors: string[]) =>
   page.evaluate(
@@ -41,19 +40,19 @@ test.beforeEach(({}, info) => {
 
 test.describe('the pages behind one menu entry', () => {
   test('share a title and a switch that stay where they are', async ({ page }) => {
-    await open(page, '#/tests')
+    await open(page, '/tests')
     await expect(page).toHaveTitle('> ~/mitoshi')
     await expect(title(page)).toHaveText('Tests')
     await watchHead(page)
     const before = await boxesOf(page, ...HEAD)
-    for (const [view, hash] of [
-      ['Flaky', '#/tests/flaky'],
-      ['Speed', '#/tests/speed'],
-      ['Interface', '#/tests/interface'],
-      ['Results', '#/tests'],
+    for (const [view, place] of [
+      ['Flaky', '/tests/flaky'],
+      ['Speed', '/tests/speed'],
+      ['Interface', '/tests/interface'],
+      ['Results', '/tests'],
     ] as const) {
       await choose('Tests: view', view)(page)
-      await expect.poll(() => hashOf(page)).toBe(hash)
+      await expect.poll(() => placeOf(page)).toBe(place)
       await expect(title(page)).toHaveText('Tests')
       await expect.poll(() => boxesOf(page, ...HEAD)).toEqual(before)
     }
@@ -63,17 +62,17 @@ test.describe('the pages behind one menu entry', () => {
   })
 
   test('keep the repository on screen and answer to the back button', async ({ page }) => {
-    await open(page, `#/tests/flaky/${REPO}`)
+    await open(page, `/tests/flaky/${REPO}`)
     await choose('Tests: view', 'Results')(page)
-    await expect.poll(() => hashOf(page)).toBe(`#/tests/results/${REPO}`)
+    await expect.poll(() => placeOf(page)).toBe(`/tests/results/${REPO}`)
     await page.goBack()
-    await expect.poll(() => hashOf(page)).toBe(`#/tests/flaky/${REPO}`)
+    await expect.poll(() => placeOf(page)).toBe(`/tests/flaky/${REPO}`)
   })
 })
 
 test.describe('the tabs of a run', () => {
   test('hold their place when a tab has views and when it has none', async ({ page }) => {
-    await open(page, `#/run/${RUN}`)
+    await open(page, `/run/${RUN}`)
     const strip = '.section-tabs [role="tablist"]'
     await expect(page.locator(strip)).toBeVisible()
     const before = await boxesOf(page, strip)
@@ -86,27 +85,27 @@ test.describe('the tabs of a run', () => {
   })
 
   test('open every view of the jobs, each with an address', async ({ page }) => {
-    await open(page, `#/run/${RUN}?tab=jobs`)
+    await open(page, `/run/${RUN}?tab=jobs`)
     for (const [view, tab] of [
       ['Shards', 'shards'],
       ['Workflow file', 'workflow'],
       ['List', 'jobs'],
     ] as const) {
       await choose('Jobs: view', view)(page)
-      await expect.poll(() => hashOf(page)).toContain(`#/run/${RUN}?tab=${tab}`)
+      await expect.poll(() => placeOf(page)).toContain(`/run/${RUN}?tab=${tab}`)
       await expect(page.getByRole('tab', { name: /^Jobs/ })).toHaveAttribute('aria-selected', 'true')
       await expect(page.getByRole('tabpanel')).toBeVisible()
     }
   })
 
   test('open the canvas and the timeline of the pipeline, each with an address', async ({ page }) => {
-    await open(page, `#/run/${RUN}?tab=canvas`)
+    await open(page, `/run/${RUN}?tab=canvas`)
     for (const [view, tab, panel] of [
       ['Timeline', 'graph', '#timeline'],
       ['Canvas', 'canvas', '#run-canvas'],
     ] as const) {
       await choose('Pipeline: view', view)(page)
-      await expect.poll(() => hashOf(page)).toContain(`#/run/${RUN}?tab=${tab}`)
+      await expect.poll(() => placeOf(page)).toContain(`/run/${RUN}?tab=${tab}`)
       await expect(page.getByRole('tab', { name: 'Pipeline' })).toHaveAttribute('aria-selected', 'true')
       await expect(page.locator(panel)).toBeVisible()
     }

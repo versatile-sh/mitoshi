@@ -1,19 +1,18 @@
 import { expect, test, type Page } from '@playwright/test'
 import { demoAnswer } from './demoAnswer'
+import { at, placeOf } from './open'
 import { REPO, RUN } from './pages'
 
-const TESTS = `#/run/${RUN}?tab=tests`
+const TESTS = `/run/${RUN}?tab=tests`
 const CARD = `${TESTS}&test=ea9c3f6d3e0c34f917334f1b7ab7a895`
 const VISUAL = `${TESTS}&test=3894cdafc802da9e7090e580471f10a5&retry=1`
 
 type Detail = { attempts: { steps: object[] }[] }
 
-const open = async (page: Page, hash: string) => {
-  await page.goto(`/?demo${hash}`)
+const open = async (page: Page, place: string) => {
+  await page.goto(at(place))
   await page.waitForLoadState('networkidle')
 }
-
-const hashOf = (page: Page) => page.evaluate(() => decodeURIComponent(location.hash))
 
 test.describe('browser tests', () => {
   test.beforeEach(({}, info) => {
@@ -34,8 +33,8 @@ test.describe('browser tests', () => {
     await open(page, TESTS)
     await page.getByRole('searchbox', { name: 'Search tests' }).fill('')
     await page.keyboard.type('jk')
-    await expect.poll(() => hashOf(page)).toContain('q=jk')
-    expect(await hashOf(page)).not.toContain('test=')
+    await expect.poll(() => placeOf(page)).toContain('q=jk')
+    expect(await placeOf(page)).not.toContain('test=')
   })
 
   test('keep the filters in the address, through a test and back', async ({ page }) => {
@@ -46,10 +45,10 @@ test.describe('browser tests', () => {
       .click()
     await page.getByRole('option', { name: /^Failed/ }).click()
     await page.keyboard.press('Escape')
-    await expect.poll(() => hashOf(page)).toContain('outcome=failed')
+    await expect.poll(() => placeOf(page)).toContain('outcome=failed')
     await expect(page.locator('#e2e-view tbody tr')).toHaveCount(2)
     await page.getByRole('link', { name: /pays with a saved card/ }).click()
-    await expect.poll(() => hashOf(page)).toContain('outcome=failed')
+    await expect.poll(() => placeOf(page)).toContain('outcome=failed')
     await page.getByRole('link', { name: 'All tests' }).click()
     await expect(page.locator('#e2e-view tbody tr')).toHaveCount(2)
     await page.reload()
@@ -63,10 +62,10 @@ test.describe('browser tests', () => {
     await third.focus()
     await page.keyboard.press('ArrowLeft')
     await expect(page.getByRole('tab', { name: /^Attempt 2/ })).toBeFocused()
-    await expect.poll(() => hashOf(page)).toContain('retry=1')
+    await expect.poll(() => placeOf(page)).toContain('retry=1')
     await page.keyboard.press('Home')
     await expect(page.getByRole('tab', { name: /^Attempt 1/ })).toBeFocused()
-    await expect.poll(() => hashOf(page)).toContain('retry=0')
+    await expect.poll(() => placeOf(page)).toContain('retry=0')
   })
 
   test('open the media with the keyboard and give the focus back on Escape', async ({ page }) => {
@@ -82,7 +81,7 @@ test.describe('browser tests', () => {
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)
     await expect(first).toBeFocused()
-    expect(await hashOf(page)).toContain('test=')
+    expect(await placeOf(page)).toContain('test=')
   })
 
   test('copy a failed test as one prompt with its run, attempts and error', async ({ page, context }) => {
@@ -179,7 +178,7 @@ test.describe('browser tests', () => {
       await new Promise<void>((go) => waiting.push(go))
       await route.continue()
     })
-    await page.goto(`/?demo${VISUAL}`)
+    await page.goto(at(VISUAL))
     const boxes = page.locator('#e2e-compare .media-box')
     await expect(boxes).toHaveCount(2)
     await expect(boxes.first()).toHaveAttribute('data-state', 'loading')
@@ -214,7 +213,7 @@ test.describe('browser tests', () => {
         json: { code: 'not_ready', title: 'Reading the reports', status: 503 },
       })
     })
-    await page.goto(`/?demo${TESTS}`)
+    await page.goto(at(TESTS))
     await expect(page.getByText('Reading the test reports of this run')).toBeVisible()
     await expect(page.locator('#e2e-view')).toBeVisible({ timeout: 15_000 })
     expect(asked).toBeGreaterThan(1)
@@ -222,20 +221,20 @@ test.describe('browser tests', () => {
 
   test('never open a repository by themselves, not even the last one seen', async ({ page }) => {
     const picker = page.getByRole('button', { name: /^Repository/ })
-    await open(page, `#/tests/results/${REPO}?tab=flaky`)
+    await open(page, `/tests/results/${REPO}?tab=flaky`)
     await expect(picker).toContainText(REPO)
-    for (const go of ['#/', '#/tests']) await page.evaluate((to) => (location.hash = to), go)
+    for (const go of ['/', '/tests']) await page.evaluate((to) => (location.hash = to), go)
     await expect(picker).toContainText('All')
     await page.reload()
     await expect(picker).toContainText('All')
-    expect(await hashOf(page)).toBe('#/tests')
+    expect(await placeOf(page)).toBe('/tests')
   })
 })
 
 test('the repository list opens in place, whole on the screen, and only a choice opens a repository', async ({
   page,
 }) => {
-  await open(page, '#/tests')
+  await open(page, '/tests')
   await page.getByRole('button', { name: /^Repository/ }).click()
   const list = page.locator('[data-slot="popover-content"]')
   const choice = list.getByRole('option', { name: REPO })
@@ -247,8 +246,8 @@ test('the repository list opens in place, whole on the screen, and only a choice
   expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(size?.width ?? 0)
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(size?.height ?? 0)
   expect(await list.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1)
-  expect(await hashOf(page)).toBe('#/tests')
+  expect(await placeOf(page)).toBe('/tests')
   await choice.click()
-  await expect.poll(() => hashOf(page)).toBe(`#/tests/results/${REPO}`)
+  await expect.poll(() => placeOf(page)).toBe(`/tests/results/${REPO}`)
   await expect(list).toHaveCount(0)
 })

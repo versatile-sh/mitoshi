@@ -1,16 +1,15 @@
 import { expect, test, type Page } from '@playwright/test'
 import { comparePages } from './comparePages'
+import { at, placeOf } from './open'
 import { REPO, RUN } from './pages'
 
-const TESTS = `#/run/${RUN}?tab=tests`
-const PULL = `#/pr/${REPO}/712`
+const TESTS = `/run/${RUN}?tab=tests`
+const PULL = `/pr/${REPO}/712`
 
-const open = async (page: Page, hash: string, query = '') => {
-  await page.goto(`/?demo&${query}${hash}`)
+const open = async (page: Page, place: string, query?: string) => {
+  await page.goto(at(place, query))
   await page.waitForLoadState('networkidle')
 }
-
-const hashOf = (page: Page) => page.evaluate(() => decodeURIComponent(location.hash))
 
 const topOf = (page: Page, selector: string) =>
   page
@@ -31,7 +30,7 @@ test.describe('the comparison of browser tests', () => {
     await expect(rows.first()).toContainText('matches the reference image')
     await rows.first().click({ position: { x: 20, y: 20 } })
     await expect(page.getByRole('heading', { name: 'matches the reference image' })).toBeVisible()
-    expect(await hashOf(page)).toContain('view=compare')
+    expect(await placeOf(page)).toContain('view=compare')
     await page.getByRole('link', { name: 'All tests' }).click()
     await expect(page.getByRole('button', { name: /^New failures/ })).toBeVisible()
   })

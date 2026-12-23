@@ -15,29 +15,29 @@ describe('the demo transport', () => {
   it('serves the files, context and workflow of the demo pull requests and run', () => {
     stubLocation('?demo')
     const t = createTransport('demo')
-    expect(t.url({ path: 'pr/files', params: { repo: 'o/r', number: 709 } })).toBe('demo/pr/files-709.json')
+    expect(t.url({ path: 'pr/files', params: { repo: 'o/r', number: 709 } })).toBe('/demo/pr/files-709.json')
     expect(t.url({ path: 'pr/context', params: { repo: 'o/r', number: 709 } })).toBe(
-      'demo/pr/context-709.json',
+      '/demo/pr/context-709.json',
     )
-    expect(t.url({ path: 'pr/e2e', params: { repo: 'o/r', number: 709 } })).toBe('demo/pr/e2e-709.json')
-    expect(t.url({ path: 'run/workflow', params: { repo: 'o/r', id: 1 } })).toBe('demo/run/workflow.json')
-    expect(t.url({ path: 'repo/workflows', params: { repo: 'o/r' } })).toBe('demo/repo/workflows.json')
+    expect(t.url({ path: 'pr/e2e', params: { repo: 'o/r', number: 709 } })).toBe('/demo/pr/e2e-709.json')
+    expect(t.url({ path: 'run/workflow', params: { repo: 'o/r', id: 1 } })).toBe('/demo/run/workflow.json')
+    expect(t.url({ path: 'repo/workflows', params: { repo: 'o/r' } })).toBe('/demo/repo/workflows.json')
   })
 
   it('serves the files of a repository of the sample, and those of the first one for any other', () => {
-    stubLocation('?demo&run=live')
+    stubLocation('?demo=live')
     const t = createTransport('demo')
     const shop = { repo: 'versatile-sh/web-shop' }
-    expect(t.url({ path: 'runs', params: shop })).toBe('demo/fleet/web-shop/runs.json')
+    expect(t.url({ path: 'runs', params: shop })).toBe('/demo/fleet/web-shop/runs.json')
     expect(t.url({ path: 'prs/page', params: { ...shop, state: 'open' } })).toBe(
-      'demo/fleet/web-shop/prs/page.json',
+      '/demo/fleet/web-shop/prs/page.json',
     )
     expect(t.url({ path: 'run/graph', params: { ...shop, id: 1 } })).toBe(
-      'demo/fleet/web-shop/run/graph.json',
+      '/demo/fleet/web-shop/run/graph.json',
     )
-    expect(t.url({ path: 'overview', params: shop })).toBe('demo/overview.json')
-    expect(t.url({ path: 'runs', params: { repo: 'versatile-sh/vtc' } })).toBe('demo/runs.json')
-    expect(t.url({ path: 'runs', params: { repo: 'versatile-sh/../x' } })).toBe('demo/runs.json')
+    expect(t.url({ path: 'overview', params: shop })).toBe('/demo/overview.json')
+    expect(t.url({ path: 'runs', params: { repo: 'versatile-sh/vtc' } })).toBe('/demo/runs.json')
+    expect(t.url({ path: 'runs', params: { repo: 'versatile-sh/../x' } })).toBe('/demo/runs.json')
   })
 
   it('serves the interface of the demo run, a view by a name that every file system takes', () => {
@@ -46,13 +46,15 @@ describe('the demo transport', () => {
     const view = (name: string) =>
       t.url({ path: 'run/interface/view', params: { repo: 'o/r', id: 1, view: name } })
     expect(t.url({ path: 'pr/interface', params: { repo: 'o/r', number: 712 } })).toBe(
-      'demo/pr/interface-712.json',
+      '/demo/pr/interface-712.json',
     )
-    expect(view('#/run/:owner/:repo?tab=tests')).toBe('demo/run/interface/view/run-owner-repo-tab-tests.json')
-    expect(view('#/')).toBe('demo/run/interface/view/home.json')
-    expect(view('../../../secret')).toBe('demo/run/interface/view/secret.json')
+    expect(view('#/run/:owner/:repo?tab=tests')).toBe(
+      '/demo/run/interface/view/run-owner-repo-tab-tests.json',
+    )
+    expect(view('#/')).toBe('/demo/run/interface/view/home.json')
+    expect(view('../../../secret')).toBe('/demo/run/interface/view/secret.json')
     expect(t.url({ path: 'interface', params: { list: 'rules', format: 'csv' } })).toBe(
-      'demo/interface/rules.csv',
+      '/demo/interface/rules.csv',
     )
   })
 
@@ -60,25 +62,25 @@ describe('the demo transport', () => {
     const t = createTransport('demo')
     const run = { repo: 'o/r', id: 1, attempt: 1 }
     stubLocation('?demo')
-    expect(t.url({ path: 'run/e2e', params: run })).toBe('demo/run/e2e.json')
-    expect(t.url({ path: 'run/e2e/timeline', params: run })).toBe('demo/run/e2e/timeline.json')
+    expect(t.url({ path: 'run/e2e', params: run })).toBe('/demo/run/e2e.json')
+    expect(t.url({ path: 'run/e2e/timeline', params: run })).toBe('/demo/run/e2e/timeline.json')
     expect(t.url({ path: 'run/e2e/test', params: { ...run, test: 'ab12' } })).toBe(
-      'demo/run/e2e/test/ab12.json',
+      '/demo/run/e2e/test/ab12.json',
     )
     stubLocation('?demo&e2e=cypress')
-    expect(t.url({ path: 'run/e2e', params: run })).toBe('demo/run/e2e-cypress.json')
-    expect(t.url({ path: 'run/e2e/compare', params: run })).toBe('demo/run/e2e/compare-cypress.json')
+    expect(t.url({ path: 'run/e2e', params: run })).toBe('/demo/run/e2e-cypress.json')
+    expect(t.url({ path: 'run/e2e/compare', params: run })).toBe('/demo/run/e2e/compare-cypress.json')
     stubLocation('?demo&e2e=rerun')
-    expect(t.url({ path: 'run/e2e/timeline', params: run })).toBe('demo/run/e2e/timeline-rerun.json')
+    expect(t.url({ path: 'run/e2e/timeline', params: run })).toBe('/demo/run/e2e/timeline-rerun.json')
     stubLocation('?demo&e2e=../../secret')
-    expect(t.url({ path: 'run/e2e', params: run })).toBe('demo/run/e2e.json')
+    expect(t.url({ path: 'run/e2e', params: run })).toBe('/demo/run/e2e.json')
   })
 
   it('serves the steps, the pages, the pictures and the source of a recorded attempt', () => {
     stubLocation('?demo')
     const t = createTransport('demo')
     const of = { repo: 'o/r', id: 1, attempt: 1, test: 'ab12', media: 'cd34' }
-    const base = 'demo/run/e2e/replay/cd34'
+    const base = '/demo/run/e2e/replay/cd34'
     expect(t.url({ path: 'run/e2e/replay', params: of })).toBe(`${base}.json`)
     expect(t.url({ path: 'run/e2e/replay/page', params: { ...of, n: 3 } })).toBe(`${base}/page-3.html`)
     expect(t.url({ path: 'run/e2e/replay/frame', params: { ...of, n: 3 } })).toBe(`${base}/frame-3.jpg`)
@@ -86,7 +88,7 @@ describe('the demo transport', () => {
   })
 
   it('serves a run whose browser suite still runs when the address asks, and nothing else of it', () => {
-    stubLocation('?demo&run=live')
+    stubLocation('?demo=live')
     const t = createTransport('demo')
     const run = { repo: 'o/r', id: 1, attempt: 1 }
     expect(
@@ -94,32 +96,32 @@ describe('the demo transport', () => {
         ['run', 'run/graph', 'run/diagnosis', 'run/tests', 'run/e2e', 'run/e2e/timeline', 'trends'] as const
       ).map((path) => t.url({ path, params: run })),
     ).toEqual([
-      'demo/run-live.json',
-      'demo/graph-live.json',
-      'demo/diagnosis-live.json',
-      'demo/run/tests-live.json',
-      'demo/run/e2e-live.json',
-      'demo/run/e2e/timeline-live.json',
-      'demo/trends.json',
+      '/demo/run-live.json',
+      '/demo/graph-live.json',
+      '/demo/diagnosis-live.json',
+      '/demo/run/tests-live.json',
+      '/demo/run/e2e-live.json',
+      '/demo/run/e2e/timeline-live.json',
+      '/demo/trends.json',
     ])
-    stubLocation('?demo&run=small')
-    expect(t.url({ path: 'run/tests', params: run })).toBe('demo/run/tests.json')
-    expect(t.url({ path: 'run/e2e', params: run })).toBe('demo/run/e2e.json')
+    stubLocation('?demo=small')
+    expect(t.url({ path: 'run/tests', params: run })).toBe('/demo/run/tests.json')
+    expect(t.url({ path: 'run/e2e', params: run })).toBe('/demo/run/e2e.json')
   })
 
   it('serves a fixture per ranking and per test history, and never leaves the sample folder', () => {
     stubLocation('?demo')
     const t = createTransport('demo')
-    expect(t.url({ path: 'e2e', params: { repo: '' } })).toBe('demo/e2e.json')
-    expect(t.url({ path: 'e2e/specs', params: { repo: '' } })).toBe('demo/e2e/specs.json')
-    expect(t.url({ path: 'e2e/tests', params: { sort: 'flaky' } })).toBe('demo/e2e/tests-flaky.json')
-    expect(t.url({ path: 'e2e/history', params: { test: 'ab12' } })).toBe('demo/e2e/history/ab12.json')
+    expect(t.url({ path: 'e2e', params: { repo: '' } })).toBe('/demo/e2e.json')
+    expect(t.url({ path: 'e2e/specs', params: { repo: '' } })).toBe('/demo/e2e/specs.json')
+    expect(t.url({ path: 'e2e/tests', params: { sort: 'flaky' } })).toBe('/demo/e2e/tests-flaky.json')
+    expect(t.url({ path: 'e2e/history', params: { test: 'ab12' } })).toBe('/demo/e2e/history/ab12.json')
     expect(t.url({ path: 'e2e/history', params: { test: '../../x' } })).toBe(
-      'demo/e2e/history/..%2F..%2Fx.json',
+      '/demo/e2e/history/..%2F..%2Fx.json',
     )
-    expect(t.url({ path: 'e2e/errors', params: { repo: '' } })).toBe('demo/e2e/errors.json')
+    expect(t.url({ path: 'e2e/errors', params: { repo: '' } })).toBe('/demo/e2e/errors.json')
     expect(t.url({ path: 'e2e/errors/tests', params: { error: '../../x' } })).toBe(
-      'demo/e2e/errors/..%2F..%2Fx.json',
+      '/demo/e2e/errors/..%2F..%2Fx.json',
     )
   })
 
@@ -127,17 +129,17 @@ describe('the demo transport', () => {
     stubLocation('?demo&e2e=cypress')
     const t = createTransport('demo')
     const csv = (path: string, params = {}) => t.url({ path, params: { ...params, format: 'csv' } })
-    expect(csv('run/e2e', { repo: 'o/r', id: 1 })).toBe('demo/run/e2e.csv')
-    expect(csv('e2e/tests', { sort: 'flaky' })).toBe('demo/e2e/tests.csv')
-    expect(csv('e2e/history', { test: '../../x' })).toBe('demo/e2e/history.csv')
-    expect(csv('cost')).toBe('demo/cost.csv')
+    expect(csv('run/e2e', { repo: 'o/r', id: 1 })).toBe('/demo/run/e2e.csv')
+    expect(csv('e2e/tests', { sort: 'flaky' })).toBe('/demo/e2e/tests.csv')
+    expect(csv('e2e/history', { test: '../../x' })).toBe('/demo/e2e/history.csv')
+    expect(csv('cost')).toBe('/demo/cost.csv')
   })
 
   it('serves the test profile from a fixture that reads whole', () => {
     stubLocation('?demo')
     const t = createTransport('demo')
     expect(t.url({ path: 'tests/profile', params: { repo: '', org: '', runs: 50 } })).toBe(
-      'demo/tests/profile.json',
+      '/demo/tests/profile.json',
     )
     const profile = readProfile(demoProfile)
     expect(profile.slowest.length).toBeGreaterThan(0)

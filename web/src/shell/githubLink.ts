@@ -38,8 +38,8 @@ export const githubRoute = (text: string): Route | null => {
   return { name: 'repo', repo, tab: 'overview' }
 }
 
-/** The hash of the Mitoshi view a pasted github.com link points at, or null. */
-export const githubHash = (text: string): string | null => {
+/** The place of the Mitoshi view a pasted github.com link points at, or null. */
+export const githubPlace = (text: string): string | null => {
   const route = githubRoute(text)
   return route === null ? null : href(route)
 }

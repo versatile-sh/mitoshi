@@ -66,7 +66,7 @@ func (p followParts) tell(ctx context.Context, sink string, m follow.Message) er
 		Repo: m.Repo, ID: m.ID, Attempt: st.Attempt, Workflow: st.Workflow, Branch: st.Branch, Title: st.Title, Conclusion: string(st.Conclusion), URL: st.URL,
 	}, notify.FollowedRun{
 		Number: st.Number, StartedAt: st.StartedAt.UTC(), EndedAt: st.EndedAt.UTC(), DurationS: int(st.EndedAt.Sub(st.StartedAt).Seconds()),
-		JobsTotal: st.JobsTotal, JobsFailed: st.JobsFailed, FirstFailure: st.FirstFail, Page: fmt.Sprintf("%s/#/run/%s/%d/%d", p.base, m.Repo, m.ID, st.Attempt),
+		JobsTotal: st.JobsTotal, JobsFailed: st.JobsFailed, FirstFailure: st.FirstFail, Page: fmt.Sprintf("%s/run/%s/%d/%d", p.base, m.Repo, m.ID, st.Attempt),
 	})
 	if errors.Is(err, notify.ErrNoSink) {
 		return follow.ErrNoSink

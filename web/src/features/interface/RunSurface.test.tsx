@@ -63,7 +63,7 @@ vi.mock('../../lib/media', async (original) => ({
 
 vi.mock('../../app/route', async (original) => ({
   ...(await original<typeof import('../../app/route')>()),
-  useHash: () => '',
+  usePlace: () => '/',
 }))
 
 vi.mock('../../app/urlState', async (original) => ({
@@ -71,7 +71,7 @@ vi.mock('../../app/urlState', async (original) => ({
   useSearch: () => '',
 }))
 
-vi.stubGlobal('location', { hash: '', search: '', href: 'https://ci.example/' })
+vi.stubGlobal('location', { pathname: '/', search: '', href: 'https://ci.example/' })
 
 const run = { repo: 'o/shop', id: 42, attempt: 1 }
 
@@ -239,7 +239,7 @@ describe('the view Interface of a run', () => {
     expect(words(out)).toContain('This run left no file about the interface')
     expect(out).toContain('30-interface-and-accessibility')
     expect(links(out)).toContainEqual(
-      expect.stringMatching(/^\?demo#\/run\/versatile-sh\/vtc\/.*tool=interface$/),
+      expect.stringMatching(/^\/run\/versatile-sh\/vtc\/.*tool=interface&(?:amp;)?demo=$/),
     )
   })
 

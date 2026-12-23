@@ -3,26 +3,26 @@ import { createScrollBook, followOffset, scrollIdentity } from './scroll'
 
 describe('scrollIdentity', () => {
   it('is the path and the tab, so a selection inside a tab keeps the scroll', () => {
-    expect(scrollIdentity('#/run/o/r/1/1?tab=jobs&job=5')).toBe('run/o/r/1/1?tab=jobs')
-    expect(scrollIdentity('#/run/o/r/1/1?tab=jobs&job=7')).toBe('run/o/r/1/1?tab=jobs')
-    expect(scrollIdentity('#/run/o/r/1/1?tab=insights')).toBe('run/o/r/1/1?tab=insights')
+    expect(scrollIdentity('/run/o/r/1/1?tab=jobs&job=5')).toBe('/run/o/r/1/1?tab=jobs')
+    expect(scrollIdentity('/run/o/r/1/1?tab=jobs&job=7')).toBe('/run/o/r/1/1?tab=jobs')
+    expect(scrollIdentity('/run/o/r/1/1?tab=insights')).toBe('/run/o/r/1/1?tab=insights')
   })
   it('keeps the page of a list while a test of it opens, changes and closes', () => {
-    const list = scrollIdentity('#/run/o/r/1/1?tab=tests&outcome=failed')
-    expect(list).toBe('run/o/r/1/1?tab=tests')
-    expect(scrollIdentity('#/run/o/r/1/1?tab=tests&outcome=failed&test=a')).toBe(list)
-    expect(scrollIdentity('#/run/o/r/1/1?tab=tests&test=a&retry=2')).toBe(list)
-    expect(scrollIdentity('#/run/o/r/1/1?tab=tests&test=b')).toBe(list)
+    const list = scrollIdentity('/run/o/r/1/1?tab=tests&outcome=failed')
+    expect(list).toBe('/run/o/r/1/1?tab=tests')
+    expect(scrollIdentity('/run/o/r/1/1?tab=tests&outcome=failed&test=a')).toBe(list)
+    expect(scrollIdentity('/run/o/r/1/1?tab=tests&test=a&retry=2')).toBe(list)
+    expect(scrollIdentity('/run/o/r/1/1?tab=tests&test=b')).toBe(list)
   })
 
   it('tells a test from its replay, but not two steps of that replay', () => {
-    const replay = scrollIdentity('#/run/o/r/1/1?tab=tests&test=a&replay=1')
-    expect(replay).not.toBe(scrollIdentity('#/run/o/r/1/1?tab=tests&test=a'))
-    expect(scrollIdentity('#/run/o/r/1/1?tab=tests&test=a&replay=9&show=console')).toBe(replay)
+    const replay = scrollIdentity('/run/o/r/1/1?tab=tests&test=a&replay=1')
+    expect(replay).not.toBe(scrollIdentity('/run/o/r/1/1?tab=tests&test=a'))
+    expect(scrollIdentity('/run/o/r/1/1?tab=tests&test=a&replay=9&show=console')).toBe(replay)
   })
   it('tells two pages apart', () => {
-    expect(scrollIdentity('#/r/o/r/runs')).not.toBe(scrollIdentity('#/r/o/r/prs'))
-    expect(scrollIdentity('#/')).toBe('')
+    expect(scrollIdentity('/r/o/r/runs')).not.toBe(scrollIdentity('/r/o/r/prs'))
+    expect(scrollIdentity('/')).toBe('/')
   })
 })
 
