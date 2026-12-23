@@ -32,12 +32,14 @@ const (
 
 var errAuditInput = errors.New("invalid audit query")
 
-// AuditRow is one audit entry as the API shows it.
+// AuditRow is one audit entry as the API shows it. Name is the address of an actor who is only an id,
+// while they are signed in and for a reader who may see who is; the entry itself never holds it.
 type AuditRow struct {
 	Seq      int64     `json:"seq"`
 	Tenant   string    `json:"tenant"`
 	T        time.Time `json:"t"`
 	Actor    string    `json:"actor"`
+	Name     string    `json:"name,omitempty"`
 	Action   string    `json:"action"`
 	Target   string    `json:"target"`
 	Detail   string    `json:"detail,omitempty"`
@@ -75,6 +77,29 @@ func parseAuditTime(v string, endOfDay bool) (time.Time, error) {
 		t = t.Add(24 * time.Hour)
 	}
 	return t.UTC(), nil
+}
+
+func (s *Handlers) signedInNames(reader auth.User) map[string]string {
+	if !s.G.SystemDecision(reader, rbac.ActionAdminAccess).Allow {
+		return nil
+	}
+	names := map[string]string{}
+	for _, u := range s.sessions.Auth.Users() {
+		if u.Login == "" && u.Email != "" {
+			names[u.Sub] = u.Email
+		}
+	}
+	return names
+}
+
+func idsNamed(names map[string]string, part string) []string {
+	var ids []string
+	for id, name := range names {
+		if part != "" && strings.Contains(strings.ToLower(name), strings.ToLower(part)) {
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }
 
 func parseAuditFilter(q url.Values) (store.AuditFilter, error) {
@@ -243,12 +268,14 @@ func (s *Handlers) auditAccess(w http.ResponseWriter, r *http.Request, actions .
 }
 
 func (s *Handlers) handleAdminAudit(w http.ResponseWriter, r *http.Request) {
-	_, tenants, sc, ok := s.auditAccess(w, r, rbac.ActionAdminAudit)
+	user, tenants, sc, ok := s.auditAccess(w, r, rbac.ActionAdminAudit)
 	if !ok {
 		return
 	}
 	q := r.URL.Query()
 	filter, err := parseAuditFilter(q)
+	names := s.signedInNames(user)
+	filter.Actors = idsNamed(names, filter.Actor)
 	cursor, cerr := decodeAuditCursor(q.Get("cursor"))
 	if err != nil || cerr != nil {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid audit query")
@@ -266,7 +293,9 @@ func (s *Handlers) handleAdminAudit(w http.ResponseWriter, r *http.Request) {
 	}
 	view := AuditPageView{Entries: make([]AuditRow, 0, len(win.rows)), More: win.more}
 	for _, e := range win.rows {
-		view.Entries = append(view.Entries, rowOf(e))
+		row := rowOf(e)
+		row.Name = names[e.Actor]
+		view.Entries = append(view.Entries, row)
 	}
 	if win.more {
 		view.Next = encodeAuditCursor(win.next)
@@ -356,6 +385,7 @@ func (s *Handlers) handleAdminAuditExport(w http.ResponseWriter, r *http.Request
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid audit query")
 		return
 	}
+	filter.Actors = idsNamed(s.signedInNames(user), filter.Actor)
 	if !s.G.Required(w, r, r.Context(), auth.ActorOf(user), "audit.export", "audit", exportSummary(q, format, tenants)) {
 		return
 	}
