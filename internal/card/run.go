@@ -122,9 +122,21 @@ func place(branch, repo string) string {
 
 func brokenJobs(jobs []model.JobView) string {
 	var names []string
+	of := map[string][]string{}
 	for _, j := range jobs {
-		if broke(j.Conclusion) {
-			names = append(names, j.Name)
+		if !broke(j.Conclusion) {
+			continue
+		}
+		name := model.JobKey(j.Job)
+		if of[name] == nil {
+			names = append(names, name)
+		}
+		of[name] = append(of[name], j.Name)
+	}
+	for i, name := range names {
+		names[i] = of[name][0]
+		if n := len(of[name]); n > 1 {
+			names[i] = fmt.Sprintf("%s (%d jobs)", name, n)
 		}
 	}
 	const named = 3

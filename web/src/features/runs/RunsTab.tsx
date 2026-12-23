@@ -72,7 +72,7 @@ export const RunsTab = ({ repo }: { repo: string }) => {
         ) : data?.length ? (
           <GuidedEmpty
             title="No run matches the filters"
-            why="No run in the selected time range fits this search, status and variables."
+            why="No run in the selected time range fits this search, status and filters."
             action={{
               kind: 'button',
               label: 'Clear the filters',
