@@ -96,3 +96,40 @@ func TestEveryTestOfASmallSampleHasAHistory(t *testing.T) {
 		}
 	}
 }
+
+func TestATestOfTheSampleIsSetAsideByAnEntry(t *testing.T) {
+	t.Parallel()
+	demo := filepath.Join("..", "..", "web", "public", "demo", "e2e")
+	aside := 0
+	check := func(file string, tests []model.E2ETestStat) {
+		for _, test := range tests {
+			if test.Quarantined != test.Quarantine.Holds() {
+				t.Errorf("%s: %v is set aside: %v, by the entry %+v", file, test.TitlePath, test.Quarantined, test.Quarantine)
+			}
+			if test.Quarantined {
+				aside++
+			}
+		}
+	}
+	lists, err := filepath.Glob(filepath.Join(demo, "tests*.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range lists {
+		var list model.E2ETests
+		readSample(t, file, &list)
+		check(file, list.Tests)
+	}
+	pasts, err := filepath.Glob(filepath.Join(demo, "history", "*.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range pasts {
+		var past model.E2EHistory
+		readSample(t, file, &past)
+		check(file, append(past.Projects, past.Test))
+	}
+	if aside == 0 {
+		t.Error("no test of the sample is set aside, so nothing shows how that looks")
+	}
+}

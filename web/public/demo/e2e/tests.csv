@@ -7,6 +7,7 @@ acme/api-gateway,java,829c105456d6b85be31a621d80fd0e70,gateway.route.RouterTest,
 acme/api-gateway,java,3b3c03fc4768d9fbd358be09b3bbee41,gateway.auth.TokenServiceTest,,keepsTheClockSkew(),9,2,,0,0,0.2222,,13,13,false,false,passed,2026-12-18T13:40:00Z,50322550099,1,,
 versatile-sh/vtc,pytest,88482cd1765d28294c4534f4292753b0,tests/test_upload.py,,test_retries_after_503,17,2,,1,0,0.1176,,3122,3391,false,false,passed,2026-12-18T13:40:00Z,50322550471,1,sometimes,
 versatile-sh/vtc,vitest,3e51fdd7d02687d85d00b02757f5fb82,web/src/graph/layout.test.ts,,layout > with 500 nodes > ends within a frame,17,2,,1,0,0.1176,,518,658,false,false,passed,2026-12-18T13:40:00Z,50322550471,1,sometimes,
+versatile-sh/vtc,playwright,9dfa2ec86c9f9c35a6307b106fa2df0d,tests/cart.spec.ts,firefox,Cart > applies a discount code,20,2,5,2,0,0.1,0.25,4212,9317,false,false,flaky,2026-12-18T15:08:00Z,50322554217,1,often,
 versatile-sh/shinsoku,cypress,0131f2a639693e4f9487e88b70dee2e8,cypress/e2e/profile.cy.ts,chrome,Profile > changes the display name,20,2,5,2,0,0.1,0.25,3154,6139,false,false,flaky,2026-12-18T15:08:00Z,50322554217,1,often,
 versatile-sh/vtc,playwright,d56c49664bc60037daaf78046333d44d,tests/cart.spec.ts,firefox,Cart > keeps the items after sign in,20,2,0,0,0,0.1,0,3882,4150,false,false,passed,2026-12-18T15:08:00Z,50322554217,1,,
 versatile-sh/vtc,playwright,b0e0e015639b9209a06e57e807589c76,tests/cart.spec.ts,chromium,Cart > applies a discount code,20,2,0,0,0,0.1,0,2432,2710,false,false,passed,2026-12-18T15:08:00Z,50322554217,1,,
@@ -18,4 +19,3 @@ versatile-sh/vtc,go,2d14581e2f640476005e35f40f8ca940,github.com/versatile-sh/vtc
 versatile-sh/vtc,vitest,a8009495c7b5caab95a69dd022fd88e0,web/src/report/totals.test.ts,,totals > counts a retried test once,17,1,,0,0,0.0588,,9,10,false,false,failed,2026-12-18T13:40:00Z,50322550471,1,,
 versatile-sh/vtc,playwright,3894cdafc802da9e7090e580471f10a5,tests/home.visual.spec.ts,chromium,Home page > matches the reference image,20,1,0,0,0,0.05,0,2278,2668,false,false,failed,2026-12-18T15:08:00Z,50322554217,1,,
 versatile-sh/vtc,go,0703a1feaad8328fcd86dfe99e8766b6,github.com/versatile-sh/vtc/internal/net,,TestRetryBackoff,17,7,0,0,0,0.4118,0,628,707,true,true,failed,2026-12-18T13:40:00Z,50322550471,1,,2027-01-15T00:00:00Z
-versatile-sh/vtc,playwright,9dfa2ec86c9f9c35a6307b106fa2df0d,tests/cart.spec.ts,firefox,Cart > applies a discount code,20,2,5,2,0,0.1,0.25,4212,9317,false,true,flaky,2026-12-18T15:08:00Z,50322554217,1,often,
