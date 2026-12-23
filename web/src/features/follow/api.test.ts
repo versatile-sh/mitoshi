@@ -29,7 +29,7 @@ describe('a follow that the server refuses', () => {
   beforeEach(() => {
     noticeStore.set([])
     setTransport({ mode: 'server', url: ({ path }) => `http://127.0.0.1/${path}`, stream: () => null })
-    vi.stubGlobal('location', { pathname: '/', hash: '', search: '' })
+    vi.stubGlobal('location', { pathname: '/', search: '' })
     vi.stubGlobal('fetch', async (r: Request) =>
       r.method === 'GET'
         ? Response.json({ follows: followed })

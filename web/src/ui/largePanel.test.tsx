@@ -9,7 +9,7 @@ import parts from './parts.css?raw'
 const at = { origin: 'http://127.0.0.1:7788', pathname: '/', search: '', hash: '' }
 
 beforeEach(() => {
-  Object.assign(at, { search: '?range=7d', hash: '#/trends?tab=time' })
+  Object.assign(at, { search: '?range=7d', hash: '/trends?tab=time' })
   vi.stubGlobal('location', at)
   vi.stubGlobal('document', { querySelector: () => null })
   vi.stubGlobal('history', {
@@ -35,7 +35,7 @@ describe('a maximised panel', () => {
     closeLarge()
     expect(at.search).toBe('?range=7d')
     expect(largeLink('trend-time')).toBe(
-      'http://127.0.0.1:7788/?range=7d&viewPanel=trend-time#/trends?tab=time',
+      'http://127.0.0.1:7788/trends?tab=time&range=7d&viewPanel=trend-time',
     )
   })
 

@@ -47,8 +47,8 @@ describe('a row of the most common errors', () => {
   it('opens the tests that had it, and the newest run from its last date', () => {
     const out = renderToStaticMarkup(<ErrorRows errors={[error()]} fleet={false} />)
     expect(hrefs(out)).toEqual([
-      '#/tests/results/o/r?tab=errors&amp;error=0123456789abcdef',
-      '#/run/o/r/90/2?tab=tests&amp;tool=playwright',
+      '/tests/results/o/r?tab=errors&amp;error=0123456789abcdef',
+      '/run/o/r/90/2?tab=tests&amp;tool=playwright',
     ])
     expect(out).toContain('expect(locator).toBeVisible() failed')
     expect(out).toContain('Locator: getByRole(&#x27;row&#x27;)')
@@ -70,7 +70,7 @@ describe('a row of the most common errors', () => {
 describe('a test that had an error', () => {
   it('opens in the newest run where it had the error, with the tool it ran in', () => {
     const out = renderToStaticMarkup(<ErrorTestRows repo="o/r" tests={[test()]} />)
-    expect(hrefs(out)).toEqual(['#/run/o/r/90/2?tab=tests&amp;tool=cypress&amp;test=fedcba9876543210'])
+    expect(hrefs(out)).toEqual(['/run/o/r/90/2?tab=tests&amp;tool=cypress&amp;test=fedcba9876543210'])
     expect(out).toContain('adds an item')
   })
 

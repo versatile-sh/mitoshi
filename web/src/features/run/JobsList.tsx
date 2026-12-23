@@ -1,4 +1,4 @@
-import { useHash } from '../../app/route'
+import { usePlace } from '../../app/route'
 import { useRunAnnotationsQuery, notesOf, type RunAnnotations } from './runExtrasApi'
 import { duration, plural, ratio } from '../../lib/format'
 import type { JobView, RunView } from '../../model/types'
@@ -229,7 +229,7 @@ const Group = ({
 
 /** Selectable job timing list with grouped matrix rows and outcome coverage. */
 export const JobsList = ({ id, view, drift, selected, onSelect, preview }: JobsListProps) => {
-  const groups = groupsOf(useHash())
+  const groups = groupsOf(usePlace())
   const { currentData: notes } = useRunAnnotationsQuery(
     { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt },
     { skip: preview !== undefined || view.run.provider !== 'github' },

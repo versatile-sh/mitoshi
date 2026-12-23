@@ -50,7 +50,7 @@ describe('Menu', () => {
         <MenuItem icon="sun" onSelect={() => {}}>
           Theme
         </MenuItem>
-        <MenuItem icon="sliders" to="#/settings" active>
+        <MenuItem icon="sliders" to="/settings" active>
           Settings
         </MenuItem>
         <MenuItem icon="book" href="https://example.com">
@@ -149,11 +149,11 @@ describe('Card and StatGrid', () => {
     expect(button).toContain('<button')
     expect(button).toContain('is-action')
     const link = html(
-      <Card as="link" to="#/repos">
+      <Card as="link" to="/repos">
         Body
       </Card>,
     )
-    expect(link).toContain('href="#/repos"')
+    expect(link).toContain('href="/repos"')
   })
 
   it('wraps tiles in the auto grid', () => {
@@ -172,18 +172,18 @@ describe('Td', () => {
 
 describe('ClipLink', () => {
   const link = html(
-    <ClipLink to="#/r/o/a" tip="o/a: a very long title that the column cuts">
+    <ClipLink to="/r/o/a" tip="o/a: a very long title that the column cuts">
       A very long title
     </ClipLink>,
   )
   it('is one anchor with the clip class and the route', () => {
     expect(link).toContain('class="route-link clip"')
-    expect(link).toContain('href="#/r/o/a"')
+    expect(link).toContain('href="/r/o/a"')
     expect(link.match(/<a /g)).toHaveLength(1)
   })
   it('keeps its own class beside clip and never uses the native title', () => {
     const named = html(
-      <ClipLink to="#/x" tip="Full" className="hm-name">
+      <ClipLink to="/x" tip="Full" className="hm-name">
         Short
       </ClipLink>,
     )

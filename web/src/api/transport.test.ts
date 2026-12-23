@@ -25,7 +25,7 @@ describe('the demo transport', () => {
   })
 
   it('serves the files of a repository of the sample, and those of the first one for any other', () => {
-    stubLocation('?demo&run=live')
+    stubLocation('?demo=live')
     const t = createTransport('demo')
     const shop = { repo: 'versatile-sh/web-shop' }
     expect(t.url({ path: 'runs', params: shop })).toBe('/demo/fleet/web-shop/runs.json')
@@ -88,7 +88,7 @@ describe('the demo transport', () => {
   })
 
   it('serves a run whose browser suite still runs when the address asks, and nothing else of it', () => {
-    stubLocation('?demo&run=live')
+    stubLocation('?demo=live')
     const t = createTransport('demo')
     const run = { repo: 'o/r', id: 1, attempt: 1 }
     expect(
@@ -104,7 +104,7 @@ describe('the demo transport', () => {
       '/demo/run/e2e/timeline-live.json',
       '/demo/trends.json',
     ])
-    stubLocation('?demo&run=small')
+    stubLocation('?demo=small')
     expect(t.url({ path: 'run/tests', params: run })).toBe('/demo/run/tests.json')
     expect(t.url({ path: 'run/e2e', params: run })).toBe('/demo/run/e2e.json')
   })

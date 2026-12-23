@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { currentTransport } from '../../api/api'
+import { replacePlace } from '../../app/address'
 import { go } from '../../app/navigate'
-import { href, replaceHash, resultFilters, useCaughtUp, type ResultFilter, type Route } from '../../app/route'
+import { href, resultFilters, useCaughtUp, type ResultFilter, type Route } from '../../app/route'
 import { Button, SearchField } from '../../ui'
 import { ChipPicker } from './ChipPicker'
 import { stackName } from './stacks'
@@ -69,7 +70,7 @@ export const TestSearch = ({ route }: { route: ResultsRoute }) => {
       onChange={(q) => {
         setText(q)
         toFirstRow()
-        replaceHash(href({ ...route, q }))
+        replacePlace(href({ ...route, q }))
       }}
     />
   )

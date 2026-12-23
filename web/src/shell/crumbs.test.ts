@@ -27,7 +27,7 @@ describe('pageName', () => {
 describe('crumbsOf', () => {
   it('leads from a repository back to the list, and leaves the open tab to the strip under it', () => {
     expect(labels({ name: 'repo', repo: 'o/r', tab: 'trends' })).toEqual(['Repositories', 'r'])
-    expect(linked({ name: 'repo', repo: 'o/r', tab: 'overview' })).toEqual(['#/repos'])
+    expect(linked({ name: 'repo', repo: 'o/r', tab: 'overview' })).toEqual(['/repos'])
   })
 
   it('names a pull request by its number and, once it is read, by its title', () => {
@@ -98,16 +98,16 @@ describe('crumbsOf', () => {
       tests: { test: 'ab12', replay: { step: 3 } },
     }
     expect(labels(route, run)).toEqual(['r', 'Fix the cache key', 'Replay'])
-    expect(linked(route)).toEqual(['#/r/o/r', '#/run/o/r/9/1'])
+    expect(linked(route)).toEqual(['/r/o/r', '/run/o/r/9/1'])
   })
 
   it('leads from the history of a test back to the tests of its repository', () => {
-    expect(linked({ name: 'e2e', repo: 'o/r', test: 'ab12' })).toContain('#/tests/results/o/r?tab=tests')
+    expect(linked({ name: 'e2e', repo: 'o/r', test: 'ab12' })).toContain('/tests/results/o/r?tab=tests')
     expect(labels({ name: 'e2e' })).toEqual(['Test results'])
   })
 
   it('keeps the repository crumb a link on its own overview tab when the repository page is not the current one', () => {
-    expect(linked({ name: 'repo', repo: 'o/r', tab: 'runs' })).toContain('#/r/o/r')
-    expect(linked({ name: 'repo', repo: 'o/r', tab: 'overview' })).not.toContain('#/r/o/r')
+    expect(linked({ name: 'repo', repo: 'o/r', tab: 'runs' })).toContain('/r/o/r')
+    expect(linked({ name: 'repo', repo: 'o/r', tab: 'overview' })).not.toContain('/r/o/r')
   })
 })

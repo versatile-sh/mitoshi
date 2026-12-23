@@ -48,7 +48,7 @@ const Home = ({ org, folded, onNavigate }: { org: string; folded: boolean; onNav
   ) : (
     <RouteLink
       className="brand"
-      to="#/"
+      to="/"
       aria-label="Mitoshi, home"
       onNavigate={onNavigate}
       {...(folded ? { tabIndex: -1 } : {})}

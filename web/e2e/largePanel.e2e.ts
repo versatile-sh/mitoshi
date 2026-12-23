@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { open, seed } from './open'
 
-const TRENDS = '#/r/versatile-sh/web-shop/trends'
+const TRENDS = '/r/versatile-sh/web-shop/trends'
 
 const NAME = 'Run duration'
 const OTHER = 'Runs by result'
