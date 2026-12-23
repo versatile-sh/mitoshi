@@ -1,0 +1,483 @@
+2026-12-18T15:42:07.0000000Z Current runner version: '2.335.1'
+2026-12-18T15:42:07.0000000Z ##[group]Operating System
+2026-12-18T15:42:07.0000000Z Ubuntu
+2026-12-18T15:42:07.0000000Z 24.04.4
+2026-12-18T15:42:07.0000000Z LTS
+2026-12-18T15:42:07.0000000Z ##[endgroup]
+2026-12-18T15:42:07.0000000Z ##[group]Runner Image
+2026-12-18T15:42:07.0000000Z Image: ubuntu-24.04
+2026-12-18T15:42:07.0000000Z Version: 20261207.214.1
+2026-12-18T15:42:07.0000000Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261207.214/images/ubuntu/Ubuntu2404-Readme.md
+2026-12-18T15:42:07.0000000Z ##[endgroup]
+2026-12-18T15:42:07.0000000Z ##[group]GITHUB_TOKEN Permissions
+2026-12-18T15:42:07.0000000Z Contents: read
+2026-12-18T15:42:07.0000000Z Metadata: read
+2026-12-18T15:42:07.0000000Z ##[endgroup]
+2026-12-18T15:42:07.0000000Z Secret source: Actions
+2026-12-18T15:42:07.6000000Z Prepare workflow directory
+2026-12-18T15:42:07.6000000Z Prepare all required actions
+2026-12-18T15:42:07.6000000Z Getting action download info
+2026-12-18T15:42:08.5000000Z Complete job name: Browser tests
+2026-12-18T15:42:09.0000000Z ##[group]Run actions/checkout@v5
+2026-12-18T15:42:09.0000000Z with:
+2026-12-18T15:42:09.0000000Z   repository: versatile-sh/web-shop
+2026-12-18T15:42:09.0000000Z   token: ***
+2026-12-18T15:42:09.0000000Z   fetch-depth: 1
+2026-12-18T15:42:09.0000000Z   clean: true
+2026-12-18T15:42:09.0000000Z   persist-credentials: false
+2026-12-18T15:42:09.0000000Z ##[endgroup]
+2026-12-18T15:42:09.2000000Z Syncing repository: versatile-sh/web-shop
+2026-12-18T15:42:09.2000000Z ##[group]Getting Git version info
+2026-12-18T15:42:09.2000000Z Working directory is '/home/runner/work/web-shop/web-shop'
+2026-12-18T15:42:09.2000000Z [command]/usr/bin/git version
+2026-12-18T15:42:09.2000000Z git version 2.52.0
+2026-12-18T15:42:09.2000000Z ##[endgroup]
+2026-12-18T15:42:09.3000000Z ##[group]Initializing the repository
+2026-12-18T15:42:09.3000000Z [command]/usr/bin/git init /home/runner/work/web-shop/web-shop
+2026-12-18T15:42:09.3000000Z Initialized empty Git repository in /home/runner/work/web-shop/web-shop/.git/
+2026-12-18T15:42:09.3000000Z [command]/usr/bin/git remote add origin https://github.com/versatile-sh/web-shop
+2026-12-18T15:42:09.3000000Z ##[endgroup]
+2026-12-18T15:42:09.5000000Z ##[group]Fetching the repository
+2026-12-18T15:42:09.5000000Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +6fd242312c0e6d593fee38ebdf61c130026719da:refs/remotes/pull/feat/saved-card
+2026-12-18T15:42:11.1000000Z From https://github.com/versatile-sh/web-shop
+2026-12-18T15:42:11.1000000Z  * [new ref]         6fd242312c0e6d593fee38ebdf61c130026719da -> refs/remotes/pull/feat/saved-card
+2026-12-18T15:42:11.1000000Z ##[endgroup]
+2026-12-18T15:42:11.2000000Z ##[group]Checking out the ref
+2026-12-18T15:42:11.2000000Z [command]/usr/bin/git checkout --progress --force refs/remotes/pull/feat/saved-card
+2026-12-18T15:42:11.7000000Z HEAD is now at 6fd2423 Pay with a saved card
+2026-12-18T15:42:11.7000000Z ##[endgroup]
+2026-12-18T15:42:14.0000000Z ##[group]Run actions/setup-node@v6
+2026-12-18T15:42:14.0000000Z with:
+2026-12-18T15:42:14.0000000Z   node-version: 24
+2026-12-18T15:42:14.0000000Z   check-latest: false
+2026-12-18T15:42:14.0000000Z   token: ***
+2026-12-18T15:42:14.0000000Z ##[endgroup]
+2026-12-18T15:42:14.6000000Z Attempting to resolve LTS alias from manifest...
+2026-12-18T15:42:15.9000000Z Found in cache @ /opt/hostedtoolcache/node/24.12.0/x64
+2026-12-18T15:42:16.1000000Z ##[group]Environment details
+2026-12-18T15:42:17.2000000Z node: v24.12.0
+2026-12-18T15:42:17.2000000Z npm: 11.6.2
+2026-12-18T15:42:17.2000000Z ##[endgroup]
+2026-12-18T15:42:18.0000000Z ##[group]Run ./.github/actions/install-packages
+2026-12-18T15:42:18.0000000Z with:
+2026-12-18T15:42:18.0000000Z   cache: browser-packages
+2026-12-18T15:42:18.0000000Z ##[endgroup]
+2026-12-18T15:42:18.1000000Z ##[start-action display=Run actions/cache/restore@v4;id=packages.restore]
+2026-12-18T15:42:18.1000000Z ##[group]Run actions/cache/restore@v4
+2026-12-18T15:42:18.1000000Z with:
+2026-12-18T15:42:18.1000000Z   path: node_modules
+2026-12-18T15:42:18.1000000Z   key: browser-packages-7c41e09ad2b8
+2026-12-18T15:42:18.1000000Z ##[endgroup]
+2026-12-18T15:42:18.9000000Z Cache not found for input keys: browser-packages-7c41e09ad2b8
+2026-12-18T15:42:18.9000000Z ##[end-action id=packages.restore;outcome=success;conclusion=success;duration_ms=834]
+2026-12-18T15:42:19.0000000Z ##[start-action display=Run npm ci;id=packages.install]
+2026-12-18T15:42:19.0000000Z ##[group]Run npm ci
+2026-12-18T15:42:19.0000000Z npm ci
+2026-12-18T15:42:19.0000000Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-18T15:42:19.0000000Z ##[endgroup]
+2026-12-18T15:42:22.6000000Z npm warn deprecated inflight@1.0.6: This module is not supported, and leaks memory. Do not use it.
+2026-12-18T15:42:23.2000000Z npm warn deprecated glob@8.1.0: Glob versions prior to v9 are no longer supported
+2026-12-18T15:42:24.9000000Z npm warn deprecated rimraf@3.0.2: Rimraf versions prior to v4 are no longer supported
+2026-12-18T15:43:17.3000000Z 
+2026-12-18T15:43:17.3000000Z added 1214 packages, and audited 1215 packages in 58s
+2026-12-18T15:43:17.3000000Z 
+2026-12-18T15:43:17.3000000Z 218 packages are looking for funding
+2026-12-18T15:43:17.3000000Z   run `npm fund` for details
+2026-12-18T15:43:17.3000000Z 
+2026-12-18T15:43:17.8000000Z found 0 vulnerabilities
+2026-12-18T15:43:18.1000000Z ##[end-action id=packages.install;outcome=success;conclusion=success;duration_ms=59087]
+2026-12-18T15:43:19.0000000Z ##[group]Run npx playwright install --with-deps chromium
+2026-12-18T15:43:19.0000000Z npx playwright install --with-deps chromium
+2026-12-18T15:43:19.0000000Z shell: /usr/bin/bash -e {0}
+2026-12-18T15:43:19.0000000Z ##[endgroup]
+2026-12-18T15:43:19.8000000Z Installing dependencies...
+2026-12-18T15:43:19.8000000Z Switching to root user to install dependencies...
+2026-12-18T15:43:20.9000000Z Hit:1 http://azure.archive.ubuntu.com/ubuntu noble InRelease
+2026-12-18T15:43:20.9000000Z Get:2 http://azure.archive.ubuntu.com/ubuntu noble-updates InRelease [126 kB]
+2026-12-18T15:43:20.9000000Z Get:3 http://azure.archive.ubuntu.com/ubuntu noble-security InRelease [126 kB]
+2026-12-18T15:43:23.2000000Z Fetched 9214 kB in 2s (4183 kB/s)
+2026-12-18T15:43:23.2000000Z Reading package lists...
+2026-12-18T15:43:25.1000000Z Building dependency tree...
+2026-12-18T15:43:25.1000000Z Reading state information...
+2026-12-18T15:43:25.4000000Z The following NEW packages will be installed:
+2026-12-18T15:43:25.4000000Z   fonts-freefont-ttf fonts-ipafont-gothic fonts-tlwg-loma-otf fonts-unifont fonts-wqy-zenhei xfonts-cyrillic xfonts-scalable
+2026-12-18T15:43:25.4000000Z 0 upgraded, 7 newly installed, 0 to remove and 31 not upgraded.
+2026-12-18T15:43:32.7000000Z Setting up fonts-unifont (1:15.1.01-1build1) ...
+2026-12-18T15:43:32.7000000Z Setting up fonts-freefont-ttf (20211204+svn4273-2) ...
+2026-12-18T15:43:32.7000000Z Processing triggers for fontconfig (2.15.0-1.1ubuntu2) ...
+2026-12-18T15:43:34.2000000Z Downloading Chrome for Testing 147.0.7709.4 (playwright chromium v1217)
+2026-12-18T15:43:36.1000000Z   0% of 167.2 MiB
+2026-12-18T15:43:38.4000000Z  20% of 167.2 MiB
+2026-12-18T15:43:40.6000000Z  40% of 167.2 MiB
+2026-12-18T15:43:42.8000000Z  60% of 167.2 MiB
+2026-12-18T15:43:44.9000000Z  80% of 167.2 MiB
+2026-12-18T15:43:47.1000000Z 100% of 167.2 MiB
+2026-12-18T15:43:51.2000000Z Chrome for Testing 147.0.7709.4 (playwright chromium v1217) downloaded to /home/runner/.cache/ms-playwright/chromium-1217
+2026-12-18T15:43:52.0000000Z ##[group]Run npm run shop:start
+2026-12-18T15:43:52.0000000Z npm run shop:start
+2026-12-18T15:43:52.0000000Z shell: /usr/bin/bash -e {0}
+2026-12-18T15:43:52.0000000Z ##[endgroup]
+2026-12-18T15:43:52.5000000Z 
+2026-12-18T15:43:52.5000000Z > web-shop@4.18.0 shop:start
+2026-12-18T15:43:52.5000000Z > node scripts/start-shop.mjs
+2026-12-18T15:43:52.5000000Z 
+2026-12-18T15:43:52.9000000Z Getting the build of this run (38.4 MB)
+2026-12-18T15:43:56.8000000Z Unpacked 2184 files
+2026-12-18T15:43:57.1000000Z Adding 214 products, 6 customers and 3 test cards
+2026-12-18T15:43:59.3000000Z Starting the shop on http://127.0.0.1:3000
+2026-12-18T15:44:02.4000000Z The shop is ready
+2026-12-18T15:44:03.0000000Z ##[group]Run npx playwright test --workers=1 --retries=1
+2026-12-18T15:44:03.0000000Z npx playwright test --workers=1 --retries=1
+2026-12-18T15:44:03.0000000Z shell: /usr/bin/bash -e {0}
+2026-12-18T15:44:03.0000000Z env:
+2026-12-18T15:44:03.0000000Z   SHOP_URL: http://127.0.0.1:3000
+2026-12-18T15:44:03.0000000Z ##[endgroup]
+2026-12-18T15:44:04.6000000Z 
+2026-12-18T15:44:05.1000000Z Running 148 tests using 1 worker
+2026-12-18T15:44:05.1000000Z 
+2026-12-18T15:44:09.3149999Z   ✓     1 tests/account.spec.ts:9:3 › Account › shows the orders of the last year (3.7s)
+2026-12-18T15:44:14.3790000Z   ✓     2 tests/account.spec.ts:17:3 › Account › changes the name (5.1s)
+2026-12-18T15:44:17.1320000Z   ✓     3 tests/account.spec.ts:25:3 › Account › changes the email address after a check (2.8s)
+2026-12-18T15:44:19.1529999Z   ✓     4 tests/account.spec.ts:33:3 › Account › changes the password (2.0s)
+2026-12-18T15:44:20.7650000Z   ✓     5 tests/account.spec.ts:41:3 › Account › refuses a password that is too short (1.6s)
+2026-12-18T15:44:24.0240000Z   ✓     6 tests/account.spec.ts:49:3 › Account › signs out on every device (3.3s)
+2026-12-18T15:44:26.9340000Z   ✓     7 tests/account.spec.ts:57:3 › Account › downloads the data of the customer (2.9s)
+2026-12-18T15:44:34.8840000Z   ✓     8 tests/account.spec.ts:65:3 › Account › deletes the account (8.0s)
+2026-12-18T15:44:39.7970000Z   ✓     9 tests/account.spec.ts:73:3 › Account › keeps the language after signing in again (4.9s)
+2026-12-18T15:44:42.0530000Z   ✓    10 tests/address.spec.ts:9:3 › Addresses › adds an address (2.3s)
+2026-12-18T15:44:44.5700000Z   ✓    11 tests/address.spec.ts:17:3 › Addresses › changes an address (2.5s)
+2026-12-18T15:44:47.6780000Z   ✓    12 tests/address.spec.ts:25:3 › Addresses › removes an address (3.1s)
+2026-12-18T15:44:49.8379999Z   ✓    13 tests/address.spec.ts:33:3 › Addresses › marks one address as the usual one (2.2s)
+2026-12-18T15:44:51.6730000Z   ✓    14 tests/address.spec.ts:41:3 › Addresses › refuses a postcode that does not exist (1.8s)
+2026-12-18T15:44:57.3920000Z   ✓    15 tests/address.spec.ts:49:3 › Addresses › suggests the street while typing (5.7s)
+2026-12-18T15:45:01.7210000Z   ✓    16 tests/address.spec.ts:57:3 › Addresses › keeps two addresses with the same street (4.3s)
+2026-12-18T15:45:04.7249999Z   ✓    17 tests/address.spec.ts:65:3 › Addresses › shows the addresses in the order they were added (3.0s)
+2026-12-18T15:45:09.3960000Z   ✓    18 tests/basket.spec.ts:9:3 › Basket › starts empty (4.7s)
+2026-12-18T15:45:14.1270000Z   ✓    19 tests/basket.spec.ts:17:3 › Basket › adds a product (4.7s)
+2026-12-18T15:45:17.6370000Z   ✓    20 tests/basket.spec.ts:25:3 › Basket › adds the same product twice (3.5s)
+2026-12-18T15:45:20.2300000Z   ✓    21 tests/basket.spec.ts:33:3 › Basket › changes the amount (2.6s)
+2026-12-18T15:45:24.0070000Z   ✓    22 tests/basket.spec.ts:41:3 › Basket › removes a product (3.8s)
+2026-12-18T15:45:28.9100000Z   ✓    23 tests/basket.spec.ts:49:3 › Basket › shows the total with tax (4.9s)
+2026-12-18T15:45:33.3560000Z   ✓    24 tests/basket.spec.ts:57:3 › Basket › shows the total with delivery (4.4s)
+2026-12-18T15:45:36.1789999Z   ✓    25 tests/basket.spec.ts:65:3 › Basket › keeps the products after a reload (2.8s)
+2026-12-18T15:45:38.5070000Z   ✓    26 tests/basket.spec.ts:73:3 › Basket › keeps the products after signing in (2.3s)
+2026-12-18T15:45:41.4010000Z   ✓    27 tests/basket.spec.ts:81:3 › Basket › says when a product is sold out (2.9s)
+2026-12-18T15:45:43.9970000Z   ✓    28 tests/basket.spec.ts:89:3 › Basket › says when a price has changed (2.6s)
+2026-12-18T15:45:50.2020000Z   ✓    29 tests/basket.spec.ts:97:3 › Basket › takes a discount code (6.2s)
+2026-12-18T15:45:55.5610000Z   ✓    30 tests/basket.spec.ts:105:3 › Basket › refuses a discount code that has ended (5.4s)
+2026-12-18T15:46:00.1360000Z   ✓    31 tests/basket.spec.ts:113:3 › Basket › shows free delivery from 50 euros (4.6s)
+2026-12-18T15:46:05.7590000Z   ✓    32 tests/cards.spec.ts:9:3 › Saved cards › saves a card (5.6s)
+2026-12-18T15:46:11.2610000Z   ✓    33 tests/cards.spec.ts:17:3 › Saved cards › removes a card (5.5s)
+2026-12-18T15:46:14.4780000Z   ✓    34 tests/cards.spec.ts:25:3 › Saved cards › marks one card as the usual one (3.2s)
+2026-12-18T15:46:16.6700000Z   ✓    35 tests/cards.spec.ts:33:3 › Saved cards › shows only the last four digits (2.2s)
+2026-12-18T15:46:19.4589999Z   ✓    36 tests/cards.spec.ts:41:3 › Saved cards › refuses a card that has expired (2.8s)
+2026-12-18T15:46:24.0260000Z   ✓    37 tests/cards.spec.ts:49:3 › Saved cards › asks for the security code again (4.6s)
+2026-12-18T15:46:25.8210000Z   ✓    38 tests/cards.spec.ts:57:3 › Saved cards › lists the cards of two banks (1.8s)
+2026-12-18T15:46:30.9450000Z   ✓    39 tests/catalogue.spec.ts:9:3 › Catalogue › lists the products of a category (5.1s)
+2026-12-18T15:46:33.9240000Z   ✓    40 tests/catalogue.spec.ts:17:3 › Catalogue › goes to the next page (3.0s)
+2026-12-18T15:46:36.5020000Z   ✓    41 tests/catalogue.spec.ts:25:3 › Catalogue › sorts by price (2.6s)
+2026-12-18T15:46:39.3880000Z   ✓    42 tests/catalogue.spec.ts:33:3 › Catalogue › sorts by newest (2.9s)
+2026-12-18T15:46:41.2380000Z   ✓    43 tests/catalogue.spec.ts:41:3 › Catalogue › filters by size (1.9s)
+2026-12-18T15:46:44.7270000Z   ✓    44 tests/catalogue.spec.ts:49:3 › Catalogue › filters by colour (3.5s)
+2026-12-18T15:46:48.2300000Z   ✓    45 tests/catalogue.spec.ts:57:3 › Catalogue › combines two filters (3.5s)
+2026-12-18T15:46:50.1989999Z   ✓    46 tests/catalogue.spec.ts:65:3 › Catalogue › clears the filters (2.0s)
+2026-12-18T15:46:55.1850000Z   ✓    47 tests/catalogue.spec.ts:73:3 › Catalogue › shows how many products were found (5.0s)
+2026-12-18T15:46:59.1660000Z   ✓    48 tests/catalogue.spec.ts:81:3 › Catalogue › shows the price before the discount (4.0s)
+2026-12-18T15:47:01.6300000Z   ✓    49 tests/catalogue.spec.ts:89:3 › Catalogue › keeps the filters after going back (2.5s)
+2026-12-18T15:47:04.7870000Z   ✓    50 tests/catalogue.spec.ts:97:3 › Catalogue › shows an empty category (3.2s)
+2026-12-18T15:47:09.2110000Z   ✓    51 tests/checkout.spec.ts:9:3 › Checkout › asks for an address first (4.4s)
+2026-12-18T15:47:11.8980000Z   ✓    52 tests/checkout.spec.ts:17:3 › Checkout › shows the delivery days (2.7s)
+2026-12-18T15:47:16.7530000Z   ✓    53 tests/checkout.spec.ts:25:3 › Checkout › shows the cost of express delivery (4.9s)
+2026-12-18T15:47:19.3330000Z   ✓    54 tests/checkout.spec.ts:33:3 › Checkout › pays with a new card (2.6s)
+2026-12-18T15:47:31.2330000Z   ✘    55 tests/checkout.spec.ts:41:3 › Checkout › pays with a saved card (11.9s)
+2026-12-18T15:47:42.8330000Z   ✘    56 tests/checkout.spec.ts:41:3 › Checkout › pays with a saved card (retry #1) (11.6s)
+2026-12-18T15:47:46.2490000Z   ✓    57 tests/checkout.spec.ts:51:3 › Checkout › pays with a gift card (3.4s)
+2026-12-18T15:47:49.7890000Z   ✓    58 tests/checkout.spec.ts:59:3 › Checkout › pays on delivery (3.5s)
+2026-12-18T15:47:52.6760000Z   ✓    59 tests/checkout.spec.ts:67:3 › Checkout › pays in two parts (2.9s)
+2026-12-18T15:47:56.2699999Z   ✓    60 tests/checkout.spec.ts:75:3 › Checkout › refuses a card that has expired (3.6s)
+2026-12-18T15:47:59.0360000Z   ✓    61 tests/checkout.spec.ts:83:3 › Checkout › refuses a wrong security code (2.8s)
+2026-12-18T15:48:01.5570000Z   ✓    62 tests/checkout.spec.ts:91:3 › Checkout › asks the bank to confirm the payment (2.5s)
+2026-12-18T15:48:03.7780000Z   ✓    63 tests/checkout.spec.ts:99:3 › Checkout › keeps the basket when the payment fails (2.2s)
+2026-12-18T15:48:07.4270000Z   ✓    64 tests/checkout.spec.ts:107:3 › Checkout › sends a receipt by email (3.6s)
+2026-12-18T15:48:14.3540000Z   ✓    65 tests/checkout.spec.ts:115:3 › Checkout › shows the number of the order (6.9s)
+2026-12-18T15:48:18.2320000Z   ✓    66 tests/checkout.spec.ts:123:3 › Checkout › orders without an account (3.9s)
+2026-12-18T15:48:20.8920000Z   ✓    67 tests/checkout.spec.ts:131:3 › Checkout › orders as a gift (2.7s)
+2026-12-18T15:48:23.4610000Z   ✓    68 tests/home.spec.ts:9:3 › Home › shows the offers of the week (2.6s)
+2026-12-18T15:48:41.7830000Z   ✓    69 tests/home.spec.ts:17:3 › Home › shows the newest products (18.3s)
+2026-12-18T15:48:46.2050000Z   ✓    70 tests/home.spec.ts:25:3 › Home › opens a category (4.4s)
+2026-12-18T15:48:48.9420000Z   ✓    71 tests/home.spec.ts:33:3 › Home › opens an offer (2.7s)
+2026-12-18T15:48:51.6190000Z   ✓    72 tests/home.spec.ts:41:3 › Home › shows the opening hours of the stores (2.7s)
+2026-12-18T15:48:55.3540000Z   ✓    73 tests/home.spec.ts:49:3 › Home › subscribes to the newsletter (3.7s)
+2026-12-18T15:48:58.4840000Z   ✓    74 tests/home.spec.ts:57:3 › Home › refuses a wrong email address (3.1s)
+2026-12-18T15:49:00.7840000Z   ✓    75 tests/home.spec.ts:65:3 › Home › loads the pictures when they are near the screen (2.3s)
+2026-12-18T15:49:04.1780000Z   ✓    76 tests/language.spec.ts:9:3 › Language › starts in the language of the browser (3.4s)
+2026-12-18T15:49:07.9550000Z   ✓    77 tests/language.spec.ts:17:3 › Language › changes to German (3.8s)
+2026-12-18T15:49:12.6640000Z   ✓    78 tests/language.spec.ts:25:3 › Language › changes to French (4.7s)
+2026-12-18T15:49:14.4530000Z   ✓    79 tests/language.spec.ts:33:3 › Language › changes to Spanish (1.8s)
+2026-12-18T15:49:17.8909999Z   ✓    80 tests/language.spec.ts:41:3 › Language › shows prices in the format of the country (3.4s)
+2026-12-18T15:49:19.5120000Z   ✓    81 tests/language.spec.ts:49:3 › Language › shows dates in the format of the country (1.6s)
+2026-12-18T15:49:21.6240000Z   ✓    82 tests/language.spec.ts:57:3 › Language › keeps the language on the next visit (2.1s)
+2026-12-18T15:49:25.9700000Z   ✓    83 tests/menu.spec.ts:9:3 › Menu › opens and closes on a phone (4.3s)
+2026-12-18T15:49:28.6460000Z   ✓    84 tests/menu.spec.ts:17:3 › Menu › goes to a category (2.7s)
+2026-12-18T15:49:34.0610000Z   ✓    85 tests/menu.spec.ts:25:3 › Menu › goes back to the home page (5.4s)
+2026-12-18T15:49:37.0070000Z   ✓    86 tests/menu.spec.ts:33:3 › Menu › shows how many products are in the basket (2.9s)
+2026-12-18T15:49:41.9130000Z   ✓    87 tests/menu.spec.ts:41:3 › Menu › works with the keyboard alone (4.9s)
+2026-12-18T15:49:44.7180000Z   ✓    88 tests/menu.spec.ts:49:3 › Menu › closes with the Escape key (2.8s)
+2026-12-18T15:49:51.4140000Z   ✓    89 tests/menu.spec.ts:57:3 › Menu › stays at the top while scrolling (6.7s)
+2026-12-18T15:49:53.6730000Z   ✓    90 tests/menu.spec.ts:65:3 › Menu › marks the page that is open (2.3s)
+2026-12-18T15:49:56.8240000Z   ✓    91 tests/orders.spec.ts:9:3 › Orders › lists the orders, newest first (3.2s)
+2026-12-18T15:49:59.3140000Z   ✓    92 tests/orders.spec.ts:17:3 › Orders › opens an order (2.5s)
+2026-12-18T15:50:04.4290000Z   ✓    93 tests/orders.spec.ts:25:3 › Orders › shows where a parcel is (5.1s)
+2026-12-18T15:50:10.1570000Z   ✓    94 tests/orders.spec.ts:33:3 › Orders › cancels an order before it is sent (5.7s)
+2026-12-18T15:50:12.1479999Z   ✓    95 tests/orders.spec.ts:41:3 › Orders › refuses to cancel an order that was sent (2.0s)
+2026-12-18T15:50:15.1310000Z   ✓    96 tests/orders.spec.ts:49:3 › Orders › sends back one product (3.0s)
+2026-12-18T15:50:19.2750000Z   ✓    97 tests/orders.spec.ts:57:3 › Orders › sends back a whole order (4.1s)
+2026-12-18T15:50:22.9439999Z   ✓    98 tests/orders.spec.ts:65:3 › Orders › prints the label for a return (3.7s)
+2026-12-18T15:50:25.9210000Z   ✓    99 tests/orders.spec.ts:73:3 › Orders › orders the same products again (3.0s)
+2026-12-18T15:50:31.3840000Z   ✓   100 tests/orders.spec.ts:81:3 › Orders › downloads an invoice (5.5s)
+2026-12-18T15:50:33.7280000Z   ✓   101 tests/product.spec.ts:9:3 › Product › shows the pictures (2.3s)
+2026-12-18T15:50:36.8780000Z   ✓   102 tests/product.spec.ts:17:3 › Product › shows the next picture (3.1s)
+2026-12-18T15:50:42.9160000Z   ✓   103 tests/product.spec.ts:25:3 › Product › zooms into a picture (6.0s)
+2026-12-18T15:50:45.6170000Z   ✓   104 tests/product.spec.ts:33:3 › Product › shows the price (2.7s)
+2026-12-18T15:50:48.8320000Z   ✓   105 tests/product.spec.ts:41:3 › Product › shows the sizes (3.2s)
+2026-12-18T15:50:53.0920000Z   ✓   106 tests/product.spec.ts:49:3 › Product › says when a size is sold out (4.3s)
+2026-12-18T15:50:55.6119999Z   ✓   107 tests/product.spec.ts:57:3 › Product › shows the size guide (2.5s)
+2026-12-18T15:50:58.0750000Z   ✓   108 tests/product.spec.ts:65:3 › Product › shows the stock of a store (2.5s)
+2026-12-18T15:51:02.3840000Z   ✓   109 tests/product.spec.ts:73:3 › Product › shows the delivery day (4.3s)
+2026-12-18T15:51:11.0410000Z   ✓   110 tests/product.spec.ts:81:3 › Product › shows the reviews (8.7s)
+2026-12-18T15:51:13.4310000Z   ✓   111 tests/product.spec.ts:89:3 › Product › shows similar products (2.4s)
+2026-12-18T15:51:17.0349999Z   ✓   112 tests/product.spec.ts:97:3 › Product › shares the address of the page (3.6s)
+2026-12-18T15:51:20.3550000Z   ✓   113 tests/product.spec.ts:105:3 › Product › adds the product to the wish list (3.3s)
+2026-12-18T15:51:24.3030000Z   ✓   114 tests/product.spec.ts:113:3 › Product › shows the products seen last (3.9s)
+2026-12-18T15:51:28.1540000Z   ✓   115 tests/product.spec.ts:121:3 › Product › says when a product is gone (3.9s)
+2026-12-18T15:51:32.0700000Z   ✓   116 tests/reviews.spec.ts:9:3 › Reviews › shows the average of the stars (3.9s)
+2026-12-18T15:51:35.4190000Z   ✓   117 tests/reviews.spec.ts:17:3 › Reviews › sorts by the most helpful (3.3s)
+2026-12-18T15:51:38.8119999Z   ✓   118 tests/reviews.spec.ts:25:3 › Reviews › writes a review (3.4s)
+2026-12-18T15:51:41.4930000Z   ✓   119 tests/reviews.spec.ts:33:3 › Reviews › adds a picture to a review (2.7s)
+2026-12-18T15:51:49.8220000Z   ✓   120 tests/reviews.spec.ts:41:3 › Reviews › refuses a review without stars (8.3s)
+2026-12-18T15:51:55.7910000Z   ✓   121 tests/reviews.spec.ts:49:3 › Reviews › reports a review (6.0s)
+2026-12-18T15:51:58.3040000Z   ✓   122 tests/reviews.spec.ts:57:3 › Reviews › shows only reviews of people who bought it (2.5s)
+2026-12-18T15:52:06.7039999Z   ✘   123 tests/search.spec.ts:9:3 › Search › finds a product by its name (8.4s)
+2026-12-18T15:52:09.8040000Z   ✓   124 tests/search.spec.ts:9:3 › Search › finds a product by its name (retry #1) (3.1s)
+2026-12-18T15:52:12.0920000Z   ✓   125 tests/search.spec.ts:17:3 › Search › finds a product by its number (2.3s)
+2026-12-18T15:52:16.0689999Z   ✓   126 tests/search.spec.ts:25:3 › Search › finds a product with a spelling mistake (4.0s)
+2026-12-18T15:52:22.9020000Z   ✓   127 tests/search.spec.ts:33:3 › Search › suggests products while typing (6.8s)
+2026-12-18T15:52:27.0870000Z   ✓   128 tests/search.spec.ts:41:3 › Search › shows the last searches (4.2s)
+2026-12-18T15:52:30.4760000Z   ✓   129 tests/search.spec.ts:49:3 › Search › clears the last searches (3.4s)
+2026-12-18T15:52:36.0979999Z   ✓   130 tests/search.spec.ts:57:3 › Search › says when nothing was found (5.6s)
+2026-12-18T15:52:39.0329999Z   ✓   131 tests/search.spec.ts:65:3 › Search › filters the results (2.9s)
+2026-12-18T15:52:43.6370000Z   ✓   132 tests/search.spec.ts:73:3 › Search › sorts the results (4.6s)
+2026-12-18T15:52:47.9009999Z   ✓   133 tests/search.spec.ts:81:3 › Search › opens the first result with the Enter key (4.3s)
+2026-12-18T15:52:50.5399999Z   ✓   134 tests/search.spec.ts:89:3 › Search › keeps the search after going back (2.6s)
+2026-12-18T15:52:55.7070000Z   ✓   135 tests/sign-in.spec.ts:9:3 › Sign in › signs in with an email address (5.2s)
+2026-12-18T15:52:59.7909999Z   ✓   136 tests/sign-in.spec.ts:17:3 › Sign in › signs in with a code by text message (4.1s)
+2026-12-18T15:53:02.5480000Z   ✓   137 tests/sign-in.spec.ts:25:3 › Sign in › refuses a wrong password (2.8s)
+2026-12-18T15:53:05.1849999Z   ✓   138 tests/sign-in.spec.ts:33:3 › Sign in › stops after five wrong passwords (2.6s)
+2026-12-18T15:53:07.2519999Z   ✓   139 tests/sign-in.spec.ts:41:3 › Sign in › sends a link for a new password (2.1s)
+2026-12-18T15:53:10.1609999Z   ✓   140 tests/sign-in.spec.ts:49:3 › Sign in › creates an account (2.9s)
+2026-12-18T15:53:14.4540000Z   ✓   141 tests/sign-in.spec.ts:57:3 › Sign in › refuses an email address that is taken (4.3s)
+2026-12-18T15:53:18.6410000Z   ✓   142 tests/sign-in.spec.ts:65:3 › Sign in › goes back to the page before (4.2s)
+2026-12-18T15:53:23.6179999Z   ✓   143 tests/stores.spec.ts:9:3 › Stores › finds the nearest store (5.0s)
+2026-12-18T15:53:25.8560000Z   ✓   144 tests/stores.spec.ts:17:3 › Stores › shows the stores on a map (2.2s)
+2026-12-18T15:53:28.7670000Z   ✓   145 tests/stores.spec.ts:25:3 › Stores › shows the opening hours (2.9s)
+2026-12-18T15:53:30.8830000Z   ✓   146 tests/stores.spec.ts:33:3 › Stores › collects an order in a store (2.1s)
+2026-12-18T15:53:34.7600000Z   ✓   147 tests/wish-list.spec.ts:9:3 › Wish list › adds a product (3.9s)
+2026-12-18T15:53:37.2670000Z   ✓   148 tests/wish-list.spec.ts:17:3 › Wish list › removes a product (2.5s)
+2026-12-18T15:53:40.6170000Z   ✓   149 tests/wish-list.spec.ts:25:3 › Wish list › moves a product to the basket (3.4s)
+2026-12-18T15:53:43.7980000Z   ✓   150 tests/wish-list.spec.ts:33:3 › Wish list › shares the list (3.2s)
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z   1) tests/checkout.spec.ts:41:3 › Checkout › pays with a saved card ───────────────────────────────
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z     Error: expect(locator).toHaveText(expected) failed
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z     Locator:  getByRole('heading', { level: 1 })
+2026-12-18T15:53:44.1980000Z     Expected: "Order confirmed"
+2026-12-18T15:53:44.1980000Z     Received: "Card declined"
+2026-12-18T15:53:44.1980000Z     Timeout:  5000ms
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z     Call log:
+2026-12-18T15:53:44.1980000Z       - Expect "soft toHaveText" getByRole('heading', { level: 1 }) with timeout 5000ms
+2026-12-18T15:53:44.1980000Z       - waiting for getByRole('heading', { level: 1 })
+2026-12-18T15:53:44.1980000Z         2 × locator resolved to <h1>Pay for your order</h1>
+2026-12-18T15:53:44.1980000Z           - unexpected value "Pay for your order"
+2026-12-18T15:53:44.1980000Z         7 × locator resolved to <h1>Card declined</h1>
+2026-12-18T15:53:44.1980000Z           - unexpected value "Card declined"
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z       45 |     await page.getByRole('button', { name: 'Pay now' }).click()
+2026-12-18T15:53:44.1980000Z       46 |
+2026-12-18T15:53:44.1980000Z     > 47 |     await expect.soft(page.getByRole('heading', { level: 1 })).toHaveText('Order confirmed')
+2026-12-18T15:53:44.1980000Z          |                                                                ^
+2026-12-18T15:53:44.1980000Z       48 |     await expect(page).toHaveScreenshot('order-confirmed.png')
+2026-12-18T15:53:44.1980000Z       49 |   })
+2026-12-18T15:53:44.1980000Z       50 |
+2026-12-18T15:53:44.1980000Z         at /home/runner/work/web-shop/web-shop/tests/checkout.spec.ts:47:64
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z     Error: expect(page).toHaveScreenshot(expected) failed
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z       15154 pixels (ratio 0.03 of all image pixels) are different.
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z       Snapshot: order-confirmed.png
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z     Call log:
+2026-12-18T15:53:44.1980000Z       - Expect "toHaveScreenshot(order-confirmed.png)" with timeout 5000ms
+2026-12-18T15:53:44.1980000Z         - verifying given screenshot expectation
+2026-12-18T15:53:44.1980000Z       - taking page screenshot
+2026-12-18T15:53:44.1980000Z         - disabled all CSS animations
+2026-12-18T15:53:44.1980000Z       - waiting for fonts to load...
+2026-12-18T15:53:44.1980000Z       - fonts loaded
+2026-12-18T15:53:44.1980000Z       - 15154 pixels (ratio 0.03 of all image pixels) are different.
+2026-12-18T15:53:44.1980000Z       - waiting 100ms before taking screenshot
+2026-12-18T15:53:44.1980000Z       - taking page screenshot
+2026-12-18T15:53:44.1980000Z         - disabled all CSS animations
+2026-12-18T15:53:44.1980000Z       - waiting for fonts to load...
+2026-12-18T15:53:44.1980000Z       - fonts loaded
+2026-12-18T15:53:44.1980000Z       - captured a stable screenshot
+2026-12-18T15:53:44.1980000Z       - 15154 pixels (ratio 0.03 of all image pixels) are different.
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z       46 |
+2026-12-18T15:53:44.1980000Z       47 |     await expect.soft(page.getByRole('heading', { level: 1 })).toHaveText('Order confirmed')
+2026-12-18T15:53:44.1980000Z     > 48 |     await expect(page).toHaveScreenshot('order-confirmed.png')
+2026-12-18T15:53:44.1980000Z          |                        ^
+2026-12-18T15:53:44.1980000Z       49 |   })
+2026-12-18T15:53:44.1980000Z       50 |
+2026-12-18T15:53:44.1980000Z       51 |   test('pays with a gift card', async ({ page }) => {
+2026-12-18T15:53:44.1980000Z         at /home/runner/work/web-shop/web-shop/tests/checkout.spec.ts:48:24
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z     attachment #1: order-confirmed (image/png) ─────────────────────────────────────────────────────
+2026-12-18T15:53:44.1980000Z     Expected: tests/checkout.spec.ts-snapshots/order-confirmed-linux.png
+2026-12-18T15:53:44.1980000Z     Received: test-results/checkout-Checkout-pays-with-a-saved-card/order-confirmed-actual.png
+2026-12-18T15:53:44.1980000Z     Diff:     test-results/checkout-Checkout-pays-with-a-saved-card/order-confirmed-diff.png
+2026-12-18T15:53:44.1980000Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z     attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+2026-12-18T15:53:44.1980000Z     test-results/checkout-Checkout-pays-with-a-saved-card/test-failed-1.png
+2026-12-18T15:53:44.1980000Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z     attachment #3: video (video/webm) ──────────────────────────────────────────────────────────────
+2026-12-18T15:53:44.1980000Z     test-results/checkout-Checkout-pays-with-a-saved-card/video.webm
+2026-12-18T15:53:44.1980000Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z     Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z     Error: expect(locator).toHaveText(expected) failed
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z     Locator:  getByRole('heading', { level: 1 })
+2026-12-18T15:53:44.1980000Z     Expected: "Order confirmed"
+2026-12-18T15:53:44.1980000Z     Received: "Card declined"
+2026-12-18T15:53:44.1980000Z     Timeout:  5000ms
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z     Call log:
+2026-12-18T15:53:44.1980000Z       - Expect "soft toHaveText" getByRole('heading', { level: 1 }) with timeout 5000ms
+2026-12-18T15:53:44.1980000Z       - waiting for getByRole('heading', { level: 1 })
+2026-12-18T15:53:44.1980000Z         2 × locator resolved to <h1>Pay for your order</h1>
+2026-12-18T15:53:44.1980000Z           - unexpected value "Pay for your order"
+2026-12-18T15:53:44.1980000Z         7 × locator resolved to <h1>Card declined</h1>
+2026-12-18T15:53:44.1980000Z           - unexpected value "Card declined"
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z       45 |     await page.getByRole('button', { name: 'Pay now' }).click()
+2026-12-18T15:53:44.1980000Z       46 |
+2026-12-18T15:53:44.1980000Z     > 47 |     await expect.soft(page.getByRole('heading', { level: 1 })).toHaveText('Order confirmed')
+2026-12-18T15:53:44.1980000Z          |                                                                ^
+2026-12-18T15:53:44.1980000Z       48 |     await expect(page).toHaveScreenshot('order-confirmed.png')
+2026-12-18T15:53:44.1980000Z       49 |   })
+2026-12-18T15:53:44.1980000Z       50 |
+2026-12-18T15:53:44.1980000Z         at /home/runner/work/web-shop/web-shop/tests/checkout.spec.ts:47:64
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z     Error: expect(page).toHaveScreenshot(expected) failed
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z       15154 pixels (ratio 0.03 of all image pixels) are different.
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z       Snapshot: order-confirmed.png
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z     Call log:
+2026-12-18T15:53:44.1980000Z       - Expect "toHaveScreenshot(order-confirmed.png)" with timeout 5000ms
+2026-12-18T15:53:44.1980000Z         - verifying given screenshot expectation
+2026-12-18T15:53:44.1980000Z       - taking page screenshot
+2026-12-18T15:53:44.1980000Z         - disabled all CSS animations
+2026-12-18T15:53:44.1980000Z       - waiting for fonts to load...
+2026-12-18T15:53:44.1980000Z       - fonts loaded
+2026-12-18T15:53:44.1980000Z       - 15154 pixels (ratio 0.03 of all image pixels) are different.
+2026-12-18T15:53:44.1980000Z       - waiting 100ms before taking screenshot
+2026-12-18T15:53:44.1980000Z       - taking page screenshot
+2026-12-18T15:53:44.1980000Z         - disabled all CSS animations
+2026-12-18T15:53:44.1980000Z       - waiting for fonts to load...
+2026-12-18T15:53:44.1980000Z       - fonts loaded
+2026-12-18T15:53:44.1980000Z       - captured a stable screenshot
+2026-12-18T15:53:44.1980000Z       - 15154 pixels (ratio 0.03 of all image pixels) are different.
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z       46 |
+2026-12-18T15:53:44.1980000Z       47 |     await expect.soft(page.getByRole('heading', { level: 1 })).toHaveText('Order confirmed')
+2026-12-18T15:53:44.1980000Z     > 48 |     await expect(page).toHaveScreenshot('order-confirmed.png')
+2026-12-18T15:53:44.1980000Z          |                        ^
+2026-12-18T15:53:44.1980000Z       49 |   })
+2026-12-18T15:53:44.1980000Z       50 |
+2026-12-18T15:53:44.1980000Z       51 |   test('pays with a gift card', async ({ page }) => {
+2026-12-18T15:53:44.1980000Z         at /home/runner/work/web-shop/web-shop/tests/checkout.spec.ts:48:24
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z     attachment #1: order-confirmed (image/png) ─────────────────────────────────────────────────────
+2026-12-18T15:53:44.1980000Z     Expected: tests/checkout.spec.ts-snapshots/order-confirmed-linux.png
+2026-12-18T15:53:44.1980000Z     Received: test-results/checkout-Checkout-pays-with-a-saved-card-retry1/order-confirmed-actual.png
+2026-12-18T15:53:44.1980000Z     Diff:     test-results/checkout-Checkout-pays-with-a-saved-card-retry1/order-confirmed-diff.png
+2026-12-18T15:53:44.1980000Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z     attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+2026-12-18T15:53:44.1980000Z     test-results/checkout-Checkout-pays-with-a-saved-card-retry1/test-failed-1.png
+2026-12-18T15:53:44.1980000Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z     attachment #3: video (video/webm) ──────────────────────────────────────────────────────────────
+2026-12-18T15:53:44.1980000Z     test-results/checkout-Checkout-pays-with-a-saved-card-retry1/video.webm
+2026-12-18T15:53:44.1980000Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z   2) tests/search.spec.ts:9:3 › Search › finds a product by its name ───────────────────────────────
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z     Error: expect(locator).toHaveText(expected) failed
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z     Locator: getByRole('listitem').first()
+2026-12-18T15:53:44.1980000Z     Expected: "Blue raincoat"
+2026-12-18T15:53:44.1980000Z     Timeout: 5000ms
+2026-12-18T15:53:44.1980000Z     Error: element(s) not found
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z     Call log:
+2026-12-18T15:53:44.1980000Z       - Expect "toHaveText" getByRole('listitem').first() with timeout 5000ms
+2026-12-18T15:53:44.1980000Z       - waiting for getByRole('listitem').first()
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z       12 |     await page.getByRole('searchbox').press('Enter')
+2026-12-18T15:53:44.1980000Z       13 |
+2026-12-18T15:53:44.1980000Z     > 14 |     await expect(results.first()).toHaveText('Blue raincoat')
+2026-12-18T15:53:44.1980000Z          |                                   ^
+2026-12-18T15:53:44.1980000Z       15 |   })
+2026-12-18T15:53:44.1980000Z       16 |
+2026-12-18T15:53:44.1980000Z       17 |   test('finds a product by its number', async ({ page }) => {
+2026-12-18T15:53:44.1980000Z         at /home/runner/work/web-shop/web-shop/tests/search.spec.ts:14:35
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z     attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+2026-12-18T15:53:44.1980000Z     test-results/search-Search-finds-a-product-by-its-name/test-failed-1.png
+2026-12-18T15:53:44.1980000Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+2026-12-18T15:53:44.1980000Z 
+2026-12-18T15:53:44.1980000Z   1 failed
+2026-12-18T15:53:44.1980000Z     tests/checkout.spec.ts:41:3 › Checkout › pays with a saved card ────────────────────────────────
+2026-12-18T15:53:44.1980000Z   1 flaky
+2026-12-18T15:53:44.1980000Z     tests/search.spec.ts:9:3 › Search › finds a product by its name ────────────────────────────────
+2026-12-18T15:53:44.1980000Z   146 passed (9.7m)
+2026-12-18T15:53:46.0000000Z ##[error]Process completed with exit code 1.
+2026-12-18T15:53:46.0000000Z ##[group]Run actions/upload-artifact@v5
+2026-12-18T15:53:46.0000000Z with:
+2026-12-18T15:53:46.0000000Z   name: browser-tests
+2026-12-18T15:53:46.0000000Z   path: reports/browser-tests/
+2026-12-18T15:53:46.0000000Z   if-no-files-found: warn
+2026-12-18T15:53:46.0000000Z   compression-level: 6
+2026-12-18T15:53:46.0000000Z ##[endgroup]
+2026-12-18T15:53:46.4000000Z With the provided path, there will be 1 file uploaded
+2026-12-18T15:53:46.4000000Z Artifact name is valid!
+2026-12-18T15:53:46.4000000Z Root directory input is valid!
+2026-12-18T15:53:47.2000000Z Beginning upload of artifact content to blob storage
+2026-12-18T15:53:52.3000000Z Uploaded bytes 3892417
+2026-12-18T15:53:52.3000000Z Finished uploading artifact content to blob storage!
+2026-12-18T15:53:53.4000000Z Artifact browser-tests has been successfully uploaded! Final size is 3892417 bytes.
+2026-12-18T15:53:54.0000000Z Cleaning up orphan processes

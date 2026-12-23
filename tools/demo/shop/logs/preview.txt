@@ -1,0 +1,22 @@
+== Get the build
+##[group]Run actions/download-artifact@v6
+with:
+  name: shop-build
+  path: build/
+##[endgroup]
+@0.5 Downloading single artifact
+@3.9 Artifact download completed successfully.
+Total of 1 artifact(s) downloaded
+
+== Deploy the preview
+##[group]Run npm run deploy:preview
+npm run deploy:preview
+shell: /usr/bin/bash -e {0}
+##[endgroup]
+@0.6 
+> web-shop@4.18.0 deploy:preview
+> node scripts/deploy.mjs --preview
+
+@1.4 Uploading 2184 files
+@31.2 Uploaded 2184 files (38.4 MB)
+@44.5 The preview is ready: https://preview-{sha7}.web-shop.example

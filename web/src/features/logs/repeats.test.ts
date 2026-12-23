@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { repeatsOf, shapeOf } from './repeats'
+import { jobsOf, repeatsOf, shapeOf } from './repeats'
 import type { LogLine } from './types'
 
 const line = (text: string, over: Partial<LogLine> = {}): LogLine => ({
@@ -34,6 +34,18 @@ describe('shapeOf', () => {
     shapeOf('1.'.repeat(250_000))
     shapeOf('0'.repeat(500_000))
     expect(performance.now() - started).toBeLessThan(200)
+  })
+})
+
+describe('jobsOf', () => {
+  it('names each job once, by its newest line', () => {
+    const newest = line('again', { t: '2026-12-18T12:00:00Z' })
+    const other = line('again', { job: 'lint' })
+    expect(jobsOf([newest, line('again'), other, line('again', { run_id: 2 })])).toEqual([
+      newest,
+      other,
+      line('again', { run_id: 2 }),
+    ])
   })
 })
 

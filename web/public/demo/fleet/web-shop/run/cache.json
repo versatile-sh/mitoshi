@@ -1,0 +1,16 @@
+{
+ "jobs": [
+  {"job_id":5032259399700,"name":"Install","state":"read","uses":[{"step":5,"name":"Save the cache","action":"actions/cache/save","result":"saved","key":"packages-50322593997","size_bytes":187432960,"ms":1700}]},
+  {"job_id":5032259399701,"name":"Lint","state":"read","uses":[{"step":4,"name":"Restore packages","action":"actions/cache/restore","result":"exact","key":"packages-50322593997","size_bytes":187432960,"ms":5600}]},
+  {"job_id":5032259399702,"name":"Type check","state":"read","uses":[{"step":4,"name":"Restore packages","action":"actions/cache/restore","result":"exact","key":"packages-50322593997","size_bytes":187432960,"ms":5600}]},
+  {"job_id":5032259399703,"name":"Unit tests","state":"read","uses":[{"step":4,"name":"Restore packages","action":"actions/cache/restore","result":"exact","key":"packages-50322593997","size_bytes":187432960,"ms":5600}]},
+  {"job_id":5032259399704,"name":"Build","state":"read","uses":[{"step":4,"name":"Restore packages","action":"actions/cache/restore","result":"exact","key":"packages-50322593997","size_bytes":187432960,"ms":5600}]},
+  {"job_id":5032259399705,"name":"API tests","state":"read","uses":[{"step":4,"name":"Restore packages","action":"actions/cache/restore","result":"exact","key":"packages-50322593997","size_bytes":187432960,"ms":5600}]},
+  {"job_id":5032259399706,"name":"Docker image","state":"read","uses":[{"step":4,"name":"Build the image","action":"actions/cache/restore","result":"missed","key":"image-layers-6fd2423","size_bytes":null,"ms":800}]},
+  {"job_id":5032259399707,"name":"Browser tests","state":"read","uses":[{"step":4,"name":"Install packages","action":"actions/cache/restore","result":"missed","key":"browser-packages-7c41e09ad2b8","size_bytes":null,"ms":800}]},
+  {"job_id":5032259399708,"name":"Deploy preview","state":"none","uses":[]},
+  {"job_id":5032259399709,"name":"All checks","state":"none","uses":[]}
+ ],
+ "pending": 0,
+ "reason": ""
+}

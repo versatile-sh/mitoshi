@@ -11,9 +11,6 @@
   padding: var(--space-1) var(--pad-card) var(--space-2);
   border-block-end: 1px solid var(--line);
 }
-.pick-top > .read-more {
-  justify-content: space-between;
-}
 .pick-list {
   --row: 5.25rem;
   display: grid;
