@@ -46,6 +46,9 @@
     flex: 1 0 100%;
     order: 1;
   }
+  .job-detail .job-views + * {
+    margin-inline-start: auto;
+  }
 }
 @container job (inline-size < 24rem) {
   .job-detail .cell-meta {
