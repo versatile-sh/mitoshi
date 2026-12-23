@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { poll } from '../../api/api'
+import { replacePlace } from '../../app/address'
 import { useConfig } from '../../app/config'
-import { href, replaceHash } from '../../app/route'
+import { href } from '../../app/route'
 import { plural } from '../../lib/format'
 import { useMedia } from '../../lib/media'
 import { Badge, Cell, CodeBlock, Empty, Note } from '../../ui'
@@ -116,7 +117,7 @@ export const SinksTab = ({ view }: { view: AlertingView }) => {
   const open = fresh ? undefined : (picked ?? sinks[0])
   const hidden = open?.repos_hidden ?? 0
   const lastOf = (s: AlertSink) => recent?.deliveries.find((d) => d.sink === s.id)
-  const close = () => replaceHash(href({ name: 'alerting', tab: TAB }))
+  const close = () => replacePlace(href({ name: 'alerting', tab: TAB }))
   const closeToAdd = () => {
     close()
     document.getElementById(ADD)?.focus({ preventScroll: true })
@@ -182,7 +183,7 @@ export const SinksTab = ({ view }: { view: AlertingView }) => {
             onClose={fresh ? closeToAdd : close}
             onSaved={(name) => {
               setSaved({ name, made: open === undefined })
-              replaceHash(openHref(TAB, name))
+              replacePlace(openHref(TAB, name))
             }}
             onRemoved={closeToAdd}
             onSent={sent}

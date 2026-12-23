@@ -490,7 +490,7 @@ Over the Timeline of a finished run stands what another number of machines would
 A badge shows how the tests of the newest completed run ended, to anybody and without a login. There is none until the configuration [lists the repository](../CONFIG.md#badges). Pick the repository on the **Results** view of **Tests** and press **Badge** over its **Runs**: it gives the lines for the configuration, and once they are there the picture and the Markdown to paste:
 
 ```md
-[![Test results](https://mitoshi.example.com/badge/acme/shop.svg)](https://mitoshi.example.com/#/tests/results/acme/shop)
+[![Test results](https://mitoshi.example.com/badge/acme/shop.svg)](https://mitoshi.example.com/tests/results/acme/shop)
 ```
 
 | It says | When |

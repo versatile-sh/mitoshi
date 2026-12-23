@@ -111,5 +111,5 @@ export const performanceHref = (r: PerformanceRoute): string => {
   const q = new URLSearchParams()
   for (const [key, value] of queryOf(r)) if (value) q.append(key, value)
   const rest = q.toString()
-  return `#/${r.name}${rest ? `?${rest}` : ''}`
+  return `/${r.name}${rest ? `?${rest}` : ''}`
 }

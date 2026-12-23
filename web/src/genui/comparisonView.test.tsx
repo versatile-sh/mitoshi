@@ -6,7 +6,7 @@ import { E2EComparisonView } from './comparisonView'
 import { normalizeResult } from './normalize'
 import { kindOfTool, resolveResult } from './registry'
 
-vi.stubGlobal('location', { hash: '', search: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 const html = (node: ReactNode): string => renderToStaticMarkup(node)
 
@@ -95,13 +95,13 @@ describe('the result of the comparison tool', () => {
     expect(out).toContain('New failures')
     expect(out).toContain('main #1116')
     expect(out).toContain('Playwright tests of ci')
-    expect(out).toMatch(/#\/run\/o\/r\/71\/1\?[^"]*view=compare[^"]*test=pays/)
+    expect(out).toMatch(/\/run\/o\/r\/71\/1\?[^"]*view=compare[^"]*test=pays/)
     expect(out).toContain('Showing 3 of 5 tests.')
     expect(out).toContain('pays &lt;img src=x&gt;')
   })
 
   it('opens a test that is gone in the base run', () => {
-    expect(draw(result)).toMatch(/#\/run\/o\/r\/90\/1\?[^"]*test=ships/)
+    expect(draw(result)).toMatch(/\/run\/o\/r\/90\/1\?[^"]*test=ships/)
   })
 
   it('says what is missing of a tool without a report and never counts it as zero', () => {

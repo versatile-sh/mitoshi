@@ -1,12 +1,12 @@
 import { useEffect } from 'react'
 import { href, type AlertingTab } from '../../app/route'
-import { useHashQuery } from '../fleet/useHashQuery'
+import { usePlaceQuery } from '../fleet/usePlaceQuery'
 
 export type OpenAt = { id: string | null; fresh: boolean }
 
 /** What the address opens beside the list: one thing by its name, or the form of a new one. */
 export const useOpenAt = (): OpenAt => {
-  const [query] = useHashQuery()
+  const [query] = usePlaceQuery()
   return { id: query.get('open'), fresh: query.has('new') }
 }
 

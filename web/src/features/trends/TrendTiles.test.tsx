@@ -5,7 +5,7 @@ import { createStore } from '../../app/store'
 import { bucketsFor, summarize, type Summary } from './derive'
 import { TrendTiles } from './TrendTiles'
 
-vi.stubGlobal('location', { hash: '', search: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 const empty = summarize([])
 

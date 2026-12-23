@@ -7,13 +7,7 @@ import type { OpenBadge } from './badgeText'
 
 const stay = (address: string): void => {
   const u = new URL(address)
-  vi.stubGlobal('location', {
-    origin: u.origin,
-    pathname: u.pathname,
-    hostname: u.hostname,
-    hash: '',
-    search: '',
-  })
+  vi.stubGlobal('location', { pathname: u.pathname, search: '', origin: u.origin, hostname: u.hostname })
 }
 
 const shop: OpenBadge = { repo: 'acme/shop', branches: [], workflows: [] }

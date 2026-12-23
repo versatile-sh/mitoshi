@@ -77,9 +77,9 @@ describe('insightMarkdown', () => {
     })
 
     it('links the worst run, job and step with absolute addresses', () => {
-      expect(text).toContain('Worst run: #77 https://ci.example/app#/')
-      expect(text).toMatch(/Job: https:\/\/ci\.example\/app#\/\S*job=9/)
-      expect(text).toMatch(/Step 4: https:\/\/ci\.example\/app#\/\S*step=4/)
+      expect(text).toContain('Worst run: #77 https://ci.example/app/')
+      expect(text).toMatch(/Job: https:\/\/ci\.example\/app\/\S*job=9/)
+      expect(text).toMatch(/Step 4: https:\/\/ci\.example\/app\/\S*step=4/)
     })
 
     it('carries the fix text and ends with the instruction', () => {
@@ -144,7 +144,7 @@ describe('insightMarkdown', () => {
 describe('findingMarkdown', () => {
   it('points at the run it was found in', () => {
     const text = findingMarkdown(finding({ job_id: 3 }), { repo: 'o/a', id: 5, attempt: 1 }, ctx)
-    expect(text).toContain('Worst run: #5 https://ci.example/app#/')
+    expect(text).toContain('Worst run: #5 https://ci.example/app/')
     clean(text)
   })
 })

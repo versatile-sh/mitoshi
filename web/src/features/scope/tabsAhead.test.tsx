@@ -48,7 +48,7 @@ let store: AppStore
 
 beforeAll(async () => {
   serveSamples()
-  drawn(<Page />, `#/r/${REPO}/overview`)
+  drawn(<Page />, `/r/${REPO}/overview`)
   if (!asked.needed) throw new Error('the page asks for nothing')
   store = await readAhead(asked.needed)
 }, 30_000)
@@ -58,12 +58,12 @@ afterAll(stopSamples)
 describe('a tab of a repository', () => {
   for (const tab of repoTabs)
     it(`opens with its answer: ${tab}`, () => {
-      const hash = `#/r/${REPO}/${tab}`
+      const hash = `/r/${REPO}/${tab}`
       expect(drawn(tabs[tab], hash)).toMatch(placeholder)
       expect(drawn(tabs[tab], hash, store)).not.toMatch(placeholder)
     })
 
   it('has the log lines of the failure that stands open', () => {
-    expect(drawn(tabs.failures, `#/r/${REPO}/failures`, store)).toContain('aria-label="Log lines"')
+    expect(drawn(tabs.failures, `/r/${REPO}/failures`, store)).toContain('aria-label="Log lines"')
   })
 })

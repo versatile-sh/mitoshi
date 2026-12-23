@@ -2,7 +2,7 @@
 
 An extension is a folder with a file `extension.yaml`. It adds something to Mitoshi without a change of its code and without a restart: put the folder in the directory of extensions and it works a few seconds later, change it and the new version takes over, take it away and nothing of it stays.
 
-Open **Settings**, Connections, **Extensions** (`#/settings/extensions`) to see what is installed, what each one did lately and what is wrong with one that does not load.
+Open **Settings**, Connections, **Extensions** (`/settings/extensions`) to see what is installed, what each one did lately and what is wrong with one that does not load.
 
 ## What an extension can add
 

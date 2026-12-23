@@ -14,7 +14,7 @@ vi.mock('../../app/urlState', async (original) => ({
 }))
 
 beforeEach(() => {
-  vi.stubGlobal('location', { hash: '', search: '' })
+  vi.stubGlobal('location', { pathname: '/', search: '' })
 })
 
 const sample = readHistory(

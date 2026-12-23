@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 const open = async (page: Page) => {
-  await page.goto('/?demo#/')
+  await page.goto('/?demo')
   await page.waitForLoadState('networkidle')
 }
 
@@ -10,7 +10,9 @@ test.describe('lazy popover focus', () => {
     test.skip(info.project.name !== '1280x720', 'one desktop size is enough for a focus check')
   })
 
-  test('moves the focus into the list on the first keyboard open, as on every later one', async ({ page }) => {
+  test('moves the focus into the list on the first keyboard open, as on every later one', async ({
+    page,
+  }) => {
     await open(page)
     const trigger = page.getByRole('button', { name: 'Time range' })
     await trigger.focus()

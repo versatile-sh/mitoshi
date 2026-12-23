@@ -93,7 +93,7 @@ go run ./e2e/verify -repo "$REPO" -run "$RUN" -live -config -sink http://127.0.0
 
 `-live` polls the run every 2 s while it executes and records what it sees, then verifies the finished run. It takes about 4 to 8 minutes. The live checks `L01` to `L05` need `verify` to start before the run ends; if the run finished first they fail with a message saying so, and a new dispatch repeats them.
 
-Open `http://127.0.0.1:7788/#/run/$REPO/$RUN/1` in a browser while it runs and look at: the runs list row, per-step percentages moving, the CPU, RAM and disk charts of `burn`, the profile of `profile`, the shard imbalance card, the graph with its stages, and a provisional finding turning final.
+Open `http://127.0.0.1:7788/run/$REPO/$RUN/1` in a browser while it runs and look at: the runs list row, per-step percentages moving, the CPU, RAM and disk charts of `burn`, the profile of `profile`, the shard imbalance card, the graph with its stages, and a provisional finding turning final.
 
 ### 3. The flaky retry
 

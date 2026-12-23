@@ -2,7 +2,7 @@ import { Cell, Page } from '../../ui'
 import { useFailedReads } from '../failures/fleetApi'
 import { useRepoList } from '../fleet/api'
 import { ReadMore } from '../fleet/ReadMore'
-import { useHashQuery } from '../fleet/useHashQuery'
+import { usePlaceQuery } from '../fleet/usePlaceQuery'
 import { NoFollowedRepos } from '../onboarding/empty'
 import { LogSearch, type LogsView } from './LogSearch'
 
@@ -14,7 +14,7 @@ const verb = { done: 'have their logs here', doing: 'Reading', ask: 'Read' }
 export const LogsPage = () => {
   const repos = useRepoList()
   const failed = useFailedReads()
-  const [query, change] = useHashQuery()
+  const [query, change] = usePlaceQuery()
   const view: LogsView = query.get('view') === 'repeated' ? 'repeated' : 'lines'
   const onView = (next: LogsView): void =>
     change((q) => {
