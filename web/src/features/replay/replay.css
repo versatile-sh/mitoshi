@@ -368,7 +368,9 @@
 }
 .replay-rows[role='listbox'] .replay-row.is-picked {
   background: var(--accent-soft);
-  box-shadow: inset 2px 0 0 var(--accent-line);
+}
+.replay-row:is(.is-picked, .is-picked + *) {
+  border-block-start-color: var(--line-strong);
 }
 .replay-row.is-now {
   border-block-start-color: var(--accent);
