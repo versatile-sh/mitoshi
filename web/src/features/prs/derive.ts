@@ -1,5 +1,6 @@
 import type { Tone } from '../../ui'
-import { bytes, duration, pct, plural, usd } from '../../lib/format'
+import { duration, plural, usd } from '../../lib/format'
+import { sum } from '../../lib/stats'
 import { isFailedItem } from '../../model/conclusion'
 import type { Conclusion, Severity, RunSummary, Status } from '../../model/types'
 import {
@@ -174,91 +175,60 @@ export const groupChecks = (checks: Check[], runs: RunSummary[]): CheckGroup[] =
   return sorted.toSorted((a, b) => Number(b.failing > 0) - Number(a.failing > 0))
 }
 
-export type StatKey = 'wall' | 'queue' | 'runner' | 'billed' | 'cpu' | 'memory' | 'disk'
-
-export type StatCell = {
-  key: StatKey
+export type PullFigure = {
+  key: 'wall' | 'queue' | 'runner' | 'cost'
   label: string
   value: string
-  detail: string | null
+  sub: string
   hint: string
-  group: 'time' | 'resource'
-  quiet: boolean
 }
 
-const timeCell = (key: StatKey, label: string, hint: string, seconds: number | null): StatCell => ({
-  key,
-  label,
-  value: duration(seconds),
-  detail: null,
-  hint,
-  group: 'time',
-  quiet: seconds === null,
-})
-
-/** The compact stat strip of a pull request: time cells first, then the sampled resource cells. */
-export const statCells = (detail: PrDetail): StatCell[] => {
-  const s = detail.summary
-  const wall = s
-    ? s.wall_s
-    : detail.runs.length > 0
-      ? Math.max(...detail.runs.map((r) => r.duration_s))
-      : null
-  const sampled = s?.has_samples === true
-  const resource = (
-    key: StatKey,
-    label: string,
-    hint: string,
-    value: string,
-    detailText: string,
-  ): StatCell => ({
-    key,
-    label,
-    value: sampled ? value : '–',
-    detail: sampled ? detailText : null,
-    hint,
-    group: 'resource',
-    quiet: !sampled,
-  })
-  return [
-    timeCell('wall', 'Wall time', 'Longest of the latest workflow runs on the head commit', wall),
-    timeCell('queue', 'Queue', 'Time jobs waited for a runner, summed', s ? s.queue_s : null),
-    timeCell('runner', 'Runner time', 'Time jobs ran on runners, summed', s ? s.runner_s : null),
+/** The time and the money that the runs of the latest commit took, as far as the server knows them; nothing without a run. */
+export const figuresOf = ({ runs, checks }: Pick<PrDetail, 'runs' | 'checks'>): PullFigure[] => {
+  const longest = runs.toSorted((a, b) => b.duration_s - a.duration_s)[0]
+  if (!longest) return []
+  const waits = runs.flatMap((r) => r.queue_s ?? [])
+  const costs = runs.flatMap((r) => r.cost_usd ?? [])
+  const jobs = checks.filter((c) => c.run_id !== undefined)
+  const ran = sum(jobs.map((c) => c.duration_s))
+  const figures: (PullFigure | null)[] = [
     {
-      key: 'billed',
-      label: 'Billed',
-      value: s ? `${s.billed_min} min` : '–',
-      detail: s && s.cost_usd !== null ? usd(s.cost_usd) : null,
-      hint: 'Hosted runner minutes and their cost',
-      group: 'time',
-      quiet: s === undefined,
+      key: 'wall',
+      label: 'Wall time',
+      value: duration(longest.duration_s),
+      sub: runs.length === 1 ? longest.workflow : `${longest.workflow}, the longest of ${runs.length} runs`,
+      hint: 'How long the longest run on the latest commit took.',
     },
-    resource(
-      'cpu',
-      'CPU',
-      'Average CPU use of the sampled jobs; the 95th percentile is the busiest job',
-      pct(s?.cpu_avg),
-      `p95 ${pct(s?.cpu_p95)}`,
-    ),
-    resource(
-      'memory',
-      'Memory peak',
-      'Highest resident memory of any sampled job',
-      bytes(s?.mem_peak),
-      `${pct(s?.mem_peak_pct)} of total`,
-    ),
-    resource(
-      'disk',
-      'Disk I/O',
-      'Bytes read from and written to disk by the sampled jobs',
-      `${bytes(s?.read_bytes)} read`,
-      `${bytes(s?.write_bytes)} written`,
-    ),
+    waits.length === 0
+      ? null
+      : {
+          key: 'queue',
+          label: 'Queue',
+          value: duration(Math.max(...waits)),
+          sub: 'Longest wait for a runner',
+          hint: 'The longest that a run waited until its first job got a runner.',
+        },
+    ran === 0
+      ? null
+      : {
+          key: 'runner',
+          label: 'Runner time',
+          value: duration(ran),
+          sub: `${plural(jobs.length, 'job')} added up`,
+          hint: 'The time of all jobs on the latest commit added up. It is what the runners spent.',
+        },
+    costs.length === 0
+      ? null
+      : {
+          key: 'cost',
+          label: 'Billed',
+          value: usd(sum(costs)),
+          sub: `${plural(costs.length, 'run')} at list price`,
+          hint: 'What the runs cost at the GitHub list price, rounded up per job.',
+        },
   ]
+  return figures.filter((f) => f !== null)
 }
-
-export const hasQuietResources = (cells: StatCell[]): boolean =>
-  cells.some((c) => c.group === 'resource' && c.quiet)
 
 export type JobNode = {
   key: string

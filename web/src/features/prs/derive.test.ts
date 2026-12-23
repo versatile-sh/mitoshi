@@ -3,8 +3,8 @@ import type { RunSummary, Severity } from '../../model/types'
 import {
   capPassing,
   failingChecks,
+  figuresOf,
   groupChecks,
-  hasQuietResources,
   jobRank,
   joinOpenPrs,
   rollupSummary,
@@ -16,24 +16,12 @@ import {
   searchHint,
   segmentLabel,
   selectPrs,
-  statCells,
   topFindings,
   treeSummary,
   workflowTree,
-  type StatCell,
 } from './derive'
 import { OPEN_PRS_LIMIT } from './types'
-import type {
-  Check,
-  CheckRollup,
-  PrDetail,
-  PrFinding,
-  PrJob,
-  PrState,
-  PrSummary,
-  PrTotals,
-  PrWorkflow,
-} from './types'
+import type { Check, CheckRollup, PrDetail, PrFinding, PrJob, PrState, PrSummary, PrWorkflow } from './types'
 
 const rollup = (extra: Partial<CheckRollup> = {}): CheckRollup => ({
   total: 30,
@@ -219,60 +207,33 @@ const detail = (extra: Partial<PrDetail> = {}): PrDetail => ({
   ...extra,
 })
 
-const totals: PrTotals = {
-  wall_s: 1180,
-  queue_s: 3450,
-  runner_s: 7302,
-  billed_min: 210,
-  cost_usd: 3.39,
-  cpu_avg: 54,
-  cpu_p95: 100,
-  mem_peak: 2 * 1024 ** 3,
-  mem_peak_pct: 97,
-  read_bytes: 1024 ** 2,
-  write_bytes: 3 * 1024 ** 2,
-  has_samples: true,
-}
+const figures = (extra: Partial<PrDetail>) => figuresOf(detail(extra)).map((f) => [f.key, f.value, f.sub])
 
-const cell = (cells: StatCell[], key: StatCell['key']): StatCell => {
-  const c = cells.find((x) => x.key === key)
-  if (!c) throw new Error(`missing ${key}`)
-  return c
-}
-
-describe('statCells', () => {
-  it('formats every cell from the summary', () => {
-    const cells = statCells(detail({ summary: totals }))
-    expect(cells.map((c) => [c.key, c.value, c.detail, c.quiet])).toEqual([
-      ['wall', '19m 40s', null, false],
-      ['queue', '57m 30s', null, false],
-      ['runner', '2h 01m', null, false],
-      ['billed', '210 min', '$3.39', false],
-      ['cpu', '54%', 'p95 100%', false],
-      ['memory', '2.0 GB', '97% of total', false],
-      ['disk', '1.0 MB read', '3.0 MB written', false],
+describe('figuresOf', () => {
+  it('reads the longest run, the longest wait, the time of all jobs and the cost from the runs and the checks', () => {
+    const runs = [
+      { ...run(1, 'ci'), duration_s: 1180, queue_s: 33, cost_usd: 3.39 },
+      { ...run(2, 'lint'), duration_s: 115, queue_s: 5, cost_usd: 0.03 },
+    ]
+    const checks = [
+      check(1, 'build', { run_id: 1, duration_s: 1100 }),
+      check(2, 'lint', { run_id: 2, duration_s: 100 }),
+      check(3, 'a check of another app', { duration_s: 9000 }),
+    ]
+    expect(figures({ runs, checks })).toEqual([
+      ['wall', '19m 40s', 'ci, the longest of 2 runs'],
+      ['queue', '33s', 'Longest wait for a runner'],
+      ['runner', '20m 00s', '2 jobs added up'],
+      ['cost', '$3.42', '2 runs at list price'],
     ])
-    expect(hasQuietResources(cells)).toBe(false)
   })
-  it('keeps the resource cells quiet without samples', () => {
-    const cells = statCells(detail({ summary: { ...totals, has_samples: false } }))
-    expect(cell(cells, 'cpu')).toMatchObject({ value: '–', detail: null, quiet: true })
-    expect(cell(cells, 'wall').quiet).toBe(false)
-    expect(hasQuietResources(cells)).toBe(true)
+
+  it('leaves out what the server does not know', () => {
+    expect(figures({ runs: [{ ...run(1, 'ci'), cost_usd: null }] })).toEqual([['wall', '10s', 'ci']])
   })
-  it('derives the wall time from the runs when the server sends no summary', () => {
-    const cells = statCells(detail({ runs: [run(1, 'ci'), { ...run(2, 'lint'), duration_s: 90 }] }))
-    expect(cell(cells, 'wall').value).toBe('1m 30s')
-    expect(cell(cells, 'queue')).toMatchObject({ value: '–', quiet: true })
-    expect(cell(cells, 'billed')).toMatchObject({ value: '–', detail: null, quiet: true })
-    expect(hasQuietResources(cells)).toBe(true)
-  })
-  it('shows a dash for the wall time with no runs', () => {
-    expect(cell(statCells(detail()), 'wall')).toMatchObject({ value: '–', quiet: true })
-  })
-  it('omits the cost when it is unknown', () => {
-    const cells = statCells(detail({ summary: { ...totals, cost_usd: null } }))
-    expect(cell(cells, 'billed').detail).toBeNull()
+
+  it('has nothing to say of a commit without a run', () => {
+    expect(figures({ checks: [check(1, 'a check of another app')] })).toEqual([])
   })
 })
 

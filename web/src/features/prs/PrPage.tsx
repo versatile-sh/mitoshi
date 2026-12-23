@@ -24,7 +24,7 @@ import { ExtensionLinks } from '../extensions/ExtensionLinks'
 import { repoValues } from '../extensions/read'
 import { usePrContextQuery, usePrQuery } from './api'
 import { baseDelta, openToGreen } from './baseline'
-import { rollupParts, rollupSummary, rollupText, statCells, treeSummary, workflowTree } from './derive'
+import { figuresOf, rollupParts, rollupSummary, rollupText, treeSummary, workflowTree } from './derive'
 import { PrActions } from '../actions/PrActions'
 import { usePullTests } from '../e2e/compareApi'
 import { type SilentHead, useHead } from './head'
@@ -222,7 +222,7 @@ const Overview = ({ data, silent, followed, context, tests, ui, now }: OverviewP
   return (
     <>
       <PrVerdict verdict={verdictOf(pr, context, silent !== null)} detail={data} />
-      {silent ? null : <PrStats cells={statCells(data)} delta={delta} repo={pr.repo} />}
+      {silent ? null : <PrStats figures={figuresOf(data)} delta={delta} />}
       <Board
         main={
           <>
