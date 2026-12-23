@@ -5,11 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -129,31 +132,34 @@ func graphQLReply(t *testing.T, repos map[string]string) string {
 	return string(raw)
 }
 
+type repliesWith func(r *http.Request) (status int, body string)
+
+func (f repliesWith) RoundTrip(r *http.Request) (*http.Response, error) {
+	status, body := f(r)
+	return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+}
+
 func TestPullRequestsOfTwoReposShareOneGraphQLRequest(t *testing.T) {
 	t.Parallel()
-	var gql, rest atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	synctest.Test(t, pullRequestsShareOneRequest)
+}
+
+func pullRequestsShareOneRequest(t *testing.T) {
+	var gql atomic.Int32
+	c := NewClient("t", "https://github.test")
+	c.hc.Transport = repliesWith(func(r *http.Request) (int, string) {
 		if r.URL.Path != "/graphql" {
-			rest.Add(1)
-			w.Header().Set("Content-Type", "application/json")
-			http.Error(w, `{"message":"Not Found"}`, http.StatusNotFound)
-			return
+			return http.StatusNotFound, `{"message":"Not Found"}`
 		}
 		gql.Add(1)
-		_, _ = fmt.Fprint(w, graphQLReply(t, map[string]string{"r0": "aaaaaaa", "r1": "bbbbbbb"}))
-	}))
-	defer srv.Close()
-	p := NewPRSource(NewClient("t", srv.URL)).(*prSource)
-	p.window = 50 * time.Millisecond
+		return http.StatusOK, graphQLReply(t, map[string]string{"r0": "aaaaaaa", "r1": "bbbbbbb"})
+	})
+	p := NewPRSource(c).(*prSource)
 	var wg sync.WaitGroup
 	got := make([][]model.PRSummary, 2)
 	errs := make([]error, 2)
 	for i, repo := range []string{"o/a", "o/b"} {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			got[i], errs[i] = p.PullRequests(context.Background(), repo, "open", 30)
-		}()
+		wg.Go(func() { got[i], errs[i] = p.PullRequests(t.Context(), repo, "open", 30) })
 	}
 	wg.Wait()
 	for i := range got {
