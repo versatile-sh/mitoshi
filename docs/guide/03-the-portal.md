@@ -24,7 +24,7 @@ Branch type follows the `ref_class` the server puts on each run. A run cached be
 
 ## Search
 
-`ctrl+k`, `cmd+k` or `/` opens the search over whatever page you are on. It finds pages and their tabs, repositories, workflows, runs, pull requests, the jobs of a run you opened, settings and actions such as **Run failed jobs again**, **Cancel run**, **Follow** or **Copy link**. Type any part of a name, a number (`#712`, `ci #69`), a branch, or paste a GitHub link to open the same thing here. The letters that match are underlined, and before you type it lists where you were lately, what is running and what you can do on this page. Every word must match, so `vtc logs` finds the Logs tab of `vtc`.
+`ctrl+k`, `cmd+k` or `/` opens the search over whatever page you are on; `ctrl+k` works while the page is still loading, and nothing you type is lost. It finds pages and their tabs, repositories, workflows, runs, pull requests, the jobs of a run you opened, settings and actions such as **Run failed jobs again**, **Cancel run**, **Follow**, **Copy link** or **Maximise** for a panel of the page. Type any part of a name, a number (`#712`, `ci #69`), a branch, or paste a GitHub link to open the same thing here. The letters that match are underlined; a result that was found by something else, such as the person who started a run, says so. Before you type it lists where you were lately, what is running and what you can do on this page. Every word must match, so `vtc logs` finds the Logs tab of `vtc`.
 
 | Key | |
 |---|---|
