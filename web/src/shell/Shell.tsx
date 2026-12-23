@@ -17,7 +17,7 @@ import { openAssistant } from '../features/assistant/panel'
 import { ContextLayer } from '../features/context/ContextLayer'
 import { HelpLayer } from '../features/help/HelpLayer'
 import { SetupLayer } from '../features/onboarding/SetupLayer'
-import { CommandPalette } from './CommandPalette'
+import { SearchLayer } from '../features/search/SearchLayer'
 import { ConnectionBanner } from './ConnectionBanner'
 import { FirstReadPanel, RefusalNotice } from './FirstReadPanel'
 import { HaltNotice } from './HaltNotice'
@@ -127,7 +127,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
           </div>
           <PageScrollbar of={content} />
         </div>
-        <CommandPalette />
+        <SearchLayer />
         <ContextLayer />
         <ShortcutsSheet open={help} onClose={() => dispatch(setHelp(false))} />
         <HelpLayer />

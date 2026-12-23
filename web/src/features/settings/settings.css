@@ -6,33 +6,19 @@
 .st-panel > .cell {
   max-inline-size: var(--st-card-max);
 }
-.st-sources {
-  display: grid;
-  gap: var(--space-3);
-  min-inline-size: 0;
-}
-.st-sources-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-}
-.st-sources-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--text-meta);
-}
-.st-sources-scroll {
-  padding-inline-end: var(--space-2);
-}
-.st-hint {
-  margin-block-start: var(--space-3);
-  color: var(--muted);
-  font-size: var(--text-meta);
+@container page (max-width: 48rem) {
+  .page-bars .section-tools:has(> .search-trigger) {
+    flex-wrap: nowrap;
+  }
+  .page-bars .search-trigger ~ .segmented-host.is-compact > .segmented-picker {
+    justify-self: stretch;
+  }
+  .page-bars .search-trigger ~ .segmented-host .popover {
+    flex: 1;
+    min-inline-size: 0;
+  }
+  .page-bars .search-trigger ~ .segmented-host .popover-trigger {
+    inline-size: 100%;
+    justify-content: space-between;
+  }
 }

@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef } from 'react'
+import { place } from '../../app/address'
+import { go } from '../../app/navigate'
 import { parseRoute, usePlace } from '../../app/route'
 import { EASE, scrollBehavior } from '../../lib/motion'
+import { settingHref, type SettingEntry } from './settingIndex'
 
 const FLASH_MS = 1600
 const CONTROLS =
@@ -30,10 +33,20 @@ export const showSetting = (row: HTMLElement): void => {
     })
 }
 
-/** The setting that the address names with `?at=`. */
+/** Goes to a setting, and shows its row again when the address names it already. */
+export const openSetting = (setting: Pick<SettingEntry, 'tab' | 'id'>): void => {
+  const to = settingHref(setting)
+  const row = setting.id && place() === to ? settingRow(setting.id) : null
+  if (row) showSetting(row)
+  else go(to)
+}
+
+/** The setting that the address names with `?at=`, or with the `?open=` of an older link. */
 export const useSettingAt = (): string | null => {
   const route = parseRoute(usePlace())
-  return route.name === 'settings' ? new URLSearchParams(route.query).get('at') : null
+  if (route.name !== 'settings') return null
+  const asked = new URLSearchParams(route.query)
+  return asked.get('at') ?? asked.get('open')
 }
 
 /** The ref of a row, which shows itself once when the address names it, however late the row arrives. */
