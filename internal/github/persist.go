@@ -154,7 +154,6 @@ func (c *Client) save(ctx context.Context, key string, e cacheEntry) {
 	}
 }
 
-// confirm notes that GitHub said e is unchanged; the store learns of it once an hour, and at once when e is final from now on.
 func (c *Client) confirm(ctx context.Context, key string, e cacheEntry) cacheEntry {
 	now, settled := c.now(), c.final(ctx, key, e)
 	e.at = now

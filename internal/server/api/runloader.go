@@ -102,7 +102,6 @@ func (l *loader[V]) store(key string, e loaded[V]) {
 	}
 }
 
-// start returns what is held of ref, or else the load that reads it.
 func (l *loader[V]) start(ctx context.Context, ref scanRef) (loaded[V], *load[V]) {
 	key := refKey(ref)
 	l.mu.Lock()

@@ -112,7 +112,6 @@ func (f *fileStore) readCache(path, key string, read func([]byte) (fileCacheReco
 	return rec.CacheEntry, true, nil
 }
 
-// GetCache returns the entry stored under kind and key, also one that an older version wrote unpacked.
 func (f *fileStore) GetCache(_ context.Context, kind, key string) (model.CacheEntry, bool, error) {
 	path, err := f.cachePath(kind, key)
 	if err != nil {
@@ -125,7 +124,6 @@ func (f *fileStore) GetCache(_ context.Context, kind, key string) (model.CacheEn
 	return f.readCache(path+plainCacheExt, key, readPlainCache)
 }
 
-// PutCache packs e and stores it under kind and key with an atomic file replace.
 func (f *fileStore) PutCache(_ context.Context, kind, key string, e model.CacheEntry) error {
 	path, err := f.cachePath(kind, key)
 	if err != nil {

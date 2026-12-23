@@ -14,7 +14,6 @@ import (
 
 const touchEvery = time.Hour
 
-// PruneCache removes the oldest entries of kind, or of all when it is empty, until their bodies fit in maxBytes, and returns how many it removed.
 func (m *memory) PruneCache(_ context.Context, kind string, maxBytes int64) (int, error) {
 	if kind != "" && !validCacheKind(kind) {
 		return 0, ErrInvalidRef
@@ -55,7 +54,6 @@ func (f *fileStore) touch(path string, info fs.FileInfo) {
 	}
 }
 
-// PruneCache removes the least recently used cache files of kind, or of all when it is empty, until they fit in maxBytes, and returns how many it removed.
 func (f *fileStore) PruneCache(ctx context.Context, kind string, maxBytes int64) (int, error) {
 	if kind != "" && !validCacheKind(kind) {
 		return 0, ErrInvalidRef
@@ -107,7 +105,6 @@ func (f *fileStore) PruneCache(ctx context.Context, kind string, maxBytes int64)
 	return removed, nil
 }
 
-// PruneCache removes the oldest entries of kind, or of all when it is empty, until their bodies fit in maxBytes, and returns how many it removed.
 func (p *postgres) PruneCache(ctx context.Context, kind string, maxBytes int64) (int, error) {
 	if kind != "" && !validCacheKind(kind) {
 		return 0, ErrInvalidRef
