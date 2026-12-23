@@ -160,6 +160,10 @@ button.e2e-row-name {
   display: flex;
   gap: var(--space-1);
 }
+.e2e-line-place.is-wrapping {
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+}
 .e2e-line-repo {
   flex: none;
 }
@@ -207,9 +211,11 @@ button.e2e-row-name {
 .e2e-list .ln-table > tbody:not(:last-child) > tr:last-child > td:first-child {
   border-block-end: 1px solid var(--line);
 }
-.e2e-row-test .e2e-line-top,
-.e2e-row-spec .e2e-row-name {
+.e2e-row-test .e2e-line-top {
   padding-inline-end: calc(var(--e2e-took) + var(--e2e-go));
+}
+.ln-table .e2e-row-spec > td:not(:only-child):first-child {
+  padding-inline-end: calc(var(--dt-end) + var(--e2e-took));
 }
 .e2e-row-test > td:only-child .e2e-line-top {
   padding-inline-end: var(--e2e-go);
@@ -238,15 +244,34 @@ button.e2e-row-name {
   align-self: center;
   font-size: var(--text-meta);
 }
-.e2e-list .e2e-cause {
-  flex-direction: row;
+.e2e-cause {
+  display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding-block: 0;
+  min-inline-size: 0;
 }
-.e2e-list .e2e-cause > .e2e-cause-text {
-  display: block;
-  white-space: nowrap;
+.e2e-cause > .e2e-signs {
+  flex: none;
+}
+.e2e-cause-text {
+  display: grid;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  color: var(--fg);
+  font-size: var(--text-label);
+  grid-template-columns: minmax(0, 1fr);
+}
+.e2e-cause-text + .e2e-signs {
+  align-self: flex-start;
+}
+.e2e-cause-name {
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 @container page (max-width: 24rem) {
   .e2e-line-top > .tip-anchor:has(> .e2e-pictures) {
@@ -383,6 +408,17 @@ button.e2e-row-name {
 @media (max-width: 48rem) {
   #e2e-compare > .cell-head:has(> .cell-actions > :only-child) {
     flex-wrap: nowrap;
+  }
+  #e2e-compare > .cell-head:has(> .cell-actions > :only-child) > .cell-title {
+    flex: none;
+    white-space: nowrap;
+  }
+  #e2e-compare > .cell-head:has(> .cell-actions > :only-child) > .cell-meta {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   #e2e-compare > .cell-head > .cell-actions:has(> :only-child) {
     order: 0;

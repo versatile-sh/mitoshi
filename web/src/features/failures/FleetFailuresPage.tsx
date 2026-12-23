@@ -35,7 +35,8 @@ import './fleetFailures.css'
 
 type FiguresProps = { runs: RunSummary[]; rows: FailedRow[]; loading: boolean }
 
-const Figures = ({ runs, rows, loading }: FiguresProps) => {
+/** How many runs failed, what is red now, how long it stays red, and what was flaky. */
+export const Figures = ({ runs, rows, loading }: FiguresProps) => {
   const now = useNow(RELATIVE_TICK_MS)
   const totals = useMemo(() => totalsOf(runs), [runs])
   const red = useMemo(() => redNow(runs), [runs])

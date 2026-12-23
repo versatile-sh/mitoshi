@@ -1,6 +1,5 @@
 import { useMemo, type ReactNode } from 'react'
 import { replacePlace } from '../../app/address'
-import { useConfig } from '../../app/config'
 import { go } from '../../app/navigate'
 import { deliveryLists, type DeliveryList, type PerformanceRoute } from '../../app/performance'
 import { href, runHref } from '../../app/route'
@@ -52,8 +51,9 @@ import {
   type DeployOption,
   type RepoDelivery,
 } from './delivery'
-import { deliveryCsv, useDelivery } from './deliveryApi'
-import { nameDeploy, useNamed, type Named } from './named'
+import { deliveryCsv, type useDelivery } from './deliveryApi'
+import type { Named } from './named'
+import { useKeptDelivery } from './useKeptDelivery'
 import '../performance/performance.css'
 import './delivery.css'
 
@@ -63,13 +63,13 @@ type Choose = (repo: string, deploy: string | null) => void
 const LIST = 'delivery-list'
 const ROWS = 20
 const REPO_ROWS = 15
-const NOTHING: Named = {}
 
 const at = (iso: string): string => dateTime(Date.parse(iso))
 
 const listHref = (route: DeliveryRoute, list: DeliveryList): string => href({ ...route, list })
 
-const Figures = ({
+/** How often, how fast and how well changes are deployed. */
+export const Figures = ({
   data,
   first,
   route,
@@ -246,7 +246,8 @@ const DefinitionPanel = ({
   )
 }
 
-const Charts = ({ data }: { data: Delivery }) => {
+/** The deploys and the lead time of each day or week. */
+export const Charts = ({ data }: { data: Delivery }) => {
   const { axis, size } = useMemo(() => {
     const step = data.slotS * 1000
     const from = Date.parse(data.slots[0]?.at ?? data.since)
@@ -367,7 +368,8 @@ const RepoRow = ({ r, route, onChoose }: { r: RepoDelivery; route: DeliveryRoute
   )
 }
 
-const Repositories = ({
+/** The delivery of each repository, and what counts as a deploy of it. */
+export const Repositories = ({
   data,
   route,
   lines,
@@ -583,14 +585,17 @@ const listNames: Record<DeliveryList, { title: string; none: string; why: string
   },
 }
 
-const Lists = ({
+/** The rows the figures were counted from. */
+export const Lists = ({
   data,
   route,
   csv,
+  onList,
 }: {
   data: Delivery
   route: DeliveryRoute
   csv: (list: DeliveryList) => string
+  onList: (list: DeliveryList) => void
 }) => {
   const list = route.list ?? 'deploys'
   const failed = useMemo(() => failuresOf(data.deploys), [data])
@@ -618,7 +623,7 @@ const Lists = ({
             label="List"
             value={list}
             options={deliveryLists.map((l) => ({ value: l, label: `${listNames[l].title} ${counts[l]}` }))}
-            onChange={(v) => replacePlace(listHref(route, v))}
+            onChange={onList}
           />
           {named ? null : <CsvLink to={csv(list)} part />}
         </>
@@ -650,7 +655,8 @@ const Loading = () => (
   </Cell>
 )
 
-const linesOf = (data: Delivery, report: RepoDelivery | undefined): string[] => [
+/** What is missing from the figures, in plain sentences. */
+export const linesOf = (data: Delivery, report: RepoDelivery | undefined): string[] => [
   report && report.definition && report.merged > data.now.changes
     ? `${plural(report.merged, 'pull request was', 'pull requests were')} merged in the range, and ${data.now.changes} of the changes deployed in it are listed; the others wait for a deploy or went to another branch.`
     : '',
@@ -703,6 +709,7 @@ const Body = ({
               data={data}
               route={route}
               csv={(list) => deliveryCsv(arg, list === 'changes' ? 'changes' : undefined)}
+              onList={(list) => replacePlace(listHref(route, list))}
             />
           ) : null}
         </>
@@ -713,13 +720,10 @@ const Body = ({
 
 /** How often the repositories deploy, how long a change takes to get there, how often a deploy fails and how long it takes to recover, each with the rows it was counted from. */
 export const DeliveryPage = ({ route }: { route: DeliveryRoute }) => {
-  const demo = useConfig().mode === 'demo'
-  const kept = useNamed()
-  const named = demo ? NOTHING : kept
   const { only, deploy, list } = route
-  const delivery = useDelivery(only, only ? (deploy ?? named[only]) : undefined, named)
+  const { delivery, named, keep } = useKeptDelivery(only, deploy)
   const choose: Choose = (repo, text) => {
-    if (!demo) nameDeploy(repo, text)
+    keep(repo, text)
     go(href({ name: 'delivery', only: repo, ...(text ? { deploy: text } : {}), ...(list ? { list } : {}) }))
   }
   return (

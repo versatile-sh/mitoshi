@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { isWithin, MAX_PANES, paneOf, panesOf, readBoard } from '../../lib/board'
 import { readPanels } from '../overview/panelConfig'
-import { panelOf } from './catalog'
+import { panelOf } from './known'
 import { operatorBoard, usualBoard } from './usual'
 
 const boardOfConfig = (panels: unknown[]) => operatorBoard(readPanels({ dashboard: { panels } }))

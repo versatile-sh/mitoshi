@@ -145,7 +145,8 @@ export const Browser = ({ run, route, report, tool, tools, focus, onFocus }: Bro
       </Button>
     </Empty>
   )
-  const row = { to: toTest, tools, open: beside ? test?.id : undefined }
+  const base = report.base_branch
+  const row = { to: toTest, tools, base, open: beside ? test?.id : undefined }
   const every = (() => {
     if (!cut) return listed.length ? <TestRows tests={listed} {...row} /> : none
     const { currentData, isError, error, refetch } = picked
@@ -220,6 +221,7 @@ export const Browser = ({ run, route, report, tool, tools, focus, onFocus }: Bro
         report={from}
         among={order}
         test={test}
+        base={base}
         canRead={report.can_read_detail}
         jira={report.jira}
         retry={focus.test ? focus.retry : undefined}

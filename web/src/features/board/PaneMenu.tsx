@@ -53,6 +53,7 @@ type PaneMenuProps = {
   id: string
   title: string
   repo: string | undefined
+  isEverywhere: boolean
   isFolded: boolean
   oneColumn: boolean
 }
@@ -84,7 +85,7 @@ const RepoChoice = ({ id, title, repo, close }: Pick<PaneMenuProps, 'id' | 'titl
   )
 }
 
-const Items = ({ id, title, repo, isFolded, oneColumn, close }: PaneMenuProps & Closing) => {
+const Items = ({ id, title, repo, isEverywhere, isFolded, oneColumn, close }: PaneMenuProps & Closing) => {
   const [choosing, setChoosing] = useState(false)
   if (choosing) return <RepoChoice id={id} title={title} repo={repo} close={close} />
   const then = (act: () => void) => () => {
@@ -103,13 +104,15 @@ const Items = ({ id, title, repo, isFolded, oneColumn, close }: PaneMenuProps & 
           </MenuItem>
         </>
       ) : null}
-      <MenuItem
-        icon="repo"
-        trailing={<span className="board-now">{repo ? nameOf(repo) : 'All'}</span>}
-        onSelect={() => setChoosing(true)}
-      >
-        Repository
-      </MenuItem>
+      {isEverywhere ? null : (
+        <MenuItem
+          icon="repo"
+          trailing={<span className="board-now">{repo ? nameOf(repo) : 'All'}</span>}
+          onSelect={() => setChoosing(true)}
+        >
+          Repository
+        </MenuItem>
+      )}
       {isFolded ? (
         <MenuItem icon="expand" onSelect={then(() => redraft((root) => folded(root, id, false)))}>
           Open

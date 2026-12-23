@@ -39,6 +39,24 @@ describe('turns', () => {
     expect(asked()).toBe(0)
   })
 
+  it('wait for the pause only when nobody waited before', () => {
+    const pause = idleBrowser()
+    const { soon, rest } = idleBrowser()
+    const inTurn = createTurns(soon, pause.soon)
+    const done: string[] = []
+    inTurn(() => done.push('passed by'))()
+    expect(pause.asked()).toBe(0)
+    inTurn(() => done.push('a'))
+    inTurn(() => done.push('b'))
+    rest()
+    expect(done).toEqual([])
+    pause.rest()
+    expect(done).toEqual(['a'])
+    rest()
+    expect(done).toEqual(['a', 'b'])
+    expect(pause.asked()).toBe(0)
+  })
+
   it('leave the browser alone once nobody waits', () => {
     const { soon, asked } = idleBrowser()
     const giveBack = createTurns(soon)(() => undefined)

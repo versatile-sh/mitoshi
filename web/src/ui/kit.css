@@ -501,6 +501,9 @@ button.segmented-item {
   color: var(--muted);
   font-size: var(--text-label);
 }
+.empty-body > p + .btn {
+  margin-block-start: var(--space-3);
+}
 [hidden] {
   display: none !important;
 }

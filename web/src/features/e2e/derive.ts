@@ -616,6 +616,12 @@ export const headForAI = (tests: number, tools: readonly ToolForAI[], run: RunFo
     ]),
   ].join('\n\n')
 
+const LONG_BRANCH = 24
+
+/** What a failed test is called that the base branch does not have, by the name of that branch; empty when there is nothing to compare with. */
+export const notOn = (base: string): string =>
+  base === '' ? '' : base.length > LONG_BRANCH ? 'Not on the base branch' : `Not on ${base}`
+
 const whyFailed: Record<FailureAge, string> = {
   new: 'new, the newest earlier result on the base branch passed',
   known: 'known, it already failed on the base branch',

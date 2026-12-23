@@ -100,6 +100,11 @@
     display: none;
   }
 }
+@container page (max-width: 30rem) {
+  .ui-newest .e2e-name-rest {
+    white-space: normal;
+  }
+}
 .ui-need {
   color: var(--warn);
 }
@@ -555,4 +560,7 @@
 }
 .ui-pair > .cell {
   min-block-size: 23rem;
+}
+.ui-pair > .cell[data-panel-size='m'] {
+  max-block-size: 23rem;
 }

@@ -143,7 +143,7 @@ const NewestRows = ({ rows, fleet }: { rows: readonly Newest[]; fleet: boolean }
   const { shown, more } = usePaged(rows)
   return (
     <>
-      <Table className="ln-table e2e-table" label="Newest run of each workflow" sticky>
+      <Table className="ln-table e2e-table ui-newest" label="Newest run of each workflow" sticky>
         <thead>
           <tr>
             <Th>Workflow</Th>
@@ -305,10 +305,11 @@ const RuleList = ({ rules, fleet }: { rules: readonly FleetRule[]; fleet: boolea
   )
 }
 
-const Nothing = ({ kept }: { kept: boolean }) => {
+/** Why there is nothing to say about the interface yet, and what to do. */
+export const Nothing = ({ id, kept }: { id?: string; kept: boolean }) => {
   const widen = useWidenAction()
   return (
-    <Cell title="Interface" size="fill" body="list">
+    <Cell title="Interface" size="fill" body="list" {...(id ? { id } : {})}>
       {kept ? (
         <GuidedEmpty
           title="No run in this time range says anything about the interface"
@@ -335,7 +336,8 @@ const coverageOf = (data: FleetInterface): string =>
     .filter(Boolean)
     .join(', ')
 
-const Panels = ({ data, repo }: { data: FleetInterface; repo: string }) => {
+/** The controls in use over time, the newest runs, the least covered views and the problems that come back. */
+export const Panels = ({ data, repo }: { data: FleetInterface; repo: string }) => {
   const room = useRoomForLists()
   const scope = useE2EScope(repo)
   const fleet = !repo
