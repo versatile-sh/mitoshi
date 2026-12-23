@@ -234,6 +234,8 @@ What cannot change is asked for once. The rest has a rule of its own:
 | The log of a completed job that GitHub no longer has | after an hour, when the job ended more than 10 minutes ago | Before that it can still arrive |
 | `404` and `410` of any other address | after 10 minutes behind a page, after an hour by a poller | The refusal is remembered per address and credential, also across restarts |
 
+A report over many runs (`live.Poller.RunJobs`, behind `GET /api/cost` and the other figures) takes a finished first attempt as the list told it that named the run, and asks GitHub only for its jobs. The page of a run asks for the run itself, because its times can differ from those of the list by a second. A later attempt is always asked for itself: a list gives it the creation of the first one. A server without a store keeps no runs of a list, so its reports ask for each run too.
+
 Logs that are needed together cost one request. A reader that names them with `model.WithLogsWanted` gets the logs of a finished attempt from the archive that GitHub makes of it (`GET /repos/{o}/{r}/actions/runs/{id}/attempts/{n}/logs`, at most 64 MB packed), and up to 16 MB of the logs it did not name are kept with them. A log of the archive is taken only when its first lines name a job of the attempt whose name no other job has, and when its times are those of that job from start to end. Every other log is read by itself, and so is one that is missing alone. The archive is asked for again only for a log that nobody asked it for, after an hour, or after a minute when GitHub failed. When GitHub no longer has it, one job log is tried; if that is gone too, all of them are remembered as gone.
 
 ## HTTP API

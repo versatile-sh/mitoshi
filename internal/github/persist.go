@@ -211,6 +211,10 @@ func (c *Client) immutable(ctx context.Context, raw string, body []byte) bool {
 	return done
 }
 
+func (c *Client) doneKey(repo string, id int64, attempt int) string {
+	return doneMarker + c.base + "/repos/" + repo + "/actions/runs/" + strconv.FormatInt(id, 10) + "/attempts/" + strconv.Itoa(attempt)
+}
+
 func attemptOver(status, conclusion string) bool {
 	return conclusion != "" && model.Run{Status: model.Status(status), Conclusion: model.Conclusion(conclusion)}.Over()
 }
@@ -225,35 +229,39 @@ func (c *Client) markDone(ctx context.Context, raw string, body []byte) {
 		return
 	}
 	var list struct {
-		Runs []struct {
-			ID         int64  `json:"id"`
-			Attempt    int    `json:"run_attempt"`
-			Status     string `json:"status"`
-			Conclusion string `json:"conclusion"`
-		} `json:"workflow_runs"`
+		Runs []json.RawMessage `json:"workflow_runs"`
 	}
 	if json.Unmarshal(body, &list) != nil {
 		return
 	}
-	for _, r := range list.Runs {
-		if attemptOver(r.Status, r.Conclusion) {
-			c.finished(ctx, m[1], r.ID, max(r.Attempt, 1))
+	for _, told := range list.Runs {
+		var r wireRun
+		if json.Unmarshal(told, &r) == nil && attemptOver(r.Status, r.Conclusion) {
+			c.finished(ctx, m[1], r.ID, max(r.RunAttempt, 1), told)
 		}
 	}
 }
 
-func (c *Client) finished(ctx context.Context, repo string, id int64, attempt int) {
-	key := doneMarker + c.base + "/repos/" + repo + "/actions/runs/" + strconv.FormatInt(id, 10) + "/attempts/" + strconv.Itoa(attempt)
+func (c *Client) finished(ctx context.Context, repo string, id int64, attempt int, told []byte) {
+	key := c.doneKey(repo, id, attempt)
 	if _, ok := c.lookup(ctx, key); ok {
 		return
 	}
+	mark := []byte("1")
 	p := c.store()
-	e := cacheEntry{body: []byte("1"), immutable: true}
 	if p == nil {
-		c.remember(key, e)
+		c.remember(key, cacheEntry{body: mark, immutable: true})
 		return
 	}
-	_ = p.PutCache(ctx, cacheKindHTTP, key, model.CacheEntry{Immutable: true, Body: e.body, At: c.now()})
+	if attempt == 1 && told != nil {
+		mark = told
+	}
+	_ = p.PutCache(ctx, cacheKindHTTP, key, model.CacheEntry{Immutable: true, Body: mark, At: c.now()})
+}
+
+func (c *Client) toldByList(ctx context.Context, repo string, id int64) (w wireRun, ok bool) {
+	e, ok := c.lookup(ctx, c.doneKey(repo, id, 1))
+	return w, ok && json.Unmarshal(e.body, &w) == nil && w.ID == id
 }
 
 // Saved returns the persisted blob stored under key of a derived-data kind such as a job log.
