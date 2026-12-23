@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { demoAnswer } from './demoAnswer'
 import { interfacePages, VIEW } from './interfacePages'
-import { open, seed } from './open'
+import { hashOf, open, seed } from './open'
 import { REPO, RUN } from './pages'
 
 type Json = Record<string, unknown>
@@ -20,8 +20,8 @@ const mock = async (page: Page, id: string) => {
   await found.mock(page)
 }
 
-const queryOf = (page: Page) =>
-  page.evaluate(() => Object.fromEntries(new URLSearchParams(location.hash.split('?').slice(1).join('?'))))
+const queryOf = async (page: Page) =>
+  Object.fromEntries(new URLSearchParams((await hashOf(page)).split('?').slice(1).join('?')))
 
 const placesOf = (page: Page) =>
   page.evaluate(() =>
@@ -308,14 +308,14 @@ test.describe('the interface over time', () => {
     await trend.locator('.segmented-item', { hasText: 'Problems' }).click()
     await expect(trend.getByRole('heading', { name: 'Accessibility problems' })).toBeVisible()
     expect(await trend.boundingBox()).toEqual(at)
-    expect(await page.evaluate(() => location.hash)).toBe('#/tests/interface')
+    expect(await hashOf(page)).toBe('#/tests/interface')
   })
 
   test('narrow to a repository and lead from a view to its map', async ({ page }) => {
     await open(page, '#/tests/interface')
     await page.getByRole('button', { name: /^Repository/ }).click()
     await page.locator('[data-slot="popover-content"]').getByRole('option', { name: REPO }).click()
-    await expect.poll(() => page.evaluate(() => location.hash)).toBe(`#/tests/interface/${REPO}`)
+    await expect.poll(() => hashOf(page)).toBe(`#/tests/interface/${REPO}`)
     const row = page.locator('#interface-views tbody a.row-link').first()
     const name = (await row.textContent()) ?? ''
     await row.click()

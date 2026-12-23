@@ -38,9 +38,9 @@ describe('mediaUrl', () => {
   it('shows an invented file of the same kind and role on sample data', () => {
     vi.stubGlobal('location', { search: '?demo' })
     setTransport(createTransport('demo'))
-    expect(mediaUrl(run, media({ role: 'expected' }))).toBe('demo/media/expected.webp')
-    expect(mediaUrl(run, media({ kind: 'video' }))).toBe('demo/media/recording.webm')
-    expect(mediaUrl(run, media({ name: 'full-page.png' }))).toBe('demo/media/full-page.webp')
-    expect(mediaUrl(run, media({ kind: 'trace' }))).toBe('demo/media/trace.zip')
+    expect(mediaUrl(run, media({ role: 'expected' }))).toBe('/demo/media/expected.webp')
+    expect(mediaUrl(run, media({ kind: 'video' }))).toBe('/demo/media/recording.webm')
+    expect(mediaUrl(run, media({ name: 'full-page.png' }))).toBe('/demo/media/full-page.webp')
+    expect(mediaUrl(run, media({ kind: 'trace' }))).toBe('/demo/media/trace.zip')
   })
 })

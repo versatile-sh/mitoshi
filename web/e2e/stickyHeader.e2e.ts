@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { at } from './open'
 import { REPO } from './pages'
 
 const HEIGHT = 600
@@ -67,7 +68,7 @@ test.describe('sticky table header', () => {
   for (const hash of ['#/runs', '#/tests?tab=tests', '#/tests?tab=errors']) {
     test(`hides the rows that go by under it on ${hash}`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: HEIGHT })
-      await page.goto(`/?demo${hash}`)
+      await page.goto(at(hash))
       await page.waitForLoadState('networkidle')
       await page.locator('.dt.is-sticky th').first().waitFor()
       expect(await showsThrough(page)).toEqual([])
@@ -77,7 +78,7 @@ test.describe('sticky table header', () => {
   for (const [hash, minStuck] of PAGES) {
     test(`pins to the top of its panel body on ${hash}`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: HEIGHT })
-      await page.goto(`/?demo${hash}`)
+      await page.goto(at(hash))
       await page.waitForLoadState('networkidle')
       await page.locator('.dt.is-sticky th').first().waitFor()
       const stuck = (await probe(page)).filter((p) => p.scrolled)
