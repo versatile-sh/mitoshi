@@ -1,9 +1,11 @@
 import { tickLabel } from '../../../lib/chart/tickLabel'
-import { boxPath, INKS, type InkTone, type Word } from './ink'
+import { boxPath, INKS, type Area, type InkTone, type Word } from './ink'
 
 const SVG = 'http://www.w3.org/2000/svg'
 
 const LABEL_ROOM = 52
+
+const OFF = 1.5
 
 const write = (el: Element | null | undefined, name: string, value: string): void => {
   if (el && el.getAttribute(name) !== value) el.setAttribute(name, value)
@@ -14,6 +16,7 @@ export type TimeInk = {
   paths: (paths: ReadonlyMap<InkTone, string>) => void
   path: (tone: InkTone, d: string) => void
   words: (words: readonly Word[]) => void
+  around: (box: Area | null) => void
   ticks: (ticks: readonly number[], at: (second: number) => number, end: number) => void
 }
 
@@ -36,6 +39,7 @@ export const createTimeInk = (host: HTMLElement): TimeInk => {
   const notches = host.querySelector<SVGPathElement>('[data-notches]')
   const spans = pool(host.querySelector('[data-words]'), () => document.createElement('span'))
   const placed: string[] = []
+  const line = host.querySelector<SVGRectElement>('[data-around]')
   const labels = pool(host.querySelector('[data-ticks]'), () => document.createElementNS(SVG, 'text'))
   return {
     paths: (paths) => {
@@ -53,6 +57,13 @@ export const createTimeInk = (host: HTMLElement): TimeInk => {
         if (placed[i] !== place) el.style.cssText = place
         placed[i] = place
       })
+    },
+    around: (box) => {
+      const { x, y, width, height } = box ?? { x: 0, y: 0, width: -OFF * 2, height: -OFF * 2 }
+      write(line, 'x', String(x - OFF))
+      write(line, 'y', String(y - OFF))
+      write(line, 'width', String(width + OFF * 2))
+      write(line, 'height', String(height + OFF * 2))
     },
     ticks: (ticks, at, end) => {
       write(notches, 'd', ticks.map((t) => boxPath(at(t), 0, 1, 10)).join(''))

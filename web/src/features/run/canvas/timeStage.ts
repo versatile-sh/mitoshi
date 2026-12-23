@@ -4,7 +4,7 @@ import { clamp } from '../../../lib/stats'
 import { isModalOpen } from '../../../ui'
 import { endOfGroup, rowAt, rowOf, stretchOfJob, topsOf, usualRow, type Entry } from '../timeline'
 import { listenHands, listenZoomKeys, type Spot } from './gestures'
-import { boxPath, hitIn, inkOf, type Hit, type Plot, type Scene } from './ink'
+import { boxOfPiece, boxPath, hitIn, inkOf, type Hit, type Plot, type Scene } from './ink'
 import { createRooms } from './rooms'
 import {
   fitSight,
@@ -48,6 +48,8 @@ export type TimeStage = {
   fit: () => void
   bring: (at: Stretch) => void
   under: (at: { clientX: number; clientY: number }) => Under | null
+  /** Which piece gets a line around it while the menu of its row is open. */
+  point: (at: Under | null) => void
 }
 
 type Parts = {
@@ -164,6 +166,7 @@ export const createTimeStage = (): TimeStage => {
   let gliding = 0
   let drawn = { top: 0, bottom: 0 }
   let known = 0
+  let pointed: { row: string; job: number; key: number } | null = null
 
   const ready = (): boolean => scene !== null && reach.span > 0 && reach.width > 0 && reach.height > 0
 
@@ -245,6 +248,13 @@ export const createTimeStage = (): TimeStage => {
     parts.ink.path('rule', seen.map((t) => boxPath(at(t), from, 1, tall)).join(''))
     parts.ink.path('now', scene.now === null ? '' : `M${at(scene.now) + 0.5} ${from}v${tall}`)
   }
+  const around = (plot: Plot): void => {
+    if (!parts || !scene) return
+    const i = pointed ? scene.entries.findIndex((e) => e.key === pointed?.row) : -1
+    parts.ink.around(
+      pointed && i >= 0 ? boxOfPiece(scene, tops, i, pointed, plot, (job) => piecesAt(job, plot.px)) : null,
+    )
+  }
   const paint = (): void => {
     if (!parts || !scene) return
     const plot = plotNow()
@@ -257,6 +267,7 @@ export const createTimeStage = (): TimeStage => {
     const { paths, words } = inkOf(scene, tops, rows, plot, (job) => piecesAt(job, plot.px))
     parts.ink.paths(paths)
     parts.ink.words(words)
+    if (pointed) around(plot)
     ticks(plot)
   }
   const scroll = (at: Parts): void => {
@@ -498,15 +509,20 @@ export const createTimeStage = (): TimeStage => {
       const entry = scene.entries[index]
       if (!entry || y < 0 || y > reach.rows) return null
       const low = said[index] === 'name' || said[index] === 'mark' || said[index] === 'block'
-      const x = clientX - left
-      const hit = x < 0 ? null : hitIn(scene, entry, x, plot, (job) => piecesAt(job, plot.px))
+      const at = { x: clientX - left, y: clientY - rows.top }
+      const hit = at.x < 0 ? null : hitIn(scene, tops, index, at, plot, (job) => piecesAt(job, plot.px))
       const box = {
-        left: low || !hit ? clientX - 1 : left + hit.left,
-        right: low || !hit ? clientX + 1 : left + hit.right,
+        left: low || !hit ? clientX - 1 : left + Math.max(0, hit.x),
+        right: low || !hit ? clientX + 1 : left + Math.min(plot.width, hit.x + hit.width),
         top: rows.top + (tops[index] ?? 0) * plot.row,
         bottom: rows.top + (tops[index + 1] ?? 0) * plot.row,
       }
       return { entry, low, hit, box }
+    },
+    point: (at) => {
+      const hit = at?.hit
+      pointed = at && hit?.on === 'piece' ? { row: at.entry.key, job: hit.job.id, key: hit.piece.key } : null
+      if (ready()) around(plotNow())
     },
   }
 }

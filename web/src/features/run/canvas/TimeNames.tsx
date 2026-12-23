@@ -9,6 +9,7 @@ import { groupLook, jobDuration } from '../derive'
 import { Moving } from '../Moving'
 import { isSmall, type Entry, type GroupEntry, type JobEntry, type StepEntry } from '../timeline'
 import { CacheNotes } from './CacheNotes'
+import { contextOfRow } from './context'
 import type { CacheCount } from './strip'
 
 const ranOf = (row: JobRow, drift: number): number => (row.kind === 'ran' ? jobDuration(row.job, drift) : 0)
@@ -165,6 +166,7 @@ const GroupName = ({ entry, view, caches, picked, wall, stop }: NameProps<GroupE
             <span className="tl-notes">
               {failed > 0 && !open ? <span className="strip-note is-fail">{failed} failed</span> : null}
               <CacheNotes
+                run={view.run}
                 caches={caches}
                 nameOf={(id) => lane.jobs.find((j) => j.id === id)?.name ?? lane.label}
               />
@@ -185,6 +187,7 @@ const JobName = ({ entry, view, caches, picked, wall, stop }: NameProps<JobEntry
       className={rowClass(entry, entry.nested ? 'is-nested' : '', picked ? 'is-picked' : '')}
       data-row={entry.key}
       data-tone={tone}
+      data-context={contextOfRow(entry, view.run)}
     >
       <div className="tl-cell">
         {expandable ? (
@@ -223,7 +226,7 @@ const JobName = ({ entry, view, caches, picked, wall, stop }: NameProps<JobEntry
               {name}
             </span>
             <span className="tl-notes">
-              <CacheNotes caches={caches} nameOf={() => job.name} />
+              <CacheNotes run={view.run} caches={caches} nameOf={() => job.name} />
             </span>
           </span>
           <Time entry={entry} view={view} />
@@ -237,7 +240,11 @@ const StepName = ({ entry, view, stop }: Pick<NameProps<StepEntry>, 'entry' | 'v
   const { job, bar } = entry
   const label = stepLabel(bar.name)
   return (
-    <li className={rowClass(entry, 'is-step', entry.nested ? 'is-nested' : '')} data-row={entry.key}>
+    <li
+      className={rowClass(entry, 'is-step', entry.nested ? 'is-nested' : '')}
+      data-row={entry.key}
+      data-context={contextOfRow(entry, view.run)}
+    >
       <div className="tl-cell">
         <button
           type="button"

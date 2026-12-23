@@ -46,8 +46,3 @@
 .budget-form > .field {
   max-inline-size: 24rem;
 }
-.budget-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}

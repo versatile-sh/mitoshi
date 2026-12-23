@@ -3,7 +3,7 @@ import type { JobView, StepView } from '../../../model/types'
 import { buildChart } from '../chart'
 import { entriesOf, stopsOf, topsOf } from '../timeline'
 import { job, view } from '../testViews'
-import { barHeight, boxPath, hitIn, inkOf, waitShows, type Plot, type Scene } from './ink'
+import { barHeight, boxOfPiece, boxPath, hitIn, inkOf, waitShows, type Plot, type Scene } from './ink'
 import { planOf } from './plan'
 import { stripOf, timedPieces } from './strip'
 
@@ -60,14 +60,15 @@ const draw = (scene: Scene, plot: Plot = usual) =>
 
 const boxes = (path: string | undefined): number => (path?.match(/M/g) ?? []).length
 
-const hit = (scene: Scene, row: number, x: number, plot: Plot = usual) => {
-  const entry = scene.entries[row]
-  if (!entry) throw new Error('no such row')
-  return hitIn(scene, entry, x, plot, (id) => {
+const piecesIn =
+  (scene: Scene, { px }: Plot) =>
+  (id: number) => {
     const strip = scene.strips.get(id)
-    return strip ? timedPieces(strip, plot.px) : []
-  })
-}
+    return strip ? timedPieces(strip, px) : []
+  }
+
+const hit = (scene: Scene, row: number, x: number, y = 20, plot: Plot = usual) =>
+  hitIn(scene, topsOf(scene.entries, 40), row, { x, y }, plot, piecesIn(scene, plot))
 
 describe('the height of a bar', () => {
   it('follows the row, leaves a gap and never goes away', () => {
@@ -139,8 +140,14 @@ describe('what is under the pointer', () => {
 
   it('is the piece at that time, or nothing in an empty place', () => {
     const scene = sceneOf([failing])
-    expect(hit(scene, 0, 150)).toMatchObject({ on: 'piece', job: 1, piece: { key: 1 } })
+    expect(hit(scene, 0, 150)).toMatchObject({ on: 'piece', job: { id: 1 }, piece: { key: 1 } })
     expect(hit(scene, 0, 700)).toBeNull()
+  })
+
+  it('is nothing on the name above the bars', () => {
+    const phone = { ...usual, above: 26 }
+    expect(hit(sceneOf([failing]), 0, 150, 12, phone)).toBeNull()
+    expect(hit(sceneOf([failing]), 0, 150, 32, phone)).toMatchObject({ on: 'piece' })
   })
 
   it('prefers a thin failure to its neighbours', () => {
@@ -148,16 +155,46 @@ describe('what is under the pointer', () => {
   })
 
   it('is the wait for a runner while that is shown', () => {
-    expect(hit(sceneOf([failing]), 0, 40)).toMatchObject({ on: 'wait', left: 0, right: 100 })
+    expect(hit(sceneOf([failing]), 0, 40)).toMatchObject({ on: 'wait', seconds: 10, x: 0, width: 99 })
     expect(hit(sceneOf([failing], { waits: false }), 0, 40)).toBeNull()
   })
 
-  it('is a folded matrix as a whole', () => {
-    const scene = sceneOf([
+  describe('in a folded matrix', () => {
+    const legs = [
       ran(1, 0, 10, { name: 'test (1)', group: 'test' }),
       ran(2, 5, 30, { name: 'test (2)', group: 'test' }),
-    ])
-    expect(hit(scene, 0, 200)).toMatchObject({ on: 'group', left: 0, right: 350 })
+    ]
+
+    it('is the job whose line is there', () => {
+      const scene = sceneOf(legs)
+      expect(hit(scene, 0, 80, 12)).toMatchObject({ on: 'piece', job: { id: 1 } })
+      expect(hit(scene, 0, 80, 28)).toMatchObject({ on: 'piece', job: { id: 2 } })
+    })
+
+    it('is the matrix as a whole where that job has nothing', () => {
+      expect(hit(sceneOf(legs), 0, 200, 12)).toMatchObject({ on: 'group', x: 0, width: 349 })
+    })
+
+    it('is the matrix as a whole when its lines are too close to tell', () => {
+      const many = Array.from({ length: 60 }, (_, i) =>
+        ran(i + 1, 0, 10, { name: `test (${i})`, group: 'test' }),
+      )
+      expect(hit(sceneOf(many), 0, 50, 30)).toMatchObject({ on: 'group' })
+    })
+  })
+})
+
+describe('the box of a piece', () => {
+  it('is where the piece is drawn, and none once it is gone', () => {
+    const scene = sceneOf([ran(1, 0, 10), ran(2, 10, 20)])
+    const tops = topsOf(scene.entries, 40)
+    const at = (id: number, key: number) =>
+      boxOfPiece(scene, tops, 1, { job: id, key }, usual, piecesIn(scene, usual))
+    const box = at(2, 1)
+    expect(box && boxPath(box.x, box.y, box.width, box.height)).toBe(
+      inkOf(scene, tops, { first: 1, last: 2 }, usual, piecesIn(scene, usual)).paths.get('work'),
+    )
+    expect(at(2, 9)).toBeNull()
   })
 })
 

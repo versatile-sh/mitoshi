@@ -218,7 +218,7 @@
 .cv-stage[data-detail='most'] .cv-world {
   --line-size: 8px;
 }
-.cv-stage:is([data-detail='most'], [data-detail='names']) .strip-cache.is-miss {
+.cv-stage:is([data-detail='most'], [data-detail='names']) .strip-cache {
   padding-block: 0;
   line-height: 1.1;
 }
