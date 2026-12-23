@@ -7,12 +7,13 @@ import { applyMdxPreset } from 'fumadocs-mdx/config';
 import { docsRoute } from './shared';
 import { codeThemes } from './code-themes';
 import { SpriteGlyph, glyphs } from '@/components/glyph-sprite';
+import { tableWidths } from '../../src/table-widths';
 
 export const docs = defineDocs({
   dir: 'content/docs',
   docs: {
     async: true,
-    mdxOptions: applyMdxPreset({ rehypeCodeOptions: { themes: codeThemes } }),
+    mdxOptions: applyMdxPreset({ rehypeCodeOptions: { themes: codeThemes }, rehypePlugins: (plugins) => [...plugins, tableWidths] }),
     schema: pageSchema.extend({ updated: z.string().optional() }),
   },
 });

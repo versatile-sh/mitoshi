@@ -72,24 +72,24 @@
   }
 }
 @media (min-width: 48rem) {
-  article.post:has(> .prose) {
+  article.post:not([id]) {
     --pane: 0px;
     margin-inline: var(--gutter);
   }
 }
 @media (min-width: 62rem) {
-  article.post:has(> .prose) {
+  article.post:not([id]) {
     --edge: 31.8cqw;
     grid-template-columns: [full-start] 31.8% [text-start] minmax(0, var(--text)) [text-end] minmax(0, 1fr) [full-end];
   }
-  article.post:has(> .prose) > h1 {
+  article.post:not([id]) > h1 {
     grid-column: full;
     max-width: 18em;
   }
-  article.post:has(> .prose) > .post-meta {
+  article.post:not([id]) > .post-meta {
     grid-area: 2 / full-start / auto / text-start;
   }
-  article.post:has(> .prose) > h1 + p {
+  article.post:not([id]) > h1 + p {
     grid-row: 2;
   }
 }

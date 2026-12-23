@@ -40,18 +40,23 @@
   --ok: #1a7642;
   --danger: #c8232f;
   --queued: #855700;
-  --chart-mem: #008f89;
+  --danger-fill: #c62a36;
 
-  --ghost: #f0f0f3;
-  --bar: #a9aab3;
-  --bar-prep: #d3d4da;
-  --wait: #d3d4da;
+  --bar-wait: #c07f00;
+  --bar-ready: #bbbcc5;
+  --bar-work: #7044e0;
+  --bar-bad: #d4323f;
+  --bar-was: #dfdfe5;
+  --freed: #f5f1fe;
+  --band: #f7f7f8;
+  --band-line: #dcdce2;
 
   --selection: rgb(112 68 224 / 0.22);
   --scrim: rgb(1 1 1 / 0.4);
 
   --radius-key: 0.375rem;
   --radius-panel: 0.5rem;
+  --radius-window: 0.75rem;
   --hairline: 1px;
 
   --text-meta: 0.75rem;
@@ -61,7 +66,7 @@
   --text-lead: clamp(1.0625rem, 0.98rem + 0.4vw, 1.25rem);
   --text-h3: clamp(1.125rem, 1.05rem + 0.35vw, 1.375rem);
   --text-h2: clamp(2rem, 1.3rem + 2.9vw, 4rem);
-  --text-hero: clamp(2rem, min(11.4vw, 10.6svh), 6rem);
+  --text-hero: clamp(2rem, min(10.2vw, 8.9svh), 5rem);
   --tracking-tight: -0.02em;
   --tracking-display: -0.035em;
 
@@ -76,10 +81,11 @@
   --space-9: clamp(4.5rem, 3rem + 4vw, 7rem);
 
   --frame: 84rem;
-  --gutter: max(clamp(1rem, 4.4vw, 4rem), (100vw - var(--frame)) / 2);
-  --span: calc(100vw - 2 * var(--gutter));
+  --side: clamp(1rem, 4.4vw, 4rem);
+  --gutter: max(var(--side), (100% - var(--frame)) / 2);
+  --span: min(100vw - 2 * var(--side), var(--frame));
   --pad: clamp(1rem, 0.5rem + 1.6vw, 2rem);
-  --out: var(--gutter);
+  --out: var(--side);
   --header-h: 3.5rem;
   --control-md: 2.75rem;
   --control-sm: 2.25rem;
@@ -90,8 +96,7 @@
   --icon-inline: 1.125em;
   --logo-mark: 1.25rem;
   --logo-word: 1rem;
-  --col-chips: 14rem;
-  --col-copy: 5.5rem;
+  --letter: 0.5rem;
   --underline-offset: 0.25em;
 
   --color-fd-background: var(--canvas);
@@ -138,12 +143,16 @@
   --ok: #45b36b;
   --danger: #f7616a;
   --queued: #e5ab3a;
-  --chart-mem: #05b4b5;
+  --danger-fill: #c62a36;
 
-  --ghost: #17171a;
-  --bar: #6b6c75;
-  --bar-prep: #3a3a40;
-  --wait: #36363b;
+  --bar-wait: #e5ab3a;
+  --bar-ready: #51525b;
+  --bar-work: #8b5cf6;
+  --bar-bad: #f2545f;
+  --bar-was: #222227;
+  --freed: #130e20;
+  --band: #0b0b0d;
+  --band-line: #27272a;
 
   --selection: rgb(139 92 246 / 0.38);
   --scrim: rgb(1 1 1 / 0.7);

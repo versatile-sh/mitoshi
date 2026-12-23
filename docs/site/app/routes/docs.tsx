@@ -38,9 +38,10 @@ async function pageData(params: { '*'?: string }) {
   const crumbs = getBreadcrumbItems(page.url, source.getPageTree(), { includePage: true, includeRoot: true })
     .filter((c) => typeof c.name === 'string' && c.url)
     .map((c) => ({ name: c.name as string, path: c.url! }));
+  const contents = await docs.getPage(page.path)?.load();
   const near = findNeighbour(source.getPageTree(), page.url);
   const link = (item?: Item) => (item && typeof item.name === 'string' ? { name: item.name, url: item.url, description: typeof item.description === 'string' ? item.description : undefined } : undefined);
-  return { path: page.path, neighbours: { previous: link(near.previous), next: link(near.next) }, url: page.url, title: page.data.title, description: page.data.description ?? '', updated: page.data.updated, crumbs };
+  return { path: page.path, hasContents: Boolean(contents?.toc.length), neighbours: { previous: link(near.previous), next: link(near.next) }, url: page.url, title: page.data.title, description: page.data.description ?? '', updated: page.data.updated, crumbs };
 }
 
 export function loader({ params }: Route.LoaderArgs) {
@@ -69,7 +70,7 @@ function Content({ path, neighbours }: { path: string; neighbours: Neighbours })
     <DocsPage toc={toc} full={page.full} breadcrumb={{ enabled: false }} footer={{ items: neighbours }}>
       <DocsTitle id="main">{page.title}</DocsTitle>
       <DocsDescription>{page.description}</DocsDescription>
-      <DocsBody>
+      <DocsBody className={path === 'index.mdx' ? 'has-rows' : undefined}>
         <Mdx components={useMDXComponents()} />
       </DocsBody>
     </DocsPage>
@@ -81,7 +82,7 @@ export default function Page({ loaderData }: Route.ComponentProps) {
   useEffect(() => preloadAllDocsPages(), []);
   return (
     <>
-      <DocsLayout {...base} nav={{ ...base.nav, mode: 'top' }} slots={{ header: DocsHeader }} tabs={false} tree={pageTree}>
+      <DocsLayout {...base} nav={{ ...base.nav, mode: 'top' }} slots={{ header: DocsHeader }} tabs={false} tree={pageTree} containerProps={{ className: loaderData.hasContents ? undefined : 'no-contents' }}>
         <Content path={loaderData.path} neighbours={loaderData.neighbours} />
       </DocsLayout>
       <SiteFooter />

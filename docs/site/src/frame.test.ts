@@ -31,7 +31,7 @@ const tokens = Object.fromEntries(
 function pixels(text: string, window: number): number {
   let flat = text;
   while (flat.includes('var(')) flat = flat.replace(/var\((--[\w-]+)\)/g, (_, name: string) => `(${tokens[name]})`);
-  flat = flat.replace(/([\d.]+)rem/g, (_, n: string) => String(Number(n) * 16)).replace(/([\d.]+)vw/g, (_, n: string) => String((Number(n) * window) / 100));
+  flat = flat.replace(/([\d.]+)rem/g, (_, n: string) => String(Number(n) * 16)).replace(/([\d.]+)(vw|%)/g, (_, n: string) => String((Number(n) * window) / 100));
   const parts = flat.match(/[\d.]+|[a-z]+|[-+*/(),]/g) ?? [];
   const list = (): number[] => {
     const all = [sum()];
@@ -79,19 +79,24 @@ describe('the frame of the site', () => {
       '.hero-say',
       '.run',
       ':where(.landing main > section:not(.hero))',
-      '#nd-notebook-layout',
       '.blog-head',
       '.blog-list',
-      'article.post:has(> .prose)',
+      'article.post:not([id])',
       '.not-found',
     ];
     const kept = (block: string) => rules.some((rule) => rule.selector === block && /(margin|padding)[\w-]*:[^;]*var\(--gutter\)/.test(rule.body));
     expect(blocks.filter((block) => !kept(block))).toEqual([]);
   });
 
+  it('holds the three panes of the docs, which stand on a grid of their own', () => {
+    const docs = rules.filter((rule) => rule.selector === '#nd-notebook-layout').map((rule) => rule.body).join('\n');
+    expect(docs).toContain('--fd-layout-width: calc(var(--frame) + var(--space-2))');
+    expect(docs).toContain('padding-inline: calc(var(--side) - var(--space-2)) var(--side)');
+  });
+
   it('is left only on a phone', () => {
     const across = '#nd-notebook-layout > .site-header';
-    const out = rules.filter((rule) => rule.body.includes('var(--gutter) * -1') && rule.selector !== across && !rule.around.includes('(max-width: 47.99rem)'));
+    const out = rules.filter((rule) => /var\(--(gutter|side)\) \* -1/.test(rule.body) && rule.selector !== across && !rule.around.includes('(max-width: 47.99rem)'));
     expect(out.map((rule) => `${rule.file} ${rule.selector}`)).toEqual([]);
   });
 });
