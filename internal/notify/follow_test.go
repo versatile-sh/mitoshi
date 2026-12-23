@@ -17,7 +17,7 @@ func endedRun(conclusion string) (notify.RunInfo, notify.FollowedRun) {
 		URL: "https://github.com/acme/app/actions/runs/50322554217",
 	}, notify.FollowedRun{
 		Number: 1117, StartedAt: now.Add(-1300 * time.Second), EndedAt: now, DurationS: 1300, JobsTotal: 28, JobsFailed: 3, FirstFailure: "test (28), step <Run>",
-		Page: "http://127.0.0.1:7788/#/run/acme/app/50322554217/2",
+		Page: "http://127.0.0.1:7788/run/acme/app/50322554217/2",
 	}
 }
 
@@ -41,7 +41,7 @@ func TestAFollowedRunTellsTheChosenSinkHowItEnded(t *testing.T) {
 	want := "*ci failed in acme/app after 21m 40s*\n" +
 		"#1117 fix: &lt;!channel&gt; of a cart | *all*, on fix/674\n" +
 		"3 of 28 jobs failed, first test (28), step &lt;Run&gt;\n" +
-		"<http://127.0.0.1:7788/#/run/acme/app/50322554217/2|Open in Mitoshi> · <https://github.com/acme/app/actions/runs/50322554217|Open on GitHub>"
+		"<http://127.0.0.1:7788/run/acme/app/50322554217/2|Open in Mitoshi> · <https://github.com/acme/app/actions/runs/50322554217|Open on GitHub>"
 	if got := slackSays(t, rec.next(t)); got != want {
 		t.Errorf("text =\n%s\nwant\n%s", got, want)
 	}
@@ -65,7 +65,7 @@ func TestTheEndOfAFollowedRunSaysWhatIsKnown(t *testing.T) {
 		"no name":    {notify.RunInfo{Conclusion: "timed_out"}, notify.FollowedRun{DurationS: -5, JobsFailed: 1, JobsTotal: 1}, "*A run timed out in acme/app after 0s*\n#9\n1 of 1 job failed"},
 		"new word":   {notify.RunInfo{Workflow: "ci", Conclusion: "action_required"}, notify.FollowedRun{DurationS: 60}, "*ci ended with action_required in acme/app after 1m 00s*\n#9"},
 		"bad links":  {notify.RunInfo{Workflow: "ci", Conclusion: "success", URL: "https://x/|y>"}, notify.FollowedRun{Page: "javascript:alert(1)"}, "*ci passed in acme/app after 0s*\n#9"},
-		"plain http": {notify.RunInfo{Workflow: "ci", Conclusion: "success", URL: "http://github.com/x"}, notify.FollowedRun{Page: "https://ci.acme.dev/#/run/acme/app/9/1"}, "*ci passed in acme/app after 0s*\n#9\n<https://ci.acme.dev/#/run/acme/app/9/1|Open in Mitoshi>"},
+		"plain http": {notify.RunInfo{Workflow: "ci", Conclusion: "success", URL: "http://github.com/x"}, notify.FollowedRun{Page: "https://ci.acme.dev/run/acme/app/9/1"}, "*ci passed in acme/app after 0s*\n#9\n<https://ci.acme.dev/run/acme/app/9/1|Open in Mitoshi>"},
 	} {
 		tc.run.Repo, tc.run.ID, tc.run.Attempt = "acme/app", 9, 1
 		if err := n.SendFollowed(t.Context(), "team", tc.run, tc.end); err != nil {
