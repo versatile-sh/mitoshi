@@ -64,7 +64,8 @@ shows the delivery days
 shows the cost of express delivery
 pays with a new card
 pays with a saved card
-pays with a gift card @51
+pays with another card @51
+pays with a gift card @60
 pays on delivery
 pays in two parts
 refuses a card that has expired
@@ -74,7 +75,6 @@ keeps the basket when the payment fails
 sends a receipt by email
 shows the number of the order
 orders without an account
-orders as a gift
 
 tests/home.spec.ts | Home
 shows the offers of the week

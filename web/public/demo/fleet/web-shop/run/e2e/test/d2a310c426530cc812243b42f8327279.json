@@ -4,9 +4,9 @@
  "unavailable": [
   "shards"
  ],
- "test": {"id":"d2a310c426530cc812243b42f8327279","spec":"tests/cards.spec.ts","project":"","title_path":["Saved cards","marks one card as the usual one"],"line":25,"outcome":"passed","expected":"passed","duration_ms":3217,"retries":0,"media_count":0,"pictures":0},
+ "test": {"id":"d2a310c426530cc812243b42f8327279","spec":"tests/cards.spec.ts","project":"","title_path":["Saved cards","marks one card as the usual one"],"line":25,"outcome":"passed","expected":"passed","duration_ms":3219,"retries":0,"media_count":0,"pictures":0},
  "attempts": [
-  {"retry":0,"status":"passed","started_at":"2026-12-18T15:46:11.261Z","duration_ms":3217,"worker":0,"parallel":0,"machine":"browser-tests","errors":[],"steps":[{"title":"Before Hooks","category":"hook","depth":0,"offset_ms":58,"duration_ms":210},{"title":"Navigate to \"/account/cards\"","category":"pw:api","depth":0,"offset_ms":326,"duration_ms":740},{"title":"Expect \"toBeVisible\"","category":"expect","depth":0,"offset_ms":1124,"duration_ms":1817},{"title":"After Hooks","category":"hook","depth":0,"offset_ms":2999,"duration_ms":160}],"media":[]}
+  {"retry":0,"status":"passed","started_at":"2026-12-18T15:46:11.312Z","duration_ms":3219,"worker":0,"parallel":0,"machine":"browser-tests","errors":[],"steps":[{"title":"Before Hooks","category":"hook","depth":0,"offset_ms":58,"duration_ms":210},{"title":"Navigate to \"/account/cards\"","category":"pw:api","depth":0,"offset_ms":326,"duration_ms":740},{"title":"Expect \"toBeVisible\"","category":"expect","depth":0,"offset_ms":1124,"duration_ms":1819},{"title":"After Hooks","category":"hook","depth":0,"offset_ms":3001,"duration_ms":160}],"media":[]}
  ],
  "spec_media": []
 }

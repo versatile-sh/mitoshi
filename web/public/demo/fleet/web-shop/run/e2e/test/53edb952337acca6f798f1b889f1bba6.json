@@ -4,9 +4,9 @@
  "unavailable": [
   "shards"
  ],
- "test": {"id":"53edb952337acca6f798f1b889f1bba6","spec":"tests/basket.spec.ts","project":"","title_path":["Basket","keeps the products after signing in"],"line":73,"outcome":"passed","expected":"passed","duration_ms":2328,"retries":0,"media_count":0,"pictures":0},
+ "test": {"id":"53edb952337acca6f798f1b889f1bba6","spec":"tests/basket.spec.ts","project":"","title_path":["Basket","keeps the products after signing in"],"line":73,"outcome":"passed","expected":"passed","duration_ms":2329,"retries":0,"media_count":0,"pictures":0},
  "attempts": [
-  {"retry":0,"status":"passed","started_at":"2026-12-18T15:45:36.179Z","duration_ms":2328,"worker":0,"parallel":0,"machine":"browser-tests","errors":[],"steps":[{"title":"Before Hooks","category":"hook","depth":0,"offset_ms":58,"duration_ms":210},{"title":"Navigate to \"/basket\"","category":"pw:api","depth":0,"offset_ms":326,"duration_ms":740},{"title":"Expect \"toBeVisible\"","category":"expect","depth":0,"offset_ms":1124,"duration_ms":927},{"title":"After Hooks","category":"hook","depth":0,"offset_ms":2110,"duration_ms":160}],"media":[]}
+  {"retry":0,"status":"passed","started_at":"2026-12-18T15:45:36.215Z","duration_ms":2329,"worker":0,"parallel":0,"machine":"browser-tests","errors":[],"steps":[{"title":"Before Hooks","category":"hook","depth":0,"offset_ms":58,"duration_ms":210},{"title":"Navigate to \"/basket\"","category":"pw:api","depth":0,"offset_ms":326,"duration_ms":740},{"title":"Expect \"toBeVisible\"","category":"expect","depth":0,"offset_ms":1124,"duration_ms":929},{"title":"After Hooks","category":"hook","depth":0,"offset_ms":2111,"duration_ms":160}],"media":[]}
  ],
  "spec_media": []
 }

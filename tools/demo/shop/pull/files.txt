@@ -2,11 +2,7 @@
 @@ -0,0 +1,22 @@
 +import type { Card } from '../account/cards'
 +
-+type Props = {
-+  cards: readonly Card[]
-+  chosen: string
-+  onChoose: (id: string) => void
-+}
++type Props = { cards: readonly Card[]; chosen: string; onChoose: (id: string) => void }
 +
 +export const SavedCards = ({ cards, chosen, onChoose }: Props) => (
 +  <fieldset>
@@ -20,6 +16,10 @@
 +        </small>
 +      </label>
 +    ))}
++    <label>
++      <input type="radio" name="card" checked={chosen === 'new'} onChange={() => onChoose('new')} />
++      Another card
++    </label>
 +  </fieldset>
 +)
 == modified src/checkout/Checkout.tsx
@@ -67,18 +67,25 @@
    if (!paid.ok) return new Response('declined', { status: 402 })
    await orders.markPaid(order.id, paid.reference)
 == modified tests/checkout.spec.ts
-@@ -38,6 +38,16 @@ test.describe('Checkout', () => {
-     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Order confirmed')
+@@ -40,6 +40,7 @@ test.describe('Checkout', () => {
+ 
+   test('pays with a saved card', async ({ page }) => {
+     await page.goto('/checkout')
++    await page.getByRole('radio', { name: 'Card ending in 4242' }).check()
+     await page.getByLabel('Security code').fill('123')
+     await page.getByRole('button', { name: 'Pay now' }).click()
+ 
+@@ -47,6 +48,15 @@ test.describe('Checkout', () => {
+     await expect(page).toHaveScreenshot('order-confirmed.png')
    })
  
-+  test('pays with a saved card', async ({ page }) => {
++  test('pays with another card', async ({ page }) => {
 +    await page.goto('/checkout')
-+    await page.getByRole('radio', { name: 'Card ending in 4242' }).check()
-+    await page.getByLabel('Security code').fill('123')
++    await page.getByRole('radio', { name: 'Another card' }).check()
++    await page.getByLabel('Card number').fill('5555 5555 5555 4444')
++    await page.getByLabel('Security code').fill('456')
 +    await page.getByRole('button', { name: 'Pay now' }).click()
-+
-+    await expect.soft(page.getByRole('heading', { level: 1 })).toHaveText('Order confirmed')
-+    await expect(page).toHaveScreenshot('order-confirmed.png')
++    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Order confirmed')
 +  })
 +
    test('pays with a gift card', async ({ page }) => {

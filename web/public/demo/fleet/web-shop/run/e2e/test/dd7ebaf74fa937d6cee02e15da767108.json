@@ -4,9 +4,9 @@
  "unavailable": [
   "shards"
  ],
- "test": {"id":"dd7ebaf74fa937d6cee02e15da767108","spec":"tests/menu.spec.ts","project":"","title_path":["Menu","goes back to the home page"],"line":25,"outcome":"passed","expected":"passed","duration_ms":5415,"retries":0,"media_count":0,"pictures":0},
+ "test": {"id":"dd7ebaf74fa937d6cee02e15da767108","spec":"tests/menu.spec.ts","project":"","title_path":["Menu","goes back to the home page"],"line":25,"outcome":"passed","expected":"passed","duration_ms":5417,"retries":0,"media_count":0,"pictures":0},
  "attempts": [
-  {"retry":0,"status":"passed","started_at":"2026-12-18T15:49:28.646Z","duration_ms":5415,"worker":2,"parallel":0,"machine":"browser-tests","errors":[],"steps":[{"title":"Before Hooks","category":"hook","depth":0,"offset_ms":58,"duration_ms":210},{"title":"Navigate to \"/\"","category":"pw:api","depth":0,"offset_ms":326,"duration_ms":740},{"title":"Expect \"toBeVisible\"","category":"expect","depth":0,"offset_ms":1124,"duration_ms":4015},{"title":"After Hooks","category":"hook","depth":0,"offset_ms":5197,"duration_ms":160}],"media":[]}
+  {"retry":0,"status":"passed","started_at":"2026-12-18T15:49:28.549Z","duration_ms":5417,"worker":2,"parallel":0,"machine":"browser-tests","errors":[],"steps":[{"title":"Before Hooks","category":"hook","depth":0,"offset_ms":58,"duration_ms":210},{"title":"Navigate to \"/\"","category":"pw:api","depth":0,"offset_ms":326,"duration_ms":740},{"title":"Expect \"toBeVisible\"","category":"expect","depth":0,"offset_ms":1124,"duration_ms":4016},{"title":"After Hooks","category":"hook","depth":0,"offset_ms":5199,"duration_ms":160}],"media":[]}
  ],
  "spec_media": []
 }

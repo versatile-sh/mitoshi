@@ -163,19 +163,24 @@ type writer struct {
 	handler http.Handler
 	names   map[string]bool
 	kept    []string
+	past    *writer
 	err     error
 }
 
 func newWriter(w *world, dir string) *writer {
+	return &writer{w: w, dir: dir, handler: handlerOf(w, nil), names: map[string]bool{}}
+}
+
+func handlerOf(w *world, memory model.Store) http.Handler {
 	names := make([]string, len(w.repos))
 	for i, r := range w.repos {
 		names[i] = r.full
 	}
 	srv := server.New(server.Deps{
-		Hub: w, Source: w, Samples: w, PRs: w, Workflows: w, UI: fstest.MapFS{"index.html": {Data: []byte("<!doctype html>")}},
+		Hub: w, Source: w, Samples: w, PRs: w, Workflows: w, Store: memory, UI: fstest.MapFS{"index.html": {Data: []byte("<!doctype html>")}},
 		Now: func() time.Time { return now }, Logger: slog.New(slog.DiscardHandler),
 	}, server.Options{Repos: names, Scan: api.Scan{PerRepo: 500, Total: 5000}})
-	return &writer{w: w, dir: dir, handler: srv.Handler(), names: map[string]bool{}}
+	return srv.Handler()
 }
 
 func (g *writer) get(path string, params ...string) []byte {
@@ -322,12 +327,15 @@ func (g *writer) run(base string, r *simRepo) {
 	s := shown(r)
 	ask := []string{"repo", r.full, "id", strconv.FormatInt(s.run.ID, 10), "attempt", "1"}
 	g.json(base+"run.json", g.get("run", ask...))
-	for _, part := range []string{"graph", "diagnosis", "attempts", "annotations", "artifacts", "workflow", "tests", "e2e", "e2e/timeline", "e2e/compare", "e2e/causes", "interface", "a11y"} {
+	for _, part := range []string{"graph", "diagnosis", "attempts", "annotations", "artifacts", "workflow", "tests", "interface", "a11y"} {
 		g.json(base+"run/"+part+".json", g.get("run/"+part, ask...))
+	}
+	for _, part := range []string{"e2e", "e2e/timeline", "e2e/compare", "e2e/causes"} {
+		g.json(base+"run/"+part+".json", g.recall(r, "run/"+part, ask...))
 	}
 	if r.spec.name == shopName {
 		g.json(base+"run/cache.json", g.get("run/cache", ask...))
-		g.tests(base, s, ask)
+		g.tests(base, r, s, ask)
 	}
 	samples, _ := g.w.Samples(context.Background(), s.run)
 	for _, j := range s.run.Jobs {
@@ -338,21 +346,6 @@ func (g *writer) run(base string, r *simRepo) {
 			list = []model.Sample{}
 		}
 		g.value("samples/"+name+".json", list)
-	}
-}
-
-func (g *writer) tests(base string, s *simRun, ask []string) {
-	rec, err := g.w.E2EReport(context.Background(), s.run, nil)
-	if err != nil && g.err == nil {
-		g.err = err
-	}
-	for _, r := range rec.Runs {
-		if r.Run.Framework != model.E2EPlaywright {
-			continue
-		}
-		for _, t := range r.Tests {
-			g.json(base+"run/e2e/test/"+t.Test.ID+".json", g.get("run/e2e/test", append(slices.Clone(ask), "test", t.Test.ID)...))
-		}
 	}
 }
 
@@ -367,7 +360,7 @@ func (g *writer) pulls(r *simRepo) {
 		g.json("pr/context-"+n+".json", g.get("pr/context", ask...))
 		g.json("pr/files-"+n+".json", g.get("pr/files", ask...))
 		if p.branch == savedCard && r.spec.name == shopName {
-			g.json("pr/e2e-"+n+".json", g.get("pr/e2e", ask...))
+			g.json("pr/e2e-"+n+".json", g.recall(r, "pr/e2e", ask...))
 			g.json("pr/runs-"+n+".json", g.get("pr/runs", ask...))
 		} else {
 			g.value("pr/e2e-"+n+".json", map[string]any{"repo": r.full, "number": p.number, "sha": r.headOf(p), "runs": []any{}, "reading": 0, "looking": 0, "not_read": 0})

@@ -2,11 +2,13 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -133,6 +135,7 @@ func TestTheShopRunTellsHitsFromMisses(t *testing.T) {
 func TestTheShopRunHoldsItsTests(t *testing.T) {
 	t.Parallel()
 	g, _ := shopWriter(t)
+	g = g.remembering(g.w.repo(shopRepo))
 	report := answer[model.E2ERunReport](t, g, "run/e2e")
 	totals := map[string]string{}
 	for _, r := range report.Runs {
@@ -153,6 +156,9 @@ func TestTheShopRunHoldsItsTests(t *testing.T) {
 			if media == 0 {
 				t.Errorf("%v has no picture", x.TitlePath)
 			}
+			if x.Outcome == model.E2EFailed && x.Failure != model.E2EFailureNew {
+				t.Errorf("%v is %q, though it passes on the main branch", x.TitlePath, x.Failure)
+			}
 		}
 	}
 	want := map[string]string{
@@ -164,6 +170,71 @@ func TestTheShopRunHoldsItsTests(t *testing.T) {
 		if totals[tool] != totalsOf {
 			t.Errorf("%s: %q, want %q (all: %v)", tool, totals[tool], totalsOf, totals)
 		}
+	}
+}
+
+func TestThePullRequestOfTheShopAddsOneTestAndBreaksAnother(t *testing.T) {
+	t.Parallel()
+	g, _ := shopWriter(t)
+	titles := func(d *model.E2EDelta) (out []string) {
+		if d != nil {
+			for _, x := range d.Tests {
+				out = append(out, strings.Join(x.TitlePath, " › "))
+			}
+		}
+		return out
+	}
+	for _, r := range answer[model.E2EComparison](t, g.remembering(g.w.repo(shopRepo)), "run/e2e/compare").Runs {
+		var broken, added, late []string
+		if r.Framework == model.E2EPlaywright {
+			broken, added, late = []string{declinedCard.test}, []string{addedTest}, []string{lateSearch.test}
+		}
+		if got := titles(r.Failed.New); !slices.Equal(got, broken) {
+			t.Errorf("%s broke %v, want %v", r.Framework, got, broken)
+		}
+		if got := titles(r.Added); !slices.Equal(got, added) {
+			t.Errorf("%s has %v added, want %v", r.Framework, got, added)
+		}
+		if got := titles(r.Flaky.Known); !slices.Equal(got, late) || len(titles(r.Flaky.New)) > 0 {
+			t.Errorf("%s has %v flaky as on the main branch and %v flaky for the first time, want %v and none", r.Framework, got, titles(r.Flaky.New), late)
+		}
+	}
+}
+
+func TestTheShopRemembersWhatItsTestsDidBefore(t *testing.T) {
+	t.Parallel()
+	g, s := shopWriter(t)
+	r := g.w.repo(shopRepo)
+	past := g.remembering(r)
+	rec, err := g.w.E2EReport(context.Background(), s.run, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	said := map[string]string{}
+	for _, x := range rec.Runs {
+		for _, test := range x.Tests {
+			if test.Test.Outcome == model.E2EPassed {
+				continue
+			}
+			var h model.E2EHistory
+			if err := json.Unmarshal(past.get(pastFolder, "repo", r.full, "test", test.Test.ID), &h); err != nil {
+				t.Fatal(err, past.err)
+			}
+			outcomes := make([]string, 0, len(h.Results))
+			for _, one := range h.Results {
+				outcomes = append(outcomes, string(one.Outcome))
+			}
+			said[strings.Join(test.Test.TitlePath, " > ")] = strings.Join(outcomes, " ")
+			if h.Results[0].RunID != savedCardRun {
+				t.Errorf("%v starts at run %d", test.Test.TitlePath, h.Results[0].RunID)
+			}
+		}
+	}
+	if got := said["Checkout > pays with a saved card"]; got != "failed"+strings.Repeat(" passed", pastRuns-1) {
+		t.Errorf("the saved card did %q", got)
+	}
+	if got := said["Search > finds a product by its name"]; strings.Count(got, "flaky") < 2 || strings.Count(got, "passed") < 10 || strings.Contains(got, "failed") {
+		t.Errorf("the search did %q", got)
 	}
 }
 
@@ -224,13 +295,13 @@ func TestTheShopSpeaksPlainWords(t *testing.T) {
 func filesUnder(t *testing.T, dir string) map[string][]byte {
 	t.Helper()
 	out := map[string][]byte{}
-	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir(dir, func(file string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
-		name, err := filepath.Rel(dir, path)
+		name, err := filepath.Rel(dir, file)
 		if err == nil {
-			out[filepath.ToSlash(name)], err = os.ReadFile(path)
+			out[filepath.ToSlash(name)], err = os.ReadFile(file)
 		}
 		return err
 	})
@@ -258,8 +329,14 @@ func TestOneRepositoryLeavesTheFilesOfTheOthersAlone(t *testing.T) {
 	for _, p := range g.w.repo(shopRepo).pulls() {
 		names += `|^pr/(.+-)?` + strconv.Itoa(p.number) + `\.json$`
 	}
-	mine := regexp.MustCompile(names)
 	after := filesUnder(t, dir)
+	for name, data := range after {
+		var past model.E2EHistory
+		if path.Dir(name) == pastFolder && json.Unmarshal(data, &past) == nil && past.Repo == shopRepo {
+			names += `|^` + regexp.QuoteMeta(name) + `$`
+		}
+	}
+	mine := regexp.MustCompile(names)
 	for name, data := range before {
 		if now, ok := after[name]; !mine.MatchString(name) && (!ok || !bytes.Equal(now, data)) {
 			t.Errorf("%s changed", name)

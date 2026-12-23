@@ -32,7 +32,8 @@ type fields map[string]any
 
 var shopSizes = map[string]int64{"shop-build": 40265318, "unit-tests": 21874, "api-tests": 3318, "browser-tests": 3892417}
 
-func shopUploads(run model.Run, dir string) ([]upload, error) {
+func shopUploads(s *simRun, dir string) ([]upload, error) {
+	run := s.run
 	var out []upload
 	for _, u := range []struct{ job, step, saved, name string }{
 		{"Build", "", "Save the build", "shop-build"},
@@ -47,7 +48,7 @@ func shopUploads(run model.Run, dir string) ([]upload, error) {
 		at, gone := *saved.CompletedAt, saved.CompletedAt.AddDate(0, 0, keptDays)
 		up := upload{Artifact: model.Artifact{ID: run.ID%1e6*10 + int64(len(out)), Name: u.name, SizeBytes: shopSizes[u.name], CreatedAt: &at, ExpiresAt: &gone}}
 		if step, ok := stepOf(run, u.job, u.step); ok {
-			data, err := reportOf(run, step, dir)
+			data, err := reportOf(run, step, s.cause, dir)
 			if err != nil {
 				return nil, err
 			}
@@ -69,7 +70,7 @@ func stepOf(run model.Run, job, step string) (model.Step, bool) {
 	return model.Step{}, false
 }
 
-func reportOf(run model.Run, step model.Step, dir string) ([]byte, error) {
+func reportOf(run model.Run, step model.Step, cause *causeSpec, dir string) ([]byte, error) {
 	begin, seconds := *step.StartedAt, lasted(step)
 	switch step.Name {
 	case unitTests:
@@ -77,9 +78,8 @@ func reportOf(run model.Run, step model.Step, dir string) ([]byte, error) {
 	case apiTests:
 		return zipped("api-tests.xml", func(b *bytes.Buffer) error { return nodeReport(b, apiRun(seconds)) })
 	}
-	var cause *causeSpec
-	if step.Conclusion == model.ConclusionFailure {
-		cause = &causeSpec{browser: declinedCard}
+	if step.Conclusion != model.ConclusionFailure {
+		cause = nil
 	}
 	return playwrightReport(browserRun(run, seconds, cause), begin, seconds, step.Conclusion, dir)
 }

@@ -72,7 +72,7 @@ func webShop() repoSpec {
 	return repoSpec{
 		name: shopName,
 		workflows: []workflowSpec{
-			{name: "ci", number: 3406, on: "all", drift: rampSince(4.5, 1.04), jobs: shopJobs(), text: shopText("ci.yml"), log: shopLog},
+			{name: "ci", number: toldNumber, on: "all", drift: rampSince(4.5, 1.04), jobs: shopJobs(), text: shopText("ci.yml"), log: shopLog},
 		},
 		causes: []causeSpec{
 			{id: "declined-card", job: "Browser tests", step: browserTests, on: "none", browser: declinedCard},

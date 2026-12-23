@@ -20,6 +20,10 @@ const (
 	apiClose     = 0.8
 
 	checkout = "/home/runner/work/web-shop/web-shop/"
+
+	toldNumber = 3406
+	lateEvery  = 6
+	addedTest  = "Checkout › pays with another card"
 )
 
 type testTry struct {
@@ -121,11 +125,15 @@ func weight(parts ...string) float64 {
 	return 0.7 + math.Exp(0.9+0.5*rngOf(parts...).NormFloat64())
 }
 
+func searchIsLate(number int) bool {
+	return number == toldNumber || number%lateEvery == (toldNumber-1)%lateEvery
+}
+
 func browserRun(run model.Run, seconds float64, cause *causeSpec) []testFile {
 	files := copyOf(browserList())
 	if run.Branch != savedCard {
 		for i, f := range files {
-			files[i].tests = slices.DeleteFunc(f.tests, func(t testCase) bool { return f.suite+" › "+t.title == declinedCard.test })
+			files[i].tests = slices.DeleteFunc(f.tests, func(t testCase) bool { return f.suite+" › "+t.title == addedTest })
 		}
 	}
 	left := seconds - browserBegin - browserClose
@@ -137,7 +145,7 @@ func browserRun(run model.Run, seconds float64, cause *causeSpec) []testFile {
 			switch {
 			case cause != nil && cause.browser.test == name:
 				t.tries, t.broken = []testTry{{took: 11.9, failed: true}, {took: 11.6, failed: true}}, cause.browser
-			case run.ID == savedCardRun && name == lateSearch.test:
+			case searchIsLate(run.Number) && name == lateSearch.test:
 				t.tries, t.broken = []testTry{{took: 8.4, failed: true}, {took: 3.1}}, lateSearch
 			default:
 				total += weight(f.path, t.title)

@@ -4,9 +4,9 @@
  "unavailable": [
   "shards"
  ],
- "test": {"id":"a5b94f953c8c8381dc4d0709c1a08f4f","spec":"tests/address.spec.ts","project":"","title_path":["Addresses","adds an address"],"line":9,"outcome":"passed","expected":"passed","duration_ms":2256,"retries":0,"media_count":0,"pictures":0},
+ "test": {"id":"a5b94f953c8c8381dc4d0709c1a08f4f","spec":"tests/address.spec.ts","project":"","title_path":["Addresses","adds an address"],"line":9,"outcome":"passed","expected":"passed","duration_ms":2257,"retries":0,"media_count":0,"pictures":0},
  "attempts": [
-  {"retry":0,"status":"passed","started_at":"2026-12-18T15:44:39.797Z","duration_ms":2256,"worker":0,"parallel":0,"machine":"browser-tests","errors":[],"steps":[{"title":"Before Hooks","category":"hook","depth":0,"offset_ms":58,"duration_ms":210},{"title":"Navigate to \"/account/addresses\"","category":"pw:api","depth":0,"offset_ms":326,"duration_ms":740},{"title":"Expect \"toBeVisible\"","category":"expect","depth":0,"offset_ms":1124,"duration_ms":855},{"title":"After Hooks","category":"hook","depth":0,"offset_ms":2037,"duration_ms":160}],"media":[]}
+  {"retry":0,"status":"passed","started_at":"2026-12-18T15:44:39.811Z","duration_ms":2257,"worker":0,"parallel":0,"machine":"browser-tests","errors":[],"steps":[{"title":"Before Hooks","category":"hook","depth":0,"offset_ms":58,"duration_ms":210},{"title":"Navigate to \"/account/addresses\"","category":"pw:api","depth":0,"offset_ms":326,"duration_ms":740},{"title":"Expect \"toBeVisible\"","category":"expect","depth":0,"offset_ms":1124,"duration_ms":857},{"title":"After Hooks","category":"hook","depth":0,"offset_ms":2039,"duration_ms":160}],"media":[]}
  ],
  "spec_media": []
 }
