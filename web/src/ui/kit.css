@@ -621,12 +621,15 @@ button.segmented-item {
     flex: 1 1 100%;
     justify-content: flex-start;
   }
-  .is-short > .section-tools .btn:has(> .icon + .btn-label:last-child) {
+  :is(.is-short > .section-tools, .is-short + .head-bar > .head-actions, .page-head > .page-actions)
+    .btn:has(> .icon + .btn-label:last-child) {
     inline-size: var(--control-height);
     padding: 0;
     gap: 0;
   }
-  .is-short > .section-tools .icon + .btn-label:last-child {
+  :is(.is-short > .section-tools, .is-short + .head-bar > .head-actions, .page-head > .page-actions)
+    .icon
+    + .btn-label:last-child {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
