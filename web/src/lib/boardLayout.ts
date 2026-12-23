@@ -9,6 +9,7 @@ import {
   type Node,
   type Pane,
   type Side,
+  type Split,
 } from './board'
 import { clamp, sum } from './stats'
 
@@ -20,12 +21,11 @@ export type Box = Room & { x: number; y: number }
 /** What a layout keeps to: the least room of a pane, the gap between two of them and the thickness of a folded one. */
 export type Measures = { floor: (p: Pane) => Room; gap: number; bar: number }
 
-/** The line between two parts of a split. Pulled along the split it may stand from `low` to `high`; at `base` the part before it would have no room, and both parts together have `both`. */
-export type Line = {
-  id: string
-  dir: Dir
-  path: readonly number[]
-  between: readonly [number, number]
+/** The line after a part of a split, between the two open parts that change when it is pulled. */
+export type Seam = { id: string; dir: Dir; path: readonly number[]; between: readonly [number, number] }
+
+/** A line where it stands. It may be pulled from `low` to `high`; at `base` the part before it would have no room, and both parts together have `both`. */
+export type Line = Seam & {
   box: Box
   at: number
   base: number
@@ -88,6 +88,24 @@ const openFrom = (parts: readonly Node[], from: number, step: 1 | -1): number =>
   }
 }
 
+const seamAt = (s: Split, i: number, path: readonly number[]): Seam | null => {
+  const a = openFrom(s.parts, i, -1)
+  const b = openFrom(s.parts, i + 1, 1)
+  return a < 0 || b < 0 || i >= s.parts.length - 1
+    ? null
+    : { id: `${path.join('.')}/${i}`, dir: s.dir, path, between: [a, b] }
+}
+
+/** The lines of a board that can be pulled, wherever they stand. */
+export const seamsOf = (n: Node, path: readonly number[] = []): Seam[] => {
+  if (!isSplit(n)) return []
+  return n.parts.flatMap((p, i) => {
+    const seam = seamAt(n, i, path)
+    const inner = seamsOf(p, [...path, i])
+    return seam ? [seam, ...inner] : inner
+  })
+}
+
 /** Where every pane of a board stands in a room and where the lines are that can be pulled. The panes fill the room exactly; when it is too small for all floors, all give in alike. */
 export const laidOut = (root: Node, room: Room, m: Measures): Laid => {
   const boxes = new Map<string, Box>()
@@ -118,20 +136,16 @@ export const laidOut = (root: Node, room: Room, m: Measures): Laid => {
       const start = starts[i] ?? from
       const size = seen[i] ?? 0
       lay(p, row ? { ...box, x: start, w: size } : { ...box, y: start, h: size }, [...path, i])
-      if (i === n.parts.length - 1) return
-      const a = openFrom(n.parts, i, -1)
-      const b = openFrom(n.parts, i + 1, 1)
-      if (closed || a < 0 || b < 0) return
+      const seam = seamAt(n, i, path)
+      if (!seam) return
+      const [a, b] = seam.between
       const end = start + size
       const before = seen[a] ?? 0
       const after = seen[b] ?? 0
       const at = end + m.gap / 2
       const base = at - before
       lines.push({
-        id: `${path.join('.')}/${i}`,
-        dir: n.dir,
-        path,
-        between: [a, b],
+        ...seam,
         box: row ? { ...box, x: end, w: m.gap } : { ...box, y: end, h: m.gap },
         at,
         base,

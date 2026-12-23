@@ -35,7 +35,6 @@ const split = (dir: Dir, parts: Node[], size = 1): Node => ({ dir, size, parts }
 const row = (parts: Node[], size = 1): Node => split('row', parts, size)
 const column = (parts: Node[], size = 1): Node => split('column', parts, size)
 
-/** The shape of a board as text: `|` between parts beside each other, `/` between parts one above the other. */
 const shape = (n: Node | null): string => {
   if (n === null) return ''
   if (!isSplit(n)) return n.folded ? `(${n.id})` : n.id

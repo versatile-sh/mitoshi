@@ -14,7 +14,7 @@ const overviewApi = api.injectEndpoints({
       query: ({ since, until, org }) => ({ path: 'overview', params: { since, until, org } }),
       providesTags: ['Live'],
     }),
-    panels: b.query<PanelSpec[], void>({
+    panels: b.query<readonly PanelSpec[], void>({
       query: () => ({ path: 'config' }),
       transformResponse: (body: unknown) => readPanels(body),
     }),

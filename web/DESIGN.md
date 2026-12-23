@@ -257,7 +257,7 @@ A rule is a row of three columns: the id (4.5rem, monospace), the text (`1fr`: t
 
 ## Home panels
 
-Home answers one question per tab: what needs me now (Overview), how did it go over time (Trends), which repository needs a look (Health), how do the runs split (Breakdown). Each tab fits one screen; Dashboard and Extensions are what the reader added.
+Home answers one question per tab: what needs me now (Overview), how did it go over time (Trends), which repository needs a look (Health), how do the runs split (Breakdown). Each tab fits one screen; Dashboard is a [board of panels](#a-board-of-panels), and Extensions is what the operator added.
 
 - **Every tab is a frame** (`.panel-frame.hm-frame`). Overview and Trends are two equal columns; Health and Breakdown are a list of seven parts beside two charts of five, stacked, and the list ends where the second chart ends. A list of six rows or fewer stands over the charts in the whole width instead (`isShort`): beside them it would leave its column empty. A plot is never under 4.5rem, so a window of 1366 by 625 shows every panel. On a phone or a tablet the panels stand one above the other, the list first.
 - **One message, once.** A range without a run says so in one panel that takes the whole tab, not in each of its panels. The same panel says that nothing could be read, with a way to try again: a list that failed is never shown as an empty one (`joinLists`). When only some repositories could not be read, one line over the figures names them, two and a count when there are many.
@@ -272,7 +272,20 @@ Home answers one question per tab: what needs me now (Overview), how did it go o
 - Every table on Home is `.hm-table`: `table-layout: fixed`, `--dt-pad` of `--space-2`, rows of `--row-height`, figures right-aligned in `--text-meta` with tabular numerals, the last column on the padding of the panel. The first column takes what is left.
 - A name, title or branch is a `ClipLink` (`src/ui/ClipLink.tsx`), one anchor that ends in an ellipsis and shows the full text in the kit tooltip on hover and on keyboard focus, only when it was cut (`whenCut` of `Tooltip`) or when the tip says more than the text; in a panel narrower than 26rem the title of a run wraps instead. The native `title` attribute is not used. A repository of the chosen organization drops its owner (`shortRepo`), and its picture: the same one on every row says nothing (`RepoMark`).
 - The runs of the fleet are read and summed once for the whole page (`useFleetView`), and `Held` gives every panel the same skeleton and error.
-- The Dashboard view (`Dashboard.tsx`, the panels of `dashboard.panels`) is a chunk of its own, fetched when the pointer or the focus reaches the switch, and the only place with a repository as a card (`RepoSummary`). Its two stylesheets that other pages share (`run/parts.css`, `runs/runs.css`) stay with the page, in the first chunk: rules of `run.css` have the same weight and count on coming after them.
+- The Dashboard tab (`Dashboard.tsx`) is a chunk of its own, fetched when the pointer or the focus reaches the switch, and the only place with a repository as a card (`RepoSummary`). The two stylesheets that other pages share (`run/parts.css`, `runs/runs.css`) stay with the page, in the first chunk: rules of `run.css` have the same weight and count on coming after them.
+
+### A board of panels
+
+The Dashboard tab is a board (`src/features/board`): panels side by side that always fill the room there is, without a gap, an overlap or a scroll of the page.
+
+- **The board is a tree of splits** (`src/lib/board.ts`), like the panes of an editor: a row or a column of parts, each a panel or another split, with sizes that are shares of one. So every change leaves a full board. At most 24 panels, six splits deep.
+- **The layout is computed, never read back** (`src/lib/boardLayout.ts`): the tree, the size of the board and the least room of each kind of panel give whole pixels. The stage (`stage.ts`) writes them into the styles of the panes; React hears of it only when the board itself is another one.
+- **The least room** is 9 by 4.75rem for a figure, 16 by 8 for a chart and 15 by 7 for a list. A panel in a small place shows less: the toolbar, the link, the count and the `i` leave its head one after the other, and a figure gives up its small chart, then its line of text. A title wraps; it is never cut.
+- **The line between two panels** can be pulled at any time, by mouse and by touch. It rests at halves, thirds and quarters (within 8px; Alt lets it stop anywhere), a double click makes both sides even, and Escape puts it back. While it is pulled a chart stretches what it has drawn, and it draws itself anew when the pointer rests (`src/lib/hold.ts`).
+- **Maximise** covers the board with one panel until Escape or Restore; a double click on its head does the same. **Minimise** leaves a bar with its name. A panel that is covered or minimised asks for no data (`Activity`).
+- **Under 52rem of width the board is one column**, two figures to a row, and only the page scrolls.
+- **A panel of a page is a panel of a board** through its place (`PanelPlaceProvider`): the `Cell` or `Stat` in it takes the name of the place, fills it, names the repository it is held to, and its menu starts with what the board does with it. A component that draws several panels draws the one that is meant. `HeldRepoProvider` lets every hook inside answer for that one repository.
+- **The catalogue** (`catalog.ts`) names every panel and the question it answers; `boardParts` in `src/app/pages.ts` holds the code that draws them, one piece for each page they come from.
 - An age in a narrow column is `Age` (`5m`, `3h`, `2d` in a `time` element, spelled out for a screen reader).
 
 ## Repository and fleet panels

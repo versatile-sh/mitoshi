@@ -310,6 +310,13 @@ button.segmented-item {
 .cell-meta.is-reserved {
   visibility: hidden;
 }
+.panel-about {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
 .cell-actions {
   display: flex;
   flex: 0 1 auto;

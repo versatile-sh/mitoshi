@@ -2,50 +2,15 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { matchesRepo, useVariables } from '../../app/variables'
 import { Button, Cell, ErrorState, Note, Page, SearchField, Skeleton, Toolbar } from '../../ui'
 import { GuidedEmpty, NoFollowedRepos, routeAction } from '../onboarding/empty'
-import type { EmptyGap } from '../fleet/budget'
 import { useHalt } from '../fleet/useHalt'
 import { useOverview } from '../overview/api'
-import { useOpenPrsQuery } from './api'
 import { isTruncatedOpen, mergeOpenPrs, searchPrs } from './derive'
+import { GatherPrs, type RepoPrs } from './GatherPrs'
+import { NoOpenPrs } from './NoOpenPrs'
 import { PrsTable } from './PrsTable'
-import type { PrSummary } from './types'
 import './prs.css'
 
-const MAX_IN_FLIGHT = 6
-
-export type RepoPrs = {
-  repo: string
-  prs: PrSummary[]
-  fetching: boolean
-  pending: boolean
-  failed: unknown
-  retry: () => void
-}
-
-type GatherProps = { repos: string[]; slices: RepoPrs[]; children: (slices: RepoPrs[]) => ReactNode }
-
-const Gather = ({ repos, slices, children }: GatherProps) => {
-  const [repo, ...rest] = repos
-  const busy = slices.filter((s) => s.fetching).length
-  const query = useOpenPrsQuery({ repo: repo ?? '' }, { skip: repo === undefined || busy >= MAX_IN_FLIGHT })
-  if (repo === undefined) return children(slices)
-  const failed = query.isError && query.data === undefined ? query.error : null
-  const slice: RepoPrs = {
-    repo,
-    prs: query.data ?? [],
-    fetching: query.isLoading,
-    pending: query.data === undefined && failed === null,
-    failed,
-    retry: () => void query.refetch(),
-  }
-  return (
-    <Gather repos={rest} slices={[...slices, slice]}>
-      {children}
-    </Gather>
-  )
-}
-
-type RowsProps = { slices: RepoPrs[]; search: string; onClear: () => void }
+type RowsProps = { slices: readonly RepoPrs[]; search: string; onClear: () => void }
 
 const Rows = ({ slices, search, onClear }: RowsProps) => {
   const merged = mergeOpenPrs(slices.map((s) => s.prs))
@@ -95,14 +60,6 @@ const Rows = ({ slices, search, onClear }: RowsProps) => {
   )
 }
 
-export const NoOpenPrs = ({ gap }: { gap: EmptyGap | null }) => (
-  <GuidedEmpty
-    title={gap?.title ?? 'No open pull requests'}
-    why={gap?.why ?? 'Nothing is waiting on checks or review in the followed repositories.'}
-    action={routeAction({ name: 'repos' }, 'Open the repositories')}
-  />
-)
-
 /** Every open pull request of the followed repositories in one list, most recently updated first. */
 export const FleetPrsPage = () => {
   const { data, isLoading, isError, error, refetch } = useOverview()
@@ -119,9 +76,9 @@ export const FleetPrsPage = () => {
     if ((data?.repos.length ?? 0) === 0) return <NoFollowedRepos />
     if (withPrs.length === 0) return <NoOpenPrs gap={gap} />
     return (
-      <Gather repos={withPrs} slices={[]}>
+      <GatherPrs repos={withPrs}>
         {(slices) => <Rows slices={slices} search={search} onClear={() => setSearch('')} />}
-      </Gather>
+      </GatherPrs>
     )
   }
 

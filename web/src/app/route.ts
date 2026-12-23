@@ -750,7 +750,17 @@ export const useRouteFact = <T extends string | number | boolean | null | undefi
   )
 }
 
-export const useScopeRepo = (): string | null => useRouteFact(scopeRepoOf)
+const HeldRepo = createContext<string | null>(null)
+
+/** Holds everything inside it to one repository, as on the pages of that repository. */
+export const HeldRepoProvider = HeldRepo.Provider
+
+/** The repository that what is drawn here is about: the one it is held to, else the one that is open. */
+export const useScopeRepo = (): string | null => {
+  const held = useContext(HeldRepo)
+  const open = useRouteFact(scopeRepoOf)
+  return held ?? open
+}
 
 export const runHref = (r: { repo: string; id: number; attempt: number }, focus: RunFocus = {}): string =>
   href({ name: 'run', repo: r.repo, id: r.id, attempt: r.attempt, ...focus })

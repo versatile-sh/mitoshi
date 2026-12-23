@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vite-plus/test'
 import { gapOf } from '../fleet/budget'
 import type { RepoSync } from '../../model/types'
-import { NoOpenPrs } from './FleetPrsPage'
+import { NoOpenPrs } from './NoOpenPrs'
 
 const sync = (over: Partial<RepoSync>): RepoSync => ({ repo: 'o/r', synced_at: null, syncing: false, stored: 0, ...over })
 

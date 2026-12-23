@@ -1,0 +1,291 @@
+.board {
+  position: relative;
+  display: grid;
+  flex: 1 1 0;
+  gap: var(--gutter-card);
+  min-inline-size: 0;
+  min-block-size: 0;
+  grid-auto-rows: calc(var(--control-height) + var(--space-1) * 2);
+}
+.board[data-column] {
+  flex: 1 0 auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.board-pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  background: var(--canvas);
+}
+.board:not([data-column]) > .board-pane {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  contain: size layout style;
+  container: pane page / size;
+}
+.board[data-column] > .board-pane {
+  grid-column: 1 / -1;
+  container: pane page / inline-size;
+}
+.board[data-column] > .board-pane[data-shape='figure']:not([data-alone], [data-folded]) {
+  grid-column: auto;
+}
+.board-pane[data-whole] {
+  z-index: calc(var(--z-raise) + 1);
+}
+.board-content {
+  display: contents;
+}
+
+.board-line {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: var(--z-raise);
+  touch-action: none;
+}
+.board-line::before,
+.board-line::after {
+  position: absolute;
+  content: '';
+}
+.board-line::before {
+  --reach: 4px;
+  inset: calc(var(--reach) * -1) 0;
+}
+.board-line::after {
+  inset: -1px 0;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-settle);
+}
+.board-line[data-dir='row']::before {
+  inset: 0 calc(var(--reach) * -1);
+}
+.board-line[data-dir='row']::after {
+  inset: 0 -1px;
+}
+.board-line[data-dir='row'] {
+  cursor: col-resize;
+}
+.board-line[data-dir='column'] {
+  cursor: row-resize;
+}
+.board-line:is(:hover, [data-pulled])::after {
+  opacity: 0.55;
+}
+.board-line[data-snapped]::after {
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  .board-line::before {
+    --reach: 12px;
+  }
+}
+
+.board-bar {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  min-block-size: calc(var(--control-height) + var(--space-1) * 2);
+  padding: 0 var(--pad-card);
+  border: 0;
+  box-shadow: 0 0 0 1px var(--line);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-label);
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.board-bar:hover {
+  background: var(--wash);
+  color: var(--fg);
+}
+.board-bar[data-keyboard-focus]:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.board-bar-title {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.board-bar-repo {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-meta);
+  text-overflow: ellipsis;
+}
+.board-bar > .icon {
+  flex: none;
+  margin-inline-start: auto;
+}
+@container pane (max-width: 4rem) {
+  .board-bar {
+    flex-flow: column wrap;
+    align-content: flex-start;
+    gap: var(--space-2) var(--space-10);
+    padding: var(--pad-card) calc((100% - 1.25rem) / 2);
+    overflow: hidden;
+  }
+  .board-bar > span {
+    writing-mode: vertical-rl;
+  }
+  .board-bar > .icon {
+    order: -1;
+    margin: 0;
+  }
+}
+
+.board-pane-tools {
+  position: absolute;
+  inset-block-start: var(--space-1);
+  inset-inline-end: calc(
+    max(0px, calc(var(--pad-card) - (var(--control-height) - 1rem) / 2)) + var(--control-height)
+  );
+  display: none;
+}
+@container pane (min-width: 22rem) {
+  .board-pane-tools {
+    display: flex;
+  }
+  .board:not([data-column]) :is(.cell-head, .stat-head):has(> .panel-menu) {
+    padding-inline-end: calc(var(--menu-edge) + var(--control-height) * 3 + var(--space-1));
+  }
+}
+.board-pane-tools > .btn:is(:hover, :focus-visible) {
+  color: var(--fg);
+}
+
+.board-content > :is(.cell, .stat, .ci-metrics) {
+  flex: 1 0 auto;
+}
+.board:not([data-column]) .board-content > :is(.cell, .stat, .ci-metrics) {
+  flex: 1 1 0;
+  min-block-size: 0;
+}
+.board-content > .ci-metrics,
+.board-pane .stat-tiles {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+}
+.board-pane .stat-tiles,
+.board-pane .stat-tiles > .stat {
+  flex: 1 1 auto;
+}
+.board-pane .stat-tiles:empty {
+  display: none;
+}
+.board-pane .cell > .cell-body {
+  min-block-size: 0;
+}
+.board-content > .cell > .cell-body {
+  container: hm-body / inline-size;
+}
+.board:not([data-column]) .board-content > .cell {
+  max-block-size: 100%;
+}
+.board:not([data-column]) .board-content > .cell > .cell-body {
+  flex: 1 1 0;
+  min-block-size: 0;
+  max-block-size: 100%;
+  overflow-y: auto;
+}
+.board:not([data-column]) .cell-head {
+  flex-wrap: nowrap;
+}
+.board:not([data-column]) .cell-head > .cell-title {
+  max-inline-size: none;
+  overflow: visible;
+  text-wrap: balance;
+  white-space: normal;
+}
+.board:not([data-column]) .cell-head > :is(.cell-meta, .cell-actions) {
+  flex: none;
+  order: 0;
+}
+.board-pane .hm-chart {
+  --chart-plot: 2.5rem;
+}
+.board-pr {
+  color: var(--ok);
+}
+.board-pr.is-draft {
+  color: var(--muted);
+}
+.board-checks.tone-danger {
+  color: var(--danger);
+  font-weight: 600;
+}
+.board-checks.tone-warn {
+  color: var(--warn);
+}
+
+@container pane (max-width: 46rem) {
+  .board-pane .cell-actions > .toolbar {
+    display: none;
+  }
+}
+@container pane (max-width: 26rem) {
+  .board-pane .cell-actions {
+    display: none;
+  }
+}
+@container pane (max-width: 19rem) {
+  .board-pane .cell-meta,
+  .board-pane .cell-head > .tip-anchor {
+    display: none;
+  }
+}
+@container pane (max-height: 13rem) {
+  .board-pane .ch-legend {
+    display: none;
+  }
+}
+.board:has(> .board-line[data-pulled]) .chart-svg {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.board-pane .stat {
+  gap: var(--space-1);
+  block-size: 100%;
+  min-block-size: 0;
+}
+.board-pane .stat:has(> .spark) {
+  grid-template-rows: auto auto auto 1fr;
+}
+.board-pane .stat-title {
+  overflow: visible;
+  line-height: var(--leading-tight);
+  text-wrap: balance;
+  white-space: normal;
+}
+.board-pane .stat > .spark {
+  align-self: end;
+  block-size: 100%;
+  max-block-size: 8rem;
+  min-block-size: 0;
+}
+@container pane (max-width: 13rem) {
+  .board-pane .stat-head > .tip-anchor {
+    display: none;
+  }
+}
+@container pane (max-height: 7.75rem) {
+  .board-pane .stat > :is(.spark, .stat-gauge) {
+    display: none;
+  }
+}
+@container pane (max-height: 5.75rem) {
+  .board-pane .stat > .stat-sub {
+    display: none;
+  }
+}

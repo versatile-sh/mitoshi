@@ -7,6 +7,7 @@ import {
   markOf,
   pulled,
   restOf,
+  seamsOf,
   type Box,
   type Laid,
   type Line,
@@ -31,7 +32,6 @@ const lineOf = (laid: Laid, id: string): Line => {
   return line
 }
 
-/** Every pixel of the room belongs to one pane or to the gap after it. */
 const fills = (laid: Laid, { w, h }: Room, gap: number): void => {
   const boxes = [...laid.boxes.values()]
   const covered = boxes.reduce(
@@ -130,6 +130,15 @@ describe('a folded pane in the layout', () => {
 
 describe('a line that is pulled', () => {
   const laid = laidOut(board, room, measures)
+
+  it('is known before the board has a size', () => {
+    for (const n of [board, folded(board, 'b', true), folded(folded(board, 'e', true), 'f', true), pane('a')])
+      expect(seamsOf(n).map((s) => s.id).toSorted()).toEqual(
+        laidOut(n, room, measures)
+          .lines.map((l) => l.id)
+          .toSorted(),
+      )
+  })
 
   it('stands under the pointer', () => {
     for (const line of laid.lines)
