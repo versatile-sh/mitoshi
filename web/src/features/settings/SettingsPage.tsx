@@ -5,7 +5,7 @@ import { settingsParts } from '../../app/pages'
 import { href, type SettingsTab } from '../../app/route'
 import { useMedia } from '../../lib/media'
 import { sessionOf } from '../../shell/session'
-import { Cell, NestedPages, Page, PageBars, SectionTabs, sectionOf, Skeleton, tabIds } from '../../ui'
+import { Page, PageBars, SectionTabs, sectionOf, tabIds } from '../../ui'
 import { STACKED } from '../run/Detail'
 import { useSettingsQuery } from './api'
 import { DetectorsTab } from './DetectorsTab'
@@ -28,16 +28,13 @@ const docTabs: Record<DocTab, (props: { doc: SettingsDoc }) => ReactNode> = {
   tokens: TokensTab,
 }
 
-const ownTabs: Partial<Record<SettingsTab, (props: object) => ReactNode>> = {
+const ownTabs: Record<Exclude<SettingsTab, DocTab>, (props: object) => ReactNode> = {
   display: DisplayTab,
   cost: settingsParts.cost,
   orgs: settingsParts.orgs,
   ai: settingsParts.ai,
   integrations: settingsParts.integrations,
   extensions: settingsParts.extensions,
-}
-
-const oldTabs: Partial<Record<SettingsTab, (props: object) => ReactNode>> = {
   access: settingsParts.access,
   policy: settingsParts.policy,
   audit: settingsParts.audit,
@@ -81,11 +78,11 @@ const Body = ({ tab, who }: { tab: SettingsTab; who: SettingsReader }) => {
   if (!maySeeTab(settingsTabInfo(tab), who)) return <Closed tab={tab} who={who} />
   if (isDocTab(tab)) return <FromServer tab={tab} />
   const Own = ownTabs[tab]
-  return Own ? (
+  return (
     <Suspense fallback={<Notice tab={tab} loading />}>
       <Own />
     </Suspense>
-  ) : null
+  )
 }
 
 /** Settings of this server and this browser, one section per concern: each opens in the same layout and says why when the person may not use it. */
@@ -95,7 +92,6 @@ export const SettingsPage = ({ tab }: { tab: SettingsTab }) => {
   const sections = settingsSectionsFor(who, tab)
   const stacked = useMedia(STACKED)
   const ids = tabIds('settings', sectionOf(sections, tab))
-  const Old = maySeeTab(settingsTabInfo(tab), who) ? oldTabs[tab] : undefined
   return (
     <Page
       title="Settings"
@@ -114,25 +110,9 @@ export const SettingsPage = ({ tab }: { tab: SettingsTab }) => {
           }}
         />
       </PageBars>
-      {Old ? (
-        <div className="st-panel fill-host" role="tabpanel" id={ids.panel} aria-labelledby={ids.tab}>
-          <NestedPages value>
-            <Suspense
-              fallback={
-                <Cell title="Loading">
-                  <Skeleton lines={6} />
-                </Cell>
-              }
-            >
-              <Old />
-            </Suspense>
-          </NestedPages>
-        </div>
-      ) : (
-        <div className="st-body" role="tabpanel" id={ids.panel} aria-labelledby={ids.tab}>
-          <Body tab={tab} who={who} />
-        </div>
-      )}
+      <div className="st-body" role="tabpanel" id={ids.panel} aria-labelledby={ids.tab}>
+        <Body tab={tab} who={who} />
+      </div>
     </Page>
   )
 }

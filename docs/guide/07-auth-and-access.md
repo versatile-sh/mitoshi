@@ -14,7 +14,7 @@ This applies to `mitoshi server`. In local mode (`serve`, `watch`, `tui`) there 
 | Keys and secrets from files | `session_key_file`, `client_secret_file` and the SCIM token file are read again when they change ([AUTH.md](../AUTH.md#keys-that-rotate)) |
 | Roles from bindings | `auth.bindings` maps an IdP group, a GitHub team, a GitHub organization or a verified email domain to `viewer`, `maintainer`, `admin` or `auditor`, optionally per repository glob. No match means no access |
 | Roles and rules from a policy file | `policy_file`; an allow and deny engine on top of the roles |
-| Access page | **Settings, Access** lists providers, bindings and signed-in people, edits bindings (with `auth.bindings_file` they survive a restart) and runs a dry run for any identity |
+| Access page | **Settings, Access** shows who is signed in and the binding that gave each role, signs a person out, changes the bindings line by line (with `auth.bindings_file` they survive a restart), and checks what a person would get before they sign in |
 | Terminal sign-in | `mitoshi login --server <url>` runs the GitHub device flow through the team server |
 | Audit log | Sign-ins, denials, reads and administrative actions; see [audit and governance](../GOVERNANCE.md). It can also [go to your SIEM](../GOVERNANCE.md#audit-stream) as it is written |
 | SCIM 2.0 provisioning | `scim_token_env`; Okta and Entra ID create, update, deactivate and delete users and groups; deactivation ends the sessions of the person; `scim_group_roles` maps a group to a role |
@@ -95,7 +95,7 @@ A person gets the roles of every matching binding, and GitHub read access is sti
 
 ### People without a GitHub account
 
-Testers and managers often have no GitHub seat. Add `"without_github": true` to a binding, or tick **Open without a GitHub account** on **Settings, Access**, and the people it matches read the runs of the repositories it names:
+Testers and managers often have no GitHub seat. Add `"without_github": true` to a binding, or switch **Without a GitHub account** on in its line on **Settings, Access**, and the people it matches read the runs of the repositories it names:
 
 ```json
 {"provider": "okta", "group": "testers", "role": "viewer", "repos": ["acme/site"], "without_github": true}

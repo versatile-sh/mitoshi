@@ -1,6 +1,7 @@
 import type { MouseEvent, ReactNode } from 'react'
 import { plural } from '../../lib/format'
 import { Button } from '../../ui'
+import { Foot } from './Foot'
 import { showSetting } from './settingAnchor'
 
 export type SaveBarProps = {
@@ -24,6 +25,8 @@ export type SaveBarProps = {
   fresh?: boolean
   /** One more action for the whole section, at the end of the bar. */
   more?: ReactNode
+  /** Saves; without it the bar sends the form it stands in. */
+  onSave?: () => void
 }
 
 type State = { text: string; tone?: 'danger' | 'ok' | 'pending' }
@@ -48,46 +51,37 @@ const showWrong = (e: MouseEvent<HTMLButtonElement>): void => {
 
 /** The one way to save a section of Settings: how many changes wait, then Save and Discard under the column of the controls; it keeps its place and its height. */
 export const SaveBar = (props: SaveBarProps) => {
-  const { changes, wrong = 0, missing = '', saving, disabled = false, fresh = false, onDiscard, more } = props
+  const { changes, wrong = 0, missing = '', saving, disabled = false, fresh = false } = props
+  const { onDiscard, onSave, more } = props
   const { save, drop } = props.labels ?? { save: 'Save', drop: 'Discard' }
   const state = stateOf(props)
   const idle = !fresh && changes === 0 && wrong === 0
   return (
-    <div className="st-foot" role="group" aria-label="Save changes">
-      <div className="st-foot-grid">
-        <div className="st-foot-row">
-          <p
-            className={
-              state.tone === 'pending'
-                ? 'st-foot-state st-pending'
-                : state.tone
-                  ? `st-foot-state is-${state.tone}`
-                  : 'st-foot-state'
-            }
-            role="status"
-          >
-            {state.text}
-            {wrong > 0 && !saving ? (
-              <Button variant="ghost" className="st-back" onClick={showWrong}>
-                Show it
-              </Button>
-            ) : null}
-          </p>
-          <div className="st-foot-acts">
-            <Button
-              variant="primary"
-              type="submit"
-              disabled={disabled || saving || idle || wrong > 0 || missing !== ''}
-            >
-              {save}
+    <Foot
+      label="Save changes"
+      tone={state.tone}
+      more={more}
+      state={
+        <>
+          {state.text}
+          {wrong > 0 && !saving ? (
+            <Button variant="ghost" className="st-back" onClick={showWrong}>
+              Show it
             </Button>
-            <Button variant="ghost" disabled={saving || idle} onClick={onDiscard}>
-              {drop}
-            </Button>
-          </div>
-          {more ? <div className="st-foot-more">{more}</div> : null}
-        </div>
-      </div>
-    </div>
+          ) : null}
+        </>
+      }
+    >
+      <Button
+        variant="primary"
+        disabled={disabled || saving || idle || wrong > 0 || missing !== ''}
+        {...(onSave ? { onClick: onSave } : { type: 'submit' as const })}
+      >
+        {save}
+      </Button>
+      <Button variant="ghost" disabled={saving || idle} onClick={onDiscard}>
+        {drop}
+      </Button>
+    </Foot>
   )
 }

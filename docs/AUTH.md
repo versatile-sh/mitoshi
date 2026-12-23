@@ -218,13 +218,13 @@ A file that became empty, too short or unreadable is not taken: the last good va
 
 ### Editing bindings
 
-Admins edit bindings at **Settings, Access** (`#/settings/access`) or through `PUT /api/admin/access/bindings`. The page lists the providers, the bindings, the signed-in people with their resolved role and the binding that gave it, and a dry run: enter a provider, groups, teams, organizations or a verified email (and a repository) to see who would get what without signing anyone in.
+Admins edit bindings at **Settings, Access** (`#/settings/access`) or through `PUT /api/admin/access/bindings`. The page shows the signed-in people with their role and the binding that gave it, the bindings as lines that change in place and are saved together, the service accounts and tokens, and the providers. **Check a person** takes a login, a verified email, groups, teams or organizations (and a repository) and says who would get what without signing anyone in. A save names the version of the bindings the page read; when somebody else saved in between, it is refused, the page shows their bindings and keeps the edit.
 
 `auth.bindings_file` makes edits survive a restart: the server writes it atomically with mode `0600`, and when the file exists it replaces `auth.bindings`. Without it, edits last until the process restarts. Every write is audited (`access.bindings.replace`, `access.revoke`, `access.resolve`), needs the `admin_access` action (the `admin` role), is refused with `403` without a same-origin `Origin` header, and is refused with `409` when it would remove the caller's own admin binding. An edit that opens a repository with `without_github` is refused with `403` when the administrator's own GitHub account does not read that repository, and with `400` when the server has no GitHub App or the edit opens more than 100 repositories.
 
 ## API tokens
 
-A person or an automation can call the API without a browser with a token that starts with `mts_`. Tokens exist in team mode, from **Settings, Tokens & connection** (your own) and **Settings, Access** (every token and the service accounts), and from the endpoints below.
+A person or an automation can call the API without a browser with a token that starts with `mts_`. Tokens exist in team mode, from **Settings, Tokens** (your own) and **Settings, Access** (every token and the service accounts), and from the endpoints below.
 
 | Property | Rule |
 | --- | --- |

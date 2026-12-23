@@ -1,168 +1,105 @@
-import { Badge, Cell, ChipList, ErrorState, NoAccess, Page, Skeleton, Table } from '../../ui'
-import { isNotFound } from '../../lib/problem'
-import { useAccessQuery } from './api'
-import { BindingsCell } from './BindingsCell'
-import { ErasureCell } from './ErasureCell'
-import { ProvidersCell } from './ProvidersCell'
-import { ResolveCell } from './ResolveCell'
-import type { Access, Condition, PolicyRule, RoleRow } from './types'
-import { UsersCell } from './UsersCell'
-import { AdminTokensCell } from '../tokens/AdminTokensCell'
-import { ServiceAccountsCell } from '../tokens/ServiceAccountsCell'
+import { isNotFound, toProblem } from '../../lib/problem'
+import { draftStore } from '../settings/drafts'
+import { useLock } from '../settings/lock'
+import { Notice } from '../settings/Notice'
+import { SaveBar } from '../settings/SaveBar'
+import { Group, Sheet } from '../settings/Sheet'
+import { AllTokens } from '../tokens/AllTokens'
+import { ServiceAccounts } from '../tokens/ServiceAccounts'
+import { useAccessQuery, useSaveBindingsMutation } from './api'
+import { CheckPerson } from './CheckPerson'
+import { Erase } from './Erase'
+import { isEdited, lineProblem, linesOf, noEdits, savedAs, type LinesDraft } from './lines'
+import { Lines } from './Lines'
+import { People } from './People'
+import { Providers } from './Providers'
+import type { Access, BindingRow } from './types'
 import './access.css'
-import { GuidedEmpty, docsAction } from '../onboarding/empty'
 
-const Conditions = ({ items }: { items: Condition[] }) =>
-  items.length === 0 ? (
-    <span className="muted">Any</span>
-  ) : (
-    <ul className="ac-conds">
-      {items.map((c) => (
-        <li key={c.label}>
-          <span className="muted ac-label">{c.label}</span>
-          <ChipList values={c.values} />
-        </li>
-      ))}
-    </ul>
+const drafts = draftStore<LinesDraft>(noEdits)
+
+type Saver = {
+  saving: boolean
+  saved: boolean
+  problem: string
+  save: (rows: BindingRow[], version: number) => void
+}
+
+/** The section once its answer is here. */
+export const AccessBody = ({ access, saver }: { access: Access; saver: Saver }) => {
+  const draft = drafts.use()
+  const lines = linesOf(access.bindings, draft)
+  const wrong = lines.filter((l) => lineProblem(l.now, access) !== null).length
+  return (
+    <Sheet
+      tab="access"
+      locked={useLock()}
+      foot={
+        access.editable ? (
+          <SaveBar
+            changes={lines.filter(isEdited).length}
+            wrong={wrong}
+            saving={saver.saving}
+            problem={saver.problem}
+            {...(saver.saved
+              ? { saved: 'Saved. People who are signed in get their new role within minutes.' }
+              : {})}
+            {...(access.persistent ? {} : { rest: 'Kept in memory: lost when the server restarts' })}
+            onSave={() => saver.save(savedAs(lines), access.version)}
+            onDiscard={drafts.clear}
+          />
+        ) : undefined
+      }
+    >
+      <People users={access.users} providers={access.providers} />
+      <Lines access={access} lines={lines} draft={draft} onChange={(next) => drafts.edit(() => next)} />
+      <Group title="Try it">
+        <CheckPerson providers={access.providers} />
+      </Group>
+      <ServiceAccounts />
+      <AllTokens />
+      <Providers providers={access.providers} />
+      <Erase />
+    </Sheet>
   )
+}
 
-const Roles = ({ roles }: { roles: RoleRow[] }) =>
-  roles.length === 0 ? (
-    <GuidedEmpty
-      title="No roles"
-      why="The policy defines no role, so no one can be granted access."
-      action={docsAction('AUTHZ.md', 'Read how roles work', '#policy-file')}
-    />
-  ) : (
-    <Table sticky="wide">
-      <thead>
-        <tr>
-          <th scope="col">Role</th>
-          <th scope="col">Actions it grants</th>
-        </tr>
-      </thead>
-      <tbody>
-        {roles.map((r) => (
-          <tr key={r.name}>
-            <td className="mono ac-nowrap">{r.name}</td>
-            <td>
-              {r.actions.length > 0 ? <ChipList values={r.actions} /> : <span className="muted">None</span>}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </Table>
-  )
+const CLASH = /changed by someone else/
 
-const RuleActions = ({ rule }: { rule: PolicyRule }) =>
-  rule.actions.length > 0 ? (
-    <ChipList values={rule.actions} />
-  ) : (
-    <span className="muted">{rule.effect === 'deny' ? 'All actions' : 'Actions of the listed roles'}</span>
-  )
-
-const Rules = ({ rules }: { rules: PolicyRule[] }) =>
-  rules.length === 0 ? (
-    <GuidedEmpty
-      title="No rules"
-      why="Without a rule every request is denied."
-      action={docsAction('AUTHZ.md', 'Read how rules work', '#policy-file')}
-    />
-  ) : (
-    <Table>
-      <thead>
-        <tr>
-          <th scope="col">Rule</th>
-          <th scope="col">Effect</th>
-          <th scope="col">Subject</th>
-          <th scope="col">Resource</th>
-          <th scope="col">Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rules.map((r) => (
-          <tr key={r.id} className="ac-top">
-            <td className="mono ac-nowrap">{r.id}</td>
-            <td>
-              <Badge tone={r.effect === 'deny' ? 'danger' : 'ok'}>{r.effect}</Badge>
-            </td>
-            <td>
-              <Conditions items={r.subject} />
-            </td>
-            <td>
-              <Conditions items={r.resource} />
-            </td>
-            <td>
-              <RuleActions rule={r} />
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </Table>
-  )
-
-const PolicyCells = ({ access }: { access: Access }) =>
-  access.policy ? (
-    <>
-      <Cell
-        id="access-roles"
-        title="Roles"
-        info="A role maps identity provider groups and bindings to a fixed set of actions."
-        data={access.policy.roles}
-      >
-        <Roles roles={access.policy.roles} />
-      </Cell>
-      <Cell
-        id="access-rules"
-        title="Rules"
-        info="Any matching deny wins; otherwise the first matching allow decides; otherwise the request is denied."
-        meta={`${access.policy.rules.length} rules`}
-        data={access.policy.rules}
-      >
-        <Rules rules={access.policy.rules} />
-      </Cell>
-    </>
-  ) : null
-
-/** Providers, bindings, signed-in people with their resolved role, a who-gets-what dry run and the policy; writes are admin-only and audited. */
+/** Who is signed in, who gets which role, the accounts and tokens of machines, the ways to sign in, and erasing. */
 export const AccessPage = () => {
   const { data, isLoading, isError, error, refetch } = useAccessQuery()
-  const body = () => {
-    if (isLoading)
-      return (
-        <Cell title="Access">
-          <Skeleton lines={6} />
-        </Cell>
-      )
-    if (isError && isNotFound(error))
-      return <NoAccess cell="Access" what="this page" need="Managing access" roles="admin" />
-    if (isError)
-      return (
-        <Cell title="Access">
-          <ErrorState error={error} onRetry={() => void refetch()} />
-        </Cell>
-      )
-    if (!data) return <NoAccess cell="Access" what="this page" need="Managing access" roles="admin" />
+  const [save, state] = useSaveBindingsMutation()
+  if (isLoading) return <Notice tab="access" loading />
+  if (isError && isNotFound(error))
     return (
-      <>
-        <ProvidersCell providers={data.providers} />
-        <BindingsCell key={JSON.stringify(data.bindings)} access={data} />
-        <UsersCell users={data.users} />
-        <ServiceAccountsCell />
-        <AdminTokensCell />
-        <ResolveCell providers={data.providers} />
-        <PolicyCells access={data} />
-        <ErasureCell />
-      </>
+      <Notice
+        tab="access"
+        title="Only an administrator can open this"
+        why="Ask an administrator of this server for the admin role, or for the change you need."
+      />
     )
-  }
+  if (isError || !data) return <Notice tab="access" error={error} onRetry={() => void refetch()} />
+  const problem = state.error ? toProblem(state.error) : null
+  const clash = problem !== null && CLASH.test(problem.detail)
   return (
-    <Page
-      title="Access"
-      subtitle="Who may read what. Every request needs the bindings and policy and GitHub to agree; the default answer is no."
-      width="narrow"
-    >
-      {body()}
-    </Page>
+    <AccessBody
+      access={data}
+      saver={{
+        saving: state.isLoading,
+        saved: state.isSuccess,
+        problem: clash
+          ? 'Somebody else changed the lines, and these are the new ones. Yours are kept: look at them and save again.'
+          : problem
+            ? problem.detail || problem.title
+            : '',
+        save: (rows, version) => {
+          void save({ rows, version }).then((res) => {
+            if (!('error' in res)) drafts.clear()
+            else if (CLASH.test(toProblem(res.error).detail)) void refetch()
+          })
+        },
+      }}
+    />
   )
 }

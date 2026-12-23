@@ -435,12 +435,6 @@ export const allowlist: Allow[] = [
     reason: 'The dialog, drawer or popup of the ui-sdk is sized to the screen and scrolls inside by design.',
   },
   {
-    file: 'src/features/policy/policy.css',
-    rule: 'ragged-grid',
-    selector: '.pol-form',
-    reason: 'Form fields, not panels: a short last row of fields is the rhythm of a form.',
-  },
-  {
     file: 'src/ui/parts.css',
     rule: 'min-height-zero',
     selector: '.page:has(.cell[data-large]), .page :has(.cell[data-large])',

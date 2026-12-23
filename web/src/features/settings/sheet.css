@@ -467,12 +467,16 @@ label.st-row {
 .st-row.is-open > .st-control:empty {
   display: none;
 }
+.st-row.is-open:has(> .st-control:empty):has(> .st-aside:empty) > .st-text {
+  grid-column: 1 / -1;
+}
 @container st (width > 40rem) {
   .st-row.is-open:has(> .st-control:empty) > .st-aside {
     grid-column: 2 / -1;
   }
 }
-.st-row.is-open .st-control > * {
+.st-row.is-open .st-control > *,
+.st-row.is-open .st-aside > :is(.btn, .tip-anchor) {
   position: relative;
   z-index: var(--z-float);
 }

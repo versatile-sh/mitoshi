@@ -4,6 +4,9 @@ import { erasureCall, readErasure, type ErasureReport, type ErasureRequest } fro
 import { bindingToWire, readAccess, readResolution } from './read'
 import type { Access, BindingRow, Resolution, ResolveArgs } from './types'
 
+/** The whole list as it should be, and the version of the one it was made from: the server refuses it when somebody else changed the list meanwhile. */
+export type SaveLines = { rows: BindingRow[]; version: number }
+
 const accessApi = api.injectEndpoints({
   endpoints: (b) => ({
     access: b.query<Access | null, void>({
@@ -27,14 +30,14 @@ const accessApi = api.injectEndpoints({
       }),
       transformResponse: (body: unknown) => readResolution(body),
     }),
-    saveBindings: b.mutation<Access | null, BindingRow[]>({
-      query: (rows) => ({
+    saveBindings: b.mutation<Access | null, SaveLines>({
+      query: ({ rows, version }) => ({
         path: 'admin/access/bindings',
         method: 'PUT',
-        body: { bindings: rows.map(bindingToWire) },
+        body: { bindings: rows.map(bindingToWire), expected_version: version },
       }),
       transformResponse: (body: unknown) => readAccess(body),
-      onQueryStarted: async (_rows, { dispatch, queryFulfilled }) => {
+      onQueryStarted: async (_lines, { dispatch, queryFulfilled }) => {
         try {
           const { data } = await queryFulfilled
           if (data) void dispatch(accessApi.util.upsertQueryData('access', undefined, data))

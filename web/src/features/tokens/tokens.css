@@ -1,48 +1,5 @@
-.tk-stack {
-  display: grid;
-  gap: var(--space-4);
-  min-inline-size: 0;
-}
-.tk-form {
-  --fill-min: 14rem;
-  gap: var(--space-3);
-  align-items: start;
-}
-.tk-scopes {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-inline-size: 0;
-}
-.tk-scopes legend {
-  padding: 0;
-  font-size: var(--text-meta);
-}
-.tk-scope {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-}
-.tk-submit {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-}
-.tk-form > .tk-submit {
-  flex-basis: 100%;
-}
 .tk-hint {
   font-size: var(--text-meta);
-}
-.tk-nowrap {
-  white-space: nowrap;
-}
-.tk-top td {
-  vertical-align: top;
 }
 .tk-secret {
   align-items: start;
@@ -73,8 +30,4 @@
   display: flex;
   justify-content: flex-end;
   gap: var(--space-1);
-}
-.tk-mint {
-  display: grid;
-  gap: var(--space-2);
 }

@@ -1,11 +1,3 @@
-.st-panel {
-  --st-card-max: 48rem;
-  gap: var(--gutter-card);
-  min-inline-size: 0;
-}
-.st-panel > .cell {
-  max-inline-size: var(--st-card-max);
-}
 @container page (max-width: 48rem) {
   .page-bars .section-tools:has(> .search-trigger) {
     flex-wrap: nowrap;

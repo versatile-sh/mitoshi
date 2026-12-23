@@ -1,59 +1,167 @@
 {
   "version": "v0.9.0",
-  "commit": "4f2a9c1d7be08a3e5d6c",
+  "commit": "4f2a9c1d7be08a3e5d6c1b7f0e92a4c8d35b6e71",
   "dirty": false,
-  "go_version": "go1.26",
+  "go_version": "go1.27.5",
   "provenance": {
     "status": "not_declared",
-    "ref": "",
-    "note": "Build provenance is declared by the release pipeline."
+    "note": "This build declares no provenance; follow VERIFY.md to verify a release."
   },
   "sbom": {
     "embedded": true,
-    "format": "CycloneDX 1.5",
-    "components": 42,
-    "unlicensed": 0,
+    "format": "CycloneDX",
+    "components": 26,
     "licenses": [
       {
         "license": "MIT",
-        "count": 18
-      },
-      {
-        "license": "Apache-2.0",
-        "count": 14
+        "count": 23
       },
       {
         "license": "BSD-3-Clause",
-        "count": 10
+        "count": 3
       }
     ],
-    "note": ""
+    "unlicensed": 0
   },
   "dependencies": {
     "licenses_allowed": [
       "MIT",
-      "Apache-2.0",
+      "BSD-2-Clause",
       "BSD-3-Clause",
+      "Apache-2.0",
       "ISC"
     ],
-    "copyleft": "none",
-    "preference": "permissive",
-    "modules": 42,
+    "copyleft": "refused",
+    "preference": "standard library first",
+    "reviewed_doc": "https://github.com/versatile-sh/mitoshi/blob/main/docs/DEPENDENCIES.md",
+    "modules": 26,
     "direct": [
       {
+        "path": "github.com/aymanbagabas/go-osc52/v2",
+        "version": "v2.0.1"
+      },
+      {
+        "path": "github.com/charmbracelet/bubbletea",
+        "version": "v1.3.11"
+      },
+      {
+        "path": "github.com/charmbracelet/colorprofile",
+        "version": "v0.4.1"
+      },
+      {
+        "path": "github.com/charmbracelet/lipgloss",
+        "version": "v1.1.1"
+      },
+      {
+        "path": "github.com/charmbracelet/x/ansi",
+        "version": "v0.12.0"
+      },
+      {
+        "path": "github.com/charmbracelet/x/cellbuf",
+        "version": "v0.0.15"
+      },
+      {
+        "path": "github.com/charmbracelet/x/term",
+        "version": "v0.2.2"
+      },
+      {
+        "path": "github.com/clipperhouse/displaywidth",
+        "version": "v0.11.0"
+      },
+      {
+        "path": "github.com/clipperhouse/uax29/v2",
+        "version": "v2.7.0"
+      },
+      {
+        "path": "github.com/erikgeiser/coninput",
+        "version": "v0.0.0-20211004153227-1c3628e74d0f"
+      },
+      {
+        "path": "github.com/jackc/pgpassfile",
+        "version": "v1.0.0"
+      },
+      {
+        "path": "github.com/jackc/pgservicefile",
+        "version": "v0.0.0-20240606120523-5a60cdf6a761"
+      },
+      {
         "path": "github.com/jackc/pgx/v5",
-        "version": "v5.7.2"
+        "version": "v5.13.0"
+      },
+      {
+        "path": "github.com/jackc/puddle/v2",
+        "version": "v2.2.3"
+      },
+      {
+        "path": "github.com/lucasb-eyer/go-colorful",
+        "version": "v1.4.1"
+      },
+      {
+        "path": "github.com/mattn/go-isatty",
+        "version": "v0.0.20"
+      },
+      {
+        "path": "github.com/mattn/go-localereader",
+        "version": "v0.0.1"
+      },
+      {
+        "path": "github.com/mattn/go-runewidth",
+        "version": "v0.0.27"
+      },
+      {
+        "path": "github.com/muesli/ansi",
+        "version": "v0.0.0-20230316100256-276c6243b2f6"
+      },
+      {
+        "path": "github.com/muesli/cancelreader",
+        "version": "v0.2.2"
+      },
+      {
+        "path": "github.com/muesli/termenv",
+        "version": "v0.16.0"
+      },
+      {
+        "path": "github.com/rivo/uniseg",
+        "version": "v0.4.7"
+      },
+      {
+        "path": "github.com/xo/terminfo",
+        "version": "v0.0.0-20220910002029-abceb7e1c41e"
       },
       {
         "path": "golang.org/x/sync",
-        "version": "v0.10.0"
+        "version": "v0.22.0"
+      },
+      {
+        "path": "golang.org/x/sys",
+        "version": "v0.44.0"
+      },
+      {
+        "path": "golang.org/x/text",
+        "version": "v0.41.0"
       }
     ]
   },
   "links": [
     {
-      "label": "Security policy",
-      "url": "https://github.com/versatile-sh/mitoshi/blob/main/SECURITY.md"
+      "label": "Verify a release",
+      "url": "https://github.com/versatile-sh/mitoshi/blob/main/docs/VERIFY.md"
+    },
+    {
+      "label": "Security homologation checklist",
+      "url": "https://github.com/versatile-sh/mitoshi/blob/main/docs/SECURITY-HOMOLOGATION.md"
+    },
+    {
+      "label": "Security model",
+      "url": "https://github.com/versatile-sh/mitoshi/blob/main/docs/SECURITY-MODEL.md"
+    },
+    {
+      "label": "Direct dependency review",
+      "url": "https://github.com/versatile-sh/mitoshi/blob/main/docs/DEPENDENCIES.md"
+    },
+    {
+      "label": "Governance: audit, retention, policy",
+      "url": "https://github.com/versatile-sh/mitoshi/blob/main/docs/GOVERNANCE.md"
     }
   ]
 }

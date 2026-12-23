@@ -1,3 +1,5 @@
+import { startOf } from './visits'
+
 export type Decision = '' | 'allow' | 'deny'
 
 export type AuditFilters = {
@@ -43,6 +45,13 @@ export const readFilters = (hash: string): AuditFilters => {
 
 export const filterParams = (f: AuditFilters): Record<string, string> =>
   Object.fromEntries(Object.entries(f).filter(([, v]) => v !== ''))
+
+/** What the server is asked for: a date is the whole day where the reader is, so its bounds go as instants. */
+export const askedParams = (f: AuditFilters, zone: string): Record<string, string> => ({
+  ...filterParams(f),
+  ...(f.since ? { since: startOf(f.since, zone) } : {}),
+  ...(f.until ? { until: startOf(f.until, zone, 1) } : {}),
+})
 
 /** The hash that holds exactly the non-empty filters. */
 export const filtersHash = (f: AuditFilters): string => {

@@ -281,7 +281,7 @@ Rules and Sinks are a list with what is open beside it (`.al-frame`, 2 to 3), an
 
 ## Settings tabs
 
-- **Every section is one `Sheet`** (`src/features/settings/Sheet.tsx`): one line that says what it is for, the search for a setting, groups of rows, and one bar at the foot when it has something to save. From 52rem of page the rows scroll inside while the head and the foot stay. On a narrow page the page scrolls, and the search stands under the tabs on one line with the picker of the section. Access, Policy, the Audit log and Compliance still have cards of their own.
+- **Every section is one `Sheet`** (`src/features/settings/Sheet.tsx`): one line that says what it is for, the search for a setting, groups of rows, and one bar at the foot when it has something to save. From 52rem of page the rows scroll inside while the head and the foot stay. On a narrow page the page scrolls, and the search stands under the tabs on one line with the picker of the section.
 - **A row is a `Setting`**: its name and one line of help, its control in a column that is the same on the whole page, and beside it what became of it (`Standing`): an error, "Not saved, was X" or "Changed. Default X", each with the button that takes it back. What can only be read is a `Fact` in the same columns. What holds more rows opens in place (`OpenRow`), and so does the form for something new (`InlineForm`): no dialog.
 - **A switch and a choice apply at once; text and numbers wait for Save** and are still there after a look at another section.
 - **What a person cannot change stays in its place, greyed, and the head says the reason once** (`useLock`).
