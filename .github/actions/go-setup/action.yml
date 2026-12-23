@@ -5,9 +5,6 @@ inputs:
   build:
     description: Name of the compiled packages, one for each set of build flags
     required: true
-  keep:
-    description: Whether this job writes the compiled packages; one job for each name does
-    default: "true"
 
 runs:
   using: composite
@@ -27,19 +24,19 @@ runs:
           echo "week=$(date -u +%G-%V)"
         } >> "$GITHUB_OUTPUT"
     - id: read-modules
-      if: github.event_name == 'pull_request'
+      if: github.workflow != 'caches'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.go.outputs.modules }}
         key: go-modules-${{ hashFiles('go.sum') }}
     - id: keep-modules
-      if: github.event_name != 'pull_request'
+      if: github.workflow == 'caches'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.go.outputs.modules }}
         key: go-modules-${{ hashFiles('go.sum') }}
     - id: read-build
-      if: github.event_name == 'pull_request' || inputs.keep != 'true'
+      if: github.workflow != 'caches'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
@@ -50,7 +47,7 @@ runs:
           go-build-${{ inputs.build }}-${{ steps.go.outputs.version }}-${{ hashFiles('go.sum') }}-
           go-build-${{ inputs.build }}-${{ steps.go.outputs.version }}-
     - id: keep-build
-      if: github.event_name != 'pull_request' && inputs.keep == 'true'
+      if: github.workflow == 'caches'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
