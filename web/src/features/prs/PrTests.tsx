@@ -161,8 +161,11 @@ const TestRow = ({ test: t, outcome, group, to, base }: Listed & { to: string; b
         <span className="pr-test-where muted clip">{[suite, t.project].filter(Boolean).join(' · ')}</span>
       </span>
       {label ? <Badge tone={mark[group]?.tone ?? 'neutral'}>{label}</Badge> : null}
-      <span className="pr-test-project muted clip">{t.project}</span>
+      {t.project ? <span className="pr-test-project muted clip">{t.project}</span> : null}
       <span className="pr-job-time mono muted">{t.duration_ms === null ? '–' : ms(t.duration_ms)}</span>
+      <span className="pr-job-go" aria-hidden>
+        <Icon name="chevron-right" size={14} />
+      </span>
     </li>
   )
 }
