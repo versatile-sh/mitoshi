@@ -80,6 +80,7 @@ export {
   type SearchSize,
 } from './SearchField'
 export { SearchTrigger, type SearchTriggerProps } from './SearchTrigger'
+export { SlotTip, type SlotReading } from './SlotTip'
 export { Sparkline, type SparkPoint } from './Sparkline'
 export { Avatar, type AvatarProps, type AvatarSize } from './Avatar'
 export { AutoHeight } from './AutoHeight'
@@ -101,7 +102,7 @@ export { ContextMenu, type ContextMenuGroup, type ContextMenuPlace } from './Con
 export { Palette, type PaletteItem, type PalettePlacement } from './Palette'
 export type { PanelTools } from './RunPanelMenu'
 export type { PanelAction } from './PanelMenu'
-export { Trendline } from './Trendline'
+export { hasTrend, Trendline } from './Trendline'
 export { SectionNav, type SectionNavItem, type SectionNavProps } from './SectionNav'
 export { AttemptStrip, type AttemptItem, type AttemptStripProps } from './AttemptStrip'
 export { MediaViewer, type MediaItem, type MediaViewerProps } from './MediaViewer'
