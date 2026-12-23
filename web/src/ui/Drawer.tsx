@@ -8,6 +8,8 @@ export type DrawerProps = {
   label: string
   side?: 'start' | 'end'
   className?: string
+  /** What takes the focus when it opens, instead of its first button. */
+  initialFocus?: () => HTMLElement | null
   children: ReactNode
 }
 

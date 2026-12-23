@@ -203,6 +203,9 @@
   padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5);
   border-block-end: 1px solid var(--line);
 }
+.drawer-head:not(:has(> .drawer-titles > .drawer-sub)) {
+  align-items: center;
+}
 .drawer-titles {
   display: grid;
   gap: var(--space-1);
