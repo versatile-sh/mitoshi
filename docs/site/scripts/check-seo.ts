@@ -1,6 +1,7 @@
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { aiCrawlers } from '../src/crawlers';
+import { inEveryLanguage, languageOf, languages, pathIn, plainPath } from '../src/languages';
 import { handle } from '../src/main';
 import { groupRedirects } from '../src/nav';
 import { siteUrl } from '../src/site';
@@ -24,7 +25,7 @@ const titles = new Map<string, string>();
 const descriptions = new Map<string, string>();
 
 const requiredTypes = (route: string): string[] => {
-  if (route === '') return ['Organization', 'WebSite', 'SoftwareApplication', 'FAQPage'];
+  if (route === '/') return ['Organization', 'WebSite', 'SoftwareApplication', 'FAQPage'];
   if (route === '/docs' || route.startsWith('/docs/')) return ['Organization', 'TechArticle', 'BreadcrumbList'];
   if (route === '/blog') return ['Organization', 'Blog', 'BreadcrumbList'];
   if (route.startsWith('/blog/')) return ['Organization', 'BlogPosting', 'BreadcrumbList'];
@@ -38,9 +39,11 @@ for (const file of files) {
   const html = readFileSync(join(out, file), 'utf8');
   const head = html.slice(0, html.indexOf('</head>'));
   const url = `${siteUrl}${route}`;
-  const isArticle = route.startsWith('/docs') || route.startsWith('/blog/');
+  const page = plainPath(where);
+  const language = languageOf(where);
+  const isArticle = page.startsWith('/docs') || page.startsWith('/blog/');
 
-  if (!/^<!DOCTYPE html><html lang="en"/i.test(html.trimStart())) fail(where, 'html lang is not "en"');
+  if (!html.trimStart().slice(0, 60).toLowerCase().startsWith(`<!doctype html><html lang="${language.tag.toLowerCase()}"`)) fail(where, `html lang is not "${language.tag}"`);
   const title = decode(/<title>([^<]*)<\/title>/.exec(head)?.[1]?.trim() ?? '');
   if (!title) fail(where, 'missing title');
   else if (titles.has(title)) fail(where, `duplicate title with ${titles.get(title)}: ${title}`);
@@ -55,14 +58,22 @@ for (const file of files) {
   if (canonical.length !== 1) fail(where, `${canonical.length} canonical links`);
   else if (attr(canonical[0]!, 'href') !== url) fail(where, `canonical ${attr(canonical[0]!, 'href')} is not ${url}`);
 
+  const spoken = Object.fromEntries(links(head).filter((l) => attr(l, 'hrefLang') ?? attr(l, 'hreflang')).map((l) => [attr(l, 'hrefLang') ?? attr(l, 'hreflang'), attr(l, 'href')]));
+  const address = (path: string) => `${siteUrl}${path === '/' ? '' : path}`;
+  const wanted = inEveryLanguage(where) ? { ...Object.fromEntries(languages.map((l) => [l.tag, address(pathIn(l, where))])), 'x-default': address(page) } : {};
+  if (!Bun.deepEquals(spoken, wanted)) fail(where, `the links to its languages are ${JSON.stringify(spoken)}, not ${JSON.stringify(wanted)}`);
+
   const og = (property: string) => metaContent(head, 'property', property);
+  if (og('og:locale') !== language.locale) fail(where, `og:locale ${og('og:locale')} is not ${language.locale}`);
   for (const property of ['og:title', 'og:description', 'og:url', 'og:image', 'og:type', 'og:site_name']) if (!og(property)) fail(where, `missing ${property}`);
   if (og('og:url') !== url) fail(where, `og:url ${og('og:url')} is not ${url}`);
   if (og('og:type') !== (isArticle ? 'article' : 'website')) fail(where, `og:type ${og('og:type')}`);
   if (og('og:image:width') !== '1200') fail(where, 'og:image:width is not 1200');
   if (og('og:image:height') !== '630') fail(where, 'og:image:height is not 630');
-  const section = route === '/docs' || route.startsWith('/docs/') ? 'docs' : route === '/blog' || route.startsWith('/blog/') ? 'blog' : 'home';
-  const socialImage = `${siteUrl}/og-${section}.png`;
+  const section = page === '/docs' || page.startsWith('/docs/') ? 'docs' : page === '/blog' || page.startsWith('/blog/') ? 'blog' : 'home';
+  const card = `og-${section}${language.prefix.replace('/', '-')}.png`;
+  const socialImage = `${siteUrl}/${card}`;
+  if (!existsSync(join(out, card))) fail(where, `its share card ${card} does not exist`);
   if (og('og:image') !== socialImage) fail(where, `og:image does not use the ${section} card`);
   if (metaContent(head, 'name', 'twitter:image') !== socialImage) fail(where, `twitter:image does not use the ${section} card`);
   if (metaContent(head, 'name', 'twitter:card') !== 'summary_large_image') fail(where, 'twitter:card is not summary_large_image');
@@ -76,7 +87,7 @@ for (const file of files) {
     if (i > 0 && h > headings[i - 1]! + 1) fail(where, `heading order jumps from h${headings[i - 1]} to h${h}`);
   });
 
-  if (route === '/docs' || route.startsWith('/docs/')) {
+  if (section === 'docs') {
     const alternate = links(head).find((l) => attr(l, 'rel') === 'alternate' && attr(l, 'type') === 'text/markdown');
     if (attr(alternate ?? '', 'href') !== `${url}.md`) fail(where, 'missing markdown alternate link');
   }
@@ -88,7 +99,7 @@ for (const file of files) {
       const data = JSON.parse(block[1]!) as { '@context'?: string; '@graph'?: Record<string, unknown>[] };
       if (data['@context'] !== 'https://schema.org') fail(where, 'JSON-LD @context is not https://schema.org');
       const types = (data['@graph'] ?? []).flatMap(typesOf);
-      for (const type of requiredTypes(route)) if (!types.includes(type)) fail(where, `JSON-LD lacks ${type}`);
+      for (const type of requiredTypes(page)) if (!types.includes(type)) fail(where, `JSON-LD lacks ${type}`);
     } catch {
       fail(where, 'JSON-LD does not parse');
     }
@@ -110,7 +121,7 @@ const status = async (url: string) => {
 };
 
 const sitemap = read('sitemap.xml');
-const entries = [...sitemap.matchAll(/<url><loc>([^<]+)<\/loc>(?:<lastmod>([^<]+)<\/lastmod>)?<\/url>/g)].map((m) => ({ loc: m[1]!, lastmod: m[2] }));
+const entries = [...sitemap.matchAll(/<url><loc>([^<]+)<\/loc>(?:<lastmod>([^<]+)<\/lastmod>)?(?:<xhtml:link [^>]*>)*<\/url>/g)].map((m) => ({ loc: m[1]!, lastmod: m[2] }));
 const listed = new Set(entries.map((e) => e.loc));
 if (entries.length === 0) fail('sitemap.xml', 'has no URLs');
 if (listed.size !== entries.length) fail('sitemap.xml', 'lists a URL twice');

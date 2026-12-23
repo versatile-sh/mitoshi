@@ -18,17 +18,19 @@ import { Tests } from '@/components/tests';
 import { Enterprise } from '@/components/enterprise';
 import { Faq } from '@/components/faq';
 import { faqPage, seo, softwareApplication } from '@/lib/seo';
-import { meta as siteMeta } from '@/lib/shared';
-import { en } from '@/messages/en';
+import { textOf } from '@/lib/text';
+import { languageOf, pathIn } from '../../src/languages';
+import type { Route } from './+types/home';
 
-export function meta() {
+export function meta({ matches, location }: Route.MetaArgs) {
+  const text = textOf(matches);
   return seo({
-    path: '',
-    title: siteMeta.title,
-    description: siteMeta.description,
-    ogTitle: siteMeta.ogTitle,
-    ogDescription: siteMeta.ogDescription,
-    extra: [softwareApplication(), faqPage(en.faq.items)],
+    path: pathIn(languageOf(location.pathname), '/'),
+    text,
+    title: text.meta.title,
+    description: text.meta.description,
+    ogTitle: text.hero.title,
+    extra: [softwareApplication(text.meta.description), faqPage(text.faq.items)],
   });
 }
 

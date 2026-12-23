@@ -1,8 +1,11 @@
 import { useLocation } from 'react-router';
+import { useText } from '@/lib/text';
+import { plainPath } from '../../src/languages';
 
 /** The first focusable element of every page: moves focus to the main landmark. */
 export function SkipLink() {
-  const docs = /^\/docs(\/|$)/.test(useLocation().pathname);
+  const { skip } = useText().page;
+  const docs = /^\/docs(\/|$)/.test(plainPath(useLocation().pathname));
   return (
     <a
       className="skip-link"
@@ -15,7 +18,7 @@ export function SkipLink() {
         main.focus();
       }}
     >
-      Skip to content
+      {skip}
     </a>
   );
 }

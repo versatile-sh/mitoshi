@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { languages } from '../src/languages';
 import { handle } from '../src/main';
 
 const flight = 10 * 1460;
-const measured: string[] = JSON.parse(readFileSync(join(import.meta.dir, '../lighthouserc.json'), 'utf8')).ci.collect.url;
+const tested: string[] = JSON.parse(readFileSync(join(import.meta.dir, '../lighthouserc.json'), 'utf8')).ci.collect.url;
+const measured = [...tested, ...languages.filter(({ prefix }) => prefix).map(({ prefix }) => new URL(prefix, tested[0]).href)];
 const heavy: string[] = [];
 
 for (const url of measured) {

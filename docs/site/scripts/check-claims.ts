@@ -1,6 +1,8 @@
 import { Glob } from 'bun';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { languages } from '../src/languages';
+import { tradeWords } from '../src/plain-words';
 
 const root = join(import.meta.dir, '../build/client');
 
@@ -34,6 +36,19 @@ const held = [
   /trusted by/i,
   /\bthe only (tool|way|platform|solution|option)\b/i,
   /identical permissions/i,
+  /sem (nenhum )?(custo|peso) (extra|adicional)/i,
+  /\bgarant(e|em|ia|ido|imos)\b/i,
+  /instant[âa]ne/i,
+  /economiz(a|e) \d+\s?%/i,
+  /todos os eventos/i,
+  /\bcertificad[oa]\b/i,
+  /à prova de/i,
+  /nenhum dado sai/i,
+  /um clique/i,
+  /mais r[áa]pid[oa] do/i,
+  /\bl[íi]der\b/i,
+  /confiado por|usado por \d/i,
+  /[úu]nic[oa] (ferramenta|solu[çc][ãa]o|plataforma|forma)/i,
 ];
 
 const text = (html: string) =>
@@ -50,8 +65,14 @@ function hits(html: string): string[] {
   return held.flatMap((pattern) => [...flat.matchAll(new RegExp(pattern.source, `${pattern.flags}g`))].map((m) => `${pattern} in "${flat.slice(Math.max(0, m.index! - 40), m.index! + 60)}"`));
 }
 
-const home = hits(readFileSync(join(root, 'index.html'), 'utf8'));
-for (const hit of home) console.error(`held claim on the landing page: ${hit}`);
+const problems: string[] = [];
+for (const { prefix } of languages) {
+  const page = readFileSync(join(root, prefix, 'index.html'), 'utf8');
+  const said = [text(page), ...[...page.matchAll(/\s(?:alt|title|aria-label|aria-valuetext|content)="([^"]*)"/g)].map((m) => m[1]!)];
+  for (const hit of hits(page)) problems.push(`held claim on the landing page ${prefix || '/'}: ${hit}`);
+  for (const word of new Set(said.flatMap(tradeWords))) problems.push(`the landing page ${prefix || '/'} says "${word}", a word that only an expert knows (src/plain-words.ts)`);
+}
+for (const problem of problems) console.error(problem);
 
 let warned = 0;
 for (const file of new Glob('docs/**/index.html').scanSync(root)) {
@@ -61,5 +82,5 @@ for (const file of new Glob('docs/**/index.html').scanSync(root)) {
   }
 }
 
-console.log(`claims: ${home.length} held on the landing page, ${warned} warnings in docs`);
-process.exit(home.length ? 1 : 0);
+console.log(`claims: ${problems.length} held claims and trade words on ${languages.length} landing pages, ${warned} warnings in docs`);
+process.exit(problems.length ? 1 : 0);

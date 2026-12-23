@@ -1,4 +1,4 @@
-import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration } from 'react-router';
+import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration, useLocation, useMatches } from 'react-router';
 import { RootProvider } from 'fumadocs-ui/provider/react-router';
 import type { Route } from './+types/root';
 import './app.css';
@@ -9,6 +9,8 @@ import { PrefetchLink } from '@/components/prefetch-link';
 import { SkipLink } from '@/components/skip-link';
 import { InputModality } from '@/components/input-modality';
 import SearchDialog from '@/components/search-lazy';
+import { TextContext, textOf } from '@/lib/text';
+import { languageOf } from '../src/languages';
 import NotFound from './routes/not-found';
 
 export const links: Route.LinksFunction = () => [
@@ -27,8 +29,10 @@ export const links: Route.LinksFunction = () => [
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
+  const { tag } = languageOf(useLocation().pathname);
+  const text = textOf(useMatches());
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang={tag} suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -38,10 +42,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body className="flex flex-col min-h-screen">
-        <SkipLink />
-        <RootProvider components={{ Link: PrefetchLink }} search={{ SearchDialog }} theme={{ disableTransitionOnChange: false }}>
-          {children}
-        </RootProvider>
+        <TextContext value={text}>
+          <SkipLink />
+          <RootProvider components={{ Link: PrefetchLink }} search={{ SearchDialog }} theme={{ disableTransitionOnChange: false }}>
+            {children}
+          </RootProvider>
+        </TextContext>
         <ScrollRestoration />
         <Scripts />
       </body>
@@ -65,6 +71,5 @@ export default function App() {
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   if (isRouteErrorResponse(error) && error.status === 404) return <NotFound />;
-  const details = isRouteErrorResponse(error) ? error.statusText : import.meta.env.DEV && error instanceof Error ? error.message : 'An unexpected error occurred.';
-  return <NotFound error={details} />;
+  return <NotFound broken={import.meta.env.DEV && error instanceof Error ? error.message : true} />;
 }

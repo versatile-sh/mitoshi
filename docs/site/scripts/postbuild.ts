@@ -5,6 +5,7 @@ import { aiCrawlers } from '../src/crawlers';
 import { headersFile } from '../src/headers';
 import { groupRedirects, groups, routeOf } from '../src/nav';
 import { installScript } from '../src/install';
+import { inEveryLanguage, languages, pathIn } from '../src/languages';
 import { markdown, readPages } from '../src/pages';
 import { installCommand, rawUrl, repoBlob, repoUrl, siteUrl, skillPath, skillUrl } from '../src/site';
 
@@ -117,15 +118,17 @@ writeFileSync(join(out, 'llms-full.txt'), pages.map((p) => `${markdown(p)}\nSour
 
 const newest = (dates: (string | undefined)[]) => dates.filter((d): d is string => !!d).sort().at(-1);
 const docsNewest = newest(pages.map((p) => p.updated));
+const addressOf = (path: string) => `${siteUrl}${path === '/' ? '' : path}`;
 const urls = [
-  { path: '', lastmod: newest([docsNewest, posts[0]!.date]) },
+  ...languages.map((language) => ({ path: pathIn(language, '/'), lastmod: newest([docsNewest, posts[0]!.date]) })),
   ...pages.map((p) => ({ path: p.url, lastmod: p.updated || (p.url === '/docs' ? docsNewest : undefined) })),
   { path: '/blog', lastmod: posts[0]!.date },
   ...posts.map((p) => ({ path: p.url, lastmod: p.date })),
 ];
+const inLanguages = (path: string) => (inEveryLanguage(path) ? languages.map((language) => `<xhtml:link rel="alternate" hreflang="${language.tag}" href="${addressOf(pathIn(language, path))}"/>`).join('') : '');
 writeFileSync(
   join(out, 'sitemap.xml'),
-  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${siteUrl}${u.path}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`,
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.map((u) => `<url><loc>${addressOf(u.path)}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}${inLanguages(u.path)}</url>`).join('\n')}\n</urlset>\n`,
 );
 writeFileSync(join(out, 'robots.txt'), `User-agent: *\nAllow: /\n\n${aiCrawlers.map((bot) => `User-agent: ${bot}\nAllow: /\n`).join('\n')}\nSitemap: ${siteUrl}/sitemap.xml\n`);
 
