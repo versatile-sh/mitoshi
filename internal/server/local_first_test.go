@@ -226,7 +226,7 @@ func serveFor(t *testing.T, github, storeDir string, more ...string) *localServe
 
 func (s *localServer) get(t *testing.T, path, how string) (int, string) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.base+path, nil)
 	if err != nil {

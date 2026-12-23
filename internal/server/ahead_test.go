@@ -315,13 +315,15 @@ func TestARefusedReadAheadLeavesNothingBehind(t *testing.T) {
 		after.get(t, p.address(), answers.Ahead)
 	}
 	after.refresh(t, "repo=o/r")
+	browserIDs(t, after)
 	for _, p := range pages {
 		if p.route == "/api/stream" || p.route == "/api/github/budget" {
 			continue
 		}
 		read := func(s *localServer) map[string]string {
 			code, body := s.get(t, p.address(), "")
-			return untimed(valuesOf(code, strings.NewReplacer(in[s], "its folder", s.base, "its address").Replace(body)))
+			port := s.base[strings.LastIndexByte(s.base, ':')+1:]
+			return untimed(valuesOf(code, strings.NewReplacer(in[s], "its folder", s.base, "its address", "ingest-token-"+port, "its token").Replace(body)))
 		}
 		other := "not read"
 		for began := time.Now(); other != "" && time.Since(began) < 10*time.Second; time.Sleep(10 * time.Millisecond) {
