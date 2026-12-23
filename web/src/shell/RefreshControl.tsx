@@ -11,7 +11,7 @@ import {
 } from '../app/refresh'
 import { Button, Picker, Tooltip } from '../ui'
 import { firstReadShort, type FirstRead } from '../features/fleet/firstRead'
-import { useOverview } from '../features/overview/api'
+import { useOverviewReadAt } from '../features/overview/api'
 import { relativeShort } from '../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../lib/now'
 import { useSyncAge } from './syncAge'
@@ -30,18 +30,21 @@ export const RefreshControl = ({ read }: { read: FirstRead | null }) => {
   const refreshNow = useRefreshNow()
   const busy = useRefreshBusy()
   const now = useNow(RELATIVE_TICK_MS)
-  const { fulfilledTimeStamp } = useOverview()
+  const readAt = useOverviewReadAt()
   const label = age ? 'Refresh from GitHub' : 'Refresh now'
   return (
     <div className="refresh">
       {read ? (
         <span className="refresh-age muted">{firstReadShort(read)}</span>
       ) : age ? (
-        <span className="refresh-age muted" title="This server reads GitHub only when you refresh.">
+        <span
+          className="refresh-age muted"
+          title="When the runs were last checked with GitHub. A page you open is checked again behind what it shows."
+        >
           {age.text}
         </span>
       ) : null}
-      <Tooltip title={age ? label : `${label}${agoText(fulfilledTimeStamp, now)}`} placement="below">
+      <Tooltip title={age ? label : `${label}${agoText(readAt, now)}`} placement="below">
         {(bind) => (
           <Button
             {...bind}
@@ -57,14 +60,20 @@ export const RefreshControl = ({ read }: { read: FirstRead | null }) => {
       </Tooltip>
       <Picker
         label="Refresh interval"
-        tip={interval === 'off' ? 'Auto refresh is off' : `Refreshes every ${refreshLabel[interval]}`}
+        tip={
+          interval !== 'off'
+            ? `Refreshes every ${refreshLabel[interval]}`
+            : age
+              ? 'Only an open run updates by itself'
+              : 'Auto refresh is off'
+        }
         tipPlacement="below"
         triggerClassName={interval === 'off' ? 'topbar-btn is-bare' : 'topbar-btn'}
         placement="end"
         value={interval}
         options={refreshIntervals.map((r) => ({
           value: r,
-          text: r === 'off' ? 'Off' : `Every ${refreshLabel[r]}`,
+          text: r !== 'off' ? `Every ${refreshLabel[r]}` : age ? 'Open run only' : 'Off',
         }))}
         onSelect={(v) => {
           if (isRefresh(v)) setRefresh(v)

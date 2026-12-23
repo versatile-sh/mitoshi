@@ -6,21 +6,17 @@
   padding-inline-start: calc(var(--icon-status) + var(--space-2));
   font-size: var(--text-label);
 }
-.open-main {
+.open-main,
+.open-side,
+.open-about {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: var(--space-4);
+  gap: var(--space-4) var(--space-8);
   min-inline-size: 0;
 }
-.open-side {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: var(--space-4);
-  min-inline-size: 0;
-}
-.open-side > .btn {
+.open-side > .btn,
+.open-about > .btn {
   justify-self: start;
 }
 .open-facts {
@@ -90,7 +86,16 @@
   }
 }
 @container rows (min-width: 48rem) {
-  .open-row {
+  .open-row:not(.is-log) {
     grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
+  }
+  .is-log > .open-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .open-facts.is-pairs {
+    grid-template-columns: repeat(2, var(--fact-name) minmax(0, 1fr));
+  }
+  .is-pairs > .open-fact {
+    grid-column: span 2;
   }
 }

@@ -65,18 +65,14 @@
 .finding-mark.is-failed {
   color: var(--failure);
 }
-.finding-mark.is-warned,
-.finding-flaky {
+.finding-mark.is-warned {
   color: var(--warn);
-}
-.finding-flaky,
-.finding-aside {
-  font-size: var(--text-meta);
-  white-space: nowrap;
 }
 .finding-aside {
   align-self: start;
   color: var(--muted);
+  font-size: var(--text-meta);
+  white-space: nowrap;
 }
 .noticed-text {
   color: var(--muted);

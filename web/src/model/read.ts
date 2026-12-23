@@ -1,4 +1,5 @@
 import { isPlainRecord } from '../lib/record'
+import type { Freshness } from './types'
 
 export type Json = Record<string, unknown>
 
@@ -22,6 +23,12 @@ export const list = (v: unknown): Json[] => (Array.isArray(v) ? v.filter(isPlain
 
 export const texts = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
+
+/** The age of an answer and the checks behind it, each only where the server sent it. */
+export const freshness = (v: Json): Freshness => ({
+  ...(typeof v['at'] === 'string' ? { at: v['at'] } : {}),
+  ...(typeof v['reading'] === 'number' ? { reading: v['reading'] } : {}),
+})
 
 export const pad = (n: number): string => String(n).padStart(2, '0')
 

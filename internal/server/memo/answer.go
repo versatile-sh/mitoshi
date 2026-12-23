@@ -5,12 +5,14 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/flight"
+	"github.com/versatile-sh/mitoshi/internal/github"
+	"github.com/versatile-sh/mitoshi/internal/trail"
 )
 
 // Answer keeps what a slow question answers. A question asked by several callers at once runs once, and goes on when they stop waiting.
 type Answer[T any] struct {
 	kept  *Cache[T]
-	calls flight.Group[T]
+	calls flight.Group[cacheEntry[T]]
 	limit time.Duration
 }
 
@@ -20,34 +22,41 @@ func NewAnswer[T any](ttl, limit time.Duration, now func() time.Time) *Answer[T]
 }
 
 // Get returns the value kept under key, or else that of ask; it stops waiting when ctx ends, and errors are not kept.
+// As in a Cache, a value made from something that changed since is asked for again, and so is every value by a person who refreshes.
 func (a *Answer[T]) Get(ctx context.Context, key string, ask func(context.Context) (T, error)) (T, error) {
-	v, ok := a.kept.Get(key)
+	v, ok := a.kept.Held(ctx, key)
 	if ok || ctx.Err() != nil {
 		return v, ctx.Err()
 	}
 	type result struct {
-		v   T
+		e   cacheEntry[T]
 		err error
+	}
+	turn := key
+	if github.Asked(ctx) {
+		turn += "\x00asked"
 	}
 	got := make(chan result, 1)
 	go func() {
 		own, cancel := context.WithTimeout(context.WithoutCancel(ctx), a.limit)
 		defer cancel()
-		v, err := a.calls.Do(own, key, func() (T, error) {
-			if v, ok := a.kept.Get(key); ok {
-				return v, nil
+		e, err := a.calls.Do(own, turn, func() (cacheEntry[T], error) {
+			if e, ok := a.kept.held(own, key); ok {
+				return e, nil
 			}
-			v, err := ask(own)
-			if err == nil {
-				a.kept.Put(key, v)
+			inner, made := trail.Making(own)
+			v, err := ask(inner)
+			if err != nil {
+				return cacheEntry[T]{v: v}, err
 			}
-			return v, err
+			return a.kept.put(key, v, made()), nil
 		})
-		got <- result{v, err}
+		got <- result{e, err}
 	}()
 	select {
 	case r := <-got:
-		return r.v, r.err
+		r.e.made.Note(ctx)
+		return r.e.v, r.err
 	case <-ctx.Done():
 		return v, ctx.Err()
 	}

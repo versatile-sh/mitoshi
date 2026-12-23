@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -130,12 +131,9 @@ type runnerList struct {
 }
 
 func (s *Handlers) runnersOf(ctx context.Context, src model.RunnerSource, repo string) ([]model.RunnerInfo, error) {
-	if l, ok := s.runnerCache.Get(repo); ok {
-		return l.runners, l.err
-	}
-	rs, err := src.Runners(ctx, repo)
-	if ctx.Err() == nil {
-		s.runnerCache.Put(repo, runnerList{runners: rs, err: err})
-	}
-	return rs, err
+	l, err := s.runnerCache.Of(ctx, repo, func(ctx context.Context) (runnerList, error) {
+		rs, err := src.Runners(ctx, repo)
+		return runnerList{runners: rs, err: err}, ctx.Err()
+	})
+	return l.runners, cmp.Or(l.err, err)
 }

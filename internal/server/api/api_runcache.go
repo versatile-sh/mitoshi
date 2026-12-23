@@ -10,9 +10,11 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/cachelog"
 	"github.com/versatile-sh/mitoshi/internal/detect"
+	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
+	"github.com/versatile-sh/mitoshi/internal/trail"
 )
 
 const (
@@ -111,6 +113,7 @@ func (s *Handlers) RunCache(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Handlers) fetchJobCaches(ctx context.Context, key jobLogKey, since time.Time, _ *readOf[jobLogRead]) (jobLogRead, time.Time, error) {
+	ctx = github.WithHeld(trail.Without(ctx))
 	v, err := s.deps.Hub.View(ctx, key.run.Repo, key.run.ID, key.run.Attempt)
 	if err != nil {
 		return jobLogRead{}, since, err

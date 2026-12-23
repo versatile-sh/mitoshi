@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useVariables, matchesRepo } from '../../app/variables'
-import { useAddressShown } from '../../app/route'
+import { useCaughtUp } from '../../app/route'
 import { pct, plural, relative, signedPct } from '../../lib/format'
 import { useRoomForLists } from '../../lib/media'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
@@ -117,9 +117,9 @@ const Figures = ({ cards, loading }: FiguresProps) => {
 const useRepoFilter = (): [RepoFilter, (next: Partial<RepoFilter>) => void] => {
   const [query, change] = useHashQuery()
   const read = useMemo(() => readRepoFilter(query), [query])
-  const shown = useAddressShown()
+  const caughtUp = useCaughtUp()
   const [search, setSearch] = useState(read.search)
-  if (shown && read.search !== search) setSearch(read.search)
+  if (caughtUp && read.search !== search) setSearch(read.search)
   const filter = useMemo(() => ({ ...read, search }), [read, search])
   return [
     filter,

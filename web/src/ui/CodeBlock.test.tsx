@@ -27,7 +27,9 @@ beforeEach(() => {
 describe('CodeBlock', () => {
   describe('with one line', () => {
     it('centres the button beside the code', () => {
-      expect(html(<CodeBlock code="mitoshi version" label="version command" />)).toContain('data-lines="single"')
+      expect(html(<CodeBlock code="mitoshi version" label="version command" />)).toContain(
+        'data-lines="single"',
+      )
     })
   })
 

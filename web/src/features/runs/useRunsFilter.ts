@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { useCurrentRoute } from '../../app/hooks'
-import { href, replaceHash, useAddressShown, type Route, type RunsView } from '../../app/route'
+import { href, replaceHash, useCaughtUp, useRoute, type Route, type RunsView } from '../../app/route'
 import type { StatusFilter } from './filter'
 
 export type RunsFilter = {
@@ -19,13 +18,14 @@ const viewOf = (status: StatusFilter, q: string): RunsView => ({
 /** The status and search filter of a runs list, kept in the address so a link opens the list already filtered.
  * The text is held here as well, so typing never waits for the page to catch up with the address. */
 export const useRunsFilter = (repo: string | null): RunsFilter => {
-  const route = useCurrentRoute()
+  const route = useRoute()
   const here = repo ? route.name === 'repo' && route.tab === 'runs' : route.name === 'runs' && !route.repo
-  const status: StatusFilter = here && (route.name === 'repo' || route.name === 'runs') ? (route.status ?? 'all') : 'all'
+  const status: StatusFilter =
+    here && (route.name === 'repo' || route.name === 'runs') ? (route.status ?? 'all') : 'all'
   const routeText = here && (route.name === 'repo' || route.name === 'runs') ? (route.q ?? '') : ''
-  const shown = useAddressShown()
+  const caughtUp = useCaughtUp()
   const [text, setText] = useState(routeText)
-  if (shown && routeText !== text) setText(routeText)
+  if (caughtUp && routeText !== text) setText(routeText)
   const open = (next: StatusFilter, q: string): void => {
     const view = viewOf(next, q)
     const target: Route = repo ? { name: 'repo', repo, tab: 'runs', ...view } : { name: 'runs', ...view }

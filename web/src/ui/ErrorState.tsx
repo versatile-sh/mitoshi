@@ -1,6 +1,7 @@
 import { hhmm } from '../lib/format'
 import { useClipboard } from '../lib/clipboard'
 import { recoveryHint, toProblem } from '../lib/problem'
+import { readAs } from '../lib/reads'
 import { Badge } from './Badge'
 import { Button } from './Button'
 import { Icon } from './Icon'
@@ -29,7 +30,9 @@ export const ErrorState = ({ error, onRetry }: ErrorStateProps) => {
         <Icon name="alert" size={20} />
       </span>
       <p className="error-title">{p.title}</p>
-      {p.detail ? <p className="error-detail">{p.detail}</p> : null}
+      {p.detail && p.detail.toLowerCase() !== p.title.toLowerCase() ? (
+        <p className="error-detail">{p.detail}</p>
+      ) : null}
       <p className="error-hint">
         {recoveryHint(p.code)}
         {p.retryAfterS ? ` Retry in ${p.retryAfterS}s.` : ''}
@@ -51,7 +54,7 @@ export const ErrorState = ({ error, onRetry }: ErrorStateProps) => {
         ) : null}
       </div>
       {onRetry ? (
-        <Button onClick={onRetry} icon="clock">
+        <Button onClick={() => readAs('fresh', onRetry)} icon="clock">
           Try again
         </Button>
       ) : null}

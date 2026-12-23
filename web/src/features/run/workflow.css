@@ -15,16 +15,21 @@
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
-.wf-lines {
-  inline-size: max-content;
+.wf-text {
+  inline-size: calc((var(--wf-widest) + 5) * 1ch + var(--space-3) + var(--space-4));
   min-inline-size: 100%;
-  margin: 0;
-  padding: var(--space-2) 0;
-  list-style: none;
+  padding-block: var(--space-2);
   font-family: var(--font-mono);
   font-size: var(--text-label);
   line-height: var(--leading-body);
   tab-size: 2;
+}
+.wf-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto calc(var(--wf-count) * 1lh);
 }
 .wf-line {
   display: grid;

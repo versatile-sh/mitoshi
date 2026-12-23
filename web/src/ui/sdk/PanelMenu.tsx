@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/react/menu'
 import { replaceSearch, useSearch } from '../../app/urlState'
 import { copyText } from '../../lib/clipboard'
+import { dateTime } from '../../lib/format'
 import { isRecord } from '../../lib/record'
 import { Icon, type IconName } from '../Icon'
 import { Table } from '../Table'
@@ -17,11 +18,21 @@ export type { PanelMenuProps }
 type Flat = Record<string, string>
 type InspectView = 'data' | 'json'
 
+const MOMENTS = { from: 1e12, to: 1e13 }
+
+const numberText = (v: number): string =>
+  Number.isInteger(v)
+    ? v > MOMENTS.from && v < MOMENTS.to
+      ? dateTime(v)
+      : `${v}`
+    : `${Number(v.toFixed(3))}`
+
 const cellText = (v: unknown): string => {
   if (v === null || v === undefined) return ''
   if (typeof v === 'object') return JSON.stringify(v)
   if (typeof v === 'string') return v
-  if (typeof v === 'number' || typeof v === 'boolean' || typeof v === 'bigint') return `${v}`
+  if (typeof v === 'number') return numberText(v)
+  if (typeof v === 'boolean' || typeof v === 'bigint') return `${v}`
   return ''
 }
 

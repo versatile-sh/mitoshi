@@ -22,6 +22,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/flight"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/trail"
 )
 
 const (
@@ -63,7 +64,7 @@ type cacheEntry struct {
 	body      []byte
 	next      string
 	immutable bool
-	fresh     bool
+	refused   *refusal
 	at        time.Time
 	saved     time.Time
 }
@@ -84,14 +85,14 @@ type Client struct {
 	poll      time.Duration
 	persist   model.Cache
 	onRead    func(repo string, kind ReadKind)
-	neg       map[string]time.Time
-	inflight  map[string]bool
+	onChecked func(ctx context.Context, repo, piece string, found trail.Outcome)
 	bytes     int
 	blocked   map[string]time.Time
 	strict    bool
 	governor  *Governor
 	refused   atomic.Bool
 	reads     flight.Group[readResult]
+	behind    behind
 
 	sem    chan struct{}
 	jitter func(time.Duration) time.Duration
@@ -364,8 +365,21 @@ func nextLink(h string) string {
 }
 
 type readResult struct {
-	body []byte
-	next string
+	body  []byte
+	next  string
+	at    time.Time
+	found trail.Outcome
+	news  *atomic.Bool
+}
+
+// firstToTell reports whether nobody told yet that the read found a held piece changed; the calls that share one read tell it once.
+func (r readResult) firstToTell() bool { return r.news != nil && r.news.CompareAndSwap(false, true) }
+
+func (r readResult) outcome() trail.Outcome {
+	if r.news != nil && !r.firstToTell() {
+		return trail.Same
+	}
+	return r.found
 }
 
 func (c *Client) getBody(ctx context.Context, path string) ([]byte, string, error) {
@@ -373,75 +387,81 @@ func (c *Client) getBody(ctx context.Context, path string) ([]byte, string, erro
 	if err != nil {
 		return nil, "", err
 	}
-	mode, _ := ctx.Value(modeKey{}).(readMode)
-	run := func() (readResult, error) {
-		body, next, err := c.fetchBody(ctx, u)
-		return readResult{body, next}, err
-	}
-	res, err := c.reads.Do(ctx, u+"\x00"+strconv.Itoa(int(mode)), run)
-	if err != nil && ctx.Err() == nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
-		res, err = run()
+	mode := c.modeOf(ctx)
+	res, ok, err := c.fromHeld(ctx, u, mode)
+	if !ok {
+		res, err = c.shared(ctx, u, mode)
+		trail.Used(ctx, u, res.at)
+		if res.firstToTell() {
+			c.tell(ctx, repoOf(ctx, u), u, trail.Changed)
+		}
 	}
 	return res.body, res.next, err
 }
 
-func (c *Client) fetchBody(ctx context.Context, u string) ([]byte, string, error) {
-	if c.negative(u) {
-		c.read(u, ReadCached)
-		return nil, "", &APIError{Status: http.StatusNotFound, Message: "Not Found"}
+func (c *Client) shared(ctx context.Context, u string, mode readMode) (readResult, error) {
+	return c.together(ctx, u+"\x00"+strconv.Itoa(int(mode)), func() (readResult, error) { return c.fetchBody(ctx, u, mode) })
+}
+
+func (c *Client) together(ctx context.Context, key string, run func() (readResult, error)) (readResult, error) {
+	res, err := c.reads.Do(ctx, key, run)
+	if err != nil && ctx.Err() == nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
+		res, err = run()
 	}
+	return res, err
+}
+
+func (c *Client) fetchBody(ctx context.Context, u string, mode readMode) (readResult, error) {
 	cached, hit := c.lookup(ctx, u)
-	if hit && cached.immutable {
+	if hit && c.stillRefused(ctx, u, cached, mode) {
 		c.read(u, ReadCached)
-		return cached.body, cached.next, nil
+		return readResult{at: cached.at}, cached.refused.err()
 	}
-	if hit && c.metaFresh(u, cached) {
+	if hit && (cached.immutable || mode != modeAsk && (c.final(ctx, u, cached) || c.metaFresh(u, cached))) {
 		c.read(u, ReadCached)
-		return cached.body, cached.next, nil
+		return c.answer(ctx, u, cached)
 	}
-	if hit && !cached.fresh && ctx.Value(modeKey{}) == modeStale {
-		c.read(u, ReadCached)
-		c.revalidate(u)
-		return cached.body, cached.next, nil
+	res, err := c.ask(ctx, u, cached, hit)
+	if hit && res.found == trail.Changed {
+		res.news = new(atomic.Bool)
 	}
-	etag := ""
-	if hit {
-		etag = cached.etag
-	}
-	resp, err := c.do(ctx, http.MethodGet, u, nil, etag)
+	return res, err
+}
+
+func (c *Client) ask(ctx context.Context, u string, cached cacheEntry, hit bool) (readResult, error) {
+	failed := readResult{at: c.now(), found: trail.Failed}
+	resp, err := c.do(ctx, http.MethodGet, u, nil, cached.etag)
 	if err != nil {
-		return nil, "", err
+		return failed, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode == http.StatusNotModified && hit {
 		c.read(u, ReadConditional)
-		cached.fresh, cached.at = true, c.now()
-		c.touchSaved(ctx, u, &cached)
-		c.remember(u, cached)
-		return cached.body, cached.next, nil
+		return c.answer(ctx, u, c.confirm(ctx, u, cached))
 	}
 	c.read(u, ReadBilled)
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		if resp.StatusCode == http.StatusNotFound {
-			c.markMissing(u)
-		}
-		return nil, "", c.failure(resp)
+		err := c.failure(resp)
+		return readResult{at: c.now(), found: c.refuse(ctx, u, cached, err)}, err
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
 	if err != nil {
-		return nil, "", errors.New("github: reading response failed")
+		return failed, errors.New("github: reading response failed")
 	}
 	if len(body) > maxBody {
-		return nil, "", errors.New("github: response too large")
+		return failed, errors.New("github: response too large")
 	}
-	next := nextLink(resp.Header.Get("Link"))
-	tag := resp.Header.Get("ETag")
-	imm := c.immutable(ctx, u, body)
-	if tag != "" || imm {
-		c.save(ctx, u, cacheEntry{etag: tag, body: body, next: next, immutable: imm})
-	}
+	e := cacheEntry{etag: resp.Header.Get("ETag"), body: body, next: nextLink(resp.Header.Get("Link")), immutable: c.immutable(ctx, u, body)}
+	c.save(ctx, u, e)
 	c.markDone(ctx, u, body)
-	return body, next, nil
+	res := readResult{body: body, next: e.next, at: c.now(), found: trail.Changed}
+	if e.immutable {
+		res.at = time.Time{}
+	}
+	if hit && cached.refused == nil && cached.next == e.next && bytes.Equal(cached.body, body) {
+		res.found = trail.Same
+	}
+	return res, nil
 }
 
 // GetJSON decodes the JSON at path into v, reusing the cached body on 304 Not Modified.
@@ -459,6 +479,7 @@ func (c *Client) GetJSON(ctx context.Context, path string, v any) error {
 // GetPages calls fn with the body of path and of every following page announced by the Link header.
 func (c *Client) GetPages(ctx context.Context, path string, fn func(body []byte) error) error {
 	next := path
+	ctx = context.WithValue(ctx, repoKey{}, repoOfURL(path))
 	for pages := 0; next != "" && pages < maxPages; pages++ {
 		body, link, err := c.getBody(ctx, next)
 		if err != nil {

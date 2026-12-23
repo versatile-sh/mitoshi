@@ -1,5 +1,6 @@
-import type { Ref } from 'react'
-import { useAppDispatch, useCurrentRoute } from '../app/hooks'
+import { memo, type Ref } from 'react'
+import { useAppDispatch } from '../app/hooks'
+import { useRouteFact } from '../app/route'
 import { setDrawer } from '../app/uiSlice'
 import { Button } from '../ui'
 import { useConfig } from '../app/config'
@@ -20,9 +21,9 @@ type TopBarProps = {
 }
 
 /** The one bar above every page: its name, what the page puts beside it, and the controls that hold for the whole portal. */
-export const TopBar = ({ menu, read, slot }: TopBarProps) => {
+export const TopBar = memo(({ menu, read, slot }: TopBarProps) => {
   const dispatch = useAppDispatch()
-  const route = useCurrentRoute()
+  const ranged = useRouteFact(readsTimeRange)
   const { ai } = sessionOf(useConfig())
   return (
     <header className="topbar">
@@ -38,11 +39,11 @@ export const TopBar = ({ menu, read, slot }: TopBarProps) => {
       <div className="topbar-page" ref={slot} />
       <div className="topbar-tools">
         {menu ? <PaletteTrigger /> : null}
-        {readsTimeRange(route) ? <TimeRangePicker /> : null}
+        {ranged ? <TimeRangePicker /> : null}
         <RefreshControl read={read} />
         {ai ? <AssistantButton /> : null}
         <HelpButton />
       </div>
     </header>
   )
-}
+})

@@ -212,10 +212,19 @@
   letter-spacing: var(--tracking-display);
 }
 .brand-org {
-  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
   color: var(--muted);
   font-size: var(--text-meta);
   line-height: 1rem;
+}
+.brand-org > .icon {
+  flex: none;
+}
+.brand-org-name {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -943,23 +952,42 @@ a.crumb:hover {
   }
 }
 
-.shortcut-list {
-  display: grid;
-  gap: var(--space-3);
+.shortcuts {
+  columns: 2 17rem;
+  column-gap: var(--space-8);
+}
+.shortcut-group {
+  break-inside: avoid;
+  padding-block-end: var(--space-5);
+}
+.shortcut-group > h3 {
+  margin: 0;
+  padding-block-end: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-label);
+  font-weight: 500;
+}
+.shortcut-group > ul {
   margin: 0;
   padding: 0;
   list-style: none;
-  grid-template-columns: minmax(0, 1fr);
 }
 .shortcut-row {
   display: grid;
-  grid-template-columns: var(--key-col) 1fr;
-  align-items: center;
+  grid-template-columns: var(--key-col) minmax(0, 1fr);
+  align-items: baseline;
   gap: var(--space-3);
+  padding-block: var(--space-1);
+  font-size: var(--text-label);
 }
 .shortcut-keys {
   display: inline-flex;
   gap: var(--space-1);
+}
+.shortcut-keys .kbd {
+  min-inline-size: 0;
+  color: var(--fg);
+  font-size: var(--text-label);
 }
 
 @media (max-width: 48rem) {
@@ -1016,9 +1044,6 @@ a.crumb:hover {
   }
   .refresh > .btn {
     border-radius: var(--radius-key);
-  }
-  .shortcut-row {
-    grid-template-columns: max-content 1fr;
   }
 }
 .first-read {

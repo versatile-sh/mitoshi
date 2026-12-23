@@ -20,7 +20,7 @@ export const FailureCard = ({ failure: f, run }: { failure: Failure; run: Run })
         {kind ? <span>{kind}</span> : null}
         {where ? <span className="mono">{where}</span> : null}
         {hit > 1 ? <span>in {hit} jobs</span> : null}
-        {f.flaky ? <Badge tone="warn">flaky</Badge> : null}
+        {f.flaky ? <Badge tone="warn">Flaky</Badge> : null}
         {f.quarantined ? <Badge tone="neutral">quarantined</Badge> : null}
         {f.first_seen_run ? (
           <RouteLink className="goes" to={runHref({ repo: run.repo, id: f.first_seen_run, attempt: 0 })}>

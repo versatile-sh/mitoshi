@@ -70,8 +70,8 @@ const Facts = ({ row, children }: { row: FailedRow; children?: ReactNode }) => {
     ['Took', run.duration_s > 0 ? duration(run.duration_s) : ''],
   ].filter((f): f is [string, string] => Boolean(f[1]))
   return (
-    <div className="open-side">
-      <dl className="open-facts">
+    <div className="open-about">
+      <dl className="open-facts is-pairs">
         {facts.map(([key, value]) => (
           <Fact key={key} name={key}>
             {value}
@@ -100,7 +100,7 @@ export const OpenFailedRun = ({ row }: { row: FailedRow }) => (
 
 /** Why one run failed: the log lines of each cause and the facts of the run; `children` stand under those. */
 export const RunBody = ({ row, children }: { row: FailedRow; children?: ReactNode }) => (
-  <div className="open-row">
+  <div className="open-row is-log">
     <div className="open-main">
       <Whys row={row} />
     </div>

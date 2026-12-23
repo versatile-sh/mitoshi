@@ -64,20 +64,18 @@ const byShape = (was: Layer, layer: Layer): Layer => ({
 
 /** Where the move to `next` starts: buckets the last scene knew keep their place in time, another bucket size keeps the outline, a new layer grows from the baseline.
  * Null when nothing moves or only the box of the chart changed. */
-export const sceneOrigin = (shown: Scene | null, next: Scene): Scene | null => {
+export const sceneOrigin = (shown: Scene, next: Scene): Scene | null => {
   if (next.layers.every((l) => l.x.length === 0)) return null
-  if (shown && (shown.plot.w !== next.plot.w || shown.plot.h !== next.plot.h)) return null
+  if (shown.plot.w !== next.plot.w || shown.plot.h !== next.plot.h) return null
   const aligned =
-    shown !== null &&
-    shown.size === next.size &&
-    Math.abs(shown.axis.from - next.axis.from) < shown.axis.to - shown.axis.from
+    shown.size === next.size && Math.abs(shown.axis.from - next.axis.from) < shown.axis.to - shown.axis.from
   const layers = next.layers.map((l) => {
-    const was = shown?.layers.find((o) => o.key === l.key)
-    if (!shown || !was || was.x.length === 0) return flat(l, next.base)
+    const was = shown.layers.find((o) => o.key === l.key)
+    if (!was || was.x.length === 0) return flat(l, next.base)
     return aligned ? byTime(shown, was, next, l) : byShape(was, l)
   })
   if (layers.every((l, i) => sameLayer(l, next.layers[i]!))) return null
-  return { ...next, w: shown && aligned ? shown.w : next.w, layers }
+  return { ...next, w: aligned ? shown.w : next.w, layers }
 }
 
 const mixed = (a: number[], b: number[], k: number): number[] => b.map((v, i) => lerp(a[i] ?? v, v, k))

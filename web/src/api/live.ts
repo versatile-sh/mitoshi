@@ -1,79 +1,41 @@
+import { original } from '@reduxjs/toolkit'
+import { copyWithStructuralSharing } from '@reduxjs/toolkit/query'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useAppDispatch } from '../app/hooks'
 import { setLive } from '../app/uiSlice'
-import { isLiveEvent, isRunSummaries, isRunView } from '../model/guards'
+import { lookForVersion } from '../app/version'
+import { isRunSummaries, isRunView } from '../model/guards'
 import { applyEvent } from '../features/livetests/derive'
 import { readBatch, type TestBatch } from '../features/livetests/types'
 import { gather, type Gather } from '../lib/gather'
-import type { LiveEvent } from '../model/types'
+import type { LiveEvent, RunView } from '../model/types'
+import { hearNews, readAgain } from './answers'
 import { api, currentTransport, type RunKey } from './api'
-
-export type LiveState = 'connecting' | 'live' | 'retrying' | 'static'
-
-const subscribe = (
-  url: string | null,
-  onEvent: (e: LiveEvent) => void,
-  onState: (s: LiveState) => void,
-  onReconnect: () => void,
-): (() => void) => {
-  if (!url) {
-    onState('static')
-    return () => {}
-  }
-  const es = new EventSource(url)
-  onState('connecting')
-  let dropped = false
-  const open = () => {
-    onState('live')
-    if (dropped) onReconnect()
-    dropped = false
-  }
-  const fail = () => {
-    dropped = true
-    onState(es.readyState === EventSource.CLOSED ? 'static' : 'retrying')
-  }
-  const message = (m: MessageEvent<string>) => {
-    try {
-      const e: unknown = JSON.parse(m.data)
-      if (isLiveEvent(e)) onEvent(e)
-    } catch {
-      return
-    }
-  }
-  es.addEventListener('open', open)
-  es.addEventListener('error', fail)
-  es.addEventListener('message', message)
-  return () => {
-    es.removeEventListener('open', open)
-    es.removeEventListener('error', fail)
-    es.removeEventListener('message', message)
-    es.close()
-  }
-}
+import { openStream, type LiveState } from './stream'
 
 const useStream = (url: string | null, accept: (e: LiveEvent) => void): LiveState => {
   const dispatch = useAppDispatch()
   const [state, setState] = useState<LiveState>(url === null ? 'static' : 'connecting')
-  const onEvent = useEffectEvent((e: LiveEvent) => {
-    if (e.type === 'follows') void dispatch(api.util.invalidateTags(['Follows']))
-    else accept(e)
-  })
-  const onReconnect = useEffectEvent(() => {
-    void dispatch(api.util.invalidateTags(['Live']))
-  })
+  const onEvent = useEffectEvent(accept)
   useEffect(
     function syncEventStream() {
-      const stop = subscribe(
-        url,
-        onEvent,
-        (s) => {
+      const news = hearNews(dispatch)
+      const stop = openStream(url, {
+        onEvent: (e) => {
+          if (!news.take(e)) onEvent(e)
+        },
+        onState: (s) => {
           setState(s)
           dispatch(setLive({ state: s, at: Date.now() }))
         },
-        onReconnect,
-      )
+        onReconnect: () => {
+          dispatch(readAgain())
+          void lookForVersion()
+        },
+      })
       return () => {
         stop()
+        news.stop()
         dispatch(setLive({ state: 'connecting', at: null }))
       }
     },
@@ -130,6 +92,10 @@ const useLiveTests = ({ repo, id, attempt }: RunKey): ((sent: SentTests) => void
   return (sent) => held.current?.add(sent)
 }
 
+/** A newer report of a run, with every part that says the same as before kept as it was, so that only what changed is drawn. */
+export const takeView = (held: RunView, sent: RunView): RunView =>
+  sent.rev > held.rev ? copyWithStructuralSharing(held, sent) : held
+
 export const useLiveRun = (key: RunKey): LiveState => {
   const dispatch = useAppDispatch()
   const { repo, id, attempt } = key
@@ -146,7 +112,7 @@ export const useLiveRun = (key: RunKey): LiveState => {
     if (!viewOfAttempt(view, attempt)) return
     dispatch(
       api.util.updateQueryData('run', { repo, id, attempt }, (cached) =>
-        view.rev > cached.rev ? view : cached,
+        takeView(original(cached) ?? cached, view),
       ),
     )
   })

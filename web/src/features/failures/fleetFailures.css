@@ -107,6 +107,7 @@
 .fail-runs {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: var(--space-1);
 }
 .fail-runs > p {

@@ -1,4 +1,5 @@
-import { useAppDispatch, useCurrentRoute } from '../../app/hooks'
+import { useAppDispatch } from '../../app/hooks'
+import { useRouteFact } from '../../app/route'
 import { setHelp } from '../../app/uiSlice'
 import { Button, Drawer, Tabs, tabIds, type TabItem } from '../../ui'
 import { openSetup } from '../onboarding/setupState'
@@ -64,7 +65,7 @@ const startSetup = (): void => {
 const Content = () => {
   const help = useHelp()
   const dispatch = useAppDispatch()
-  const route = helpKeyOf(useCurrentRoute())
+  const route = useRouteFact(helpKeyOf)
   const page = PAGE_HELP[route]
   const ids = tabIds(BASE, help.view)
 

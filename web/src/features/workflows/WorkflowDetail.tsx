@@ -1,5 +1,6 @@
 import { skipToken } from '@reduxjs/toolkit/query'
-import { lazy, Suspense } from 'react'
+import { Suspense } from 'react'
+import { WorkflowFileView } from '../../app/pages'
 import { href, replaceHash, type WorkflowView } from '../../app/route'
 import { shortSha } from '../../lib/format'
 import { safeHref } from '../../lib/safeHref'
@@ -10,10 +11,6 @@ import { RunLines } from '../runs/RunLines'
 import type { WorkflowRow } from './derive'
 import { TriggerLine } from './TriggerLine'
 import { useTriggers } from './useTriggers'
-
-const WorkflowFileView = lazy(() =>
-  import('./WorkflowFileView').then((m) => ({ default: m.WorkflowFileView })),
-)
 
 export type WorkflowDetailProps = {
   repo: string

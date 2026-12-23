@@ -160,7 +160,7 @@ export const findingTitle = (f: Finding): string => {
   if (f.detector !== 'PAR001') return readable(f.title)
   const os = OS_NAMES.find(([re]) => re.test(f.target))?.[1]
   if (os) return `${os} shards are unbalanced`
-  return /shard/i.test(f.target) ? `The split of ${f.target} is uneven` : `${f.target} shards are unbalanced`
+  return /shard/i.test(f.target) ? `${f.target} is unbalanced` : `${f.target} shards are unbalanced`
 }
 
 /** What was found and, for a slowdown, in which job and step. */

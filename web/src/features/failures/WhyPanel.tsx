@@ -189,6 +189,8 @@ export const WhyPanel = (p: WhyPanelProps) => {
   const read = rows.filter((r) => r.read).length
   const kinds = failKinds.filter((k) => rows.some((r) => r.kind === k))
   const narrowed = filter.red || filter.most !== '' || filter.slot !== ''
+  const unknown = why.isError && !asRuns && rows.length > 0
+  const beside = picked !== null && total > 0 && !unknown
   const meta =
     asRuns && shown.length < rows.length
       ? `${shown.length} of ${rows.length}`
@@ -230,7 +232,7 @@ export const WhyPanel = (p: WhyPanelProps) => {
       ) : (
         <>
           {rows.length > 0 && (!one || narrowed || read < rows.length) ? (
-            <div className={picked === null ? 'fleet-top' : 'pick-top'}>
+            <div className={beside ? 'pick-top' : 'fleet-top'}>
               {one && !narrowed ? null : (
                 <div className="fail-picks">
                   {narrowed ? (
@@ -252,7 +254,7 @@ export const WhyPanel = (p: WhyPanelProps) => {
               )}
             </div>
           ) : null}
-          {why.isError && !asRuns && rows.length > 0 ? (
+          {unknown ? (
             isNotFound(why.error) ? (
               <GuidedEmpty
                 title="This server does not say why runs fail"

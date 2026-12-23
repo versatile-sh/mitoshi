@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useRunQuery, useRunsQuery } from '../../api/api'
 import { href } from '../../app/route'
 import { duration, plural, relative } from '../../lib/format'
-import { useNow } from '../../lib/now'
+import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { nameOf } from '../../lib/repo'
 import type { RunSummary } from '../../model/types'
 import { Cell, CodeBlock, ErrorState, Page, RouteLink, Skeleton, StatusIcon, Table, Tabs } from '../../ui'
@@ -51,7 +51,7 @@ const Steps = ({ run }: { run: RunSummary }) => {
 }
 
 const Commands = ({ groups }: { groups: CommandGroup[] }) => {
-  const now = useNow()
+  const now = useNow(RELATIVE_TICK_MS)
   return (
     <Table>
       <thead>

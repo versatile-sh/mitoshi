@@ -92,6 +92,7 @@ func TestEveryRepositoryIsListedBeforeTheJobsOfTheFirstOnesAreRead(t *testing.T)
 		}
 		return true
 	})
+	waitCond(t, func() bool { return src.most.Load() >= countReads })
 	close(src.free)
 	waitCond(t, func() bool {
 		for _, name := range repos {

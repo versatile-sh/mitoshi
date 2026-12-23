@@ -1,6 +1,6 @@
 import { Fragment, useRef } from 'react'
 import { useRunQuery } from '../api/api'
-import { useCurrentRoute } from '../app/hooks'
+import { useRoute } from '../app/route'
 import { usePrQuery } from '../features/prs/api'
 import { runName } from '../lib/runName'
 import { Icon, RouteLink, StatusIcon, useFlip } from '../ui'
@@ -28,7 +28,7 @@ const Segment = ({ crumb, current }: { crumb: Crumb; current: boolean }) => {
 
 /** Where the page is, in the top bar: what it belongs to first, then its own name, which is the only title on screen. */
 export const Breadcrumbs = () => {
-  const route = useCurrentRoute()
+  const route = useRoute()
   const key = route.name === 'run' ? { repo: route.repo, id: route.id, attempt: route.attempt } : null
   const { currentData } = useRunQuery(key ?? { repo: '', id: 0, attempt: 0 }, { skip: key === null })
   const run = currentData?.run

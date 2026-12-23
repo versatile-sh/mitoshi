@@ -1,6 +1,6 @@
 import { duration, ratio } from '../../lib/format'
 import type { RunView, ShardSet } from '../../model/types'
-import { Badge, Cell, Note, Row } from '../../ui'
+import { Cell, Note, Row } from '../../ui'
 import { approx, SHARD_TARGET } from './insight'
 
 const saving = (s: ShardSet): number => Math.max(0, s.max_s - s.ideal_s)
@@ -23,7 +23,6 @@ const SetPanel = ({ s, index }: { s: ShardSet; index: number }) => {
     >
       <div className="shard-set">
         <p className="shard-verdict">
-          <Badge tone="danger">unbalanced</Badge>
           <span>
             The slowest shard takes {ratio(s.ratio)} the average. Target: {ratio(SHARD_TARGET)} or less.
           </span>

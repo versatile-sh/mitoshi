@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { withAsking } from '../../api/quiet'
 import { serverRunning, useCreateManifestMutation, useSetupInfoQuery } from './api'
 import {
   checkNoteOf,
@@ -19,7 +20,7 @@ type Props = { token?: string; error?: string }
 
 /** The first-run setup page: reads where the server is in the setup, walks the person through the owner and the GitHub App, and hands the manifest to GitHub. */
 export const SetupPage = ({ token = '', error }: Props) => {
-  const info = useSetupInfoQuery({ token }, { skip: !token })
+  const info = useSetupInfoQuery({ token }, { skip: !token, selectFromResult: withAsking })
   const [create, creation] = useCreateManifestMutation()
   const { reset } = creation
   const [step, setStep] = useState<ActiveStep>('owner')
@@ -85,7 +86,7 @@ export const SetupPage = ({ token = '', error }: Props) => {
       handoff={handoff}
       createError={creation.isError ? creation.error : null}
       moved={moved}
-      checking={info.isFetching}
+      checking={info.asking}
       checkNote={checkNote}
       onType={(type) => setEdit(retype(draft, type, data.org))}
       onOwner={(owner) => setEdit({ ...draft, owner })}

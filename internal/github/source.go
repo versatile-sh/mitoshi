@@ -22,6 +22,7 @@ const (
 	maxHistory      = 20
 	earlierAtOnce   = 4
 	historyPatience = 20 * time.Second
+	countGap        = 5 * time.Minute
 )
 
 type source struct {
@@ -139,8 +140,15 @@ func (s *source) total(ctx context.Context, repo string, q url.Values) (int, err
 }
 
 // CountRuns reads total_count of the runs created at or after since, plus the failed and timed-out ones, in three one-run requests sent together that GitHub answers 304 while nothing changed.
-// GitHub stops counting at 1000 runs for a created filter.
+// GitHub stops counting at 1000 runs for a created filter; the count of a span such as the last 24 hours is kept under the length of the span, which stays while its start moves.
 func (s *source) CountRuns(ctx context.Context, repo string, since time.Time) (model.RunCount, error) {
+	span := s.c.now().Sub(since).Truncate(countGap)
+	return keep(ctx, s.c, kept[model.RunCount]{key: "run-counts|" + strings.ToLower(repo) + "|" + span.String(), repo: repo, every: countGap, ask: func(ctx context.Context) (model.RunCount, error) {
+		return s.countRuns(ctx, repo, since)
+	}})
+}
+
+func (s *source) countRuns(ctx context.Context, repo string, since time.Time) (model.RunCount, error) {
 	created := ">=" + since.UTC().Format(time.RFC3339)
 	asks := []url.Values{
 		{"created": {created}},
@@ -203,6 +211,11 @@ func (s *source) GetRun(ctx context.Context, repo string, id int64, attempt int)
 	if w.RunAttempt == 0 {
 		w.RunAttempt = 1
 	}
+	if ctx.Value(noJobsKey{}) != nil {
+		run := convertRun(w, s.now())
+		run.Repo = repo
+		return run, nil
+	}
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	setDefs := s.askDefs(ctx, model.Run{RunRef: model.RunRef{Repo: repo}, WorkflowPath: w.workflowPath(), SHA: w.HeadSHA})
@@ -232,6 +245,7 @@ func (s *source) History(ctx context.Context, run model.Run, n int) ([]model.Run
 	if run.WorkflowPath == "" || wf == "." {
 		return nil, errors.New("github: run has no workflow path")
 	}
+	ctx = quietAfter(ctx, run)
 	q := url.Values{"per_page": {strconv.Itoa(min(maxLimit, n*2+2))}, "status": {"success"}}
 	if run.Branch != "" {
 		q.Set("branch", run.Branch)

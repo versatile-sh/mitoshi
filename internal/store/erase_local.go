@@ -90,6 +90,10 @@ func (m *memory) EraseRepo(ctx context.Context, repo string, dry bool) (ErasureR
 	if !dry {
 		delete(m.quarantine, key)
 	}
+	left, n := m.follows.without(func(f model.Follow) bool { return same(f.Repo) })
+	if rep.add("run_follows", n); !dry {
+		m.follows = left
+	}
 	return rep, nil
 }
 
@@ -112,6 +116,10 @@ func (m *memory) EraseTenant(ctx context.Context, tenant string, dry bool) (Eras
 				delete(m.quarantine, key)
 			}
 		}
+	}
+	left, n := m.follows.without(func(f model.Follow) bool { return owns(f.Repo) })
+	if rep.add("run_follows", n); !dry {
+		m.follows = left
 	}
 	return rep, nil
 }
@@ -161,9 +169,19 @@ func (f *fileStore) EraseRepo(ctx context.Context, repo string, dry bool) (Erasu
 	if err != nil {
 		return ErasureReport{}, err
 	}
+	return f.eraseWith(dir, func(f model.Follow) bool { return strings.EqualFold(f.Repo, repo) }, dry)
+}
+
+func (f *fileStore) eraseWith(dir string, follows func(model.Follow) bool, dry bool) (ErasureReport, error) {
+	n, err := f.erase(follows, dry)
+	if err != nil {
+		return ErasureReport{}, err
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.eraseDir(dir, "files", dry)
+	rep, err := f.eraseDir(dir, "files", dry)
+	rep.add("run_follows", n)
+	return rep, err
 }
 
 func (f *fileStore) EraseTenant(ctx context.Context, tenant string, dry bool) (ErasureReport, error) {
@@ -178,9 +196,7 @@ func (f *fileStore) EraseTenant(ctx context.Context, tenant string, dry bool) (E
 	if err != nil {
 		return ErasureReport{}, err
 	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.eraseDir(dir, "files", dry)
+	return f.eraseWith(dir, func(f model.Follow) bool { o, _, err := splitRepo(f.Repo); return err == nil && o == tenant }, dry)
 }
 
 func (f *fileStore) ErasePreferences(_ context.Context, user string) (bool, error) {

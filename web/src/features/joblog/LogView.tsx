@@ -226,13 +226,15 @@ export const LogView = ({
   }
 
   const allOpen = sections.every((s) => isOpen(s.index))
-  const linkTo = (idx: number): string => {
-    const line = lines[idx]
-    if (!line) return ''
-    const step = sections[line.section]?.step?.number
-    const hash = runHref(runKey, { ...link, job: jobId, ...(step ? { step } : {}), line: line.n })
-    return `${location.origin}${location.pathname}${hash}`
+  const placeOf = (section: number, line?: number): string => {
+    const step = sections[section]?.step?.number
+    return runHref(runKey, { ...link, job: jobId, ...(step ? { step } : {}), ...(line ? { line } : {}) })
   }
+  const hashOf = (idx: number): string | undefined => {
+    const line = lines[idx]
+    return line && placeOf(line.section, line.n)
+  }
+  const linkTo = (idx: number): string => `${location.origin}${location.pathname}${hashOf(idx) ?? ''}`
 
   const onScroll = () => {
     const el = scroller.current
@@ -261,7 +263,12 @@ export const LogView = ({
     if (row.kind === 'note') {
       const text = noteText(row.note)
       return (
-        <div key={`n${i}`} className={`log-row log-note is-${row.note.level}`} style={style}>
+        <div
+          key={`n${i}`}
+          className={`log-row log-note is-${row.note.level}`}
+          style={style}
+          data-context={hashOf(row.idx)}
+        >
           <span className="log-num">
             <Icon name="alert" size={12} label={row.note.level} />
           </span>
@@ -278,7 +285,12 @@ export const LogView = ({
       row.idx === here ? 'is-here' : '',
     ]
     return (
-      <div key={`l${row.idx}`} className={cls.filter(Boolean).join(' ')} style={style}>
+      <div
+        key={`l${row.idx}`}
+        className={cls.filter(Boolean).join(' ')}
+        style={style}
+        data-context={hashOf(row.idx)}
+      >
         <button
           type="button"
           className="log-num"
@@ -360,6 +372,7 @@ export const LogView = ({
                   {s && !compact ? (
                     <StepHead
                       section={s}
+                      place={s.step ? placeOf(section) : undefined}
                       errors={errors[section] ?? 0}
                       open={isOpen(section)}
                       onToggle={() => setOpen((cur) => ({ ...cur, [section]: !isOpen(section) }))}

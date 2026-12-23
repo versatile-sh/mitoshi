@@ -12,7 +12,7 @@ import {
 import { go } from '../app/navigate'
 import { useChartSource } from '../lib/chart/source'
 import { lerp, useMorph } from '../lib/chart/useMorph'
-import { placeholder } from './crossfade'
+import { placeholder } from './fade'
 import { arcPath, layoutShares, shareText, summaryOf, type ShareDatum, type ShareSlice } from './donutMath'
 import { RouteLink } from './RouteLink'
 import { Tooltip } from './Tooltip'
