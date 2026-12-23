@@ -157,6 +157,21 @@
 .search-field input::placeholder {
   color: var(--muted);
 }
+.search-field input::-webkit-search-cancel-button {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  appearance: none;
+  background:
+    linear-gradient(45deg, transparent 45%, currentcolor 45% 55%, transparent 55%) center / 0.625rem 0.625rem
+      no-repeat,
+    linear-gradient(-45deg, transparent 45%, currentcolor 45% 55%, transparent 55%) center / 0.625rem 0.625rem
+      no-repeat;
+  color: var(--muted);
+  cursor: pointer;
+}
+.search-field input::-webkit-search-cancel-button:hover {
+  color: var(--fg);
+}
 .search-trigger {
   font-family: inherit;
   text-align: start;
