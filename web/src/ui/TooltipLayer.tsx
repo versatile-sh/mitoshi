@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { MOTION } from '../lib/motion'
+import { followRows } from './rowLink'
 import { closeNow, openTooltip, subscribeTooltip, type OpenTip, type TipWords } from './tooltipStore'
 import { useLinger } from './useLinger'
 
@@ -52,13 +53,14 @@ const Bubble = ({ tip, closing }: { tip: OpenTip; closing: boolean }) => {
 
 const none = () => null
 
-/** Draws the one tooltip of the page; mounted once, beside the pages. It closes by itself when its element leaves the screen. */
+/** Draws the one tooltip of the page and takes a click on what has one to the link of its row; mounted once, beside the pages. It closes by itself when its element leaves the screen. */
 export const TooltipLayer = () => {
   const open = useSyncExternalStore(subscribeTooltip, openTooltip, none)
   const [tip, setTip] = useState(open)
   if (open !== null && open !== tip) setTip(open)
   const shown = useLinger(open !== null, MOTION.out)
   const at = open?.at
+  useEffect(followRows, [])
   useEffect(
     function closeWithItsElement() {
       if (!(at instanceof Element)) return undefined

@@ -13,7 +13,7 @@ The kit exports in `web/src/ui/index.ts` keep their names and props. Those in th
 | `Picker`, `PickerOption`                              | `sdk/Picker`       | same                                                          |
 | `MultiSelect`                                         | `sdk/MultiSelect`  | same                                                          |
 | `Combobox`, `ComboOption`                             | `sdk/Combobox`     | focus of the field                                            |
-| `PanelMenu` (used by `Cell`)                          | `sdk/PanelMenu`    | same, or at once when the URL names the panel (`?viewPanel=`) |
+| `PanelMenu` (used by `Cell`)                          | `sdk/PanelMenu`    | same                                                          |
 | `RunPanelMenu`, `PanelTools` (used by `Cell`, `Stat`) | `sdk/RunPanelMenu` | same                                                          |
 | `Filters` (used by `VariablesBar`)                    | `sdk/Filters`      | same                                                          |
 | `ContextMenu` (used by `features/context`)            | `sdk/ContextMenu`  | first right click                                             |

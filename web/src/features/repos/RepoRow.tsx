@@ -6,22 +6,13 @@ import { selectFavourite, toggleFavourite } from '../../app/workspaceSlice'
 import { duration, pct, plural, signedPct } from '../../lib/format'
 import { runName } from '../../lib/runName'
 import type { RunSummary } from '../../model/types'
-import {
-  ClipLink,
-  Icon,
-  RelativeTime,
-  RepoName,
-  RouteLink,
-  StatusIcon,
-  Td,
-  Tooltip,
-  Trendline,
-} from '../../ui'
+import { ClipLink, Icon, RelativeTime, RepoName, RouteLink, StatusIcon, Td, Tooltip } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { rateTone } from '../fleet/derive'
 import type { RepoCardData } from '../overview/types'
 import { changeText, judgedOn, reasonText } from './fleetRepos'
 import { changeOf, isSlower, type HistoryWindow } from './history'
+import { MedianLine } from './MedianLine'
 import { healthText, noRuns } from './RepoHealth'
 import { RunBars } from './RunBars'
 
@@ -148,15 +139,9 @@ export const RepoRow = memo(function RepoRow({ card, window, per, now }: RepoRow
         <Duration card={card} />
       </Td>
       <Td label="Trend" className="rl-opt-trend">
-        <span className="rl-trend">
-          {history ? (
-            <Trendline
-              values={history.p50_s}
-              tone={isSlower(history) ? 'warn' : 'neutral'}
-              label={`Median duration of ${history.main.workflow}${changeText(card) ? `, newer half ${changeText(card)}` : ''}`}
-            />
-          ) : null}
-        </span>
+        {history && window ? (
+          <MedianLine history={history} window={window} change={changeText(card)} />
+        ) : null}
       </Td>
       <Td label="Last run" className="rl-col-last">
         <LastRun card={card} now={now} />
