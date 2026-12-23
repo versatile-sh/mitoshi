@@ -21,6 +21,7 @@ type tracked struct {
 	next   time.Time
 	until  time.Time
 	busy   bool
+	unread bool
 	fails  int
 	saved  time.Time
 	unsent string
@@ -48,6 +49,16 @@ func outlived(st model.FollowState, now time.Time) bool {
 		from = st.SeenEndAt
 	}
 	return !from.IsZero() && now.Sub(from) > Keep
+}
+
+func (t *tracked) lost(now time.Time) bool {
+	last := t.state.CheckedAt
+	for _, row := range t.rows {
+		if row.FollowedAt.After(last) {
+			last = row.FollowedAt
+		}
+	}
+	return t.unread && now.Sub(last) > Keep
 }
 
 func sameLook(a, b model.FollowState) bool {
@@ -101,6 +112,7 @@ func (t *tracked) blocked(b Budget, now time.Time) bool {
 
 func (s *Service) planLocked(t *tracked, got model.Glimpse, err error, b Budget) {
 	now, note := s.cfg.Now(), ""
+	t.unread = errors.Is(err, ErrNotRead)
 	if reset, limited := resetOf(err); limited {
 		if t.until = reset; !reset.After(now) {
 			t.until = now.Add(scarceGap)
@@ -108,6 +120,9 @@ func (s *Service) planLocked(t *tracked, got model.Glimpse, err error, b Budget)
 		err = nil
 	}
 	switch {
+	case t.unread:
+		t.fails++
+		t.next, note = now.Add(retryGap(t.fails)), t.state.Note
 	case t.blocked(b, now) && !got.Pushed:
 		if t.next = t.until; b.Until.After(t.until) {
 			t.next = b.Until

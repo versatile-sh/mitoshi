@@ -20,6 +20,7 @@ const (
 	sharedReload = 15 * time.Second
 	aloneReload  = 10 * time.Minute
 	saveGap      = time.Minute
+	saveGapAlone = time.Hour
 	justRead     = time.Minute
 )
 
@@ -89,7 +90,7 @@ func (s *Service) Follows(ctx context.Context, person string) ([]model.Follow, e
 	now := s.cfg.Now()
 	s.mu.Lock()
 	for i := range rows {
-		if t := s.runs[keyOf(rows[i].Repo, rows[i].ID)]; t != nil {
+		if t := s.runs[keyOf(rows[i].Repo, rows[i].ID)]; t != nil && !t.unread {
 			rows[i].State = t.state
 		}
 	}
@@ -154,7 +155,6 @@ type usedUpError struct{ until time.Time }
 
 func (usedUpError) Error() string { return "follow: the requests to GitHub are used up" }
 
-// RateLimitReset is when GitHub may be asked again.
 func (e usedUpError) RateLimitReset() time.Time { return e.until }
 
 func (s *Service) meet(ctx context.Context, repo string, id int64) (model.Glimpse, error) {
@@ -214,8 +214,12 @@ func (s *Service) drop(ctx context.Context, person, repo string, id int64) error
 	return nil
 }
 
-// Run looks at the followed runs and tells how they ended until ctx ends, then waits for the messages on their way. Only one process may run it for a store at a time.
+// Run looks at the followed runs and tells how they ended until ctx ends, then waits for the messages on their way. Of the processes that read a
+// repository from one store, one should run it. A nil Service has nothing to do.
 func (s *Service) Run(ctx context.Context) {
+	if s == nil {
+		return
+	}
 	defer s.rest()
 	var visits sync.WaitGroup
 	defer visits.Wait()
@@ -268,6 +272,9 @@ func (s *Service) load(ctx context.Context) time.Duration {
 			s.runs[key] = t
 		}
 		t.rows[row.Person] = row
+		if t.unread && row.State.CheckedAt.After(t.state.CheckedAt) {
+			t.state = row.State
+		}
 		if len(row.Tell) > 0 && t.state.Over() && t.next.After(now) && t.sendAt.IsZero() {
 			t.next = now
 		}
@@ -336,10 +343,14 @@ func (s *Service) learn(ctx context.Context, t *tracked, got model.Glimpse, err 
 	}
 	s.planLocked(t, got, err, b)
 	st, changed := t.state, !sameLook(was, t.state)
-	save := changed || t.saved.IsZero() || s.cfg.Shared && now.Sub(t.saved) >= saveGap
+	gap := saveGapAlone
+	if s.cfg.Shared {
+		gap = saveGap
+	}
+	save, over := !t.unread && (changed || now.Sub(t.saved) >= gap), outlived(st, now) || t.lost(now)
 	people := slices.Collect(maps.Keys(t.rows))
 	s.mu.Unlock()
-	if outlived(st, now) {
+	if over {
 		for _, person := range people {
 			if err := s.drop(ctx, person, t.repo, t.id); err != nil {
 				s.cfg.Log.WarnContext(ctx, "a run that is over could not be let go", "repo", t.repo, "run", t.id, "err", err.Error())

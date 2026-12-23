@@ -593,6 +593,37 @@ func TestOneOfSeveralServersLooksForAll(t *testing.T) {
 	})
 }
 
+func TestARepositoryThatIsNotReadHereIsLeftToTheServerThatReadsIt(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		st, out := memoryStore(t), &sinks{}
+		reads := &hub{run: lasting(time.Now(), 40*time.Hour, 80, model.ConclusionSuccess)}
+		other := &hub{run: reads.run, err: ErrNotRead}
+		one, stop := start(t, Config{Store: st, Look: reads.look, Send: out.send})
+		mustFollow(t, one, ana, 1, "team")
+		two, _ := start(t, Config{Store: st, Look: other.look, Send: out.send})
+		if _, err := two.Follow(t.Context(), person(ana), repo, 2, nil); !errors.Is(err, ErrNotRead) {
+			t.Fatalf("a run of a repository that is not read here: %v", err)
+		}
+		pass(30 * time.Hour)
+		if n := other.looks(); n > 400 {
+			t.Fatalf("the other server tried %d times in 30 hours", n)
+		}
+		kept, err := st.AllFollows(t.Context())
+		if err != nil || len(kept) != 1 || !kept[0].State.MissingAt.IsZero() || kept[0].State.Note != "" || time.Since(kept[0].State.CheckedAt) > 2*time.Hour {
+			t.Fatalf("the store holds %+v (%v)", kept, err)
+		}
+		pass(11 * time.Hour)
+		if got := out.names(); !slices.Equal(got, []string{"team"}) || !only(t, two, ana).State.Over() {
+			t.Fatalf("told %v, the other server shows %+v", got, only(t, two, ana).State)
+		}
+		stop()
+		pass(25 * time.Hour)
+		if kept, err := st.AllFollows(t.Context()); err != nil || len(kept) != 0 {
+			t.Fatalf("a day after nobody looked any more: %+v (%v)", kept, err)
+		}
+	})
+}
+
 func TestAnAnswerThatIsOlderChangesNothing(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)

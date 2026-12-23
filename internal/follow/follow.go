@@ -25,6 +25,8 @@ var (
 	ErrFull = errors.New("follow: as many runs are followed as can be")
 	// ErrNoSink says that a sink is not set up any more, so that trying again is of no use.
 	ErrNoSink = errors.New("follow: no such sink")
+	// ErrNotRead says that this process does not read the repository of a run: what is kept of it is left to the one that does.
+	ErrNotRead = errors.New("follow: the repository is not read here")
 )
 
 // Message says how one attempt of a followed run ended.
