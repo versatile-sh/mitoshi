@@ -1,4 +1,5 @@
-import { href, parseRoute, replaceHash } from '../../app/route'
+import { place, replacePlace } from '../../app/address'
+import { href, parseRoute } from '../../app/route'
 import { isFailed, type Lane } from './derive'
 
 export type Groups = { open: string[]; shut: string[] }
@@ -12,7 +13,7 @@ export const groupsOf = (hash: string): Groups => {
 }
 
 /** The address with its shard group overrides replaced and every other part of the run route kept. */
-export const groupsHash = (hash: string, groups: Groups): string => {
+export const groupsPlace = (hash: string, groups: Groups): string => {
   const r = parseRoute(hash)
   if (r.name !== 'run') return hash
   return href({
@@ -30,11 +31,11 @@ export const groupsHash = (hash: string, groups: Groups): string => {
   })
 }
 
-export const writeGroups = (groups: Groups): void => replaceHash(groupsHash(location.hash, groups))
+export const writeGroups = (groups: Groups): void => replacePlace(groupsPlace(place(), groups))
 
 /** Opens a closed group in the address, or closes an open one. */
 export const flipInAddress = (key: string, wasOpen: boolean): void =>
-  writeGroups(flipGroup(groupsOf(location.hash), key, wasOpen))
+  writeGroups(flipGroup(groupsOf(place()), key, wasOpen))
 
 /** A matrix group is open when forced open, or when it holds the selected or a failed job, unless forced shut. */
 export const groupOpen = (groups: Groups, lane: Lane, selected: number | null): boolean =>

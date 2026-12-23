@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { replacePlace } from '../../app/address'
 import { go } from '../../app/navigate'
-import { href, replaceHash, runHref } from '../../app/route'
+import { href, runHref } from '../../app/route'
 import { approx, usd } from '../../lib/format'
 import { useMedia } from '../../lib/media'
 import type { Finding, RunView, Severity } from '../../model/types'
@@ -164,7 +165,7 @@ export const Insights = ({ view, route }: { view: RunView; route: RunRoute }) =>
         title={findingTitle(open)}
         data={open}
         picked={picked !== undefined}
-        onClose={() => replaceHash(href(withFinding(route)))}
+        onClose={() => replacePlace(href(withFinding(route)))}
         actions={
           <>
             {open.job_id ? (

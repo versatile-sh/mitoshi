@@ -40,7 +40,7 @@ describe('RepoHeader', () => {
   it('says the state in its colour, and leads to the last run and to GitHub', () => {
     const html = render()
     expect(html).toMatch(/head-state tone-danger[^>]*>Failing/)
-    expect(html).toMatch(/href="#\/run\/[^>]*>Last run/)
+    expect(html).toMatch(/href="\/run\/[^>]*>Last run/)
     expect(html).toContain('href="https://github.com/acme/web"')
   })
 

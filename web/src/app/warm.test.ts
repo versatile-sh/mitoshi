@@ -28,7 +28,7 @@ const idle = async (): Promise<void> => {
 
 beforeEach(() => {
   waiting = []
-  vi.stubGlobal('location', { hash: '#/' })
+  vi.stubGlobal('location', { pathname: '/', search: '' })
   vi.stubGlobal('navigator', {})
   vi.stubGlobal('window', {
     requestIdleCallback: (run: () => void) => waiting.push(run),
@@ -53,8 +53,8 @@ describe('the code brought while the browser is idle', () => {
 
   it('follows the page on screen', async () => {
     const [home, run] = [piece(), piece()]
-    warmWhileIdle((hash) => (hash === '#/run' ? [run, home] : [home, run]))
-    vi.stubGlobal('location', { hash: '#/run' })
+    warmWhileIdle((hash) => (hash === '/run' ? [run, home] : [home, run]))
+    vi.stubGlobal('location', { pathname: '/run', search: '' })
     await idle()
     expect([home.asked, run.asked]).toEqual([0, 1])
   })

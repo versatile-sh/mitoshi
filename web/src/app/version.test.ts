@@ -31,7 +31,7 @@ describe('a tab that looks for a newer version', () => {
       querySelectorAll: () => [],
     })
     vi.stubGlobal('fetch', () => Promise.resolve(new Response(served)))
-    vi.stubGlobal('location', { hash: '#/runs', reload })
+    vi.stubGlobal('location', { pathname: '/runs', search: '', reload })
     vi.stubGlobal('history', { pushState: vi.fn() })
     onScreen = '/assets/index-A.js'
     versionStore.set(null)

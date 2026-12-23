@@ -7,7 +7,7 @@ import type { RunView, Trend } from '../../model/types'
 import { RunStats } from './RunStats'
 import { job, view } from './testViews'
 
-vi.stubGlobal('location', { hash: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 const earlier = (n: number) =>
   Array.from({ length: n }, (_, i) => ({

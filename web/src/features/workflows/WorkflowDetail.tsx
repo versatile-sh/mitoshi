@@ -1,7 +1,8 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { Suspense } from 'react'
+import { replacePlace } from '../../app/address'
 import { WorkflowFileView } from '../../app/pages'
-import { href, replaceHash, type WorkflowView } from '../../app/route'
+import { href, type WorkflowView } from '../../app/route'
 import { shortSha } from '../../lib/format'
 import { safeHref } from '../../lib/safeHref'
 import { Cell, CopyButton, Empty, LinkButton, RouteLink, Segmented, Skeleton } from '../../ui'
@@ -44,7 +45,7 @@ export const WorkflowDetail = ({ repo, row, view, now, alone }: WorkflowDetailPr
     last && view === 'file' ? { repo: last.repo, id: last.id, attempt: last.attempt } : skipToken,
   )
   const show = (next: WorkflowView): void =>
-    replaceHash(
+    replacePlace(
       href({
         name: 'repo',
         repo,

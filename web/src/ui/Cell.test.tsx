@@ -78,11 +78,11 @@ describe('Cell size', () => {
 describe('Cell see all', () => {
   it('puts the link in the head actions, outside the scrolling body', () => {
     const out = html(
-      <Cell title="Runs" seeAll={{ to: '#/runs', label: 'All runs' }}>
+      <Cell title="Runs" seeAll={{ to: '/runs', label: 'All runs' }}>
         rows
       </Cell>,
     )
-    expect(out).toContain('href="#/runs"')
+    expect(out).toContain('href="/runs"')
     expect(out.indexOf('All runs')).toBeLessThan(out.indexOf('class="cell-body"'))
     expect(out.indexOf('class="cell-actions"')).toBeLessThan(out.indexOf('All runs'))
   })

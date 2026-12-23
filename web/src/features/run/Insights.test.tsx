@@ -5,7 +5,7 @@ import { Insights } from './Insights'
 import type { RunRoute } from './tabs'
 import { finding, view } from './testViews'
 
-vi.stubGlobal('location', { hash: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 const route = (over: Partial<RunRoute> = {}): RunRoute => ({
   name: 'run',

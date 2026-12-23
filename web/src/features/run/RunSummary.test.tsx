@@ -7,7 +7,7 @@ import { RunSummary } from './RunSummary'
 import type { RunRoute } from './tabs'
 import { finding, job, view } from './testViews'
 
-vi.stubGlobal('location', { hash: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 const route: RunRoute = { name: 'run', repo: 'o/r', id: 1, attempt: 1 }
 

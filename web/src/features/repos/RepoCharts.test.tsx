@@ -10,7 +10,7 @@ vi.mock('../../app/urlState', async (original) => ({
   ...(await original<typeof import('../../app/urlState')>()),
   useSearch: () => '',
 }))
-vi.stubGlobal('location', { hash: '#/repos', search: '' })
+vi.stubGlobal('location', { pathname: '/repos', search: '' })
 
 const days: HistoryWindow = { since: '2026-12-15T00:00:00Z', slot_s: 86_400, slots: 2 }
 

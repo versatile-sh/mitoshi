@@ -11,7 +11,7 @@ import { replay, step } from './testData'
 import type { Replay } from './types'
 import { Viewer } from './Viewer'
 
-vi.stubGlobal('location', { hash: '', search: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 const key: ReplayKey = { repo: 'o/r', id: 9, attempt: 1, test: 'ab12', media: 'cd34' }
 
@@ -43,7 +43,7 @@ describe('the viewer of a replay', () => {
       expect(frame).toContain('sandbox=""')
       expect(frame).toContain('tabindex="-1"')
       expect(frame).toContain('referrerPolicy="no-referrer"')
-      expect(frame).toMatch(/src="demo\/run\/e2e\/replay\/\w+\/page-\d+\.html"/)
+      expect(frame).toMatch(/src="\/demo\/run\/e2e\/replay\/\w+\/page-\d+\.html"/)
       expect(frame).not.toMatch(/srcdoc|allow=/i)
     }
   })

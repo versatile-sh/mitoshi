@@ -3,7 +3,7 @@ import { atStep, besideAttempt, type ReplayFocus } from './replayFocus'
 import { href, parseRoute, type Route } from './route'
 
 const opened = (query: string) => {
-  const route = parseRoute(`#/run/o/r/9/1?tab=tests&${query}`)
+  const route = parseRoute(`/run/o/r/9/1?tab=tests&${query}`)
   return route.name === 'run' ? route.tests?.replay : undefined
 }
 
@@ -24,7 +24,7 @@ describe('the address of a replay', () => {
   })
 
   it('opens no replay without a test, and none for a step that is not a small whole number', () => {
-    expect(parseRoute('#/run/o/r/9/1?tab=tests&replay=3')).toEqual(run)
+    expect(parseRoute('/run/o/r/9/1?tab=tests&replay=3')).toEqual(run)
     for (const step of ['-1', '1.5', 'x', '1234567', ''])
       expect(opened(`test=a&replay=${step}`), step).toBeUndefined()
   })
