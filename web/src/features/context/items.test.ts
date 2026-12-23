@@ -262,7 +262,7 @@ describe('the menu of a test', () => {
     expect(labels(menu(inRun, { test: aTest }))).toEqual([
       ['Open test', 'Open history', 'Open in new tab'],
       ['Copy link', 'Copy test name', 'Copy test command'],
-      ['Quarantine'],
+      ['Quarantine this test'],
     ])
     expect(labels(menu(testAt, { test: aTest }))[0]).toEqual(['Open history', 'Open in new tab'])
   })
@@ -277,7 +277,7 @@ describe('the menu of a test', () => {
     const last = (expired: boolean) =>
       labels(menu(testAt, { test: { ...aTest, quarantine: { ...quarantine, expired } } })).at(-1)
     expect(last(false)).toEqual(['Lift quarantine'])
-    expect(last(true)).toEqual(['Quarantine'])
+    expect(last(true)).toEqual(['Quarantine this test'])
   })
 
   it('says why a reader may not quarantine', () => {
