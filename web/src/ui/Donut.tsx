@@ -156,7 +156,7 @@ const LegendRow = ({
               onActive(null)
               bind.onBlur()
             },
-            'aria-describedby': bind['aria-describedby'],
+            'aria-description': bind['aria-description'],
           }
           return d?.to ? (
             <RouteLink
