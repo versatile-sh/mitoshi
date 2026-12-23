@@ -180,6 +180,7 @@ job_lighthouse_site() {
   cd "$root/docs/site"
   bun install --frozen-lockfile
   bun run build
+  BUN_CHROME_PATH=$chromium bun scripts/check-shift.ts
   sed "s/4173/$port/g" lighthouserc.json >"$logdir/lighthouserc-site.json"
   lighthouse "$root/docs/site" "$logdir/lighthouserc-site.json"
 }

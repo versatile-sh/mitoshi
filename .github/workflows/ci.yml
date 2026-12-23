@@ -329,6 +329,11 @@ jobs:
         run: |
           bun install --frozen-lockfile
           bun run build
+      - name: Draw the pages while they arrive
+        if: matrix.part == 0
+        timeout-minutes: 5
+        working-directory: docs/site
+        run: bun scripts/check-shift.ts
       - uses: ./.github/actions/lhci
         with:
           working-directory: docs/site
