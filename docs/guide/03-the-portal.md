@@ -171,6 +171,27 @@ The other three views of **Performance** have guides of their own:
 | [Delivery](29-delivery.md) (`#/delivery`) | How often changes reach their users, how long they take, and how often a deploy goes wrong |
 | [Tuning](28-tuning.md) (`#/tuning`) | Where the time goes, and the next change to make with what it saves |
 
+## The card of a link
+
+A link to a run that you send on Discord, Slack, WhatsApp, Telegram, Teams or X opens there as a card. Its picture is a poster of the run: the result, the title, the time, and the run's own timeline of jobs. Beside it stand the title, the branch, the repository and the jobs that failed, and the stripe of Discord has the colour of the result. A link to any other page has the general card, which only says what Mitoshi is.
+
+The robot of a chat reads the link without a login, and everybody in the chat sees the card. So a card shows a run only where nobody needs a login to read it:
+
+| Server | A link to a run shows |
+|---|---|
+| `mitoshi serve` that anybody who reaches it can read, behind a tunnel for example | The card of the run, when the server follows its repository |
+| `mitoshi serve` that asks for its [one-time URL](07-auth-and-access.md#sharing-a-local-server) | The general card |
+| A [team server](06-team-server.md) | The general card, for a public repository too |
+
+A run that may not be read, one that does not exist and one that the server does not know give the same general card.
+
+- **What it is made of.** Only what the server already has: a card never asks GitHub. A run that nobody opened here yet shows the times of the runs before it in place of its jobs, and an old run that is not in the list has the general card until somebody opens it.
+- **While a run goes on** its card says so. A chat keeps the card it has read, so an old message does not change when the run ends; send the link again for the result.
+- **Behind a tunnel or a proxy** the picture needs an address that the chat can reach. A team server takes it from `public_url`. `mitoshi serve` takes it from `X-Forwarded-Host` and `X-Forwarded-Proto`, which it believes only from a proxy on the same machine; without them the picture points at the address the proxy asked for.
+- **To turn cards off**, set [`features: { cards: false }`](../CONFIG.md#dashboard-and-features). Links then show the name of the app and nothing else.
+
+What a stranger can and cannot learn from a card is in [Security](12-security-and-verification.md#the-card-of-a-link).
+
 ## Alerting and Settings
 
 | Page | What it shows |

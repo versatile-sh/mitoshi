@@ -1,0 +1,29 @@
+.not-measured {
+  padding: var(--space-1) var(--pad-card);
+  border-radius: var(--radius-card);
+  background: var(--canvas);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.not-measured > .note {
+  min-block-size: var(--control-height);
+}
+.not-measured a > .icon {
+  vertical-align: -0.125em;
+}
+@container page (max-width: 40rem) {
+  .not-measured > .note {
+    align-items: start;
+    padding-block: var(--space-1);
+  }
+  .not-measured .note > .icon {
+    margin-block-start: calc((1lh - 14px) / 2);
+  }
+  .not-measured .btn {
+    flex: none;
+    inline-size: var(--control-height);
+    padding: 0;
+  }
+  .not-measured .btn-label {
+    display: none;
+  }
+}

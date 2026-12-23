@@ -58,6 +58,10 @@
 .pane-summary > .panel-frame.has-top {
   --frame-cols: minmax(0, 3fr) minmax(0, 2fr);
 }
+.pane-summary > .note {
+  min-block-size: calc(var(--control-height) + var(--space-1) * 2);
+  padding: var(--space-1) var(--pad-card);
+}
 
 .jobs {
   container: jobs / inline-size;
@@ -670,54 +674,6 @@
   --dt-cols: minmax(10rem, 3fr) 5rem minmax(7rem, 1.2fr) minmax(9rem, 1.4fr) 8rem;
 }
 
-.run-res-locked {
-  display: grid;
-}
-.run-res-ghost,
-.run-res-lock {
-  grid-area: 1 / 1;
-}
-.run-res-ghost {
-  opacity: 0.45;
-  filter: blur(2px);
-  pointer-events: none;
-  user-select: none;
-}
-.run-res-lock {
-  position: relative;
-  z-index: var(--z-raise);
-  display: grid;
-  gap: var(--space-2);
-  place-self: center;
-  max-inline-size: min(100%, 28rem);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--raised);
-  box-shadow: var(--shadow-key);
-}
-.run-res-title {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--text-label);
-  font-weight: 600;
-}
-.run-res-why {
-  color: var(--muted);
-  font-size: var(--text-meta);
-  line-height: var(--leading-body);
-}
-.run-res-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-}
-.run-res-docs {
-  color: var(--muted);
-  font-size: var(--text-meta);
-}
 @container page (max-width: 40rem) {
   .insight-head {
     flex-wrap: wrap;
