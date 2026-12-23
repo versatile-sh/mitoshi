@@ -391,12 +391,25 @@ A menu is read many times a day, so it is short, it names questions and it never
 - An address that names no page opens the Not found page (`#/nowhere`, an unknown repository tab, a malformed run link) with the path that was asked for and the way back; `#/pulls` and `#/audit` stay aliases of `prs` and `settings/audit`. A visually hidden polite status says the name of the page on each navigation.
 - The sidebar gives each entry an icon of its own (a test fails on a repeat) so the rail reads by shape, and the collapsed rail shows the label and the count in a tooltip on hover and on focus. A link is named by its text, never by an `aria-label` that replaces it.
 - A control whose chunk loads on first use (`lazyTrigger`) hands the keyboard focus and the open to the real trigger with a real click, so the first keyboard open puts the focus in the list like any later one (`e2e/lazyFocus.e2e.ts`).
-- A list the ranking can interleave (the command palette) keys each section by its first row, never by the group name (`paletteSectionKey`); a group that comes back twice with one key leaves rows of an earlier query on screen (`e2e/palette.e2e.ts`).
+- The rows of the search are one flat list. Each row stands in the page in the order of its id and is put in its place with a transform (`--at`, `rowsOf` in `ui/paletteRows.ts`), so a result that stays while somebody types keeps its element and only slides when the order really changes (`e2e/palette.e2e.ts`).
+- A right click finds what it is about by itself, from the nearest link into the app. A row that is no link says what it stands for with `data-context` and the address of that thing; `inRun(...)` in `features/context/target.ts` writes the address of a job, a step or a test.
 - **One tooltip.** `Tooltip` and `Tip` only keep their words; one layer draws the one that is open (`TooltipLayer`), so a row costs its words and nothing else. A screen reader gets them from `aria-description` on the element itself, never from hidden text beside it. A tooltip names or explains, it never holds the only way to do something.
 - **The right button offers what can be done with the thing under it** (`src/features/context`): open, open on GitHub, copy as text for an agent, filter, run again. It adds no action that has no button elsewhere, and a text that is selected, a field and a link of the browser keep the menu of the browser.
 - **An action that was refused says why** in the corner of the page (`Toast`), in the words of the server, and the button is back as it was. Nothing fails in silence.
 - A label is the click target of its control: it wraps the control or names it with `htmlFor`, and the control keeps its own box. A settings row whose control is a picker is one `<label>` (`Setting` with `opens`), so a click on the name or the hint opens the list.
 - A control that cannot act in the demo (ending a session) is disabled with a tooltip that says why, never left to fail on click.
+
+## The search
+
+`Ctrl K` finds everything a person can open or do. Its rows come from `features/search`, its view is `Palette` of the kit.
+
+- **The closest name is on top, from the first letter on.** The order is the very name, the start of the name, the start of a word, the inside of a word, the words beside the name, the kind, a text that is not shown, and at last the letters in their order (`lib/match.ts`). Two that fit equally well are told apart by what is near to the person: opened lately, a favourite, the repository on screen, then the kind.
+- **Nothing waits for the network.** A result comes from what the app has read already (`known.ts`). What nobody has read is asked for in the background, for five repositories at most, and never from GitHub when the server has it. A number or a pasted address that nothing here has still leads to its page.
+- **The letters that match are underlined in the accent**, and the line grows with them: the piece that is new is a `mark` of its own that scales from its left edge for 120 ms. The text itself never changes its weight or its place.
+- **A row is one line**: an icon or a state, the name, what it belongs to in muted words, and at the right what kind of thing it is. A group whose rows are all of one kind does not repeat it.
+- **Before anything is typed** it lists the places opened lately, the runs that go on, what can be done on this page, the favourites and the pages.
+- **An action is found by what it does**, shows at most three rows for the same action on several things, asks before it changes something, and says in its own row that it is done or why not.
+- **The marked row has a button for its other actions** (`Tab` on the keyboard): the menu a right click opens on the same thing.
 
 ## Run panels
 

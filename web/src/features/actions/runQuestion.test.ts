@@ -59,9 +59,9 @@ describe('the question before the failed jobs run again', () => {
   })
 })
 
-describe('the question before a run is cancelled', () => {
-  const ask = (jobs?: JobView[]) => runQuestion('cancel', run, jobs && view(jobs))
+const ask = (jobs?: JobView[]) => runQuestion('cancel', run, jobs && view(jobs))
 
+describe('the question before a run is cancelled', () => {
   it('says which jobs stop and that no other starts', () => {
     expect(ask([passed(1), running(2), running(3), queued(4)]).happens).toBe(
       '2 running jobs of ci #1118 stop now, and no other job starts.',

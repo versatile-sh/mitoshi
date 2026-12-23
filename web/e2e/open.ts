@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { placeOf as placeIn } from '../src/app/address'
 
 export const themes = ['light', 'dark'] as const
 export type Theme = (typeof themes)[number]
@@ -41,10 +42,11 @@ export const settle = async (page: Page) => {
 
 /** The address of a page of the demo; `query` is what it has in common with every page, such as a time range. */
 export const at = (place: string, query = ''): string =>
-  `/?${['demo', query].filter(Boolean).join('&')}${place}`
+  `${place}${place.includes('?') ? '&' : '?'}${['demo', query].filter(Boolean).join('&')}`
 
-/** What the address bar says about the page on screen. */
-export const placeOf = (page: Page) => page.evaluate(() => location.hash)
+/** What the address bar says about the page on screen, without what it has in common with every page. */
+export const placeOf = async (page: Page) =>
+  placeIn(await page.evaluate(() => `${location.pathname}${location.search}`))
 
 /** Opens an address of the demo and waits for it to settle. */
 export const open = async (page: Page, place: string, query?: string) => {
