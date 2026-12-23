@@ -14,6 +14,8 @@ export type Phrase = {
   /** The thing in general, for the filter and for an event that does not name it. */
   some?: string
   thing?: (e: About) => string
+  /** The words of the filter, where one line has to hold them, when the phrase is too long for it. */
+  pick?: string
 }
 
 const SYSTEM = '_system'
@@ -103,22 +105,40 @@ const THE_LOG = 'the audit log'
 
 const looked: Record<string, Phrase> = {
   read_runs: { did: 'opened the runs of {}', asked: 'asked for the runs of {}' },
-  read_samples: { did: 'opened the CPU and memory of {}', asked: 'asked for the CPU and memory of {}' },
-  read_analysis: { did: 'opened the findings of {}', asked: 'asked for the findings of {}' },
+  read_samples: {
+    did: 'opened the CPU and memory of {}',
+    asked: 'asked for the CPU and memory of {}',
+    pick: 'Opened the CPU and memory',
+  },
+  read_analysis: {
+    did: 'opened the findings of {}',
+    asked: 'asked for the findings of {}',
+    pick: 'Opened the findings',
+  },
   read_source: { did: 'read the code of {}', asked: 'asked for the code of {}' },
   export: { did: 'downloaded data of {}', asked: 'asked for a download of {}' },
-  use_ai: { did: 'asked the assistant about {}', asked: 'wanted to ask the assistant about {}' },
+  use_ai: {
+    did: 'asked the assistant about {}',
+    asked: 'wanted to ask the assistant about {}',
+    pick: 'Asked about a repository',
+  },
   'ai.turn': { did: 'asked the assistant a question' },
-  'mcp.read': { did: 'read {} through an AI client', asked: 'asked for {} through an AI client' },
+  'mcp.read': {
+    did: 'read {} through an AI client',
+    asked: 'asked for {} through an AI client',
+    pick: 'Read through an AI client',
+  },
   'mcp.tool_call': {
     did: 'let an assistant {}',
     some: 'look something up',
     thing: (e) => plainWords(e.target),
+    pick: 'Let an assistant look things up',
   },
   'e2e.download': {
     did: 'downloaded {}',
     some: 'a file of a browser test',
     thing: (e) => `a ${e.fields['kind'] || 'file'} of ${named(e)}`,
+    pick: 'Downloaded a test file',
   },
   'e2e.replay': { did: 'watched a replay of {}' },
   admin_audit: {
@@ -142,7 +162,11 @@ const looked: Record<string, Phrase> = {
           ? `the settings of ${named(e)}`
           : 'the settings',
   },
-  admin_ai: { did: 'opened the settings of the assistant', asked: 'asked for the settings of the assistant' },
+  admin_ai: {
+    did: 'opened the settings of the assistant',
+    asked: 'asked for the settings of the assistant',
+    pick: 'Opened the assistant settings',
+  },
   admin_erasure: { did: 'opened the page that erases data', asked: 'asked to erase data' },
   'audit.export': { did: `downloaded ${THE_LOG}` },
   'access.resolve': {
@@ -157,11 +181,21 @@ const signedIn: Record<string, Phrase> = {
   login: { did: 'signed in' },
   'login.failed': { did: 'could not sign in' },
   'login.denied': { did: 'signed in but has no access here' },
-  link: { did: 'linked the GitHub account {}', some: 'of a person' },
-  'link.refused': { did: 'could not link the GitHub account {}', some: 'of a person' },
+  link: { did: 'linked the GitHub account {}', some: 'of a person', pick: 'Linked a GitHub account' },
+  'link.refused': {
+    did: 'could not link the GitHub account {}',
+    some: 'of a person',
+    pick: 'Could not link a GitHub account',
+  },
   logout: { did: 'signed out' },
-  'logout.provider': { did: 'was signed out by the sign-in provider' },
-  'logout.refused': { did: 'sent a sign-out that this server does not trust' },
+  'logout.provider': {
+    did: 'was signed out by the sign-in provider',
+    pick: 'Was signed out by the provider',
+  },
+  'logout.refused': {
+    did: 'sent a sign-out that this server does not trust',
+    pick: 'Sent an untrusted sign-out',
+  },
   'session.revoked': { did: 'was signed out by this server' },
   'session.rotated': { did: 'got another role while signed in' },
   'access.revoke': { did: 'signed {} out', some: A_PERSON, thing: (e) => person(e.target) },
@@ -172,6 +206,7 @@ type Thing = Pick<Phrase, 'some' | 'thing'>
 
 const account: Thing = { some: AN_ACCOUNT, thing: called('the service account', itself) }
 const token: Thing = { some: A_TOKEN, thing: called('the token', field('name')) }
+const extension: Thing = { some: AN_EXTENSION, thing: called('the extension', itself) }
 
 const changed: Record<string, Phrase> = {
   'settings.update': { did: 'changed {}', some: A_SETTING, thing: (e) => settingsText(e.head) },
@@ -179,20 +214,37 @@ const changed: Record<string, Phrase> = {
     did: 'went back to an earlier version of {}',
     some: A_SETTING,
     thing: (e) => settingsText(e.fields['key'] ?? ''),
+    pick: 'Went back to earlier settings',
   },
   'settings.file': {
     did: 'read {} from the changed configuration file',
     some: 'the settings',
     thing: (e) => settingsText(e.fields['keys'] ?? ''),
+    pick: 'Read the changed configuration',
   },
   'settings.ingest_token.rotate': { did: 'replaced the token of the sampler' },
-  'settings.cache.clear': { did: 'cleared the answers that this server keeps' },
+  'settings.cache.clear': {
+    did: 'cleared the answers that this server keeps',
+    pick: 'Cleared the kept answers',
+  },
   'settings.sink.test': { did: 'sent a test message to {}', some: 'a sink' },
-  'preferences.update': { did: 'changed their favourites or their display' },
-  'ai.settings.update': { did: 'changed the settings of the assistant' },
-  'ai.conversation.delete': { did: 'deleted a conversation with the assistant' },
+  'preferences.update': {
+    did: 'changed their favourites or their display',
+    pick: 'Changed their own display',
+  },
+  'ai.settings.update': {
+    did: 'changed the settings of the assistant',
+    pick: 'Changed the assistant settings',
+  },
+  'ai.conversation.delete': {
+    did: 'deleted a conversation with the assistant',
+    pick: 'Deleted a conversation',
+  },
   'access.bindings.replace': { did: 'changed who may read what' },
-  'access.bindings.refused': { did: 'could not change who may read what' },
+  'access.bindings.refused': {
+    did: 'could not change who may read what',
+    pick: 'Could not change who reads what',
+  },
   'serviceaccount.create': { did: 'made {}', ...account },
   'serviceaccount.update': { did: 'changed {}', ...account },
   'serviceaccount.delete': { did: 'removed {}', ...account },
@@ -203,13 +255,16 @@ const changed: Record<string, Phrase> = {
     some: 'an extension on or off',
     thing: (e) => `the extension ${e.target} ${e.fields['enabled'] === 'false' ? 'off' : 'on'}`,
   },
-  'extension.reload': { did: 'read the folder of the extensions again' },
-  'extension.load': { did: 'loaded the extension {}', some: AN_EXTENSION },
-  'extension.change': { did: 'took the new files of the extension {}', some: AN_EXTENSION },
-  'extension.remove': { did: 'dropped the extension {}', some: AN_EXTENSION },
-  'extension.broken': { did: 'could not read the extension {}', some: AN_EXTENSION },
-  'extension.refuse': { did: 'did not load the extension {}', some: AN_EXTENSION },
-  'extension.off': { did: 'left the extension {} off', some: AN_EXTENSION },
+  'extension.reload': {
+    did: 'read the folder of the extensions again',
+    pick: 'Read the extensions again',
+  },
+  'extension.load': { did: 'loaded {}', ...extension },
+  'extension.change': { did: 'took the new files of {}', ...extension, pick: 'Updated an extension' },
+  'extension.remove': { did: 'dropped {}', ...extension },
+  'extension.broken': { did: 'could not read {}', ...extension },
+  'extension.refuse': { did: 'did not load {}', ...extension },
+  'extension.off': { did: 'left {} off', ...extension },
   'flaky.quarantine': {
     did: 'set {} aside',
     some: 'a flaky test',
@@ -219,20 +274,21 @@ const changed: Record<string, Phrase> = {
     did: 'let {} count again',
     some: 'a test that was set aside',
     thing: (e) => `the test ${field('test')(e)} of ${named(e)}`,
+    pick: 'Let a test count again',
   },
-  'webhook.setup': { did: 'asked GitHub to send the events of {}' },
+  'webhook.setup': { did: 'asked GitHub to send the events of {}', pick: 'Asked GitHub for the events' },
   'webhook.setup.done': { did: 'set up the events of {}' },
-  'webhook.setup.failed': { did: 'could not set up the events of {}' },
-  'webhook.verify': { did: 'checked the events of {}' },
+  'webhook.setup.failed': { did: 'could not set up the events of {}', pick: 'Could not set up the events' },
+  'webhook.verify': { did: 'checked the events of {}', pick: 'Checked the events' },
 }
 
 const erased = (what: string, thing?: Phrase['thing']): Record<string, Phrase> => {
   const at = { some: what, ...(thing ? { thing } : {}) }
   return {
-    preview: { did: 'counted what erasing {} would delete', ...at },
+    preview: { did: 'counted what erasing {} would delete', ...at, pick: `Counted data of ${what}` },
     start: { did: 'began to erase {}', ...at },
     done: { did: 'erased {}', ...at },
-    failed: { did: 'could not finish erasing {}', ...at },
+    failed: { did: 'could not finish erasing {}', ...at, pick: `Could not erase ${what}` },
   }
 }
 
@@ -246,55 +302,105 @@ const erasures: Record<string, Phrase> = {
   ),
   ...under('erasure.repo', erased('a repository')),
   ...under('erasure.org', erased('an organization')),
-  'retention.sweep': { did: 'deleted what was older than it keeps' },
+  'retention.sweep': { did: 'deleted what was older than it keeps', pick: 'Deleted what was too old' },
 }
 
 const RUN = 'a run'
 const PULL = 'a pull request'
 
-const sent = (name: string, to: string, past: string, some?: string): Record<string, Phrase> => {
+/** What is asked of GitHub, as it is asked and as it is done; `short` says both in the filter. */
+type Act = { to: string; past: string; some?: string; short: readonly [to: string, past: string] }
+
+const sent = (name: string, { to, past, some, short }: Act): Record<string, Phrase> => {
   const what = some ? { some } : {}
   return {
-    [name]: { did: `asked GitHub to ${to}`, ...what },
-    [`${name}.done`]: { did: past, ...what },
-    [`${name}.failed`]: { did: `could not ${to}`, ...what },
+    [name]: { did: `asked GitHub to ${to}`, ...what, pick: `Asked to ${short[0]}` },
+    [`${name}.done`]: { did: past, ...what, pick: short[1] },
+    [`${name}.failed`]: { did: `could not ${to}`, ...what, pick: `Could not ${short[0]}` },
     [`${name}.denied`]: {
       did: `was not allowed to ${to}`,
       ...what,
       ...(some ? { thing: (e) => (e.target ? `${some} of ${named(e)}` : some) } : {}),
+      pick: `May not ${short[0]}`,
     },
   }
 }
 
 const onGitHub: Record<string, Phrase> = {
-  act_github: { did: 'was allowed to act on {} at GitHub', asked: 'wanted to act on {} at GitHub' },
-  ...sent('github.rerun', 'start {} again', 'started {} again', RUN),
-  ...sent(
-    'github.rerun_failed',
-    'start the failed jobs of {} again',
-    'started the failed jobs of {} again',
-    RUN,
-  ),
-  ...sent('github.cancel', 'stop {}', 'stopped {}', RUN),
-  ...sent('github.dispatch', 'start a workflow of {}', 'started a workflow of {}'),
-  ...sent('github.pr.merge', 'merge {}', 'merged {}', PULL),
-  ...sent('github.pr.approve', 'approve {}', 'approved {}', PULL),
+  act_github: {
+    did: 'was allowed to act on {} at GitHub',
+    asked: 'wanted to act on {} at GitHub',
+    pick: 'Was allowed to act on GitHub',
+  },
+  ...sent('github.rerun', {
+    to: 'start {} again',
+    past: 'started {} again',
+    some: RUN,
+    short: ['start a run again', 'Started a run again'],
+  }),
+  ...sent('github.rerun_failed', {
+    to: 'start the failed jobs of {} again',
+    past: 'started the failed jobs of {} again',
+    some: RUN,
+    short: ['start failed jobs again', 'Started failed jobs again'],
+  }),
+  ...sent('github.cancel', {
+    to: 'stop {}',
+    past: 'stopped {}',
+    some: RUN,
+    short: ['stop a run', 'Stopped a run'],
+  }),
+  ...sent('github.dispatch', {
+    to: 'start a workflow of {}',
+    past: 'started a workflow of {}',
+    short: ['start a workflow', 'Started a workflow'],
+  }),
+  ...sent('github.pr.merge', {
+    to: 'merge {}',
+    past: 'merged {}',
+    some: PULL,
+    short: ['merge a pull request', 'Merged a pull request'],
+  }),
+  ...sent('github.pr.approve', {
+    to: 'approve {}',
+    past: 'approved {}',
+    some: PULL,
+    short: ['approve a pull request', 'Approved a pull request'],
+  }),
 }
 
 const turnedAway: Record<string, Phrase> = {
-  'authz.unauthenticated': { did: 'asked for {} without signing in' },
-  'authz.repo-not-allowed': { did: 'asked for {}, which this server does not follow' },
-  'authz.metrics': { did: 'asked for the metrics without the right token' },
+  'authz.unauthenticated': { did: 'asked for {} without signing in', pick: 'Asked without signing in' },
+  'authz.repo-not-allowed': {
+    did: 'asked for {}, which this server does not follow',
+    pick: 'Asked for an unknown repository',
+  },
+  'authz.metrics': {
+    did: 'asked for the metrics without the right token',
+    pick: 'Asked for metrics, wrong token',
+  },
   'token.denied': { did: 'used a token that may not do this' },
   'ratelimit.request': { did: 'asked too often' },
   'csrf.denied': { did: 'sent a change from another site' },
-  'ingest.denied': { did: 'sent measurements with a wrong token' },
+  'ingest.denied': {
+    did: 'sent measurements with a wrong token',
+    pick: 'Sent samples with a wrong token',
+  },
   'timings.denied': { did: 'sent timings with a wrong token' },
   'mcp.report.denied': { did: 'sent a report with a wrong token' },
-  'webhook.denied': { did: 'sent an event with a wrong signature' },
-  'scim.denied': { did: 'came as the directory with a wrong token' },
+  'webhook.denied': {
+    did: 'sent an event with a wrong signature',
+    pick: 'Sent an event, wrong signature',
+  },
+  'scim.denied': {
+    did: 'came as the directory with a wrong token',
+    pick: 'Directory with a wrong token',
+  },
   'ai.denied': { did: 'got no answer from the assistant' },
-  'ai.budget': { did: 'reached the limit of the assistant for the day' },
+  'ai.budget': {
+    did: 'reached the limit of the assistant for the day',
+    pick: 'Reached the limit of the day',
+  },
 }
 
 const member: Thing = { some: A_PERSON, thing: (e) => person(field('userName')(e)) }
@@ -305,7 +411,10 @@ const told: Record<string, Phrase> = {
   'webhook.workflow_job': { did: 'said that a job of {} moved', some: RUN },
   'webhook.check_run': { did: 'said that a check of {} moved', some: RUN },
   'webhook.repository': { did: 'said that a repository changed' },
-  'webhook.member': { did: 'said that somebody may read more or less' },
+  'webhook.member': {
+    did: 'said that somebody may read more or less',
+    pick: 'Somebody may read more or less',
+  },
   'webhook.membership': { did: 'said that a team changed' },
   'webhook.installation_repositories': { did: 'changed what this server may read' },
   'scim.user.create': { did: 'added {}', ...member },
@@ -318,8 +427,14 @@ const told: Record<string, Phrase> = {
   'scim.group.update': { did: 'changed {}', ...group },
   'scim.group.patch': { did: 'changed {} in part', ...group },
   'scim.group.delete': { did: 'removed {}', ...group },
-  'audit.stream.added': { did: `sends ${THE_LOG} to one more place` },
-  'audit.stream.gap': { did: `could not send a part of ${THE_LOG}` },
+  'audit.stream.added': {
+    did: `sends ${THE_LOG} to one more place`,
+    pick: 'Sends the log to one more place',
+  },
+  'audit.stream.gap': {
+    did: `could not send a part of ${THE_LOG}`,
+    pick: 'Could not send a part of the log',
+  },
 }
 
 /** Every event this server writes, in the groups of the filter. */
@@ -350,4 +465,4 @@ export const thingOf = (p: Phrase, e: About): string => {
 }
 
 /** The words of an event in the filter, where no thing is named. */
-export const pickText = (p: Phrase): string => capital(p.did.replace('{}', someOf(p)))
+export const pickText = (p: Phrase): string => p.pick ?? capital(p.did.replace('{}', someOf(p)))

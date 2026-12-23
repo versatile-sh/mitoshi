@@ -26,9 +26,13 @@ const Earlier = ({ entries }: { entries: AuditEntry[] }) => {
     <ul className="st-lines">
       {shown.map((e) => (
         <li key={e.seq}>
-          <time dateTime={e.t}>{stamp(e.t).slice(11)}</time> <span className="muted">entry</span> {e.seq}{' '}
-          <span className="muted">{e.hash.slice(0, SHORT_HASH)}</span>{' '}
-          <CopyButton text={e.hash} label={null} subject={`the hash of entry ${e.seq}`} />
+          <span className="st-copy">
+            <span>
+              <time dateTime={e.t}>{stamp(e.t).slice(11)}</time> <span className="muted">entry</span> {e.seq}{' '}
+              <span className="muted">{e.hash.slice(0, SHORT_HASH)}</span>
+            </span>
+            <CopyButton text={e.hash} label={null} subject={`the hash of entry ${e.seq}`} />
+          </span>
         </li>
       ))}
       {rest > 0 ? (

@@ -62,6 +62,11 @@ describe('the sentence of an event', () => {
       { action: 'extension.switch', target: 'google-chat', detail: 'enabled=false digest=57' },
       'Ana switched the extension google-chat off',
     ],
+    [
+      'an extension that was loaded',
+      { actor: 'system', action: 'extension.load', target: 'google-chat', detail: '' },
+      'This server loaded the extension google-chat',
+    ],
     ['a sign-in', { action: 'login', target: '' }, 'Ana signed in'],
     [
       'an event that does not name its thing',
@@ -93,6 +98,16 @@ describe('the filter', () => {
     const texts = all.map(([, p]) => pickText(p))
     expect(texts.filter((t) => t.includes('{}') || !/^[A-Z]/.test(t))).toEqual([])
     expect(new Set(texts).size).toBe(texts.length)
+  })
+
+  it('says every event in words that fit one line of its list', () => {
+    const texts = phraseGroups.flatMap(([, phrases]) => Object.values(phrases).map(pickText))
+    expect(texts.filter((t) => t.length > 33)).toEqual([])
+  })
+
+  it('names the kind of a thing once', () => {
+    const texts = phraseGroups.flatMap(([, phrases]) => Object.values(phrases).map(pickText))
+    expect(texts.filter((t) => /\bthe (\w+) an? \1\b/.test(t))).toEqual([])
   })
 })
 
