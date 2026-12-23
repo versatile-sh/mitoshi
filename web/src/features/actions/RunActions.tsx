@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { isFailedConclusion } from '../../model/conclusion'
 import type { Run, RunView } from '../../model/types'
 import { Button, Field, Icon, Menu, MenuItem, Picker, Popover, Textarea, TextField, Tip } from '../../ui'
@@ -11,7 +11,12 @@ import './actions.css'
 
 export type RunDialog = RunAsk | 'dispatch'
 
-export type RunButtonsProps = { run: Run; gate: Gate; onOpen: (d: RunDialog) => void }
+export type RunButtonsProps = {
+  run: Run
+  gate: Gate
+  onOpen: (d: RunDialog) => void
+  more?: ((close: () => void) => ReactNode) | undefined
+}
 
 const AGAIN = [
   { value: 'rerun', text: 'All jobs' },
@@ -24,8 +29,8 @@ export type RunMenuItemsProps = RunButtonsProps & { close: () => void }
 
 const hasMore = (run: Run): boolean => workflowFile(run.workflow_path) !== null || Boolean(run.url)
 
-/** What else can be done with a run: start its workflow on another branch when the run names its file, and open it on GitHub. */
-export const RunMenuItems = ({ run, gate, onOpen, close }: RunMenuItemsProps) => (
+/** What else can be done with a run: start its workflow on another branch when the run names its file, open it on GitHub, and `more` that the page adds. */
+export const RunMenuItems = ({ run, gate, onOpen, close, more }: RunMenuItemsProps) => (
   <Menu label="More run actions">
     {workflowFile(run.workflow_path) ? (
       <MenuItem
@@ -44,11 +49,12 @@ export const RunMenuItems = ({ run, gate, onOpen, close }: RunMenuItemsProps) =>
         Open on GitHub
       </MenuItem>
     ) : null}
+    {more?.(close)}
   </Menu>
 )
 
 /** The one button that acts on a run as it is: Cancel run while it runs, Run again with its choices once it ended. */
-const MainButton = ({ run, gate, onOpen }: RunButtonsProps) => {
+const MainButton = ({ run, gate, onOpen }: Omit<RunButtonsProps, 'more'>) => {
   if (gate.mode === 'hidden') return null
   const running = run.status !== 'completed'
   if (gate.mode === 'locked')
@@ -91,7 +97,7 @@ const MainButton = ({ run, gate, onOpen }: RunButtonsProps) => {
 }
 
 /** The buttons of a run, always in sight: the one that acts on it and a menu with the rest. When the server or the role does not allow them they are greyed out and say why. */
-export const RunButtons = ({ run, gate, onOpen }: RunButtonsProps) => (
+export const RunButtons = ({ run, gate, onOpen, more }: RunButtonsProps) => (
   <span className="gh-actions" role="group" aria-label="GitHub actions">
     <MainButton run={run} gate={gate} onOpen={onOpen} />
     {hasMore(run) ? (
@@ -104,14 +110,16 @@ export const RunButtons = ({ run, gate, onOpen }: RunButtonsProps) => (
         triggerClassName="is-quiet"
         trigger={<Icon name="more" size={16} />}
       >
-        {(close) => <RunMenuItems run={run} gate={gate} onOpen={onOpen} close={close} />}
+        {(close) => <RunMenuItems run={run} gate={gate} onOpen={onOpen} close={close} more={more} />}
       </Popover>
     ) : null}
   </span>
 )
 
+export type RunActionsProps = { run: Run; view?: RunView | undefined; more?: RunButtonsProps['more'] }
+
 /** Rerun, cancel and dispatch for the run page, each behind a question that is answered in place; `view` is absent when the attempt on screen is not the newest. */
-export const RunActions = ({ run, view }: { run: Run; view?: RunView | undefined }) => {
+export const RunActions = ({ run, view, more }: RunActionsProps) => {
   const gh = useGitHubActions(run.repo)
   const [open, setOpen] = useState<RunDialog | null>(null)
   const [ref, setRef] = useState(run.branch ?? '')
@@ -130,7 +138,7 @@ export const RunActions = ({ run, view }: { run: Run; view?: RunView | undefined
   }
   return (
     <>
-      <RunButtons run={run} gate={gh.runGate} onOpen={ask} />
+      <RunButtons run={run} gate={gh.runGate} onOpen={ask} more={more} />
       <RunConfirm ask={open === 'dispatch' ? null : open} run={run} view={view} gh={gh} onClose={close} />
       <ActionDialog
         open={open === 'dispatch'}
