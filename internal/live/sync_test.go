@@ -29,6 +29,20 @@ func TestSyncSaysSyncingUntilTheFirstListingAndKeepsStoredRows(t *testing.T) {
 	}
 }
 
+func TestARepositoryIsBeingReadUntilItsRunsAreThere(t *testing.T) {
+	t.Parallel()
+	p := New(Options{Repos: []string{repo}, Source: newFakeSource()})
+	r := p.repo(repo)
+	p.listOK(r)
+	if got, _ := p.Sync(repo); !got.Syncing || got.SyncedAt == nil {
+		t.Fatalf("between the answer of GitHub and its rows = %+v, want one that is still read", got)
+	}
+	p.storeRows(r, nil)
+	if got, _ := p.Sync(repo); got.Syncing {
+		t.Fatalf("a repository without runs = %+v, want one that was read", got)
+	}
+}
+
 func TestColdStartsNeverFanOutMoreThanTheGate(t *testing.T) {
 	t.Parallel()
 	p := New(Options{Source: newFakeSource()})
