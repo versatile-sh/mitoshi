@@ -9,6 +9,8 @@ import {
   queueOf,
   resources,
   shareOfRun,
+  longestQueue,
+  totalQueue,
   wallOf,
 } from './derive'
 import { job, view } from './testViews'
@@ -54,6 +56,26 @@ describe('drift', () => {
   it('is capped so a stale snapshot does not run away', () => {
     expect(drift(view([]), Date.parse('2026-12-18T01:00:00Z'))).toBe(60)
     expect(drift(view([], 'completed'), Date.parse('2026-12-18T01:00:00Z'))).toBe(0)
+  })
+})
+
+describe('totalQueue', () => {
+  const waited = (jobsList: Parameters<typeof view>[0], queue_s: number) => {
+    const v = view(jobsList)
+    return { ...v, analysis: { ...v.analysis, totals: { ...v.analysis.totals, queue_s } } }
+  }
+
+  it('goes on for the jobs that still wait, so it is never less than the longest wait', () => {
+    const v = waited(
+      [job({ queue_s: 5, started_at: 'x' }), job({ id: 2, status: 'queued', queue_s: 300 })],
+      305,
+    )
+    expect(totalQueue(v, 60)).toBe(365)
+    expect(longestQueue(v, 60)).toBe(360)
+  })
+
+  it('rests when every job has a runner', () => {
+    expect(totalQueue(waited([job({ queue_s: 5, started_at: 'x' })], 5), 60)).toBe(5)
   })
 })
 
