@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { at } from './open'
+import { at, placeOf } from './open'
 
 const LABEL = '[data-slot="palette-label"]'
 
@@ -85,7 +85,7 @@ test.describe('command palette', () => {
     await page.keyboard.type('failures')
     await expect.poll(() => labels(page).then((l) => l[0])).toBe('Failures')
     await page.keyboard.press('Enter')
-    await expect(page).toHaveURL(/\/failures$/)
+    await expect.poll(() => placeOf(page)).toBe('/failures')
     await expect(page.getByRole('combobox', { name: 'Command palette' })).toHaveCount(0)
   })
 
