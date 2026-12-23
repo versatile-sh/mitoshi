@@ -1,273 +1,187 @@
 import { useState } from 'react'
+import { pendingPoll } from '../../api/api'
+import { replacePlace } from '../../app/address'
 import { useAppDispatch } from '../../app/hooks'
 import { href } from '../../app/route'
-import {
-  Badge,
-  Banner,
-  Button,
-  Cell,
-  Empty,
-  LinkButton,
-  SectionNav,
-  SeverityBadge,
-  Switch,
-  Tip,
-} from '../../ui'
-import { useSave, type Saver } from '../settings/useSave'
+import { plural } from '../../lib/format'
+import { useMedia } from '../../lib/media'
+import { Badge, Button, Cell, Empty, Note, SearchField, Switch } from '../../ui'
+import { STACKED } from '../run/Detail'
+import { informsOnly } from '../settings/model'
+import { useThresholdDrafts } from '../settings/thresholdDrafts'
+import { useSave } from '../settings/useSave'
+import { AddButton } from './AddButton'
 import { refreshAlerting, useAlertEffectQuery } from './api'
-import {
-  categoryBlurb,
-  categoryLabel,
-  inCategory,
-  sectionAnchor,
-  sectionOptions,
-  stateLabel,
-  unitText,
-} from './derive'
-import { EffectBox } from './Preview'
-import { Item, ReadOnly, Section } from './Item'
-import { RuleForm } from './RuleForm'
-import type { Severity } from '../../model/types'
-import {
-  categories,
-  type AlertDetector,
-  type AlertingView,
-  type AlertRule,
-  type Category,
-  type Effect,
-} from './types'
-import { pendingPoll } from '../../api/api'
+import { DetectorPanel } from './DetectorPanel'
+import { stateLabel } from './derive'
+import { sumOf } from './effect'
+import { ListRow } from './ListRow'
+import { newHref, openHref, useOpenAt, useRowInView } from './openAt'
+import { RuleFacts } from './RuleFacts'
+import { entryGroups, findEntries, YOURS, type Entry } from './ruleList'
+import { FIRST_ROW, RulePanel, useUnsavedRules } from './RulePanel'
+import type { AlertingView, Counts } from './types'
+import { useReason } from './useReason'
 
-const severities: readonly Severity[] = ['critical', 'high', 'medium', 'low', 'info']
+const TAB = 'rules'
 
-const asSeverity = (v: string): Severity | null => severities.find((s) => s === v) ?? null
+const ADD = 'alerting-new-rule'
 
-type Shared = {
-  effect: Effect | undefined
-  editable: boolean
-  saver: Saver
-  toggle: (id: string, on: boolean) => void
+type StandingProps = { e: Entry; counts: Counts | undefined; unsaved: boolean }
+
+const Standing = ({ e, counts, unsaved }: StandingProps) => {
+  if (unsaved) return <span className="st-pending">Not saved</span>
+  if (e.kind === 'detector' && e.detector.state === 'needs_samples')
+    return (
+      <Badge tone="warn" title={stateLabel.needs_samples.tip}>
+        {stateLabel.needs_samples.text}
+      </Badge>
+    )
+  if (e.kind === 'detector' && informsOnly(e.detector)) return 'Informs only'
+  const { flagged, judged } = sumOf(counts ?? [])
+  return flagged > 0 ? `${flagged} of ${plural(judged, 'run')}` : null
 }
 
-const State = ({ id, on, shared, off }: { id: string; on: boolean; shared: Shared; off: string }) =>
-  shared.editable ? (
-    <Switch
-      label={`${id} enabled`}
-      hideLabel
-      checked={on}
-      onChange={(next) => !shared.saver.saving && shared.toggle(id, next)}
-    />
-  ) : (
-    <Badge tone={on ? 'ok' : 'neutral'}>{on ? 'Active' : off}</Badge>
-  )
-
-const Facts = ({ d }: { d: AlertDetector }) => (
-  <>
-    {d.params.map((p, i) => (
-      <span key={p.key}>
-        {i > 0 ? ' · ' : ''}
-        <Tip tip={p.meaning}>
-          <span>
-            {p.label ?? p.key} {unitText(p.value, p.unit)}
-          </span>
-        </Tip>
-        {p.overridden ? (
-          <span className="al-over"> (yours, default {unitText(p.default, p.unit)})</span>
-        ) : null}
-      </span>
-    ))}
-  </>
+/** Opens the form of a new rule; it stands at the end of the tabs. */
+export const AddRule = ({ view }: { view: AlertingView }) => (
+  <AddButton
+    id={ADD}
+    label="New rule"
+    to={newHref(TAB)}
+    first={FIRST_ROW}
+    open={useOpenAt().fresh}
+    off={useReason(view, TAB)}
+  />
 )
 
-const Said = ({ id, shared }: { id: string; shared: Shared }) =>
-  shared.effect && shared.effect.detectors[id] ? (
-    <EffectBox effect={shared.effect} counts={shared.effect.detectors[id]} />
-  ) : null
-
-const Detectors = ({
-  category,
-  detectors,
-  shared,
-}: {
-  category: Category
-  detectors: AlertDetector[]
-  shared: Shared
-}) => (
-  <Section
-    id={sectionAnchor(category)}
-    title={categoryLabel[category]}
-    count={detectors.length}
-    blurb={categoryBlurb[category]}
-  >
-    {detectors.map((d) => (
-      <Item
-        key={d.id}
-        id={d.id}
-        title={d.title}
-        summary={d.summary}
-        state={
-          <>
-            {d.state === 'needs_samples' ? (
-              <Badge tone="warn" title={stateLabel.needs_samples.tip}>
-                {stateLabel.needs_samples.text}
-              </Badge>
-            ) : null}
-            <State id={d.id} on={d.enabled} shared={shared} off="Off" />
-          </>
-        }
-        facts={d.params.length > 0 ? <Facts d={d} /> : null}
-        actions={<Said id={d.id} shared={shared} />}
-      />
-    ))}
-  </Section>
-)
-
-const RuleItem = ({
-  r,
-  shared,
-  onEdit,
-}: {
-  r: AlertRule
-  shared: Shared
-  onEdit: (r: AlertRule) => void
-}) => {
-  const severity = asSeverity(r.severity)
-  return (
-    <Item
-      id={r.id}
-      title={r.title}
-      summary={`Flags a ${r.scope} when ${r.when.length > 0 ? r.when.join(' and ') : 'it is evaluated'}.`}
-      state={
-        <>
-          {severity ? <SeverityBadge severity={severity} /> : null}
-          {r.extension ? <Badge tone="neutral">extension</Badge> : null}
-          <State id={r.id} on={r.enabled} shared={shared} off="Off" />
-        </>
-      }
-      facts={r.action ? <>Suggests: {r.action}</> : null}
-      actions={
-        <>
-          <Said id={r.id} shared={shared} />
-          {shared.editable && !r.extension && r.rule ? (
-            <Button variant="ghost" onClick={() => onEdit(r)}>
-              Edit
-            </Button>
-          ) : null}
-        </>
-      }
-      yaml={r.yaml}
-    />
-  )
-}
-
-/** The rules of the person first, then the ones of extensions, the programs, and the built-in detectors by category; each says what it flags in the last runs. */
+/** Everything that raises findings in one list, each with its switch and how many of the last runs it flags; the open one stands beside the list with what can be changed of it. */
 export const RulesTab = ({ view }: { view: AlertingView }) => {
   const dispatch = useAppDispatch()
   const saver = useSave()
-  const [open, setOpen] = useState<AlertRule | 'new' | null>(null)
+  const at = useOpenAt()
+  const stacked = useMedia(STACKED)
+  const reason = useReason(view, TAB)
+  const [query, setQuery] = useState('')
+  const [flip, setFlip] = useState<{ id: string; on: boolean } | null>(null)
+  const [saved, setSaved] = useState({ id: '', made: false })
   const [pending, setPending] = useState(0)
   const { data: effect } = useAlertEffectQuery(undefined, pendingPoll(pending))
   const left = effect?.pending ?? 0
   if (left !== pending) setPending(left)
-  const editable = view.edit !== undefined && !view.edit.rules_reason
-  const shared: Shared = {
-    effect,
-    editable,
-    saver,
-    toggle: (id, enabled) => {
-      void saver.save({ detectors: { [id]: { enabled } } }).then((ok) => {
-        if (ok) void refreshAlerting(dispatch)
-      })
-    },
+  const typedRules = useUnsavedRules(view.rules)
+  const numbers = useThresholdDrafts(view.detectors, saver)
+  const editable = reason === ''
+  useRowInView(at.id)
+  const groups = entryGroups(view)
+  const all = groups.flatMap((g) => g.entries)
+  const shown = findEntries(groups, query)
+  const picked = all.find((e) => e.id === at.id)
+  const fresh = editable && at.fresh
+  const open = fresh ? undefined : (picked ?? all[0])
+  const unsaved = (e: Entry): boolean =>
+    e.kind === 'detector' ? numbers.changes([e.detector]) > 0 : typedRules.has(e.id)
+  const close = () => replacePlace(href({ name: 'alerting', tab: TAB }))
+  const closeToAdd = () => {
+    close()
+    document.getElementById(ADD)?.focus({ preventScroll: true })
   }
-  const own = view.rules.filter((r) => !r.extension)
-  const added = view.rules.filter((r) => r.extension)
-  const options = sectionOptions(view)
-  const live = view.detectors.filter((d) => d.state === 'active').length
+  const toggle = async (id: string, on: boolean) => {
+    setFlip({ id, on })
+    if (await saver.save({ detectors: { [id]: { enabled: on } } })) await refreshAlerting(dispatch)
+    setFlip(null)
+  }
+  const isOn = (e: Entry): boolean => (flip?.id === e.id ? flip.on : e.enabled)
+  const own = open?.kind === 'rule' && open.rule.rule && !open.rule.extension ? open.rule : undefined
+  const side = { picked: at.fresh || picked !== undefined, onClose: close }
   return (
-    <Cell
-      id="alerting-rules"
-      size="fill"
-      title="Rules"
-      info="A rule or a detector reads a finished run and raises findings. A change is in force at once, also for the runs that are already here."
-      meta={`${live} of ${view.detectors.length} detectors active`}
-      scroll
-      data={{ detectors: view.detectors, rules: view.rules, external: view.external }}
-    >
-      <SectionNav
-        label="Rule categories"
-        items={options.map((o) => ({ id: sectionAnchor(o.value), label: `${o.label} ${o.count}` }))}
-      />
-      <ReadOnly reason={view.edit?.rules_reason} />
-      {saver.problem ? <Banner tone="danger">{saver.problem.detail || saver.problem.title}</Banner> : null}
-      <div className="al-sections">
-        <Section
-          id={sectionAnchor('yours')}
-          title="Your rules"
-          count={own.length}
-          actions={
-            <>
-              {editable ? (
-                <Button variant="secondary" icon="plus" onClick={() => setOpen('new')}>
-                  New rule
-                </Button>
-              ) : null}
-              <LinkButton href={href({ name: 'settings', tab: 'detectors' })}>Tune the thresholds</LinkButton>
-            </>
-          }
-        >
-          {own.map((r) => (
-            <RuleItem key={r.id} r={r} shared={shared} onEdit={setOpen} />
-          ))}
-          {own.length === 0 ? (
-            <li>
-              <Empty title="No rule of your own yet">
-                A rule flags a job or a step by its name, its result, or the time and memory it takes.
-              </Empty>
-            </li>
+    <>
+      {reason || saver.problem ? (
+        <div className="al-notes">
+          {reason ? <Note icon="info">{reason}</Note> : null}
+          {saver.problem ? (
+            <Note icon="alert" tone="danger">
+              The switch was not saved: {saver.problem.detail || saver.problem.title}
+            </Note>
           ) : null}
-        </Section>
-        {added.length + view.external.length > 0 ? (
-          <Section
-            title="From extensions and programs"
-            count={added.length + view.external.length}
-            blurb="Rules of an extension, and programs that read each analysed run."
-          >
-            {added.map((r) => (
-              <RuleItem key={r.id} r={r} shared={shared} onEdit={setOpen} />
-            ))}
-            {view.external.map((e) => (
-              <Item
-                key={e.id}
-                id={e.id}
-                title={e.program}
-                summary={`Runs ${e.program} on each analysed run.`}
-                state={
-                  <>
-                    {e.extension ? <Badge tone="neutral">extension</Badge> : null}
-                    <State id={e.id} on={e.enabled} shared={shared} off="Off" />
-                  </>
-                }
-                actions={<Said id={e.id} shared={shared} />}
-                yaml={e.yaml}
-              />
-            ))}
-          </Section>
-        ) : null}
-        {categories.map((c) => {
-          const detectors = inCategory(view.detectors, c)
-          return detectors.length > 0 ? (
-            <Detectors key={c} category={c} detectors={detectors} shared={shared} />
-          ) : null
-        })}
-      </div>
-      {open ? (
-        <RuleForm
-          rule={open === 'new' ? undefined : open.rule}
-          taken={view.rules.map((r) => r.id)}
-          onClose={() => setOpen(null)}
-        />
+        </div>
       ) : null}
-    </Cell>
+      <div className="panel-frame al-frame">
+        <Cell
+          id="alerting-rules"
+          size="fill"
+          title="What raises a finding"
+          info="A rule or a detector reads a finished run and raises findings. A change is in force at once, also for the runs that are already here."
+          meta={`${all.filter(isOn).length} of ${all.length} on`}
+          data={{ detectors: view.detectors, rules: view.rules, external: view.external }}
+        >
+          <div className="al-list">
+            <div className="al-find">
+              <SearchField label="Find a rule" placeholder="Find a rule" value={query} onChange={setQuery} />
+            </div>
+            {shown.map((g) => (
+              <section key={g.title} aria-label={g.title}>
+                <h3 className="al-group">{g.title}</h3>
+                {g.title === YOURS && g.entries.length === 0 ? (
+                  <p className="al-hint">
+                    None yet. A rule of your own flags a job or a step by its name, its result, or the time
+                    and memory it takes.
+                  </p>
+                ) : (
+                  <ul className="al-rows">
+                    {g.entries.map((e) => (
+                      <ListRow
+                        key={e.id}
+                        to={openHref(TAB, e.id)}
+                        open={e === (stacked ? picked : open)}
+                        off={!isOn(e)}
+                        name={e.title}
+                        code={e.id}
+                        end={<Standing e={e} counts={effect?.detectors[e.id]} unsaved={unsaved(e)} />}
+                        control={
+                          <Switch
+                            label={`${e.title} on`}
+                            hideLabel
+                            checked={isOn(e)}
+                            disabled={!editable || saver.saving}
+                            onChange={(on) => void toggle(e.id, on)}
+                          />
+                        }
+                      />
+                    ))}
+                  </ul>
+                )}
+              </section>
+            ))}
+            {shown.length === 0 ? (
+              <Empty title="No rule matches">
+                <Button variant="secondary" onClick={() => setQuery('')}>
+                  Show all
+                </Button>
+              </Empty>
+            ) : null}
+          </div>
+        </Cell>
+        {editable && (fresh || own) ? (
+          <RulePanel
+            key={open?.id ?? 'new'}
+            rule={own}
+            taken={view.rules.map((r) => r.id)}
+            saved={saved.id !== open?.id ? undefined : saved.made ? 'made' : 'changed'}
+            asked={at.fresh}
+            onSaved={(id) => {
+              setSaved({ id, made: fresh })
+              replacePlace(openHref(TAB, id))
+            }}
+            onRemoved={closeToAdd}
+            {...side}
+            onClose={fresh ? closeToAdd : close}
+          />
+        ) : open?.kind === 'detector' ? (
+          <DetectorPanel key={open.id} d={open.detector} editable={editable} {...side} />
+        ) : open ? (
+          <RuleFacts key={open.id} entry={open} {...side} />
+        ) : null}
+      </div>
+    </>
   )
 }

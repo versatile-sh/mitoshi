@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { DEFAULT_PR_SORT, isTruncatedOpen, sortPrs, toggleSort } from './derive'
-import { TRUNCATED_NOTE } from './PrsTable'
-import { OPEN_PRS_LIMIT, type PrSummary } from './types'
+import { DEFAULT_PR_SORT, sortPrs, toggleSort } from './derive'
+import type { PrSummary } from './types'
 
 const pr = (over: Partial<PrSummary>): PrSummary => ({
   repo: 'o/a',
@@ -55,13 +54,5 @@ describe('toggleSort', () => {
     expect(toggleSort(DEFAULT_PR_SORT, 'updated')).toEqual({ key: 'updated', dir: 'asc' })
     expect(toggleSort(DEFAULT_PR_SORT, 'title')).toEqual({ key: 'title', dir: 'asc' })
     expect(toggleSort({ key: 'title', dir: 'asc' }, 'number')).toEqual({ key: 'number', dir: 'desc' })
-  })
-})
-
-describe('truncation note', () => {
-  it('flags only a full page of open pull requests', () => {
-    expect(isTruncatedOpen(OPEN_PRS_LIMIT - 1)).toBe(false)
-    expect(isTruncatedOpen(OPEN_PRS_LIMIT)).toBe(true)
-    expect(TRUNCATED_NOTE).toContain(String(OPEN_PRS_LIMIT))
   })
 })

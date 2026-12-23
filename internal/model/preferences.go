@@ -21,10 +21,11 @@ var (
 	repoRefPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
 )
 
-// Preferences is what one person keeps in the portal: the organization they work in and their favourite repositories.
+// Preferences is what one person keeps in the portal: the organization they work in, their favourite repositories and the boards they made.
 type Preferences struct {
 	Org        string     `json:"org"`
 	Favourites []string   `json:"favourites"`
+	Boards     *Boards    `json:"boards,omitempty"`
 	UpdatedAt  *time.Time `json:"updated_at,omitempty"`
 }
 
@@ -86,6 +87,7 @@ func (p Preferences) Normalize() (Preferences, []PreferenceIssue) {
 			bad(fmt.Sprintf("favourites[%d]", i), "must be a repository as owner/name")
 		}
 	}
+	out.Boards = p.Boards.normalize(bad)
 	if len(issues) == 0 {
 		raw, err := json.Marshal(out)
 		if err != nil || len(raw) > MaxPreferencesBytes {

@@ -34,7 +34,7 @@ const noneFinished = (
 )
 
 /** Every run of the range by the interval it started in and how it ended. */
-const FleetRuns = ({ fleet }: { fleet: FleetView }) => (
+export const FleetRuns = ({ fleet }: { fleet: FleetView }) => (
   <Cell
     id="home-runs"
     body="chart"
@@ -54,7 +54,7 @@ const FleetRuns = ({ fleet }: { fleet: FleetView }) => (
 )
 
 /** The median duration per interval with its band up to the p95. */
-const FleetTiming = ({ fleet: { summary, frame, ...fleet } }: { fleet: FleetView }) => (
+export const FleetTiming = ({ fleet: { summary, frame, ...fleet } }: { fleet: FleetView }) => (
   <Cell
     id="home-duration"
     body="chart"
@@ -82,7 +82,7 @@ const FleetTiming = ({ fleet: { summary, frame, ...fleet } }: { fleet: FleetView
 )
 
 /** The share of finished runs that failed, per interval. */
-const FleetFailureRate = ({ fleet: { summary, frame, ...fleet } }: { fleet: FleetView }) => (
+export const FleetFailureRate = ({ fleet: { summary, frame, ...fleet } }: { fleet: FleetView }) => (
   <Cell
     id="home-failure-rate"
     body="chart"
@@ -110,7 +110,7 @@ const FleetFailureRate = ({ fleet: { summary, frame, ...fleet } }: { fleet: Flee
 )
 
 /** The median time runs waited for a runner, per interval. */
-const FleetWait = ({ fleet }: { fleet: FleetView }) => {
+export const FleetWait = ({ fleet }: { fleet: FleetView }) => {
   const { summary, frame } = fleet
   return (
     <Cell
@@ -139,8 +139,9 @@ const FleetWait = ({ fleet }: { fleet: FleetView }) => {
   )
 }
 
-const Whole = ({ fleet }: { fleet: FleetView }) => (
-  <Cell id="home-runs" body="chart" size="fill" title="Runs">
+/** Says once that the range holds no run, in place of the panels that would each say it. */
+export const NoRuns = ({ fleet, title = 'Runs' }: { fleet: FleetView; title?: string }) => (
+  <Cell id="home-runs" body="chart" size="fill" title={title}>
     <Held fleet={fleet}>
       <NothingInRange
         title="No runs in this range"
@@ -162,7 +163,7 @@ export const FleetPanels = ({ view }: { view: Exclude<HomeView, 'dashboard' | 'e
         <SlowestWorkflows fleet={fleet} />
       </div>
     )
-  if (!first && (failure || runs.length === 0)) return <Whole fleet={fleet} />
+  if (!first && (failure || runs.length === 0)) return <NoRuns fleet={fleet} />
   if (view === 'overview')
     return (
       <div className="panel-frame hm-frame">

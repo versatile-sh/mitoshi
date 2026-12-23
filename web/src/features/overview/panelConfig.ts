@@ -4,7 +4,8 @@ import { isRecord } from '../../lib/record'
 const isPanelType = (v: unknown): v is PanelType => panelTypes.some((t) => t === v)
 const isMetric = (v: unknown): v is StatMetric => statMetrics.some((m) => m === v)
 
-export const defaultPanels: PanelSpec[] = [{ id: 'repos', type: 'repos', span: 12 }]
+/** What a configuration without panels reads as. */
+export const noPanels: readonly PanelSpec[] = []
 
 const clampSpan = (v: unknown): number => {
   const n = typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : 12
@@ -20,10 +21,11 @@ const readPanel = (v: unknown, index: number): PanelSpec | null => {
   return spec
 }
 
-export const readPanels = (config: unknown): PanelSpec[] => {
+/** The panels an operator wrote under `dashboard.panels`, without the ones that cannot be read. */
+export const readPanels = (config: unknown): readonly PanelSpec[] => {
   const dashboard = isRecord(config) ? config['dashboard'] : null
   const raw = isRecord(dashboard) ? dashboard['panels'] : null
-  if (!Array.isArray(raw)) return defaultPanels
+  if (!Array.isArray(raw)) return noPanels
   const panels = raw.map(readPanel).filter((p): p is PanelSpec => p !== null)
-  return panels.length > 0 ? panels : defaultPanels
+  return panels.length > 0 ? panels : noPanels
 }

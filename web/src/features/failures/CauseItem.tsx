@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { memo, useId, useState, type ReactNode } from 'react'
 import { linkTo } from '../../app/address'
 import { href, runHref } from '../../app/route'
 import { plural, relative } from '../../lib/format'
@@ -125,7 +125,7 @@ const RunRows = ({ c, now }: { c: CauseRow; now: number }) => {
   const label = useId()
   const older = c.rows.length - most
   return (
-    <div className="fail-runs">
+    <div className="open-runs">
       <p id={label}>Runs it failed</p>
       <ul aria-labelledby={label}>
         {c.rows.slice(0, most).map((r) => (
@@ -204,7 +204,7 @@ export const CauseBody = ({ c, now, children }: { c: CauseRow; now: number; chil
 export type CauseItemProps = { c: CauseRow; one?: boolean; defaultOpen?: boolean }
 
 /** One cause as a line with its kind, repository and reach, which opens in place to its log lines, the facts of it and the runs it failed. */
-export const CauseItem = ({ c, one = false, defaultOpen = false }: CauseItemProps) => {
+export const CauseItem = memo(({ c, one = false, defaultOpen = false }: CauseItemProps) => {
   const now = useNow(RELATIVE_TICK_MS)
   const [open, setOpen] = useState(defaultOpen)
   const [opened, setOpened] = useState(defaultOpen)
@@ -257,4 +257,5 @@ export const CauseItem = ({ c, one = false, defaultOpen = false }: CauseItemProp
       </Collapse>
     </li>
   )
-}
+})
+CauseItem.displayName = 'CauseItem'
