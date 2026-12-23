@@ -14,7 +14,10 @@ export const CopyForAI = ({ analysis }: { analysis: Analysis }) => {
   const results = async (): Promise<string> => {
     const run = { repo, id, attempt }
     const [failures, tests] = await Promise.all([readFailures(run, true), readTests(run, true)])
-    return resultsForAI(analysis, { failures: failures.data, tests: tests.data })
+    return resultsForAI(analysis, {
+      failures: failures.data && (failures.data.failures ?? []),
+      tests: tests.data,
+    })
   }
   return (
     <Tooltip title="Copy the results of this run and its failed tests as JSON, ready to paste into an AI assistant">

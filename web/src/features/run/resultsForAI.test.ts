@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import type { Diagnosis, Failure } from '../diagnosis/types'
+import type { Failure } from '../diagnosis/types'
 import { resultsForAI } from './resultsForAI'
 
 const analysis = { findings: [] }
@@ -14,11 +14,7 @@ const fail = (id: string): Failure => ({
   hint: '',
 })
 
-const failures = (...ids: string[]): Diagnosis => ({
-  failures: ids.map(fail),
-  annotations: null,
-  delivery: null,
-})
+const failures = (...ids: string[]): Failure[] => ids.map(fail)
 
 const tests = { causes: [], total: 0 }
 

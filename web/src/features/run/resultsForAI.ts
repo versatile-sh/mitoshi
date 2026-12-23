@@ -1,11 +1,11 @@
-import type { Diagnosis } from '../diagnosis/types'
+import type { Failure } from '../diagnosis/types'
 import type { E2ECauses } from '../e2e/types'
 
-export type Read = { failures: Diagnosis | undefined; tests: E2ECauses | undefined }
+export type Read = { failures: readonly Failure[] | undefined; tests: E2ECauses | undefined }
 
-const failuresOf = (read: Diagnosis | undefined): object => {
+const failuresOf = (read: readonly Failure[] | undefined): object => {
   if (!read) return { failures: { error: 'The failures of the jobs could not be read.' } }
-  return read.failures?.length ? { failures: read.failures } : {}
+  return read.length > 0 ? { failures: read } : {}
 }
 
 const testsOf = (read: E2ECauses | undefined): object => {
