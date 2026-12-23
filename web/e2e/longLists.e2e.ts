@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { demoAnswer } from './demoAnswer'
+import { at } from './open'
 import { REPO, RUN } from './pages'
 
 const ERROR = '6ca223b12faca12d'
@@ -78,7 +79,7 @@ test.describe('a list of thousands of rows', () => {
   ] as const) {
     test(`over time never fills the page: ${name}`, async ({ page }) => {
       await endless(page, path, key)
-      await page.goto(`/?demo${hash}`)
+      await page.goto(at(hash))
       await showAll(page)
       await isLight(page)
     })
@@ -87,7 +88,7 @@ test.describe('a list of thousands of rows', () => {
   for (const view of ['causes', 'specs', 'tests']) {
     test(`of one run never fills the page: ${view}`, async ({ page }) => {
       await answer(page, 'run/e2e', allFailed)
-      await page.goto(`/?demo#/run/${RUN}?tab=tests&view=${view}`)
+      await page.goto(at(`#/run/${RUN}?tab=tests&view=${view}`))
       await showAll(page)
       await isLight(page)
     })

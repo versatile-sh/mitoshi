@@ -21,7 +21,7 @@ export const badgePath = (repo: string, { branch, workflow }: BadgePick): string
   if (branch) q.set('branch', branch)
   if (workflow) q.set('workflow', workflow)
   const asked = q.toString()
-  return `badge/${repo}.svg${asked ? `?${asked}` : ''}`
+  return `/badge/${repo}.svg${asked ? `?${asked}` : ''}`
 }
 
 /** The Markdown that shows a badge and opens the test results of its repository. */
