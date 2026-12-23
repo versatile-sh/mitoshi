@@ -14,4 +14,6 @@ export const { useOpenBadgesQuery } = badgeApi
 
 /** The picture of a badge as it is now; the sample data has one for the default branch and one for any other. */
 export const badgePicture = (repo: string, pick: BadgePick): string =>
-  currentTransport().mode === 'demo' ? `demo/badge${pick.branch ? '-branch' : ''}.svg` : badgePath(repo, pick)
+  currentTransport().mode === 'demo'
+    ? `/demo/badge${pick.branch ? '-branch' : ''}.svg`
+    : badgePath(repo, pick)

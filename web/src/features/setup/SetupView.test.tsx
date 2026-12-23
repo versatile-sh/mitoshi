@@ -71,7 +71,7 @@ describe('SetupView', () => {
     })
 
     it('offers sign in as the primary action', () => {
-      expect(out).toMatch(/<a class="btn btn-primary"[^>]*href=".\/"/)
+      expect(out).toMatch(/<a class="btn btn-primary"[^>]*href="\/"/)
     })
   })
 
@@ -310,7 +310,7 @@ describe('SetupView', () => {
     })
 
     it('offers sign in, which reloads the server address', () => {
-      expect(out).toMatch(/<a class="btn btn-primary"[^>]*href=".\/"/)
+      expect(out).toMatch(/<a class="btn btn-primary"[^>]*href="\/"/)
     })
 
     it('no longer says when the link stops working', () => {

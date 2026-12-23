@@ -230,7 +230,7 @@ const demoFile = (repo: string, m: E2EMedia): string => {
 /** Where the bytes of one media item are served; sample data has its own files for the shop, and one invented file per kind and role for every other run. */
 export const mediaUrl = (run: RunKey, m: E2EMedia): string => {
   const transport = currentTransport()
-  if (transport.mode === 'demo') return `demo/media/${demoFile(run.repo, m)}`
+  if (transport.mode === 'demo') return `/demo/media/${demoFile(run.repo, m)}`
   return transport.url({
     path: 'run/e2e/media',
     params: { repo: run.repo, id: run.id, attempt: run.attempt, media: m.id },

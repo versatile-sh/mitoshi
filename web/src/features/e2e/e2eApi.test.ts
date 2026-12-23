@@ -38,10 +38,10 @@ describe('mediaUrl', () => {
   it('shows an invented file of the same kind and role on sample data', () => {
     vi.stubGlobal('location', { search: '?demo' })
     setTransport(createTransport('demo'))
-    expect(mediaUrl(run, media({ role: 'expected' }))).toBe('demo/media/expected.webp')
-    expect(mediaUrl(run, media({ kind: 'video' }))).toBe('demo/media/recording.webm')
-    expect(mediaUrl(run, media({ name: 'full-page.png' }))).toBe('demo/media/full-page.webp')
-    expect(mediaUrl(run, media({ kind: 'trace' }))).toBe('demo/media/trace.zip')
+    expect(mediaUrl(run, media({ role: 'expected' }))).toBe('/demo/media/expected.webp')
+    expect(mediaUrl(run, media({ kind: 'video' }))).toBe('/demo/media/recording.webm')
+    expect(mediaUrl(run, media({ name: 'full-page.png' }))).toBe('/demo/media/full-page.webp')
+    expect(mediaUrl(run, media({ kind: 'trace' }))).toBe('/demo/media/trace.zip')
   })
 
   it('shows the own pictures and the own recording of the sample shop', () => {
@@ -49,9 +49,9 @@ describe('mediaUrl', () => {
     setTransport(createTransport('demo'))
     const shop = { ...run, repo: 'versatile-sh/web-shop' }
     const picture = media({ name: 'order-confirmed-expected.png', role: 'expected' })
-    expect(mediaUrl(shop, picture)).toBe('demo/media/shop/order-confirmed-expected.webp')
+    expect(mediaUrl(shop, picture)).toBe('/demo/media/shop/order-confirmed-expected.webp')
     expect(mediaUrl(shop, media({ kind: 'video', name: 'card-declined.webm' }))).toBe(
-      'demo/media/shop/card-declined.webm',
+      '/demo/media/shop/card-declined.webm',
     )
   })
 })

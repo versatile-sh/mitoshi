@@ -30,7 +30,7 @@ export const versionStore = createExternalStore<string | null>(null)
 export const lookForVersion = async (): Promise<void> => {
   const now = running()
   if (now === null) return
-  const page = await fetch('./', { cache: 'no-store' }).then(
+  const page = await fetch('/', { cache: 'no-store' }).then(
     (r) => (r.ok ? r.text() : ''),
     () => '',
   )
