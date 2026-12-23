@@ -333,10 +333,10 @@ func TestAnAuditorNeedsNoGitHubWhenTheBindingSaysSo(t *testing.T) {
 func TestTheLogNamesWhoHasOnlyAnID(t *testing.T) {
 	t.Parallel()
 	f := newOpenFixture(t, testersOpenWeb,
-		rbac.Binding{Provider: auth.LegacyIDPID, Group: "platform", Role: "admin", WithoutGitHub: true},
+		rbac.Binding{Provider: auth.LegacyIDPID, Group: "platform", Role: "admin"},
 		rbac.Binding{Provider: auth.LegacyIDPID, Group: "audit", Role: "auditor", WithoutGitHub: true})
 	tess, _ := f.arrive(t, "tess", "testers")
-	admin, _ := f.arrive(t, "ada", "platform")
+	admin := f.signIn(t, "ada", []string{"platform"}, "ada")
 	auditor, _ := f.arrive(t, "otto", "audit")
 	f.status(t, tess, map[string]int{"/api/runs?repo=o/web": http.StatusOK})
 	seen := func(c *http.Cookie, actor string) string {
