@@ -1,46 +1,39 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { runHref, type LogFocus, type RunFocus } from '../../app/route'
 import { useClipboard } from '../../lib/clipboard'
 import { Icon } from '../../ui'
 import type { Annotation } from '../diagnosis/types'
 import { linesLabel } from '../logs/derive'
+import { useFrameSize } from './frameSize'
 import {
   anchorNotes,
   breaksOf,
-  bucketed,
   buildRows,
+  marksOf,
   nextIn,
   noteText,
   offsetsOf,
   partsOf,
   rowAt,
+  scrollFor,
   searchLines,
+  seenAt,
+  type Hold,
   type Metrics,
 } from './layout'
 import { LogBar } from './LogBar'
 import { openByDefault } from './openSections'
-import { failuresOf, indexOfLine } from './parse'
+import { errorsIn, failuresOf, indexOfLine } from './parse'
 import { StepHead } from './StepHead'
 import type { ParsedLog } from './types'
 import './logs.css'
 
 const GUTTER_MIN_DIGITS = 4
 const OVERSCAN = 400
+const STEP = 200
+const NEAR_END = 48
 
-type Size = { w: number; h: number; fontPx: number; lineH: number; rem: number }
-
-const initialSize: Size = { w: 0, h: 560, fontPx: 12, lineH: 20, rem: 16 }
-
-const same = (a: Size, b: Size): boolean =>
-  a.w === b.w && a.h === b.h && a.fontPx === b.fontPx && a.lineH === b.lineH && a.rem === b.rem
+const near = (y: number): number => Math.floor(y / STEP) * STEP
 
 const matchesIn = (text: string, needle: string): [number, number][] => {
   const out: [number, number][] = []
@@ -96,8 +89,10 @@ export const LogView = ({
 }: LogViewProps) => {
   const scroller = useRef<HTMLDivElement>(null)
   const { lines, sections } = parsed
-  const [size, setSize] = useState<Size>(initialSize)
+  const size = useFrameSize(scroller, compact ? 'step' : (link.tab ?? 'jobs'))
+  const scrolled = useRef(0)
   const [top, setTop] = useState(0)
+  const [hold, setHold] = useState<Hold | 'start' | null>('start')
   const [wrap, setWrap] = useState(true)
   const [query, setQuery] = useState('')
   const [copied, copy] = useClipboard()
@@ -118,8 +113,6 @@ export const LogView = ({
     return failures.find((i) => i >= step.from && i < step.to) ?? step.from
   }, [focus.line, focus.step, lines, sections, failures])
   const start = asked >= 0 ? asked : running ? -1 : (failures[0] ?? -1)
-  const jump = useRef(-1)
-  const placed = useRef(false)
   const [chosen, setChosen] = useState<number | null>(null)
   const here = chosen ?? (focus.line || failures.includes(start) ? start : -1)
   const [follow, setFollow] = useState(running && asked < 0)
@@ -144,17 +137,16 @@ export const LogView = ({
   const digits = Math.max(GUTTER_MIN_DIGITS, String(lines.at(-1)?.n ?? 1).length)
   const charW = size.fontPx * 0.6
   const gutterW = digits * charW + size.rem * 1.75
+  const cpl = size.w === 0 ? 100_000 : Math.max(16, Math.floor((size.w - gutterW - size.rem) / charW))
   const metrics: Metrics = useMemo(
-    () => ({
-      cpl: size.w === 0 ? 100_000 : Math.max(16, Math.floor((size.w - gutterW - size.rem) / charW)),
-      lineH: size.lineH,
-      headH: size.rem * 2,
-      wrap,
-    }),
-    [size, gutterW, charW, wrap],
+    () => ({ cpl, lineH: size.lineH, headH: size.rem * 2, wrap }),
+    [cpl, size.lineH, size.rem, wrap],
   )
   const offsets = useMemo(() => offsetsOf(built.rows, lines, metrics), [built.rows, lines, metrics])
   const total = offsets[built.rows.length] ?? 0
+  const end = Math.max(0, Math.round(total - size.h))
+  const held = hold === 'start' ? (start < 0 ? null : { line: start }) : hold
+  const at = size.w === 0 ? null : follow ? end : held ? scrollFor(held, built, offsets, lines, size.h) : null
   const longest = useMemo(
     () => (wrap ? 0 : lines.reduce((most, l) => Math.max(most, l.text.length), 0)),
     [lines, wrap],
@@ -163,60 +155,37 @@ export const LogView = ({
   const hits = useMemo(() => searchLines(lines, query), [lines, query])
   const hitSet = useMemo(() => new Set(hits), [hits])
   const needle = query.trim().toLowerCase()
-  const errors = useMemo(
-    () => sections.map((s) => lines.slice(s.from, s.to).filter((l) => l.level === 'error').length),
-    [sections, lines],
-  )
+  const errors = useMemo(() => errorsIn(sections, lines), [sections, lines])
 
-  useLayoutEffect(function measureTheFrame() {
-    const el = scroller.current
-    if (!el) return undefined
-    const measure = () => {
-      const cs = getComputedStyle(el)
-      const now: Size = {
-        w: el.clientWidth,
-        h: el.clientHeight,
-        fontPx: parseFloat(cs.fontSize) || 12,
-        lineH: parseFloat(cs.lineHeight) || 20,
-        rem: parseFloat(getComputedStyle(document.documentElement).fontSize) || 16,
-      }
-      setSize((was) => (same(was, now) ? was : now))
-    }
-    measure()
-    const watch = new ResizeObserver(measure)
-    watch.observe(el)
-    return () => watch.disconnect()
-  }, [])
+  const failMarks = useMemo(() => marksOf(failures, built, offsets, lines), [failures, built, offsets, lines])
+  const hitMarks = useMemo(() => marksOf(hits, built, offsets, lines), [hits, built, offsets, lines])
 
   useLayoutEffect(
-    function showTheLineAskedFor() {
-      const el = scroller.current
-      const line = jump.current < 0 && !placed.current ? start : jump.current
-      const row = line < 0 ? -1 : (built.rowOfLine[line] ?? -1)
-      if (!el || row < 0 || size.w === 0) return
-      jump.current = -1
-      placed.current = true
-      el.scrollTop = Math.max(0, (offsets[row] ?? 0) - el.clientHeight / 3)
-      setTop(el.scrollTop)
+    function holdThePlace() {
+      if (!scroller.current || at === null || at === scrolled.current) return
+      scroller.current.scrollTop = at
+      scrolled.current = at
     },
-    [built, offsets, size.w, start],
+    [at],
   )
 
-  useEffect(
-    function followTheEnd() {
-      const el = scroller.current
-      if (follow && el) el.scrollTop = el.scrollHeight
-    },
-    [follow, total],
-  )
-
+  const stay = (what: Hold | null = seenAt(built, offsets, scrolled.current)) => {
+    setHold(what)
+    setTop(near(scrolled.current))
+  }
   const goTo = (idx: number) => {
     const line = lines[idx]
     if (!line) return
-    jump.current = idx
+    setHold({ line: idx })
     setChosen(idx)
     setFollow(false)
     setOpen((o) => ({ ...o, [line.section]: true }))
+  }
+  const toggle = (section: number) => {
+    const head = offsets[built.rowOfSection[section] ?? 0] ?? 0
+    stay({ section, y: Math.max(0, head - scrolled.current) })
+    setFollow(false)
+    setOpen((o) => ({ ...o, [section]: !isOpen(section) }))
   }
   const find = (text: string) => {
     setQuery(text)
@@ -237,19 +206,14 @@ export const LogView = ({
   const linkTo = (idx: number): string => `${location.origin}${location.pathname}${hashOf(idx) ?? ''}`
 
   const onScroll = () => {
-    const el = scroller.current
-    if (!el) return
-    placed.current = true
-    setTop(el.scrollTop)
-    if (follow && el.scrollHeight - el.scrollTop - el.clientHeight > 48) setFollow(false)
+    const y = scroller.current?.scrollTop ?? 0
+    scrolled.current = y
+    if (at !== null && Math.abs(at - y) < (follow ? NEAR_END : 1)) return
+    setFollow(false)
+    setHold(null)
+    setTop(near(y))
   }
 
-  const yOf = (idx: number): number => {
-    const line = lines[idx]
-    if (!line || total === 0) return 0
-    const r = built.rowOfLine[idx] ?? -1
-    return ((offsets[r >= 0 ? r : (built.rowOfSection[line.section] ?? 0)] ?? 0) / total) * 100
-  }
   const scrolls = total > size.h
 
   const renderRow = (i: number, from: number): ReactNode => {
@@ -314,8 +278,9 @@ export const LogView = ({
     )
   }
 
-  const first = rowAt(offsets, Math.max(0, top - OVERSCAN))
-  const last = rowAt(offsets, top + size.h + OVERSCAN) + 1
+  const shown = at === null ? top : near(at)
+  const first = rowAt(offsets, Math.max(0, shown - OVERSCAN))
+  const last = rowAt(offsets, shown + STEP + size.h + OVERSCAN) + 1
   const parts = partsOf(built, lines, first, last)
 
   return (
@@ -330,14 +295,37 @@ export const LogView = ({
         failure={failures.findLastIndex((i) => i <= here) + 1}
         onFailure={() => goTo(nextIn(failures, here, 1))}
         copied={copied}
-        follow={running ? { on: follow, toggle: () => setFollow((f) => !f) } : undefined}
-        wrap={compact ? undefined : { on: wrap, toggle: () => setWrap((w) => !w) }}
+        follow={
+          running
+            ? {
+                on: follow,
+                toggle: () => {
+                  stay()
+                  setFollow(!follow)
+                },
+              }
+            : undefined
+        }
+        wrap={
+          compact
+            ? undefined
+            : {
+                on: wrap,
+                toggle: () => {
+                  stay()
+                  setWrap(!wrap)
+                },
+              }
+        }
         all={
           compact || sections.length < 2
             ? undefined
             : {
                 open: allOpen,
-                toggle: () => setOpen(Object.fromEntries(sections.map((s) => [s.index, !allOpen]))),
+                toggle: () => {
+                  stay()
+                  setOpen(Object.fromEntries(sections.map((s) => [s.index, !allOpen])))
+                },
               }
         }
       />
@@ -375,7 +363,7 @@ export const LogView = ({
                       place={s.step ? placeOf(section) : undefined}
                       errors={errors[section] ?? 0}
                       open={isOpen(section)}
-                      onToggle={() => setOpen((cur) => ({ ...cur, [section]: !isOpen(section) }))}
+                      onToggle={() => toggle(section)}
                     />
                   ) : null}
                   {rows.map((i) => renderRow(i, from))}
@@ -386,11 +374,11 @@ export const LogView = ({
         </div>
         {scrolls ? (
           <div className="log-marks" aria-hidden>
-            {bucketed(hits.map(yOf), 2).map((b) => (
-              <span key={`m${b}`} className="log-mark is-hit" style={{ insetBlockStart: `${b / 2}%` }} />
+            {hitMarks.map((y) => (
+              <span key={`m${y}`} className="log-mark is-hit" style={{ insetBlockStart: `${y}%` }} />
             ))}
-            {bucketed(failures.map(yOf), 2).map((b) => (
-              <span key={`f${b}`} className="log-mark is-fail" style={{ insetBlockStart: `${b / 2}%` }} />
+            {failMarks.map((y) => (
+              <span key={`f${y}`} className="log-mark is-fail" style={{ insetBlockStart: `${y}%` }} />
             ))}
           </div>
         ) : null}
