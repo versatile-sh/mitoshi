@@ -207,11 +207,18 @@ export const layoutChecks = (): LayoutResult => {
     return { x, y }
   }
 
+  const liesOver = (el: Element, host: Element): boolean => {
+    for (let cur = el.parentElement; cur && cur !== host; cur = cur.parentElement)
+      if (getComputedStyle(cur).position === 'fixed') return true
+    return false
+  }
+
   for (const el of all) {
     const cs = getComputedStyle(el)
     if (cs.position === 'fixed' || cs.position === 'absolute') continue
     const host = el.parentElement?.closest(CONTAINERS)
     if (!host || host === el || !visible(host) || host.matches(IGNORE) || host.closest(IGNORE)) continue
+    if (liesOver(el, host)) continue
     const hcs = getComputedStyle(host)
     if (hcs.position === 'fixed') continue
     const r = el.getBoundingClientRect()
