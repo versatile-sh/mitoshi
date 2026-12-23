@@ -258,4 +258,15 @@ describe('the demo', () => {
     await settle()
     expect(seen.map((s) => s.read)).toEqual([null, null])
   })
+
+  it('reads a refresh like every other file, since nothing there takes a POST', async () => {
+    const methods: string[] = []
+    vi.stubGlobal('fetch', async (r: Request) => {
+      methods.push(r.method)
+      return new Response('[]', { headers: { 'content-type': 'application/json' } })
+    })
+    setTransport(createTransport('demo'))
+    await createStore().dispatch(api.endpoints.refresh.initiate({ repos: ['octo/app'] }))
+    expect(methods).toEqual(['GET'])
+  })
 })
