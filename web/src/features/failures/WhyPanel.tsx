@@ -17,7 +17,6 @@ import {
 } from '../../ui'
 import { PickList } from '../fleet/PickList'
 import { ReadMore } from '../fleet/ReadMore'
-import { pageBase } from '../insights/copy'
 import { docsAction, GuidedEmpty, NothingInRange } from '../onboarding/empty'
 import { CauseItem } from './CauseItem'
 import { FailedRuns } from './FailedRuns'
@@ -148,7 +147,7 @@ const Causes = ({ causes, one }: { causes: readonly CauseRow[]; one: boolean }) 
   return (
     <ol className={one ? 'ins-list is-fleet is-one' : 'ins-list is-fleet'} style={roomFor(waiting)}>
       {rows.map((c) => (
-        <CauseItem key={c.id} c={c} base={pageBase()} one={one} />
+        <CauseItem key={c.id} c={c} one={one} />
       ))}
     </ol>
   )

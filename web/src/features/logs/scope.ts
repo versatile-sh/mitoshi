@@ -2,13 +2,6 @@ import type { Variables } from '../../app/variables'
 import { parseQuery, stringifyQuery, type Term } from './query'
 import type { FacetCount } from './types'
 
-/** The parameter of the address that holds the query. */
-export const QUERY_PARAM = 'q'
-
-/** The query in an address, `fallback` for one that has none. */
-export const queryIn = (search: string, fallback = ''): string =>
-  new URLSearchParams(search).get(QUERY_PARAM) ?? fallback
-
 /** The longest query the server takes. */
 export const QUERY_LIMIT = 512
 

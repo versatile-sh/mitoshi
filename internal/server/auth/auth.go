@@ -979,7 +979,7 @@ func (h *Handlers) Login(w http.ResponseWriter, r *http.Request) {
 		id = a.defaultProvider()
 	}
 	if id == "" {
-		http.Redirect(w, r, "/#/login", http.StatusFound)
+		http.Redirect(w, r, "/login", http.StatusFound)
 		return
 	}
 	if idp, ok := a.idpOf(id); ok {
@@ -1040,7 +1040,7 @@ func (h *Handlers) toLogin(w http.ResponseWriter, r *http.Request, code, reason,
 			q += "&" + p[0] + "=" + url.QueryEscape(p[1])
 		}
 	}
-	http.Redirect(w, r, "/#/login?"+q, http.StatusSeeOther)
+	http.Redirect(w, r, "/login?"+q, http.StatusSeeOther)
 }
 
 // Callback finishes a sign-in and stores the session.
