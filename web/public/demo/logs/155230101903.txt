@@ -4058,7 +4058,7 @@
 2026-12-18T15:12:29.8570000Z ok  	github.com/versatile-sh/vtc/internal/watch	2.467s
 2026-12-18T15:12:29.9570000Z FAIL
 2026-12-18T15:12:30.1570000Z ##[error]Process completed with exit code 1.
-2026-12-18T15:12:30.6570000Z ##[group]Post Run Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+2026-12-18T15:12:30.6570000Z ##[group]Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 2026-12-18T15:12:30.6570000Z ##[endgroup]
 2026-12-18T15:12:30.6570000Z Post job cleanup.
 2026-12-18T15:12:30.9570000Z ##[group]Complete job

@@ -14,7 +14,7 @@ const InFull = ({ at }: { at: string }) => {
 
 /** An instant in the words of the caller, with the full local and UTC time in a tooltip. */
 export const Moment = ({ at, children }: { at: string; children: ReactNode }) => (
-  <Tooltip title={<InFull at={at} />} described={false}>
+  <Tooltip title={<InFull at={at} />}>
     {(bind) => (
       <time dateTime={at} {...bind}>
         {children}

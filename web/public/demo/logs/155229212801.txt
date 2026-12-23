@@ -51,7 +51,7 @@
 2026-12-18T15:07:23.6000000Z [lint:web]      2  site/src/lib/grid.ts:41
 2026-12-18T15:07:23.7000000Z ##[error]mise ERROR task lint:web failed
 2026-12-18T15:07:23.8000000Z ##[error]Process completed with exit code 1.
-2026-12-18T15:07:24.3000000Z ##[group]Post Run Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+2026-12-18T15:07:24.3000000Z ##[group]Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 2026-12-18T15:07:24.3000000Z ##[endgroup]
 2026-12-18T15:07:24.3000000Z Post job cleanup.
 2026-12-18T15:07:24.6000000Z ##[group]Complete job

@@ -33,7 +33,7 @@ describe('LogRow', () => {
 
   it('never uses the native title; the kit tooltip carries the first line and the crumb', () => {
     expect(closed).not.toContain(' title="')
-    expect(closed).toContain('aria-describedby=')
+    expect(closed).toContain('aria-description=')
     expect(closed).toContain('test-shard-2 / Run tests')
   })
 
@@ -51,7 +51,7 @@ describe('LogRow', () => {
 
   it('shows the whole text once the row is open and drops the tooltip', () => {
     expect(open).toContain('FAIL internal/store\nexit status 1')
-    expect(open).not.toContain('aria-describedby=')
+    expect(open).not.toContain('aria-description=')
   })
 })
 
@@ -66,6 +66,6 @@ describe('Facets', () => {
   it('names a cut value in the kit tooltip, never in a native title', () => {
     expect(html).not.toContain(' title="')
     expect(html).toContain('a-very-long-job-name-that-the-list-cuts')
-    expect(html).toContain('aria-describedby=')
+    expect(html).toContain('aria-description=')
   })
 })

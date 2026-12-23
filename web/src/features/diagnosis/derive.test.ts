@@ -4,9 +4,11 @@ import { job } from '../run/testViews'
 import {
   excerptOf,
   failureAt,
+  isRoot,
   jobNames,
   jobsOf,
   kindOfFailure,
+  messageOf,
   problemsOf,
   splitQuarantined,
   stepOf,
@@ -55,18 +57,35 @@ describe('splitQuarantined', () => {
   })
 })
 
+describe('isRoot', () => {
+  it('is what no earlier failure explains; a gate never is', () => {
+    expect(isRoot(fail('a'))).toBe(true)
+    expect(isRoot(fail('a', { upstream: [] }))).toBe(true)
+    expect(isRoot(fail('a', { upstream: ['b'] }))).toBe(false)
+    expect(isRoot(fail('a', { kind: 'gate' }))).toBe(false)
+  })
+})
+
 describe('problemsOf', () => {
-  it('starts with what broke by itself: flaky tests, cancelled jobs and gates come after it', () => {
-    const list = problemsOf(
-      [
-        fail('gate', { kind: 'gate' }),
-        fail('cancelled', { kind: 'cancelled' }),
-        fail('flaky', { flaky: true }),
-        fail('lint', { kind: 'lint' }),
-      ],
-      [failed(1)],
-    )
-    expect(idsOf(list)).toEqual(['lint', 'flaky', 'cancelled', 'gate'])
+  it('keeps the order of the server, which starts at the root', () => {
+    const list = [fail('b', { kind: 'unknown' }), fail('a', { kind: 'build', upstream: ['b'] })]
+    expect(idsOf(problemsOf(list, [failed(1)]))).toEqual(['b', 'a'])
+  })
+
+  it('sets a failed job without a diagnosis before cancelled jobs and what came later', () => {
+    const list = [
+      fail('root'),
+      fail('cancelled', { kind: 'cancelled' }),
+      fail('later', { upstream: ['root'] }),
+      fail('gate', { kind: 'gate' }),
+    ]
+    expect(idsOf(problemsOf(list, [failed(1), failed(9)]))).toEqual([
+      'root',
+      'job-9',
+      'cancelled',
+      'later',
+      'gate',
+    ])
   })
 
   it('lets a failed job that nothing explains stand for itself, with the step that failed', () => {
@@ -146,7 +165,31 @@ describe('excerptOf', () => {
     const f = fail('a', { file: 'pkg/main.go', line: 7, excerpt: ['main.go:7:2: assignment has no effect'] })
     expect(excerptOf(f, 12).focus).toBe(0)
   })
-  it('is empty without lines', () => {
+  it('marks the line that holds the message, not the exit code after it', () => {
+    const message = 'x.sh: line 1: vtc: No such file or directory'
+    const f = fail('a', {
+      message,
+      excerpt: ['vtc plan', message, '##[error]Process completed with exit code 127.'],
+    })
+    expect(excerptOf(f)).toEqual({
+      lines: ['vtc plan', message, 'Process completed with exit code 127.'],
+      focus: 1,
+    })
+  })
+  it('is empty without lines, or when its only line is the message', () => {
     expect(excerptOf(fail('a'), 12)).toEqual({ lines: [], focus: -1 })
+    const message = 'The job has exceeded the maximum execution time of 20m0s'
+    expect(excerptOf(fail('a', { message, excerpt: [`##[error]${message}`] })).lines).toEqual([])
+  })
+})
+
+describe('messageOf', () => {
+  const f = fail('a', { message: 'got 3, want 2' })
+  it('is empty when a log line under it says the same', () => {
+    expect(messageOf(f, ['=== RUN', '    sum_test.go:9: got 3, want 2'])).toBe('')
+  })
+  it('is the message when no line says it', () => {
+    expect(messageOf(f, ['=== RUN'])).toBe('got 3, want 2')
+    expect(messageOf(f, [])).toBe('got 3, want 2')
   })
 })

@@ -1,6 +1,7 @@
 import { memo, Suspense, useLayoutEffect } from 'react'
 import { Boundary } from '../ui/Boundary'
 import { CrashState } from '../ui/CrashState'
+import { TooltipLayer } from '../ui/TooltipLayer'
 import type { AppConfig } from '../model/types'
 import { loginRequired } from '../features/login/read'
 import { OverviewPage } from '../features/overview/OverviewPage'
@@ -165,6 +166,7 @@ const FrontPage = ({ config }: { config: AppConfig }) => {
           )}
         </Suspense>
       </Boundary>
+      <TooltipLayer />
     </ConfigProvider>
   )
 }
@@ -179,6 +181,7 @@ export const App = ({ config }: { config: AppConfig }) => {
           <ShownPage mode={config.mode} />
         </Shell>
       </ExtensionPartsProvider>
+      <TooltipLayer />
     </ConfigProvider>
   )
 }
