@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { href, parseRoute, replaceHash, useHash } from '../../app/route'
 import { Button, Cell, ErrorState, Segmented, SearchField, Skeleton, Toolbar, useFirstLoad } from '../../ui'
 import { GuidedEmpty } from '../onboarding/empty'
-import { useLazyPrsPageQuery, usePrCountsQuery, usePrsPageQuery } from './api'
+import { pageOf, useLazyPrsPageQuery, usePrCountsQuery, usePrsPageQuery } from './api'
 import { headMeta, joinPages, searchHint, searchPrs, segmentLabel, type PrView } from './derive'
 import { PrsTable } from './PrsTable'
 import type { PrCounts, PrPage, PrSummary } from './types'
@@ -131,7 +131,7 @@ type Tail = { next: string | undefined; hasMore: boolean }
 type ListProps = { repo: string; view: PrView; onView: (view: PrView) => void }
 
 const PrsList = ({ repo, view, onView }: ListProps) => {
-  const newest = usePrsPageQuery({ repo, state: view }, { skip: !repo })
+  const newest = usePrsPageQuery(pageOf(repo, view), { skip: !repo })
   const counts = usePrCountsQuery({ repo }, { skip: !repo })
   const [loadOlder] = useLazyPrsPageQuery()
   const [older, setOlder] = useState<PrSummary[]>([])
@@ -150,7 +150,7 @@ const PrsList = ({ repo, view, onView }: ListProps) => {
     setLoadingMore(true)
     setMoreFailed(false)
     try {
-      const page = await loadOlder({ repo, state: view, cursor: next }, true).unwrap()
+      const page = await loadOlder({ ...pageOf(repo, view), cursor: next }, true).unwrap()
       setOlder((o) => joinPages(o, page.prs))
       setTail({ next: page.next, hasMore: page.has_more })
     } catch {

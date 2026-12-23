@@ -1,5 +1,4 @@
-import { api, SEEN_LATELY_S } from '../../api/api'
-import type { AppDispatch } from '../../app/store'
+import { api } from '../../api/api'
 import { mapLimit } from '../../lib/mapLimit'
 import { joinOpenPrs, type OpenPrs } from './derive'
 import {
@@ -15,6 +14,7 @@ import {
 
 type PrKey = { repo: string; number: number }
 type FilesArg = PrKey & { head: string }
+type PageArg = { repo: string; state: string; cursor?: string }
 
 const COMMIT = /^[0-9a-f]{40}$/
 
@@ -29,7 +29,10 @@ export const filesOf = ({ repo, number, head_sha: sha }: PrSummary): FilesArg =>
   head: COMMIT.test(sha) ? sha : '',
 })
 
-const prsApi = api.injectEndpoints({
+/** What the newest pull requests of a repository in one state are asked with. */
+export const pageOf = (repo: string, state: string): PageArg => ({ repo, state })
+
+export const prsApi = api.injectEndpoints({
   endpoints: (b) => ({
     prs: b.query<PrSummary[], { repo: string }>({
       query: ({ repo }) => ({ path: 'prs', params: { repo, state: 'all', limit: 100 } }),
@@ -46,7 +49,7 @@ const prsApi = api.injectEndpoints({
         ),
       providesTags: ['Live'],
     }),
-    prsPage: b.query<PrPage, { repo: string; state: string; cursor?: string }>({
+    prsPage: b.query<PrPage, PageArg>({
       query: ({ repo, state, cursor }) => ({
         path: 'prs/page',
         params: { repo, state, limit: OPEN_PRS_LIMIT, cursor },
@@ -72,15 +75,6 @@ const prsApi = api.injectEndpoints({
     }),
   }),
 })
-
-/** Reads what the other tabs of a pull request show, unless it is here from less than a minute ago. */
-export const readTabs =
-  (pr: PrSummary) =>
-  (dispatch: AppDispatch): void => {
-    const lately = { ifOlderThan: SEEN_LATELY_S }
-    void dispatch(prsApi.util.prefetch('prRuns', { repo: pr.repo, number: pr.number }, lately))
-    void dispatch(prsApi.util.prefetch('prFiles', filesOf(pr), lately))
-  }
 
 export const {
   usePrsQuery,
