@@ -9,7 +9,7 @@ import type { E2EAttempt, E2EMedia, E2ERun } from './types'
 
 vi.mock('../../app/route', async (original) => ({
   ...(await original<typeof import('../../app/route')>()),
-  useHash: () => '',
+  usePlace: () => '/',
 }))
 
 vi.mock('../../app/urlState', async (original) => ({
@@ -17,7 +17,7 @@ vi.mock('../../app/urlState', async (original) => ({
   useSearch: () => '',
 }))
 
-vi.stubGlobal('location', { hash: '', search: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 const failed = e2eTest({ id: 'f1', outcome: 'failed', failure: 'new', title_path: ['Checkout', 'pays'] })
 const other = e2eTest({ id: 'f2', outcome: 'failed', failure: 'known' })
@@ -33,7 +33,7 @@ const draw = (canRead: boolean, test = failed, onClose?: () => void): string =>
         canRead={canRead}
         jira={null}
         retry={undefined}
-        link={(id) => `#/test/${id}`}
+        link={(id) => `/test/${id}`}
         onAttempt={() => {}}
         onClose={onClose}
       />
@@ -238,7 +238,7 @@ describe('the details of an attempt', () => {
   it('open a recording here, at its attempt, and leave the command to a trace that cannot be', () => {
     const file = media({ kind: 'trace', name: 'trace', inline: false, replay: true })
     const out = evidence([attempt({ media: [file] })])
-    expect(out).toContain('href="#/run/o/r/9/1?tab=tests&amp;test=f1&amp;retry=0&amp;replay=0"')
+    expect(out).toContain('href="/run/o/r/9/1?tab=tests&amp;test=f1&amp;retry=0&amp;replay=0"')
     expect(out).not.toContain('npx playwright show-trace')
     const recording = evidence([attempt({ media: [media({ kind: 'replay', name: 'x.zip', replay: true })] })])
     expect(recording).toMatch(/e2e-file-head"><span class="clip">Recording<\/span>/)

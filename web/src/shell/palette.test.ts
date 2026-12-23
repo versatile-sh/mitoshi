@@ -80,11 +80,11 @@ describe('buildItems', () => {
     for (const id of ['page:integrations', 'page:access', 'page:audit', 'page:policy', 'page:compliance'])
       items.find((i) => i.id === id)?.onSelect()
     expect(hashes).toEqual([
-      '#/settings/integrations',
-      '#/settings/access',
-      '#/settings/audit',
-      '#/settings/policy',
-      '#/settings/compliance',
+      '/settings/integrations',
+      '/settings/access',
+      '/settings/audit',
+      '/settings/policy',
+      '/settings/compliance',
     ])
     expect(ids(ctx())).toContain('page:integrations')
   })
@@ -199,11 +199,7 @@ describe('runs in the palette', () => {
   })
   it('puts the run number match before the pull request for #N', () => {
     const found = find('#69')
-    expect(found.slice(0, 3).map((i) => i.id)).toEqual([
-      'jump:run:o/a:2:1',
-      'jump:run:o/b:4:1',
-      'jump:pr:69',
-    ])
+    expect(found.slice(0, 3).map((i) => i.id)).toEqual(['jump:run:o/a:2:1', 'jump:run:o/b:4:1', 'jump:pr:69'])
     expect(found[0]?.label).toBe('Run #69 · ci')
     expect(found.filter((i) => i.id === 'run:o/a:2:1')).toEqual([])
   })
@@ -211,14 +207,14 @@ describe('runs in the palette', () => {
     const hashes: string[] = []
     const found = searchItems(buildItems(c, handlers), 'flaky', c, { ...handlers, go: (h) => hashes.push(h) })
     found.find((i) => i.id === 'run:o/a:2:1')?.onSelect()
-    expect(hashes).toEqual(['#/run/o/a/2/1'])
+    expect(hashes).toEqual(['/run/o/a/2/1'])
   })
   it('lists no run for an empty query or a repositories-only palette', () => {
     expect(find('').some((i) => i.group === 'Runs')).toBe(false)
     const only = ctx({ runs: recent, reposOnly: true })
-    expect(searchItems(buildItems(only, handlers), 'ci', only, handlers).some((i) => i.group === 'Runs')).toBe(
-      false,
-    )
+    expect(
+      searchItems(buildItems(only, handlers), 'ci', only, handlers).some((i) => i.group === 'Runs'),
+    ).toBe(false)
   })
 })
 
@@ -234,7 +230,7 @@ describe('pasted GitHub links', () => {
   it('offers one Open in Mitoshi item that goes to the run', () => {
     const { found, hashes } = open('https://github.com/versatile-sh/mitoshi/actions/runs/50659250871')
     expect(found.map((i) => i.label)).toEqual(['Open in Mitoshi'])
-    expect(hashes).toEqual(['#/run/versatile-sh/mitoshi/50659250871/0'])
+    expect(hashes).toEqual(['/run/versatile-sh/mitoshi/50659250871/0'])
   })
   it('offers nothing for text that is not a GitHub link', () => {
     expect(open('https://example.com/o/r/pull/1').hashes).toEqual([])

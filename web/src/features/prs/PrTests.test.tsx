@@ -10,7 +10,7 @@ vi.mock('../../app/urlState', async (original) => ({
   useSearch: () => '',
 }))
 
-vi.stubGlobal('location', { hash: '', search: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 const NOW = Date.parse('2026-12-20T12:00:00Z')
 
@@ -97,8 +97,8 @@ describe('the tests of a pull request', () => {
 
   it('open each test in the run it belongs to, and the base in its own', () => {
     const html = draw(one(changed()))
-    expect(html).toContain('href="#/run/o/r/71/1?tab=tests&amp;tool=playwright&amp;view=compare&amp;test=a"')
-    expect(html).toContain('href="#/run/o/r/70/1?tab=tests&amp;tool=playwright"')
+    expect(html).toContain('href="/run/o/r/71/1?tab=tests&amp;tool=playwright&amp;view=compare&amp;test=a"')
+    expect(html).toContain('href="/run/o/r/70/1?tab=tests&amp;tool=playwright"')
     expect(words(html)).toContain('Compared with main #41')
   })
 

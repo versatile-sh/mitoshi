@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { href, parseRoute, replaceHash, useHash } from '../../app/route'
+import { replacePlace } from '../../app/address'
+import { href, parseRoute, usePlace } from '../../app/route'
 import { Button, Cell, ErrorState, Segmented, SearchField, Skeleton, Toolbar, useFirstLoad } from '../../ui'
 import { GuidedEmpty } from '../onboarding/empty'
 import { pageOf, useLazyPrsPageQuery, usePrCountsQuery, usePrsPageQuery } from './api'
@@ -182,9 +183,9 @@ const PrsList = ({ repo, view, onView }: ListProps) => {
 
 /** Pull requests of the open repository with the state of their checks; the state filter and the paging are server-side. */
 export const PrsTab = ({ repo }: { repo: string }) => {
-  const route = parseRoute(useHash())
+  const route = parseRoute(usePlace())
   const view: PrView = route.name === 'repo' && route.tab === 'prs' ? (route.state ?? 'open') : 'open'
   const setView = (next: PrView): void =>
-    replaceHash(href({ name: 'repo', repo, tab: 'prs', ...(next === 'open' ? {} : { state: next }) }))
+    replacePlace(href({ name: 'repo', repo, tab: 'prs', ...(next === 'open' ? {} : { state: next }) }))
   return <PrsList key={`${repo}|${view}`} repo={repo} view={view} onView={setView} />
 }

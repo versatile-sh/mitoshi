@@ -145,11 +145,11 @@ describe('comparison links', () => {
       1,
       3,
     )
-    expect(href(r)).toBe('#/run/o/r/42/3?tab=compare&vs=1')
+    expect(href(r)).toBe('/run/o/r/42/3?tab=compare&vs=1')
     expect(parseRoute(href(r))).toEqual(r)
-    expect(href(withTab(r, 'summary'))).toBe('#/run/o/r/42/3')
-    expect(parseRoute('#/run/o/r/42/3?tab=compare&vs=-1')).not.toHaveProperty('vs')
-    expect(parseRoute('#/run/o/r/42/3?tab=jobs&vs=1')).not.toHaveProperty('vs')
+    expect(href(withTab(r, 'summary'))).toBe('/run/o/r/42/3')
+    expect(parseRoute('/run/o/r/42/3?tab=compare&vs=-1')).not.toHaveProperty('vs')
+    expect(parseRoute('/run/o/r/42/3?tab=jobs&vs=1')).not.toHaveProperty('vs')
   })
 
   it('uses the nearest available neighbor and avoids self-comparison', () => {

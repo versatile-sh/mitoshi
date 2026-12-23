@@ -4,7 +4,7 @@ const bodyOf = (page: Page) => page.locator('#alerting-rules .cell-body')
 
 const open = async (page: Page) => {
   await page.setViewportSize({ width: 1280, height: 600 })
-  await page.goto('/?demo#/alerting/rules')
+  await page.goto('/alerting/rules?demo')
   await page.waitForLoadState('networkidle')
   await page.locator('.section-nav').waitFor()
 }

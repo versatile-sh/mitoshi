@@ -64,22 +64,22 @@ test.describe('a list of thousands of rows', () => {
     )
   })
 
-  for (const [name, hash, path, key] of [
-    ['suites', '#/tests?tab=suites', 'e2e/suites', 'suites'],
-    ['runs', '#/tests?tab=runs', 'e2e', 'runs'],
-    ['files', '#/tests?tab=specs', 'e2e/specs', 'specs'],
-    ['tests', '#/tests?tab=tests', 'e2e/tests-failing', 'tests'],
-    ['errors', '#/tests?tab=errors', 'e2e/errors', 'errors'],
+  for (const [name, place, path, key] of [
+    ['suites', '/tests?tab=suites', 'e2e/suites', 'suites'],
+    ['runs', '/tests?tab=runs', 'e2e', 'runs'],
+    ['files', '/tests?tab=specs', 'e2e/specs', 'specs'],
+    ['tests', '/tests?tab=tests', 'e2e/tests-failing', 'tests'],
+    ['errors', '/tests?tab=errors', 'e2e/errors', 'errors'],
     [
       'tests of one error',
-      `#/tests/results/${REPO}?tab=errors&error=${ERROR}`,
+      `/tests/results/${REPO}?tab=errors&error=${ERROR}`,
       `e2e/errors/${ERROR}`,
       'tests',
     ],
   ] as const) {
     test(`over time never fills the page: ${name}`, async ({ page }) => {
       await endless(page, path, key)
-      await page.goto(at(hash))
+      await page.goto(at(place))
       await showAll(page)
       await isLight(page)
     })
@@ -88,7 +88,7 @@ test.describe('a list of thousands of rows', () => {
   for (const view of ['causes', 'specs', 'tests']) {
     test(`of one run never fills the page: ${view}`, async ({ page }) => {
       await answer(page, 'run/e2e', allFailed)
-      await page.goto(at(`#/run/${RUN}?tab=tests&view=${view}`))
+      await page.goto(at(`/run/${RUN}?tab=tests&view=${view}`))
       await showAll(page)
       await isLight(page)
     })
