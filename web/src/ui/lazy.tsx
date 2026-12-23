@@ -29,8 +29,9 @@ export type Gate = {
 /** Mounts a `lazyOverlay` closed ahead of its first open, so that open animates like any later one. */
 export type Warm = { warm?: boolean }
 
-/** An overlay driven by an `open` prop: its chunk is fetched the first time it opens or warms, then it stays mounted for the exit. After `preload` it is there in the frame that opens it. */
-export const lazyOverlay = <P extends { open: boolean }>(load: Loader<P>) => {
+/** An overlay driven by an `open` prop: its chunk is fetched the first time it opens or warms, then it stays mounted for the exit. After `preload` it is there in the frame that opens it.
+ * One whose code cannot be loaded says that it closed, so that nothing waits for it. */
+export const lazyOverlay = <P extends { open: boolean; onClose?: () => void }>(load: Loader<P>) => {
   const impl = retryable(load)
   const Overlay = (props: P & Warm) => {
     const wanted = props.open || props.warm === true
@@ -39,6 +40,7 @@ export const lazyOverlay = <P extends { open: boolean }>(load: Loader<P>) => {
     const renew = (): void => {
       impl.renew()
       setImpl(() => impl.get())
+      if (props.open) props.onClose?.()
     }
     return Impl ? (
       <Boundary fallback={null} resetKey={props.open} onError={renew}>
