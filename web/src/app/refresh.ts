@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import { QueryStatus } from '@reduxjs/toolkit/query'
 import { readAgain } from '../api/answers'
 import { api, type RunKey } from '../api/api'
@@ -8,9 +8,9 @@ import { getPrefs } from '../lib/prefs'
 import { whileSeen } from '../lib/whileSeen'
 import type { AppConfig } from '../model/types'
 import { useConfig } from './config'
-import { useAppDispatch, useAppStore, useCurrentRoute } from './hooks'
+import { useAppDispatch, useAppStore } from './hooks'
 import { refreshLock, settle } from './refreshLock'
-import { repoOf, type Route } from './route'
+import { repoOf, routeOf, type Route } from './route'
 import type { AppDispatch, RootState } from './store'
 import { replaceSearch, useSearch } from './urlState'
 
@@ -122,11 +122,10 @@ export const syncAndRefetch = (
   return done
 }
 
-/** What a refresh of the page on screen has to ask the server for. */
-const useRefreshCalls = (): RefreshCall[] => {
-  const route = useCurrentRoute()
+/** Says what a refresh of the page on screen has to ask the server for, read at the moment it is asked. */
+const useRefreshCalls = (): (() => RefreshCall[]) => {
   const followed = useRepoList()
-  return useMemo(() => callsOf(route, followed), [route, followed])
+  return useCallback(() => callsOf(routeOf(location.hash), followed), [followed])
 }
 
 /** Syncs the repositories in view and refetches on the chosen interval, pausing while the tab is hidden; a fleet larger than one call takes its groups in turn. */
@@ -134,20 +133,21 @@ export const useRefreshTimer = (): void => {
   const dispatch = useAppDispatch()
   const config = useConfig()
   const interval = useRefresh(defaultRefresh(config))
-  const calls = useRefreshCalls()
+  const callsNow = useRefreshCalls()
   const turn = useRef(0)
   useEffect(() => {
     const ms = refreshMs[interval]
     if (ms === 0) return undefined
-    const groups = calls.filter((c) => !Array.isArray(c) || c.length > 0)
     const timer = setInterval(() => {
       if (document.hidden) return
+      const calls = callsNow()
+      const groups = calls.filter((c) => !Array.isArray(c) || c.length > 0)
       const group = groups[turn.current % Math.max(groups.length, 1)]
       turn.current += 1
       void syncAndRefetch(dispatch, config, group ? [group] : calls)
     }, ms)
     return () => clearInterval(timer)
-  }, [interval, dispatch, config, calls])
+  }, [interval, dispatch, config, callsNow])
 }
 
 /** The interval of a poll that reads GitHub: on a local on-demand server only the auto-refresh the person picked, else `base`. */
@@ -187,16 +187,16 @@ export const useRefreshNow = (): (() => void) => {
   const dispatch = useAppDispatch()
   const store = useAppStore()
   const config = useConfig()
-  const calls = useRefreshCalls()
+  const callsNow = useRefreshCalls()
   return useCallback(() => {
     let synced: Promise<void> = Promise.resolve()
     refreshLock.run(
       () => {
-        synced = syncAndRefetch(dispatch, config, calls, true)
+        synced = syncAndRefetch(dispatch, config, callsNow(), true)
       },
       () => synced.then(() => settle(() => pendingKeys(store.getState()))),
     )
-  }, [dispatch, store, config, calls])
+  }, [dispatch, store, config, callsNow])
 }
 
 /** True only while a click refresh is settling; background polling never shows as busy. */

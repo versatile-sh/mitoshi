@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { href } from '../../app/route'
 import { runName } from '../../lib/runName'
 import type { Conclusion } from '../../model/types'
@@ -81,20 +82,22 @@ const FollowRow = ({ follow, expanded, onNavigate }: RowProps) => {
 }
 
 /** The runs this person follows, in the menu: how far each one is, and how it ended until it is removed. */
-export const FollowingNav = ({ expanded, onNavigate }: { expanded: boolean; onNavigate: () => void }) => {
-  const { data } = useFollowsQuery()
-  const rows = followRows(data)
-  if (rows.length === 0) return null
-  return (
-    <section className="nav-group">
-      <h3 className="nav-heading">
-        <span className="nav-title">Following</span>
-      </h3>
-      <ul className="nav-list">
-        {rows.map((f) => (
-          <FollowRow key={followKey(f)} follow={f} expanded={expanded} onNavigate={onNavigate} />
-        ))}
-      </ul>
-    </section>
-  )
-}
+export const FollowingNav = memo(
+  ({ expanded, onNavigate }: { expanded: boolean; onNavigate: () => void }) => {
+    const { data } = useFollowsQuery()
+    const rows = followRows(data)
+    if (rows.length === 0) return null
+    return (
+      <section className="nav-group">
+        <h3 className="nav-heading">
+          <span className="nav-title">Following</span>
+        </h3>
+        <ul className="nav-list">
+          {rows.map((f) => (
+            <FollowRow key={followKey(f)} follow={f} expanded={expanded} onNavigate={onNavigate} />
+          ))}
+        </ul>
+      </section>
+    )
+  },
+)

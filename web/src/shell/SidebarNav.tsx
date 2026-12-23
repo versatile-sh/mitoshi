@@ -1,6 +1,6 @@
-import { useRef } from 'react'
+import { memo, useMemo, useRef } from 'react'
 import { useAppDispatch } from '../app/hooks'
-import { href, useRoute } from '../app/route'
+import { href, useRouteFact } from '../app/route'
 import { openRepoPalette } from '../app/uiSlice'
 import { toggleFavourite } from '../app/workspaceSlice'
 import { useFavouriteRepos } from '../features/workspace/org'
@@ -19,21 +19,15 @@ type Props = {
   onNavigate: () => void
 }
 
-const NavLink = ({
-  item,
-  active,
-  target,
-  count,
-  expanded,
-  onNavigate,
-}: {
+type NavLinkProps = {
   item: NavItem
   active: boolean
-  target: string
   count: NavCount | undefined
   expanded: boolean
   onNavigate: () => void
-}) => (
+}
+
+const NavLink = memo(({ item, active, count, expanded, onNavigate }: NavLinkProps) => (
   <li>
     <Tooltip
       title={count ? `${item.label} · ${count.value} ${count.label}` : item.label}
@@ -43,7 +37,7 @@ const NavLink = ({
       {(bind) => (
         <RouteLink
           className={active ? 'nav-item is-active' : 'nav-item'}
-          to={target}
+          to={href(navRoute(item.id))}
           current={active}
           onNavigate={onNavigate}
           {...bind}
@@ -65,7 +59,7 @@ const NavLink = ({
       )}
     </Tooltip>
   </li>
-)
+))
 
 const Heading = ({ children }: { children: string }) => (
   <h3 className="nav-heading">
@@ -112,20 +106,12 @@ const FavouriteRepo = ({
   )
 }
 
-const FavouritesSection = ({
-  expanded,
-  rows,
-  total,
-  cards,
-  onNavigate,
-}: {
-  expanded: boolean
-  rows: string[]
-  total: number
-  cards: Map<string, RepoCardData>
-  onNavigate: () => void
-}) => {
+type FavouritesProps = Props & { favourites: string[] }
+
+const FavouritesSection = memo(({ expanded, favourites, repos, onNavigate }: FavouritesProps) => {
   const dispatch = useAppDispatch()
+  const cards = new Map(repos.map((r) => [r.repo, r]))
+  const rows = favourites.slice(0, FAVOURITE_ROWS)
   return (
     <section className="nav-group">
       <Heading>Favourites</Heading>
@@ -134,29 +120,24 @@ const FavouritesSection = ({
           <FavouriteRepo key={r} repo={r} card={cards.get(r)} expanded={expanded} onNavigate={onNavigate} />
         ))}
       </ul>
-      {total > rows.length ? (
+      {favourites.length > rows.length ? (
         <button
           type="button"
           className="nav-more"
           inert={!expanded}
           onClick={() => dispatch(openRepoPalette())}
         >
-          Show all {total}
+          Show all {favourites.length}
         </button>
       ) : null}
     </section>
   )
-}
+})
 
-const targetOf = (item: NavItem) => href(navRoute(item.id))
-
-export const SidebarNav = ({ expanded, repos, onNavigate }: Props) => {
-  const route = useRoute()
+export const SidebarNav = memo(({ expanded, repos, onNavigate }: Props) => {
+  const active = useRouteFact(navIdOf)
   const favourites = useFavouriteRepos()
-  const rows = favourites.slice(0, FAVOURITE_ROWS)
-  const counts = navCounts(repos)
-  const active = navIdOf(route)
-  const cards = new Map(repos.map((r) => [r.repo, r]))
+  const counts = useMemo(() => navCounts(repos), [repos])
   const list = useRef<HTMLElement>(null)
   useSlide(list, '.nav-item.is-active', MARKS, active)
 
@@ -171,7 +152,6 @@ export const SidebarNav = ({ expanded, repos, onNavigate }: Props) => {
                 key={item.id}
                 item={item}
                 active={item.id === active}
-                target={targetOf(item)}
                 count={counts[item.id]}
                 expanded={expanded}
                 onNavigate={onNavigate}
@@ -184,12 +164,11 @@ export const SidebarNav = ({ expanded, repos, onNavigate }: Props) => {
       {favourites.length > 0 ? (
         <FavouritesSection
           expanded={expanded}
-          rows={rows}
-          total={favourites.length}
-          cards={cards}
+          favourites={favourites}
+          repos={repos}
           onNavigate={onNavigate}
         />
       ) : null}
     </nav>
   )
-}
+})

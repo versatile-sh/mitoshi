@@ -1,13 +1,17 @@
 import { useSyncExternalStore } from 'react'
 
-const listeners = new Set<() => void>()
+const hearers = new Set<() => void>()
 
-const subscribe = (cb: () => void) => {
-  listeners.add(cb)
-  addEventListener('popstate', cb)
+const tell = (): void => {
+  for (const hear of hearers) hear()
+}
+
+if (typeof window !== 'undefined') addEventListener('popstate', tell)
+
+const subscribe = (hear: () => void) => {
+  hearers.add(hear)
   return () => {
-    listeners.delete(cb)
-    removeEventListener('popstate', cb)
+    hearers.delete(hear)
   }
 }
 
@@ -20,5 +24,5 @@ export const replaceSearch = (edit: (q: URLSearchParams) => void): void => {
   edit(q)
   const s = q.toString()
   history.replaceState(history.state, '', `${location.pathname}${s ? `?${s}` : ''}${location.hash}`)
-  for (const l of listeners) l()
+  tell()
 }

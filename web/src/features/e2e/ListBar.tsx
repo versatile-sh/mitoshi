@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode, type Ref } from 'react'
 import { flushSync } from 'react-dom'
-import { useAddressShown } from '../../app/route'
+import { useCaughtUp } from '../../app/route'
 import { useClipboard } from '../../lib/clipboard'
 import { useMedia } from '../../lib/media'
 import {
@@ -32,9 +32,9 @@ export type Switcher<V extends string> = {
 type SearchProps = { label: string; q: string | undefined; onSearch: (q: string) => void }
 
 const Search = ({ label, q = '', onSearch, inputRef }: SearchProps & { inputRef: Ref<HTMLInputElement> }) => {
-  const shown = useAddressShown()
+  const caughtUp = useCaughtUp()
   const [text, setText] = useState(q)
-  if (shown && q !== text) setText(q)
+  if (caughtUp && q !== text) setText(q)
   return (
     <SearchField
       label={label}

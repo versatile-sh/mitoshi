@@ -1,5 +1,7 @@
-import { useCurrentRoute } from '../app/hooks'
+import { memo } from 'react'
+import { useRouteFact } from '../app/route'
 import { useOverview } from '../features/overview/api'
+import type { RepoCardData } from '../features/overview/types'
 import { useActiveOrg, useOrgs } from '../features/workspace/org'
 import { orgLabel } from '../lib/workspace'
 import { Button, Icon, Kbd, RouteLink, Tooltip } from '../ui'
@@ -36,6 +38,26 @@ const Brand = ({ org }: { org: string }) => (
   </>
 )
 
+/** The head of the menu, which leads home from every other page. */
+const Home = ({ org, folded, onNavigate }: { org: string; folded: boolean; onNavigate: () => void }) => {
+  const atHome = useRouteFact((r) => r.name === 'overview')
+  return atHome ? (
+    <span className="brand">
+      <Brand org={org} />
+    </span>
+  ) : (
+    <RouteLink
+      className="brand"
+      to="#/"
+      aria-label="Mitoshi, home"
+      onNavigate={onNavigate}
+      {...(folded ? { tabIndex: -1 } : {})}
+    >
+      <Brand org={org} />
+    </RouteLink>
+  )
+}
+
 const FoldButton = ({ open, onToggle }: MenuFold) => {
   const name = open ? 'Collapse sidebar' : 'Expand sidebar'
   return (
@@ -63,30 +85,22 @@ const FoldButton = ({ open, onToggle }: MenuFold) => {
   )
 }
 
+const NO_REPOS: RepoCardData[] = []
+
 /** The navigation: the pages on one card and, on a second one below it, the account with what is left of GitHub's limit. One tree in every mode, so folding only changes its width and what shows in it. */
-export const Sidebar = ({ expanded, fold, onNavigate, onClose }: SidebarProps) => {
+export const Sidebar = memo(({ expanded, fold, onNavigate, onClose }: SidebarProps) => {
   const { data } = useOverview()
-  const atHome = useCurrentRoute().name === 'overview'
   const active = useActiveOrg()
   const single = useOrgs().length < 2
-  const brand = <Brand org={single && active !== '' ? orgLabel(active) : ''} />
   return (
     <div className="sidebar" data-nav={expanded ? 'expanded' : 'rail'}>
       <div className="side-card is-nav" data-fold>
         <div className="side-head">
-          {atHome ? (
-            <span className="brand">{brand}</span>
-          ) : (
-            <RouteLink
-              className="brand"
-              to="#/"
-              aria-label="Mitoshi, home"
-              onNavigate={onNavigate}
-              {...(fold && !fold.open ? { tabIndex: -1 } : {})}
-            >
-              {brand}
-            </RouteLink>
-          )}
+          <Home
+            org={single && active !== '' ? orgLabel(active) : ''}
+            folded={fold !== null && !fold.open}
+            onNavigate={onNavigate}
+          />
           {fold ? <FoldButton {...fold} /> : null}
           {onClose ? <Button variant="ghost" icon="x" aria-label="Close menu" onClick={onClose} /> : null}
         </div>
@@ -94,11 +108,11 @@ export const Sidebar = ({ expanded, fold, onNavigate, onClose }: SidebarProps) =
           <OrgSwitcher expanded={expanded} />
           <PaletteRow expanded={expanded} onOpen={onNavigate} />
         </div>
-        <SidebarNav expanded={expanded} repos={data?.repos ?? []} onNavigate={onNavigate} />
+        <SidebarNav expanded={expanded} repos={data?.repos ?? NO_REPOS} onNavigate={onNavigate} />
       </div>
       <div className="side-card is-foot" data-fold>
         <SidebarFooter expanded={expanded} />
       </div>
     </div>
   )
-}
+})
