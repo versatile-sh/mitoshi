@@ -11,6 +11,7 @@ import { RunnersView } from './RunnersView'
 import { StorageView } from './StorageView'
 import { WasteView } from './WasteView'
 import { WhatIfView } from './WhatIfView'
+import type { TuningReport } from './report'
 import { useTuning, type TuningRead } from './tuningApi'
 import '../performance/performance.css'
 import './tuning.css'
@@ -62,6 +63,10 @@ const WorkflowFilter = ({ route, tuning }: { route: TuningRoute; tuning: TuningR
   )
 }
 
+/** How much of the range the report was counted from, in plain sentences. */
+export const evidenceOf = (data: TuningReport | undefined): string[] =>
+  data ? [sampledLine(data.coverage), readsLine(data.reads), partialLine(data.partialBefore, at)] : []
+
 const Report = ({ route, tuning }: { route: TuningRoute; tuning: TuningRead }) => {
   const { data, isError, error, refetch } = tuning
   if (isError && !data)
@@ -70,9 +75,7 @@ const Report = ({ route, tuning }: { route: TuningRoute; tuning: TuningRead }) =
         <ErrorState error={error} onRetry={() => void refetch()} />
       </Cell>
     )
-  const lines = data
-    ? [sampledLine(data.coverage), readsLine(data.reads), partialLine(data.partialBefore, at)]
-    : []
+  const lines = evidenceOf(data)
   return route.tab === 'waste' ? (
     <WasteView route={route} tuning={tuning} lines={lines} />
   ) : (

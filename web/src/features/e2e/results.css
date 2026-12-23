@@ -19,10 +19,16 @@
     flex: none;
   }
 }
-.e2e-row {
+.e2e-row,
+.e2e-colors {
   --result-passed: color-mix(in srgb, var(--success) 52%, var(--raised));
   --result-skipped: color-mix(in srgb, var(--skipped) 38%, var(--raised));
   --result-not-run: color-mix(in srgb, var(--skipped) 78%, var(--raised));
+}
+.e2e-colors {
+  display: contents;
+}
+.e2e-row {
   display: grid;
   gap: var(--gutter-card);
   grid-template-columns: minmax(0, 1fr);

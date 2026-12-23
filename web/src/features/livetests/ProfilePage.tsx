@@ -44,7 +44,9 @@ const History = ({ row }: { row: ProfileRow }) => {
   )
 }
 
-type Metric = { head: string; tip: string; value: (r: ProfileRow) => ReactNode }
+type Metric = { head: string; tip: string; isAside?: true; value: (r: ProfileRow) => ReactNode }
+
+const besides = (width: string, isAside: boolean): string => (isAside ? `${width} lt-aside` : width)
 
 const Ranking = ({
   id,
@@ -64,19 +66,21 @@ const Ranking = ({
   fleet: boolean
 }) => {
   const [open, setOpen] = useState<string | null>(null)
+  const time = besides('lt-w-time', !metric.isAside)
+  const measure = besides('lt-w-measure', metric.isAside === true)
   return (
     <Cell id={id} size="grow" title={title} info={info} data={rows}>
       {rows.length === 0 ? (
         <Empty title={none} />
       ) : (
-        <Table className="tests-table pf-table" label={title} sticky>
+        <Table className="tests-table lt-table" label={title} sticky>
           <thead>
             <tr>
               <Th>Test</Th>
-              <Th num tip="Median and 95th percentile over the analysed runs.">
+              <Th num className={time} tip="Median and 95th percentile over the analysed runs.">
                 p50 / p95
               </Th>
-              <Th num tip={metric.tip}>
+              <Th num className={measure} tip={metric.tip}>
                 {metric.head}
               </Th>
             </tr>
@@ -91,7 +95,7 @@ const Ranking = ({
                     <td>
                       <button
                         type="button"
-                        className="pf-name"
+                        className="lt-open"
                         aria-expanded={expanded}
                         onClick={() => setOpen(expanded ? null : k)}
                       >
@@ -103,10 +107,10 @@ const Ranking = ({
                         </ClipText>
                       </button>
                     </td>
-                    <td className="mono col-num">
+                    <td className={`mono col-num ${time}`}>
                       {secs(r.p50_s)} / {secs(r.p95_s)}
                     </td>
-                    <td className="mono col-num">{metric.value(r)}</td>
+                    <td className={`mono col-num ${measure}`}>{metric.value(r)}</td>
                   </tr>
                   {expanded ? (
                     <tr>
@@ -138,7 +142,7 @@ const Packages = ({ p }: { p: TestProfile }) => (
     ) : (
       <ul className="lt-list">
         {p.packages.map((x) => (
-          <li key={`${x.repo}${x.pkg}`} className="pf-pkg-bar">
+          <li key={`${x.repo}${x.pkg}`} className="lt-pkg-bar">
             <ClipText className="mono" tip={`${x.repo} ${x.pkg}`}>
               {shortPkg(x.pkg)}
             </ClipText>
@@ -156,7 +160,8 @@ const Packages = ({ p }: { p: TestProfile }) => (
   </Cell>
 )
 
-const Grid = ({ p, fleet }: { p: TestProfile; fleet: boolean }) => (
+/** The slowest, most variable, slower and failing tests, and the time of each package. */
+export const Grid = ({ p, fleet }: { p: TestProfile; fleet: boolean }) => (
   <div className="profile-grid fill-grid">
     <Ranking
       id="profile-slowest"
@@ -165,7 +170,7 @@ const Grid = ({ p, fleet }: { p: TestProfile; fleet: boolean }) => (
       rows={p.slowest}
       fleet={fleet}
       none="No test timings yet"
-      metric={{ head: 'Runs', tip: 'Runs the test appeared in.', value: (r) => r.runs }}
+      metric={{ head: 'Runs', tip: 'Runs the test appeared in.', isAside: true, value: (r) => r.runs }}
     />
     <Ranking
       id="profile-variable"
