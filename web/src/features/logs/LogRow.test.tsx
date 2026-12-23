@@ -1,7 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vite-plus/test'
-import { Facets } from './Facets'
-import { LogRow } from './LogRow'
+import { Facets, type FacetsProps } from './Facets'
+import { LogRow, type LogRowProps } from './LogRow'
+import { RepeatRow } from './RepeatRow'
+import { repeatsOf } from './repeats'
 import type { LogLine } from './types'
 
 const line: LogLine = {
@@ -17,55 +19,81 @@ const line: LogLine = {
   text: 'FAIL internal/store\nexit status 1',
 }
 
+const row = (over: Partial<LogRowProps> = {}): string =>
+  renderToStaticMarkup(<LogRow id="a" line={line} zone="UTC" {...over} />)
+
+const wordsOf = (html: string): string => html.replaceAll(/<[^>]*>/g, ' ')
+
 describe('LogRow', () => {
-  const closed = renderToStaticMarkup(<LogRow line={line} open={false} onToggle={() => {}} />)
-  const open = renderToStaticMarkup(<LogRow line={line} open onToggle={() => {}} />)
-
-  it('keeps the message on one line that ends in an ellipsis', () => {
-    expect(closed).toContain('lg-first truncate')
-    expect(closed).not.toContain('clamp-2')
+  it('says when, how bad, where and what first, on one row', () => {
+    const html = row()
+    expect(html).toContain('10:00:00')
+    expect(html).toContain('>error</span>')
+    expect(html).toContain('test-shard-2 / Run tests')
+    expect(html).toContain('<span class="clip">FAIL internal/store</span>')
+    expect(wordsOf(html)).not.toContain('exit status 1')
   })
 
-  it('keeps the count of hidden lines outside the ellipsis so it always shows', () => {
-    expect(closed).toContain('<span class="lg-more muted">(+1 lines)</span>')
-    expect(closed).not.toMatch(/class="lg-first truncate">[^<]*<span/)
+  it('counts the lines it does not show outside the text that may be cut', () => {
+    expect(row()).toContain('<span class="lg-more">+1 line</span>')
   })
 
-  it('never uses the native title; the kit tooltip carries the first line and the crumb', () => {
-    expect(closed).not.toContain(' title="')
-    expect(closed).toContain('aria-description=')
-    expect(closed).toContain('test-shard-2 / Run tests')
+  it('has no tooltip of the browser', () => {
+    expect(row()).not.toContain(' title="')
   })
 
   it('names the repository without its owner in a list of several, and the day when asked', () => {
-    const row = renderToStaticMarkup(<LogRow line={line} open={false} onToggle={() => {}} fleet dated />)
-    expect(row).toContain('r / test-shard-2</span>')
-    expect(row).toMatch(/Dec 18 \d\d:00:00/)
+    const html = row({ fleet: true, dated: true })
+    expect(html).toContain('r / test-shard-2')
+    expect(html).toContain('Dec 18 10:00:00')
   })
 
   it('leaves out the marker GitHub puts before an error', () => {
-    const marked = { ...line, text: '##[error]Process completed with exit code 1.' }
-    const row = renderToStaticMarkup(<LogRow line={marked} open={false} onToggle={() => {}} />)
-    expect(row).toContain('truncate">Process completed')
+    const html = row({ line: { ...line, text: '##[error]Process completed with exit code 1.' } })
+    expect(html).toContain('clip">Process completed')
   })
 
-  it('shows the whole text once the row is open and drops the tooltip', () => {
-    expect(open).toContain('FAIL internal/store\nexit status 1')
-    expect(open).not.toContain('aria-description=')
+  it('is marked and stays one row while it is open beside the list', () => {
+    const html = row({ picked: true, onPick: () => {} })
+    expect(html).toContain('aria-expanded="true"')
+    expect(html).toContain('is-open')
+    expect(wordsOf(html)).not.toContain('exit status 1')
   })
 })
 
-describe('Facets', () => {
-  const html = renderToStaticMarkup(
-    <Facets
-      facets={{ job: [{ value: 'a-very-long-job-name-that-the-list-cuts', count: 12 }] }}
-      query=""
-      onToggle={() => {}}
-    />,
+describe('RepeatRow', () => {
+  const twice = repeatsOf([line, { ...line, run_id: 8, repo: 'o/web' }])
+
+  it('says how often the line came and in how many repositories', () => {
+    const html = renderToStaticMarkup(<RepeatRow r={twice[0]!} />)
+    expect(html).toContain('2×')
+    expect(html).toContain('2 repositories')
+  })
+})
+
+const show = (over: Partial<FacetsProps>): string =>
+  renderToStaticMarkup(
+    <Facets fields={['level', 'job']} facets={{}} query="" onToggle={() => {}} {...over} />,
   )
-  it('names a cut value in the kit tooltip, never in a native title', () => {
-    expect(html).not.toContain(' title="')
-    expect(html).toContain('a-very-long-job-name-that-the-list-cuts')
-    expect(html).toContain('aria-description=')
+
+describe('Facets', () => {
+  it('gives each value a box and ticks the ones in the query', () => {
+    const job = [
+      { value: 'build', count: 12 },
+      { value: 'lint', count: 3 },
+    ]
+    const html = show({ facets: { job }, query: 'job:lint' })
+    expect(html.match(/aria-pressed="false"/g)).toHaveLength(1)
+    expect(html.match(/aria-pressed="true"/g)).toHaveLength(1)
+  })
+
+  it('keeps what the query asks for when nothing matches, so it can be taken out again', () => {
+    const html = show({ query: 'job:nowhere timeout' })
+    expect(html).toContain('nowhere')
+    expect(html).toContain('aria-pressed="true"')
+  })
+
+  it('says so when there is nothing to narrow by', () => {
+    expect(show({ query: 'timeout' })).toContain('no field to narrow by')
   })
 })

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"encoding/csv"
 	"fmt"
 	"net/http"
@@ -240,8 +241,8 @@ func e2eRunTests(rep model.E2ERunReport) []e2eRunTest {
 		causes := map[string][]string{}
 		for _, g := range run.FailureGroups {
 			for _, id := range g.Tests {
-				if g.Message != "" {
-					causes[id] = append(causes[id], g.Message)
+				if text := cmp.Or(g.Others[id], g.Message); text != "" {
+					causes[id] = append(causes[id], text)
 				}
 			}
 		}

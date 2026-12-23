@@ -7,6 +7,7 @@ const cause = (id: string, tests: number): Cause => ({
   id,
   framework: 'playwright',
   message: `Error ${id}`,
+  own: {},
   age: 'new',
   more: 0,
   tests: Array.from({ length: tests }, (_, i) => e2eTest({ id: `${id}${i}` })),

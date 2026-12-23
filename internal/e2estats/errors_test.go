@@ -53,6 +53,18 @@ func TestAnErrorIsCountedOverTheRunsThatHadIt(t *testing.T) {
 	}
 }
 
+func TestAnErrorOfAnOlderRuleShowsNoPattern(t *testing.T) {
+	t.Parallel()
+	group := func(rule int) model.E2ERunFailures {
+		return failing(1, model.E2EPlaywright, model.E2EFailureGroup{ID: "x", Rule: rule, Message: "waited <duration> for row <n>", Count: 1, Tests: []string{"a"}})
+	}
+	for rule, want := range map[int]string{2: "waited … for row …", 3: "waited <duration> for row <n>"} {
+		if got := Errors("o/r", []model.E2ERunFailures{group(rule)}); len(got) != 1 || got[0].Message != want {
+			t.Errorf("rule %d: %+v", rule, got)
+		}
+	}
+}
+
 func TestErrorsWithOneCountPutTheWidestFirst(t *testing.T) {
 	t.Parallel()
 	got := Errors("o/r", []model.E2ERunFailures{

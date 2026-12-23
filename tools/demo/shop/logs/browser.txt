@@ -1,0 +1,98 @@
+== Install packages
+##[group]Run ./.github/actions/install-packages
+with:
+  cache: browser-packages
+##[endgroup]
+@0.1 ##[start-action display=Run actions/cache/restore@v4;id=packages.restore]
+##[group]Run actions/cache/restore@v4
+with:
+  path: node_modules
+  key: browser-packages-7c41e09ad2b8
+##[endgroup]
+@0.9 Cache not found for input keys: browser-packages-7c41e09ad2b8
+##[end-action id=packages.restore;outcome=success;conclusion=success;duration_ms=834]
+@1 ##[start-action display=Run npm ci;id=packages.install]
+##[group]Run npm ci
+npm ci
+shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+##[endgroup]
+@4.6 npm warn deprecated inflight@1.0.6: This module is not supported, and leaks memory. Do not use it.
+@5.2 npm warn deprecated glob@8.1.0: Glob versions prior to v9 are no longer supported
+@6.9 npm warn deprecated rimraf@3.0.2: Rimraf versions prior to v4 are no longer supported
+@59.3 
+added 1214 packages, and audited 1215 packages in 58s
+
+218 packages are looking for funding
+  run `npm fund` for details
+
+@59.8 found 0 vulnerabilities
+@60.1 ##[end-action id=packages.install;outcome=success;conclusion=success;duration_ms=59087]
+
+== Install the browser
+##[group]Run npx playwright install --with-deps chromium
+npx playwright install --with-deps chromium
+shell: /usr/bin/bash -e {0}
+##[endgroup]
+@0.8 Installing dependencies...
+Switching to root user to install dependencies...
+@1.9 Hit:1 http://azure.archive.ubuntu.com/ubuntu noble InRelease
+Get:2 http://azure.archive.ubuntu.com/ubuntu noble-updates InRelease [126 kB]
+Get:3 http://azure.archive.ubuntu.com/ubuntu noble-security InRelease [126 kB]
+@4.2 Fetched 9214 kB in 2s (4183 kB/s)
+Reading package lists...
+@6.1 Building dependency tree...
+Reading state information...
+@6.4 The following NEW packages will be installed:
+  fonts-freefont-ttf fonts-ipafont-gothic fonts-tlwg-loma-otf fonts-unifont fonts-wqy-zenhei xfonts-cyrillic xfonts-scalable
+0 upgraded, 7 newly installed, 0 to remove and 31 not upgraded.
+@13.7 Setting up fonts-unifont (1:15.1.01-1build1) ...
+Setting up fonts-freefont-ttf (20211204+svn4273-2) ...
+Processing triggers for fontconfig (2.15.0-1.1ubuntu2) ...
+@15.2 Downloading Chrome for Testing 147.0.7709.4 (playwright chromium v1217)
+@17.1   0% of 167.2 MiB
+@19.4  20% of 167.2 MiB
+@21.6  40% of 167.2 MiB
+@23.8  60% of 167.2 MiB
+@25.9  80% of 167.2 MiB
+@28.1 100% of 167.2 MiB
+@32.2 Chrome for Testing 147.0.7709.4 (playwright chromium v1217) downloaded to /home/runner/.cache/ms-playwright/chromium-1217
+
+== Start the shop
+##[group]Run npm run shop:start
+npm run shop:start
+shell: /usr/bin/bash -e {0}
+##[endgroup]
+@0.5 
+> web-shop@4.18.0 shop:start
+> node scripts/start-shop.mjs
+
+@0.9 Getting the build of this run (38.4 MB)
+@4.8 Unpacked 2184 files
+@5.1 Adding 214 products, 6 customers and 3 test cards
+@7.3 Starting the shop on http://127.0.0.1:3000
+@10.4 The shop is ready
+
+== Run the browser tests
+##[group]Run npx playwright test --workers=1 --retries=1
+npx playwright test --workers=1 --retries=1
+shell: /usr/bin/bash -e {0}
+env:
+  SHOP_URL: http://127.0.0.1:3000
+##[endgroup]
+@1.6 
+
+== Save the report
+##[group]Run actions/upload-artifact@v5
+with:
+  name: browser-tests
+  path: reports/browser-tests/
+  if-no-files-found: warn
+  compression-level: 6
+##[endgroup]
+@0.4 With the provided path, there will be 1 file uploaded
+Artifact name is valid!
+Root directory input is valid!
+@1.2 Beginning upload of artifact content to blob storage
+@6.3 Uploaded bytes 3892417
+Finished uploading artifact content to blob storage!
+@7.4 Artifact browser-tests has been successfully uploaded! Final size is 3892417 bytes.

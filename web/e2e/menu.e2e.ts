@@ -19,7 +19,7 @@ const boxesOf = (page: Page, ...selectors: string[]) =>
     selectors,
   )
 
-const HEAD = ['.page-title', '.page-views']
+const HEAD = ['.crumb[aria-current] .crumb-text', '.page-views']
 
 const watchHead = (page: Page) =>
   page.evaluate((all) => {
@@ -82,6 +82,28 @@ test.describe('the tabs of a run', () => {
       await expect(tab).toHaveAttribute('aria-selected', 'true')
       expect(await boxesOf(page, strip)).toEqual(before)
     }
+  })
+
+  test('open a list on a phone, and a sheet over it only for the row that was tapped', async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== '390x844', 'a wide window shows the open row beside its list')
+    await open(page, `/run/${RUN}`)
+    const sheet = page.getByRole('dialog')
+    for (const name of [/^Failures/, /^Insights/, /^Tests/, 'Pipeline', /^Jobs/]) {
+      const tab = page.getByRole('tab', { name })
+      await tab.click()
+      await expect(tab).toHaveAttribute('aria-selected', 'true')
+      await page.waitForLoadState('networkidle')
+      await expect(page.getByRole('tabpanel')).toBeVisible()
+      await expect(sheet).toHaveCount(0)
+    }
+    expect(await placeOf(page)).toBe(`/run/${RUN}?tab=jobs`)
+    await page.locator('#jobs-master .job-row').first().click()
+    await expect(sheet).toBeVisible()
+    await sheet.getByRole('button', { name: 'Close' }).click()
+    await expect(sheet).toHaveCount(0)
+    expect(await placeOf(page)).toBe(`/run/${RUN}?tab=jobs`)
   })
 
   test('open every view of the jobs, each with an address', async ({ page }) => {
