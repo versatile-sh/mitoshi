@@ -101,7 +101,8 @@
   border-block-end: 1px solid var(--line);
 }
 .job-why ul {
-  margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) 0;
+  margin-block: calc(var(--space-2) * -1) 0;
+  margin-inline: calc(var(--space-2) * -1) calc(min(var(--space-2), var(--pad-end, var(--space-2))) * -1);
   padding: 0;
   list-style: none;
 }
@@ -144,7 +145,7 @@
 }
 
 .job-steps > .jobs {
-  margin-inline: calc(var(--space-2) * -1);
+  margin-inline: calc(var(--space-2) * -1) calc(min(var(--space-2), var(--pad-end, var(--space-2))) * -1);
 }
 .is-steps > .jobs-head,
 .is-steps .job-row {
