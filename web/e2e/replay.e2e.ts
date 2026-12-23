@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { at, hashOf } from './open'
 import { RUN } from './pages'
 import { press } from './replayPages'
 
@@ -7,7 +8,7 @@ const PAGES = '**/demo/run/e2e/replay/*/page-*.html'
 const OUTSIDE = 'http://outside.test'
 
 const open = async (page: Page, hash: string) => {
-  await page.goto(`/?demo${hash}`)
+  await page.goto(at(hash))
   await page.waitForLoadState('networkidle')
 }
 
@@ -15,7 +16,6 @@ const steps = (page: Page) => page.getByRole('listbox', { name: 'Steps of the te
 const chosen = (page: Page) => steps(page).getByRole('option', { selected: true })
 const shown = (page: Page) => page.locator('iframe.replay-sheet.is-shown')
 const timeLine = (page: Page) => page.getByRole('slider', { name: 'Time line' })
-const hashOf = (page: Page) => page.evaluate(() => location.hash)
 const holder = (page: Page) => page.evaluate(() => document.activeElement?.tagName)
 
 test.describe('the replay of a test', () => {
