@@ -400,7 +400,6 @@
 .fp-chart svg {
   display: block;
   inline-size: 100%;
-  block-size: auto;
   touch-action: none;
 }
 .fp-band {
