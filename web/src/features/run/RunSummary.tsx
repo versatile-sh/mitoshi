@@ -8,18 +8,17 @@ import { ROOM_ROWS } from '../fleet/room'
 import { InsightBrief, rankInsights } from './Insights'
 import { JobsList } from './JobsList'
 import { RunStats } from './RunStats'
-import { withTab, type RunRoute } from './tabs'
+import { withFinding, withTab, type RunRoute } from './tabs'
 
 export type RunSummaryProps = {
   view: RunView
   route: RunRoute
   drift: number
-  selected: number | null
   onSelect: (id: number) => void
 }
 
 /** The figures of a run, then its jobs and what to fix first. With room under the figures the lists are whole and scroll in their panels; without it they show their first rows and only the page scrolls. */
-export const RunSummary = ({ view, route, drift, selected, onSelect }: RunSummaryProps) => {
+export const RunSummary = ({ view, route, drift, onSelect }: RunSummaryProps) => {
   const added = useExtensionParts().panels.some((p) => p.on.includes('run'))
   const fits = useRoomForLists(ROOM_ROWS)
   const room = fits && !added
@@ -30,14 +29,18 @@ export const RunSummary = ({ view, route, drift, selected, onSelect }: RunSummar
     <div className="pane pane-summary fill-host">
       <RunStats view={view} drift={drift} />
       {top.length ? null : (
-        <Note icon="check">No insights for this run: every check that had its data passed.</Note>
+        <Note icon="check">
+          {view.run.status === 'completed'
+            ? 'Nothing to fix: every check that had its data found nothing.'
+            : 'Nothing to fix so far. The checks run again each time a job ends.'}
+        </Note>
       )}
       <div className={`panel-frame${room ? '' : ' is-whole'}${top.length ? ' has-top' : ''}`}>
         <JobsList
           id="jobs-summary"
           view={view}
           drift={drift}
-          selected={selected}
+          selected={null}
           onSelect={onSelect}
           preview={{ rows: room ? Infinity : LIST_ROWS, to: href(withTab(route, 'jobs')) }}
         />
@@ -51,7 +54,7 @@ export const RunSummary = ({ view, route, drift, selected, onSelect }: RunSummar
             {...(hidden > 0 ? { seeAll: { to: insights, label: `All ${findings.length}` } } : {})}
             menu={{ data: top }}
           >
-            <InsightBrief list={top} to={insights} />
+            <InsightBrief list={top} to={(f) => href(withFinding(route, f.id))} />
           </Cell>
         ) : null}
       </div>

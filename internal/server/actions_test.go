@@ -21,7 +21,7 @@ func TestConfigEndpointServesFeaturesAndDashboard(t *testing.T) {
 		return c
 	}
 	def := get(Options{Repos: []string{"o/r"}})
-	if !reflect.DeepEqual(def["features"], map[string]any{"prs": true, "logs": true, "diagnosis": true, "graph": true}) {
+	if !reflect.DeepEqual(def["features"], map[string]any{"prs": true, "logs": true, "diagnosis": true, "graph": true, "cards": true}) {
 		t.Errorf("default features = %v", def["features"])
 	}
 	if !reflect.DeepEqual(def["dashboard"], map[string]any{"panels": []any{}}) {
@@ -32,7 +32,7 @@ func TestConfigEndpointServesFeaturesAndDashboard(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := get(Options{Repos: []string{"o/r"}, Actions: cfg})
-	if !reflect.DeepEqual(got["features"], map[string]any{"prs": true, "logs": false, "diagnosis": true, "graph": true}) {
+	if !reflect.DeepEqual(got["features"], map[string]any{"prs": true, "logs": false, "diagnosis": true, "graph": true, "cards": true}) {
 		t.Errorf("features = %v", got["features"])
 	}
 	want := map[string]any{"panels": []any{map[string]any{"id": "runs", "type": "runs", "span": float64(6)}}}
