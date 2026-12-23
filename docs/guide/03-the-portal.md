@@ -16,6 +16,8 @@ The filters sit in the header row of the page, above the content, which scrolls 
 
 Branch type follows the `ref_class` the server puts on each run. A run cached before the server knew it is classified in the browser by the same rule, and where the default branch is not known, `main`, `master` and `trunk` count as the default branch. Home, Runs, Failures and Trends follow it; pages whose rows carry no branch or event (Insights, Logs) leave it out. The time range (the last hour, 6 or 24 hours, 7, 14 or 30 days, or two moments of your own) and every variable live in the address, so a copied link reopens the same view.
 
+**Every page has an address of its own**, such as `/run/acme/web/50322554217/1?tab=jobs`: first what the page shows, then the time range and the variables, which stay while you go from page to page. A tool that reads the links people send, such as Slack or Discord, sees which page a link leads to. A link from before, with `#/` in it, still opens its page.
+
 **Without a server of your own**, add `?demo` to the address of any Mitoshi: it opens a sample organization of nine repositories with two weeks of runs, pull requests, failures and costs. Nothing in it asks GitHub.
 
 **Saved views** keep a set of filters and a time range under a name. The **Views** button next to the filters lists them: pick one to apply it, copy its link, delete it, or save what is set now. A view holds the filters of the page it was saved on (the repository only on fleet pages) and its time range. A name is 1 to 40 characters and unique, and a browser keeps at most 20 views. Views are stored in this browser only; to share one, copy its link.
@@ -129,7 +131,7 @@ On a run, open a job and choose its **Tests** tab: the test functions running no
 
 ### Queue time
 
-**Performance**, Queue (address `#/queue`) is the Queue view of [Trends](#trends) for every followed repository at once, plus a table of queue wait per repository. A repository filter in the header starts on **All repositories**; choosing one keeps it in the address (`#/queue?repo=owner/name`). It never opens a repository on its own.
+**Performance**, Queue (address `/queue`) is the Queue view of [Trends](#trends) for every followed repository at once, plus a table of queue wait per repository. A repository filter in the header starts on **All repositories**; choosing one keeps it in the address (`/queue?repo=owner/name`). It never opens a repository on its own.
 
 Three panels help to decide how many runners you need:
 
@@ -143,7 +145,7 @@ Choose a label to see the wait with other numbers of runners. The replay takes t
 
 ### Trends
 
-**For every repository.** **Performance**, Trends (address `#/trends`) answers for the fleet: the median duration with a band up to p95, the success rate and the runs by result over the range, and a table with the biggest changes against the period before. It starts on **All repositories**; choose one, or one of its workflows, in the header. A mark on the duration chart is the moment a workflow got slower or faster. **Since when** lists each one with its size and the first run after it: [how a change is found](28-tuning.md#when-a-workflow-got-slower).
+**For every repository.** **Performance**, Trends (address `/trends`) answers for the fleet: the median duration with a band up to p95, the success rate and the runs by result over the range, and a table with the biggest changes against the period before. It starts on **All repositories**; choose one, or one of its workflows, in the header. A mark on the duration chart is the moment a workflow got slower or faster. **Since when** lists each one with its size and the first run after it: [how a change is found](28-tuning.md#when-a-workflow-got-slower).
 
 **For one repository.** Trends is also a tab of an open repository. The tiles above it show runs, failure rate, median duration, queue time and cost, then the default branch, time to green and runs in flight. A switch in the header compares them with the previous period. A bar below the tiles switches between five views:
 
@@ -167,9 +169,9 @@ The other three views of **Performance** have guides of their own:
 
 | View | Answers |
 |---|---|
-| [CI cost](25-ci-cost.md) (`#/cost`) | What the runs cost by day, where the month is going, and what bought nothing |
-| [Delivery](29-delivery.md) (`#/delivery`) | How often changes reach their users, how long they take, and how often a deploy goes wrong |
-| [Tuning](28-tuning.md) (`#/tuning`) | Where the time goes, and the next change to make with what it saves |
+| [CI cost](25-ci-cost.md) (`/cost`) | What the runs cost by day, where the month is going, and what bought nothing |
+| [Delivery](29-delivery.md) (`/delivery`) | How often changes reach their users, how long they take, and how often a deploy goes wrong |
+| [Tuning](28-tuning.md) (`/tuning`) | Where the time goes, and the next change to make with what it saves |
 
 ## Alerting and Settings
 
@@ -178,7 +180,7 @@ The other three views of **Performance** have guides of their own:
 | **Alerting** | Three tabs: **Rules** (your own rules, the ones of extensions and every detector, each with a switch and how many of the last runs it flags), **Sinks** (by kind, with the host of each address only, the last message and a test) and **Lately** (what fired and what was sent). Rules and sinks are edited in place and are in force at once. See [alerting](21-alerting.md) |
 | **Settings** | Four tabs, each with a switch between its pages: **General** (repositories, display, data), **Detection** (detectors and, for administrators, CI prices), **Connections** (tokens, integrations and, for administrators, organizations) and, for administrators, **Security** (access, policy, audit log, compliance). When the operator turned the assistant on, administrators also get **Assistant**. See [settings](23-settings.md) |
 
-Every page of Settings has its own address, such as `#/settings/integrations` and `#/settings/audit`. The old `#/integrations` and `#/admin/...` addresses still open the right page and keep their query. **Integrations** shows, per repository, whether runs arrive by webhook or by polling and what that costs ([data sources](22-data-sources.md)). Security appears only to people the policy lets administer. See [auth and access](07-auth-and-access.md).
+Every page of Settings has its own address, such as `/settings/integrations` and `/settings/audit`. The old `/integrations` and `/admin/...` addresses still open the right page and keep their query. **Integrations** shows, per repository, whether runs arrive by webhook or by polling and what that costs ([data sources](22-data-sources.md)). Security appears only to people the policy lets administer. See [auth and access](07-auth-and-access.md).
 
 ## Live behaviour
 
