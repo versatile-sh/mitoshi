@@ -107,10 +107,10 @@ describe('withTab', () => {
   })
   it('does not pin a job for the other tabs', () => {
     expect(withTab(run(), 'insights', 9)).toEqual(run({ tab: 'insights' }))
-    expect(href(withTab(run({ tab: 'insights' }), 'summary', 9))).toBe('#/run/o/r/1/1')
+    expect(href(withTab(run({ tab: 'insights' }), 'summary', 9))).toBe('/run/o/r/1/1')
   })
   it('leaves the summary url clean when no job is selected', () => {
-    expect(href(withTab(run({ tab: 'insights' }), 'summary'))).toBe('#/run/o/r/1/1')
+    expect(href(withTab(run({ tab: 'insights' }), 'summary'))).toBe('/run/o/r/1/1')
   })
 })
 
@@ -199,7 +199,7 @@ describe('run routes in the url', () => {
     for (const r of routes) expect(roundTrip(r)).toEqual(r)
   })
   it('ignores a tab or a pane it does not know', () => {
-    expect(parseRoute('#/run/o/r/1/1?tab=nope&pane=nope')).toEqual(run())
+    expect(parseRoute('/run/o/r/1/1?tab=nope&pane=nope')).toEqual(run())
   })
 })
 

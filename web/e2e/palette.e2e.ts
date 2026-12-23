@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { at } from './open'
 
 const LABEL = '[data-slot="palette-label"]'
 
@@ -14,8 +15,8 @@ const labels = (page: Page): Promise<string[]> =>
       LABEL,
     )
 
-const openPalette = async (page: Page, hash = '#/') => {
-  await page.goto(`/?demo${hash}`)
+const openPalette = async (page: Page, place = '/') => {
+  await page.goto(at(place))
   await page.getByRole('button', { name: 'Search or jump to' }).waitFor()
   await page.waitForLoadState('networkidle')
   await page.keyboard.press('Control+k')
@@ -84,7 +85,7 @@ test.describe('command palette', () => {
     await page.keyboard.type('failures')
     await expect.poll(() => labels(page).then((l) => l[0])).toBe('Failures')
     await page.keyboard.press('Enter')
-    await expect(page).toHaveURL(/#\/failures$/)
+    await expect(page).toHaveURL(/\/failures$/)
     await expect(page.getByRole('combobox', { name: 'Command palette' })).toHaveCount(0)
   })
 

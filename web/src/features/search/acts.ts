@@ -127,7 +127,7 @@ const only = (groups: readonly Group[], keep: (id: string) => boolean): Group[] 
 export const thingsAt = (here: string): Thing[] => {
   const route = parseRoute(here)
   const repo = repoOf(route)
-  const inner = thingAt(here === '' ? '#/' : here)
+  const inner = thingAt(here === '' ? '/' : here)
   const run = route.name === 'run' && inner?.kind !== 'run' ? thingAt(runHref(route)) : null
   const whole = repo && inner?.kind !== 'repo' ? thingAt(href({ name: 'repo', repo, tab: 'overview' })) : null
   return [inner, run, whole].filter((thing) => thing !== null)

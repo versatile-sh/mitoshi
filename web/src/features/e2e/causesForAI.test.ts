@@ -3,7 +3,7 @@ import { causesForAI, type Cause } from './derive'
 import { e2eTest } from './testData'
 
 const tool = { framework: 'playwright', version: '1.61.0' } as const
-const page = 'https://app.example/#/run/o/r/7/1?tab=tests'
+const page = 'https://app.example/run/o/r/7/1?tab=tests'
 
 const cause = (over: Partial<Cause> = {}): Cause => ({
   id: 'c1',

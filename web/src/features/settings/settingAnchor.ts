@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
+import { place } from '../../app/address'
 import { go } from '../../app/navigate'
-import { parseRoute, useHash } from '../../app/route'
+import { parseRoute, usePlace } from '../../app/route'
 import { EASE, scrollBehavior } from '../../lib/motion'
 import { settingHref, type SettingEntry } from './settingIndex'
 
@@ -35,14 +36,14 @@ export const showSetting = (row: HTMLElement): void => {
 /** Goes to a setting, and shows its row again when the address names it already. */
 export const openSetting = (setting: Pick<SettingEntry, 'tab' | 'id'>): void => {
   const to = settingHref(setting)
-  const row = setting.id && location.hash === to ? settingRow(setting.id) : null
+  const row = setting.id && place() === to ? settingRow(setting.id) : null
   if (row) showSetting(row)
   else go(to)
 }
 
 /** The setting that the address names with `?at=`. */
 export const useSettingAt = (): string | null => {
-  const route = parseRoute(useHash())
+  const route = parseRoute(usePlace())
   return route.name === 'settings' ? new URLSearchParams(route.query).get('at') : null
 }
 

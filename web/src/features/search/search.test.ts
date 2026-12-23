@@ -38,7 +38,7 @@ describe('the search, once something is typed', () => {
 
   it('finds a page, a tab, a setting and a section of Settings', () => {
     expect(found({}, 'failures')).toContain('page:failures')
-    expect(found({}, 'breakdown')).toContain('tab:#/?tab=breakdown')
+    expect(found({}, 'breakdown')).toContain('tab:/?tab=breakdown')
     expect(found({}, 'time zone')[0]).toBe('setting:display:timezone')
     expect(found({}, 'integrations')[0]).toBe('setting:integrations:')
   })
@@ -79,16 +79,16 @@ describe('the search, once something is typed', () => {
 
   it('puts what belongs to the repository on screen before the same in another', () => {
     const over = { known: known({ runs }) }
-    expect(found({ ...over, here: '#/r/acme/api' }, '69').slice(0, 2)).toEqual([
+    expect(found({ ...over, here: '/r/acme/api' }, '69').slice(0, 2)).toEqual([
       'run:acme/api#4',
       'run:acme/web#2',
     ])
-    expect(found({ ...over, here: '#/r/acme/web' }, '69')[0]).toBe('run:acme/web#2')
+    expect(found({ ...over, here: '/r/acme/web' }, '69')[0]).toBe('run:acme/web#2')
   })
 
   it('puts a favourite and a place opened lately before their equals', () => {
     const repos = ['acme/alpha', 'acme/apex', 'acme/api']
-    const places = [{ to: '#/r/acme/api' }]
+    const places = [{ to: '/r/acme/api' }]
     expect(found({ repos }, 'a').find((id) => id.startsWith('repo:'))).toBe('repo:acme/alpha')
     expect(found({ repos, favourites: ['acme/apex'] }, 'a')[0]).toBe('repo:acme/apex')
     expect(found({ repos, favourites: ['acme/apex'], places }, 'a')[0]).toBe('repo:acme/api')
@@ -98,7 +98,7 @@ describe('the search, once something is typed', () => {
     const repos = Array.from({ length: 1000 }, (_, i) => `acme/service-${i}`)
     expect(found({ repos }, 'service-742')[0]).toBe('repo:acme/service-742')
     expect(found({ repos }, 'acme/service-742')[0]).toBe('repo:acme/service-742')
-    expect(found({ repos }, 'service-742 logs')[0]).toBe('tab:#/r/acme/service-742/logs')
+    expect(found({ repos }, 'service-742 logs')[0]).toBe('tab:/r/acme/service-742/logs')
   })
 
   it('looks for the letters of a slip only where nothing has the word', () => {
@@ -125,7 +125,7 @@ describe('the search, once something is typed', () => {
 
 describe('a number that nothing here has', () => {
   it('is a pull request of the repository on screen, after the runs that have it', () => {
-    const over = { known: known({ runs }), here: '#/r/acme/web' }
+    const over = { known: known({ runs }), here: '/r/acme/web' }
     expect(found(over, '#69').slice(0, 3)).toEqual(['run:acme/web#2', 'run:acme/api#4', 'pr:acme/web#69'])
     expect(found(over, '712')).toEqual(['pr:acme/web#712'])
   })
@@ -142,8 +142,8 @@ describe('a number that nothing here has', () => {
   })
 
   it('is the id of a run when it is long', () => {
-    const [first] = searchOf(source({ here: '#/r/acme/web' }))('50659250871')
-    expect(first).toMatchObject({ label: 'Run id 50659250871', to: '#/run/acme/web/50659250871/0' })
+    const [first] = searchOf(source({ here: '/r/acme/web' }))('50659250871')
+    expect(first).toMatchObject({ label: 'Run id 50659250871', to: '/run/acme/web/50659250871/0' })
   })
 })
 
@@ -151,10 +151,10 @@ describe('a pasted link of GitHub', () => {
   it('is one result that leads to the same place here, under its own name when it is known', () => {
     const search = searchOf(source({ known: known({ runs }) }))
     expect(search('https://github.com/acme/web/actions/runs/2/attempts/1')).toMatchObject([
-      { label: 'Fix the flaky cache', to: '#/run/acme/web/2/1' },
+      { label: 'Fix the flaky cache', to: '/run/acme/web/2/1' },
     ])
     expect(search('https://github.com/other/one/pull/7')).toMatchObject([
-      { label: 'Pull request #7', detail: 'other/one', to: '#/pr/other/one/7' },
+      { label: 'Pull request #7', detail: 'other/one', to: '/pr/other/one/7' },
     ])
   })
 
@@ -167,7 +167,7 @@ describe('a text that names nothing', () => {
   it('leads on to every run and to the logs, with a line that says why', () => {
     const items = searchOf(source({ repos: [] }))('zzqx')
     expect(items.map((i) => i.id)).toEqual(['further:runs', 'further:logs'])
-    expect(items[0]).toMatchObject({ to: '#/runs?q=zzqx', group: 'Nothing here has that name' })
+    expect(items[0]).toMatchObject({ to: '/runs?q=zzqx', group: 'Nothing here has that name' })
   })
 
   it('has the same two ways after its results, without the line', () => {
@@ -181,7 +181,7 @@ describe('a text that names nothing', () => {
 
 describe('the search, before anything is typed', () => {
   it('starts with the places opened lately, without the one on screen', () => {
-    const places = [{ to: '#/runs' }, { to: '#/run/acme/web/2/1' }, { to: '#/failures' }]
+    const places = [{ to: '/runs' }, { to: '/run/acme/web/2/1' }, { to: '/failures' }]
     expect(groups({ places, known: known({ runs }) }).slice(0, 2)).toEqual([
       ['Recent', 'run:acme/web#2'],
       ['Recent', 'page:failures'],
@@ -190,12 +190,12 @@ describe('the search, before anything is typed', () => {
 
   it('names a place that has left the cache as it was called then, and hides one of a repository that is gone', () => {
     const places = [
-      { to: '#/run/acme/web/9/1', label: 'An old run', detail: 'ci #9' },
-      { to: '#/run/gone/web/9/1', label: 'Not for you' },
-      { to: '#/pr/acme/web/3' },
+      { to: '/run/acme/web/9/1', label: 'An old run', detail: 'ci #9' },
+      { to: '/run/gone/web/9/1', label: 'Not for you' },
+      { to: '/pr/acme/web/3' },
     ]
     expect(searchOf(source({ places }))('').filter((i) => i.group === 'Recent')).toMatchObject([
-      { label: 'An old run', to: '#/run/acme/web/9/1' },
+      { label: 'An old run', to: '/run/acme/web/9/1' },
     ])
   })
 
@@ -205,7 +205,7 @@ describe('the search, before anything is typed', () => {
       known: known({ runs: [...runs, going] }),
       favourites: ['acme/web'],
       screenActs: [act('Copy link', 1)],
-      places: [{ to: '#/r/acme/web' }],
+      places: [{ to: '/r/acme/web' }],
     })
     expect(list.slice(0, 4)).toEqual([
       ['Recent', 'repo:acme/web'],

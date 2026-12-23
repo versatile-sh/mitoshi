@@ -4,7 +4,7 @@ import { PrInterface } from './PrInterface'
 import { base, pullRun } from './testData'
 import type { PullRunInterface } from './types'
 
-vi.stubGlobal('location', { hash: '', search: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 const draw = (...runs: PullRunInterface[]): string =>
   renderToStaticMarkup(<PrInterface repo="o/shop" runs={runs} />).replaceAll('&amp;', '&')
@@ -24,8 +24,8 @@ describe('the interface in a pull request', () => {
     expect(words(out)).toContain(
       'e2e · 60% of 10 controls in use, up 10 points, 3 accessibility problems · against run #7',
     )
-    expect(out).toContain('href="#/run/o/shop/42/1?tab=tests&tool=interface"')
-    expect(out).toContain('href="#/run/o/shop/42/1?tab=tests&tool=accessibility"')
+    expect(out).toContain('href="/run/o/shop/42/1?tab=tests&tool=interface"')
+    expect(out).toContain('href="/run/o/shop/42/1?tab=tests&tool=accessibility"')
   })
 
   it('does not say the same twice when there is nothing to compare with', () => {

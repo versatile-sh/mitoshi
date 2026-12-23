@@ -13,7 +13,7 @@ vi.mock('../../app/urlState', async (original) => ({
 }))
 
 const pr: PrSummary = { ...pull.pr, state: 'open', checks: { ...pull.pr.checks, state: 'failure' } }
-const at = `#/pr/${pr.repo}/${pr.number}`
+const at = `/pr/${pr.repo}/${pr.number}`
 const pipeline = <PrPipeline pr={pr} context={undefined} wanted={undefined} now={0} />
 
 let store: AppStore

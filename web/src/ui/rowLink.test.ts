@@ -33,7 +33,7 @@ class Part {
 
 class Anchor extends Part {}
 
-const link = (href = '#/r/acme/web'): Anchor => new Anchor(['a', '.row-link'], href)
+const link = (href = '/r/acme/web'): Anchor => new Anchor(['a', '.row-link'], href)
 const readout = (): Part => new Part(['[data-tip]'])
 const row = (...parts: Part[]): Part => new Part(['tr']).with(...parts)
 
@@ -84,19 +84,19 @@ describe('a click on a readout', () => {
   })
 
   it('opens a new tab with a key held or with the middle button', () => {
-    const [to, bars] = [link('#/r/acme/web'), readout()]
+    const [to, bars] = [link('/r/acme/web'), readout()]
     row(to, bars)
     press(bars, { ctrlKey: true })
     press(bars, { button: 1 })
     expect(open.mock.calls).toEqual([
-      ['#/r/acme/web', '_blank', 'noopener'],
-      ['#/r/acme/web', '_blank', 'noopener'],
+      ['/r/acme/web', '_blank', 'noopener'],
+      ['/r/acme/web', '_blank', 'noopener'],
     ])
     expect(to.click).not.toHaveBeenCalled()
   })
 
   it('follows the link of its own row, never that of a row inside of it', () => {
-    const [inner, outer, head] = [link('#/inner'), link('#/outer'), readout()]
+    const [inner, outer, head] = [link('/inner'), link('/outer'), readout()]
     const list = new Part(['li']).with(head, new Part(['li']).with(inner))
     press(head)
     list.with(outer)

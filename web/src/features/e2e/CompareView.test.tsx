@@ -6,7 +6,7 @@ import type { RunComparison, ToolComparison } from './compareTypes'
 import { CompareView } from './CompareView'
 import { e2eRun, e2eTest, totals } from './testData'
 
-vi.stubGlobal('location', { hash: '', search: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 type Props = ComponentProps<typeof CompareView>
 
@@ -30,7 +30,7 @@ const draw = (c: RunComparison | undefined, over: Partial<Props> = {}, answer: o
         ...answer,
       }}
       focus={{}}
-      to={(id) => `#/test/${id}`}
+      to={(id) => `/test/${id}`}
       none={<p>none matches</p>}
       {...over}
     />,
@@ -65,14 +65,14 @@ describe('the comparison of a run', () => {
     const at = order(html, 'New failures', 'adds an item', 'Fixed', 'opens', 'Removed', 'old name')
     expect(at).not.toContain(-1)
     expect(at).toEqual(at.toSorted((a, b) => a - b))
-    expect(html).toContain('href="#/test/a"')
+    expect(html).toContain('href="/test/a"')
     expect(html).toContain('got &lt;b&gt;2&lt;/b&gt;')
   })
 
   it('opens a test that is gone in the base run, where it still is', () => {
     const html = draw(runComparison([changed()]))
-    expect(html).toContain('#/run/o/r/70/1?tab=tests&amp;tool=playwright&amp;test=z')
-    expect(html).not.toContain('#/test/z')
+    expect(html).toContain('/run/o/r/70/1?tab=tests&amp;tool=playwright&amp;test=z')
+    expect(html).not.toContain('/test/z')
   })
 
   it('names the base run and what it had', () => {

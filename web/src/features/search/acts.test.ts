@@ -11,7 +11,7 @@ const noop = () => {}
 const reach = (over: Partial<Reach> = {}): Reach => ({
   queries: {},
   known: known(),
-  here: '#/runs',
+  here: '/runs',
   org: 'acme',
   isFavourite: () => false,
   quarantining: { allowed: true },
@@ -36,7 +36,7 @@ const labels = (over: Partial<AppDoings> = {}) => appActs(app(over)).map((e) => 
 
 describe('the actions on what is on screen', () => {
   it('are those of the right button, for a run and for its repository', () => {
-    const list = rows(screenActs(reach({ here: '#/run/acme/web/7/1' })))
+    const list = rows(screenActs(reach({ here: '/run/acme/web/7/1' })))
     expect(list).toContainEqual(['Copy for AI', 'id 7 · web'])
     expect(list).toContainEqual(['Add to favourites', 'web'])
     expect(list.map(([label]) => label)).not.toContain('Open run')
@@ -44,7 +44,7 @@ describe('the actions on what is on screen', () => {
   })
 
   it('are a link to the page where there is nothing else', () => {
-    expect(rows(screenActs(reach({ here: '#/failures' })))).toEqual([['Copy link', 'Failures']])
+    expect(rows(screenActs(reach({ here: '/failures' })))).toEqual([['Copy link', 'Failures']])
   })
 
   it('do what the menu does, and say so', async () => {
@@ -53,9 +53,9 @@ describe('the actions on what is on screen', () => {
       done.push(doing)
       return Promise.resolve()
     }
-    const copy = screenActs(reach({ here: '#/failures', act }))[0]?.item
+    const copy = screenActs(reach({ here: '/failures', act }))[0]?.item
     await copy?.work?.()
-    expect(done).toMatchObject([{ act: { kind: 'copy', what: 'link' }, thing: { href: '#/failures' } }])
+    expect(done).toMatchObject([{ act: { kind: 'copy', what: 'link' }, thing: { href: '/failures' } }])
     expect(copy?.done).toBe('Copied')
   })
 })
@@ -81,7 +81,7 @@ describe('the actions on the runs of the lists', () => {
   })
 
   it('leave the run on screen to its own actions', () => {
-    const here = '#/run/acme/web/1/1?tab=jobs'
+    const here = '/run/acme/web/1/1?tab=jobs'
     expect(rows(runActs(reach({ known: all, here })))).toEqual([['Run failed jobs again', 'ci #4 · web']])
   })
 

@@ -7,7 +7,7 @@ import { keepAhead, type Needed } from '../api/ahead'
 import { setTransport } from '../api/api'
 import { createTransport } from '../api/transport'
 import { ConfigProvider } from '../app/config'
-import { ShownHashProvider } from '../app/route'
+import { ShownPlaceProvider } from '../app/route'
 import { createStore, type AppStore } from '../app/store'
 
 const files = import.meta.glob<unknown>('../../public/demo/**/*.json', { import: 'default' })
@@ -16,7 +16,7 @@ const files = import.meta.glob<unknown>('../../public/demo/**/*.json', { import:
 export const serveSamples = (): void => {
   const demo = createTransport('demo')
   setTransport({ ...demo, url: (asked) => `http://127.0.0.1/${demo.url(asked)}` })
-  vi.stubGlobal('location', { hash: '', search: '?demo', pathname: '/' })
+  vi.stubGlobal('location', { pathname: '/', search: '?demo' })
   vi.stubGlobal('fetch', async ({ url }: Request) => {
     const load = files[`../../public${new URL(url).pathname}`]
     return load ? Response.json(await load()) : Response.json({ title: 'Not Found' }, { status: 404 })
@@ -63,7 +63,7 @@ export const drawn = (part: ReactNode, hash: string, store: AppStore = createSto
   renderToStaticMarkup(
     <Provider store={store}>
       <ConfigProvider value={{ ...config, mode: 'demo' }}>
-        <ShownHashProvider value={hash}>{part}</ShownHashProvider>
+        <ShownPlaceProvider value={hash}>{part}</ShownPlaceProvider>
       </ConfigProvider>
     </Provider>,
   )

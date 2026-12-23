@@ -96,7 +96,7 @@ const called = (to: string, { runs, prs }: Known): Name => {
 
 const write = (places: readonly Place[]): void => writeStored(KEY, JSON.stringify(places))
 
-const isNamed = (to: string): boolean => to.startsWith('#/run/') || to.startsWith('#/pr/')
+const isNamed = (to: string): boolean => to.startsWith('/run/') || to.startsWith('/pr/')
 
 const name = (to: string, queries: Queries): void => {
   if (isNamed(to)) write(withName(readPlaces(), to, called(to, knownIn(queries))))

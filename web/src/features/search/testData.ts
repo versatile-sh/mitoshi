@@ -19,7 +19,7 @@ export const source = (over: Partial<Source> = {}): Source => ({
   repos: ['acme/api', 'acme/web'],
   favourites: [],
   org: 'acme',
-  here: '#/runs',
+  here: '/runs',
   lastRepo: 'acme/web',
   who: { isAdmin: false, adminAi: false, isLocal: false },
   settings: null,

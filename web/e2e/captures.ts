@@ -21,7 +21,7 @@ for (const theme of themes)
         await seed(page, theme, REMEMBERED)
         await page.route('https://github.com/versatile-sh.png*', (route) => route.continue())
         if (c.mock) await c.mock(page)
-        await open(page, c.hash, c.query)
+        await open(page, c.place, c.query)
         if (c.prepare) {
           await c.prepare(page)
           await settle(page)

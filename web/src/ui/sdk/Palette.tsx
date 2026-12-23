@@ -118,7 +118,7 @@ const canChoose = (item: PaletteItem): boolean => !item.disabled
 
 /** Whether a result leads to something of the app that has actions of its own. */
 const hasActions = (item: PaletteItem | undefined): item is PaletteItem & { to: string } =>
-  item?.to?.startsWith('#/') ?? false
+  item?.to?.startsWith('/') ?? false
 
 const Body = ({
   onClose,

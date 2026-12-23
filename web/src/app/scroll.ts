@@ -1,3 +1,4 @@
+import { place } from './address'
 type Entry = { id: string; y: number }
 
 const CAP_MS = 5000
@@ -7,7 +8,7 @@ const FLOOR = 'content-floor'
 
 /** What identifies the page a hash shows: its path, its tab and the replay that takes its place, never a selection inside the tab, such as the test open beside its list. */
 export const scrollIdentity = (hash: string): string => {
-  const raw = hash.replace(/^#\/?/, '')
+  const raw = hash.replace(/^\/?/, '')
   const at = raw.indexOf('?')
   const path = at === -1 ? raw : raw.slice(0, at)
   const query = new URLSearchParams(at === -1 ? '' : raw.slice(at + 1))
@@ -171,7 +172,7 @@ export const restoreScroll = (): (() => void) => {
     const top = box?.scrollTop ?? 0
     if (box && !restoring) book.record(top)
     stop()
-    const y = book.visit(entryKey(), scrollIdentity(location.hash), top)
+    const y = book.visit(entryKey(), scrollIdentity(place()), top)
     if (!box || (top === 0 && (y ?? 0) === 0)) return
     restoring = true
     if (y === null) setFloor(box)

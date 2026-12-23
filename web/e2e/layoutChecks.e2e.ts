@@ -217,7 +217,7 @@ test.describe('layoutChecks', () => {
 
   test('a readout under the link that covers its row is reported, one above it is not', async ({ page }) => {
     const row = (style: string) =>
-      `<style>.row-link::after{content:"";position:absolute;inset:0}</style><ul id="content" class="shell-content"><li style="position:relative;display:flex;gap:1rem"><a class="row-link" href="#/one" title="acme/web">acme/web</a><span data-tip="" style="${style}">12 runs</span></li></ul>`
+      `<style>.row-link::after{content:"";position:absolute;inset:0}</style><ul id="content" class="shell-content"><li style="position:relative;display:flex;gap:1rem"><a class="row-link" href="/one" title="acme/web">acme/web</a><span data-tip="" style="${style}">12 runs</span></li></ul>`
     const covered = (violations: { check: string }[]) =>
       violations.filter((v) => v.check === 'covered-readout')
     expect(covered((await run(page, row(''))).violations)).toHaveLength(1)
