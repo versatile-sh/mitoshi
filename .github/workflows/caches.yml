@@ -108,5 +108,8 @@ jobs:
       - uses: ./.github/actions/web-setup
         with:
           store: "true"
+      - name: Build once, so that the compressed files are kept with the packages
+        working-directory: web
+        run: pnpm build
       - uses: ./.github/actions/browser
       - uses: ./.github/actions/lhci
