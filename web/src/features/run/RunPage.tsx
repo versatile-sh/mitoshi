@@ -135,7 +135,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
     e.preventDefault()
     ;[
       ...document.querySelectorAll<HTMLElement>(
-        `[data-tl-key="${jobKey(picked.id)}"], #run-canvas [data-job="${picked.id}"]`,
+        `[data-tl-key="${jobKey(picked.id)}"], .cv-node.has-pick > .cv-job, .cv-leg[data-job="${picked.id}"]`,
       ),
     ]
       .at(-1)
