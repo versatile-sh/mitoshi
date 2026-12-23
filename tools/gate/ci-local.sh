@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs every job of .github/workflows/ci.yml on this machine, Lighthouse alone and last so scores are not skewed; never pushes.
-# Usage: ci-local.sh [--only a,b] [--skip a,b] [--fast] [--budget PCT]
+# Usage: ci-local.sh [--only a,b] [--skip a,b] [--fast] [--fresh] [--budget PCT]
+# A step of shinsoku.yml does not run again while its inputs are the same; --fresh runs it all the same.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -17,9 +18,10 @@ while [ $# -gt 0 ]; do
     --only) only=$2; shift 2 ;;
     --skip) skip=$2; shift 2 ;;
     --fast) fast=1; shift ;;
+    --fresh) export TURBO_FORCE=true; shift ;;
     --budget) budget=$2; shift 2 ;;
     --run-job) run_one=$2; shift 2 ;;
-    -h|--help) sed -n 2,3p "$0"; exit 0 ;;
+    -h|--help) sed -n 2,4p "$0"; exit 0 ;;
     *) echo "unknown flag: $1" >&2; exit 2 ;;
   esac
 done
@@ -74,6 +76,10 @@ still_web() {
   [ "${web_moves:-0}" = 0 ] || web_build
 }
 
+step() {
+  "$(tools/gate/tools.sh shinsoku)/shinsoku" run "$1" --log-order stream --log-prefix none
+}
+
 job_check() {
   test -z "$(gofmt -l .)" || { gofmt -l .; return 1; }
   still_web
@@ -88,12 +94,12 @@ job_check() {
 
 job_test() {
   still_web
-  go test -race -count=1 ./...
+  step test
 }
 
 job_cross() {
   still_web
-  tools/gate/cross.sh
+  step cross
 }
 
 with_postgres() {
@@ -113,7 +119,7 @@ with_postgres() {
 }
 
 job_postgres() {
-  with_postgres go test -race -count=1 ./internal/store/... ./internal/backup/...
+  with_postgres step postgres
 }
 
 job_keycloak() {
@@ -133,22 +139,18 @@ job_reproducible() {
 
 job_web() {
   web_install
-  "$root/tools/release/web-sbom.sh" 0.0.0 "$logdir/web-sbom"
-  cd "$root/web"
-  pnpm typecheck
-  pnpm lint
-  pnpm test
+  step web
 }
 
 job_build() {
   web_build
-  go build -ldflags '-s -w' -o "$logdir/mitoshi" ./cmd/mitoshi
+  go build -buildvcs=false -ldflags '-s -w' -o "$logdir/mitoshi" ./cmd/mitoshi
   PATH="$(tools/gate/tools.sh vtc):$PATH" vtc playwright plan layout --shards "$(sed -n 's/^ *shards: //p' vtc.yml)"
 }
 
 job_layout_integrity() {
   web_build
-  go build -ldflags '-s -w' -o "$root/mitoshi" ./cmd/mitoshi
+  go build -buildvcs=false -ldflags '-s -w' -o "$root/mitoshi" ./cmd/mitoshi
   local port
   port=$(free_port)
   cd "$root/web"
@@ -160,8 +162,10 @@ job_layout_integrity() {
     fi
   fi
   if [ -z "$chromium" ]; then pnpm exec playwright install chromium; fi
-  PW_PORT=$port PW_CHROMIUM=$chromium \
-    pnpm exec playwright test --trace retain-on-failure
+  export PW_PORT=$port PW_CHROMIUM=$chromium
+  pnpm exec playwright test && return
+  "$root/tools/gate/traces.sh" || true
+  return 1
 }
 
 lighthouse() {

@@ -16,7 +16,7 @@ runs:
         corepack enable
         echo "COREPACK_HOME=$HOME/.cache/corepack" >> "$GITHUB_ENV"
     - id: read-packages
-      if: github.event_name == 'pull_request'
+      if: github.workflow != 'caches'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
@@ -24,7 +24,7 @@ runs:
           web/node_modules
         key: web-packages-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml', 'web/package.json', '.github/actions/web-setup/action.yml') }}
     - id: keep-packages
-      if: github.event_name != 'pull_request'
+      if: github.workflow == 'caches'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
@@ -32,13 +32,13 @@ runs:
           web/node_modules
         key: web-packages-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml', 'web/package.json', '.github/actions/web-setup/action.yml') }}
     - id: read-store
-      if: inputs.store == 'true' && github.event_name == 'pull_request'
+      if: inputs.store == 'true' && github.workflow != 'caches'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.local/share/pnpm/store
         key: web-store-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml', 'web/package.json') }}
     - id: keep-store
-      if: inputs.store == 'true' && github.event_name != 'pull_request'
+      if: inputs.store == 'true' && github.workflow == 'caches'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.local/share/pnpm/store

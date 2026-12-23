@@ -151,6 +151,10 @@ func (p *prSource) PullRequestsPage(ctx context.Context, repo, state string, lim
 	})
 }
 
+func pageKey(repo, state string, limit int, cursor string) string {
+	return strings.Join([]string{"pulls", strings.ToLower(repo), state, strconv.Itoa(limit), cursor}, "|")
+}
+
 func (p *prSource) keptPage(ctx context.Context, repo, state string, limit int, cursor string, read func(ctx context.Context, state string, limit int) (model.PRBatchResult, error)) (model.PRPage, error) {
 	state, limit, err := normalizePRQuery(state, limit)
 	if err != nil {
@@ -159,8 +163,7 @@ func (p *prSource) keptPage(ctx context.Context, repo, state string, limit int, 
 	if _, err := repoPath(repo); err != nil {
 		return model.PRPage{}, err
 	}
-	key := strings.Join([]string{"pulls", strings.ToLower(repo), state, strconv.Itoa(limit), cursor}, "|")
-	return keep(ctx, p.c, kept[model.PRPage]{key: key, repo: repo, every: prListGap, ask: func(ctx context.Context) (model.PRPage, error) {
+	return keep(ctx, p.c, kept[model.PRPage]{key: pageKey(repo, state, limit, cursor), repo: repo, every: prListGap, ask: func(ctx context.Context) (model.PRPage, error) {
 		r, err := read(ctx, state, limit)
 		if err = cmp.Or(err, r.Err); err != nil {
 			return model.PRPage{}, err
