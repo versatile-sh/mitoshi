@@ -52,6 +52,12 @@
 #nd-notebook-layout {
   --fd-layout-width: var(--layout);
   --fd-header-height: var(--header-h);
+  transition: none;
+}
+@media (min-width: 80rem) {
+  #nd-notebook-layout {
+    --fd-toc-width: 268px;
+  }
 }
 #nd-notebook-layout > .site-header {
   position: sticky;

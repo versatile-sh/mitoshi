@@ -1,0 +1,62 @@
+name: go-setup
+description: The Go of go.mod, its modules and the packages it compiled before
+
+inputs:
+  build:
+    description: Name of the compiled packages, one for each set of build flags
+    required: true
+  keep:
+    description: Whether this job writes the compiled packages; one job for each name does
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: go.mod
+        cache: false
+    - name: Locate the caches of Go
+      id: go
+      shell: bash
+      run: |
+        {
+          echo "version=$(go env GOVERSION)"
+          echo "modules=$(go env GOMODCACHE)"
+          echo "build=$(go env GOCACHE)"
+          echo "week=$(date -u +%G-%V)"
+        } >> "$GITHUB_OUTPUT"
+    - id: read-modules
+      if: github.event_name == 'pull_request'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.go.outputs.modules }}
+        key: go-modules-${{ hashFiles('go.mod', 'go.sum') }}
+    - id: keep-modules
+      if: github.event_name != 'pull_request'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.go.outputs.modules }}
+        key: go-modules-${{ hashFiles('go.mod', 'go.sum') }}
+    - id: read-build
+      if: github.event_name == 'pull_request' || inputs.keep != 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ steps.go.outputs.build }}
+          !${{ steps.go.outputs.build }}/vxtest
+        key: go-build-${{ inputs.build }}-${{ steps.go.outputs.version }}-${{ hashFiles('go.sum') }}-${{ steps.go.outputs.week }}
+        restore-keys: |
+          go-build-${{ inputs.build }}-${{ steps.go.outputs.version }}-${{ hashFiles('go.sum') }}-
+          go-build-${{ inputs.build }}-${{ steps.go.outputs.version }}-
+    - id: keep-build
+      if: github.event_name != 'pull_request' && inputs.keep == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ steps.go.outputs.build }}
+          !${{ steps.go.outputs.build }}/vxtest
+        key: go-build-${{ inputs.build }}-${{ steps.go.outputs.version }}-${{ hashFiles('go.sum') }}-${{ steps.go.outputs.week }}
+        restore-keys: |
+          go-build-${{ inputs.build }}-${{ steps.go.outputs.version }}-${{ hashFiles('go.sum') }}-
+          go-build-${{ inputs.build }}-${{ steps.go.outputs.version }}-
