@@ -3,6 +3,7 @@ import { useConfig } from '../../app/config'
 import { useTimeRange } from '../../app/range'
 import { useScopeRepo } from '../../app/route'
 import { useVariables } from '../../app/variables'
+import { underWorkflow } from '../../lib/workflow'
 import { isRunSummaries } from '../../model/guards'
 import { joinLists, scopeRuns } from './derive'
 import type { Answer } from './firstRead'
@@ -15,13 +16,17 @@ import { useActiveOrg, useAllRepos } from '../workspace/org'
 
 const FLEET_CONCURRENCY = 4
 
-const fleetApi = api.injectEndpoints({
+export const fleetApi = api.injectEndpoints({
   endpoints: (b) => ({
     fleet: b.query<FleetData, { repos: string[] }>({
       queryFn: async ({ repos }, _api, _extra, baseQuery) => {
         const lists = await mapLimit(repos, FLEET_CONCURRENCY, async (repo) => {
           const { data, error } = await baseQuery({ path: 'runs', params: { repo, limit: 50 } })
-          return { repo, runs: isRunSummaries(data) ? data.filter((r) => r.repo === repo) : null, error }
+          return {
+            repo,
+            runs: isRunSummaries(data) ? data.filter((r) => r.repo === repo).map(underWorkflow) : null,
+            error,
+          }
         })
         return joinLists(lists)
       },

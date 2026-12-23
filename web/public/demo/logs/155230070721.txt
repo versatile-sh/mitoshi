@@ -1,51 +1,51 @@
-2026-12-18T15:08:34.3000000Z ##[group]Set up job
-2026-12-18T15:08:34.3000000Z Current runner version: '2.329.0'
-2026-12-18T15:08:34.3000000Z Runner Image: ubuntu-24.04 (20260210.1.0)
-2026-12-18T15:08:34.3000000Z Runner name: 'GitHub Actions 1000471923'
-2026-12-18T15:08:34.3000000Z ##[endgroup]
-2026-12-18T15:08:36.3000000Z ##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-2026-12-18T15:08:36.3000000Z with:
-2026-12-18T15:08:36.3000000Z   repository: versatile-sh/vtc
-2026-12-18T15:08:36.3000000Z   fetch-depth: 1
-2026-12-18T15:08:36.3000000Z ##[endgroup]
-2026-12-18T15:08:36.3000000Z Syncing repository: versatile-sh/vtc
-2026-12-18T15:08:37.7000000Z Fetching the repository
-2026-12-18T15:08:38.5000000Z Checking out the ref
-2026-12-18T15:08:39.5000000Z ##[group]Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
-2026-12-18T15:08:39.5000000Z with:
-2026-12-18T15:08:39.5000000Z   go-version-file: go.mod
-2026-12-18T15:08:39.5000000Z   cache: true
-2026-12-18T15:08:39.5000000Z ##[endgroup]
-2026-12-18T15:08:39.5000000Z Setup go version spec from go.mod
-2026-12-18T15:08:40.1000000Z go version go1.26.0 linux/amd64
-2026-12-18T15:08:41.1000000Z ##[group]Run ./action/deps-cache
-2026-12-18T15:08:41.1000000Z with:
-2026-12-18T15:08:41.1000000Z   key: deps-linux
-2026-12-18T15:08:41.1000000Z ##[endgroup]
-2026-12-18T15:08:41.1000000Z Cache restored from key: deps-linux-6e1f2a
-2026-12-18T15:08:43.1000000Z ##[group]Run ./action/vxtest
-2026-12-18T15:08:43.1000000Z ##[endgroup]
-2026-12-18T15:08:46.1000000Z vxtest v0.9.4 installed
-2026-12-18T15:08:48.1000000Z ##[group]Run test shard 1
-2026-12-18T15:08:48.1000000Z vtc test --shard 1/4 -- -count=1
-2026-12-18T15:08:48.1000000Z ##[endgroup]
-2026-12-18T15:08:48.5000000Z ok  	github.com/versatile-sh/vtc/internal/cache	0.731s
-2026-12-18T15:08:48.9000000Z ok  	github.com/versatile-sh/vtc/internal/config	2.223s
-2026-12-18T15:08:49.3000000Z ok  	github.com/versatile-sh/vtc/internal/diff	5.143s
-2026-12-18T15:08:49.7000000Z ok  	github.com/versatile-sh/vtc/internal/fsx	1.459s
-2026-12-18T15:08:50.1000000Z ok  	github.com/versatile-sh/vtc/internal/gitx	3.947s
-2026-12-18T15:08:50.5000000Z ok  	github.com/versatile-sh/vtc/internal/graph	5.004s
-2026-12-18T15:08:53.5000000Z === RUN   TestWatcher_Debounce
-2026-12-18T15:08:53.8000000Z     watcher_test.go:96: expected 1 event after the debounce window, got 2
-2026-12-18T15:08:53.8000000Z --- FAIL: TestWatcher_Debounce (0.31s)
-2026-12-18T15:08:53.9000000Z FAIL	github.com/versatile-sh/vtc/internal/watch	0.412s
-2026-12-18T15:08:54.2000000Z ##[warning]1 test failed in shard 1 and passed on retry: TestWatcher_Debounce. Treating it as flaky.
-2026-12-18T15:08:55.2000000Z === RUN   TestWatcher_Debounce
-2026-12-18T15:08:55.2000000Z --- PASS: TestWatcher_Debounce (0.30s)
-2026-12-18T15:08:55.4000000Z ok  	github.com/versatile-sh/vtc/internal/watch	0.389s
-2026-12-18T15:08:55.9000000Z ##[group]Post Run Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-2026-12-18T15:08:55.9000000Z ##[endgroup]
-2026-12-18T15:08:55.9000000Z Post job cleanup.
-2026-12-18T15:08:56.2000000Z ##[group]Complete job
-2026-12-18T15:08:56.2000000Z ##[endgroup]
-2026-12-18T15:08:56.2000000Z Cleaning up orphan processes
+2026-12-18T15:08:32.1000000Z ##[group]Set up job
+2026-12-18T15:08:32.1000000Z Current runner version: '2.329.0'
+2026-12-18T15:08:32.1000000Z Runner Image: ubuntu-24.04 (20260210.1.0)
+2026-12-18T15:08:32.1000000Z Runner name: 'GitHub Actions 1000471923'
+2026-12-18T15:08:32.1000000Z ##[endgroup]
+2026-12-18T15:08:33.1000000Z ##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+2026-12-18T15:08:33.1000000Z with:
+2026-12-18T15:08:33.1000000Z   repository: versatile-sh/vtc
+2026-12-18T15:08:33.1000000Z   fetch-depth: 1
+2026-12-18T15:08:33.1000000Z ##[endgroup]
+2026-12-18T15:08:33.1000000Z Syncing repository: versatile-sh/vtc
+2026-12-18T15:08:34.2000000Z Fetching the repository
+2026-12-18T15:08:34.9000000Z Checking out the ref
+2026-12-18T15:08:35.1000000Z ##[group]Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+2026-12-18T15:08:35.1000000Z with:
+2026-12-18T15:08:35.1000000Z   go-version-file: go.mod
+2026-12-18T15:08:35.1000000Z   cache: true
+2026-12-18T15:08:35.1000000Z ##[endgroup]
+2026-12-18T15:08:35.1000000Z Setup go version spec from go.mod
+2026-12-18T15:08:35.7000000Z go version go1.26.0 linux/amd64
+2026-12-18T15:08:37.1000000Z ##[group]Run ./action/deps-cache
+2026-12-18T15:08:37.1000000Z with:
+2026-12-18T15:08:37.1000000Z   key: deps-linux
+2026-12-18T15:08:37.1000000Z ##[endgroup]
+2026-12-18T15:08:37.1000000Z Cache restored from key: deps-linux-6e1f2a
+2026-12-18T15:08:39.1000000Z ##[group]Run ./action/vxtest
+2026-12-18T15:08:39.1000000Z ##[endgroup]
+2026-12-18T15:08:42.1000000Z vxtest v0.9.4 installed
+2026-12-18T15:09:12.1000000Z ##[group]Run test shard 1
+2026-12-18T15:09:12.1000000Z vtc test --shard 1/4 -- -count=1
+2026-12-18T15:09:12.1000000Z ##[endgroup]
+2026-12-18T15:09:12.5000000Z ok  	github.com/versatile-sh/vtc/internal/cache	0.731s
+2026-12-18T15:09:12.9000000Z ok  	github.com/versatile-sh/vtc/internal/config	2.223s
+2026-12-18T15:09:13.3000000Z ok  	github.com/versatile-sh/vtc/internal/diff	5.143s
+2026-12-18T15:09:13.7000000Z ok  	github.com/versatile-sh/vtc/internal/fsx	1.459s
+2026-12-18T15:09:14.1000000Z ok  	github.com/versatile-sh/vtc/internal/gitx	3.947s
+2026-12-18T15:09:14.5000000Z ok  	github.com/versatile-sh/vtc/internal/graph	5.004s
+2026-12-18T15:09:17.5000000Z === RUN   TestWatcher_Debounce
+2026-12-18T15:09:17.8000000Z     watcher_test.go:96: expected 1 event after the debounce window, got 2
+2026-12-18T15:09:17.8000000Z --- FAIL: TestWatcher_Debounce (0.31s)
+2026-12-18T15:09:17.9000000Z FAIL	github.com/versatile-sh/vtc/internal/watch	0.412s
+2026-12-18T15:09:18.2000000Z ##[warning]1 test failed in shard 1 and passed on retry: TestWatcher_Debounce. Treating it as flaky.
+2026-12-18T15:09:19.2000000Z === RUN   TestWatcher_Debounce
+2026-12-18T15:09:19.2000000Z --- PASS: TestWatcher_Debounce (0.30s)
+2026-12-18T15:09:19.4000000Z ok  	github.com/versatile-sh/vtc/internal/watch	0.389s
+2026-12-18T15:14:25.1000000Z ##[group]Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+2026-12-18T15:14:25.1000000Z ##[endgroup]
+2026-12-18T15:14:25.1000000Z Post job cleanup.
+2026-12-18T15:14:25.1000000Z ##[group]Complete job
+2026-12-18T15:14:25.1000000Z ##[endgroup]
+2026-12-18T15:14:25.1000000Z Cleaning up orphan processes

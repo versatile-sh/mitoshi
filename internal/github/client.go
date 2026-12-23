@@ -36,6 +36,8 @@ const (
 	maxPause       = time.Hour
 	maxBlocked     = 64
 	maxPages       = 100
+	limitREST      = "core"
+	limitGraphQL   = "graphql"
 )
 
 // RateLimitError reports that GitHub refused a call until Reset.
@@ -231,7 +233,11 @@ func (c *Client) do(ctx context.Context, method, rawURL string, body []byte, eta
 	}
 	defer func() { <-c.sem }()
 	if g := c.budget(); g != nil {
-		if until, ok := g.Exhaustion(); ok {
+		exhaustion := g.Exhaustion
+		if rawURL == c.graphQLURL() {
+			exhaustion = g.QueryExhaustion
+		}
+		if until, ok := exhaustion(); ok {
 			return nil, &RateLimitError{Reset: until}
 		}
 	}
@@ -268,34 +274,58 @@ func (c *Client) do(ctx context.Context, method, rawURL string, body []byte, eta
 	return resp, nil
 }
 
+func resetOf(resp *http.Response) time.Time {
+	if n, err := strconv.ParseInt(resp.Header.Get("X-RateLimit-Reset"), 10, 64); err == nil && n > 0 {
+		return time.Unix(n, 0)
+	}
+	return time.Time{}
+}
+
 func freeRequest(resp *http.Response) bool {
 	return resp.Request != nil && strings.HasSuffix(resp.Request.URL.Path, "/rate_limit")
 }
 
+func limitOf(resp *http.Response) string {
+	switch resource := resp.Header.Get("X-RateLimit-Resource"); {
+	case resource != "":
+		return resource
+	case resp.Request != nil && strings.HasSuffix(resp.Request.URL.Path, "/graphql"):
+		return limitGraphQL
+	}
+	return limitREST
+}
+
 func (c *Client) observe(resp *http.Response) {
+	if req := resp.Request; req != nil {
+		if req.Response != nil {
+			c.observe(req.Response)
+		}
+		if !c.sameHost(req.URL.String()) {
+			return
+		}
+	}
+	limit, _ := strconv.Atoi(resp.Header.Get("X-RateLimit-Limit"))
+	remaining, err := strconv.Atoi(resp.Header.Get("X-RateLimit-Remaining"))
+	if err != nil {
+		remaining = -1
+	}
+	reset := resetOf(resp)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.governor != nil {
-		limit, _ := strconv.Atoi(resp.Header.Get("X-RateLimit-Limit"))
-		remaining, err := strconv.Atoi(resp.Header.Get("X-RateLimit-Remaining"))
-		reset, _ := strconv.ParseInt(resp.Header.Get("X-RateLimit-Reset"), 10, 64)
-		var at time.Time
-		if reset > 0 {
-			at = time.Unix(reset, 0)
+	switch limitOf(resp) {
+	case limitREST:
+		if c.governor != nil {
+			c.governor.Observe(limit, remaining, reset, resp.StatusCode != http.StatusNotModified && !freeRequest(resp))
 		}
-		if err != nil {
-			remaining = -1
+		if remaining >= 0 {
+			c.remaining = remaining
 		}
-		c.governor.Observe(limit, remaining, at, resp.StatusCode != http.StatusNotModified && !freeRequest(resp))
-	}
-	if v := resp.Header.Get("X-RateLimit-Remaining"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			c.remaining = n
+		if !reset.IsZero() {
+			c.reset = reset
 		}
-	}
-	if v := resp.Header.Get("X-RateLimit-Reset"); v != "" {
-		if n, err := strconv.ParseInt(v, 10, 64); err == nil {
-			c.reset = time.Unix(n, 0)
+	case limitGraphQL:
+		if c.governor != nil {
+			c.governor.ObserveQuery(limit, remaining, reset)
 		}
 	}
 	if v := resp.Header.Get("X-Poll-Interval"); v != "" {
@@ -341,9 +371,12 @@ func (c *Client) limitReset(resp *http.Response, message string) (time.Time, boo
 		}
 	}
 	if resp.Header.Get("X-RateLimit-Remaining") == "0" {
-		c.mu.Lock()
-		reset := c.reset
-		c.mu.Unlock()
+		reset := resetOf(resp)
+		if reset.IsZero() {
+			c.mu.Lock()
+			reset = c.reset
+			c.mu.Unlock()
+		}
 		if reset.IsZero() {
 			reset = c.now().Add(secondaryDelay)
 		}
@@ -372,7 +405,6 @@ type readResult struct {
 	news  *atomic.Bool
 }
 
-// firstToTell reports whether nobody told yet that the read found a held piece changed; the calls that share one read tell it once.
 func (r readResult) firstToTell() bool { return r.news != nil && r.news.CompareAndSwap(false, true) }
 
 func (r readResult) outcome() trail.Outcome {

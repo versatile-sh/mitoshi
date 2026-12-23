@@ -112,8 +112,8 @@
 .finding-gaps .icon {
   vertical-align: -0.125em;
 }
-.failure .popover-trigger {
-  margin-block: calc((1lh - var(--control-height)) / 2);
+.failure > .finding-facts {
+  min-block-size: var(--control-height);
 }
 .failure-job {
   overflow: hidden;
@@ -136,10 +136,18 @@
   padding: var(--space-2) var(--pad-card) var(--space-4);
   border-block-end: 1px solid var(--line);
 }
+.failure-first > a {
+  display: inline;
+}
 .failure-said {
   display: grid;
   gap: var(--space-2) var(--space-6);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  grid-template-columns: minmax(0, 1fr);
+}
+@container finding (min-width: 50rem) {
+  .failure-said:has(> :nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .failure-said > p {
   max-inline-size: var(--measure);

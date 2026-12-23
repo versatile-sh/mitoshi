@@ -8,6 +8,7 @@ import {
   cacheSizeAndTime,
   type CacheResult,
   type CacheUse,
+  type JobCaches,
   type RunCaches,
 } from '../../performance/cacheUses'
 import { didRun, isFailed, jobDuration, stepDuration } from '../derive'
@@ -56,8 +57,17 @@ const alone: ReadonlySet<Tone> = new Set(['fail', 'miss', 'live', 'hit', 'part']
 const offset = (j: JobView, s: StepView): number =>
   j.started_at && s.started_at ? Math.max(0, (Date.parse(s.started_at) - Date.parse(j.started_at)) / 1000) : 0
 
+const byJob = new WeakMap<RunCaches, ReadonlyMap<number, JobCaches>>()
+
+/** What the caches of a run did for one job, without a search through all of its jobs. */
+export const cachesOfJob = (caches: RunCaches, id: number): JobCaches | undefined => {
+  const known = byJob.get(caches) ?? new Map(caches.jobs.map((j) => [j.jobId, j] as const))
+  byJob.set(caches, known)
+  return known.get(id)
+}
+
 const factsOf = (caches: RunCaches, id: number): RunCaches => {
-  const own = caches.jobs.find((j) => j.jobId === id)
+  const own = cachesOfJob(caches, id)
   return { ...caches, jobs: own ? [own] : [] }
 }
 
@@ -161,8 +171,9 @@ export type CacheCount = { hit: number; miss: number; first: StepAt | null; firs
 
 export const cacheCount = (caches: RunCaches | undefined, jobIds: readonly number[]): CacheCount => {
   const count: CacheCount = { hit: 0, miss: 0, first: null, firstHit: null }
+  if (!caches) return count
   for (const id of jobIds)
-    for (const u of caches?.jobs.find((j) => j.jobId === id)?.uses ?? []) {
+    for (const u of cachesOfJob(caches, id)?.uses ?? []) {
       const tone = ofCache[u.result]
       if (tone === 'hit' || tone === 'part') {
         count.hit++

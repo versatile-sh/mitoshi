@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vite-plus/test'
@@ -54,6 +56,50 @@ describe('SectionTabs', () => {
     expect(strip('summary')).toContain(
       '<div class="section-tools"><span class="section-tabs-end"></span></div>',
     )
+  })
+})
+
+const FEATURES = join(import.meta.dirname, '../features')
+const SHARES_ITS_ROW = new Set(['e2e/E2EPage.tsx', 'tuning/TuningPage.tsx'])
+
+/** The props a file gives to `Page`, without what stands inside braces. */
+const pageProps = (source: string): string[] =>
+  source
+    .split(/<Page(?=\s)/)
+    .slice(1)
+    .map((rest) => {
+      let depth = 0
+      let props = ''
+      for (const c of rest) {
+        if (c === '}') depth -= 1
+        if (depth === 0 && c === '>') break
+        if (depth === 0) props += c
+        if (c === '{') depth += 1
+      }
+      return props
+    })
+
+describe('the actions of a page with tabs', () => {
+  it('stand at the end of its tabs, never on a line of their own', () => {
+    const alone = readdirSync(FEATURES, { recursive: true, encoding: 'utf8' })
+      .filter(
+        (file) => file.endsWith('.tsx') && !file.endsWith('.test.tsx') && !SHARES_ITS_ROW.has(file),
+      )
+      .filter((file) => {
+        const source = readFileSync(join(FEATURES, file), 'utf8')
+        return (
+          /<(?:Section)?Tabs\b/.test(source) &&
+          pageProps(source).some((props) => /\bactions=/.test(props) && !/\bviews=/.test(props))
+        )
+      })
+    expect(alone).toEqual([])
+  })
+
+  it('keep their place beside the tabs on a phone when they are short', () => {
+    const html = renderToStaticMarkup(
+      <SectionTabs label="Sections" base="pr" value="jobs" sections={sections} onChange={() => {}} short />,
+    )
+    expect(html).toContain('class="section-tabs is-short"')
   })
 })
 

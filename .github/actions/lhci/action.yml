@@ -1,20 +1,47 @@
 name: lhci
-description: One Lighthouse CI run of a config, with the phone calibrated to the speed of the runner
+description: Lighthouse on the pages of a config. With a part it measures that share of the pages; without one it judges the runs of every part together; without a folder it only installs the program
 
 inputs:
   working-directory:
     description: Folder that holds lighthouserc.json
-    required: true
-  preset:
-    description: mobile or desktop
-    required: true
+    default: ""
+  part:
+    description: The part this job measures, from 0
+    default: ""
+  parts:
+    description: How many jobs share the pages
+    default: ""
 
 runs:
   using: composite
   steps:
-    - name: Lighthouse ${{ inputs.preset }}
+    - uses: ./.github/actions/node
+    - id: read-cli
+      if: github.event_name == 'pull_request'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.npm/_npx
+        key: lhci-${{ runner.os }}-${{ hashFiles('.github/actions/lhci/lhci.sh') }}
+    - id: keep-cli
+      if: github.event_name != 'pull_request'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.npm/_npx
+        key: lhci-${{ runner.os }}-${{ hashFiles('.github/actions/lhci/lhci.sh') }}
+    - name: Measure part ${{ inputs.part }} of ${{ inputs.parts }}
+      if: inputs.part != ''
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
-        PRESET: ${{ inputs.preset }}
-      run: bash "$GITHUB_ACTION_PATH/run.sh" "$PRESET" lighthouserc.json
+        PART: ${{ inputs.part }}
+        PARTS: ${{ inputs.parts }}
+      run: bash "$GITHUB_ACTION_PATH/measure.sh" lighthouserc.json "$PART" "$PARTS"
+    - name: Judge every run
+      if: inputs.working-directory != '' && inputs.part == ''
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: bash "$GITHUB_ACTION_PATH/judge.sh" lighthouserc.json
+    - name: Install
+      if: inputs.working-directory == ''
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/lhci.sh" --version

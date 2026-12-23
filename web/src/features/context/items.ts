@@ -3,6 +3,7 @@ import { isFailedItem } from '../../model/conclusion'
 import type { IconName } from '../../ui'
 import type { Gate } from '../actions/derive'
 import type { RunAsk } from '../actions/RunConfirm'
+import { isSilentJob, isSilentStep } from '../joblog/api'
 import { isPipelineView, paneOf, resolveTab, type RunRoute } from '../run/tabs'
 import { githubOf, jobHref, logHref } from './addresses'
 import type { Held } from './held'
@@ -29,7 +30,7 @@ export type Entry = {
   disabled?: boolean
 }
 
-/** Items that belong together; `note` says why those of them that change something cannot be used. */
+/** Items that belong together; `note` says why one of them is missing or cannot be used. */
 export type Group = { entries: Entry[]; note: string | null }
 
 /** What decides over the items of a thing: what is known of it, the address on screen, the page of its run when that is on screen, whether its row shows a line of a log, and what this reader may do. */
@@ -138,15 +139,28 @@ const runMenu = (thing: Of<'run'>, facts: Facts): Group[] => [
 const jobMenu = (thing: Of<'job'>, facts: Facts): Group[] => [
   group(
     opens('Open job', jobHref(thing.run, thing.job, facts.screen)),
-    goes('log', 'Open job log', 'logs', logHref(thing.run, thing.job, {}, facts.screen)),
+    ...(facts.job && isSilentJob(facts.job)
+      ? []
+      : [goes('log', 'Open job log', 'logs', logHref(thing.run, thing.job, {}, facts.screen))]),
     newTab(thing.href),
     ...onGithub(thing, facts),
   ),
   group(link, ...(facts.job && !isFailedItem(facts.job) ? [] : [copies('failing', 'Copy failing lines')])),
 ]
 
+const silentStepMenu = (thing: Of<'step'>, facts: Facts, skipped: boolean): Group[] => {
+  const web = onGithub(thing, facts, 'Open step on GitHub')
+  return [
+    {
+      entries: web.length > 0 ? web : [opens('Open job', jobHref(thing.run, thing.job, facts.screen))],
+      note: skipped ? 'Skipped, so it has no log.' : 'Not started yet, so it has no log.',
+    },
+  ]
+}
+
 const stepMenu = (thing: Of<'step'>, facts: Facts): Group[] => {
   const { job, step, screen } = facts
+  if (step && isSilentStep(step)) return silentStepMenu(thing, facts, step.conclusion === 'skipped')
   const noScript = job && step && !(job.status === 'completed' && mayHaveScript(step, job.step_views ?? []))
   return [
     group(

@@ -84,7 +84,6 @@ func (c *Client) modeOf(ctx context.Context) readMode {
 	return mode
 }
 
-// final reports whether e cannot change any more: a finished attempt or a commit, and, when ctx tells the end of the job or the run, annotations confirmed 2 minutes later and an artifact list confirmed 10 minutes later.
 func (c *Client) final(ctx context.Context, raw string, e cacheEntry) bool {
 	if e.immutable {
 		return true
@@ -143,7 +142,6 @@ func (c *Client) asker() string {
 	return tokenID("refusal\x00" + c.token)
 }
 
-// refuse remembers that GitHub refused u; what was read of a run, or of anything the credential lost sight of, stays readable.
 func (c *Client) refuse(ctx context.Context, u string, held cacheEntry, err error) trail.Outcome {
 	var api *APIError
 	if !errors.As(err, &api) {
@@ -194,7 +192,6 @@ func (c *Client) stillRefused(ctx context.Context, u string, e cacheEntry, mode 
 	return e.refused != nil && mode != modeAsk && c.now().Sub(e.at) < e.refused.lasts() && !c.behind.outdated(repoOf(ctx, u), e.at)
 }
 
-// refusedLog returns the remembered refusal of the log at u, nil when GitHub has to be asked.
 func (c *Client) refusedLog(ctx context.Context, u string) error {
 	e, hit := c.lookup(ctx, u)
 	if !hit || !c.stillRefused(ctx, u, e, c.modeOf(ctx)) {
@@ -204,7 +201,6 @@ func (c *Client) refusedLog(ctx context.Context, u string) error {
 	return e.refused.err()
 }
 
-// refuseLog remembers that GitHub refused the log at u. A missing one counts only once ctx tells that its job ended 10 minutes ago: until then the log may still arrive.
 func (c *Client) refuseLog(ctx context.Context, u string, err error) {
 	var api *APIError
 	if !errors.As(err, &api) {
@@ -216,7 +212,6 @@ func (c *Client) refuseLog(ctx context.Context, u string, err error) {
 	}
 }
 
-// fromHeld answers u with what is held, and queues the question behind it when the mode asks for one; ok is false when the reader has to wait for GitHub.
 func (c *Client) fromHeld(ctx context.Context, u string, mode readMode) (res readResult, ok bool, err error) {
 	if mode != modeStale && mode != modeHeld {
 		return readResult{}, false, nil
@@ -242,12 +237,10 @@ func (c *Client) fromHeld(ctx context.Context, u string, mode readMode) (res rea
 
 type quietKey struct{}
 
-// quietSince makes the questions behind the reads under ctx rare, one an hour, for what was confirmed after at: when a pull request was closed or a run ended.
 func quietSince(ctx context.Context, at time.Time) context.Context {
 	return context.WithValue(ctx, quietKey{}, at)
 }
 
-// quietAfter is quietSince for what came before run, which hardly changes once run has ended.
 func quietAfter(ctx context.Context, run model.Run) context.Context {
 	if run.CompletedAt == nil {
 		return ctx

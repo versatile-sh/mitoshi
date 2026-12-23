@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
@@ -18,12 +19,27 @@ func StripANSI(s string) string {
 	return ansiPattern.ReplaceAllString(s, "")
 }
 
-func stripTimestamp(l string) string {
+func timestampLen(l string) int {
 	i := strings.IndexByte(l, ' ')
 	if i < 20 || i > 34 || l[i-1] != 'Z' || l[4] != '-' || l[10] != 'T' {
-		return l
+		return 0
 	}
-	return l[i+1:]
+	return i
+}
+
+func stripTimestamp(l string) string {
+	if n := timestampLen(l); n > 0 {
+		return l[n+1:]
+	}
+	return l
+}
+
+func timeOf(l string) time.Time {
+	t, err := time.Parse(time.RFC3339Nano, l[:timestampLen(l)])
+	if err != nil {
+		return time.Time{}
+	}
+	return t
 }
 
 // Segment is the log of one step: Lines hold the text without timestamps, Raw the same lines with them.
@@ -60,69 +76,56 @@ func loggable(steps []model.Step) []model.Step {
 	return out
 }
 
-func stepBoundary(msg string) bool {
-	return strings.HasPrefix(msg, "##[group]Run ") || msg == "Post job cleanup." || strings.HasPrefix(msg, "Cleaning up orphan processes")
-}
-
-// Split cuts a job log into one Segment per step that produced output, assigning step numbers in order.
-// skipped is the count of lines already dropped from the head of the log.
-func Split(log string, skipped int, steps []model.Step) []Segment {
-	if log == "" {
-		return nil
-	}
-	log = strings.TrimPrefix(log, "\ufeff")
-	log = strings.TrimSuffix(log, "\n")
-	raw := strings.Split(log, "\n")
-	logged := loggable(steps)
-	var segs []Segment
-	cur := 0
-	start := 0
-	inGroup := false
-	inAction := false
-	flush := func(end int) {
-		seg := Segment{First: skipped + start + 1, Raw: make([]string, 0, end-start), Lines: make([]string, 0, end-start)}
-		for _, l := range raw[start:end] {
-			l = strings.TrimRight(StripANSI(l), "\r")
-			seg.Raw = append(seg.Raw, l)
-			seg.Lines = append(seg.Lines, stripTimestamp(l))
-		}
-		if cur < len(logged) {
-			seg.Step, seg.Name, seg.Failed, seg.Conclusion = logged[cur].Number, logged[cur].Name, failedStep(logged[cur]), logged[cur].Conclusion
-		}
-		segs = append(segs, seg)
-	}
-	for i, l := range raw {
-		msg := stripTimestamp(strings.TrimRight(StripANSI(l), "\r"))
-		if i > start && !inGroup && !inAction && stepBoundary(msg) && cur < len(logged)-1 {
-			flush(i)
-			cur++
-			start = i
-		}
-		switch {
-		case strings.HasPrefix(msg, "##[group]"):
-			inGroup = true
-		case strings.HasPrefix(msg, "##[endgroup]"):
-			inGroup = false
-		case strings.HasPrefix(msg, "##[start-action"):
-			inAction = true
-		case strings.HasPrefix(msg, "##[end-action"):
-			inAction = false
-		}
-	}
-	flush(len(raw))
-	return segs
-}
-
-// Lines returns the whole log as clean lines without timestamps, one entry per raw line.
-func Lines(log string) []string {
+func cleanRaw(log string) []string {
 	log = strings.TrimSuffix(strings.TrimPrefix(log, "\ufeff"), "\n")
 	if log == "" {
 		return nil
 	}
 	raw := strings.Split(log, "\n")
+	for i, l := range raw {
+		raw[i] = strings.TrimRight(StripANSI(l), "\r")
+	}
+	return raw
+}
+
+func withoutTimes(raw []string) []string {
 	out := make([]string, len(raw))
 	for i, l := range raw {
-		out[i] = stripTimestamp(strings.TrimRight(StripANSI(l), "\r"))
+		out[i] = stripTimestamp(l)
 	}
 	return out
+}
+
+// Split cuts a job log into one Segment per step that wrote to it: the lines of a step start where the runner shows its command, while that step ran.
+// skipped is the count of lines already dropped from the head of the log.
+func Split(log string, skipped int, steps []model.Step) []Segment {
+	raw := cleanRaw(log)
+	if raw == nil {
+		return nil
+	}
+	c := cutter{lines: withoutTimes(raw), raw: raw, steps: loggable(steps), names: namesOf(steps)}
+	parts := c.parts(skipped > 0)
+	segs := make([]Segment, len(parts))
+	for n, p := range parts {
+		end := len(raw)
+		if n+1 < len(parts) {
+			end = parts[n+1].from
+		}
+		seg := Segment{First: skipped + p.from + 1, Lines: c.lines[p.from:end:end], Raw: raw[p.from:end:end]}
+		if p.step < len(c.steps) {
+			s := c.steps[p.step]
+			seg.Step, seg.Name, seg.Failed, seg.Conclusion = s.Number, s.Name, failedStep(s), s.Conclusion
+		}
+		segs[n] = seg
+	}
+	return segs
+}
+
+// Lines returns the whole log as clean lines without timestamps, one entry per raw line.
+func Lines(log string) []string {
+	raw := cleanRaw(log)
+	if raw == nil {
+		return nil
+	}
+	return withoutTimes(raw)
 }

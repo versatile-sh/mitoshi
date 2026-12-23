@@ -1,9 +1,9 @@
 import type { ExternalStore } from '../../../lib/externalStore'
-import { MOTION, prefersReducedMotion } from '../../../lib/motion'
 import { clamp } from '../../../lib/stats'
 import { isModalOpen } from '../../../ui'
 import { endOfGroup, rowAt, rowOf, stretchOfJob, topsOf, usualRow, type Entry } from '../timeline'
 import { listenHands, listenZoomKeys, type Spot } from './gestures'
+import { createGlide } from './glide'
 import { boxOfPiece, boxPath, hitIn, inkOf, type Hit, type Plot, type Scene } from './ink'
 import { createRooms } from './rooms'
 import {
@@ -124,8 +124,6 @@ const barsOver = (host: HTMLElement): number => {
   return [...(bars ?? [])].find((el) => el.offsetHeight > 0)?.offsetHeight ?? 0
 }
 
-const settle = (t: number): number => 1 - (1 - t) ** 3
-
 type Mode = 'start' | 'fit' | 'free'
 
 const modeOf = ({ zoom, squeeze }: Zoom): Mode => (zoom !== 1 ? 'free' : squeeze === 1 ? 'start' : 'fit')
@@ -149,6 +147,7 @@ const piecesFrom = (scene: Scene): PiecesAt => {
 
 export const createTimeStage = (): TimeStage => {
   const { zooming, tell } = createZooming()
+  const glide = createGlide()
   let parts: Parts | null = null
   let scene: Scene | null = null
   let piecesAt = noPieces
@@ -163,7 +162,6 @@ export const createTimeStage = (): TimeStage => {
   let kept: { point: Point; spot: Spot; sight: Sight } | null = null
   let goal: Sight | null = null
   let waiting = 0
-  let gliding = 0
   let drawn = { top: 0, bottom: 0 }
   let known = 0
   let pointed: { row: string; job: number; key: number } | null = null
@@ -300,34 +298,28 @@ export const createTimeStage = (): TimeStage => {
     waiting ||= requestAnimationFrame(show)
   }
   const stop = (): void => {
-    cancelAnimationFrame(gliding)
-    gliding = 0
+    glide.stop()
     goal = null
   }
-  const glide = (to: Sight): void => {
+  const go = (to: Sight): void => {
     stop()
     mode = modeOf(to)
-    if (prefersReducedMotion() || !ready()) {
+    if (!ready()) {
       sight = to
-      show()
       return
     }
     const middle = { x: reach.width / 2, y: viewOf(reach) / 2 }
     const point = pointAt(sight, middle, reach)
     const last = spotOf(to, point, reach)
     const { zoom, squeeze } = sight
-    const begin = performance.now()
     goal = to
-    const step = (now: number): void => {
-      const e = settle(clamp((now - begin) / MOTION.morph, 0, 1))
+    glide.run((e) => {
       const spot = { x: middle.x + (last.x - middle.x) * e, y: middle.y + (last.y - middle.y) * e }
       const far = { zoom: between(zoom, to.zoom, e), squeeze: between(squeeze, to.squeeze, e) }
       sight = e === 1 ? to : sightAt(point, spot, far, reach)
-      gliding = e === 1 ? 0 : requestAnimationFrame(step)
       if (e === 1) goal = null
       show()
-    }
-    gliding = requestAnimationFrame(step)
+    })
   }
 
   const place = (again = true): void => {
@@ -353,7 +345,7 @@ export const createTimeStage = (): TimeStage => {
     if (known < drawn.top + view / 2 || known + view * 1.5 > drawn.bottom) soon()
   }
   const scrolled = (): void => {
-    if (!parts || !ready() || waiting || gliding) return
+    if (!parts || !ready() || waiting || goal) return
     known = topNow(parts)
     follow()
   }
@@ -385,7 +377,7 @@ export const createTimeStage = (): TimeStage => {
     if (!alike(before, room)) {
       worth()
       place()
-    } else if (ready() && !waiting && !gliding) follow()
+    } else if (ready() && !waiting && !goal) follow()
     if (late) bringPicked()
     late = false
   }
@@ -418,13 +410,13 @@ export const createTimeStage = (): TimeStage => {
     const spot = same?.spot ?? spotOf(from, point, reach)
     const to = sightAt(point, spot, { ...from, zoom: nextZoom(from.zoom, direction) }, reach)
     kept = { point, spot, sight: to }
-    glide(to)
+    go(to)
   }
   const fit = (): void => {
     if (!parts || !ready()) return
     measure(parts)
     worth()
-    glide(mode === 'fit' ? startSight(reach) : fitSight(reach))
+    go(mode === 'fit' ? startSight(reach) : fitSight(reach))
   }
   const spotIn = (at: Spot): Spot | null => {
     if (!parts) return null
@@ -487,7 +479,7 @@ export const createTimeStage = (): TimeStage => {
       scene = next
       piecesAt = piecesFrom(next)
       worth()
-      if (gliding) show()
+      if (goal) show()
       else place(grew)
       if (picked && checked) bringPicked()
       else late ||= picked
@@ -497,7 +489,7 @@ export const createTimeStage = (): TimeStage => {
     bring: (at) => {
       if (!ready() || sight.zoom <= 1) return
       const to = sightOf(goal ?? sight, at, reach)
-      if (to !== (goal ?? sight)) glide(to)
+      if (to !== (goal ?? sight)) go(to)
     },
     under: ({ clientX, clientY }) => {
       if (!parts || !scene || !ready()) return null

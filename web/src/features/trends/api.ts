@@ -4,6 +4,7 @@ import { useConfig } from '../../app/config'
 import { timeQuery, useTimeRange, type TimeQuery } from '../../app/range'
 import { useVariables, type Variables } from '../../app/variables'
 import { useNow } from '../../lib/now'
+import { askedWorkflow, underWorkflow, workflowOf } from '../../lib/workflow'
 import { isQueueReport, isStatsReport } from '../../model/guards'
 import type { QueueReport, RunSummary, StatsReport } from '../../model/types'
 import { scopeRuns } from '../fleet/derive'
@@ -16,10 +17,11 @@ type RepoRunsArg = TimeQuery & { repo: string }
 
 type StatsArg = TimeQuery & { repo: string; workflow?: string | undefined; ref?: string | undefined }
 
-const repoRunsApi = api.injectEndpoints({
+export const repoRunsApi = api.injectEndpoints({
   endpoints: (b) => ({
     repoRuns: b.query<RunSummary[], RepoRunsArg>({
       query: ({ repo, since, until }) => ({ path: 'runs', params: { repo, since, until, limit: RUN_LIMIT } }),
+      transformResponse: (runs: RunSummary[]) => runs.map(underWorkflow),
       providesTags: ['Live'],
     }),
     stats: b.query<StatsReport, StatsArg>({
@@ -42,7 +44,10 @@ export const { useRepoRunsQuery, useStatsQuery, useQueueQuery } = repoRunsApi
 export const useQueue = (repo: string) => {
   const time = useTimeRange()
   const [pending, setPending] = useState(0)
-  const result = useQueueQuery({ repo, ...timeQuery(time) }, { refetchOnMountOrArgChange: 60, ...pendingPoll(pending) })
+  const result = useQueueQuery(
+    { repo, ...timeQuery(time) },
+    { refetchOnMountOrArgChange: 60, ...pendingPoll(pending) },
+  )
   const reported = result.data?.coverage.pending ?? 0
   if (reported !== pending) setPending(reported)
   return result
@@ -70,9 +75,10 @@ const only = (values: string[]): string | undefined => (values.length === 1 ? va
 export const useStats = (repo: string) => {
   const time = useTimeRange()
   const vars = useVariables()
+  const asked = askedWorkflow(vars.workflow)
   const [pending, setPending] = useState(0)
   const result = useStatsQuery(
-    { repo, ...timeQuery(time), workflow: only(vars.workflow), ref: only(vars.ref) },
+    { repo, ...timeQuery(time), workflow: asked, ref: only(vars.ref) },
     { skip: !repo, refetchOnMountOrArgChange: 60, ...pendingPoll(pending) },
   )
   const reported = result.data?.coverage.pending ?? 0
@@ -81,8 +87,10 @@ export const useStats = (repo: string) => {
     const data = result.data
     if (!data) return undefined
     const wanted = vars.workflow
-    return wanted.length > 1 ? { ...data, jobs: data.jobs.filter((j) => wanted.includes(j.workflow)) } : data
-  }, [result.data, vars.workflow])
+    return wanted.length > 0 && asked === undefined
+      ? { ...data, jobs: data.jobs.filter((j) => wanted.includes(workflowOf(j.workflow))) }
+      : data
+  }, [result.data, vars.workflow, asked])
   const unnarrowed = useMemo(() => {
     const out: string[] = []
     if (vars.ref.length > 1) out.push('branch type')

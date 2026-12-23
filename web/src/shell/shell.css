@@ -255,7 +255,7 @@
   gap: calc(var(--nav-text) - var(--rail-col) - var(--nav-icon) / 2);
   inline-size: 100%;
   min-inline-size: 0;
-  block-size: var(--nav-row);
+  min-block-size: var(--nav-row);
   padding-inline: calc(var(--nav-pad) - 1px) var(--space-1);
   overflow: clip;
   border: 1px solid var(--control-edge);
@@ -284,7 +284,7 @@
   gap: calc(var(--nav-text) - var(--rail-col) - var(--avatar-md) / 2);
   inline-size: 100%;
   max-inline-size: none;
-  block-size: calc(var(--nav-row) + var(--space-1));
+  min-block-size: calc(var(--nav-row) + var(--space-1));
   padding-inline: calc(var(--rail-col) - var(--space-2) - var(--avatar-md) / 2) var(--space-2);
   overflow: clip;
   color: var(--fg);
@@ -528,7 +528,7 @@
   gap: calc(var(--nav-text) - var(--rail-col) - var(--req-ring) / 2);
   inline-size: 100%;
   max-inline-size: none;
-  block-size: 3.5rem;
+  min-block-size: 3.5rem;
   padding-inline: calc(var(--rail-col) - var(--req-ring) / 2) var(--space-3);
   overflow: clip;
   border: 0;
@@ -660,7 +660,7 @@
   inline-size: 100%;
   max-inline-size: none;
   min-inline-size: 0;
-  block-size: 2.5rem;
+  min-block-size: 2.5rem;
   padding-inline: calc(var(--rail-col) - var(--space-2) - var(--avatar-md) / 2) var(--space-2);
   overflow: clip;
   border: 0;
@@ -715,14 +715,19 @@
 [data-slot='drawer-content'] .side-card.is-foot {
   border-block-start: 1px solid var(--line);
 }
-@media (max-height: 44rem) {
+@media (max-height: 52rem) {
   .sidebar {
     --nav-row: 1.875rem;
-    --nav-head: 0px;
+    --nav-head: 1.5rem;
   }
   .nav-group + .nav-group {
     --nav-between: var(--space-1);
     margin-block-start: var(--space-1);
+  }
+}
+@media (max-height: 44rem) {
+  .sidebar {
+    --nav-head: 0px;
   }
 }
 
@@ -776,7 +781,7 @@
   max-inline-size: 14rem;
 }
 .crumb-list > .crumb-item:first-child > .crumb {
-  margin-inline-start: calc(var(--space-1) * -1);
+  padding-inline-start: 0;
 }
 .crumb-sep {
   display: flex;

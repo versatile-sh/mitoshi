@@ -16,7 +16,6 @@ func freshness(ctx context.Context) model.Freshness {
 	return model.Freshness{At: &at, Reading: checks}
 }
 
-// runs returns the stored runs of repo for the answer under ctx; a hub that reads on demand looks behind the answer for newer ones.
 func (s *Handlers) runs(ctx context.Context, repo string) []model.RunSummary {
 	if hub, ok := s.deps.Hub.(core.Lister); ok {
 		return hub.List(ctx, repo)

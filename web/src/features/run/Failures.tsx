@@ -7,7 +7,6 @@ import { useMedia } from '../../lib/media'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import type { JobView, RunView } from '../../model/types'
 import {
-  Button,
   Cell,
   CopyButton,
   Empty,
@@ -21,8 +20,10 @@ import {
 } from '../../ui'
 import {
   deliveryLabel,
+  excerptOf,
   failureAt,
   failureMarkdown,
+  isRoot,
   jobsOf,
   problemsOf,
   splitQuarantined,
@@ -107,7 +108,7 @@ const LogOf = ({ view, job, f, focus }: LogOfProps) => {
   const run = { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt }
   const { error } = useJobLog(run, job)
   const place = `${job.id}:${focus.step ?? ''}:${focus.line ?? ''}`
-  if (error && f.excerpt?.length)
+  if (error && excerptOf(f).lines.length > 0)
     return (
       <div className="failure-kept">
         <Excerpt f={f} />
@@ -173,11 +174,13 @@ const OpenFailure = ({ f, list, view, route, picked, onOpen }: OpenFailureProps)
     ...(route.line ? { line: route.line } : {}),
   }
   const focus = route.job === shown && (asked.step || asked.line) ? asked : own
-  const explained = list.some((x) => f.upstream?.includes(x.id))
+  const explained = f.kind === 'gate' && list.some((x) => f.upstream?.includes(x.id))
   const reads = job !== undefined && hasLogs(view.run.provider)
   const show = (what: Shown) =>
     go(href(withFailure(route, f.id, shown, what === 'logs' ? 'logs' : undefined)))
   const pane: Shown = stacked && reads && route.pane === 'logs' ? 'logs' : 'cause'
+  const inLog = shown === f.job_id && f.log_line !== undefined
+  const below = stacked || !reads ? excerptOf(f).lines : inLog ? (f.excerpt ?? []) : []
   const log = reads ? <LogOf view={view} job={job} f={f} focus={focus} /> : <Excerpt f={f} />
   const body = (
     <FailureBody
@@ -186,6 +189,8 @@ const OpenFailure = ({ f, list, view, route, picked, onOpen }: OpenFailureProps)
       jobs={jobs}
       repo={view.run.repo}
       shown={shown}
+      below={below}
+      hrefOf={(x) => href(withFailure(route, x.id, x.job_id))}
       onOpen={onOpen}
       onJob={(id) => go(href(withFailure(route, f.id, id)))}
     />
@@ -218,11 +223,6 @@ const OpenFailure = ({ f, list, view, route, picked, onOpen }: OpenFailureProps)
       actions={
         pane === 'logs' ? undefined : (
           <>
-            {stacked && reads && !explained ? (
-              <Button variant="ghost" onClick={() => show('logs')}>
-                Show the log
-              </Button>
-            ) : null}
             <CopyButton text={() => failureMarkdown(f)} subject="this failure for AI" label="Copy for AI" />
             {job ? (
               <LinkButton href={runHref(route, { tab: 'jobs', job: shown })}>Open in Jobs</LinkButton>
@@ -272,8 +272,9 @@ export const Failures = ({ view, route, diagnosis }: FailuresProps) => {
   const row = (f: Failure) => (
     <FailureRow key={f.id} f={f} jobs={jobs} open={!stacked && f === open} onOpen={show} />
   )
+  const roots = active.filter(isRoot)
   const gates = active.filter((f) => f.kind === 'gate')
-  const causes = active.filter((f) => f.kind !== 'gate')
+  const later = active.filter((f) => f.kind !== 'gate' && !isRoot(f))
   return (
     <div className="panel-frame pane-failures">
       <Cell
@@ -284,13 +285,14 @@ export const Failures = ({ view, route, diagnosis }: FailuresProps) => {
         menu={{ data: list }}
       >
         {error && !data ? <ErrorState error={error} onRetry={() => void refetch()} /> : null}
-        {causes.length > 0 ? <ul className="finding-list">{causes.map(row)}</ul> : null}
+        {roots.length > 0 ? <ul className="finding-list">{roots.map(row)}</ul> : null}
         {active.length === 0 && data ? <NothingFailed view={view} /> : null}
         {active.length === 0 ? (
           <Suspense>
             <BrowserFailures run={{ repo: route.repo, id: route.id, attempt: route.attempt }} />
           </Suspense>
         ) : null}
+        <Group title="Later failures" note="after a step or a job had failed" list={later} row={row} />
         <Group title="Gates" note="only report the result of other jobs" list={gates} row={row} />
         <Group
           title="Quarantined tests"

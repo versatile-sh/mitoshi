@@ -266,7 +266,7 @@ describe('LiveSuite', () => {
 
     it('has no time for a spec that an earlier attempt ran, and says which one', () => {
       const text = said({ specs: [spec({ from_attempt: 1, at: null })], focus: { view: 'specs' } })
-      expect(text).toContain('tests/pay.spec.ts e2e (1) e2e (1) e2e (1) – attempt 1')
+      expect(text).toContain('tests/pay.spec.ts e2e (1) e2e (1) – attempt 1')
       expect(text).not.toContain('30s')
     })
 
@@ -311,8 +311,10 @@ describe('LiveSuite', () => {
   describe('with what each machine does', () => {
     it('names the spec that runs now, since when, and how many run beside it', () => {
       const running = [now('tests/search.spec.ts', 52), now('tests/menu.spec.ts', 4)]
-      expect(doing({ specs: counts({ running: 2, left: 2 }), running, heard_at: NOW - 3000 })).toMatch(
-        /0 of 4 specs .*tests\/search.spec.ts 55s tests\/menu.spec.ts 7s 55s \+1/,
+      const at = { specs: counts({ running: 2, left: 2 }), running, heard_at: NOW - 3000 }
+      expect(doing(at)).toMatch(/0 of 4 specs .*search.spec.ts 55s \+1/)
+      expect(draw({ machines: [machine({ planned: 4, ...at })] })).toContain(
+        'aria-description="tests/search.spec.ts 55s tests/menu.spec.ts 7s"',
       )
     })
 
