@@ -7,6 +7,7 @@ import {
   edgeOf,
   folded,
   freeId,
+  isAlike,
   isSplit,
   isWithin,
   lined,
@@ -19,6 +20,7 @@ import {
   readBoard,
   rectsOf,
   scaled,
+  sizedShort,
   snapped,
   swapped,
   tidy,
@@ -326,5 +328,37 @@ describe('a stored board', () => {
       n = split(i % 2 ? 'row' : 'column', [pane(`p${i}`, 0.5), { ...n, size: 0.5 }])
     expect(isWithin(n)).toBe(false)
     expect(isWithin(row([pane('a', 0.5), pane('b', 0.5)]))).toBe(true)
+  })
+})
+
+describe('a board that is stored', () => {
+  const thirds = row([pane('a', 1 / 3), pane('b', 1 / 3), pane('c', 1 / 3)])
+
+  it('has short sizes, and reads back as the board it was', () => {
+    const stored = sizedShort(thirds)
+    expect(sizes(stored)).toEqual([0.333, 0.333, 0.333])
+    expect(JSON.stringify(stored)).not.toContain('33333')
+    const back = readBoard(JSON.parse(JSON.stringify(stored)))
+    expect(back && isAlike(back, thirds)).toBe(true)
+  })
+
+  it('keeps a size that is very small above nothing', () => {
+    expect(sizes(sizedShort(row([pane('a', 1e-9), pane('b', 1)])))).not.toContain(NaN)
+    expect(sizedShort(pane('a', 1e-9)).size).toBeGreaterThan(0)
+  })
+})
+
+describe('two boards', () => {
+  const board = row([pane('a', 0.5), pane('b', 0.5)])
+
+  it('are alike when they show the same, whatever their panes are called', () => {
+    expect(isAlike(board, row([pane('x', 0.5), pane('y', 0.50001)]))).toBe(true)
+  })
+
+  it('are not alike with another size, repository or a pane that is minimised', () => {
+    expect(isAlike(board, row([pane('a', 0.4), pane('b', 0.6)]))).toBe(false)
+    expect(isAlike(board, row([pane('a', 0.5, { repo: 'acme/web' }), pane('b', 0.5)]))).toBe(false)
+    expect(isAlike(board, row([pane('a', 0.5, { folded: true }), pane('b', 0.5)]))).toBe(false)
+    expect(isAlike(board, column([pane('a', 0.5), pane('b', 0.5)]))).toBe(false)
   })
 })

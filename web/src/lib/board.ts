@@ -379,6 +379,20 @@ const readNode = (v: unknown, depth: number, seen: Set<string>): Node | null => 
 /** The board a stored or received value stands for; a part that cannot be read is left out, and nothing readable gives null. */
 export const readBoard = (v: unknown): Node | null => whole(readNode(v, 0, new Set()))
 
+const short = (size: number): number => Math.max(0.0001, Math.round(size * 10_000) / 10_000)
+
+/** The board with sizes of four decimals, as it is stored. */
+export const sizedShort = (n: Node): Node =>
+  isSplit(n) ? { ...n, size: short(n.size), parts: n.parts.map(sizedShort) } : { ...n, size: short(n.size) }
+
+const lookOf = (n: Node): string =>
+  isSplit(n)
+    ? `${n.dir} ${short(n.size)} (${n.parts.map(lookOf).join(' ')})`
+    : `${n.panel} ${n.repo ?? ''} ${n.folded ? 'folded' : 'open'} ${short(n.size)}`
+
+/** Whether two boards show the same panels in the same places. */
+export const isAlike = (a: Node, b: Node): boolean => a === b || lookOf(a) === lookOf(b)
+
 /** The first free id for a pane of this panel. */
 export const freeId = (n: Node | null, panel: string): string => {
   const taken = new Set(panesOf(n).map((p) => p.id))
