@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import type { Page } from '@playwright/test'
 import { demoAnswer } from './demoAnswer'
 import type { PageCase } from './pages'
@@ -203,6 +204,18 @@ const MAPS = 'run/interface/view/*'
 const ACCESS = 'run/a11y'
 const FLEET = 'interface'
 
+const ONE_MAP = new URL(
+  '../public/demo/run/interface/view/run-owner-repo-run-attempt-tab-tests.json',
+  import.meta.url,
+)
+
+const crowdedViews = async (page: Page) => {
+  await edited(CONTROLS, crowded)(page)
+  await page.route('**/demo/run/interface/view/workspaces-*.json', (route) =>
+    route.fulfill({ path: fileURLToPath(ONE_MAP) }),
+  )
+}
+
 /** The views Interface and Accessibility of a run, the fleet page and the pull request, in the states that a person meets. */
 export const interfacePages = (runTests: string, pull: string, repo: string): PageCase[] => {
   const used = `${runTests}&tool=interface`
@@ -213,8 +226,8 @@ export const interfacePages = (runTests: string, pull: string, repo: string): Pa
     { id: 'interface-controls', place: `${used}&list=controls` },
     { id: 'interface-controls-none', place: `${used}&list=controls&q=nothing-is-called-this` },
     { id: 'interface-no-base', place: used, mock: edited(CONTROLS, withoutBase) },
-    { id: 'interface-crowded', place: used, mock: edited(CONTROLS, crowded) },
-    { id: 'interface-crowded-controls', place: `${used}&list=controls`, mock: edited(CONTROLS, crowded) },
+    { id: 'interface-crowded', place: used, mock: crowdedViews },
+    { id: 'interface-crowded-controls', place: `${used}&list=controls`, mock: crowdedViews },
     {
       id: 'interface-none',
       place: used,

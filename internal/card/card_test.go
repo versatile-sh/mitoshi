@@ -72,8 +72,10 @@ func TestWordsOfARun(t *testing.T) {
 	}{
 		"passed":            {run("fix: the cart", good, 1480, many(28, good)...), "fix: the cart", "Passed on main in octo/shop.", "28 jobs passed", "[{Took 24m 40s} {Jobs 28 passed}]"},
 		"one failed":        {run("fix: the cart", bad, 61, append(many(2, good), job("lint", 1, 1, 9, bad))...), "fix: the cart", "Failed on main in octo/shop: lint.", "1 of 3 jobs failed", "[{Took 1m 01s} {Jobs 2 passed, 1 failed}]"},
-		"three failed":      {run("fix: the cart", bad, 9, many(3, bad)...), "fix: the cart", "Failed on main in octo/shop: test (0/3), test (1/3) and test (2/3).", "3 jobs failed", "[{Took 9s} {Jobs 3 failed}]"},
-		"many failed":       {run("fix: the cart", bad, 9, many(9, bad)...), "fix: the cart", "Failed on main in octo/shop: test (0/9), test (1/9), test (2/9) and 6 more.", "9 jobs failed", "[{Took 9s} {Jobs 9 failed}]"},
+		"three failed":      {run("fix: the cart", bad, 9, many(3, bad)...), "fix: the cart", "Failed on main in octo/shop: test (3 jobs).", "3 jobs failed", "[{Took 9s} {Jobs 3 failed}]"},
+		"some of a matrix":  {run("fix: the cart", bad, 9, append(many(2, bad), job("lint", 1, 1, 9, bad), job("deploy (eu)", 1, 1, 9, bad))...), "fix: the cart", "Failed on main in octo/shop: test (2 jobs), lint and deploy (eu).", "4 jobs failed", "[{Took 9s} {Jobs 4 failed}]"},
+		"many names failed": {run("fix: the cart", bad, 9, job("a", 1, 1, 9, bad), job("b", 1, 1, 9, bad), job("c", 1, 1, 9, bad), job("d", 1, 1, 9, bad), job("e", 1, 1, 9, bad)), "fix: the cart", "Failed on main in octo/shop: a, b, c and 2 more.", "5 jobs failed", "[{Took 9s} {Jobs 5 failed}]"},
+		"many failed":       {run("fix: the cart", bad, 9, many(9, bad)...), "fix: the cart", "Failed on main in octo/shop: test (9 jobs).", "9 jobs failed", "[{Took 9s} {Jobs 9 failed}]"},
 		"cancelled":         {run("fix: the cart", cut, 9, append(many(2, good), many(3, cut)...)...), "fix: the cart", "Cancelled on main in octo/shop.", "2 of 5 jobs passed", "[{Took 9s} {Jobs 2 passed, 3 cancelled}]"},
 		"stopped by a job":  {run("fix: the cart", cut, 9, append(many(3, cut), job("build", 1, 1, 9, bad))...), "fix: the cart", "Cancelled on main in octo/shop: build.", "stopped after 1 failure", "[{Took 9s} {Jobs 1 failed, 3 cancelled}]"},
 		"skipped jobs":      {run("fix: the cart", good, 9, append(many(1, good), many(4, model.ConclusionSkipped)...)...), "fix: the cart", "Passed on main in octo/shop.", "1 job passed", "[{Took 9s} {Jobs 1 passed}]"},

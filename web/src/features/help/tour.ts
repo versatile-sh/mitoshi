@@ -8,8 +8,15 @@ const store = createExternalStore<TourState>(null)
 
 export const useTour = (): TourState => useExternalStore(store)
 
-export const tourStopsOf = (id: TourId, present: (stop: TourStop) => boolean): number[] =>
-  TOURS[id].flatMap((stop, i) => (present(stop) ? [i] : []))
+/** The stops of a tour that have something to point at, one for each title. */
+export const tourStopsOf = (id: TourId, present: (stop: TourStop) => boolean): number[] => {
+  const told = new Set<string>()
+  return TOURS[id].flatMap((stop, i) => {
+    if (told.has(stop.title) || !present(stop)) return []
+    told.add(stop.title)
+    return [i]
+  })
+}
 
 /** Starts a tour on the stops whose target is on the page now; false when none is. */
 export const startTour = (id: TourId): boolean => {

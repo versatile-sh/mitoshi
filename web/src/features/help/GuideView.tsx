@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { scrollBehavior } from '../../lib/motion'
 import { ErrorState, Picker, Skeleton } from '../../ui'
 import { useGuideQuery } from './api'
-import { GUIDES, guideTitle } from './guides'
+import { GUIDES } from './guides'
 import { Markdown } from './Markdown'
 
 const options = GUIDES.map((g) => ({ value: g.slug, text: g.title }))
@@ -26,16 +26,13 @@ export const GuideView = ({ slug, anchor, onOpen }: GuideViewProps) => {
 
   return (
     <div ref={top} className="help-guide">
-      <div className="help-guide-bar">
-        <Picker
-          label="Choose a guide"
-          trigger={<span>{guideTitle(slug)}</span>}
-          options={options}
-          value={slug}
-          onSelect={(v) => onOpen(v, null)}
-        />
-        <span className="muted help-guide-note">Bundled with this build, works offline.</span>
-      </div>
+      <Picker
+        label="Choose a guide"
+        trigger={<span>All guides</span>}
+        options={options}
+        value={slug}
+        onSelect={(v) => onOpen(v, null)}
+      />
       {isLoading ? (
         <Skeleton lines={10} />
       ) : isError || !data ? (

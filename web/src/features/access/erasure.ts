@@ -20,12 +20,10 @@ export type ErasureReport = {
 
 export type ErasureRequest = { target: ErasureTarget; dryRun: boolean; confirm: string }
 
-export const identityKind = (v: string): IdentityKind => (v === 'sub' ? 'sub' : 'login')
-
 export const scopes: { value: ErasureScope; label: string }[] = [
   { value: 'user', label: 'Person' },
   { value: 'repo', label: 'Repository' },
-  { value: 'org', label: 'Organisation' },
+  { value: 'org', label: 'Organization' },
 ]
 
 /** The path and JSON body of one erasure call; the identity field depends on the scope and the kind. */
@@ -79,6 +77,3 @@ export const targetReady = (t: ErasureTarget): boolean => {
   if (v === '') return false
   return t.scope !== 'repo' || /^[^/\s]+\/[^/\s]+$/.test(v)
 }
-
-export const sameTarget = (a: ErasureTarget, b: ErasureTarget): boolean =>
-  a.scope === b.scope && a.kind === b.kind && a.value.trim().toLowerCase() === b.value.trim().toLowerCase()

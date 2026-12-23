@@ -1,159 +1,155 @@
-import {
-  Badge,
-  Cell,
-  ErrorState,
-  KeyValueList,
-  LinkButton,
-  NoAccess,
-  Page,
-  Skeleton,
-  Table,
-  Tip,
-} from '../../ui'
+import { useState } from 'react'
+import { plural } from '../../lib/format'
 import { isNotFound } from '../../lib/problem'
+import { Badge, CopyButton, SearchField } from '../../ui'
+import { Notice } from '../settings/Notice'
+import { Fact } from '../settings/Setting'
+import { Group, Sheet } from '../settings/Sheet'
 import { useComplianceQuery } from './api'
 import { licenseSummary, shortCommit, type Compliance } from './read'
-import { GuidedEmpty, docsAction } from '../onboarding/empty'
-import './compliance.css'
+
+const SEARCH_FROM = 8
 
 const Build = ({ c }: { c: Compliance }) => (
-  <KeyValueList
-    items={[
-      { key: 'version', value: c.version },
-      {
-        key: 'commit',
-        value: c.commit ? <Tip tip={c.commit}>{shortCommit(c.commit)}</Tip> : '–',
-        hint: c.dirty ? 'Built from a tree with uncommitted changes.' : 'Built from a clean tree.',
-      },
-      { key: 'go', value: c.goVersion || '–' },
-      {
-        key: 'provenance',
-        value:
-          c.provenance.status === 'declared' ? (
-            <Badge tone="info">Declared</Badge>
-          ) : (
-            <Badge tone="neutral">Not declared</Badge>
-          ),
-        hint: c.provenance.ref ? `${c.provenance.note} (${c.provenance.ref})` : c.provenance.note,
-      },
-    ]}
-  />
+  <Group id="build" title="This build" note="What the program was made from that answers you now.">
+    <Fact label="Version">
+      <span className="mono">{c.version}</span>
+      {c.goVersion ? (
+        <>
+          , built with <span className="mono">{c.goVersion}</span>
+        </>
+      ) : null}
+    </Fact>
+    <Fact label="Commit" help="The state of the source it was built from.">
+      {c.commit ? (
+        <span className="st-copy">
+          <span className="mono">{shortCommit(c.commit)}</span>
+          <CopyButton text={c.commit} label={null} subject="the whole commit" />
+        </span>
+      ) : (
+        'The build does not say it.'
+      )}
+      {c.dirty ? <Badge tone="warn">With changes that are in no commit</Badge> : null}
+    </Fact>
+    <Fact
+      id="provenance"
+      label="Provenance"
+      help="A signed statement of how and where it was built."
+      note={c.provenance.status === 'declared' ? c.provenance.note : null}
+    >
+      {c.provenance.status !== 'declared' ? (
+        c.provenance.note || 'This build has none.'
+      ) : c.provenance.ref ? (
+        <span className="mono">{c.provenance.ref}</span>
+      ) : (
+        'This build has one.'
+      )}
+    </Fact>
+  </Group>
 )
 
-const Sbom = ({ c }: { c: Compliance }) =>
-  c.sbom.embedded ? (
-    <KeyValueList
-      items={[
-        { key: 'format', value: c.sbom.format },
-        { key: 'components', value: String(c.sbom.components) },
-        { key: 'licenses', value: licenseSummary(c.sbom) || '–' },
-      ]}
-    />
-  ) : (
-    <GuidedEmpty
-      title="Not embedded in dev builds"
-      why={c.sbom.note || 'Release builds embed their SBOM; verify the released one with the steps below.'}
-      action={docsAction('VERIFY.md', 'Read how to verify a release')}
-    />
+const Parts = ({ c }: { c: Compliance }) => (
+  <Group title="What is inside" note="The list of parts (SBOM) that the program carries with it.">
+    <Fact
+      id="sbom"
+      label="List of parts"
+      help="Every library in the program, with its licence."
+      note={c.sbom.embedded ? undefined : c.sbom.note}
+    >
+      {c.sbom.embedded
+        ? `${plural(c.sbom.components, 'part')}, as ${c.sbom.format}`
+        : 'Only a release carries it.'}
+    </Fact>
+    {c.sbom.embedded ? (
+      <Fact label="Their licences">{licenseSummary(c.sbom) || 'None is named.'}</Fact>
+    ) : null}
+  </Group>
+)
+
+const Dependencies = ({ c }: { c: Compliance }) => {
+  const [query, setQuery] = useState('')
+  const { direct, licensesAllowed, copyleft, preference, modules } = c.dependencies
+  const shown = direct.filter((m) => m.path.toLowerCase().includes(query.trim().toLowerCase()))
+  return (
+    <Group
+      title="Libraries"
+      note={`${plural(modules, 'module')} of Go in this build.`}
+      {...(direct.length >= SEARCH_FROM
+        ? {
+            tools: (
+              <SearchField
+                label="Search the libraries"
+                placeholder="Search by name"
+                value={query}
+                onChange={setQuery}
+              />
+            ),
+          }
+        : {})}
+    >
+      <Fact
+        id="dependencies"
+        label="Licences that are allowed"
+        note={preference ? `${preference.slice(0, 1).toUpperCase()}${preference.slice(1)}.` : null}
+      >
+        {licensesAllowed.join(', ') || 'None is named.'}
+        {copyleft ? `. Copyleft: ${copyleft}.` : null}
+      </Fact>
+      {shown.length === 0 && direct.length > 0 ? (
+        <p className="st-row muted">No library has that name.</p>
+      ) : null}
+      <ul className="st-list" aria-label="Libraries">
+        {shown.map((m) => (
+          <li key={m.path}>
+            <Fact label={<span className="mono">{m.path}</span>}>
+              <span className="mono">{m.version}</span>
+            </Fact>
+          </li>
+        ))}
+      </ul>
+    </Group>
+  )
+}
+
+const Verify = ({ c }: { c: Compliance }) =>
+  c.links.length === 0 ? null : (
+    <Group title="Check it yourself">
+      <Fact label="Documents" help="How to verify a release, and what a reviewer asks for.">
+        <ul className="st-lines">
+          {c.links.map((l) => (
+            <li key={l.url}>
+              <a className="goes" href={l.url} target="_blank" rel="noreferrer noopener">
+                {l.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </Fact>
+    </Group>
   )
 
-const Dependencies = ({ c }: { c: Compliance }) => (
-  <>
-    <KeyValueList
-      items={[
-        { key: 'allowed licences', value: c.dependencies.licensesAllowed.join(', ') || '–' },
-        { key: 'copyleft', value: c.dependencies.copyleft || '–' },
-        { key: 'preference', value: c.dependencies.preference || '–' },
-        { key: 'modules in this build', value: String(c.dependencies.modules) },
-      ]}
-    />
-    {c.dependencies.direct.length > 0 ? (
-      <Table>
-        <thead>
-          <tr>
-            <th scope="col">Module</th>
-            <th scope="col">Version</th>
-          </tr>
-        </thead>
-        <tbody>
-          {c.dependencies.direct.map((m) => (
-            <tr key={m.path}>
-              <td className="mono">{m.path}</td>
-              <td className="mono">{m.version}</td>
-            </tr>
-          ))}
-        </tbody>
-      </Table>
-    ) : null}
-  </>
+/** The section once its answer is here. */
+export const ComplianceBody = ({ c }: { c: Compliance }) => (
+  <Sheet tab="compliance">
+    <Build c={c} />
+    <Parts c={c} />
+    <Dependencies c={c} />
+    <Verify c={c} />
+  </Sheet>
 )
 
-const Links = ({ c }: { c: Compliance }) => (
-  <ul className="cp-list">
-    {c.links.map((l) => (
-      <li key={l.url}>
-        <LinkButton href={l.url} external icon="external">
-          {l.label}
-        </LinkButton>
-      </li>
-    ))}
-  </ul>
-)
-
-/** What this server was built from and the supply chain evidence a reviewer checks. */
+/** What this server was built from and what a reviewer can check: facts, not a certificate. */
 export const CompliancePage = () => {
   const { data, isLoading, isError, error, refetch } = useComplianceQuery()
-  return (
-    <Page
-      title="Compliance"
-      subtitle="Build, provenance, SBOM and dependency policy of this server. Evidence to verify, not a certification."
-      width="narrow"
-    >
-      {isLoading ? (
-        <Cell title="Build">
-          <Skeleton lines={6} />
-        </Cell>
-      ) : isError && isNotFound(error) ? (
-        <NoAccess cell="Build" what="compliance information" need="Reading it" roles="admin or auditor" />
-      ) : isError || !data ? (
-        <Cell title="Build">
-          <ErrorState error={error} onRetry={() => void refetch()} />
-        </Cell>
-      ) : (
-        <>
-          <Cell
-            id="compliance-build"
-            title="Build"
-            info="What produced the binary that answers you."
-            data={data}
-          >
-            <Build c={data} />
-          </Cell>
-          <Cell
-            id="compliance-sbom"
-            title="SBOM"
-            info="The component inventory embedded in the binary."
-            data={data.sbom}
-          >
-            <Sbom c={data} />
-          </Cell>
-          <Cell
-            id="compliance-deps"
-            title="Dependency policy"
-            info="Licence and sourcing rules for every dependency."
-            data={data.dependencies}
-          >
-            <Dependencies c={data} />
-          </Cell>
-          <Cell
-            id="compliance-verify"
-            title="Verify and review"
-            info="Steps to check a release and the review documents."
-          >
-            <Links c={data} />
-          </Cell>
-        </>
-      )}
-    </Page>
-  )
+  if (isLoading) return <Notice tab="compliance" loading />
+  if (isError && isNotFound(error))
+    return (
+      <Notice
+        tab="compliance"
+        title="Only an administrator or an auditor can open this"
+        why="Ask an administrator of this server for one of the two roles."
+      />
+    )
+  if (isError || !data) return <Notice tab="compliance" error={error} onRetry={() => void refetch()} />
+  return <ComplianceBody c={data} />
 }

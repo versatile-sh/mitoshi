@@ -90,6 +90,15 @@ describe('Cell see all', () => {
   it('draws no actions area when there is nothing to put in it', () => {
     expect(html(<Cell title="Runs">rows</Cell>)).not.toContain('cell-actions')
   })
+
+  it('keeps its foot under the body and inside the panel', () => {
+    const out = html(
+      <Cell title="Prices" foot={<div className="bar">Save</div>}>
+        rows
+      </Cell>,
+    )
+    expect(out).toMatch(/<div class="cell-body">rows<\/div><div class="bar">Save<\/div><\/section>$/)
+  })
 })
 
 describe('panel sizes in the stylesheets', () => {

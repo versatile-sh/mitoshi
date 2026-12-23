@@ -1,254 +1,182 @@
-import { useState, type FormEvent } from 'react'
-import { go } from '../../app/navigate'
+import { useCallback, useContext, useMemo } from 'react'
+import { useConfig } from '../../app/config'
 import { usePlace } from '../../app/route'
-import {
-  Badge,
-  Button,
-  Cell,
-  ErrorState,
-  LinkButton,
-  NoAccess,
-  Page,
-  Segmented,
-  Skeleton,
-  Table,
-  TextField,
-  Tip,
-  Toolbar,
-} from '../../ui'
+import { useFirstRows, roomFor } from '../../lib/firstRows'
+import { plural } from '../../lib/format'
+import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
+import { usePrefs } from '../../lib/prefs'
 import { isNotFound } from '../../lib/problem'
-import { exportUrl, useAuditChainQuery, useAuditPageQuery } from './api'
-import { actionTone, chainLook, type AuditEntry } from './derive'
-import { stamp } from '../../model/read'
-import {
-  emptyFilters,
-  filtersPlace,
-  isFiltered,
-  readFilters,
-  type AuditFilters,
-  type Decision,
-} from './filters'
-import { ClipText } from '../fleet/ClipText'
+import { Button, ErrorState, LinkButton, OrgScope, Skeleton, Tip } from '../../ui'
+import { Foot } from '../settings/Foot'
+import { Notice } from '../settings/Notice'
+import { Group, Sheet } from '../settings/Sheet'
+import { settingId, useShownSetting } from '../settings/settingAnchor'
+import { exportUrl, useAuditChainQuery, useAuditPageInfiniteQuery } from './api'
+import { chainLook, type AuditPageData } from './derive'
+import { EventRow } from './EventRow'
+import { FilterForm } from './FilterForm'
+import { filtersPlace, isFiltered, readFilters, type AuditFilters } from './filters'
+import { byDay, dayOf, dayText, visitsOf, type Visit } from './visits'
 import './audit.css'
-import { GuidedEmpty, docsAction, routeAction } from '../onboarding/empty'
 
-const COLUMNS = 5
+type AuditQuery = {
+  data?: { pages: AuditPageData[] } | undefined
+  isError: boolean
+  error?: unknown
+  hasNextPage: boolean
+  isFetchingNextPage: boolean
+  refetch: () => unknown
+  fetchNextPage: () => unknown
+}
 
-const ChainBadge = () => {
-  const { data, isError } = useAuditChainQuery()
-  const look = chainLook(isError ? null : data)
+const keyOf = (v: Visit): string => v.key
+
+const Older = ({ query, read, found }: { query: AuditQuery; read: number; found: number }) => {
+  if (!query.hasNextPage) return null
   return (
-    <Tip tip={look.title}>
-      <Badge tone={look.tone}>{look.label}</Badge>
-    </Tip>
+    <p className="st-row muted">
+      <span>
+        {found === 0
+          ? 'None of the newest events fits. '
+          : `These are the newest ${plural(read, 'event')}${read > found ? ` on ${found} lines` : ''}. `}
+        <Button disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
+          {query.isFetchingNextPage ? 'Reading' : 'Show older ones'}
+        </Button>
+      </span>
+    </p>
   )
 }
 
-const Rows = ({ rows }: { rows: AuditEntry[] }) =>
-  rows.map((e) => (
-    <tr key={`${e.tenant}-${e.seq}`}>
-      <td className="mono au-nowrap">{stamp(e.t)}</td>
-      <td className="mono au-cut">
-        <ClipText>{e.actor || '–'}</ClipText>
-      </td>
-      <td>
-        <Badge tone={actionTone(e)}>{e.action || 'unknown'}</Badge>
-      </td>
-      <td className="mono au-cut">
-        <ClipText>{e.target || '–'}</ClipText>
-      </td>
-      <td className="au-detail muted">
-        <ClipText>{e.detail ?? '–'}</ClipText>
-      </td>
-    </tr>
-  ))
-
-const Older = ({ filters, cursor }: { filters: AuditFilters; cursor: string }) => {
-  const [open, setOpen] = useState(false)
-  return open ? (
-    <OlderPage filters={filters} cursor={cursor} />
-  ) : (
-    <tbody>
-      <tr>
-        <td colSpan={COLUMNS} className="au-loadmore">
-          <Button onClick={() => setOpen(true)}>Load older events</Button>
-        </td>
-      </tr>
-    </tbody>
+const Days = ({ visits }: { visits: Visit[] }) => {
+  const org = useContext(OrgScope)
+  const { timezone } = usePrefs()
+  const today = dayOf(useNow(RELATIVE_TICK_MS), timezone)
+  const { rows, waiting } = useFirstRows(visits, keyOf)
+  return (
+    <div className="au-days" style={roomFor(waiting)}>
+      {byDay(rows).map(({ day, visits: of }) => (
+        <section key={day} aria-label={dayText(day, today)}>
+          <h4 className="au-day">{dayText(day, today)}</h4>
+          <ul className="st-list">
+            {of.map((v) => (
+              <li key={v.key}>
+                <EventRow visit={v} org={org} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
   )
 }
 
-const OlderPage = ({ filters, cursor }: { filters: AuditFilters; cursor: string }) => {
-  const { data, isLoading, isError, error, refetch } = useAuditPageQuery({ filters, cursor })
-  if (isLoading)
+const Events = ({ query, filtered }: { query: AuditQuery; filtered: boolean }) => {
+  const { timezone } = usePrefs()
+  const pages = query.data?.pages
+  const entries = useMemo(() => pages?.flatMap((p) => p.entries) ?? [], [pages])
+  const visits = useMemo(() => visitsOf(entries, timezone), [entries, timezone])
+  if (!pages)
     return (
-      <tbody>
-        <tr>
-          <td colSpan={COLUMNS}>
-            <Skeleton lines={3} />
-          </td>
-        </tr>
-      </tbody>
+      <div className="st-blank">
+        {query.isError ? (
+          <ErrorState error={query.error} onRetry={() => void query.refetch()} />
+        ) : (
+          <Skeleton lines={8} />
+        )}
+      </div>
     )
-  if (isError || !data)
+  if (visits.length === 0 && !query.hasNextPage)
     return (
-      <tbody>
-        <tr>
-          <td colSpan={COLUMNS}>
-            <ErrorState error={error} onRetry={() => void refetch()} />
-          </td>
-        </tr>
-      </tbody>
+      <p className="st-row muted">
+        {filtered
+          ? 'No event fits these filters.'
+          : 'Nothing yet. Sign-ins, reads of a repository and changes of a setting stand here as they happen.'}
+      </p>
     )
   return (
     <>
-      <tbody>
-        <Rows rows={data.entries} />
-      </tbody>
-      {data.more && data.next ? <Older filters={filters} cursor={data.next} /> : null}
+      <Days visits={visits} />
+      <Older query={query} read={entries.length} found={visits.length} />
     </>
   )
 }
 
-const AuditTable = ({ filters, rows, next }: { filters: AuditFilters; rows: AuditEntry[]; next: string }) => (
-  <Table sticky>
-    <thead>
-      <tr>
-        <th scope="col">Time (UTC)</th>
-        <th scope="col">Actor</th>
-        <th scope="col">Action</th>
-        <th scope="col">Target</th>
-        <th scope="col">Detail</th>
-      </tr>
-    </thead>
-    <tbody>
-      <Rows rows={rows} />
-    </tbody>
-    {next ? <Older filters={filters} cursor={next} /> : null}
-  </Table>
-)
+const NO_FILE = 'The demo has no file to download.'
 
-const decisions: { value: Decision; label: string }[] = [
-  { value: '', label: 'All' },
-  { value: 'allow', label: 'Allowed' },
-  { value: 'deny', label: 'Denied' },
-]
-
-const FilterForm = ({ applied }: { applied: AuditFilters }) => {
-  const [draft, setDraft] = useState(applied)
-  const set = (patch: Partial<AuditFilters>) => setDraft((d) => ({ ...d, ...patch }))
-  const apply = (e: FormEvent) => {
-    e.preventDefault()
-    go(filtersPlace(draft))
-  }
-  return (
-    <form className="au-filters" onSubmit={apply} aria-label="Filter the audit log">
-      <TextField
-        label="Actor"
-        value={draft.actor}
-        onChange={(actor) => set({ actor })}
-        placeholder="login or subject"
-      />
-      <TextField
-        label="Action"
-        value={draft.action}
-        onChange={(action) => set({ action })}
-        placeholder="read_runs"
-      />
-      <TextField
-        label="Resource"
-        value={draft.resource}
-        onChange={(resource) => set({ resource })}
-        placeholder="owner/name"
-      />
-      <TextField label="Since" type="date" value={draft.since} onChange={(since) => set({ since })} />
-      <TextField label="Until" type="date" value={draft.until} onChange={(until) => set({ until })} />
-      <Segmented
-        label="Decision"
-        value={draft.decision}
-        options={decisions}
-        onChange={(decision) => set({ decision })}
-      />
-      <div className="au-filter-actions">
-        <Button type="submit" variant="primary">
-          Apply
-        </Button>
-        {isFiltered(applied) ? (
-          <LinkButton href={filtersPlace(emptyFilters)} icon="x">
-            Clear
-          </LinkButton>
-        ) : null}
-      </div>
-    </form>
-  )
-}
-
-const Exports = ({ filters }: { filters: AuditFilters }) => (
-  <Toolbar>
-    <ChainBadge />
-    <LinkButton href={exportUrl(filters, 'csv')} icon="download" download>
-      CSV
-    </LinkButton>
-    <LinkButton href={exportUrl(filters, 'ndjson')} icon="download" download>
-      NDJSON
-    </LinkButton>
-  </Toolbar>
-)
-
-const Events = ({ filters }: { filters: AuditFilters }) => {
-  const { data, isLoading, isError, error, refetch } = useAuditPageQuery({ filters, cursor: '' })
-  const body = isLoading ? (
-    <Skeleton lines={8} />
-  ) : isError && isNotFound(error) ? (
-    <NoAccess cell="Events" what="the audit log" need="Reading the audit log" roles="admin or auditor" />
-  ) : isError || !data ? (
-    <ErrorState error={error} onRetry={() => void refetch()} />
-  ) : data.entries.length === 0 ? (
-    <GuidedEmpty
-      title={isFiltered(filters) ? 'No event matches' : 'No events yet'}
-      why={
-        isFiltered(filters)
-          ? 'No recorded event fits these filters.'
-          : 'Decisions and sign-ins are recorded here as they happen.'
-      }
-      action={
-        isFiltered(filters)
-          ? routeAction({ name: 'settings', tab: 'audit' }, 'Clear the filters')
-          : docsAction('AUTHZ.md', 'Read what is recorded', '#audit')
-      }
-    />
+const Download = ({ filters, format }: { filters: AuditFilters; format: 'csv' | 'ndjson' }) => {
+  const name = format.toUpperCase()
+  const demo = useConfig().mode === 'demo'
+  return demo ? (
+    <Tip tip={NO_FILE}>
+      <Button icon="download" disabled aria-label={`Download as ${name}`}>
+        {name}
+      </Button>
+    </Tip>
   ) : (
-    <AuditTable filters={filters} rows={data.entries} next={data.more ? data.next : ''} />
-  )
-  return (
-    <Cell
-      id="audit-events"
-      size="fill"
-      scroll
-      title="Events"
-      info="Every repository read decision, sign-in, link, logout, webhook purge, export and audit read, newest first. Each row links to the one before it by hash."
-      meta={data ? `${data.entries.length}${data.more ? '+' : ''}` : undefined}
-      metaReserve="000"
-      data={data?.entries}
-      actions={isError && isNotFound(error) ? undefined : <Exports filters={filters} />}
+    <LinkButton
+      variant="secondary"
+      icon="download"
+      href={exportUrl(filters, format)}
+      label={`Download as ${name}`}
+      download
     >
-      {body}
-    </Cell>
+      {name}
+    </LinkButton>
   )
 }
 
-/** Server audit log: server side filters kept in the URL, cursor pages, chain status and export. */
-export const AuditPage = () => {
-  const at = usePlace()
-  const filters = readFilters(at)
+const Proof = ({ filters }: { filters: AuditFilters }) => {
+  const { data, isError } = useAuditChainQuery()
+  const look = chainLook(isError ? null : data)
+  const row = useShownSetting('chain')
+  const text = <span>{look.text}</span>
   return (
-    <Page
-      title="Audit log"
-      subtitle="Who did what on this server, as the audit store recorded it. Filters live in the address."
-      width="wide"
+    <Foot
+      label="Proof that nothing was changed"
+      id={settingId('chain')}
+      rowRef={row}
+      tone={look.broken ? 'danger' : undefined}
+      state={look.why ? <Tip tip={look.why}>{text}</Tip> : text}
     >
-      <FilterForm key={at} applied={filters} />
-      <Events key={filtersPlace(filters)} filters={filters} />
-    </Page>
+      <Download filters={filters} format="csv" />
+      <Download filters={filters} format="ndjson" />
+    </Foot>
   )
+}
+
+const Log = ({ filters, query }: { filters: AuditFilters; query: AuditQuery }) => {
+  const { refetch } = query
+  const again = useCallback(() => void refetch(), [refetch])
+  const filtered = isFiltered(filters)
+  return (
+    <Sheet tab="audit" foot={<Proof filters={filters} />}>
+      <Group
+        id="events"
+        title="Events"
+        note={
+          filtered
+            ? 'Only the ones that fit, the newest first.'
+            : 'The newest first. Reading them is an event too.'
+        }
+        tools={<FilterForm key={filtersPlace(filters)} applied={filters} onAgain={again} />}
+      >
+        <Events key={filtersPlace(filters)} query={query} filtered={filtered} />
+      </Group>
+    </Sheet>
+  )
+}
+
+/** Who did what on this server, day by day and in sentences, with why it was refused; filters that live in the address, the proof that nothing was changed, and the download. */
+export const AuditPage = () => {
+  const filters = readFilters(usePlace())
+  const query = useAuditPageInfiniteQuery(filters)
+  if (query.isError && isNotFound(query.error))
+    return (
+      <Notice
+        tab="audit"
+        title="Only an administrator or an auditor can open this"
+        why="Ask an administrator of this server for the auditor role: it reads the audit log and nothing else."
+      />
+    )
+  return <Log filters={filters} query={query} />
 }

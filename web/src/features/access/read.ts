@@ -1,54 +1,10 @@
 import { str } from '../../model/read'
 import { isPlainRecord } from '../../lib/record'
 import { readProviders } from '../login/read'
-import type {
-  Access,
-  BindingKind,
-  BindingRow,
-  Condition,
-  DecisionRow,
-  GrantRow,
-  Policy,
-  PolicyRule,
-  Resolution,
-  RoleRow,
-  UserRow,
-} from './types'
+import type { Access, BindingKind, BindingRow, DecisionRow, GrantRow, Resolution, UserRow } from './types'
 
 const strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
-
-export const conditionsOf = (v: unknown): Condition[] => {
-  if (!isPlainRecord(v)) return []
-  return Object.keys(v)
-    .map((label) => ({ label: label.replaceAll('_', ' '), values: strings(v[label]) }))
-    .filter((c) => c.values.length > 0)
-}
-
-const readRule = (v: unknown, index: number): PolicyRule | null => {
-  if (!isPlainRecord(v) || (v['effect'] !== 'allow' && v['effect'] !== 'deny')) return null
-  return {
-    id: str(v['id']) || `rule-${index + 1}`,
-    effect: v['effect'],
-    subject: conditionsOf(v['subject']),
-    resource: conditionsOf(v['resource']),
-    actions: strings(v['actions']),
-  }
-}
-
-const readRoles = (v: unknown): RoleRow[] =>
-  isPlainRecord(v) ? Object.keys(v).map((name) => ({ name, actions: strings(v[name]) })) : []
-
-/** Narrows the policy part of the access document; null when it has neither roles nor rules. */
-export const readPolicy = (body: unknown): Policy | null => {
-  if (!isPlainRecord(body)) return null
-  const rules = Array.isArray(body['rules'])
-    ? body['rules'].map(readRule).filter((r): r is PolicyRule => r !== null)
-    : []
-  const roles = readRoles(body['roles'])
-  if (rules.length === 0 && roles.length === 0) return null
-  return { roles, rules }
-}
 
 export const bindingKinds: BindingKind[] = ['group', 'github_team', 'github_org', 'email_domain']
 
@@ -121,7 +77,6 @@ export const readAccess = (body: unknown): Access | null => {
     providers: readProviders(body['providers']),
     bindings: list(body['bindings'], readBinding),
     users: list(body['users'], readUser),
-    policy: readPolicy(body['policy']),
     roleNames: strings(body['role_names']),
     editable: body['editable'] === true,
     persistent: body['persistent'] === true,

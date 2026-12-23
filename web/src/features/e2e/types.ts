@@ -118,6 +118,7 @@ export type E2ERun = {
 /** A Jira project an issue can be opened in: the address of its site and the numbers of the project and the issue type. */
 export type JiraProject = { site: string; project: number; issue_type: number }
 
+/** The tests of a run by tool; `base_branch` is what its failures were compared with, empty when that branch has no earlier result. */
 export type E2EReport = {
   repo: string
   run_id: number
@@ -125,6 +126,7 @@ export type E2EReport = {
   runs: E2ERun[]
   coverage: CoverageNote[]
   machines?: MachineReport[]
+  base_branch: string
   can_read_detail: boolean
   jira: JiraProject | null
 }

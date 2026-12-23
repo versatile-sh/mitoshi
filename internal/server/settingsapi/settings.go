@@ -65,6 +65,7 @@ type detectorView struct {
 	Summary    string          `json:"summary"`
 	Samples    bool            `json:"samples,omitempty"`
 	Describes  bool            `json:"describes,omitempty"`
+	Fixed      string          `json:"fixed,omitempty"`
 	Enabled    bool            `json:"enabled"`
 	Thresholds []thresholdView `json:"thresholds"`
 }

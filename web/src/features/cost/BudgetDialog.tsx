@@ -1,13 +1,26 @@
 import { useState } from 'react'
 import { withAsking } from '../../api/quiet'
 import { useConfig } from '../../app/config'
-import { Button, Dialog, DialogActions, ErrorState, Note, Picker, Skeleton, TextField } from '../../ui'
+import {
+  Button,
+  Dialog,
+  DialogActions,
+  ErrorState,
+  firstField,
+  Note,
+  Picker,
+  Skeleton,
+  TextField,
+} from '../../ui'
+import { useLock } from '../settings/lock'
 import { AMOUNT_ERROR, draftOfBudget, putOfBudget, type BudgetDoc, type BudgetDraft } from './budget'
 import { useBudgetQuery, useSaveBudgetMutation } from './budgetApi'
 
+const startInFirstField = (form: HTMLFormElement | null): void => firstField(form)?.focus()
+
 const Form = ({ doc, onClose }: { doc: BudgetDoc; onClose: () => void }) => {
-  const { mode, repos } = useConfig()
-  const demo = mode === 'demo'
+  const { repos } = useConfig()
+  const locked = useLock()
   const [draft, setDraft] = useState<BudgetDraft>(() => draftOfBudget(doc))
   const [wrong, setWrong] = useState<string[]>([])
   const [save, { isLoading, isError, error }] = useSaveBudgetMutation()
@@ -27,14 +40,17 @@ const Form = ({ doc, onClose }: { doc: BudgetDoc; onClose: () => void }) => {
   }
   return (
     <form
+      ref={startInFirstField}
       className="budget-form"
       onSubmit={(e) => {
         e.preventDefault()
         void submit()
       }}
     >
+      {locked ? <Note icon="info">{locked}</Note> : null}
       <TextField
         label="Everything together, USD per month"
+        disabled={locked !== ''}
         value={draft.monthly}
         onChange={(monthly) => setDraft({ ...draft, monthly })}
         inputMode="decimal"
@@ -46,6 +62,7 @@ const Form = ({ doc, onClose }: { doc: BudgetDoc; onClose: () => void }) => {
         <TextField
           key={r.repo}
           label={r.repo}
+          disabled={locked !== ''}
           value={r.amount}
           onChange={(amount) => setAmount(r.repo, amount)}
           inputMode="decimal"
@@ -53,7 +70,7 @@ const Form = ({ doc, onClose }: { doc: BudgetDoc; onClose: () => void }) => {
           error={wrong.includes(r.repo) ? AMOUNT_ERROR : undefined}
         />
       ))}
-      {free.length > 0 ? (
+      {free.length > 0 && !locked ? (
         <Picker
           label="Give a repository a budget of its own"
           trigger={<span>Add a repository</span>}
@@ -64,15 +81,16 @@ const Form = ({ doc, onClose }: { doc: BudgetDoc; onClose: () => void }) => {
           }
         />
       ) : null}
-      {demo ? <Note icon="info">The demo has no server to save this on.</Note> : null}
       {isError ? <ErrorState error={error} /> : null}
       <DialogActions>
         <Button variant="ghost" onClick={onClose}>
-          Cancel
+          {locked ? 'Close' : 'Cancel'}
         </Button>
-        <Button variant="primary" type="submit" disabled={isLoading || demo}>
-          Save the budget
-        </Button>
+        {locked ? null : (
+          <Button variant="primary" type="submit" disabled={isLoading}>
+            Save the budget
+          </Button>
+        )}
       </DialogActions>
     </form>
   )

@@ -108,11 +108,6 @@
   color: var(--muted);
   font-size: var(--text-label);
 }
-.ghs-fields .banner {
-  padding-inline: var(--space-3);
-  border-block-end: 0;
-  border-radius: var(--radius-key);
-}
 .ghs-step .error-state {
   padding-block: var(--space-3);
   padding-inline: 0;

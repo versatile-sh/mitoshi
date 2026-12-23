@@ -183,6 +183,7 @@ export const readReport = (body: unknown): E2EReport => {
       names: texts(c['names']),
       patterns: texts(c['patterns']),
     })),
+    base_branch: str(o['base_branch']),
     can_read_detail: o['can_read_detail'] === true,
     jira: jira(o['jira']),
   }

@@ -10,9 +10,23 @@
  "runs": [
   {
    "framework": "cypress",
-   "base": null,
-   "no_base": "no_report",
-   "looked": 10,
+   "base": {
+    "run_id": 50322550217,
+    "run_attempt": 1,
+    "run_number": 1114,
+    "sha": "1b6453892473a467d07372d45eb05abc2031647a",
+    "at": "2026-12-17T11:08:00.000Z",
+    "duration_ms": 30600,
+    "totals": {
+     "tests": 7,
+     "passed": 4,
+     "failed": 2,
+     "flaky": 0,
+     "skipped": 1,
+     "not_run": 0
+    },
+    "gaps": []
+   },
    "gaps": [],
    "duration_ms": 36950,
    "totals": {
@@ -24,10 +38,8 @@
     "not_run": 0
    },
    "failed": {
-    "new": null,
-    "known": null,
-    "unknown": {
-     "count": 3,
+    "new": {
+     "count": 1,
      "tests": [
       {
        "id": "54cbd51f5e90328ae67f1f275cbe5471",
@@ -38,11 +50,17 @@
         "matches the baseline"
        ],
        "outcome": "failed",
+       "base_outcome": "passed",
        "duration_ms": 7020,
-       "base_duration_ms": null,
+       "base_duration_ms": 2307,
        "error": "The 'home' image is different. Threshold limit of '0.01' exceeded: '0.037'",
-       "failure": "unknown"
-      },
+       "failure": "new"
+      }
+     ]
+    },
+    "known": {
+     "count": 2,
+     "tests": [
       {
        "id": "7d5ac5fdf4f8a6699862a8ba36847f05",
        "spec": "cypress/e2e/home.cy.ts",
@@ -52,10 +70,11 @@
         "shows the new prices"
        ],
        "outcome": "failed",
+       "base_outcome": "failed",
        "duration_ms": 6410,
-       "base_duration_ms": null,
+       "base_duration_ms": 6150,
        "error": "Image was 3.71% different from saved snapshot with 37990 different pixels.",
-       "failure": "unknown"
+       "failure": "known"
       },
       {
        "id": "d878d56625f0375c46785f8a2136db04",
@@ -66,19 +85,26 @@
         "uploads a picture"
        ],
        "outcome": "failed",
+       "base_outcome": "failed",
        "duration_ms": 11840,
-       "base_duration_ms": null,
+       "base_duration_ms": 13307,
        "error": "AssertionError: Timed out retrying after 4000ms: expected '<img.avatar>' to have attribute 'src'",
-       "failure": "unknown"
+       "failure": "known",
+       "broken": true
       }
      ]
     },
-    "fixed": null
+    "unknown": {
+     "count": 0,
+     "tests": []
+    },
+    "fixed": {
+     "count": 0,
+     "tests": []
+    }
    },
    "flaky": {
-    "new": null,
-    "known": null,
-    "unknown": {
+    "new": {
      "count": 1,
      "tests": [
       {
@@ -90,18 +116,36 @@
         "changes the display name"
        ],
        "outcome": "flaky",
+       "base_outcome": "passed",
        "duration_ms": 6120,
-       "base_duration_ms": null,
+       "base_duration_ms": 3070,
        "flaky_reasons": [
         "retry_in_run"
        ]
       }
      ]
     },
-    "gone": null
+    "known": {
+     "count": 0,
+     "tests": []
+    },
+    "unknown": {
+     "count": 0,
+     "tests": []
+    },
+    "gone": {
+     "count": 0,
+     "tests": []
+    }
    },
-   "added": null,
-   "removed": null,
+   "added": {
+    "count": 0,
+    "tests": []
+   },
+   "removed": {
+    "count": 0,
+    "tests": []
+   },
    "changed": {
     "count": 0,
     "tests": []
