@@ -103,15 +103,35 @@
 .profile-grid > * {
   min-inline-size: 0;
 }
-.pf-table td,
-.pf-table th {
+.dt.lt-table {
+  table-layout: fixed;
+}
+.lt-table :is(td, th) {
   white-space: nowrap;
 }
-.pf-name {
+.lt-w-time {
+  inline-size: 11rem;
+}
+.lt-w-measure {
+  inline-size: 9rem;
+}
+@container page (max-width: 30rem) {
+  .lt-table .lt-aside {
+    display: none;
+  }
+  .lt-w-time,
+  .lt-w-measure {
+    inline-size: 8.5rem;
+  }
+  .lt-table .clip {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+.lt-open {
   display: grid;
   inline-size: 100%;
   min-inline-size: 0;
-  max-inline-size: 28rem;
   padding: 0;
   border: 0;
   background: transparent;
@@ -120,21 +140,21 @@
   text-align: start;
   cursor: pointer;
 }
-.pf-name .tests-name {
+.lt-open .tests-name {
   color: var(--fg);
   font-weight: 600;
 }
-.pf-name:hover .tests-name {
+.lt-open:hover .tests-name {
   text-decoration: underline;
 }
-.pf-pkg-bar {
+.lt-pkg-bar {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-1) var(--space-3);
   align-items: center;
   padding-block: var(--space-2);
 }
-.pf-pkg-bar .meter {
+.lt-pkg-bar .meter {
   grid-column: 1 / -1;
 }
 

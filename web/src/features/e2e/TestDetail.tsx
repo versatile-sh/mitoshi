@@ -123,9 +123,10 @@ const FailureSteps = ({ among, id, link }: StepProps) => {
   )
 }
 
-/** `report` is the tool of the test, `among` has the tests of the list in its order, whose failures the keys step through, and `onClose` is there where the test covers the list. */
+/** `report` is the tool of the test, `among` has the tests of the list in its order, whose failures the keys step through, `base` is the branch that the failures were compared with, and `onClose` is there where the test covers the list. */
 export type TestDetailProps = Shown &
   Among & {
+    base: string
     canRead: boolean
     jira: JiraProject | null
     retry: number | undefined
@@ -140,6 +141,7 @@ export const TestDetail = ({
   report,
   among,
   test,
+  base,
   canRead,
   jira,
   retry,
@@ -160,7 +162,7 @@ export const TestDetail = ({
       <OpenHead
         icon={<OutcomeIcon outcome={test.outcome} />}
         name={<h2 className="e2e-title">{titleOf(test)}</h2>}
-        marks={<TestMarks test={test} />}
+        marks={<TestMarks test={test} base={base} />}
         place={placeOf(test).join(' · ')}
         tools={
           <>

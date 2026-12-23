@@ -36,15 +36,15 @@ export const TriedBox = ({ tried, asking }: Trying) => (
   </div>
 )
 
-/** The same between a form and the bar that saves it, where it stays in view while the form scrolls. */
-export const TriedBand = ({ tried, asking }: Trying) => (
+/** The same between a form and the bar that saves it, in view while the form scrolls; `plain` is for what never flags a run, and has no strip. */
+export const TriedBand = ({ tried, asking, plain = false }: Trying & { plain?: boolean }) => (
   <div className="st-foot al-band" aria-busy={asking}>
     <div className="st-foot-grid">
       <div className="st-foot-row">
         <p className="st-foot-state" role="status">
           <Sentence tried={tried} />
         </p>
-        <Strip tried={tried} />
+        {plain ? null : <Strip tried={tried} />}
       </div>
     </div>
   </div>

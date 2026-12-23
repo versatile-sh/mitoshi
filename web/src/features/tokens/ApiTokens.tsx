@@ -3,13 +3,14 @@ import { plural } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import { toProblem } from '../../lib/problem'
 import { Button, ErrorState, Skeleton } from '../../ui'
+import { problemIn } from '../settings/AskFirst'
 import { Fact, Setting } from '../settings/Setting'
 import { Group } from '../settings/Sheet'
 import { useCreateTokenMutation, useRevokeTokenMutation, useTokensQuery } from './api'
 import { toTokenWire } from './model'
 import { NewToken } from './NewToken'
 import { SecretNotice } from './SecretNotice'
-import { TokenTable } from './TokenTable'
+import { TokenRows } from './TokenRows'
 import type { TokenForm, TokenList } from './types'
 import { unavailable } from './unavailable'
 
@@ -20,7 +21,7 @@ type Secret = { name: string; value: string }
 const Own = ({ tokens, limits }: TokenList) => {
   const now = useNow(MINUTE_MS)
   const [create, creating] = useCreateTokenMutation()
-  const [revoke, revoking] = useRevokeTokenMutation()
+  const [revoke] = useRevokeTokenMutation()
   const [adding, setAdding] = useState(false)
   const [secret, setSecret] = useState<Secret | null>(null)
   const onCreate = async (form: TokenForm) => {
@@ -39,13 +40,6 @@ const Own = ({ tokens, limits }: TokenList) => {
         {...(full
           ? { off: `You have ${limits.maxTokens}, the most this server allows. Revoke one first.` }
           : {})}
-        aside={
-          revoking.error ? (
-            <span className="field-error" role="alert">
-              {toProblem(revoking.error).detail || 'The token was not revoked.'}
-            </span>
-          ) : null
-        }
       >
         <Button
           icon="plus"
@@ -75,7 +69,12 @@ const Own = ({ tokens, limits }: TokenList) => {
       {tokens.length === 0 ? (
         <p className="st-row muted">You have no token.</p>
       ) : (
-        <TokenTable tokens={tokens} now={now} busy={revoking.isLoading} onRevoke={(id) => void revoke(id)} />
+        <TokenRows
+          label="Your tokens"
+          tokens={tokens}
+          now={now}
+          onRevoke={async (id) => problemIn(await revoke(id), 'The token was not revoked.')}
+        />
       )}
     </>
   )

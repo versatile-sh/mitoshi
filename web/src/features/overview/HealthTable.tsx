@@ -78,7 +78,7 @@ const HealthRow = ({ card, now }: { card: RepoCardData; now: number }) => (
     <Td label="Runs" className="col-num mono hm-runs">
       {card.unread ? '–' : (card.runs ?? '–')}
     </Td>
-    <Td label="Failed 24 h" className={`col-num mono ${card.failed_24h > 0 ? 'is-bad' : 'muted'}`}>
+    <Td label="Failed 24 h" className={`hm-fail col-num mono ${card.failed_24h > 0 ? 'is-bad' : 'muted'}`}>
       {card.unread ? '–' : card.failed_24h}
     </Td>
     <Td label="Success 7 d" className={`col-num mono ${rateTone(card.success_rate_7d)}`}>
@@ -90,7 +90,7 @@ const HealthRow = ({ card, now }: { card: RepoCardData; now: number }) => (
     <Td label="Last 20 runs" className="hm-opt">
       <LastRuns card={card} />
     </Td>
-    <Td label="Last run" className="col-num mono">
+    <Td label="Last run" className="col-num mono hm-last">
       <LastRun card={card} />
     </Td>
   </tr>
@@ -108,7 +108,7 @@ export const HealthTable = ({ repos }: { repos: readonly RepoCardData[] }) => {
           <Th num className="hm-w-count hm-runs" tip="Runs created in the selected time range">
             Runs
           </Th>
-          <Th num className="hm-w-fail" tip="Runs that failed or timed out in the last 24 hours">
+          <Th num className="hm-w-fail hm-fail" tip="Runs that failed or timed out in the last 24 hours">
             Failed 24h
           </Th>
           <Th num className="hm-w-rate" tip="Share of finished runs that passed in the last 7 days">
@@ -123,7 +123,7 @@ export const HealthTable = ({ repos }: { repos: readonly RepoCardData[] }) => {
           >
             Last 20
           </Th>
-          <Th num className="hm-w-age" tip="How long ago the latest run started">
+          <Th num className="hm-w-age hm-last" tip="How long ago the latest run started">
             Last run
           </Th>
         </tr>

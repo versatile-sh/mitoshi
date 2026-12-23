@@ -39,6 +39,7 @@ const detector = (over: Partial<AlertDetector>): AlertDetector => ({
   title: 'Shard imbalance',
   summary: 'Flags parallel shards where one job runs far longer.',
   describes: false,
+  fixed: '',
   needs: [],
   state: 'active',
   enabled: true,
@@ -145,9 +146,10 @@ describe('RulesTab', () => {
       expect(plain(html)).toContain('Use the default')
     })
 
-    it('says that a detector without a number has none to set', () => {
-      const out = text({ detectors: [detector({ thresholds: [] })], edit }, { at: '?open=PAR001' })
-      expect(out).toContain('It has no number to set')
+    it('says what a detector without a number goes by, in the words of the server', () => {
+      const chain = detector({ thresholds: [], fixed: 'Every run has such a chain.' })
+      const out = text({ detectors: [chain], edit }, { at: '?open=PAR001' })
+      expect(out).toContain('There is nothing to set. Every run has such a chain.')
     })
   })
 

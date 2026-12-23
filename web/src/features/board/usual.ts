@@ -1,6 +1,7 @@
 import { boardOf, MAX_PANES, type Node, type Pane, type Share } from '../../lib/board'
 import type { PanelSpec, PanelType, StatMetric } from '../overview/types'
-import { isFigure, type PanelId } from './catalog'
+import type { PanelId } from './catalog'
+import { isFigure } from './known'
 
 const pane = (panel: PanelId, size: number): Pane => ({ id: panel, panel, size })
 
@@ -33,7 +34,7 @@ const ofMetric: Record<StatMetric, PanelId> = {
   open_prs: 'pr-count',
 }
 
-const ofType: Record<Exclude<PanelType, 'stat'>, string> = {
+const ofType: Record<Exclude<PanelType, 'stat'>, PanelId> = {
   runs: 'recent-runs',
   trend: 'duration-trend',
   repos: 'repos',

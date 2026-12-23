@@ -31,6 +31,7 @@ type AlertDetector struct {
 	Title       string           `json:"title"`
 	Summary     string           `json:"summary"`
 	Describes   bool             `json:"describes,omitempty"`
+	Fixed       string           `json:"fixed,omitempty"`
 	Needs       []string         `json:"needs"`
 	State       string           `json:"state"`
 	Enabled     bool             `json:"enabled"`
@@ -206,7 +207,7 @@ func alertDetectors(ac *config.Config, sampler bool) []AlertDetector {
 			thresholds = append(thresholds, alertThreshold{ThresholdInfo: t, Value: v, Custom: custom})
 		}
 		out = append(out, AlertDetector{
-			ID: id, Category: info.Category, Title: info.Name, Summary: info.Summary, Describes: info.Describes, Needs: needs,
+			ID: id, Category: info.Category, Title: info.Name, Summary: info.Summary, Describes: info.Describes, Fixed: info.Fixed, Needs: needs,
 			State: state, Enabled: enabled, Thresholds: thresholds,
 			YAML: detectorYAML(id, thresholds), DisableYAML: "disable: [" + id + "]",
 		})

@@ -1,5 +1,5 @@
 import { panesOf, type Node } from '../../lib/board'
-import { isFigure } from './catalog'
+import { isFigure } from './known'
 
 /** How a board stands in one column: open figures two to a row, one that is left over alone, and how many rows there are. */
 export type Column = { alone: ReadonlySet<string>; rows: number }

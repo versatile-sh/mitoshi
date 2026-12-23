@@ -94,7 +94,8 @@ const UsageTable = ({ data }: { data: StorageReport }) => (
   </Table>
 )
 
-const Everyone = ({ storage }: { storage: Read }) => {
+/** What each repository keeps in caches. */
+export const Everyone = ({ storage }: { storage: Read }) => {
   const { data, isLoading, isError, error, refetch, arg } = storage
   const first = useFirstLoad(isLoading, data !== undefined)
   return (

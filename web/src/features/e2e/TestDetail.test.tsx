@@ -30,6 +30,7 @@ const draw = (canRead: boolean, test = failed, onClose?: () => void): string =>
         report={e2eRun()}
         among={[failed, other, e2eTest({ id: 'ok' })]}
         test={test}
+        base="main"
         canRead={canRead}
         jira={null}
         retry={undefined}

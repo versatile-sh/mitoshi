@@ -19,8 +19,9 @@ describe('pageName', () => {
     expect(pageName(crumbsOf(route, run))).toBe('Fix the cache key · r')
   })
 
-  it('names a settings section under Settings', () => {
-    expect(pageName(crumbsOf({ name: 'settings', tab: 'audit' }, {}))).toBe('Audit log · Settings')
+  it('is Settings on every section of it, because the tabs under it name the section', () => {
+    const sections = ['general', 'integrations', 'audit'] as const
+    for (const tab of sections) expect(pageName(crumbsOf({ name: 'settings', tab }, {}))).toBe('Settings')
   })
 })
 

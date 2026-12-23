@@ -86,10 +86,10 @@ export const Sheet = ({ tab, locked = '', foot, onSave, children }: SheetProps) 
         title={label}
         meta={<Lead text={lead} locked={locked} />}
         actions={stacked ? undefined : <Finder />}
+        foot={locked ? null : foot}
       >
         {children}
       </Cell>
-      {locked ? null : foot}
     </SheetForm>
   )
 }

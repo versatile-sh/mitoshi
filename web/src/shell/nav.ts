@@ -261,8 +261,9 @@ const pageIdOf = (r: Route): NavId | NavViewId => {
 const entryOf = (id: NavId | NavViewId): NavItem | undefined =>
   navItems.find((i) => i.id === id || i.views?.some((v) => v.id === id))
 
-/** The menu entry a route belongs to. */
-export const navIdOf = (r: Route): NavId => entryOf(pageIdOf(r))?.id ?? 'overview'
+/** The menu entry a route belongs to; none for an address that names no page. */
+export const navIdOf = (r: Route): NavId | null =>
+  r.name === 'notfound' ? null : (entryOf(pageIdOf(r))?.id ?? 'overview')
 
 /** The name and icon of the page a route opens. */
 export const navPageOf = (r: Route): NavPage | undefined => navPage(pageIdOf(r))

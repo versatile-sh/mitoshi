@@ -96,7 +96,8 @@ const forecastText = (m: CostMonth): string =>
 
 const Missing = () => <span className="muted">n/a</span>
 
-const Figures = ({ data, month }: { data: CostWindow | undefined; month: CostMonth | undefined }) => {
+/** What the month and the range cost, what a merged pull request costs, and what was lost. */
+export const Figures = ({ data, month }: { data: CostWindow | undefined; month: CostMonth | undefined }) => {
   const tone: StatTone = stateOf(month?.budget ?? null)?.tone ?? 'neutral'
   const lost = data?.lost
   return (
@@ -147,7 +148,15 @@ const Figures = ({ data, month }: { data: CostWindow | undefined; month: CostMon
   )
 }
 
-const Days = ({ data, by, first }: { data: CostWindow | undefined; by: CostBy; first: boolean }) => {
+type DaysProps = {
+  data: CostWindow | undefined
+  by: CostBy
+  first: boolean
+  onBy: (by: CostBy) => void
+}
+
+/** The cost of each day, stacked by what the reader chooses. */
+export const Days = ({ data, by, first, onBy }: DaysProps) => {
   const view = useMemo(() => {
     if (!data?.days[0]) return null
     const from = Date.parse(`${data.days[0]}T00:00:00Z`)
@@ -166,7 +175,7 @@ const Days = ({ data, by, first }: { data: CostWindow | undefined; by: CostBy; f
           label="Stack by"
           value={by}
           options={costBys.map((b) => ({ value: b, label: byLabel[b] }))}
-          onChange={(v) => replacePlace(href({ name: 'cost', by: v }))}
+          onChange={onBy}
         />
       }
     >
@@ -191,7 +200,8 @@ const Days = ({ data, by, first }: { data: CostWindow | undefined; by: CostBy; f
   )
 }
 
-const Month = ({ month, first }: { month: CostMonth | undefined; first: boolean }) => {
+/** The running total of the month with its forecast. */
+export const Month = ({ month, first }: { month: CostMonth | undefined; first: boolean }) => {
   const view = useMemo(() => {
     if (!month?.days[0]) return null
     const from = Date.parse(`${month.days[0]}T00:00:00Z`)
@@ -272,7 +282,16 @@ const BudgetRow = ({ r }: { r: Spend }) => {
   )
 }
 
-const Budgets = ({ month, first, edit }: { month: CostMonth | undefined; first: boolean; edit: Edit }) => {
+/** Each budget of the month beside what was spent of it. */
+export const Budgets = ({
+  month,
+  first,
+  edit,
+}: {
+  month: CostMonth | undefined
+  first: boolean
+  edit: Edit
+}) => {
   const all = month ? budgetsOf(month) : []
   const { rows, hidden } = capped(all, BUDGET_ROWS)
   return (
@@ -400,7 +419,16 @@ const BreakdownRows = ({ data, by }: { data: CostWindow; by: CostBy }) => {
   )
 }
 
-const Breakdown = ({ data, by, first }: { data: CostWindow | undefined; by: CostBy; first: boolean }) => (
+/** What each repository, workflow or runner class cost. */
+export const Breakdown = ({
+  data,
+  by,
+  first,
+}: {
+  data: CostWindow | undefined
+  by: CostBy
+  first: boolean
+}) => (
   <Cell
     id="cost-breakdown"
     title={`By ${byLabel[by].toLowerCase()}`}
@@ -430,7 +458,8 @@ const lostRows = [
   { key: 'cancelled', title: 'Cancelled runs', why: 'They had started when their run was cancelled.' },
 ] as const
 
-const Lost = ({ data, first }: { data: CostWindow | undefined; first: boolean }) => (
+/** The money that bought nothing, by why. */
+export const Lost = ({ data, first }: { data: CostWindow | undefined; first: boolean }) => (
   <Cell
     id="cost-lost-rows"
     title="Where money is lost"
@@ -463,7 +492,8 @@ const Lost = ({ data, first }: { data: CostWindow | undefined; first: boolean })
   </Cell>
 )
 
-const Jobs = ({ data, first }: { data: CostWindow | undefined; first: boolean }) => {
+/** The jobs that cost the most. */
+export const Jobs = ({ data, first }: { data: CostWindow | undefined; first: boolean }) => {
   const { rows } = capped(data?.jobs ?? [], JOB_ROWS)
   return (
     <Cell
@@ -519,7 +549,7 @@ const Body = ({ by, cost, edit }: { by: CostBy; cost: ReturnType<typeof useCostW
   return (
     <div className="page-body">
       <Figures data={data} month={month.data} />
-      <Days data={data} by={by} first={first} />
+      <Days data={data} by={by} first={first} onBy={(v) => replacePlace(href({ name: 'cost', by: v }))} />
       {month.isError && month.data === undefined ? (
         <Cell id="cost-month-line" title="The month so far" span="full" size="s">
           <ErrorState error={month.error} onRetry={() => void month.refetch()} />

@@ -86,30 +86,6 @@
    "mixed_commits": 0
   },
   {
-   "repo": "versatile-sh/vtc",
-   "framework": "playwright",
-   "id": "3894cdafc802da9e7090e580471f10a5",
-   "spec": "tests/home.visual.spec.ts",
-   "project": "chromium",
-   "title_path": [
-    "Home page",
-    "matches the reference image"
-   ],
-   "runs": 20,
-   "failed": 7,
-   "flaky": 0,
-   "skipped": 0,
-   "failure_rate": 0.35,
-   "flaky_rate": 0,
-   "p50_ms": 2517,
-   "p95_ms": 7057,
-   "last_outcome": "failed",
-   "last_at": "2026-12-18T15:08:00Z",
-   "last_run_id": 50322554217,
-   "last_run_attempt": 1,
-   "mixed_commits": 0
-  },
-  {
    "repo": "acme/api-gateway",
    "framework": "java",
    "id": "49a8dfb719ddf9b783bc84a9e72bc7ff",
@@ -229,6 +205,31 @@
    "last_run_attempt": 1,
    "mixed_commits": 1,
    "severity": "sometimes"
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "framework": "playwright",
+   "id": "9dfa2ec86c9f9c35a6307b106fa2df0d",
+   "spec": "tests/cart.spec.ts",
+   "project": "firefox",
+   "title_path": [
+    "Cart",
+    "applies a discount code"
+   ],
+   "runs": 20,
+   "failed": 2,
+   "flaky": 5,
+   "skipped": 0,
+   "failure_rate": 0.1,
+   "flaky_rate": 0.25,
+   "p50_ms": 4212,
+   "p95_ms": 9317,
+   "last_outcome": "flaky",
+   "last_at": "2026-12-18T15:08:00Z",
+   "last_run_id": 50322554217,
+   "last_run_attempt": 1,
+   "mixed_commits": 2,
+   "severity": "often"
   },
   {
    "repo": "versatile-sh/shinsoku",
@@ -449,6 +450,30 @@
   },
   {
    "repo": "versatile-sh/vtc",
+   "framework": "playwright",
+   "id": "3894cdafc802da9e7090e580471f10a5",
+   "spec": "tests/home.visual.spec.ts",
+   "project": "chromium",
+   "title_path": [
+    "Home page",
+    "matches the reference image"
+   ],
+   "runs": 20,
+   "failed": 1,
+   "flaky": 0,
+   "skipped": 0,
+   "failure_rate": 0.05,
+   "flaky_rate": 0,
+   "p50_ms": 2278,
+   "p95_ms": 2668,
+   "last_outcome": "failed",
+   "last_at": "2026-12-18T15:08:00Z",
+   "last_run_id": 50322554217,
+   "last_run_attempt": 1,
+   "mixed_commits": 0
+  },
+  {
+   "repo": "versatile-sh/vtc",
    "framework": "go",
    "id": "0703a1feaad8328fcd86dfe99e8766b6",
    "spec": "github.com/versatile-sh/vtc/internal/net",
@@ -481,32 +506,6 @@
     "at": "2026-11-28T10:00:00Z",
     "until": "2027-01-15T00:00:00Z"
    }
-  },
-  {
-   "repo": "versatile-sh/vtc",
-   "framework": "playwright",
-   "id": "9dfa2ec86c9f9c35a6307b106fa2df0d",
-   "spec": "tests/cart.spec.ts",
-   "project": "firefox",
-   "title_path": [
-    "Cart",
-    "applies a discount code"
-   ],
-   "runs": 20,
-   "failed": 2,
-   "flaky": 5,
-   "skipped": 0,
-   "failure_rate": 0.1,
-   "flaky_rate": 0.25,
-   "p50_ms": 4212,
-   "p95_ms": 9317,
-   "last_outcome": "flaky",
-   "last_at": "2026-12-18T15:08:00Z",
-   "last_run_id": 50322554217,
-   "last_run_attempt": 1,
-   "quarantined": true,
-   "mixed_commits": 2,
-   "severity": "often"
   }
  ],
  "total": 20,

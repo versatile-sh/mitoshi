@@ -47,8 +47,16 @@ const Run = ({ repo, run: r, line }: { repo: string; run: PullRunInterface; line
           <Icon name={icons[line.tone] ?? 'info'} />
         </span>
         <h3 className="pr-wf-name">{line.text}</h3>
-        {r.total ? <RouteLink to={to({ tool: INTERFACE })}>Interface</RouteLink> : null}
-        {r.problems === null ? null : <RouteLink to={to({ tool: ACCESSIBILITY })}>Accessibility</RouteLink>}
+        {r.total ? (
+          <RouteLink className="goes" to={to({ tool: INTERFACE })}>
+            Interface
+          </RouteLink>
+        ) : null}
+        {r.problems === null ? null : (
+          <RouteLink className="goes" to={to({ tool: ACCESSIBILITY })}>
+            Accessibility
+          </RouteLink>
+        )}
       </header>
       <p className="pr-test-line muted">{factsOf(r, line)}</p>
     </section>

@@ -132,18 +132,6 @@ export const allowlist: Allow[] = [
     reason: 'The assistant thread is the scroller of a drawer exactly as tall as the screen.',
   },
   {
-    file: 'src/features/help/help.css',
-    rule: 'viewport-unit',
-    selector: '.help',
-    reason: 'The help panel is a drawer exactly as tall as the screen; its body scrolls inside.',
-  },
-  {
-    file: 'src/features/help/help.css',
-    rule: 'min-height-zero',
-    selector: '.help-body',
-    reason: 'The help body is the scroller of a drawer exactly as tall as the screen.',
-  },
-  {
     file: 'src/features/logs/logs.css',
     rule: 'contain-size',
     selector: '.lg-row',
@@ -408,12 +396,6 @@ export const allowlist: Allow[] = [
     reason: 'The dialog, drawer or popup of the ui-sdk is sized to the screen and scrolls inside by design.',
   },
   {
-    file: 'src/features/policy/policy.css',
-    rule: 'ragged-grid',
-    selector: '.pol-form',
-    reason: 'Form fields, not panels: a short last row of fields is the rhythm of a form.',
-  },
-  {
     file: 'src/ui/parts.css',
     rule: 'min-height-zero',
     selector: '.page:has(.cell[data-large]), .page :has(.cell[data-large])',
@@ -581,14 +563,7 @@ export const allowlist: Allow[] = [
   {
     file: 'src/features/board/board.css',
     rule: 'min-height-zero',
-    selector: '.board:not([data-column]) .board-content > :is(.cell, .stat, .ci-metrics)',
-    reason:
-      'A panel of the board is exactly as tall as its place, which never gets smaller than the least room of its kind; its body scrolls.',
-  },
-  {
-    file: 'src/features/board/board.css',
-    rule: 'min-height-zero',
-    selector: '.board-content > .ci-metrics, .board-pane .stat-tiles',
+    selector: '.board:not([data-column]) .board-content :is(.cell, .stat)',
     reason:
       'A panel of the board is exactly as tall as its place, which never gets smaller than the least room of its kind; its body scrolls.',
   },
@@ -610,6 +585,13 @@ export const allowlist: Allow[] = [
     rule: 'min-height-zero',
     selector: '.board-pane .stat > .spark',
     reason: 'The curve of a figure is a drawing without text that takes the height that is left.',
+  },
+  {
+    file: 'src/features/board/board.css',
+    rule: 'clip-fixed-size',
+    selector: '.board:not([data-column]) .cell-head > .cell-meta',
+    reason:
+      'What is said beside the title of a panel is left out whole when it has no room there: it moves to a second line, which is not shown.',
   },
   {
     file: 'src/features/board/gallery.css',
