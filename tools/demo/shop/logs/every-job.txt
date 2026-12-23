@@ -1,0 +1,84 @@
+== Set up job
+Current runner version: '2.335.1'
+##[group]Operating System
+Ubuntu
+24.04.4
+LTS
+##[endgroup]
+##[group]Runner Image
+Image: ubuntu-24.04
+Version: 20261207.214.1
+Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261207.214/images/ubuntu/Ubuntu2404-Readme.md
+##[endgroup]
+##[group]GITHUB_TOKEN Permissions
+Contents: read
+Metadata: read
+##[endgroup]
+Secret source: Actions
+@0.6 Prepare workflow directory
+Prepare all required actions
+Getting action download info
+@1.5 Complete job name: {job}
+
+== Get the code
+##[group]Run actions/checkout@v5
+with:
+  repository: versatile-sh/web-shop
+  token: ***
+  fetch-depth: 1
+  clean: true
+  persist-credentials: false
+##[endgroup]
+@0.2 Syncing repository: versatile-sh/web-shop
+##[group]Getting Git version info
+Working directory is '/home/runner/work/web-shop/web-shop'
+[command]/usr/bin/git version
+git version 2.52.0
+##[endgroup]
+@0.3 ##[group]Initializing the repository
+[command]/usr/bin/git init /home/runner/work/web-shop/web-shop
+Initialized empty Git repository in /home/runner/work/web-shop/web-shop/.git/
+[command]/usr/bin/git remote add origin https://github.com/versatile-sh/web-shop
+##[endgroup]
+@0.5 ##[group]Fetching the repository
+[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +{sha}:{ref}
+@2.1 From https://github.com/versatile-sh/web-shop
+ * [new ref]         {sha} -> {ref}
+##[endgroup]
+@2.2 ##[group]Checking out the ref
+[command]/usr/bin/git checkout --progress --force {ref}
+@2.7 HEAD is now at {sha7} {title}
+##[endgroup]
+
+== Set up Node
+##[group]Run actions/setup-node@v6
+with:
+  node-version: 24
+  check-latest: false
+  token: ***
+##[endgroup]
+@0.6 Attempting to resolve LTS alias from manifest...
+@1.9 Found in cache @ /opt/hostedtoolcache/node/24.12.0/x64
+@2.1 ##[group]Environment details
+@3.2 node: v24.12.0
+npm: 11.6.2
+##[endgroup]
+
+== Restore packages
+##[group]Run actions/cache/restore@v4
+with:
+  path: node_modules
+  key: packages-{run}
+  fail-on-cache-miss: true
+##[endgroup]
+@0.7 Cache hit for: packages-{run}
+@1.7 Received 58720256 of 187432960 (31.3%), 56.0 MBs/sec
+@2.7 Received 121634816 of 187432960 (64.9%), 58.0 MBs/sec
+@3.7 Received 187432960 of 187432960 (100.0%), 59.5 MBs/sec
+Cache Size: ~179 MB (187432960 B)
+[command]/usr/bin/tar -xf /home/runner/work/_temp/packages/cache.tzst -P -C /home/runner/work/web-shop/web-shop --use-compress-program unzstd
+@5.6 Cache restored successfully
+Cache restored from key: packages-{run}
+
+== Complete job
+Cleaning up orphan processes

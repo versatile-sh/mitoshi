@@ -133,7 +133,7 @@ func (w *world) checksOf(repo, sha string) []model.Check {
 		for _, j := range s.run.Jobs {
 			c := model.Check{
 				ID: j.ID, Name: j.Name, App: "GitHub Actions", Status: j.Status, Conclusion: j.Conclusion, StartedAt: j.StartedAt, CompletedAt: j.CompletedAt,
-				URL: j.URL, RunID: s.run.ID, JobID: j.ID, Required: !strings.HasPrefix(j.Name, "preview") && !strings.HasPrefix(j.Name, "bundle"),
+				URL: j.URL, RunID: s.run.ID, JobID: j.ID, Required: !strings.HasPrefix(j.Name, "bundle") && !strings.Contains(j.Name, "preview"),
 			}
 			if j.StartedAt != nil && j.CompletedAt != nil {
 				c.DurationS = j.CompletedAt.Sub(*j.StartedAt).Seconds()
@@ -194,6 +194,9 @@ func (w *world) PullRequestFiles(_ context.Context, repo string, number int, _ s
 }
 
 func bodyOf(p prSpec) string {
+	if p.body != "" {
+		return p.body
+	}
 	if strings.HasPrefix(p.author, "dependabot") {
 		return p.title + ".\n\nThe release notes list bug fixes and no breaking change."
 	}
@@ -201,22 +204,23 @@ func bodyOf(p prSpec) string {
 }
 
 type patch struct {
-	file string
-	text string
+	file  string
+	text  string
+	added bool
 }
 
 var goPatches = []patch{
-	{"internal/config/config.go", "@@ -31,7 +31,10 @@ func Load(path string) (Config, error) {\n \tdefer f.Close()\n-\tdata, err := io.ReadAll(f)\n+\tdata, err := io.ReadAll(io.LimitReader(f, maxSize+1))\n \tif err != nil {\n \t\treturn Config{}, err\n \t}\n+\tif len(data) > maxSize {\n+\t\treturn Config{}, errTooLarge\n+\t}\n \treturn parse(data)"},
-	{"internal/store/store.go", "@@ -88,6 +88,9 @@ func (s *Store) Close() error {\n \ts.mu.Lock()\n \tdefer s.mu.Unlock()\n+\tif s.closed {\n+\t\treturn nil\n+\t}\n \ts.closed = true\n \treturn s.db.Close()"},
-	{"internal/server/routes.go", "@@ -14,5 +14,6 @@ func routes(mux *http.ServeMux) {\n \tmux.HandleFunc(\"GET /healthz\", healthy)\n-\tmux.HandleFunc(\"GET /list\", list)\n+\tmux.HandleFunc(\"GET /v1/list\", list)\n+\tmux.HandleFunc(\"GET /v1/list/{id}\", one)\n }"},
-	{"internal/server/routes_test.go", "@@ -40,3 +40,12 @@ func TestList(t *testing.T) {\n+func TestOneIsNotFound(t *testing.T) {\n+\trec := get(t, \"/v1/list/none\")\n+\tif rec.Code != http.StatusNotFound {\n+\t\tt.Fatalf(\"code = %d\", rec.Code)\n+\t}\n+}\n+"},
+	{file: "internal/config/config.go", text: "@@ -31,7 +31,10 @@ func Load(path string) (Config, error) {\n \tdefer f.Close()\n-\tdata, err := io.ReadAll(f)\n+\tdata, err := io.ReadAll(io.LimitReader(f, maxSize+1))\n \tif err != nil {\n \t\treturn Config{}, err\n \t}\n+\tif len(data) > maxSize {\n+\t\treturn Config{}, errTooLarge\n+\t}\n \treturn parse(data)"},
+	{file: "internal/store/store.go", text: "@@ -88,6 +88,9 @@ func (s *Store) Close() error {\n \ts.mu.Lock()\n \tdefer s.mu.Unlock()\n+\tif s.closed {\n+\t\treturn nil\n+\t}\n \ts.closed = true\n \treturn s.db.Close()"},
+	{file: "internal/server/routes.go", text: "@@ -14,5 +14,6 @@ func routes(mux *http.ServeMux) {\n \tmux.HandleFunc(\"GET /healthz\", healthy)\n-\tmux.HandleFunc(\"GET /list\", list)\n+\tmux.HandleFunc(\"GET /v1/list\", list)\n+\tmux.HandleFunc(\"GET /v1/list/{id}\", one)\n }"},
+	{file: "internal/server/routes_test.go", text: "@@ -40,3 +40,12 @@ func TestList(t *testing.T) {\n+func TestOneIsNotFound(t *testing.T) {\n+\trec := get(t, \"/v1/list/none\")\n+\tif rec.Code != http.StatusNotFound {\n+\t\tt.Fatalf(\"code = %d\", rec.Code)\n+\t}\n+}\n+"},
 }
 
 var webPatches = []patch{
-	{"src/list/List.tsx", "@@ -12,7 +12,9 @@ export const List = ({ rows }: Props) => {\n-  const shown = rows.slice(0, 20)\n+  const [open, setOpen] = useState(false)\n+  const shown = open ? rows : rows.slice(0, 20)\n   return (\n     <ul>\n       {shown.map((r) => (\n         <Row key={r.id} row={r} />\n       ))}"},
-	{"src/list/List.test.tsx", "@@ -20,3 +20,9 @@ describe('List', () => {\n+  it('shows twenty rows before it is opened', () => {\n+    render(<List rows={many(40)} />)\n+    expect(screen.getAllByRole('listitem')).toHaveLength(20)\n+  })\n+"},
-	{"src/form/validate.ts", "@@ -5,6 +5,8 @@ export const validate = (v: Values) => {\n   const errors: Errors = {}\n-  if (!v.name) errors.name = 'required'\n+  if (!v.name.trim()) errors.name = 'required'\n+  if (v.name.length > 80) errors.name = 'too long'\n   return errors\n }"},
-	{"package.json", "@@ -18,5 +18,5 @@\n   \"scripts\": {\n     \"build\": \"vite build\",\n-    \"test\": \"vitest\"\n+    \"test\": \"vitest run\"\n   },"},
+	{file: "src/list/List.tsx", text: "@@ -12,7 +12,9 @@ export const List = ({ rows }: Props) => {\n-  const shown = rows.slice(0, 20)\n+  const [open, setOpen] = useState(false)\n+  const shown = open ? rows : rows.slice(0, 20)\n   return (\n     <ul>\n       {shown.map((r) => (\n         <Row key={r.id} row={r} />\n       ))}"},
+	{file: "src/list/List.test.tsx", text: "@@ -20,3 +20,9 @@ describe('List', () => {\n+  it('shows twenty rows before it is opened', () => {\n+    render(<List rows={many(40)} />)\n+    expect(screen.getAllByRole('listitem')).toHaveLength(20)\n+  })\n+"},
+	{file: "src/form/validate.ts", text: "@@ -5,6 +5,8 @@ export const validate = (v: Values) => {\n   const errors: Errors = {}\n-  if (!v.name) errors.name = 'required'\n+  if (!v.name.trim()) errors.name = 'required'\n+  if (v.name.length > 80) errors.name = 'too long'\n   return errors\n }"},
+	{file: "package.json", text: "@@ -18,5 +18,5 @@\n   \"scripts\": {\n     \"build\": \"vite build\",\n-    \"test\": \"vitest\"\n+    \"test\": \"vitest run\"\n   },"},
 }
 
 func patchesOf(r *simRepo, p prSpec) []model.PRFile {
@@ -227,9 +231,16 @@ func patchesOf(r *simRepo, p prSpec) []model.PRFile {
 	}
 	rng := rngOf(r.full, "files", p.branch)
 	n := 1 + rng.IntN(len(pool))
-	out := make([]model.PRFile, 0, n)
-	for _, i := range rng.Perm(len(pool))[:n] {
+	order := rng.Perm(len(pool))[:n]
+	if p.patches != nil {
+		pool, order = p.patches, rng.Perm(len(p.patches))
+	}
+	out := make([]model.PRFile, 0, len(order))
+	for _, i := range order {
 		f := model.PRFile{Filename: pool[i].file, Status: "modified", Patch: pool[i].text}
+		if pool[i].added {
+			f.Status = "added"
+		}
 		for _, line := range strings.Split(pool[i].text, "\n") {
 			switch {
 			case strings.HasPrefix(line, "+"):
