@@ -1,0 +1,227 @@
+{
+ "framework": "cypress",
+ "source": "cypress-results",
+ "unavailable": [
+  "attempt_errors",
+  "attempt_durations",
+  "steps",
+  "step_times",
+  "workers",
+  "run_status",
+  "not_run"
+ ],
+ "test": {
+  "id": "54cbd51f5e90328ae67f1f275cbe5471",
+  "spec": "cypress/e2e/home.cy.ts",
+  "project": "chrome",
+  "title_path": [
+   "Home page",
+   "matches the baseline"
+  ],
+  "outcome": "failed",
+  "duration_ms": 7020,
+  "retries": 2,
+  "media_count": 12,
+  "pictures": 12,
+  "failure": "unknown"
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "failed",
+   "started_at": null,
+   "duration_ms": null,
+   "worker": null,
+   "parallel": null,
+   "machine": "cypress-results",
+   "errors": [],
+   "steps": [],
+   "media": [
+    {
+     "id": "dea889138964049ffd5c9e289cd11c11",
+     "kind": "image",
+     "name": "Home page -- matches the baseline (failed).png",
+     "content_type": "image/png",
+     "size_bytes": 61240,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    },
+    {
+     "id": "9e8cc50838a965c6620e2a90bc0e0336",
+     "kind": "image",
+     "name": "home.png",
+     "group": "home",
+     "role": "expected",
+     "content_type": "image/png",
+     "size_bytes": 90112,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    },
+    {
+     "id": "f283373cd100a487c285d329f3509846",
+     "kind": "image",
+     "name": "home.png",
+     "group": "home",
+     "role": "actual",
+     "content_type": "image/png",
+     "size_bytes": 90544,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    },
+    {
+     "id": "8c8d4f0e7971e54c16f137f81357d441",
+     "kind": "image",
+     "name": "home.png",
+     "group": "home",
+     "role": "diff",
+     "content_type": "image/png",
+     "size_bytes": 14208,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    }
+   ]
+  },
+  {
+   "retry": 1,
+   "status": "failed",
+   "started_at": null,
+   "duration_ms": null,
+   "worker": null,
+   "parallel": null,
+   "machine": "cypress-results",
+   "errors": [],
+   "steps": [],
+   "media": [
+    {
+     "id": "0288a04cf0a892debc347c8a6508c5b7",
+     "kind": "image",
+     "name": "Home page -- matches the baseline (failed) (attempt 2).png",
+     "content_type": "image/png",
+     "size_bytes": 61240,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    },
+    {
+     "id": "d3798a192bb6d8d4e292dba824f79867",
+     "kind": "image",
+     "name": "home.png",
+     "group": "home",
+     "role": "expected",
+     "content_type": "image/png",
+     "size_bytes": 90112,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    },
+    {
+     "id": "f01f561d1a3aca0091c73725bee16f1c",
+     "kind": "image",
+     "name": "home (attempt 2).png",
+     "group": "home",
+     "role": "actual",
+     "content_type": "image/png",
+     "size_bytes": 90544,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    },
+    {
+     "id": "2b556330125b3b022094164b92bac362",
+     "kind": "image",
+     "name": "home (attempt 2).png",
+     "group": "home",
+     "role": "diff",
+     "content_type": "image/png",
+     "size_bytes": 14208,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    }
+   ]
+  },
+  {
+   "retry": 2,
+   "status": "failed",
+   "started_at": null,
+   "duration_ms": null,
+   "worker": null,
+   "parallel": null,
+   "machine": "cypress-results",
+   "errors": [
+    {
+     "message": "The 'home' image is different. Threshold limit of '0.01' exceeded: '0.037'",
+     "stack": "    at Context.eval (cypress/e2e/home.cy.ts:9:8)",
+     "file": "cypress/e2e/home.cy.ts",
+     "line": 9
+    }
+   ],
+   "steps": [],
+   "media": [
+    {
+     "id": "5cb8dae834d5087f8552d69ff1aab680",
+     "kind": "image",
+     "name": "Home page -- matches the baseline (failed) (attempt 3).png",
+     "content_type": "image/png",
+     "size_bytes": 61240,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    },
+    {
+     "id": "316cb5a551e5ddf18cf659ca5dd9e6cf",
+     "kind": "image",
+     "name": "home.png",
+     "group": "home",
+     "role": "expected",
+     "content_type": "image/png",
+     "size_bytes": 90112,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    },
+    {
+     "id": "aed1eb72ecf0f11ad2d23dca349e0a72",
+     "kind": "image",
+     "name": "home (attempt 3).png",
+     "group": "home",
+     "role": "actual",
+     "content_type": "image/png",
+     "size_bytes": 90544,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    },
+    {
+     "id": "f46bcd086548b40e42879060a16c3094",
+     "kind": "image",
+     "name": "home (attempt 3).png",
+     "group": "home",
+     "role": "diff",
+     "content_type": "image/png",
+     "size_bytes": 14208,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    }
+   ],
+   "fingerprint": "e2eafb7476138866"
+  }
+ ],
+ "spec_media": [
+  {
+   "id": "15fe9e64bbb76a7b4fb96a8743f1daeb",
+   "kind": "video",
+   "name": "home.cy.ts.mp4",
+   "content_type": "video/mp4",
+   "size_bytes": 2204110,
+   "inline": true,
+   "available": true,
+   "expires_at": "2027-03-18T15:20:00Z"
+  }
+ ]
+}

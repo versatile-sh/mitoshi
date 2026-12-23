@@ -1,0 +1,144 @@
+{
+ "framework": "cypress",
+ "source": "cypress-results",
+ "unavailable": [
+  "attempt_errors",
+  "attempt_durations",
+  "steps",
+  "step_times",
+  "workers",
+  "run_status",
+  "not_run"
+ ],
+ "test": {
+  "id": "7d5ac5fdf4f8a6699862a8ba36847f05",
+  "spec": "cypress/e2e/home.cy.ts",
+  "project": "chrome",
+  "title_path": [
+   "Home page",
+   "shows the new prices"
+  ],
+  "outcome": "failed",
+  "duration_ms": 6410,
+  "retries": 2,
+  "media_count": 5,
+  "pictures": 5,
+  "failure": "unknown"
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "failed",
+   "started_at": null,
+   "duration_ms": null,
+   "worker": null,
+   "parallel": null,
+   "machine": "cypress-results",
+   "errors": [],
+   "steps": [],
+   "media": [
+    {
+     "id": "6357fdc34d46afb4cde49ee830efab50",
+     "kind": "image",
+     "name": "Home page -- shows the new prices (failed).png",
+     "content_type": "image/png",
+     "size_bytes": 61240,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    }
+   ]
+  },
+  {
+   "retry": 1,
+   "status": "failed",
+   "started_at": null,
+   "duration_ms": null,
+   "worker": null,
+   "parallel": null,
+   "machine": "cypress-results",
+   "errors": [],
+   "steps": [],
+   "media": [
+    {
+     "id": "08d281e2d99f237cda0f126f17491eb8",
+     "kind": "image",
+     "name": "Home page -- shows the new prices (failed) (attempt 2).png",
+     "content_type": "image/png",
+     "size_bytes": 61240,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    }
+   ]
+  },
+  {
+   "retry": 2,
+   "status": "failed",
+   "started_at": null,
+   "duration_ms": null,
+   "worker": null,
+   "parallel": null,
+   "machine": "cypress-results",
+   "errors": [
+    {
+     "message": "Image was 3.71% different from saved snapshot with 37990 different pixels.",
+     "stack": "    at Context.eval (cypress/e2e/home.cy.ts:16:8)",
+     "file": "cypress/e2e/home.cy.ts",
+     "line": 16
+    }
+   ],
+   "steps": [],
+   "media": [
+    {
+     "id": "5216c9971d83e872c835d5b151b3bb14",
+     "kind": "image",
+     "name": "Home page -- shows the new prices (failed) (attempt 3).png",
+     "content_type": "image/png",
+     "size_bytes": 61240,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    },
+    {
+     "id": "56053062a064383c209553c33b024994",
+     "kind": "image",
+     "name": "shows the new prices.snap.png",
+     "group": "shows the new prices",
+     "role": "expected",
+     "content_type": "image/png",
+     "size_bytes": 90112,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    },
+    {
+     "id": "ef2ee0eba24e25c463971f8f5696d6e7",
+     "kind": "image",
+     "name": "shows the new prices.diff.png",
+     "group": "shows the new prices",
+     "role": "diff",
+     "composite": true,
+     "content_type": "image/png",
+     "size_bytes": 270336,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    }
+   ],
+   "fingerprint": "9e4b888b1decba6a"
+  }
+ ],
+ "spec_media": [
+  {
+   "id": "15fe9e64bbb76a7b4fb96a8743f1daeb",
+   "kind": "video",
+   "name": "home.cy.ts.mp4",
+   "content_type": "video/mp4",
+   "size_bytes": 2204110,
+   "inline": true,
+   "available": true,
+   "expires_at": "2027-03-18T15:20:00Z"
+  }
+ ]
+}

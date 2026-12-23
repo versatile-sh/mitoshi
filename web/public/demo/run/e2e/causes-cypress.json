@@ -23,7 +23,55 @@
      "failure": "unknown"
     }
    ]
+  },
+  {
+   "id": "9e4b888b1decba6a",
+   "framework": "cypress",
+   "error": {
+    "message": "Image was 3.71% different from saved snapshot with 37990 different pixels.",
+    "stack": "    at Context.eval (cypress/e2e/home.cy.ts:16:8)",
+    "file": "cypress/e2e/home.cy.ts",
+    "line": 16
+   },
+   "total": 1,
+   "tests": [
+    {
+     "id": "7d5ac5fdf4f8a6699862a8ba36847f05",
+     "spec": "cypress/e2e/home.cy.ts",
+     "project": "chrome",
+     "title_path": [
+      "Home page",
+      "shows the new prices"
+     ],
+     "outcome": "failed",
+     "failure": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "e2eafb7476138866",
+   "framework": "cypress",
+   "error": {
+    "message": "The 'home' image is different. Threshold limit of '0.01' exceeded: '0.037'",
+    "stack": "    at Context.eval (cypress/e2e/home.cy.ts:9:8)",
+    "file": "cypress/e2e/home.cy.ts",
+    "line": 9
+   },
+   "total": 1,
+   "tests": [
+    {
+     "id": "54cbd51f5e90328ae67f1f275cbe5471",
+     "spec": "cypress/e2e/home.cy.ts",
+     "project": "chrome",
+     "title_path": [
+      "Home page",
+      "matches the baseline"
+     ],
+     "outcome": "failed",
+     "failure": "unknown"
+    }
+   ]
   }
  ],
- "total": 1
+ "total": 3
 }
