@@ -8,8 +8,8 @@ describe('setupFallback', () => {
     expect(setupFallback('/setup?token=abc')).toEqual({ mode: 'server', repos: [] })
   })
 
-  it.each(['', '/', '/login', '/repos', '/settings'])('does not stand in for the config on %j', (hash) => {
-    expect(setupFallback(hash)).toBeNull()
+  it.each(['/', '/login', '/repos', '/settings'])('does not stand in for the config on %j', (at) => {
+    expect(setupFallback(at)).toBeNull()
   })
 })
 

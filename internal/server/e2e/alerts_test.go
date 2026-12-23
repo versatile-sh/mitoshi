@@ -183,7 +183,7 @@ func TestABrokenTestIsToldOnceAlsoWithARestart(t *testing.T) {
 			}
 			first := all[0]
 			if b := first.BrokenTests; first.Event != notify.EventBrokenTest || b.Total != 1 || b.Tests[0].Title != "shop › pay" || b.Tests[0].FailingSince.ID != 2 ||
-				b.Tests[0].URL != "https://mitoshi.example.com/#/tests/results/o/r/test/"+b.Tests[0].ID {
+				b.Tests[0].URL != "https://mitoshi.example.com/tests/results/o/r/test/"+b.Tests[0].ID {
 				t.Errorf("message = %+v", first)
 			}
 		})

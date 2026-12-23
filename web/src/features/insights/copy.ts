@@ -1,3 +1,4 @@
+import { linkTo } from '../../app/address'
 import { runHref } from '../../app/route'
 import { duration, plural, usd } from '../../lib/format'
 import type { Finding } from '../../model/types'
@@ -5,8 +6,8 @@ import { detailsOf, plainTitle } from '../run/insight'
 import { costOf, fixOf, happenedOf, matterOf, readable, titleOf } from './explain'
 import { detectorNames, type Insight } from './types'
 
-/** Where the prompt points: `base` is the absolute address of the app page that run links hang from. */
-export type CopyContext = { base: string; repo?: string; runs?: number }
+/** What the prompt says of the page it was copied from. */
+export type CopyContext = { repo?: string; runs?: number }
 
 type RunPointer = { repo: string; id: number; attempt: number }
 
@@ -27,21 +28,18 @@ type Subject = {
 
 const INSTRUCTION = "Apply the fix in this repository's workflows or code and explain the change."
 
-/** The address of the current page without its hash, the base of every absolute run link. */
-export const pageBase = (): string => `${location.origin}${location.pathname}${location.search}`
-
 const line = (label: string, value: string | undefined | null): string => (value ? `${label}: ${value}` : '')
 
 const bullets = (items: string[]): string => items.map((s) => `- ${s}`).join('\n')
 
 const section = (head: string, body: string): string => (body.trim() ? `${head}\n${body.trim()}` : '')
 
-const runLinks = (s: Subject, base: string): string[] => {
+const runLinks = (s: Subject): string[] => {
   const run = s.run
   if (!run) return []
   const f = s.finding
   const job = f?.job_id
-  const at = (extra: { job?: number; step?: number }): string => `${base}${runHref(run, extra)}`
+  const at = (extra: { job?: number; step?: number }): string => linkTo(runHref(run, extra))
   return [
     `Worst run: #${run.id} ${at({})}`,
     ...(job ? [`Job: ${at({ job })}`] : []),
@@ -59,7 +57,7 @@ const render = (s: Subject, ctx: CopyContext): string => {
     line('Severity', s.severity),
     line('Confidence', s.confidence),
   ].filter(Boolean)
-  const evidence = [...s.evidence, s.seen, ...runLinks(s, ctx.base)].filter(Boolean)
+  const evidence = [...s.evidence, s.seen, ...runLinks(s)].filter(Boolean)
   const matter = f ? matterOf(f) : ''
   const why = [matter, s.cost, s.yields].filter(Boolean).join(' ')
   const fixBody = [
@@ -110,10 +108,10 @@ const subjectOfInsight = (i: Insight): Subject => {
 }
 
 /** A self-contained prompt for an AI coding agent that fixes one insight; absent parts are left out. */
-export const insightMarkdown = (i: Insight, ctx: CopyContext): string => render(subjectOfInsight(i), ctx)
+export const insightMarkdown = (i: Insight, ctx: CopyContext = {}): string => render(subjectOfInsight(i), ctx)
 
 /** The same prompt for one finding of one run. */
-export const findingMarkdown = (f: Finding, run: RunPointer, ctx: CopyContext): string => {
+export const findingMarkdown = (f: Finding, run: RunPointer, ctx: CopyContext = {}): string => {
   const cost = costOf(f)
   return render(
     {

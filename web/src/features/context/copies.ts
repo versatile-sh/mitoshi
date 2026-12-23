@@ -1,3 +1,4 @@
+import { linkTo } from '../../app/address'
 import type { JobView, RunView } from '../../model/types'
 import type { Failure } from '../diagnosis/types'
 import type { E2ECauses } from '../e2e/types'
@@ -18,8 +19,8 @@ export type Reads = {
   test: (thing: Extract<Thing, { kind: 'test' }>) => Promise<TestFacts>
 }
 
-/** What a copy starts from: the thing, what is known of it, the page it is on and, for a line, its text. */
-export type Source = { thing: Thing; held: Held; page: string; line: string }
+/** What a copy starts from: the thing, what is known of it and, for a line, its text. */
+export type Source = { thing: Thing; held: Held; line: string }
 
 const LOG_LINES = 200
 
@@ -98,7 +99,7 @@ export const copyOf = (what: CopyKind, from: Source, read: Reads): string | Prom
   const { thing, held } = from
   switch (what) {
     case 'link':
-      return new URL(thing.href, from.page).href
+      return linkTo(thing.href)
     case 'line':
       return from.line || nothing()
     case 'branch':

@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react'
+import { isPage } from '../app/route'
 import { safeHref } from '../lib/safeHref'
 import { Icon, type IconName } from './Icon'
 import { RouteLink } from './RouteLink'
@@ -44,21 +45,22 @@ export type LinkButtonProps = Omit<HTMLAttributes<HTMLElement>, 'children'> & {
   children?: ReactNode
   external?: boolean
   apart?: boolean
+  anew?: boolean
   label?: string
   variant?: ButtonVariant
   onNavigate?: () => void
   download?: boolean | string
 }
 
-const isRoute = (href: string, external: boolean | undefined): boolean => !external && href.startsWith('#')
-
-/** A button that navigates (ghost unless `variant` says otherwise): a router button for `/` targets, a real link for external and server addresses; `apart` opens a page of this server in a new tab. */
+/** A button that navigates (ghost unless `variant` says otherwise): through the router to a page of the app, as a real link to an external address and to a file or an answer of the server.
+ * `apart` opens a page in a new tab, `anew` loads the app again with it, as after a sign-in. */
 export const LinkButton = ({
   href,
   icon,
   children,
   external,
   apart,
+  anew,
   label,
   variant = 'ghost',
   download,
@@ -72,7 +74,7 @@ export const LinkButton = ({
       {children ? <span className="btn-label">{children}</span> : null}
     </>
   )
-  if (isRoute(href, external))
+  if (!external && !apart && !anew && isPage(href))
     return (
       <RouteLink
         to={href}
