@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createStore } from '../app/store'
 import type { LiveEvent } from '../model/types'
-import { hearNews, readAgain, readTold, takeTold } from './answers'
+import { hearNews, readAgain, readShown, readTold, takeTold } from './answers'
 import { api, setTransport } from './api'
 import { createTransport } from './transport'
 
@@ -203,6 +203,35 @@ describe('a person who refreshes', () => {
     await settle()
     expect(seen.map((s) => s.read)).toEqual([null, 'fresh', 'held'])
     expect(dataOf(store, 'pr')).toEqual({ n: 3 })
+  })
+})
+
+const afterAPageBefore = async () => {
+  answers['sync'] = () => ({ body: [] })
+  answers['trends'] = () => ({ body: [] })
+  const store = createStore()
+  await store.dispatch(api.endpoints.sync.initiate({ org: '' }))
+  const left = store.dispatch(api.endpoints.trends.initiate({ repo: 'o/a' }))
+  await left
+  left.unsubscribe()
+  seen.length = 0
+  return store
+}
+
+describe('a timer that reads the page again', () => {
+  it('asks for what is on screen and leaves the page before ready to be shown again', async () => {
+    const store = await afterAPageBefore()
+    store.dispatch(readShown())
+    await settle()
+    expect(seen).toEqual([{ path: 'sync', read: null }])
+    expect(api.endpoints.trends.select({ repo: 'o/a' })(store.getState()).data).toEqual([])
+  })
+
+  it('leaves out what was read a moment ago', async () => {
+    const store = await afterAPageBefore()
+    store.dispatch(readShown(5000))
+    await settle()
+    expect(seen).toEqual([])
   })
 })
 
