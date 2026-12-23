@@ -85,7 +85,6 @@ export const JobDetail = ({
       <Detail
         id="job"
         title={job.name}
-        meta={job.runner_name || job.os || undefined}
         data={job}
         picked={picked}
         closes={closes}

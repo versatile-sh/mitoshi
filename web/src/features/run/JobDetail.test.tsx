@@ -202,6 +202,28 @@ describe('JobDetail', () => {
       expect(html).toContain('<dt>Memory peak</dt>')
       expect(html).not.toContain('not measured for this job')
     })
+
+    it('says what the disk moved in the same figure as its wait', () => {
+      const read = { read_bytes: 3_865_470_566, write_bytes: 1_073_741_824 }
+      const moved = render({ over: { footprint: { ...footprint, ...read } } })
+      expect(moved).toMatch(/Disk wait<.*1\.0%<span class="muted"> 3\.6 GB read, 1\.0 GB written</)
+      expect(html).not.toContain(' read, ')
+    })
+  })
+
+  describe('its runner', () => {
+    const labels = ['ubuntu-latest']
+    const html = render({ over: { labels, runner_name: 'GitHub Actions 1000046125' } })
+
+    it('stands with the figures in the words of the workflow, with the machine in a tooltip', () => {
+      expect(html).toContain('>ubuntu-latest</dd>')
+      expect(html).toContain('aria-description="The machine: GitHub Actions 1000046125"')
+    })
+
+    it('takes no room from the name in the head', () => {
+      expect(html).not.toContain('cell-meta')
+      expect(render({ over: { labels } })).not.toContain('The machine')
+    })
   })
 
   it('says why a skipped job has no steps', () => {

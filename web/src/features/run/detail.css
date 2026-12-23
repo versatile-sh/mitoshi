@@ -11,17 +11,7 @@
   flex-wrap: nowrap;
 }
 .job-detail .cell-title {
-  flex: 0 1 auto;
-}
-.job-detail .cell-head:not(:has(> .cell-meta)) > .cell-title {
   flex: 1 1 auto;
-}
-.job-detail .cell-meta {
-  flex: 1 1 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  overflow-wrap: normal;
 }
 .job-detail .cell-actions {
   flex: none;
@@ -31,6 +21,11 @@
 }
 .job-views .segmented-item {
   padding-inline: var(--space-1);
+}
+@container job (inline-size < 46rem) {
+  .job-views .segmented {
+    --seg-w: 4.5rem;
+  }
 }
 @container job (inline-size < 38rem) {
   .job-detail .cell-head {
@@ -48,14 +43,6 @@
   }
   .job-detail .job-views + * {
     margin-inline-start: auto;
-  }
-}
-@container job (inline-size < 24rem) {
-  .job-detail .cell-meta {
-    display: none;
-  }
-  .cell-actions > .job-views > .segmented-host > .segmented {
-    --seg-w: 4.5rem;
   }
 }
 .sheet-views {
@@ -88,6 +75,9 @@
   grid-template-columns: repeat(auto-fill, minmax(6.75rem, 1fr));
   gap: var(--space-3);
   margin: 0;
+}
+.job-facts > .is-wide {
+  grid-column: span 2;
 }
 .job-facts dt {
   color: var(--muted);
