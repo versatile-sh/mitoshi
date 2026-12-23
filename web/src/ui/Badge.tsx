@@ -63,7 +63,7 @@ export const StatusIcon = ({
 }) => {
   const look = statusLook(status, conclusion)
   return (
-    <Tooltip title={look.label}>
+    <Tooltip title={look.label} described={false}>
       {({ onPointerEnter, onPointerLeave }) => (
         <span
           className={`status-icon tone-${look.tone}`}

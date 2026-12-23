@@ -32,6 +32,7 @@ export type TooltipProps = {
   align?: TooltipAlign
   disabled?: boolean
   whenCut?: boolean
+  described?: boolean
   children: (bind: TooltipBind) => ReactNode
 }
 
@@ -107,7 +108,32 @@ export const isCut = (el: Clipped): boolean => {
   return text.scrollWidth > text.clientWidth
 }
 
-/** The one tooltip primitive: opens after 600 ms, closes after 100 ms, one at a time, never on touch. With `whenCut` it only speaks when its text did not fit. */
+type ShownProps = Pick<TooltipProps, 'title' | 'description'> & {
+  id: string
+  spot: Spot
+  placement: TooltipPlacement
+  align: TooltipAlign
+  disabled: boolean
+}
+
+const Shown = ({ id, spot, placement, align, disabled, title, description }: ShownProps) => {
+  const open = useSyncExternalStore(
+    subscribeTooltip,
+    () => isTooltipOpen(id),
+    () => false,
+  )
+  const shown = useLinger(open && !disabled, MOTION.out)
+  if (!shown) return null
+  return (
+    <Bubble spot={spot} placement={placement} align={align} closing={!open || disabled}>
+      <span className="tip-title">{title}</span>
+      {description ? <span className="tip-text">{description}</span> : null}
+    </Bubble>
+  )
+}
+
+/** The one tooltip primitive: opens after 600 ms, closes after 100 ms, one at a time, never on touch. With `whenCut` it only speaks when its text did not fit.
+ * `described` off is for a text that its element says already, so that nobody hears it twice. */
 export const Tooltip = ({
   title,
   description,
@@ -115,20 +141,14 @@ export const Tooltip = ({
   align = 'center',
   disabled = false,
   whenCut = false,
+  described = true,
   children,
 }: TooltipProps) => {
   const id = useId()
-  const target = useRef<HTMLElement | null>(null)
   const [spot, setSpot] = useState<Spot | null>(null)
-  const open = useSyncExternalStore(
-    subscribeTooltip,
-    () => isTooltipOpen(id),
-    () => false,
-  )
-  const shown = useLinger(open && !disabled, MOTION.out)
+  const told = described && !disabled
   const arm = (el: HTMLElement) => {
     if (whenCut && !isCut(el)) return
-    target.current = el
     setSpot(spotOf(el, placement, align))
     requestOpen(id)
   }
@@ -143,23 +163,18 @@ export const Tooltip = ({
       arm(e.currentTarget)
     },
     onBlur: () => closeNow(),
-    'aria-describedby': disabled ? undefined : `${id}-d`,
+    'aria-describedby': told ? `${id}-d` : undefined,
   }
   return (
     <>
       {children(bind)}
-      {disabled ? null : (
+      {told ? (
         <span id={`${id}-d`} hidden>
           {title}
           {description ? `. ${typeof description === 'string' ? description : ''}` : ''}
         </span>
-      )}
-      {shown && spot ? (
-        <Bubble spot={spot} placement={placement} align={align} closing={!open || disabled}>
-          <span className="tip-title">{title}</span>
-          {description ? <span className="tip-text">{description}</span> : null}
-        </Bubble>
       ) : null}
+      {spot ? <Shown {...{ id, spot, placement, align, disabled, title, description }} /> : null}
     </>
   )
 }
