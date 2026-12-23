@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs jobs of the CI on GitHub for the branch of the folder it is called from, waits for them, and prints what failed.
-# Usage: on-github.sh <jobs, with commas between them> [files of web/e2e, for layout-integrity]
+# Usage: on-github.sh <jobs, with commas between them, or all> [files of web/e2e, for layout-integrity]
 # It pushes nothing: push the branch first. It ends with 0 when every job passed, and with 1 when one did not.
 set -euo pipefail
 
@@ -13,7 +13,11 @@ for spec in "$@"; do
   spec=${spec##*/}
   specs+=("${spec%.e2e.ts}.e2e.ts")
 done
-tools/gate/asked.sh "$only" "${specs[@]}"
+if [ "$only" = all ] && [ ${#specs[@]} = 0 ]; then
+  only=
+else
+  tools/gate/asked.sh "$only" "${specs[@]}"
+fi
 
 repo=$(git remote get-url origin | sed -E 's|^.*github\.com[:/]||; s|\.git$||')
 branch=$(git symbolic-ref --short HEAD)
@@ -28,7 +32,7 @@ fi
 started=$(gh workflow run ci.yml -R "$repo" --ref "$branch" -f only="$only" -f specs="${specs[*]}")
 run=${started##*/actions/runs/}
 [[ $run =~ ^[0-9]+$ ]] || { echo "gh did not print the address of the run; update gh, or look for the run on GitHub: ${started}" >&2; exit 2; }
-echo "https://github.com/$repo/actions/runs/$run runs $only${specs[*]:+ (${specs[*]})} of $branch at ${commit:0:8}"
+echo "https://github.com/$repo/actions/runs/$run runs ${only:-every job}${specs[*]:+ (${specs[*]})} of $branch at ${commit:0:8}"
 
 # GitHub does not count a question whose answer is the same as before.
 kept=$(mktemp -d)
@@ -51,7 +55,7 @@ jq -r --arg only "$only" '
   def took: ((.completed_at | fromdate) - (.started_at | fromdate)) | "\(. / 60 | floor)m\(. % 60)s";
   all(.[]; .conclusion | IN("success", "skipped")) as $green
   | (map(select(.conclusion == "success") | "\(.name) \(took)") | select(. != []) | "passed: \(join(", "))"),
-    (map(select(.conclusion == "skipped" and (.name | IN($only | split(",")[]))) | .name) | select(. != [])
+    (map(select(.conclusion == "skipped" and .name != "judge" and ($only == "" or (.name | IN($only | split(",")[])))) | .name) | select(. != [])
       | "not run: \(join(", ")), because \(if $green then "an earlier run with the same inputs is green, the job plan names it" else "a job before it is red" end)")' <<< "$jobs"
 if [ "$verdict" = cancelled ]; then
   echo "Somebody cancelled the run. Do not start it again before you know why."
