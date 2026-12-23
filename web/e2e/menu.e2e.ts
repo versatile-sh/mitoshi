@@ -19,7 +19,7 @@ const boxesOf = (page: Page, ...selectors: string[]) =>
     selectors,
   )
 
-const HEAD = ['.page-title', '.page-views']
+const HEAD = ['.crumb[aria-current] .crumb-text', '.page-views']
 
 const watchHead = (page: Page) =>
   page.evaluate((all) => {
