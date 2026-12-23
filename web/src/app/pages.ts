@@ -271,7 +271,7 @@ const tabCode = (route: Route): Loaded[] => {
     case 'run':
       return route.tab === 'tests' && !route.tests?.replay ? [RunTests] : []
     case 'pr':
-      return route.tab === 'pipeline' ? [PrPipeline] : []
+      return route.tab === 'pipeline' || route.tab === 'timeline' ? [PrPipeline] : []
     case 'settings':
       return oneOf(settingsParts, route.tab)
     default:
