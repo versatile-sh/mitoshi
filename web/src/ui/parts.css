@@ -994,7 +994,7 @@ a.row-link {
   position: relative;
 }
 :where(.dt tbody tr, li, article, .stat):where(:has(.row-link))
-  :where(.btn, a, button, label, input, select, [role='button']):not(.row-link) {
+  :where(.btn, a, button, label, input:not([role='switch']), select, [role='button']):not(.row-link) {
   position: relative;
   z-index: var(--z-float);
 }
