@@ -75,16 +75,20 @@ def differences(vxtest, go):
 
 
 def refuse(lines):
-    """Ends the step with an error for each line, or goes on when there is none."""
+    """Ends the step with an error for each line and without the kept results, or goes on when there is no line."""
+    if not lines:
+        return
     for line in lines:
         print(f"::error::{line}")
-    if lines:
-        sys.exit(1)
+    forget_results()
+    sys.exit(1)
 
 
 def main():
     os.chdir(ROOT)
     KEPT.mkdir(parents=True, exist_ok=True)
+    before = int(COUNT.read_text()) if COUNT.exists() else 0
+    COUNT.write_text(str(before))
     if os.environ.get("GITHUB_ACTIONS"):
         os.environ["VXTEST_CACHE"] = str(results_of_this_week())
     with tempfile.TemporaryDirectory() as work:
@@ -98,14 +102,10 @@ def main():
     kept = sum(one["cached"] for one in packages)
     line = f"{len(said):,} tests passed or were skipped in {len(packages)} packages; {kept} packages had passed in an earlier run and read the same now"
 
-    before = int(COUNT.read_text()) if COUNT.exists() else 0
-    if os.environ.get("FRESH") == "true" or len(said) < before:
-        if len(said) < before:
-            print(f"The run before had {before:,} tests, this one has {len(said):,}: go test runs them as well")
-        if differ := differences(said | {(one["package"], ""): one["outcome"] for one in packages}, go_test()):
-            forget_results()
-            COUNT.write_text(str(before))
-            refuse(differ)
+    if len(said) < before:
+        print(f"The run before had {before:,} tests, this one has {len(said):,}: go test runs them as well", flush=True)
+    if len(said) < before or os.environ.get("FRESH") == "true":
+        refuse(differences(said | {(one["package"], ""): one["outcome"] for one in packages}, go_test()))
         line += "; go test says the same about each"
     print(line)
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
