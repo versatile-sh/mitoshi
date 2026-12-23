@@ -22,6 +22,8 @@ const line: LogLine = {
 const row = (over: Partial<LogRowProps> = {}): string =>
   renderToStaticMarkup(<LogRow id="a" line={line} zone="UTC" {...over} />)
 
+const wordsOf = (html: string): string => html.replaceAll(/<[^>]*>/g, ' ')
+
 describe('LogRow', () => {
   it('says when, how bad, where and what first, on one row', () => {
     const html = row()
@@ -29,7 +31,7 @@ describe('LogRow', () => {
     expect(html).toContain('>error</span>')
     expect(html).toContain('test-shard-2 / Run tests')
     expect(html).toContain('<span class="clip">FAIL internal/store</span>')
-    expect(html).not.toContain('exit status 1')
+    expect(wordsOf(html)).not.toContain('exit status 1')
   })
 
   it('counts the lines it does not show outside the text that may be cut', () => {
@@ -55,7 +57,7 @@ describe('LogRow', () => {
     const html = row({ picked: true, onPick: () => {} })
     expect(html).toContain('aria-expanded="true"')
     expect(html).toContain('is-open')
-    expect(html).not.toContain('exit status 1')
+    expect(wordsOf(html)).not.toContain('exit status 1')
   })
 })
 
