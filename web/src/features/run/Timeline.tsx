@@ -18,7 +18,7 @@ import { byKeyboard, CONTEXT } from '../context/target'
 import { ClipText } from '../fleet/ClipText'
 import { contextOfHit, contextOfRow } from './canvas/context'
 import { NO_GRAPH } from './canvas/graph'
-import { useRunGraphQuery } from './canvas/graphApi'
+import { graphArg, useRunGraphQuery } from './canvas/graphApi'
 import { headlineOf } from './canvas/headline'
 import { waitShows, type Scene } from './canvas/ink'
 import { marksOf } from './canvas/legend'
@@ -161,7 +161,7 @@ export const Timeline = ({
   const key = { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt }
   const count = (view.jobs ?? []).length
   const caches = useRunCaches(key, withCaches)
-  const { data: graph = NO_GRAPH } = useRunGraphQuery({ ...key, jobs: count })
+  const { data: graph = NO_GRAPH } = useRunGraphQuery(graphArg(view))
 
   const { boxes } = useMemo(() => planOf(view.jobs ?? [], graph), [view.jobs, graph])
   const momentAt = useMemo(() => momentsOf(view, caches, withQueue), [view, caches, withQueue])

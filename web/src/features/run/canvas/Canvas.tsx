@@ -20,7 +20,7 @@ import type { RunCaches } from '../../performance/cacheUses'
 import { drift, jobs } from '../derive'
 import { CanvasNode } from './CanvasNode'
 import { NO_GRAPH } from './graph'
-import { useRunGraphQuery } from './graphApi'
+import { graphArg, useRunGraphQuery } from './graphApi'
 import { headlineOf } from './headline'
 import { layoutOf, type Flow, type Gaps, type Layout, type Wire } from './layout'
 import { marksOf } from './legend'
@@ -102,7 +102,7 @@ const useCaches = (view: RunView): RunCaches | undefined => useRunCaches(runKey(
 export const JobCanvas = ({ view, picked, onPick }: JobCanvasProps) => {
   const all = jobs(view)
   const caches = useCaches(view)
-  const { data: graph = NO_GRAPH } = useRunGraphQuery({ ...runKey(view), jobs: all.length })
+  const { data: graph = NO_GRAPH } = useRunGraphQuery(graphArg(view))
   const [stage] = useState(createStage)
   const [over, setOver] = useState<string | null>(null)
   const [at, setAt] = useState<number | null>(null)
