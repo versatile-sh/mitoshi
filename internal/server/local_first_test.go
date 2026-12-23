@@ -31,6 +31,8 @@ const (
 type pageGitHub struct {
 	*httptest.Server
 
+	ended time.Time
+
 	mu    sync.Mutex
 	title string
 	going bool
@@ -41,7 +43,7 @@ type pageGitHub struct {
 
 func newPageGitHub(t *testing.T) *pageGitHub {
 	t.Helper()
-	g := &pageGitHub{title: "Before"}
+	g := &pageGitHub{title: "Before", ended: time.Now().Add(-3 * time.Hour).UTC().Truncate(time.Hour)}
 	g.Server = httptest.NewServer(http.HandlerFunc(g.serve))
 	t.Cleanup(g.Close)
 	t.Cleanup(g.open)
@@ -104,7 +106,7 @@ func (g *pageGitHub) serve(w http.ResponseWriter, r *http.Request) {
 		g.mu.Unlock()
 	}
 	if !found {
-		body, found = pageBody(r.URL.Path, string(query), title, going)
+		body, found = pageBody(r.URL.Path, string(query), title, going, g.ended)
 	}
 	if !found {
 		http.NotFound(w, r)
@@ -120,9 +122,8 @@ func (g *pageGitHub) serve(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(body)
 }
 
-func pageBody(path, query, title string, going bool) ([]byte, bool) {
+func pageBody(path, query, title string, going bool, ended time.Time) ([]byte, bool) {
 	type obj = map[string]any
-	ended := time.Now().Add(-3 * time.Hour).UTC().Truncate(time.Hour)
 	started := ended.Add(-5 * time.Minute)
 	status, conclusion, completed := "completed", any("failure"), any(ended)
 	if going {

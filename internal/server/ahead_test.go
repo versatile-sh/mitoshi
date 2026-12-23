@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io/fs"
@@ -46,7 +47,7 @@ func (g *pageGitHub) askedBesides(start []string) []string {
 	})
 }
 
-func richRun(t *testing.T) map[string][]byte {
+func richRun(t *testing.T, ended time.Time) map[string][]byte {
 	t.Helper()
 	blob, err := os.ReadFile("../e2ereport/testdata/playwright/report-1.zip")
 	if err != nil {
@@ -60,7 +61,6 @@ func richRun(t *testing.T) map[string][]byte {
 		7: zipOf(t, map[string]string{"mitoshi-samples.ndjson": "{}\n", "vtc/20261219T101010Z-ci/run.json": line}),
 	}
 	names := map[int]string{5: "coverage", 6: "playwright-1", 7: "mitoshi-samples-test-1"}
-	ended := time.Now().Add(-3 * time.Hour).UTC().Truncate(time.Hour)
 	var list []any
 	out := map[string][]byte{}
 	for _, id := range slices.Sorted(maps.Keys(artifacts)) {
@@ -82,6 +82,7 @@ func richRun(t *testing.T) map[string][]byte {
 
 type aheadPage struct {
 	route, path  string
+	at           string
 	never, moves string
 }
 
@@ -139,15 +140,14 @@ func aheadPages(of e2eIDs) []aheadPage {
 		{route: "/api/follows"}, {route: "/api/retention"}, {route: "/api/settings"}, {route: "/api/settings/versions"}, {route: "/api/settings/cost"},
 		{route: "/api/settings/orgs"}, {route: "/api/extensions"}, {route: "/api/integrations", moves: "body.sources"}, {route: "/api/integrations/webhooks"},
 		{route: "/api/me/preferences"}, {route: "/api/github/budget"},
-		{route: "/api/assistant/conversations"}, {route: "/api/assistant/conversations/{id}"},
-		{route: "/badge/{owner}/{file}"}, {route: "/badge/"}, {route: "/mcp"}, {route: "/healthz"}, {route: "/readyz"}, {route: "/metrics", moves: "line "},
+		{route: "/api/assistant/conversations"}, {route: "/api/assistant/conversations/{id}", at: "/api/assistant/conversations/none"},
+		{route: "/badge/{owner}/{file}", at: "/badge/o/r.svg"}, {route: "/badge/"},
+		{route: "/card/mitoshi.png"}, {route: "/card/run/{owner}/{repo}/{id}/{file}", at: "/card/run/o/r/100/1.png"}, {route: "/card/"}, {route: "/mcp"}, {route: "/healthz"}, {route: "/readyz"}, {route: "/metrics", moves: "line "},
 		{route: "/demo/run/e2e/replay/"}, {route: "/"},
 	}
 }
 
-func (p aheadPage) address() string {
-	return strings.NewReplacer("{owner}", "o", "{file}", "r.svg", "{id}", "none").Replace(p.route) + p.path
-}
+func (p aheadPage) address() string { return cmp.Or(p.at, p.route) + p.path }
 
 func everyLocalRead(t *testing.T) []string {
 	t.Helper()
@@ -300,7 +300,7 @@ func (s *localServer) quietly(t *testing.T, dir, when string, reads func()) {
 func TestARefusedReadAheadLeavesNothingBehind(t *testing.T) {
 	ownFolders(t)
 	gh := newPageGitHub(t)
-	gh.holds(richRun(t))
+	gh.holds(richRun(t, gh.ended))
 	in := map[*localServer]string{}
 	serve := func() *localServer {
 		dir := t.TempDir()
@@ -335,14 +335,20 @@ func TestARefusedReadAheadLeavesNothingBehind(t *testing.T) {
 	}
 }
 
-func TestAReadAheadIsAnsweredWholeByWhatIsHeldOrNotAtAll(t *testing.T) {
-	if now := time.Now().UTC(); now.Truncate(24*time.Hour).Add(24*time.Hour).Sub(now) < 3*time.Minute {
-		t.Skip("the UTC day ends while this test runs: the history of runs is then asked from another day")
+func withinOneDay(t *testing.T) {
+	t.Helper()
+	if left := time.Until(time.Now().UTC().Truncate(24 * time.Hour).Add(24 * time.Hour)); left < 2*time.Minute {
+		t.Logf("waits %s for the end of the UTC day: the history of runs is asked by the day", left)
+		time.Sleep(left)
 	}
+}
+
+func TestAReadAheadIsAnsweredWholeByWhatIsHeldOrNotAtAll(t *testing.T) {
+	withinOneDay(t)
 	ownFolders(t)
 	atStart := []string{"/user", "/rate_limit", "/repos/o/r", "/graphql"}
 	gh, dir := newPageGitHub(t), t.TempDir()
-	gh.holds(richRun(t))
+	gh.holds(richRun(t, gh.ended))
 	first := serveFor(t, gh.URL, dir)
 	first.refresh(t, "repo=o/r")
 	pages := aheadPages(browserIDs(t, first))
