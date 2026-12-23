@@ -11,6 +11,8 @@ import type { FleetData } from './types'
 import { useMemo } from 'react'
 import { mapLimit } from '../../lib/mapLimit'
 import { useNow } from '../../lib/now'
+import { remembered } from '../../lib/remembered'
+import type { RunSummary } from '../../model/types'
 import { inOrg } from '../../lib/workspace'
 import { useActiveOrg, useAllRepos } from '../workspace/org'
 
@@ -59,18 +61,25 @@ export const useFleetProgress = (): Answer | null => {
   return started === undefined ? null : { started, fetching }
 }
 
-/** Every run of every followed repository (of the open repository inside a repository scope), filtered by the URL variables and, outside demo mode, the time range. */
+const MINUTE = 60_000
+const NO_RUNS: RunSummary[] = []
+
+const inView = remembered(scopeRuns, (vars, time, now) =>
+  JSON.stringify([vars, time, Math.floor(now / MINUTE)]),
+)
+
+/** Every run of every followed repository (of the open repository inside a repository scope), filtered by the URL variables and, outside demo mode, the time range. The list is the same object for everybody who asks within a minute. */
 export const useFleetRuns = () => {
   const repos = useReposInView()
   const vars = useVariables()
   const time = useTimeRange()
   const { mode } = useConfig()
-  const now = useNow(60_000)
+  const now = useNow(MINUTE)
   const result = useFleetQuery({ repos }, { skip: repos.length === 0 })
-  const all = result.data?.runs
+  const all = result.data?.runs ?? NO_RUNS
   const runs = useMemo(
-    () => scopeRuns(all ?? [], vars, mode === 'demo' ? null : time, now),
+    () => inView(all, vars, mode === 'demo' ? null : time, now),
     [all, vars, time, mode, now],
   )
-  return { ...result, repos, runs, all: all ?? [], unreachable: result.data?.unreachable ?? [] }
+  return { ...result, repos, runs, all, unreachable: result.data?.unreachable ?? [] }
 }
