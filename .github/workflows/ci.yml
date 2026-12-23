@@ -333,6 +333,9 @@ jobs:
           docker logs mitoshi
           echo "::error::/readyz never answered 200"
           exit 1
+      - uses: ./.github/actions/tools
+        with:
+          names: lhci
       - uses: ./.github/actions/lhci
         with:
           working-directory: web
@@ -381,6 +384,9 @@ jobs:
         timeout-minutes: 5
         working-directory: docs/site
         run: ../../tools/gate/reads.py lighthouse-site bun scripts/check-shift.ts
+      - uses: ./.github/actions/tools
+        with:
+          names: lhci
       - uses: ./.github/actions/lhci
         with:
           working-directory: docs/site
@@ -481,8 +487,12 @@ jobs:
           mv parts/plan/shinsoku .shinsoku/
           chmod +x .shinsoku/shinsoku parts/*/vtc
           tools/gate/results.sh join parts/plan/cache parts/result-*
-      - uses: ./.github/actions/lhci
+      - uses: ./.github/actions/node
         if: always()
+      - uses: ./.github/actions/tools
+        if: always()
+        with:
+          names: lhci
       - name: every layout test ran once, and the pages meet their budget
         if: always()
         env:
