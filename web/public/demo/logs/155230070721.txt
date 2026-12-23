@@ -43,7 +43,7 @@
 2026-12-18T15:08:55.2000000Z === RUN   TestWatcher_Debounce
 2026-12-18T15:08:55.2000000Z --- PASS: TestWatcher_Debounce (0.30s)
 2026-12-18T15:08:55.4000000Z ok  	github.com/versatile-sh/vtc/internal/watch	0.389s
-2026-12-18T15:08:55.9000000Z ##[group]Post Run Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+2026-12-18T15:08:55.9000000Z ##[group]Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 2026-12-18T15:08:55.9000000Z ##[endgroup]
 2026-12-18T15:08:55.9000000Z Post job cleanup.
 2026-12-18T15:08:56.2000000Z ##[group]Complete job
