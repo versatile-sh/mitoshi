@@ -5,13 +5,13 @@ import {
   ErrorState,
   KeyValueList,
   LinkButton,
+  RouteLink,
   Segmented,
   Skeleton,
   TextField,
 } from '../../ui'
 import type { KeyValueItem } from '../../ui'
-import { Logo, Wordmark } from '../../shell/Logo'
-import { GuidedEmpty } from '../onboarding/empty'
+import { DoorCard } from '../login/DoorCard'
 import {
   appAccess,
   expiryNote,
@@ -25,7 +25,6 @@ import {
   type StepMark,
 } from './flow'
 import type { OwnerType, SetupInfo } from './read'
-import '../login/login.css'
 import './setup.css'
 
 /** What the Create button is doing: nothing, asking the server for the manifest, or handing it to GitHub. */
@@ -50,9 +49,12 @@ export type ReadyProps = {
   onCheck: () => void
 }
 
+/** Why the page has no setup to show: half a link, a link that ran out, or a server that has none. */
+export type LinkProblem = 'missing' | 'expired' | 'elsewhere'
+
 export type SetupViewProps =
   | { kind: 'loading' }
-  | { kind: 'link'; problem: 'missing' | 'expired' }
+  | { kind: 'link'; problem: LinkProblem }
   | { kind: 'failed'; error: unknown; onRetry: () => void }
   | ({ kind: 'ready' } & ReadyProps)
 
@@ -88,42 +90,62 @@ const Progress = ({ marks }: { marks: StepMark[] | null }) => (
 type FrameProps = { marks: StepMark[] | null; foot?: string; children: ReactNode }
 
 const Frame = ({ marks, foot = '', children }: FrameProps) => (
-  <main className="lg-page">
-    <section className="lg-card ghs-card" aria-labelledby="ghs-title">
-      <header className="login-head">
-        <Logo size={40} />
-        <Wordmark />
-      </header>
-      <h1 id="ghs-title" className="lg-title">
-        Set up Mitoshi
-      </h1>
-      <Progress marks={marks} />
-      <div className="ghs-body">{children}</div>
-      <p className="ghs-foot">{foot || '\u00a0'}</p>
-    </section>
-  </main>
+  <DoorCard title="Set up Mitoshi" className="ghs-card">
+    <Progress marks={marks} />
+    <div className="ghs-body">{children}</div>
+    <p className="ghs-foot">{foot || '\u00a0'}</p>
+  </DoorCard>
 )
 
-const LinkProblem = ({ problem }: { problem: 'missing' | 'expired' }) =>
-  problem === 'missing' ? (
-    <GuidedEmpty
-      title="This setup link is incomplete"
-      why="Open the whole link the server printed when it started. It ends with a token."
-    />
-  ) : (
-    <GuidedEmpty
-      title="This setup link no longer works"
-      why="A setup link works for a short time. Restart the server to get a new one, or sign in if setup is already finished."
-      action={{
-        kind: 'form',
-        form: (
-          <LinkButton href="/" anew variant="primary">
-            Go to sign in
-          </LinkButton>
-        ),
-      }}
-    />
+type Said = { title: string; text: string; action?: ReactNode }
+
+const linkProblems: Record<LinkProblem, Said> = {
+  missing: {
+    title: 'This setup link is incomplete',
+    text: 'Open the whole link that the server printed when it started. It ends with a token.',
+  },
+  expired: {
+    title: 'This setup link no longer works',
+    text: 'A setup link works for a short time. Restart the server to get a new one, or sign in if setup is already finished.',
+    action: (
+      <LinkButton href="/" anew variant="primary">
+        Go to sign in
+      </LinkButton>
+    ),
+  },
+  elsewhere: {
+    title: 'There is nothing to set up here',
+    text: 'This page is for the first start of a team server. Your own Mitoshi works without it.',
+    action: (
+      <RouteLink className="btn btn-primary" to="/">
+        <span className="btn-label">Open Mitoshi</span>
+      </RouteLink>
+    ),
+  },
+}
+
+const Expired = () => {
+  const { title, text, action } = linkProblems.expired
+  return (
+    <div className="ghs-step">
+      <div className="ghs-fields">
+        <h2 className="ghs-heading">{title}</h2>
+        <p className="ghs-lead">{text}</p>
+      </div>
+      <div className="ghs-actions">{action}</div>
+    </div>
   )
+}
+
+const NoSetup = ({ problem }: { problem: LinkProblem }) => {
+  const { title, text, action } = linkProblems[problem]
+  return (
+    <DoorCard title={title}>
+      <p className="lg-text">{text}</p>
+      {action}
+    </DoorCard>
+  )
+}
 
 const Heading = ({ id, moved, children }: { id: string; moved: boolean; children: ReactNode }) => (
   <h2 id={id} className="ghs-heading" tabIndex={-1} {...(moved ? { ref: focusNode } : {})}>
@@ -375,10 +397,12 @@ export const SetupView = (props: SetupViewProps) => {
         </Frame>
       )
     case 'link':
-      return (
+      return props.problem === 'expired' ? (
         <Frame marks={null}>
-          <LinkProblem problem={props.problem} />
+          <Expired />
         </Frame>
+      ) : (
+        <NoSetup problem={props.problem} />
       )
     case 'failed':
       return (
