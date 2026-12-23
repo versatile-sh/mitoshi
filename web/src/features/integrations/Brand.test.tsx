@@ -5,7 +5,6 @@ import { BrandMark, SinkMark, sinkBrand, type BrandName } from './Brand'
 describe('BrandMark', () => {
   const names: [BrandName, string][] = [
     ['github', 'GitHub'],
-    ['mcp', 'Model Context Protocol'],
     ['pagerduty', 'PagerDuty'],
     ['opsgenie', 'Opsgenie'],
     ['slack', 'Slack'],

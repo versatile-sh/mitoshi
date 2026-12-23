@@ -5,7 +5,16 @@
       "command": "mitoshi mcp",
       "reporting": true
     },
-    "http": null,
+    "http": {
+      "url": "https://mitoshi.example.com/mcp",
+      "auth": "bearer",
+      "session_header": "Mcp-Session-Id",
+      "protocol_versions": [
+        "2025-11-25",
+        "2025-06-18",
+        "2025-03-26"
+      ]
+    },
     "tools": [
       {
         "name": "list_runs",
@@ -90,13 +99,17 @@
     }
   ],
   "github": {
-    "configured": false,
-    "app_id": 0,
-    "installation_id": 0,
-    "oauth": false,
+    "configured": true,
+    "app_id": 1048213,
+    "installation_id": 58120944,
+    "oauth": true,
     "webhook": {
-      "configured": false,
-      "deliveries": {}
+      "configured": true,
+      "deliveries": {
+        "accepted": 214,
+        "bad_signature": 3,
+        "ignored": 9
+      }
     }
   },
   "sinks": [
@@ -120,6 +133,125 @@
       ],
       "url_configured": true,
       "signed": false
+    }
+  ],
+  "sources": [
+    {
+      "repo": "versatile-sh/vtc",
+      "source": "webhook",
+      "last_delivery": "2026-12-18T14:58:00Z",
+      "poll_interval_s": 600,
+      "state": "webhook",
+      "api_calls_per_hour": 50,
+      "billed_calls_per_hour": 38,
+      "conditional_hits_per_hour": 12,
+      "cache_hits_per_hour": 410,
+      "rate_limit_low": false,
+      "identity": null
+    },
+    {
+      "repo": "versatile-sh/vxc",
+      "source": "webhook",
+      "last_delivery": "2026-12-18T14:51:00Z",
+      "poll_interval_s": 600,
+      "state": "webhook",
+      "api_calls_per_hour": 38,
+      "billed_calls_per_hour": 26,
+      "conditional_hits_per_hour": 12,
+      "cache_hits_per_hour": 260,
+      "rate_limit_low": false,
+      "identity": null
+    },
+    {
+      "repo": "versatile-sh/mitoshi",
+      "source": "webhook",
+      "last_delivery": "2026-12-18T14:55:00Z",
+      "poll_interval_s": 600,
+      "state": "webhook",
+      "api_calls_per_hour": 43,
+      "billed_calls_per_hour": 31,
+      "conditional_hits_per_hour": 12,
+      "cache_hits_per_hour": 330,
+      "rate_limit_low": false,
+      "identity": null
+    },
+    {
+      "repo": "versatile-sh/shinsoku",
+      "source": "polling",
+      "last_delivery": "2026-12-18T11:20:00Z",
+      "poll_interval_s": 15,
+      "state": "active",
+      "api_calls_per_hour": 240,
+      "billed_calls_per_hour": 96,
+      "conditional_hits_per_hour": 144,
+      "cache_hits_per_hour": 120,
+      "rate_limit_low": false,
+      "identity": null
+    },
+    {
+      "repo": "versatile-sh/web-shop",
+      "source": "webhook",
+      "last_delivery": "2026-12-18T14:40:00Z",
+      "poll_interval_s": 600,
+      "state": "webhook",
+      "api_calls_per_hour": 34,
+      "billed_calls_per_hour": 22,
+      "conditional_hits_per_hour": 12,
+      "cache_hits_per_hour": 190,
+      "rate_limit_low": false,
+      "identity": null
+    },
+    {
+      "repo": "versatile-sh/orders-api",
+      "source": "polling",
+      "last_delivery": null,
+      "poll_interval_s": 15,
+      "state": "active",
+      "api_calls_per_hour": 240,
+      "billed_calls_per_hour": 88,
+      "conditional_hits_per_hour": 152,
+      "cache_hits_per_hour": 95,
+      "rate_limit_low": false,
+      "identity": null
+    },
+    {
+      "repo": "versatile-sh/design-kit",
+      "source": "polling",
+      "last_delivery": null,
+      "poll_interval_s": null,
+      "state": "idle",
+      "api_calls_per_hour": 12,
+      "billed_calls_per_hour": 2,
+      "conditional_hits_per_hour": 10,
+      "cache_hits_per_hour": 14,
+      "rate_limit_low": false,
+      "identity": null
+    },
+    {
+      "repo": "versatile-sh/mobile-app",
+      "source": "polling",
+      "last_delivery": null,
+      "poll_interval_s": 60,
+      "state": "active",
+      "api_calls_per_hour": 60,
+      "billed_calls_per_hour": 41,
+      "conditional_hits_per_hour": 19,
+      "cache_hits_per_hour": 60,
+      "rate_limit_low": false,
+      "identity": null
+    },
+    {
+      "repo": "versatile-sh/docs-site",
+      "source": "polling",
+      "last_delivery": null,
+      "poll_interval_s": null,
+      "state": "no-actions",
+      "api_calls_per_hour": 0,
+      "billed_calls_per_hour": 0,
+      "conditional_hits_per_hour": 0,
+      "cache_hits_per_hour": 0,
+      "rate_limit_low": false,
+      "identity": null
     }
   ]
 }

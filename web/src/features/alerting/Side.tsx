@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useMedia } from '../../lib/media'
-import { Cell, Drawer, DrawerHead } from '../../ui'
+import { Cell, Drawer, DrawerHead, Note } from '../../ui'
 import { STACKED } from '../run/Detail'
 import { settingControl, settingRow } from '../settings/settingAnchor'
 import { SheetForm } from '../settings/Sheet'
@@ -12,7 +12,7 @@ export type SideProps = {
   foot?: ReactNode
   /** True once a person picked it: where there is no room for two columns it covers the list only then. */
   picked: boolean
-  /** Why nothing in it can be changed. */
+  /** Why nothing in it can be changed; the page says it too, but a sheet covers the page. */
   locked?: string
   /** The row whose control takes the focus, for a form that a person asked for. */
   first?: string | undefined
@@ -47,7 +47,14 @@ export const Side = ({
     >
       <SheetForm className="is-side drawer-frame" locked={locked} onSave={onSave}>
         <DrawerHead title={title} sub={sub} onClose={onClose} />
-        <div className="drawer-body">{children}</div>
+        <div className="drawer-body">
+          {locked ? (
+            <div className="al-why">
+              <Note icon="info">{locked}</Note>
+            </div>
+          ) : null}
+          {children}
+        </div>
         {foot}
       </SheetForm>
     </Drawer>
