@@ -318,7 +318,7 @@
 
 @media (min-width: 62rem) {
   .run {
-    grid-template-rows: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) 2.25rem calc(var(--text-label) * 1.6);
   }
   .run-plot,
   .run-read {
