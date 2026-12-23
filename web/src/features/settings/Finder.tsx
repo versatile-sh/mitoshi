@@ -1,10 +1,12 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useConfig } from '../../app/config'
 import { go } from '../../app/navigate'
-import { prepare, readQuery, scoreOf } from '../../lib/match'
+import { readQuery } from '../../lib/match'
 import { sessionOf } from '../../shell/session'
 import { useViewport } from '../../shell/useViewport'
 import { Palette, SearchTrigger, type PaletteItem } from '../../ui'
+import { entryOf, ofOneKind } from '../search/entry'
+import { explained, rank } from '../search/find'
 import { useSettingsQuery } from './api'
 import { openSetting } from './settingAnchor'
 import { placeOf, settingEntries, settingHref, type SettingEntry } from './settingIndex'
@@ -24,18 +26,13 @@ const itemOf = (entry: SettingEntry): PaletteItem => ({
 })
 
 /** The settings that answer a search, the best first; with nothing typed, the sections. */
-export const findSettings = (entries: readonly SettingEntry[], text: string): SettingEntry[] => {
+export const findSettings = (settings: readonly SettingEntry[], text: string): PaletteItem[] => {
   const query = readQuery(text)
-  if (query.words.length === 0) return entries.filter((e) => e.id === undefined)
-  return entries
-    .flatMap((entry) => {
-      const found = { label: entry.label, detail: settingsTabInfo(entry.tab).label, about: entry.words }
-      const score = scoreOf(query, prepare(found))
-      return score === null ? [] : [{ entry, score }]
-    })
-    .toSorted((a, b) => a.score - b.score)
-    .slice(0, LIMIT)
-    .map((s) => s.entry)
+  if (query.words.length === 0) return settings.filter((s) => s.id === undefined).map(itemOf)
+  const entries = settings.map((s) =>
+    ofOneKind(entryOf({ ...itemOf(s), kind: 'Setting', fact: s.words, about: s.about })),
+  )
+  return rank(entries, query, LIMIT).map((entry) => explained(query, entry))
 }
 
 const triggerId = 'find-a-setting'
@@ -50,7 +47,7 @@ export const Finder = () => {
     () => (shown ? settingEntries({ isAdmin, adminAi, isLocal: mode === 'local' }, data) : []),
     [shown, isAdmin, adminAi, mode, data],
   )
-  const find = useCallback((text: string) => findSettings(entries, text).map(itemOf), [entries])
+  const find = useCallback((text: string) => findSettings(entries, text), [entries])
   return (
     <>
       <SearchTrigger
@@ -59,6 +56,8 @@ export const Finder = () => {
         placeholder={PLACEHOLDER}
         aria-haspopup="dialog"
         aria-expanded={shown}
+        onPointerEnter={Palette.preload}
+        onFocus={Palette.preload}
         onClick={() => setShown((was) => !was)}
       />
       <Palette

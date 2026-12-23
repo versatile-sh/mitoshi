@@ -8,6 +8,9 @@ export type PaletteRow = Place & { item: PaletteItem }
 
 export type PaletteHead = Place & { text: string }
 
+/** The rows that are drawn before the list moves: more than the tallest card shows. */
+export const FIRST_ROWS = 20
+
 const byId = (a: PaletteRow, b: PaletteRow): number => (a.item.id < b.item.id ? -1 : 1)
 
 /** Where every result and every heading stands. The rows come in an order that never changes, so that a new ranking moves an element and never replaces it. */
@@ -23,6 +26,11 @@ export const rowsOf = (items: readonly PaletteItem[]): { rows: PaletteRow[]; hea
   }
   return { rows: rows.toSorted(byId), heads }
 }
+
+const NEAR = 20
+
+/** Whether a match stands so far into a text that the row may cut it off before the match. */
+export const isFar = (now: readonly Range[]): boolean => now.some(([start]) => start > NEAR)
 
 /** A piece of a shown text. Its line was there before, grows now under letters just typed, or shrinks under letters taken back. */
 export type Piece = { key: string; text: string; line: 'none' | 'kept' | 'grows' | 'shrinks' }

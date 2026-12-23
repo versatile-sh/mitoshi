@@ -5,8 +5,8 @@ import { navPageOf } from '../../shell/nav'
 import type { PaletteItem } from '../../ui'
 import type { SettingsDoc } from '../settings/model'
 import type { SettingsReader } from '../settings/tabs'
-import { entryOf, FAVOURITE, HERE, type Entry, type Kind } from './entry'
-import { rank } from './find'
+import { entryOf, FAVOURITE, HERE, ofOneKind, type Entry, type Kind } from './entry'
+import { explained, rank } from './find'
 import { guessOf, isRunId, linkEntry, numberIn } from './jumps'
 import type { Known } from './known'
 import {
@@ -114,7 +114,7 @@ const unkind = <T extends { kind?: string | undefined }>(item: T): T => ({ ...it
 const indexOf = (source: Source): Index => {
   const repos = reposOf(source)
   if (source.onlyRepos) {
-    const alike = repos.map((entry) => ({ ...entry, item: unkind(entry.item) }))
+    const alike = repos.map(ofOneKind)
     return { entries: keyed(alike), repos: alike, recent: [] }
   }
   const { known: read, org, here, favourites } = source
@@ -205,7 +205,8 @@ const guessesIn = (
   const run = isRunId(n) ? source.known.runs.find((r) => r.id === n) : undefined
   if (run) {
     const entry = runEntry(run, source.org, HERE)
-    return [{ ...entry, text: { ...entry.text, names: [String(n)] } }]
+    const names = [String(n)]
+    return [{ ...entry, text: { ...entry.text, names }, unseen: { ...entry.unseen, names } }]
   }
   const others = words.filter((word) => numberIn(word) === null)
   const repo = others.length > 0 ? repoNamedBy(repos, others) : repoHere(source) || orElse()
@@ -255,7 +256,9 @@ export const searchOf = (source: Source): ((text: string) => readonly PaletteIte
     const query = readQuery(withoutOwner(text, source.org))
     if (query.words.length === 0) return start()
     const { entries } = index()
-    if (source.onlyRepos) return rank(entries.values(), query, MOST).map((entry) => entry.item)
+    const rowsOf = (all: Iterable<Entry>): PaletteItem[] =>
+      rank(all, query, MOST).map((entry) => explained(query, entry))
+    if (source.onlyRepos) return rowsOf(entries.values())
     const link = linkEntry(text, source.org, (id) => entries.get(id))
     if (link) return [link.item]
     const nothing = once(() => rank(entries.values(), query, 1).length === 0)
@@ -264,7 +267,7 @@ export const searchOf = (source: Source): ((text: string) => readonly PaletteIte
       ...reposWithTabs(index(), query).flatMap(tabsOf),
     ]
     const all = also.length > 0 ? keyed([...also, ...entries.values()]) : entries
-    const found = rank(all.values(), query, MOST).map((entry) => entry.item)
+    const found = rowsOf(all.values())
     return [...found, ...furtherItems(text.trim(), found.length === 0)]
   }
 }

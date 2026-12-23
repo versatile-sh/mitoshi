@@ -8,7 +8,15 @@ import { ClipText } from '../fleet/ClipText'
 import { Fact } from '../fleet/Fact'
 import { Said } from '../fleet/Said'
 import { FailureLog, OpenRun, ReadingLog, useRunLog } from './FailureLog'
-import { causeName, failKindLabel, failKindTone, reasonOf, runKey, type FailedRow } from './fleetCauses'
+import {
+  causeName,
+  failKindLabel,
+  failKindTone,
+  failuresOf,
+  reasonOf,
+  runKey,
+  type FailedRow,
+} from './fleetCauses'
 import { causeOf } from './logLines'
 import type { Cause } from './report'
 
@@ -132,7 +140,7 @@ export const FailedRunItem = memo(({ row, one = false, defaultOpen = false }: Fa
   }
   return (
     <li className="ins cause is-run">
-      <h3 className="ins-title">
+      <h3 className="ins-title" data-context={failuresOf(run)}>
         <Tooltip title={runName(run)} description={said} disabled={open}>
           {(bind) => (
             <button

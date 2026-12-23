@@ -79,7 +79,7 @@ const Rules = ({ rules }: { rules: readonly PolicyRuleView[] }) => {
             tools: (
               <SearchField
                 label="Search the rules"
-                placeholder="Search by name, role or owner"
+                placeholder="Name, role, owner"
                 value={query}
                 onChange={setQuery}
               />

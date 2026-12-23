@@ -4,8 +4,10 @@ import { href, isPage, parseRoute, repoOf, runHref } from '../../app/route'
 import { own } from '../../lib/own'
 import { shortRepo } from '../../lib/repo'
 import { runIdLabel, runName, runWorkflowLine } from '../../lib/runName'
+import { closeLarge, openLarge } from '../../lib/panelLink'
 import { orgLabel, sameOrg } from '../../lib/workspace'
 import { navPageOf } from '../../shell/nav'
+import type { SizedPanel } from '../../ui'
 import { runGateOf } from '../actions/derive'
 import { repoOfThing } from '../context/addresses'
 import { testName } from '../context/copies'
@@ -105,7 +107,7 @@ const actEntries = (
         {
           id: `act:${id}:${thing.href}`,
           label,
-          detail: disabled && note ? note : called,
+          detail: line(called, disabled ? note : null),
           icon,
           kind: 'Action',
           names: own(ALSO, id),
@@ -165,6 +167,22 @@ export const runActs = (reach: Reach): Entry[] => {
     })
 }
 
+/** Gives a panel of the page on screen the whole of it, or puts the one that has it back. */
+export const panelActs = (panels: readonly SizedPanel[]): Entry[] =>
+  panels.map(({ id, title, large }) =>
+    entryOf(
+      {
+        id: `act:size:${id}`,
+        label: `${large ? 'Restore' : 'Maximise'} ${title}`,
+        icon: large ? 'fit' : 'expand',
+        kind: 'Action',
+        names: large ? ['Smaller'] : ['Maximize', 'Enlarge', 'Full screen'],
+        onSelect: () => (large ? closeLarge() : openLarge(id)),
+      },
+      HERE,
+    ),
+  )
+
 /** What the app itself can do; an action that this person or this screen has no use for is absent. */
 export type AppDoings = {
   ask: (() => void) | null
@@ -194,7 +212,9 @@ export const appActs = ({ ask, sidebar, theme, org, refresh, help, range }: AppD
     label: theme.dark ? 'Use the light theme' : 'Use the dark theme',
     icon: theme.dark ? 'sun' : 'moon',
     kind: 'Action',
-    names: ['Switch theme', 'Dark mode', 'Light mode'],
+    names: theme.dark
+      ? ['Switch theme', 'Light mode', 'Leave the dark theme']
+      : ['Switch theme', 'Dark mode', 'Leave the light theme'],
     onSelect: theme.toggle,
   }),
   ...(sidebar

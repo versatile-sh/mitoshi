@@ -137,7 +137,8 @@ export const settingEntriesOf = (who: SettingsReader, doc: SettingsDoc | null | 
       icon,
       kind: 'Setting',
       to: settingHref(setting),
-      about: setting.words,
+      fact: setting.words,
+      about: setting.about,
       behind: Number(setting.id !== undefined),
       onSelect: () => openSetting(setting),
     })

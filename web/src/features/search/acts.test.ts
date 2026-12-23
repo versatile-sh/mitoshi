@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
+import { href } from '../../app/route'
 import type { Doing } from '../context/useActs'
-import { appActs, runActs, screenActs, type AppDoings, type Reach } from './acts'
+import { appActs, panelActs, runActs, screenActs, type AppDoings, type Reach } from './acts'
 import type { Entry } from './entry'
 import { known, run } from './testData'
 
@@ -41,6 +42,28 @@ describe('the actions on what is on screen', () => {
     expect(list).toContainEqual(['Add to favourites', 'web'])
     expect(list.map(([label]) => label)).not.toContain('Open run')
     expect(list.map(([label]) => label)).not.toContain('Open in new tab')
+  })
+
+  it.each([
+    ['a job', '/run/acme/web/7/1?tab=jobs&job=3', ['Open job log', 'Copy link', 'Copy failing lines']],
+    ['a step', '/run/acme/web/7/1?tab=jobs&job=3&step=2', ['Copy link', 'Copy command']],
+    ['a line', '/run/acme/web/7/1?tab=jobs&job=3&step=2&line=9', ['Copy line', 'Copy link to line']],
+    [
+      'a test',
+      href({ name: 'e2e', repo: 'acme/web', test: 'ab12' }),
+      ['Copy link', 'Copy test name', 'Copy test command', 'Quarantine this test'],
+    ],
+    ['a pull request', '/pr/acme/web/41', ['Open on GitHub', 'Copy link']],
+    [
+      'a workflow',
+      href({ name: 'repo', repo: 'acme/web', tab: 'workflows', workflow: '.github/workflows/ci.yml' }),
+      ['Copy link'],
+    ],
+    ['a repository', '/r/acme/web', ['Open on GitHub', 'Add to favourites', 'Copy link', 'Copy name']],
+  ])('are all there for %s, without the ways to open what is open already', (_, here, wanted) => {
+    const all = screenActs(reach({ here })).map(({ item }) => item.label)
+    expect(all).toEqual(expect.arrayContaining(wanted))
+    expect(all.filter((label) => /^Open (?!(step )?on GitHub|job log|in job log)/.test(label))).toEqual([])
   })
 
   it('are a link to the page where there is nothing else', () => {
@@ -85,11 +108,22 @@ describe('the actions on the runs of the lists', () => {
     expect(rows(runActs(reach({ known: all, here })))).toEqual([['Run failed jobs again', 'ci #4 · web']])
   })
 
-  it('say why one of them cannot be used', () => {
+  it('say on which run one of them cannot be used, and why', () => {
     const reason = 'Your role cannot do this.'
     const caps = new Map([['acme/web', { enabled: true, allowed: false, reason }]])
     const cancel = runActs(reach({ known: { ...all, caps } })).find((e) => e.item.label === 'Cancel run')
-    expect(cancel?.item).toMatchObject({ disabled: true, detail: reason })
+    expect(cancel?.item).toMatchObject({ disabled: true, detail: `ci #5 · web · ${reason}` })
+  })
+})
+
+describe('the actions on the panels of the page', () => {
+  it('give one of them the whole page, or put it back', () => {
+    const [grow, back] = panelActs([
+      { id: 'time', title: 'Time by workflow', large: false },
+      { id: 'cost', title: 'Cost', large: true },
+    ])
+    expect(grow?.item).toMatchObject({ label: 'Maximise Time by workflow', icon: 'expand' })
+    expect(back?.item).toMatchObject({ label: 'Restore Cost', icon: 'fit' })
   })
 })
 

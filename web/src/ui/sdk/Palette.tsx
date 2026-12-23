@@ -3,6 +3,7 @@ import {
   memo,
   startTransition,
   useContext,
+  useDeferredValue,
   useMemo,
   useRef,
   useState,
@@ -27,7 +28,7 @@ import { DONE_MS, pause, why } from '../answer'
 import { Icon } from '../Icon'
 import { Kbd } from '../Kbd'
 import type { PaletteItem, PalettePlacement, PaletteProps } from '../Palette'
-import { piecesOf, rowsOf, type Place } from '../paletteRows'
+import { FIRST_ROWS, isFar, piecesOf, rowsOf, type Place } from '../paletteRows'
 import { useKept } from '../useKept'
 import './sdk.css'
 
@@ -50,7 +51,14 @@ const Marked = ({ text, now, was }: { text: string; now: Range[]; was: Range[] }
   now.length + was.length === 0
     ? text
     : piecesOf(text, now, was).map(({ key, text: piece, line }) => {
-        if (line === 'none') return piece
+        if (line === 'none')
+          return isFar(now) ? (
+            <span key={key} data-slot="palette-between">
+              {piece}
+            </span>
+          ) : (
+            piece
+          )
         const Letters = line === 'shrinks' ? 'span' : 'mark'
         return (
           <Letters key={key} data-slot="palette-match" data-line={line}>
@@ -72,10 +80,18 @@ const Face = ({ item, told }: { item: PaletteItem; told: Told | undefined }) => 
       <span data-slot="palette-icon">
         {told ? <Icon name={told.failed ? 'alert' : 'check'} /> : (item.mark ?? <Icon name={item.icon} />)}
       </span>
-      <span data-slot="palette-label" data-alone={item.detail && !told ? undefined : ''}>
+      <span
+        data-slot="palette-label"
+        data-alone={item.detail && !told ? undefined : ''}
+        data-far={isFar(now.label) && !told ? '' : undefined}
+      >
         {told ? told.text : text('label')}
       </span>
-      {item.detail && !told ? <span data-slot="palette-detail">{text('detail')}</span> : null}
+      {item.detail && !told ? (
+        <span data-slot="palette-detail" data-far={isFar(now.detail) ? '' : undefined}>
+          {text('detail')}
+        </span>
+      ) : null}
       {item.kind ? <span data-slot="palette-kind">{text('kind')}</span> : null}
     </>
   )
@@ -129,6 +145,7 @@ const opensApart = (event: Event | undefined): boolean =>
   event instanceof MouseEvent && (event.ctrlKey || event.metaKey || event.shiftKey)
 
 const HEAD = '[data-slot="palette-head"]'
+const AHEAD = 4
 
 const heightIn = (list: Element, selector: string): number =>
   list.querySelector<HTMLElement>(selector)?.offsetHeight ?? 0
@@ -163,6 +180,8 @@ const Body = ({
   )
   const [picked, setPicked] = useState<{ among: Query; id: string } | null>(null)
   const [told, setTold] = useState<Told | null>(null)
+  const [moved, setMoved] = useState<Query | null>(null)
+  const drawn = moved === asked ? rows : rows.filter((r) => r.index < FIRST_ROWS)
   const typed = useRef(early)
   const field = useRef<HTMLInputElement>(null)
   const box = useRef<HTMLDivElement>(null)
@@ -175,6 +194,7 @@ const Body = ({
   const reveal = (id: string): void => {
     const row = rows.find((r) => r.item.id === id)
     if (!row || !box.current || !list.current) return
+    if (row.index + AHEAD >= FIRST_ROWS) setMoved(asked)
     const { scrollTop, clientHeight } = box.current
     const size = heightIn(list.current, '[role="option"]')
     const head = heightIn(list.current, HEAD)
@@ -299,7 +319,14 @@ const Body = ({
           <Icon name="x" />
         </button>
       </div>
-      <div ref={box} data-slot="palette-results" data-typed={asked.whole === '' ? undefined : ''}>
+      <div
+        ref={box}
+        data-slot="palette-results"
+        data-typed={asked.whole === '' ? undefined : ''}
+        onScroll={(e) => {
+          if (e.currentTarget.scrollTop > 0) setMoved(asked)
+        }}
+      >
         <Typed value={turn}>
           <CommandList
             ref={list}
@@ -311,7 +338,7 @@ const Body = ({
                 {h.text}
               </span>
             ))}
-            {rows.map((row) => (
+            {drawn.map((row) => (
               <Row key={row.item.id} {...row} told={told?.id === row.item.id ? told : undefined} />
             ))}
           </CommandList>
@@ -353,12 +380,16 @@ const Body = ({
 const pressedInside = (selector: string, target: EventTarget | null | undefined): boolean =>
   target instanceof Node && (document.querySelector(selector)?.contains(target) ?? false)
 
+/** Closed for the first moment: a popover of the kit takes the keyboard when it opens, and never when it is mounted open. */
+const useOpensOnceMounted = (open: boolean): boolean => useDeferredValue(true, false) && open
+
 const Floating = ({ open, placement, ...body }: PaletteProps & { placement: PalettePlacement }) => {
+  const shown = useOpensOnceMounted(open)
   const sheet = placement.kind === 'sheet'
   const anchor = placement.kind === 'anchored' ? placement.to : null
   return (
     <FloatingRoot
-      open={open}
+      open={shown}
       presentation={sheet ? 'sheet' : 'popover'}
       {...(sheet ? {} : { modal: 'trap-focus' as const })}
       onOpenChange={(next, details) => {

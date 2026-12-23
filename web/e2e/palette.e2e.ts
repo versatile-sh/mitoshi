@@ -27,6 +27,19 @@ const openPalette = async (page: Page, place = '/') => {
 
 const marked = (page: Page) => page.locator('[role="option"][data-highlighted]')
 
+/** Keeps a part of the code on its way until the returned function is called. */
+const holdCode = async (page: Page, file: RegExp): Promise<() => void> => {
+  let release = (): void => undefined
+  const free = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(file, async (route) => {
+    await free
+    await route.continue()
+  })
+  return () => release()
+}
+
 test.describe('command palette', () => {
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== '1280x720', 'one desktop size is enough for a results check')
@@ -61,18 +74,40 @@ test.describe('command palette', () => {
 
   test('keeps the row of a result while its name is typed, and underlines the letters', async ({ page }) => {
     await openPalette(page)
+    const row = page
+      .getByRole('option')
+      .filter({ has: page.locator(LABEL, { hasText: /^mitoshi$/ }) })
+      .first()
+    const underlined = () => row.locator(`${LABEL} mark`).allTextContents()
     await page.keyboard.type('mi')
-    const row = page.getByRole('option').filter({ has: page.locator(LABEL, { hasText: /^mitoshi$/ }) })
-    await expect(row.first().locator(`${LABEL} mark`)).toHaveText('mi')
-    await row.first().evaluate((el) => el.setAttribute('data-seen', ''))
-    await page.keyboard.type('toshi', { delay: 30 })
-    await expect
-      .poll(() => row.first().locator(`${LABEL} mark`).allTextContents())
-      .toEqual(expect.arrayContaining(['mi']))
-    await expect
-      .poll(async () => (await row.first().locator(`${LABEL} mark`).allTextContents()).join(''))
-      .toBe('mitoshi')
-    await expect(row.first()).toHaveAttribute('data-seen', '')
+    await expect.poll(async () => (await underlined()).join('')).toBe('mi')
+    await row.evaluate((el) => el.setAttribute('data-seen', ''))
+    let typed = 'mi'
+    for (const letter of 'toshi') {
+      await page.keyboard.type(letter)
+      await expect.poll(underlined).toEqual([typed, letter])
+      typed += letter
+    }
+    await expect(row).toHaveAttribute('data-seen', '')
+  })
+
+  test('shows the letters that match in a row too narrow for its text', async ({ page }) => {
+    await openPalette(page)
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.keyboard.type('keyboard')
+    const row = page.getByRole('option').filter({ hasText: 'A date field that reads the keyboard' }).first()
+    const marks = row.locator(`${LABEL} mark`)
+    await expect.poll(async () => (await marks.allTextContents()).join('')).toBe('keyboard')
+    const room = await row.locator(LABEL).evaluate((label) => {
+      const [first, last] = [label.querySelector('mark'), label.querySelector('mark:last-of-type')]
+      const box = label.getBoundingClientRect()
+      return {
+        left: (first?.getBoundingClientRect().left ?? 0) - box.left,
+        right: box.right - (last?.getBoundingClientRect().right ?? Infinity),
+      }
+    })
+    expect(room.left).toBeGreaterThan(0)
+    expect(room.right).toBeGreaterThanOrEqual(-1)
   })
 
   test('is driven from the keyboard: the marked row is always in sight', async ({ page }) => {
@@ -89,16 +124,58 @@ test.describe('command palette', () => {
     await expect(page.getByRole('combobox', { name: 'Command palette' })).toHaveCount(0)
   })
 
-  test('opens the actions of the marked result with Tab and gives the focus back to the field', async ({
+  test('opens with what was typed before the app was there', async ({ page }) => {
+    const start = await holdCode(page, /\/assets\/index-[^/]+\.js$/)
+    await page.goto(at('/'), { waitUntil: 'commit' })
+    await page.locator('.boot').waitFor()
+    await page.keyboard.press('Control+k')
+    await page.keyboard.type('vtcx')
+    await page.keyboard.press('Backspace')
+    start()
+    const input = page.getByRole('combobox', { name: 'Command palette' })
+    await expect(input).toHaveValue('vtc', { timeout: 30_000 })
+    await expect.poll(() => labels(page).then((l) => l[0])).toBe('vtc')
+  })
+
+  for (const place of ['/', '/?tab=dashboard'])
+    test(`gives a panel of ${place} the whole of it, and puts it back`, async ({ page }) => {
+      const large = page.locator('[data-large], [data-whole]')
+      await page.goto(at(place))
+      await page.locator('section.cell[id]').first().waitFor()
+      await page.keyboard.press('Control+k')
+      await page.keyboard.type('maximise')
+      await expect.poll(() => labels(page).then((l) => l[0])).toMatch(/^Maximise /)
+      await page.keyboard.press('Enter')
+      await expect(large).toHaveCount(1)
+      await page.keyboard.press('Control+k')
+      await page.keyboard.type('restore')
+      await expect.poll(() => labels(page).then((l) => l[0])).toMatch(/^Restore /)
+      await page.keyboard.press('Enter')
+      await expect(large).toHaveCount(0)
+    })
+
+  test('takes the keys in the search of Settings from its first opening on', async ({ page }) => {
+    await page.goto(at('/settings/display'))
+    await page.getByRole('button', { name: 'Find a setting' }).click()
+    const input = page.getByRole('combobox', { name: 'Find a setting' })
+    await expect(input).toBeFocused()
+    await page.keyboard.type('dark')
+    await expect.poll(() => labels(page).then((l) => l[0])).toBe('Theme')
+  })
+
+  test('opens the actions of the marked result with Tab, also before their code is there, and gives the focus back to the field', async ({
     page,
   }) => {
-    const input = await openPalette(page)
+    const bring = await holdCode(page, /\/assets\/ContextHost-[^/]+\.js$/)
+    await page.goto(at('/'))
+    await page.getByRole('button', { name: 'Search or jump to' }).click()
     await page.keyboard.type('vtc')
     await expect.poll(() => labels(page).then((l) => l[0])).toBe('vtc')
     await page.keyboard.press('Tab')
-    await expect(page.getByRole('menu')).toBeVisible()
+    bring()
+    await expect(page.getByRole('menuitem').first()).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(page.getByRole('menu')).toHaveCount(0)
-    await expect(input).toBeFocused()
+    await expect(page.getByRole('combobox', { name: 'Command palette' })).toBeFocused()
   })
 })
