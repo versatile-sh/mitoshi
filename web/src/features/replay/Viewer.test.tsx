@@ -43,7 +43,7 @@ describe('the viewer of a replay', () => {
       expect(frame).toContain('sandbox=""')
       expect(frame).toContain('tabindex="-1"')
       expect(frame).toContain('referrerPolicy="no-referrer"')
-      expect(frame).toMatch(/src="demo\/run\/e2e\/replay\/\w+\/page-\d+\.html"/)
+      expect(frame).toMatch(/src="\/demo\/run\/e2e\/replay\/\w+\/page-\d+\.html"/)
       expect(frame).not.toMatch(/srcdoc|allow=/i)
     }
   })
