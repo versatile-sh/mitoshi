@@ -4,18 +4,6 @@
 a[data-context-open]:not(.row-link) {
   border-radius: var(--radius-key);
 }
-.tl-rows .tl-name[data-context-open] {
-  --band: var(--accent-soft);
-  background: color-mix(in srgb, var(--fg) 14%, var(--control));
-}
-.tl-rows .tl-lane[data-context-open] {
-  background: none;
-}
-:is(.strip, .tl-lane) .piece[data-context-open] {
-  outline: 1px solid var(--fg);
-  outline-offset: 1px;
-  background: var(--piece);
-}
 a[href^='#/'],
 [data-context] {
   -webkit-touch-callout: none;

@@ -23,6 +23,7 @@ export const TimePlot = memo(() => {
           <rect className="ink is-hit" width="3" height="5" />
         </pattern>
         <Paths live={false} />
+        <rect className="tl-around" data-around rx="3" />
       </svg>
       <svg className="tl-ink is-live">
         <Paths live />

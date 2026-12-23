@@ -2,6 +2,7 @@ import { memo, type ReactNode } from 'react'
 import { duration, plural } from '../../../lib/format'
 import type { JobView, RunView } from '../../../model/types'
 import { Icon, StatusIcon } from '../../../ui'
+import { inRun } from '../../context/target'
 import type { RunCaches } from '../../performance/cacheUses'
 import { didRun, groupLook, isWaiting, jobDuration } from '../derive'
 import { Moving } from '../Moving'
@@ -85,6 +86,7 @@ const JobStrip = memo(({ box, job, caches, drift, longest }: JobStripProps) => {
   const share = longest > 0 ? Math.round((total / longest) * 1000) / 10 : 0
   return (
     <StripBar
+      job={job.id}
       pieces={nodePieces(box, job, caches, drift, longest)}
       left={left}
       {...(box.legs.length > 1 ? { width: `max(12px, ${share}%)` } : {})}
@@ -112,7 +114,14 @@ type LegRowProps = OfNode & { name: string; picked: boolean; stop: boolean }
 
 const LegRow = memo(({ box, job, name, caches, going, picked, stop }: LegRowProps) => (
   <li>
-    <button type="button" className="cv-leg" data-job={job.id} aria-pressed={picked} tabIndex={stop ? 0 : -1}>
+    <button
+      type="button"
+      className="cv-leg"
+      data-job={job.id}
+      aria-pressed={picked}
+      tabIndex={stop ? 0 : -1}
+      data-context={inRun({ job: job.id })}
+    >
       <StatusIcon status={job.status} conclusion={job.conclusion} size={13} />
       <span className="cv-leg-name" data-full={job.name}>
         {name}
@@ -156,6 +165,7 @@ export const CanvasNode = memo(({ box, at, caches, going, picked, stop, after, d
         data-head
         aria-pressed={single ? single.id === picked : undefined}
         tabIndex={single && single.id === stop ? 0 : -1}
+        data-context={inRun({ job: open.id })}
       >
         <span className="cv-head">
           <StatusIcon status={look.status} conclusion={look.conclusion} size={14} />
@@ -204,7 +214,12 @@ export const CanvasNode = memo(({ box, at, caches, going, picked, stop, after, d
       {single
         ? null
         : notesAt((line) => (
-            <div className="cv-foot" style={{ blockSize: FOOT }} data-job={open.id}>
+            <div
+              className="cv-foot"
+              style={{ blockSize: FOOT }}
+              data-job={open.id}
+              data-context={inRun({ job: open.id })}
+            >
               {line}
             </div>
           ))}

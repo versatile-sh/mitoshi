@@ -1,8 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Provider } from 'react-redux'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { runHref } from '../../../app/route'
 import { createStore } from '../../../app/store'
-import type { JobView, RunView } from '../../../model/types'
+import type { JobView, RunView, StepView } from '../../../model/types'
+import { thingAt } from '../../context/target'
 import type { RunCaches } from '../../performance/cacheUses'
 import { job, view } from '../testViews'
 import { CanvasNode } from './CanvasNode'
@@ -21,6 +23,16 @@ const missed: RunCaches = {
   ],
   pending: 0,
   reason: '',
+}
+
+const caching: StepView = {
+  number: 1,
+  name: 'Run actions/cache',
+  status: 'completed',
+  conclusion: 'success',
+  duration_s: 60,
+  pct_of_job: 100,
+  kind: 'cache',
 }
 
 const draw = (jobs: Partial<JobView>[], caches?: RunCaches, going: RunView | null = null): string => {
@@ -47,6 +59,18 @@ const draw = (jobs: Partial<JobView>[], caches?: RunCaches, going: RunView | nul
   )
 }
 
+const run = { repo: 'o/r', id: 5, attempt: 2 }
+
+const thingsIn = (out: string) =>
+  [...out.matchAll(/<(\w+)[^>]*? class="([\w-]+)[^>]*? data-context="([^"]+)"/g)].map(
+    ([, , part, address]) => {
+      const { kind, ...of } = thingAt((address ?? '').replaceAll('&amp;', '&'), runHref(run)) ?? {
+        kind: null,
+      }
+      return [part, kind, 'job' in of ? of.job : null, 'step' in of ? of.step : null]
+    },
+  )
+
 const sharesIn = (out: string): number[] => [...out.matchAll(/flex-grow:(\d+)/g)].map((m) => Number(m[1]))
 
 describe('CanvasNode', () => {
@@ -61,6 +85,22 @@ describe('CanvasNode', () => {
     expect(out.match(/class="cv-leg"/g)).toHaveLength(3)
     expect(out).toMatch(/class="cv-leg" data-job="2" aria-pressed="true"/)
     expect(out.match(/tabindex="0"/gi)).toHaveLength(1)
+  })
+
+  it('says what its menu is about: the job, the step of a piece, the step that missed', () => {
+    const step_views = [{ ...caching, number: 3 }]
+    const started_at = '2026-12-18T00:00:00Z'
+    expect(thingsIn(draw([{ started_at, duration_s: 60, step_views }]))).toEqual([
+      ['cv-job', 'job', 1, null],
+      ['strip-piece', 'step', 1, 3],
+    ])
+    expect(thingsIn(draw([{ conclusion: 'skipped' }, { conclusion: 'skipped' }], missed))).toEqual([
+      ['cv-job', 'job', 1, null],
+      ['cv-leg', 'job', 1, null],
+      ['cv-leg', 'job', 2, null],
+      ['cv-foot', 'job', 1, null],
+      ['strip-note', 'step', 2, 3],
+    ])
   })
 
   it('tells a screen reader what a job waited for', () => {
