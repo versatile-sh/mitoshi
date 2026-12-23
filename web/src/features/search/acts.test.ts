@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { Doing } from '../context/useActs'
-import { appActs, runActs, screenActs, type AppDoings, type Reach } from './acts'
+import { appActs, panelActs, runActs, screenActs, type AppDoings, type Reach } from './acts'
 import type { Entry } from './entry'
 import { known, run } from './testData'
 
@@ -85,11 +85,22 @@ describe('the actions on the runs of the lists', () => {
     expect(rows(runActs(reach({ known: all, here })))).toEqual([['Run failed jobs again', 'ci #4 · web']])
   })
 
-  it('say why one of them cannot be used', () => {
+  it('say on which run one of them cannot be used, and why', () => {
     const reason = 'Your role cannot do this.'
     const caps = new Map([['acme/web', { enabled: true, allowed: false, reason }]])
     const cancel = runActs(reach({ known: { ...all, caps } })).find((e) => e.item.label === 'Cancel run')
-    expect(cancel?.item).toMatchObject({ disabled: true, detail: reason })
+    expect(cancel?.item).toMatchObject({ disabled: true, detail: `ci #5 · web · ${reason}` })
+  })
+})
+
+describe('the actions on the panels of the page', () => {
+  it('give one of them the whole page, or put it back', () => {
+    const [grow, back] = panelActs([
+      { id: 'time', title: 'Time by workflow', large: false },
+      { id: 'cost', title: 'Cost', large: true },
+    ])
+    expect(grow?.item).toMatchObject({ label: 'Maximise Time by workflow', icon: 'expand' })
+    expect(back?.item).toMatchObject({ label: 'Restore Cost', icon: 'fit' })
   })
 })
 

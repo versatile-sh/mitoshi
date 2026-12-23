@@ -3,8 +3,8 @@ import { href } from '../../app/route'
 import { shownThresholds, type SettingsDoc } from './model'
 import { maySeeTab, settingsTabInfo, settingsTabInfos, type SettingsReader } from './tabs'
 
-/** One thing a person can look for in Settings; without an `id` it is the section itself. */
-export type SettingEntry = { tab: SettingsTab; id?: string; label: string; words: string }
+/** One thing a person can look for in Settings; without an `id` it is the section itself. `words` are what else people call it, `about` says what it is for. */
+export type SettingEntry = { tab: SettingsTab; id?: string; label: string; words: string; about?: string }
 
 type Known = readonly [id: string, label: string, words: string]
 
@@ -103,12 +103,19 @@ export const knownSettings: Partial<Record<SettingsTab, readonly Known[]>> = {
 
 const detectorEntries = (doc: SettingsDoc): SettingEntry[] =>
   doc.detectors.flatMap((d) => [
-    { tab: 'detectors' as const, id: d.id, label: d.name, words: `${d.id} ${d.category} ${d.summary}` },
+    {
+      tab: 'detectors' as const,
+      id: d.id,
+      label: d.name,
+      words: `${d.id} ${d.category}`,
+      about: d.summary,
+    },
     ...shownThresholds(d).map((t) => ({
       tab: 'detectors' as const,
       id: `${d.id}.${t.key}`,
       label: `${d.name}: ${t.label.toLowerCase()}`,
-      words: `${d.id} ${t.key} threshold ${t.help}`,
+      words: `${d.id} ${t.key} threshold`,
+      about: t.help,
     })),
   ])
 
@@ -116,7 +123,7 @@ const detectorEntries = (doc: SettingsDoc): SettingEntry[] =>
 export const settingEntries = (who: SettingsReader, doc: SettingsDoc | null | undefined): SettingEntry[] => {
   const open = settingsTabInfos.filter((t) => maySeeTab(t, who))
   return [
-    ...open.map((t) => ({ tab: t.value, label: t.label, words: t.lead })),
+    ...open.map((t) => ({ tab: t.value, label: t.label, words: '', about: t.lead })),
     ...open.flatMap((t) =>
       (knownSettings[t.value] ?? []).map(([id, label, words]) => ({ tab: t.value, id, label, words })),
     ),

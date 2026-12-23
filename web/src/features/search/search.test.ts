@@ -21,6 +21,18 @@ const runs = [
 const act = (label: string, n: number) =>
   entryOf({ id: `act:${label}:${n}`, label, detail: `ci #${n}`, icon: 'refresh', kind: 'Action' })
 
+const row = (over: Partial<Source>, text: string) => searchOf(source(over))(text)[0]
+
+const off = (n: number) =>
+  entryOf({
+    id: `act:off:${n}`,
+    label: 'Run failed jobs again',
+    detail: `ci #${n} · switched off`,
+    icon: 'refresh',
+    kind: 'Action',
+    disabled: true,
+  })
+
 describe('the search, once something is typed', () => {
   it('has the closest name on top from the first letter on', () => {
     expect(found({}, 'r')[0]).toBe('page:repos')
@@ -120,6 +132,51 @@ describe('the search, once something is typed', () => {
     expect(found(over, 'cancel')[0]).toBe('act:Cancel run:69')
     expect(found(over, 'cancel 69')[0]).toBe('act:Cancel run:69')
     expect(found(over, 'ci #69')[0]).toBe('run:acme/web#2')
+  })
+})
+
+describe('why a result is there', () => {
+  it('is said by its row: who started a run, another word for a setting, another name of an action', () => {
+    expect(row({ known: known({ runs }) }, 'mari')).toMatchObject({
+      id: 'run:acme/web#2',
+      detail: 'ci #69 · web · fix/cache · maria',
+    })
+    expect(row({}, 'dolla')).toMatchObject({
+      id: 'setting:cost:prices',
+      detail: 'Settings · CI prices · dollars',
+    })
+    const retry = entryOf({
+      id: 'act:a',
+      label: 'Run again',
+      icon: 'refresh',
+      kind: 'Action',
+      names: ['Retry'],
+    })
+    expect(row({ otherActs: [retry] }, 'retr')).toMatchObject({ id: 'act:a', detail: 'Retry' })
+  })
+
+  it('is only a word about it where nothing has the word itself', () => {
+    expect(found({}, 'cost')).toContain('page:cost')
+    expect(found({}, 'cost')).not.toContain('page:overview')
+    expect(row({}, 'glance')).toMatchObject({ id: 'page:overview', detail: 'glance' })
+  })
+})
+
+describe('an action that is not possible here', () => {
+  it('is told once, after everything that can be opened or done', () => {
+    const list = found({ otherActs: [off(1), off(2), off(3)], known: known({ runs }) }, 'run')
+    expect(list.filter((id) => id.startsWith('act:'))).toEqual(['act:off:1'])
+    expect(list.at(-1)).toBe('act:off:1')
+    expect(list.length).toBeGreaterThan(3)
+  })
+
+  it('does not take a row from the runs on which it is possible', () => {
+    const otherActs = [off(1), act('Run failed jobs again', 7), act('Run failed jobs again', 8)]
+    expect(found({ otherActs }, 'failed jobs')).toEqual([
+      'act:Run failed jobs again:7',
+      'act:Run failed jobs again:8',
+      'act:off:1',
+    ])
   })
 })
 

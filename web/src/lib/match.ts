@@ -12,8 +12,12 @@ export type Shown = {
   kind?: string | undefined
 }
 
-/** What a result is found by: the texts it shows, other names it has, and a text about it that is not shown. */
-export type Findable = Shown & { names?: readonly string[] | undefined; about?: string | undefined }
+/** What a result is found by: the texts it shows, other names it has, a fact of it such as who started a run, and words about it. The last three are not shown. */
+export type Findable = Shown & {
+  names?: readonly string[] | undefined
+  fact?: string | undefined
+  about?: string | undefined
+}
 
 /** A `Findable` with its texts ready to be compared, made once for as many searches as follow. */
 export type Prepared = {
@@ -22,6 +26,7 @@ export type Prepared = {
   own: number
   kind: string
   names: readonly string[]
+  fact: string
   about: string
 }
 
@@ -32,9 +37,10 @@ const STARTS_A_WORD = 2
 const INSIDE = 3
 const WHOLE_NUMBER = 0.5
 const BESIDE = 3
+const FACT = 4
 const KIND = 5
-const UNSEEN = 6
 const LETTERS = 10
+const ABOUT = 11
 const SCATTERED_LABEL = 80
 const SCATTERED_WORD = 3
 
@@ -57,6 +63,7 @@ export const prepare = (found: Findable): Prepared => ({
   own: found.own ?? 0,
   kind: fold(found.kind ?? ''),
   names: (found.names ?? []).map(fold),
+  fact: fold(found.fact ?? ''),
   about: fold(found.about ?? ''),
 })
 
@@ -96,11 +103,12 @@ const costIn = (word: string, s: Prepared): number => {
   const named = hitIn(s.label, word)?.cost ?? Infinity
   if (named <= STARTS) return named
   const others = s.names.map((name) => hitIn(name, word)?.cost ?? Infinity)
-  const seen = Math.min(named, hitBeside(s, word)?.cost ?? Infinity, ...others)
-  if (seen <= KIND) return seen
+  const near = Math.min(named, hitBeside(s, word)?.cost ?? Infinity, ...others)
+  if (near <= FACT) return near
+  const fact = farther(hitIn(s.fact, word), FACT)?.cost ?? Infinity
   const kind = farther(hitIn(s.kind, word), KIND)?.cost ?? Infinity
-  const about = farther(hitIn(s.about, word), UNSEEN)?.cost ?? Infinity
-  return Math.min(seen, kind, about)
+  const about = farther(hitIn(s.about, word), ABOUT)?.cost ?? Infinity
+  return Math.min(near, fact, kind, about)
 }
 
 /** The pieces that spell a word, each at the start of a word of the text, such as `gaw` in "GitHub App and webhook"; null when there are none. */
@@ -167,6 +175,9 @@ export const scoreOf = ({ whole, words }: Query, s: Prepared, loose = false): nu
   }
   return words.length > 1 ? Math.min(sum, costIn(whole, s)) : sum
 }
+
+/** Whether a result with this score has at least one of the words itself, and not only in the words about it. */
+export const isNamed = ({ words }: Query, score: number): boolean => score <= ABOUT * words.length
 
 /** The ranges in the order of the text, those that touch or overlap as one. */
 const joined = (ranges: readonly Range[]): Range[] =>
