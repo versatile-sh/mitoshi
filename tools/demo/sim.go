@@ -35,6 +35,29 @@ type plan struct {
 	cause  *causeSpec
 	passes bool
 	stops  bool
+	exact  bool
+}
+
+type tempo struct {
+	pace   float64
+	exact  bool
+	stopAt time.Time
+	stops  bool
+	rng    *rand.Rand
+}
+
+func (t tempo) lasts(s float64, broken bool) float64 {
+	if t.exact {
+		return s
+	}
+	d := s * math.Exp(t.rng.NormFloat64()*0.07)
+	if s > 60 {
+		d *= t.pace
+	}
+	if broken {
+		d *= 0.35 + 0.6*t.rng.Float64()
+	}
+	return d
 }
 
 type simRun struct {
@@ -116,6 +139,7 @@ func (r *simRepo) plans(rng *rand.Rand) []plan {
 				p.sha = r.headOf(pr)
 				p.passes = pr.fails == ""
 				p.cause = causeOf(r.spec, pr.fails)
+				p.exact = pr.exact
 			}
 			push("pr", p)
 		}
@@ -299,27 +323,32 @@ func (r *simRepo) build(p plan, id int64, rng *rand.Rand) *simRun {
 	ends := map[string]time.Time{}
 	bad := map[string]bool{}
 	var last time.Time
-	stopAt := now
+	beat := tempo{pace: pace, exact: p.exact, stopAt: now, stops: p.stops, rng: rng}
 	if p.stops {
-		stopAt = at(created, 120+rng.Float64()*240)
+		beat.stopAt = at(created, 120+rng.Float64()*240)
 	}
+	first, gap := 3.0, 2.0
+	if p.exact {
+		first, gap = 0, 0
+	}
+	causes := make([]*causeSpec, len(p.flow.jobs))
 	for i, spec := range p.flow.jobs {
 		j := model.Job{
 			ID: id*100 + int64(i), Name: spec.name, Group: spec.group, Index: spec.index, Labels: spec.labels, Needs: spec.needs, TimeoutMinutes: spec.timeout,
 			OS: model.JobOS(model.Job{Labels: spec.labels}), URL: run.URL + "/job/" + strconv.FormatInt(id*100+int64(i), 10),
 		}
-		ready, blocked := at(created, 3), false
+		ready, blocked := at(created, first), false
 		for name, end := range ends {
 			if !spec.waitsFor(name) {
 				continue
 			}
 			blocked = blocked || bad[name]
-			if end = at(end, 2); end.After(ready) {
+			if end = at(end, gap); end.After(ready) {
 				ready = end
 			}
 		}
 		j.CreatedAt = ready
-		if blocked {
+		if blocked && spec.gate == "" {
 			j.Status, j.Conclusion = model.StatusCompleted, model.ConclusionSkipped
 			j.CompletedAt = &ready
 			bad[spec.name], ends[spec.name] = true, ready
@@ -327,16 +356,21 @@ func (r *simRepo) build(p plan, id int64, rng *rand.Rand) *simRun {
 			continue
 		}
 		begin := at(ready, queueOf(spec.labels, ready, rng))
+		if p.exact {
+			begin = at(ready, spec.waits)
+		}
 		if spec.labels[0] == "self-hosted" {
 			j.RunnerName, j.RunnerGroup = spec.labels[len(spec.labels)-1], "Default"
 		} else {
 			j.RunnerName, j.RunnerGroup = "GitHub Actions "+strconv.Itoa(100+rng.IntN(900)), "GitHub Actions"
 		}
-		var cause *causeSpec
-		if p.cause != nil && p.cause.job == spec.name {
-			cause = p.cause
+		switch {
+		case blocked:
+			causes[i] = &causeSpec{job: spec.name, step: spec.gate}
+		case p.cause != nil && p.cause.job == spec.name:
+			causes[i] = p.cause
 		}
-		r.fill(&j, spec, cause, begin, pace, stopAt, p.stops, rng)
+		r.fill(&j, spec, causes[i], begin, beat)
 		end := begin
 		if j.CompletedAt != nil {
 			end = *j.CompletedAt
@@ -355,6 +389,10 @@ func (r *simRepo) build(p plan, id int64, rng *rand.Rand) *simRun {
 	r.close(&run, last)
 	out := &simRun{run: run, plan: p, cause: p.cause, logs: map[int64]string{}}
 	for i, j := range run.Jobs {
+		if p.flow.log != nil {
+			out.logs[j.ID] = p.flow.log(run, j, p.flow.jobs[i], causes[i])
+			continue
+		}
 		out.logs[j.ID] = logOf(r.full, run, j, p.flow.jobs[i], p.cause)
 	}
 	return out
@@ -386,10 +424,10 @@ func (r *simRepo) close(run *model.Run, last time.Time) {
 	run.UpdatedAt, run.CompletedAt = last, &last
 }
 
-func (r *simRepo) fill(j *model.Job, spec jobSpec, cause *causeSpec, begin time.Time, pace float64, stopAt time.Time, stops bool, rng *rand.Rand) {
-	if begin.After(stopAt) {
-		if stops {
-			j.Status, j.Conclusion, j.CompletedAt = model.StatusCompleted, model.ConclusionCancelled, &stopAt
+func (r *simRepo) fill(j *model.Job, spec jobSpec, cause *causeSpec, begin time.Time, beat tempo) {
+	if begin.After(beat.stopAt) {
+		if beat.stops {
+			j.Status, j.Conclusion, j.CompletedAt = model.StatusCompleted, model.ConclusionCancelled, &beat.stopAt
 			return
 		}
 		j.Status = model.StatusQueued
@@ -403,28 +441,21 @@ func (r *simRepo) fill(j *model.Job, spec jobSpec, cause *causeSpec, begin time.
 	t, failed := begin, false
 	for i, s := range spec.steps {
 		step := model.Step{Number: i + 1, Name: s.name, Status: model.StatusCompleted, Conclusion: model.ConclusionSuccess}
-		closing := strings.HasPrefix(s.name, "Post ") || s.name == "Complete job"
+		closing := strings.HasPrefix(s.name, "Post ") || s.name == "Complete job" || slices.Contains(spec.always, s.name)
 		if failed && !closing {
 			step.Conclusion = model.ConclusionSkipped
 			j.Steps = append(j.Steps, step)
 			continue
 		}
-		d := s.s * math.Exp(rng.NormFloat64()*0.07)
-		if s.s > 60 {
-			d *= pace
-		}
 		hit := cause != nil && cause.step == s.name
-		if hit && cause.ends == "" {
-			d *= 0.35 + 0.6*rng.Float64()
-		}
-		from, to := t, at(t, d)
+		from, to := t, at(t, beat.lasts(s.s, hit && cause.ends == "" && spec.gate == ""))
 		if hit && cause.ends == "timed_out" && !limit.IsZero() {
 			to = limit
 		}
 		step.StartedAt = &from
-		if to.After(stopAt) {
-			if stops {
-				end := stopAt
+		if to.After(beat.stopAt) {
+			if beat.stops {
+				end := beat.stopAt
 				step.Conclusion, step.CompletedAt = model.ConclusionCancelled, &end
 				j.Steps = append(j.Steps, step)
 				j.Status, j.Conclusion, j.CompletedAt = model.StatusCompleted, model.ConclusionCancelled, &end

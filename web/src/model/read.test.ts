@@ -26,6 +26,11 @@ describe('stepLabel', () => {
     expect(stepLabel('Set up job').text).toBe('Set up job')
     expect(stepLabel('Complete job').text).toBe('Complete job')
   })
+  it('keeps the verb of a name that a person wrote', () => {
+    expect(stepLabel('Run the browser tests').text).toBe('Run the browser tests')
+    expect(stepLabel('Post Run all checks').text).toBe('Post Run all checks')
+    expect(stepLabel('Run theme-check .').text).toBe('theme-check .')
+  })
   it('keeps the first line of a command and cuts a long one', () => {
     expect(stepLabel('Run go test ./...\necho done').text).toBe('go test ./...')
     const long = `Run ${'x'.repeat(120)}`

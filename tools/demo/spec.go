@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 type stepSpec struct {
@@ -12,6 +14,7 @@ type stepSpec struct {
 }
 
 type jobSpec struct {
+	id      string
 	name    string
 	group   string
 	index   int
@@ -22,6 +25,9 @@ type jobSpec struct {
 	cores   int
 	cpu     float64
 	mem     float64
+	waits   float64
+	always  []string
+	gate    string
 }
 
 type workflowSpec struct {
@@ -30,6 +36,8 @@ type workflowSpec struct {
 	on     string
 	jobs   []jobSpec
 	drift  func(daysAgo float64) float64
+	text   string
+	log    func(model.Run, model.Job, jobSpec, *causeSpec) string
 }
 
 type causeSpec struct {
@@ -45,6 +53,8 @@ type causeSpec struct {
 	nights []float64
 	ends   string
 	log    []string
+
+	browser *brokenTest
 }
 
 type prSpec struct {
@@ -65,6 +75,9 @@ type prSpec struct {
 	fails     string
 	sha       string
 	labels    []string
+	exact     bool
+	body      string
+	patches   []patch
 }
 
 type mergeSpec struct {

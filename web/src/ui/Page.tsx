@@ -10,6 +10,7 @@ export type PageProps = {
   subtitle?: ReactNode
   actions?: ReactNode
   views?: ReactNode
+  tools?: ReactNode
   width?: PageWidth
   className?: string
   children: ReactNode
@@ -42,17 +43,20 @@ export const InTopBar = ({ children }: { children: ReactNode }) => {
   return at ? createPortal(children, at) : children
 }
 
+/** A page with its head: the title, its `views`, the controls of the shell or its own `tools` in their place, and its `actions` at the end. */
 export const Page = ({
   title,
   subtitle,
   actions,
   views: own,
+  tools: ownTools,
   width = 'wide',
   className,
   children,
 }: PageProps) => {
   const nested = useContext(Nested)
-  const tools = useContext(Tools)
+  const sharedTools = useContext(Tools)
+  const tools = ownTools ?? sharedTools
   const shared = useContext(Views)
   const hold = useContext(Hold)
   const top = useContext(Top)

@@ -1,0 +1,24 @@
+== tests/basket.spec.ts:69:35
+Error: expect(locator).toHaveCount(expected) failed
+
+Locator:  getByRole('listitem')
+Expected: 2
+Received: 0
+Timeout:  5000ms
+
+Call log:
+  - Expect "toHaveCount" getByRole('listitem') with timeout 5000ms
+  - waiting for getByRole('listitem')
+    9 × locator resolved to 0 elements
+      - unexpected value "0"
+--
+  67 |     await page.reload()
+  68 |
+> 69 |     await expect(basket.products).toHaveCount(2)
+     |                                   ^
+  70 |   })
+  71 |
+
+== files
+attachment #1: screenshot (image/png)
+test-results/basket-Basket-keeps-the-products-after-a-reload{again}/test-failed-1.png

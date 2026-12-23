@@ -1,47 +1,28 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { plural } from '../../lib/format'
-import { useConfig } from '../../app/config'
-import { rangeSeconds, useTimeRange } from '../../app/range'
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useVariables } from '../../app/variables'
-import { dayLabel } from '../../lib/chart/chartKit'
-import { useRoomForLists } from '../../lib/media'
-import { useNow } from '../../lib/now'
+import { plural } from '../../lib/format'
+import { useMedia } from '../../lib/media'
 import { isNotFound } from '../../lib/problem'
-import { usePrefs } from '../../lib/prefs'
-import { Button, Cell, Empty, ErrorState, Segmented, Skeleton, useFirstLoad } from '../../ui'
+import { Button, Cell, Drawer, DrawerHead, ErrorState, Skeleton, useFirstLoad } from '../../ui'
+import { OPEN, shortKey } from '../fleet/pick'
+import { BESIDE } from '../fleet/room'
 import { usePlaceQuery } from '../fleet/usePlaceQuery'
-import { docsAction, GuidedEmpty } from '../onboarding/empty'
-import { useLogs, useLogsAsking } from './api'
-import {
-  bucketsFromHistogram,
-  bucketsOver,
-  extent,
-  FACET_LIMIT,
-  facetFields,
-  facetValues,
-  filterLines,
-  formatCount,
-  lineKey,
-  linesLabel,
-  narrowByVariables,
-  rebin,
-  shownLabel,
-} from './derive'
-import { ExportMenu } from './ExportMenu'
+import { useLogs } from './api'
+import { facetFields, formatCount, stampOf } from './derive'
 import { Facets } from './Facets'
-import { Histogram } from './Histogram'
-import { LogRow } from './LogRow'
+import { LineBody, RepeatBody } from './LineBody'
+import { LinesPanel, type LogsView } from './LinesPanel'
+import { NoLines } from './NoLines'
 import { QueryBar } from './QueryBar'
-import { toggleTerm, type Field } from './query'
-import { RepeatRow } from './RepeatRow'
-import { repeatsOf } from './repeats'
-import { countsOthers, scopedQuery } from './scope'
-import type { LogCoverage } from './types'
+import { toggleTerm } from './query'
+import { repeatsOf, type Repeat } from './repeats'
+import { scopedQuery } from './scope'
+import type { LogCoverage, LogLine } from './types'
+import { useLogResults } from './useLogResults'
+import '../fleet/pick.css'
 import './logs.css'
 
-const PAGE = 200
-const EXAMPLES = ['level:error', 'job:test-shard -level:info']
-const PARAM = 'q'
+const WORDS = 'q'
 
 const missingEndpoint = {
   status: 404,
@@ -52,64 +33,8 @@ const missingEndpoint = {
   },
 }
 
-/** What the panel of lines shows: each line, or the ones that say the same thing as one row. */
-export type LogsView = 'lines' | 'repeated'
-
-export type LogSearchProps = {
-  view: LogsView
-  onView: (view: LogsView) => void
-  fallback?: string
-  fleet?: boolean
-  reader?: ReactNode
-  reading?: number
-}
-
-type NoLinesProps = {
-  query: string
-  fallback: string
-  coverage: LogCoverage | null | undefined
-  onQuery: (q: string) => void
-}
-
-const NoLines = ({ query, fallback, coverage, onQuery }: NoLinesProps) => {
-  if (coverage && coverage.jobs_searched === 0)
-    return (
-      <GuidedEmpty
-        title="No log to search yet"
-        why={
-          coverage.runs_scanned === 0
-            ? 'No run finished in the time range, so there is no log.'
-            : 'Mitoshi keeps the log of a failed job once somebody opens its run or asks to read it, and a team server can store every log. The search itself never downloads one.'
-        }
-        action={docsAction('CONFIG.md', 'Read how a server stores logs')}
-      />
-    )
-  if (query && query === fallback)
-    return (
-      <GuidedEmpty
-        title="No error line"
-        why="The logs searched have none in the time range."
-        action={{ kind: 'button', label: 'Show every line', onClick: () => onQuery('') }}
-      />
-    )
-  return (
-    <Empty title="No lines match this query">
-      <p>
-        Combine free text with <span className="mono">repo: workflow: job: step: level: run:</span> filters.
-        Quote values with spaces and prefix a filter with <span className="mono">-</span> to exclude it.
-      </p>
-      <ul className="logs-examples">
-        {EXAMPLES.map((ex) => (
-          <li key={ex}>
-            <button type="button" className="logs-example mono" onClick={() => onQuery(ex)}>
-              {ex}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </Empty>
-  )
-}
+const aboutFields =
+  'The most frequent values of each field among the matching lines. Tick one to add it to the query, tick it again to take it out.'
 
 /** How much a search covered, in one sentence. */
 export const coverageLine = (c: LogCoverage): string => {
@@ -121,250 +46,156 @@ export const coverageLine = (c: LogCoverage): string => {
   return `Searched ${plural(c.jobs_searched, 'job log')} of ${runs}${missing}.`
 }
 
-const LinesMeta = ({ count, query }: { count: number; query: string }) =>
-  `${linesLabel(count)}${useLogsAsking(query) ? ' · updating' : ''}`
+type Opened = { line: LogLine } | { repeat: Repeat }
 
-type ResultsProps = Required<Pick<LogSearchProps, 'view' | 'onView' | 'fallback' | 'fleet'>> & {
-  query: string
-  asked: string
-  answer: ReturnType<typeof useLogs>
-  onQuery: (q: string) => void
+const OpenedPanel = ({ open, zone, onClose }: { open: Opened; zone: string; onClose: () => void }) => (
+  <Cell
+    size="fill"
+    title={'line' in open ? 'Log line' : 'Repeated line'}
+    meta={
+      'line' in open
+        ? stampOf(Date.parse(open.line.t), zone)
+        : `${formatCount(open.repeat.lines.length)} times`
+    }
+    actions={<Button variant="ghost" icon="x" aria-label="Back to the fields" onClick={onClose} />}
+  >
+    <div className="pick-open">
+      {'line' in open ? <LineBody line={open.line} /> : <RepeatBody r={open.repeat} />}
+    </div>
+  </Cell>
+)
+
+/** What the page keeps in its address: the query, the view, and the row that is open beside the list. */
+const useLogsPlace = (fallback: string) => {
+  const [place, change] = usePlaceQuery()
+  const onQuery = (words: string): void =>
+    change((q) => {
+      if (words === fallback) q.delete(WORDS)
+      else q.set(WORDS, words)
+    })
+  const onView = (next: LogsView): void =>
+    change((q) => {
+      q.delete(OPEN)
+      if (next === 'repeated') q.set('view', next)
+      else q.delete('view')
+    })
+  const onPick = useCallback(
+    (id: string): void =>
+      change((q) => {
+        const key = shortKey(id)
+        if (q.get(OPEN) === key) q.delete(OPEN)
+        else q.set(OPEN, key)
+      }),
+    [change],
+  )
+  const onClose = (): void => change((q) => q.delete(OPEN))
+  const view: LogsView = place.get('view') === 'repeated' ? 'repeated' : 'lines'
+  const query = place.get(WORDS) ?? fallback
+  return { query, view, asked: place.get(OPEN), onQuery, onView, onPick, onClose }
 }
 
-const LogsResults = ({ query, asked, fallback, view, onView, fleet, answer, onQuery }: ResultsProps) => {
-  const vars = useVariables()
-  const time = useTimeRange()
-  const { mode } = useConfig()
-  const { data, isLoading, error, refetch, readAt } = answer
-  const { timezone: zone } = usePrefs()
-  const mounted = useNow(null)
-  const stamp = readAt ?? mounted
-  const first = useFirstLoad(isLoading, data !== undefined)
-  const [shown, setShown] = useState(PAGE)
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
-  const lines = useMemo(() => {
-    const found = narrowByVariables(data?.lines ?? [], vars)
-    return (mode === 'demo' ? filterLines(found, query) : found).toSorted(
-      (a, b) => Date.parse(b.t) - Date.parse(a.t),
-    )
-  }, [data, vars, query, mode])
-  const exact =
-    mode !== 'demo' && data !== undefined && data.histogram.length > 0 && !countsOthers(data.fields, vars)
-  const total = exact && data ? data.total : lines.length
-  const facets = useMemo(
-    () =>
-      exact && data
-        ? data.fields
-        : Object.fromEntries(facetFields.map((f) => [f, facetValues(lines, f, FACET_LIMIT)])),
-    [exact, data, lines],
-  )
-  const rangeFrom = time.kind === 'custom' ? Date.parse(time.from) : stamp - rangeSeconds[time.preset] * 1000
-  const rangeTo = time.kind === 'custom' ? Date.parse(time.to) : stamp
-  const buckets = useMemo(() => {
-    if (exact && data) return rebin(bucketsFromHistogram(data.histogram), rangeFrom, rangeTo, zone)
-    const span = mode === 'demo' && lines.length > 0 ? extent(lines) : { from: rangeFrom, to: rangeTo }
-    return bucketsOver(lines, span.from, span.to, zone)
-  }, [lines, mode, exact, data, rangeFrom, rangeTo, zone])
-  const repeats = useMemo(() => (view === 'repeated' ? repeatsOf(lines) : []), [view, lines])
-  const dated = useMemo(() => {
-    const [newest, oldest] = [lines[0], lines.at(-1)]
-    return (
-      newest !== undefined &&
-      oldest !== undefined &&
-      dayLabel(Date.parse(newest.t), zone) !== dayLabel(Date.parse(oldest.t), zone)
-    )
-  }, [lines, zone])
+/** `fallback` is the query of an address that has none, `reader` says and asks for the logs that are not here, and `reading` are the runs on their way, which the search waits for. */
+export type LogSearchProps = { fallback?: string; fleet?: boolean; reader?: ReactNode; reading?: number }
 
-  const toggleField = (field: Field, value: string) => onQuery(toggleTerm(query, field, value))
-  const toggleRow = (key: string) =>
-    setOpen((cur) => {
-      const next = new Set(cur)
-      if (!next.delete(key)) next.add(key)
-      return next
-    })
-  const visible = lines.slice(0, shown)
-  const errors = exact
-    ? buckets.reduce((n, b) => n + b.errors, 0)
-    : lines.filter((l) => l.level === 'error').length
-  const coverage = data?.coverage
-  const room = useRoomForLists()
-  const grouped = view === 'repeated'
-  const rows = grouped ? repeats.length : lines.length
-
-  return (
-    <>
-      {error ? (
-        <Cell title="Logs" id="logs-error" size="fill">
-          <ErrorState error={isNotFound(error) ? missingEndpoint : error} onRetry={() => void refetch()} />
-        </Cell>
-      ) : (
-        <>
-          <div className={`panel-frame logs-body${room ? '' : ' is-whole'}`}>
-            <Cell
-              id="logs-fields"
-              size={room ? 'fill' : 'grow'}
-              title="Fields"
-              info="The most frequent values of each field among the matching lines. Click a value to add it to the query, click it again to remove it."
-              data={lines.slice(0, PAGE)}
-            >
-              {first ? (
-                <div className="logs-pad">
-                  <Skeleton lines={6} />
-                </div>
-              ) : (
-                <div className="logs-pane">
-                  <div className="logs-scroll" tabIndex={0} role="region" aria-label="Fields, scrollable">
-                    <Facets facets={facets} query={query} onToggle={toggleField} />
-                  </div>
-                </div>
-              )}
-            </Cell>
-            <div className="logs-main">
-              <Cell
-                id="logs-histogram"
-                body="chart"
-                title="Matching lines over time"
-                info="Lines that match the query, grouped in equal time buckets. The red part of a bar is the share of error lines."
-                meta={`${formatCount(total)} lines · ${formatCount(errors)} errors`}
-                data={buckets.map((b) => ({
-                  from: new Date(b.start).toISOString(),
-                  lines: b.total,
-                  errors: b.errors,
-                }))}
-              >
-                <div className="logs-chart">
-                  {first ? <Skeleton lines={3} /> : <Histogram buckets={buckets} />}
-                </div>
-              </Cell>
-              <Cell
-                id="logs-lines"
-                size={room ? 'fill' : 'grow'}
-                title="Lines"
-                info="Newest first. Select a line to see its full text and the run it came from. Repeated joins the loaded lines that say the same thing, whatever their numbers, times and ids."
-                meta={first ? undefined : <LinesMeta count={lines.length} query={asked} />}
-                metaReserve="000 lines"
-                actions={
-                  first || lines.length === 0 ? undefined : (
-                    <>
-                      <Segmented
-                        label="Show"
-                        value={view}
-                        options={[
-                          { value: 'lines', label: 'Newest' },
-                          { value: 'repeated', label: 'Repeated' },
-                        ]}
-                        onChange={onView}
-                      />
-                      <ExportMenu lines={lines} visible={visible} total={total} query={query} />
-                    </>
-                  )
-                }
-                data={visible}
-              >
-                {first ? (
-                  <div className="logs-pad">
-                    <Skeleton lines={8} />
-                  </div>
-                ) : lines.length === 0 ? (
-                  <div className="logs-pad">
-                    <NoLines query={query} fallback={fallback} coverage={coverage} onQuery={onQuery} />
-                  </div>
-                ) : (
-                  <div className="logs-pane">
-                    <div
-                      className="logs-scroll is-flush"
-                      tabIndex={room ? 0 : undefined}
-                      role="region"
-                      aria-label={room ? 'Log lines, scrollable' : 'Log lines'}
-                    >
-                      <ul className="lg-list">
-                        {grouped
-                          ? repeats.slice(0, shown).map((r) => <RepeatRow key={r.key} r={r} />)
-                          : visible.map((l, i) => {
-                              const key = lineKey(l)
-                              return (
-                                <LogRow
-                                  key={`${i}-${key}`}
-                                  line={l}
-                                  open={open.has(key)}
-                                  onToggle={() => toggleRow(key)}
-                                  fleet={fleet}
-                                  dated={dated}
-                                />
-                              )
-                            })}
-                      </ul>
-                    </div>
-                    <div className="lg-foot">
-                      <span className="lg-count mono">
-                        {grouped
-                          ? `${formatCount(rows)} different, in ${linesLabel(lines.length)}`
-                          : shownLabel(visible.length, lines.length, total)}
-                      </span>
-                      {rows > shown ? (
-                        <Button onClick={() => setShown((n) => n + PAGE)}>
-                          {`Show ${formatCount(Math.min(PAGE, rows - shown))} more`}
-                        </Button>
-                      ) : null}
-                    </div>
-                  </div>
-                )}
-              </Cell>
-            </div>
-          </div>
-        </>
-      )}
-    </>
-  )
-}
-
-/** The search over job logs: the query, how much it covers, the histogram, the fields and the lines. `fallback` is the query of an address that has none, and `reading` the runs on their way, which the search waits for. */
-export const LogSearch = ({
-  view,
-  onView,
-  fallback = '',
-  fleet = false,
-  reader = null,
-  reading = 0,
-}: LogSearchProps) => {
-  const [own, change] = usePlaceQuery()
-  const query = own.get(PARAM) ?? fallback
-  const onQuery = (q: string): void =>
-    change((p) => {
-      if (q === fallback) p.delete(PARAM)
-      else p.set(PARAM, q)
-    })
-  const asked = scopedQuery(query, useVariables())
-  const answer = useLogs(asked, reading)
-  const { data, refetch } = answer
+/** The search over job logs: the query, the lines over time and one by one, and beside them the fields that narrow the search or the line that is open. A window without room for two opens a line in its row and the fields in a sheet. */
+export const LogSearch = ({ fallback = '', fleet = false, reader = null, reading = 0 }: LogSearchProps) => {
+  const { query, view, asked, onQuery, onView, onPick, onClose } = useLogsPlace(fallback)
+  const answer = useLogs(scopedQuery(query, useVariables()), reading)
+  const { data, isLoading, error, searching, failed, refetch } = answer
+  const loading = useFirstLoad(isLoading, data !== undefined)
+  const found = useLogResults(query, answer)
+  const repeats = useMemo(() => (view === 'repeated' ? repeatsOf(found.lines) : []), [view, found.lines])
+  const beside = useMedia(BESIDE)
+  const root = useRef<HTMLDivElement>(null)
+  const [sheet, setSheet] = useState(false)
   const waited = useRef(false)
 
-  useEffect(() => {
-    if (reading === 0 && waited.current) void refetch()
-    waited.current = reading > 0
-  }, [reading, refetch])
+  useEffect(
+    function readTheNewLogs() {
+      if (reading === 0 && waited.current) void refetch()
+      waited.current = reading > 0
+    },
+    [reading, refetch],
+  )
+
+  const entry = useMemo(
+    () => (asked && view === 'lines' ? found.entries.find((e) => shortKey(e.id) === asked) : undefined),
+    [asked, view, found.entries],
+  )
+  const repeat = useMemo(
+    () => (asked && view === 'repeated' ? repeats.find((r) => shortKey(r.key) === asked) : undefined),
+    [asked, view, repeats],
+  )
+  const open: Opened | null = entry ? { line: entry.line } : repeat ? { repeat } : null
+  const fields = (
+    <Facets
+      fields={fleet ? facetFields : facetFields.filter((f) => f !== 'repo')}
+      facets={found.facets}
+      query={query}
+      onToggle={(field, value) => onQuery(toggleTerm(query, field, value))}
+    />
+  )
+  const close = (): void => {
+    root.current?.querySelector<HTMLElement>('.lg-row.is-open > .lg-head')?.focus({ preventScroll: true })
+    onClose()
+  }
+  const closeByKey = (e: KeyboardEvent<HTMLElement>): void => {
+    if (e.key === 'Escape' && open && beside) close()
+  }
+  const covered = data?.coverage
+  const missing = covered && (covered.jobs_not_cached > 0 || covered.truncated) ? coverageLine(covered) : null
 
   return (
-    <div className="logs-root fill-host">
+    <div className="logs-root fill-host" ref={root} onKeyDown={closeByKey}>
       <QueryBar query={query} onSubmit={onQuery}>
-        {fleet || data?.coverage ? (
-          <div className="logs-coverage">
-            {data?.coverage ? <p>{coverageLine(data.coverage)}</p> : null}
-            {reader}
-          </div>
-        ) : null}
+        {beside ? null : (
+          <Button icon="filter" onClick={() => setSheet(true)}>
+            Fields
+          </Button>
+        )}
       </QueryBar>
-      <LogsResults
-        key={query}
-        query={query}
-        asked={asked}
-        fallback={fallback}
-        view={view}
-        onView={onView}
-        fleet={fleet}
-        answer={answer}
-        onQuery={onQuery}
-      />
+      <div className="panel-frame logs-frame">
+        {failed ? (
+          <Cell title="Lines" id="logs-lines" size="fill">
+            <ErrorState error={isNotFound(error) ? missingEndpoint : error} onRetry={() => void refetch()} />
+          </Cell>
+        ) : (
+          <>
+            <LinesPanel
+              query={query}
+              found={found}
+              repeats={repeats}
+              view={view}
+              onView={onView}
+              fleet={fleet}
+              loading={loading}
+              searching={searching}
+              stale={error !== undefined}
+              open={entry?.id ?? repeat?.key}
+              onPick={beside ? onPick : undefined}
+              covered={missing}
+              top={reader}
+            >
+              <NoLines query={query} fallback={fallback} coverage={data?.coverage} onQuery={onQuery} />
+            </LinesPanel>
+            {!beside ? null : open ? (
+              <OpenedPanel key={asked} open={open} zone={found.zone} onClose={close} />
+            ) : (
+              <Cell id="logs-fields" size="fill" title="Fields" info={aboutFields}>
+                {loading ? <Skeleton lines={8} /> : fields}
+              </Cell>
+            )}
+          </>
+        )}
+      </div>
+      {beside ? null : (
+        <Drawer open={sheet} onClose={() => setSheet(false)} label="Fields" side="end" className="logs-sheet">
+          <div className="drawer-frame">
+            <DrawerHead title="Fields" sub={aboutFields} onClose={() => setSheet(false)} />
+            <div className="drawer-body">{fields}</div>
+          </div>
+        </Drawer>
+      )}
     </div>
   )
 }
