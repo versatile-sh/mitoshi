@@ -37,8 +37,7 @@ export const resolveKey = (armed: boolean, key: string, ai = false): Resolved =>
 }
 
 /** Whether the keyboard of the reader names its keys as Apple does. */
-export const isMac: boolean =
-  typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
+export const isMac: boolean = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
 
 export const paletteHint: string = isMac ? '⌘K' : 'Ctrl K'
 

@@ -43,7 +43,12 @@ describe('isFar', () => {
   it('tells a match that a narrow row would cut off from one it shows', () => {
     expect(isFar([])).toBe(false)
     expect(isFar([[0, 40]])).toBe(false)
-    expect(isFar([[0, 2], [31, 36]])).toBe(true)
+    expect(
+      isFar([
+        [0, 2],
+        [31, 36],
+      ]),
+    ).toBe(true)
   })
 })
 
