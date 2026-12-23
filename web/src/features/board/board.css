@@ -197,6 +197,7 @@
 .board-pane[data-lifted],
 .board-pane[data-landing] {
   z-index: calc(var(--z-raise) + 2);
+  transform-origin: 0 0;
 }
 .board-pane[data-lifted] {
   box-shadow: var(--shadow-pop);

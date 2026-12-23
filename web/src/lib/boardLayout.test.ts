@@ -3,6 +3,7 @@ import { folded, type Dir, type Node, type Pane } from './board'
 import {
   dropAt,
   evenedAt,
+  heldIn,
   laidOut,
   linesAt,
   markOf,
@@ -239,6 +240,13 @@ describe('the place of a drop', () => {
   it('is found in the gap between two panes as well', () => {
     const { x, w, y } = boxOf(laid, 'a')
     expect(dropAt(laid, room, { x: x + w + 0.5, y: y + 50 }, 24)?.on).toBe('a')
+  })
+
+  it('is not lost behind the pane that is carried, which stays inside the board', () => {
+    expect(heldIn(400, 260, 1201)).toBe(400)
+    expect(heldIn(1100, 260, 1201)).toBe(941)
+    expect(heldIn(-30, 260, 1201)).toBe(0)
+    expect(heldIn(12, 1400, 1201)).toBe(0)
   })
 
   it('is marked with half of the pane or a band along the edge', () => {
