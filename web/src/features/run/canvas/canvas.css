@@ -12,25 +12,19 @@
   touch-action: none;
   user-select: none;
 }
-.cv-stage[data-dragging] {
-  cursor: grabbing;
-}
 .cv-world {
   --text: 1;
-  --line-size: 6px;
   position: absolute;
   inset-block-start: 0;
   inset-inline-start: 0;
   transform-origin: 0 0;
 }
-.cv-stage[data-glide] > .cv-world {
-  transition: transform var(--duration-morph) var(--ease-settle);
-}
-.cv-stage[data-moving] > .cv-world {
-  will-change: transform;
-}
-.cv-stage[data-dragging] .cv-nodes {
-  pointer-events: none;
+.cv-stage[data-dragging]::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-float);
+  cursor: grabbing;
 }
 .cv-dots {
   --dots: 24px;
@@ -52,7 +46,6 @@
   fill: none;
   stroke: var(--line-strong);
   stroke-width: 1.5;
-  transition: opacity var(--duration-in) var(--ease-settle);
 }
 .cv-wire.is-crit {
   stroke: var(--muted);
@@ -61,11 +54,24 @@
   stroke: var(--running);
   stroke-dasharray: 4 6;
 }
-.cv-wire.is-lit {
-  stroke: var(--fg);
+.cv-veil {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: var(--z-raise);
+  background: var(--canvas);
+  opacity: 0;
+  transition: opacity var(--duration-in) var(--ease-settle);
+  pointer-events: none;
 }
-.cv-wire.is-dim {
-  opacity: 0.25;
+.cv-veil[data-on] {
+  opacity: 0.7;
+}
+.cv-wires.is-lit {
+  z-index: var(--z-raise);
+}
+.cv-wires.is-lit > .cv-wire {
+  stroke: var(--fg);
 }
 .cv-nodes,
 .cv-legs {
@@ -77,16 +83,16 @@
   position: absolute;
   inset-block-start: 0;
   inset-inline-start: 0;
-  overflow: hidden;
+  overflow: clip;
   border: 1px solid var(--line);
   border-radius: 9px;
   background: var(--raised);
-  transition: opacity var(--duration-in) var(--ease-settle);
+}
+.cv-node[data-lit] {
+  z-index: var(--z-raise);
 }
 .cv-stage[data-settled] .cv-node {
-  transition:
-    transform var(--duration-morph) var(--ease-settle),
-    opacity var(--duration-in) var(--ease-settle);
+  transition: transform var(--duration-morph) var(--ease-settle);
 }
 .cv-node:hover {
   border-color: var(--line-strong);
@@ -103,9 +109,6 @@
 .cv-node.is-skipped > *,
 .cv-node.is-waiting > .cv-job > .strip {
   opacity: 0.55;
-}
-.cv-node.is-dim {
-  opacity: 0.3;
 }
 .cv-job,
 .cv-leg {
@@ -215,39 +218,43 @@
 .cv-world[data-crowd] .spin {
   animation: none;
 }
-.cv-stage[data-detail='most'] .cv-world {
+.cv-world [data-detail='all'] {
+  --line-size: 6px;
+}
+.cv-world [data-detail='most'] {
   --line-size: 8px;
 }
-.cv-stage:is([data-detail='most'], [data-detail='names']) .strip-cache {
+.cv-world [data-detail='names'] {
+  --line-size: 11px;
+}
+.cv-node:is([data-detail='most'], [data-detail='names']) .strip-cache {
   padding-block: 0;
   line-height: 1.1;
 }
-.cv-stage[data-detail='most'] .cv-leg {
+[data-detail='most'] > .cv-leg {
   grid-template-columns: calc(13px * var(--text)) calc(var(--leg-name) * var(--text)) minmax(0, 1fr);
 }
-.cv-stage[data-detail='names'] .cv-world {
-  --line-size: 11px;
-}
-.cv-stage[data-detail='names'] .cv-leg {
+[data-detail='names'] > .cv-leg {
   grid-template-columns: minmax(0, 1fr);
 }
-.cv-stage:is([data-detail='most'], [data-detail='names']) :is(.cv-leg > em, .cv-count),
-.cv-stage[data-detail='names'] :is(.cv-head > em, .cv-notes > :not(.strip-cache.is-miss)),
-.cv-stage[data-detail='names'] .strip-word,
+:is([data-detail='most'], [data-detail='names']) > .cv-leg > em,
+.cv-node:is([data-detail='most'], [data-detail='names']) .cv-count,
+.cv-node[data-detail='names'] :is(.cv-head > em, .cv-notes > :not(.strip-cache.is-miss)),
+.cv-node[data-detail='names'] .strip-word,
 .cv-notes.is-full .strip-word,
-.cv-stage[data-detail='names'] .cv-leg > :is(.status-icon, .cv-leg-name) {
+[data-detail='names'] > .cv-leg > :is(.status-icon, .cv-leg-name) {
   display: none;
 }
-.cv-stage[data-detail='names'] .cv-node:has(.strip-cache.is-miss) .cv-head {
+.cv-node[data-detail='names']:has(.strip-cache.is-miss) .cv-head {
   padding-inline-end: calc(2.5rem * var(--text));
 }
-.cv-stage[data-detail='names'] .strip-cache.is-miss {
+.cv-node[data-detail='names'] .strip-cache.is-miss {
   position: absolute;
   inset-block-start: calc(16px - 0.55em);
   inset-inline-end: 8px;
   font-size: calc(var(--text-meta) * var(--text));
 }
-.cv-stage[data-detail='names'] .cv-foot {
+.cv-node[data-detail='names'] .cv-foot {
   border-color: transparent;
 }
 .cv-leg em {

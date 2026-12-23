@@ -1,6 +1,5 @@
 import {
   memo,
-  useDeferredValue,
   useLayoutEffect,
   useMemo,
   useState,
@@ -9,29 +8,27 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from 'react'
-import type { RunKey } from '../../../api/api'
 import type { RunView } from '../../../model/types'
 import { useExternalStore } from '../../../lib/externalStore'
 import { focusedByKeyboard } from '../../../lib/keyboardFocus'
 import { usePrefs } from '../../../lib/prefs'
 import { Cell, Empty } from '../../../ui'
 import { ClipText } from '../../fleet/ClipText'
-import type { RunCaches } from '../../performance/cacheUses'
 import { drift, jobs } from '../derive'
 import { CanvasNode } from './CanvasNode'
-import { NO_GRAPH } from './graph'
-import { graphArg, useRunGraphQuery } from './graphApi'
 import { headlineOf } from './headline'
-import { layoutOf, type Flow, type Gaps, type Layout, type Wire } from './layout'
+import { layoutOf, type Flow, type Gaps, type Layout } from './layout'
 import { marksOf } from './legend'
 import { Legend } from './Legend'
 import { isArrow, jobTowards, spotsOf } from './moves'
 import { isMoving, keepsNotes, longestOf, nodePieces, sizeOf } from './node'
 import { PieceTips } from './PieceTips'
-import { chainOf, planOf, type Box } from './plan'
+import { boxesWith, NO_PLAN, planOf, type Box } from './plan'
 import { createStage } from './stage'
 import { cacheCount, stepOfPiece } from './strip'
-import { useRunCaches } from './useRunCaches'
+import { useFilling } from './useFilling'
+import { useRunFacts } from './useRunFacts'
+import { wirePaths } from './wires'
 import { ZoomTools } from './ZoomTools'
 import './canvas.css'
 
@@ -49,40 +46,20 @@ const waitsFor = (box: Box, names: ReadonlyMap<string, string>, before: readonly
   return all.length > 0 ? `after ${all.join(', ')}` : box.legs.length > 0 ? 'starts with the run' : ''
 }
 
-const Wires = memo(
-  ({
-    layout,
-    live,
-    crit,
-    chain,
-  }: {
-    layout: Layout
-    live: ReadonlySet<string>
-    crit: ReadonlySet<string>
-    chain: ReadonlySet<string> | null
-  }) => {
-    const look = (w: Wire): string => {
-      const from = [...w.from]
-      const lit = chain?.has(w.to) === true && from.some((id) => chain.has(id))
-      return [
-        'cv-wire',
-        live.has(w.to) ? 'is-live' : '',
-        crit.has(w.to) && from.some((id) => crit.has(id)) ? 'is-crit' : '',
-        lit ? 'is-lit' : '',
-        chain && !lit ? 'is-dim' : '',
-      ]
-        .filter(Boolean)
-        .join(' ')
-    }
-    return (
-      <svg className="cv-wires" width={layout.width} height={layout.height} aria-hidden>
-        {layout.wires.map((w) => (
-          <path key={w.id} className={look(w)} d={w.path} />
-        ))}
-      </svg>
-    )
-  },
-)
+const NOTHING: Layout = { boxes: new Map(), wires: [], width: 0, height: 0 }
+
+type WiresProps = { layout: Layout; live: ReadonlySet<string>; crit: ReadonlySet<string> }
+
+const Wires = memo(({ layout, live, crit }: WiresProps) => {
+  const paths = wirePaths(layout.wires, live, crit)
+  return (
+    <svg className="cv-wires" width={layout.width} height={layout.height} aria-hidden>
+      <path className="cv-wire" d={paths.plain} />
+      <path className="cv-wire is-crit" d={paths.crit} />
+      <path className="cv-wire is-live" d={paths.live} />
+    </svg>
+  )
+})
 
 export type JobCanvasProps = {
   view: RunView
@@ -90,41 +67,32 @@ export type JobCanvasProps = {
   onPick: (job: number, step?: number) => void
 }
 
-const runKey = (view: RunView): RunKey => ({
-  repo: view.run.repo,
-  id: view.run.id,
-  attempt: view.run.attempt,
-})
-
-const useCaches = (view: RunView): RunCaches | undefined => useRunCaches(runKey(view))
-
 /** The jobs of a run as a graph to move around in: what ran before what, where the time went and what the caches did. */
 export const JobCanvas = ({ view, picked, onPick }: JobCanvasProps) => {
   const all = jobs(view)
-  const caches = useCaches(view)
-  const { data: graph = NO_GRAPH } = useRunGraphQuery(graphArg(view))
+  const { graph, caches, ready } = useRunFacts(view)
   const [stage] = useState(createStage)
-  const [over, setOver] = useState<string | null>(null)
   const [at, setAt] = useState<number | null>(null)
-  const near = useDeferredValue(over)
   const flow = useExternalStore(stage.flow)
   const { cacheHits } = usePrefs()
 
-  const plan = useMemo(() => planOf(view.jobs ?? [], graph), [view.jobs, graph])
+  const plan = useMemo(() => (ready ? planOf(view.jobs ?? [], graph) : NO_PLAN), [ready, view.jobs, graph])
   const layout = useMemo(
     () =>
-      layoutOf(
-        plan.boxes.map((b) => sizeOf(b, keepsNotes(b, caches), flow)),
-        plan.links,
-        GAPS[flow],
-        flow,
-      ),
+      flow === null
+        ? NOTHING
+        : layoutOf(
+            plan.boxes.map((b) => sizeOf(b, keepsNotes(b, caches), flow)),
+            plan.links,
+            GAPS[flow],
+            flow,
+          ),
     [plan, caches, flow],
   )
   const spots = useMemo(() => spotsOf(plan.boxes, layout), [plan, layout])
-  const chain = useMemo(() => (near === null ? null : chainOf(plan.links, near)), [plan, near])
   const live = useMemo(() => new Set(plan.boxes.filter(isMoving).map((b) => b.id)), [plan])
   const running = plan.boxes.flatMap((b) => b.legs).filter((l) => l.job.status === 'in_progress').length
+  const drawn = boxesWith(plan.boxes, useFilling(ready && flow !== null ? all.length : 0))
   const crit = useMemo(
     () => new Set(plan.boxes.filter((b) => b.legs.some((l) => l.job.critical)).map((b) => b.id)),
     [plan],
@@ -160,9 +128,9 @@ export const JobCanvas = ({ view, picked, onPick }: JobCanvasProps) => {
 
   useLayoutEffect(
     function layThePicture() {
-      stage.content({ width: layout.width, height: layout.height })
+      stage.lay({ layout, spots, links: plan.links })
     },
-    [stage, layout.width, layout.height],
+    [stage, layout, spots, plan, drawn],
   )
   useLayoutEffect(
     function keepThePickInSight() {
@@ -207,12 +175,12 @@ export const JobCanvas = ({ view, picked, onPick }: JobCanvasProps) => {
     const spot = spots.find((s) => s.job === id)
     if (!spot) return
     setAt(id)
-    setOver(spot.box)
+    stage.light(spot.box)
     stage.reveal(spot)
   }
   const hover = (e: PointerEvent<HTMLElement>) => {
     if (e.pointerType === 'touch' || !(e.target instanceof Element)) return
-    setOver(e.target.closest<HTMLElement>('[data-box]')?.dataset.box ?? null)
+    stage.light(e.target.closest<HTMLElement>('[data-box]')?.dataset.box ?? null)
   }
 
   const headline = headlineOf(plan.boxes)
@@ -242,13 +210,13 @@ export const JobCanvas = ({ view, picked, onPick }: JobCanvasProps) => {
             onClick={press}
             onKeyDown={move}
             onFocus={land}
-            onBlur={() => setOver(null)}
+            onBlur={() => stage.light(null)}
             onPointerOver={(e) => {
               hover(e)
               tips.onPointerOver(e)
             }}
             onPointerLeave={() => {
-              setOver(null)
+              stage.light(null)
               tips.onPointerLeave()
             }}
             onPointerDown={tips.onPointerDown}
@@ -260,9 +228,13 @@ export const JobCanvas = ({ view, picked, onPick }: JobCanvasProps) => {
               style={{ inlineSize: layout.width, blockSize: layout.height }}
             >
               <span className="cv-dots" data-dots aria-hidden />
-              <Wires layout={layout} live={live} crit={crit} chain={chain} />
+              <Wires layout={layout} live={live} crit={crit} />
+              <span className="cv-veil" data-veil aria-hidden />
+              <svg className="cv-wires is-lit" aria-hidden>
+                <path className="cv-wire" data-chain />
+              </svg>
               <ul className="cv-nodes" aria-label="Jobs in the order they run">
-                {plan.boxes.map((b) => {
+                {plan.boxes.map((b, i) => {
                   const place = layout.boxes.get(b.id)
                   return place ? (
                     <CanvasNode
@@ -274,7 +246,7 @@ export const JobCanvas = ({ view, picked, onPick }: JobCanvasProps) => {
                       picked={picked !== null && b.legs.some((l) => l.job.id === picked) ? picked : null}
                       stop={stop !== null && b.legs.some((l) => l.job.id === stop) ? stop : null}
                       after={after.get(b.id) ?? ''}
-                      dim={chain !== null && !chain.has(b.id)}
+                      bare={i >= drawn}
                     />
                   ) : null
                 })}
@@ -284,18 +256,20 @@ export const JobCanvas = ({ view, picked, onPick }: JobCanvasProps) => {
         )}
       </PieceTips>
       <footer className="pane-foot">
-        <Legend
-          marks={marks}
-          hits={{
-            count: caches
-              ? cacheCount(
-                  caches,
-                  all.map((j) => j.id),
-                ).hit
-              : null,
-            pending: (caches?.pending ?? 0) > 0,
-          }}
-        />
+        {ready ? (
+          <Legend
+            marks={marks}
+            hits={{
+              count: caches
+                ? cacheCount(
+                    caches,
+                    all.map((j) => j.id),
+                  ).hit
+                : null,
+              pending: (caches?.pending ?? 0) > 0,
+            }}
+          />
+        ) : null}
       </footer>
     </Cell>
   )

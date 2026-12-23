@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vite-plus/test'
 import {
+  between,
   detailAt,
   dotPatch,
   fitView,
   heldView,
+  isSeen,
   limitsOf,
   revealView,
   textScale,
@@ -44,6 +46,17 @@ describe('zoom', () => {
     const next = zoomAt(v, at, 1.5, limits)
     expect((at.x - next.x) / next.z).toBeCloseTo((at.x - v.x) / v.z)
     expect((at.y - next.y) / next.z).toBeCloseTo((at.y - v.y) / v.z)
+  })
+
+  it('keeps that point also on the way there', () => {
+    const v = { x: 40, y: 20, z: 1 }
+    const at = { x: 300, y: 200 }
+    const next = zoomAt(v, at, 1.5, limits)
+    for (const share of [0, 0.3, 0.8, 1]) {
+      const now = between(v, next, share)
+      expect((at.x - now.x) / now.z).toBeCloseTo((at.x - v.x) / v.z)
+      expect((at.y - now.y) / now.z).toBeCloseTo((at.y - v.y) / v.z)
+    }
   })
 
   it('stops at its limits', () => {
@@ -122,5 +135,22 @@ describe('the dots', () => {
 
   it('thin out as the picture gets small', () => {
     expect(dotPatch({ x: 0, y: 0, z: 0.2 }, stage, none, 0)?.gap).toBe(96)
+  })
+})
+
+describe('what is on the stage', () => {
+  const node = { x: 100, y: 100, width: 200, height: 50 }
+
+  it('is a node as long as a corner of it is there', () => {
+    expect(isSeen({ x: 0, y: 0, z: 1 }, node, stage)).toBe(true)
+    expect(isSeen({ x: -299, y: -149, z: 1 }, node, stage)).toBe(true)
+    expect(isSeen({ x: 899, y: 499, z: 1 }, node, stage)).toBe(true)
+  })
+
+  it('is none that lies beyond an edge, at any zoom', () => {
+    expect(isSeen({ x: -300, y: 0, z: 1 }, node, stage)).toBe(false)
+    expect(isSeen({ x: 0, y: -150, z: 1 }, node, stage)).toBe(false)
+    expect(isSeen({ x: 0, y: 0, z: 10 }, node, stage)).toBe(false)
+    expect(isSeen({ x: 0, y: 580, z: 0.2 }, node, stage)).toBe(false)
   })
 })

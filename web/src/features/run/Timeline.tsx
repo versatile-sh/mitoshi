@@ -17,21 +17,19 @@ import { Cell, Empty, Switch } from '../../ui'
 import { byKeyboard, CONTEXT } from '../context/target'
 import { ClipText } from '../fleet/ClipText'
 import { contextOfHit, contextOfRow } from './canvas/context'
-import { NO_GRAPH } from './canvas/graph'
-import { graphArg, useRunGraphQuery } from './canvas/graphApi'
 import { headlineOf } from './canvas/headline'
 import { waitShows, type Scene } from './canvas/ink'
 import { marksOf } from './canvas/legend'
 import { Legend } from './canvas/Legend'
 import { momentsOf } from './canvas/moments'
 import { PieceTips, type Tip, type TipHands } from './canvas/PieceTips'
-import { planOf } from './canvas/plan'
+import { NO_PLAN, planOf } from './canvas/plan'
 import { cacheCount, pieceText, stepOfPiece, type CacheCount, type Piece } from './canvas/strip'
 import { TimeName, wordsOf } from './canvas/TimeNames'
 import { TimePlot } from './canvas/TimePlot'
 import { createTimeStage, type TimeStage, type Under } from './canvas/timeStage'
 import { useAddressGroups } from './canvas/useAddressGroups'
-import { useRunCaches } from './canvas/useRunCaches'
+import { useRunFacts } from './canvas/useRunFacts'
 import { ZoomTools } from './canvas/ZoomTools'
 import { drift, wallOf } from './derive'
 import { flipGroup, writeGroups, type Groups } from './groups'
@@ -158,12 +156,13 @@ export const Timeline = ({
   const [stage] = useState(createTimeStage)
   const [steps, setSteps] = useState<ReadonlySet<number>>(NO_STEPS)
   const [remembered, setRemembered] = useState<string | null>(null)
-  const key = { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt }
   const count = (view.jobs ?? []).length
-  const caches = useRunCaches(key, withCaches)
-  const { data: graph = NO_GRAPH } = useRunGraphQuery(graphArg(view))
+  const { graph, caches, ready } = useRunFacts(view, withCaches)
 
-  const { boxes } = useMemo(() => planOf(view.jobs ?? [], graph), [view.jobs, graph])
+  const { boxes } = useMemo(
+    () => (ready ? planOf(view.jobs ?? [], graph) : NO_PLAN),
+    [ready, view.jobs, graph],
+  )
   const momentAt = useMemo(() => momentsOf(view, caches, withQueue), [view, caches, withQueue])
   const { chart, strips } = useMemo(() => momentAt(0), [momentAt])
   const rows = [...chart.rows.values()]
@@ -375,9 +374,11 @@ export const Timeline = ({
               </div>
             )}
           </PieceTips>
-          <Moving view={view}>{(d) => <Drawing stage={stage} sceneAt={sceneAt} drift={d} />}</Moving>
+          {ready ? (
+            <Moving view={view}>{(d) => <Drawing stage={stage} sceneAt={sceneAt} drift={d} />}</Moving>
+          ) : null}
           <footer className="pane-foot" data-foot>
-            <Legend marks={marks} hits={hits} />
+            {ready ? <Legend marks={marks} hits={hits} /> : null}
           </footer>
         </div>
       )}
