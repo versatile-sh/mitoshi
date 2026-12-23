@@ -7,15 +7,15 @@ describe('variablesFor', () => {
     expect(variablesFor({ name: 'repos' })).toEqual(['repo'])
   })
 
-  it('offers every variable on the fleet overview', () => {
-    expect(variablesFor({ name: 'overview' })).toEqual([
-      'repo',
-      'workflow',
-      'branch',
-      'event',
-      'actor',
-      'ref',
-    ])
+  it.each(['overview', 'runs'] as const)(
+    'offers every variable on the page %s, whose rows are runs',
+    (name) => {
+      expect(variablesFor({ name })).toEqual(['repo', 'workflow', 'branch', 'event', 'actor', 'ref'])
+    },
+  )
+
+  it('offers the repository on the pull requests, which are narrowed by nothing else', () => {
+    expect(variablesFor({ name: 'prs' })).toEqual(['repo'])
   })
 
   it('offers what the rows of a fleet page carry', () => {
