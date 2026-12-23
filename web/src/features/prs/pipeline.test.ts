@@ -6,8 +6,11 @@ import {
   inConflict,
   noRunReason,
   pickRun,
+  prRouteOf,
   ranOnHead,
+  runRouteOf,
   withHeadRuns,
+  type PrRoute,
 } from './pipeline'
 import {
   goingRun,
@@ -18,6 +21,47 @@ import {
   prDetail as detail,
   prSummary as summary,
 } from './testData'
+
+describe('the place in a run that a pull request shows', () => {
+  const at: PrRoute = {
+    name: 'pr',
+    repo: 'o/r',
+    number: 7,
+    tab: 'timeline',
+    run: 5,
+    job: 9,
+    step: 2,
+    line: 40,
+  }
+
+  it('is the one that the page of the run would have for it', () => {
+    expect(runRouteOf(at, { id: 5, attempt: 2 })).toEqual({
+      name: 'run',
+      repo: 'o/r',
+      id: 5,
+      attempt: 2,
+      tab: 'graph',
+      job: 9,
+      step: 2,
+      line: 40,
+    })
+  })
+
+  it('comes back to the pull request, on the picture that is open', () => {
+    const there = runRouteOf(at, { id: 5, attempt: 2 })
+    expect(prRouteOf(at, there)).toEqual(at)
+    expect(prRouteOf({ ...at, tab: 'pipeline' }, { ...there, tab: 'jobs', pane: 'steps' })).toEqual({
+      ...at,
+      tab: 'pipeline',
+      pane: 'steps',
+    })
+  })
+
+  it('has no job left once the job is closed', () => {
+    const { job: _job, step: _step, line: _line, ...closed } = runRouteOf(at, { id: 5, attempt: 2 })
+    expect(prRouteOf(at, closed)).toEqual({ name: 'pr', repo: 'o/r', number: 7, tab: 'timeline', run: 5 })
+  })
+})
 
 describe('commitRuns', () => {
   it('keeps the newest run of each workflow that did something, and folds the others', () => {

@@ -7,6 +7,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
+  type ReactNode,
 } from 'react'
 import type { RunView } from '../../../model/types'
 import { useExternalStore } from '../../../lib/externalStore'
@@ -68,10 +69,12 @@ export type JobCanvasProps = {
   view: RunView
   picked: number | null
   onPick: (job: number, step?: number) => void
+  title?: string
+  actions?: ReactNode
 }
 
 /** The jobs of a run as a graph to move around in: what ran before what, where the time went and what the caches did. A large matrix is folded until the address says it is open. */
-export const JobCanvas = ({ view, picked, onPick }: JobCanvasProps) => {
+export const JobCanvas = ({ view, picked, onPick, title = TITLE, actions }: JobCanvasProps) => {
   const all = jobs(view)
   const { graph, caches, ready } = useRunFacts(view)
   const [stage] = useState(createStage)
@@ -202,7 +205,7 @@ export const JobCanvas = ({ view, picked, onPick }: JobCanvasProps) => {
 
   if (all.length === 0)
     return (
-      <Cell id="run-canvas" title={TITLE} size="fill">
+      <Cell id="run-canvas" title={title} actions={actions} size="fill">
         <Empty title="No jobs reported yet" />
       </Cell>
     )
@@ -210,10 +213,15 @@ export const JobCanvas = ({ view, picked, onPick }: JobCanvasProps) => {
   return (
     <Cell
       id="run-canvas"
-      title={TITLE}
+      title={title}
       meta={headline ? <ClipText tabbable={false}>{headline}</ClipText> : undefined}
       size="fill"
-      actions={<ZoomTools zooming={stage.zooming} zoom={stage.zoom} fit={stage.fit} />}
+      actions={
+        <>
+          <ZoomTools zooming={stage.zooming} zoom={stage.zoom} fit={stage.fit} />
+          {actions}
+        </>
+      }
       menu={{ data: { boxes: plan.boxes.map((b) => b.name), links: plan.links } }}
     >
       <PieceTips pieceOf={pieceOf}>

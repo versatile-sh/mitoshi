@@ -82,9 +82,7 @@ const pageProps = (source: string): string[] =>
 describe('the actions of a page with tabs', () => {
   it('stand at the end of its tabs, never on a line of their own', () => {
     const alone = readdirSync(FEATURES, { recursive: true, encoding: 'utf8' })
-      .filter(
-        (file) => file.endsWith('.tsx') && !file.endsWith('.test.tsx') && !SHARES_ITS_ROW.has(file),
-      )
+      .filter((file) => file.endsWith('.tsx') && !file.endsWith('.test.tsx') && !SHARES_ITS_ROW.has(file))
       .filter((file) => {
         const source = readFileSync(join(FEATURES, file), 'utf8')
         return (
@@ -95,11 +93,20 @@ describe('the actions of a page with tabs', () => {
     expect(alone).toEqual([])
   })
 
-  it('keep their place beside the tabs on a phone when they are short', () => {
+  it('keep their place beside the tabs on a phone when they are short, after the views of the open tab', () => {
     const html = renderToStaticMarkup(
-      <SectionTabs label="Sections" base="pr" value="jobs" sections={sections} onChange={() => {}} short />,
+      <SectionTabs
+        label="Sections"
+        base="pr"
+        value="jobs"
+        sections={sections}
+        onChange={() => {}}
+        tools={<button type="button">Merge</button>}
+        short
+      />,
     )
     expect(html).toContain('class="section-tabs is-short"')
+    expect(html).toMatch(/section-tools.*radiogroup.*Merge/)
   })
 })
 

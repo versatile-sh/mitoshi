@@ -2,11 +2,11 @@
  "error": {
   "repo": "versatile-sh/vtc",
   "id": "f640b8becaaf511a",
-  "rule": 2,
+  "rule": 3,
   "frameworks": [
    "playwright"
   ],
-  "message": "Error: page.goto: Test timeout of <duration> exceeded.\nnavigating to \"http://<host>/account\", waiting until \"load\"",
+  "message": "Error: page.goto: Test timeout of 30000ms exceeded.\nnavigating to \"http://localhost:3000/account\", waiting until \"load\"",
   "count": 10,
   "tests": 1,
   "runs": 6,

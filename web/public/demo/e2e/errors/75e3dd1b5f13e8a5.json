@@ -2,11 +2,11 @@
  "error": {
   "repo": "versatile-sh/vtc",
   "id": "75e3dd1b5f13e8a5",
-  "rule": 2,
+  "rule": 3,
   "frameworks": [
    "go"
   ],
-  "message": "the cache holds \u003cn\u003e bytes, the limit is \u003cn\u003e",
+  "message": "the cache holds 67108904 bytes, the limit is 67108864",
   "count": 2,
   "tests": 1,
   "runs": 2,

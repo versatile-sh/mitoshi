@@ -238,6 +238,12 @@ export const allowlist: Allow[] = [
   {
     file: 'src/shell/shell.css',
     rule: 'clip-fixed-size',
+    selector: '.vars > .popover .chip-btn.is-set > .chip-key:has(+ .chip-value)',
+    reason: 'On a phone the name of a filter that is set is for a screen reader; its value says which it is.',
+  },
+  {
+    file: 'src/shell/shell.css',
+    rule: 'clip-fixed-size',
     selector: '.nav-heading',
     reason:
       'A group heading as tall as a control that collapses to a divider in the rail; it holds one line of text.',
@@ -517,6 +523,13 @@ export const allowlist: Allow[] = [
     rule: 'clip-fixed-size',
     selector: '.follow-word',
     reason: 'On a phone the button shows its icon and the word stays for a screen reader.',
+  },
+  {
+    file: 'src/ui/media.css',
+    rule: 'viewport-unit',
+    selector: '.ic-large',
+    reason:
+      'The width of the large picture follows the height of the screen, so a picture of its shape is seen whole; one that is much taller has no such limit and scrolls.',
   },
   {
     file: 'src/features/e2e/history.css',

@@ -25,7 +25,7 @@
   font-variant-numeric: tabular-nums;
   transition: opacity var(--duration-fast) var(--ease-settle);
 }
-.nav-pin .nav-item:has(> .follow-count) {
+.sidebar:not([data-nav='rail']) .nav-pin .nav-item:has(> .follow-count) {
   padding-inline-end: 3.75rem;
 }
 .nav-pin:has(> .pin-btn:focus-visible) .follow-count,
@@ -41,7 +41,7 @@
   .nav-item .follow-count {
     inset-inline-end: calc(var(--pin-slot) + var(--space-1));
   }
-  .nav-pin .nav-item:has(> .follow-count) {
+  .sidebar:not([data-nav='rail']) .nav-pin .nav-item:has(> .follow-count) {
     padding-inline-end: calc(var(--pin-slot) + 3.25rem);
   }
   .nav-pin:has(> .pin-btn:focus-visible) .follow-count {

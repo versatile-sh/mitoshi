@@ -3,6 +3,7 @@ package redact
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -16,19 +17,40 @@ const (
 )
 
 var (
-	secretPatterns = []*regexp.Regexp{
-		regexp.MustCompile(`(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}`),
-		regexp.MustCompile(`github_pat_[A-Za-z0-9_]{20,}`),
-		regexp.MustCompile(`\b(?:AKIA|ASIA)[0-9A-Z]{16}\b`),
-		regexp.MustCompile(`xox[abprs]-[A-Za-z0-9-]{10,}`),
-		regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}`),
-		regexp.MustCompile(`(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{16,}`),
-		regexp.MustCompile(`(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)`),
+	secretPatterns = []pattern{
+		{contains("ghp_", "gho_", "ghu_", "ghs_", "ghr_"), regexp.MustCompile(`(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}`)},
+		{contains("github_pat_"), regexp.MustCompile(`github_pat_[A-Za-z0-9_]{20,}`)},
+		{contains("AKIA", "ASIA"), regexp.MustCompile(`\b(?:AKIA|ASIA)[0-9A-Z]{16}\b`)},
+		{contains("xox"), regexp.MustCompile(`xox[abprs]-[A-Za-z0-9-]{10,}`)},
+		{contains("eyJ"), regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}`)},
+		{containsBearer, regexp.MustCompile(`(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{16,}`)},
+		{contains("-----BEGIN "), regexp.MustCompile(`(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)`)},
 	}
-	assignment = regexp.MustCompile(`(?i)\b((?:[a-z0-9_.-]*)(?:token|secret|password|passwd|api[_-]?key|access[_-]?key))(\s*[:=]\s*)(?:"[^"\n]+"|'[^'\n]+'|[^\s"',;]+)`)
-	urlAuth    = regexp.MustCompile(`(?i)(https?://[^/\s:@]+:)[^/\s@]+@`)
+	assignment = pattern{contains(":", "="), regexp.MustCompile(`(?i)\b((?:[a-z0-9_.-]*)(?:token|secret|password|passwd|api[_-]?key|access[_-]?key))(\s*[:=]\s*)(?:"[^"\n]+"|'[^'\n]+'|[^\s"',;]+)`)}
+	urlAuth    = pattern{contains("@"), regexp.MustCompile(`(?i)(https?://[^/\s:@]+:)[^/\s@]+@`)}
 	email      = regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+`)
 )
+
+type pattern struct {
+	mayMatch func(string) bool
+	re       *regexp.Regexp
+}
+
+func contains(words ...string) func(string) bool {
+	return func(s string) bool {
+		return slices.ContainsFunc(words, func(w string) bool { return strings.Contains(s, w) })
+	}
+}
+
+func containsBearer(s string) bool {
+	const word = "bearer"
+	for i := 0; i+len(word) <= len(s); i++ {
+		if (s[i] == 'b' || s[i] == 'B') && strings.EqualFold(s[i:i+len(word)], word) {
+			return true
+		}
+	}
+	return false
+}
 
 // Options configures a Redactor; the zero value is the built-in credential redaction.
 type Options struct {
@@ -84,15 +106,24 @@ func (r *Redactor) Redact(s string) string {
 
 // Redact replaces anything that looks like a credential in s with [redacted].
 func Redact(s string) string {
-	for _, re := range secretPatterns {
-		s = re.ReplaceAllString(s, Mask)
-	}
-	s = assignment.ReplaceAllStringFunc(s, func(m string) string {
-		sub := assignment.FindStringSubmatch(m)
-		if strings.HasPrefix(strings.TrimSpace(m[len(sub[1])+len(sub[2]):]), "${{") {
-			return m
+	for _, p := range secretPatterns {
+		if p.mayMatch(s) {
+			s = p.re.ReplaceAllString(s, Mask)
 		}
-		return sub[1] + sub[2] + Mask
-	})
-	return urlAuth.ReplaceAllString(s, "${1}"+Mask+"@")
+	}
+	if assignment.mayMatch(s) {
+		s = assignment.re.ReplaceAllStringFunc(s, maskValue)
+	}
+	if urlAuth.mayMatch(s) {
+		s = urlAuth.re.ReplaceAllString(s, "${1}"+Mask+"@")
+	}
+	return s
+}
+
+func maskValue(m string) string {
+	sub := assignment.re.FindStringSubmatch(m)
+	if strings.HasPrefix(strings.TrimSpace(m[len(sub[1])+len(sub[2]):]), "${{") {
+		return m
+	}
+	return sub[1] + sub[2] + Mask
 }

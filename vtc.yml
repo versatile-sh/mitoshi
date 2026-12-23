@@ -5,8 +5,7 @@ gates:
     steps:
       - id: layout
         dir: web
-        run: npx playwright test --trace retain-on-failure
+        run: npx playwright test
         split:
           by: playwright
           shards: 8
-          args: ["--trace", "retain-on-failure"]

@@ -2,11 +2,11 @@
  "error": {
   "repo": "versatile-sh/vtc",
   "id": "ef9adea13749f740",
-  "rule": 2,
+  "rule": 3,
   "frameworks": [
    "playwright"
   ],
-  "message": "Error: page.goto: net::ERR_CONNECTION_REFUSED",
+  "message": "Error: page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3000/cart",
   "count": 26,
   "tests": 5,
   "runs": 6,

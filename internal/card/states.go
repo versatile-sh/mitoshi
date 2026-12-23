@@ -24,6 +24,16 @@ var (
 	stopped = state{"Cancelled", iconSlash, muted}
 	skipped = state{"Skipped", iconSlash, muted}
 	ended   = state{"Finished", iconCheck, muted}
+
+	merged = state{"Merged", iconMerge, brand}
+	closed = state{"Closed", iconPull, muted}
+	draft  = state{"Draft", iconPull, muted}
+	opened = state{"Open", iconPull, soft}
+
+	healthy = state{"Healthy", iconCheck, passed.ink}
+	shaky   = state{"Needs attention", iconAlert, waiting.ink}
+	failing = state{"Failing", iconCross, failed.ink}
+	unknown = state{"Not enough data", iconClock, muted}
 )
 
 type state struct {

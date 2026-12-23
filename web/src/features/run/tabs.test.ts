@@ -11,6 +11,7 @@ import {
   withoutFailure,
   withoutJob,
   withTab,
+  withTabAlone,
   type RunRoute,
 } from './tabs'
 
@@ -111,6 +112,20 @@ describe('withTab', () => {
   })
   it('leaves the summary url clean when no job is selected', () => {
     expect(href(withTab(run({ tab: 'insights' }), 'summary'))).toBe('/run/o/r/1/1')
+  })
+})
+
+describe('withTabAlone', () => {
+  it('opens a list with none of its rows picked', () => {
+    expect(withTabAlone(run(), 'jobs')).toEqual(run({ tab: 'jobs' }))
+    expect(withTabAlone(run({ tab: 'insights', open: ['a'] }), 'failures')).toEqual(run({ tab: 'failures' }))
+  })
+  it('leaves a job that was picked in another tab behind', () => {
+    expect(withTabAlone(run({ tab: 'graph', job: 7, step: 2 }), 'jobs')).toEqual(run({ tab: 'jobs' }))
+  })
+  it('writes the summary explicitly for a run that opens on its failures', () => {
+    expect(withTabAlone(run({ tab: 'failures' }), 'summary', true)).toEqual(run({ tab: 'summary' }))
+    expect(withTabAlone(run({ tab: 'failures' }), 'summary')).toEqual(run())
   })
 })
 
