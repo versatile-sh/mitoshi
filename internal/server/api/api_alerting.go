@@ -18,29 +18,25 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/settings"
 )
 
-type alertParam struct {
-	Key        string  `json:"key"`
-	Value      float64 `json:"value"`
-	Default    float64 `json:"default"`
-	Overridden bool    `json:"overridden"`
-	Unit       string  `json:"unit"`
-	Label      string  `json:"label"`
-	Meaning    string  `json:"meaning"`
+type alertThreshold struct {
+	detect.ThresholdInfo
+	Value  float64 `json:"value"`
+	Custom bool    `json:"custom"`
 }
 
-// AlertDetector is one detector row of the alerting view.
+// AlertDetector is one detector row of the alerting view; its thresholds read as in the settings.
 type AlertDetector struct {
-	ID          string       `json:"id"`
-	Category    string       `json:"category"`
-	Title       string       `json:"title"`
-	Summary     string       `json:"summary"`
-	Needs       []string     `json:"needs"`
-	State       string       `json:"state"`
-	Enabled     bool         `json:"enabled"`
-	Params      []alertParam `json:"params"`
-	MinSavingS  *float64     `json:"min_saving_s"`
-	YAML        string       `json:"yaml"`
-	DisableYAML string       `json:"disable_yaml"`
+	ID          string           `json:"id"`
+	Category    string           `json:"category"`
+	Title       string           `json:"title"`
+	Summary     string           `json:"summary"`
+	Describes   bool             `json:"describes,omitempty"`
+	Needs       []string         `json:"needs"`
+	State       string           `json:"state"`
+	Enabled     bool             `json:"enabled"`
+	Thresholds  []alertThreshold `json:"thresholds"`
+	YAML        string           `json:"yaml"`
+	DisableYAML string           `json:"disable_yaml"`
 }
 
 type alertRule struct {
@@ -201,41 +197,29 @@ func alertDetectors(ac *config.Config, sampler bool) []AlertDetector {
 			state = "needs_samples"
 		}
 		set := ac.Thresholds[id]
-		params := make([]alertParam, 0, len(info.Thresholds))
+		thresholds := make([]alertThreshold, 0, len(info.Thresholds))
 		for _, t := range info.Thresholds {
-			if t.Key == detect.MinSavingKey {
-				continue
-			}
-			v, over := set[t.Key]
-			if !over {
+			v, custom := set[t.Key]
+			if !custom {
 				v = t.Default
 			}
-			params = append(params, alertParam{Key: t.Key, Value: v, Default: t.Default, Overridden: over, Unit: t.Unit, Label: t.Label, Meaning: t.Help})
-		}
-		var floor *float64
-		if v, ok := set[detect.MinSavingKey]; ok {
-			floor = &v
+			thresholds = append(thresholds, alertThreshold{ThresholdInfo: t, Value: v, Custom: custom})
 		}
 		out = append(out, AlertDetector{
-			ID: id, Category: info.Category, Title: info.Name, Summary: info.Summary, Needs: needs,
-			State: state, Enabled: enabled, Params: params, MinSavingS: floor,
-			YAML: detectorYAML(id, params, floor), DisableYAML: "disable: [" + id + "]",
+			ID: id, Category: info.Category, Title: info.Name, Summary: info.Summary, Describes: info.Describes, Needs: needs,
+			State: state, Enabled: enabled, Thresholds: thresholds,
+			YAML: detectorYAML(id, thresholds), DisableYAML: "disable: [" + id + "]",
 		})
 	}
 	return out
 }
 
-func detectorYAML(id string, params []alertParam, floor *float64) string {
-	parts := make([]string, 0, len(params)+1)
-	for _, p := range params {
-		parts = append(parts, p.Key+": "+strconv.FormatFloat(p.Value, 'f', -1, 64))
-	}
-	if floor != nil || len(params) == 0 {
-		v := 0.0
-		if floor != nil {
-			v = *floor
+func detectorYAML(id string, thresholds []alertThreshold) string {
+	parts := make([]string, 0, len(thresholds))
+	for _, t := range thresholds {
+		if t.Key != detect.MinSavingKey || t.Custom || len(thresholds) == 1 {
+			parts = append(parts, t.Key+": "+strconv.FormatFloat(t.Value, 'f', -1, 64))
 		}
-		parts = append(parts, detect.MinSavingKey+": "+strconv.FormatFloat(v, 'f', -1, 64))
 	}
 	return "thresholds:\n  " + id + ": { " + strings.Join(parts, ", ") + " }"
 }

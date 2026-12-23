@@ -257,9 +257,15 @@ A pull request page answers one question first: can it merge, and if not, why.
 - Files changed is a two-pane split: a file tree (WAI-ARIA tree, a filter, status glyph and +/- per file) beside the diffs in tree order, each pane scrolling on its own with sticky file headers. A click scrolls to the diff; the active file follows the scroll. Under a 52rem panel the tree opens in a drawer from a "Files" button. Panel controls (Files, Collapse all) sit in the panel header, never in a toolbar row inside the body.
 - The list grids give the title `minmax(0, 1fr)`, the repository at most 11rem, Updated 5.5rem and Checks 13rem; the checks cell is one line of bar and count, plus one clipped line naming failing required checks.
 
-## Alerting rules
+## Alerting
 
-A rule is a row of three columns: the id (4.5rem, monospace), the text (`1fr`: title and state, a summary of at most `--measure`, the parameters) and the actions (`auto`: the YAML snippet toggle, aligned to the end), with `--space-4` between columns. The snippet opens under the text and the actions, across the last two columns. Under 40rem the row is one column: id, text, then the toggle at the end. Under the text sit the strip of the last runs with its sentence (`EffectBox`) and what can be done with the row; the switch is part of the state. A form of a rule or a sink is a `Dialog` with its preview at the end, so nothing under it moves.
+Rules and Sinks are a list with what is open beside it (`.al-frame`, 2 to 3), and the open thing is changed right there: no dialog, and no second page for the thresholds.
+
+- **A row** (`ListRow`) is a name, its id, one state or one figure, and the switch where there is one. A click anywhere opens it, and the switch works without opening it. Where the list is under 36rem the id and the figure stand under the name, so they never squeeze it.
+- **Everything that raises a finding is one list**: the rules of this server first, then what extensions and programs add, then the detectors by category. The search reads names, ids, headings, descriptions and conditions, and every word of it has to hold.
+- **The open thing** (`Side`) has the rows of a Settings form. A person who cannot change it reads the same rows as facts, and the page says once why. The address names it (`?open=`, `?new=1`). In one column it is a sheet over the list, and only once a person picked it.
+- **What a rule says about the last runs stays in view** while the form scrolls: `TriedBand` stands over the bar that saves, one sentence and the strip, both of the height they have when there is nothing to say. It follows what is typed. A mark is a run, the newest at the right: filled, it is flagged; outlined, it could not be judged; ringed, the draft changes it.
+- What was typed and not saved is marked on its row of the list, and it waits there while another one is open.
 
 ## Settings tabs
 
@@ -344,7 +350,7 @@ A menu is read many times a day, so it is short, it names questions and it never
 - **A view is still a page.** It keeps its address, its help and its breadcrumb, and the command palette lists it under its full name (`label`, "Queue time"). The switch uses the short one (`short`, "Queue").
 - **A count in the menu asks for attention now**: the runs in progress and the failures. A total that is only information (repositories, open pull requests, findings) belongs on its page.
 - **At most seven tabs on a page.** Views of the same thing are one tab with a switch at the end of the strip (`SectionTabs`): the pipeline of a run as a canvas or a timeline; the jobs of a run as a list, shards or the workflow file; the runs of a repository, all of them or by workflow; the pages of a Settings tab. The strip has one height with and without a switch, so the panel under it does not move. On a narrow page the switch goes under the strip.
-- **A switch without room is a picker.** When the segments no longer fit, `Segmented` and `SectionNav` give way to the `Picker` of the kit with the chosen one on its button, so the list looks and works like every other one (`SegmentHost`). No option is cut off, and no native select stands outside a form.
+- **A switch without room is a picker.** When the segments no longer fit, `Segmented` gives way to the `Picker` of the kit with the chosen one on its button, so the list looks and works like every other one (`SegmentHost`). No option is cut off, and no native select stands outside a form.
 
 ## Names and click targets
 

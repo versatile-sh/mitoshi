@@ -336,13 +336,6 @@ export const allowlist: Allow[] = [
   },
   {
     file: 'src/ui/parts.css',
-    rule: 'negative-margin',
-    selector: '.section-nav',
-    reason:
-      'The sticky section bar runs edge to edge inside a padded panel body, so rows scrolling under it never show beside it; the same inline padding is added back.',
-  },
-  {
-    file: 'src/ui/parts.css',
     rule: 'clip-fixed-size',
     selector: '.dt.is-stack thead',
     reason: 'The stacked table hides its header row visually while keeping it for screen readers.',
@@ -521,5 +514,26 @@ export const allowlist: Allow[] = [
     rule: 'clip-fixed-size',
     selector: '.follow-word',
     reason: 'On a phone the button shows its icon and the word stays for a screen reader.',
+  },
+  {
+    file: 'src/features/settings/sheet.css',
+    rule: 'min-height-zero',
+    selector: '.page:has(> .st-body), .st-body, .st-body > .st-sheet',
+    reason:
+      'A section of Settings is as tall as the screen: its rows scroll inside their panel, so the head and the bar that saves stay in view.',
+  },
+  {
+    file: 'src/features/settings/sheet.css',
+    rule: 'clip-fixed-size',
+    selector: '.st-sheet.is-section > .cell > .cell-head > .cell-title',
+    reason:
+      'The tab and the path already show the name of the section; here it stays for a screen reader only.',
+  },
+  {
+    file: 'src/features/settings/sheet.css',
+    rule: 'contain-size',
+    selector: '.st-list > li',
+    reason:
+      'A list may hold a thousand repositories: a row off the screen is not drawn and keeps the height it had (contain-intrinsic-block-size), so nothing moves.',
   },
 ]

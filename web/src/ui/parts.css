@@ -1113,23 +1113,6 @@ a.row-link {
 .cell[data-panel-size='flow'] > .cell-body {
   --dt-sticky-top: var(--page-stick, 0px);
 }
-.cell-body:has(> .section-nav:first-child) {
-  --dt-sticky-top: 0px;
-  --bar-h: calc(var(--control-height) + var(--space-2) * 2 + 1px);
-  padding-block-start: 0;
-}
-.section-nav {
-  position: sticky;
-  inset-block-start: var(--dt-sticky-top, 0px);
-  z-index: var(--z-sticky);
-  display: flex;
-  min-inline-size: 0;
-  margin-inline: calc(var(--pad-card) * -1) calc(var(--pad-end, var(--pad-card)) * -1);
-  margin-block-end: var(--space-3);
-  padding: var(--space-2) var(--pad-end, var(--pad-card)) var(--space-2) var(--pad-card);
-  border-block-end: 1px solid var(--line);
-  background: var(--canvas);
-}
 @container page (min-width: 40rem) {
   .cell[data-panel-size='flow']:has(> .cell-head .segmented-host) > .cell-head {
     position: sticky;
@@ -1139,9 +1122,6 @@ a.row-link {
   .cell[data-panel-size='flow']:has(> .cell-head .segmented-host) > .cell-body {
     --bar-h: calc(var(--control-height) + var(--space-2) * 2 + 1px);
   }
-}
-.section-anchor {
-  scroll-margin-block-start: calc(var(--bar-h, 0px) + var(--space-3));
 }
 .dt.is-sticky:not(.is-stack) th {
   block-size: var(--dt-head);
