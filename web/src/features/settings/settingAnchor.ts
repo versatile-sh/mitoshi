@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef } from 'react'
+import { go } from '../../app/navigate'
 import { parseRoute, useHash } from '../../app/route'
 import { EASE, scrollBehavior } from '../../lib/motion'
+import { settingHref, type SettingEntry } from './settingIndex'
 
 const FLASH_MS = 1600
 const CONTROLS =
@@ -28,6 +30,14 @@ export const showSetting = (row: HTMLElement): void => {
       easing: EASE.settle,
       pseudoElement: '::after',
     })
+}
+
+/** Goes to a setting, and shows its row again when the address names it already. */
+export const openSetting = (setting: Pick<SettingEntry, 'tab' | 'id'>): void => {
+  const to = settingHref(setting)
+  const row = setting.id && location.hash === to ? settingRow(setting.id) : null
+  if (row) showSetting(row)
+  else go(to)
 }
 
 /** The setting that the address names with `?at=`. */

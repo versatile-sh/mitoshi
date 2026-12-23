@@ -60,6 +60,12 @@ const prsApi = api.injectEndpoints({
   }),
 })
 
+/** Reads the open pull requests of a repository, unless they are here. */
+export const readOpenPrs =
+  (repo: string) =>
+  (dispatch: AppDispatch): Promise<unknown> =>
+    dispatch(prsApi.endpoints.openPrs.initiate({ repo }, { subscribe: false })).unwrap()
+
 /** Reads what the other tabs of a pull request show, unless it is here from less than a minute ago. */
 export const readTabs =
   (pr: PrSummary) =>

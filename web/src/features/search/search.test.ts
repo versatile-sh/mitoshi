@@ -1,0 +1,240 @@
+import { describe, expect, it } from 'vite-plus/test'
+import { prSummary } from '../prs/testData'
+import { entryOf } from './entry'
+import { searchOf, type Source } from './search'
+import { known, run, source } from './testData'
+
+const ids = (over: Partial<Source>, text: string) => searchOf(source(over))(text).map((i) => i.id)
+
+const found = (over: Partial<Source>, text: string) =>
+  ids(over, text).filter((id) => !id.startsWith('further:'))
+
+const groups = (over: Partial<Source>) => searchOf(source(over))('').map((i) => [i.group, i.id] as const)
+
+const runs = [
+  run({ id: 1, number: 690, title: 'Bump the runner', branch: 'main', actor: 'dev' }),
+  run({ id: 2, number: 69, title: 'Fix the flaky cache', branch: 'fix/cache', actor: 'maria' }),
+  run({ id: 3, number: 70, workflow: 'release', title: 'Cut v2', branch: 'main' }),
+  run({ id: 4, number: 69, repo: 'acme/api', title: 'Another repository' }),
+]
+
+const act = (label: string, n: number) =>
+  entryOf({ id: `act:${label}:${n}`, label, detail: `ci #${n}`, icon: 'refresh', kind: 'Action' })
+
+describe('the search, once something is typed', () => {
+  it('has the closest name on top from the first letter on', () => {
+    expect(found({}, 'r')[0]).toBe('page:repos')
+    expect(found({}, 'ru')[0]).toBe('page:runs')
+    expect(found({}, 'runs')[0]).toBe('page:runs')
+    expect(found({}, 'web')[0]).toBe('repo:acme/web')
+  })
+
+  it('gives a result the same row whatever is typed, so that it stays where it is', () => {
+    const search = searchOf(source({ known: known({ runs }) }))
+    const [a, b] = ['fla', 'flaky'].map((text) => search(text).find((i) => i.id === 'run:acme/web#2'))
+    expect(a).toBeDefined()
+    expect(a).toBe(b)
+  })
+
+  it('finds a page, a tab, a setting and a section of Settings', () => {
+    expect(found({}, 'failures')).toContain('page:failures')
+    expect(found({}, 'breakdown')).toContain('tab:#/?tab=breakdown')
+    expect(found({}, 'time zone')[0]).toBe('setting:display:timezone')
+    expect(found({}, 'integrations')[0]).toBe('setting:integrations:')
+  })
+
+  it('puts a page before a single setting whose name fits as well, and a setting of that very name before both', () => {
+    expect(found({}, 'cost')[0]).toBe('page:cost')
+    expect(found({}, 'theme')[0]).toBe('setting:display:theme')
+  })
+
+  it('has the sections for administrators only for them', () => {
+    expect(found({}, 'audit log')).not.toContain('setting:audit:')
+    const who = { isAdmin: true, adminAi: false, isLocal: false }
+    expect(found({ who }, 'audit log')[0]).toBe('setting:audit:')
+  })
+
+  it('finds a run by its number, its name, its branch, its repository and who started it', () => {
+    const over = { known: known({ runs }) }
+    expect(found(over, 'ci #69')[0]).toBe('run:acme/web#2')
+    expect(found(over, 'flaky cache')[0]).toBe('run:acme/web#2')
+    expect(found(over, 'fix/cache')).toContain('run:acme/web#2')
+    expect(found(over, 'maria')).toContain('run:acme/web#2')
+    expect(found(over, 'api 69')[0]).toBe('run:acme/api#4')
+    expect(found(over, 'release')[0]).toBe('workflow:acme/web:release')
+  })
+
+  it('finds a run by its long id', () => {
+    const over = { known: known({ runs: [run({ id: 50659250871, title: 'Known' })] }) }
+    expect(found(over, '50659250871')).toEqual(['run:acme/web#50659250871'])
+  })
+
+  it('finds a pull request by its number and its title', () => {
+    const prs = [prSummary({ repo: 'acme/web', number: 69, title: 'Cache the types', branch: 'types' })]
+    const over = { known: known({ runs, prs }) }
+    expect(found(over, '#69')[0]).toBe('pr:acme/web#69')
+    expect(found(over, 'cache the types')[0]).toBe('pr:acme/web#69')
+    expect(found(over, 'web#69')[0]).toBe('pr:acme/web#69')
+  })
+
+  it('puts what belongs to the repository on screen before the same in another', () => {
+    const over = { known: known({ runs }) }
+    expect(found({ ...over, here: '#/r/acme/api' }, '69').slice(0, 2)).toEqual([
+      'run:acme/api#4',
+      'run:acme/web#2',
+    ])
+    expect(found({ ...over, here: '#/r/acme/web' }, '69')[0]).toBe('run:acme/web#2')
+  })
+
+  it('puts a favourite and a place opened lately before their equals', () => {
+    const repos = ['acme/alpha', 'acme/apex', 'acme/api']
+    const places = [{ to: '#/r/acme/api' }]
+    expect(found({ repos }, 'a').find((id) => id.startsWith('repo:'))).toBe('repo:acme/alpha')
+    expect(found({ repos, favourites: ['acme/apex'] }, 'a')[0]).toBe('repo:acme/apex')
+    expect(found({ repos, favourites: ['acme/apex'], places }, 'a')[0]).toBe('repo:acme/api')
+  })
+
+  it('finds one repository among a thousand, and its tabs beside its name', () => {
+    const repos = Array.from({ length: 1000 }, (_, i) => `acme/service-${i}`)
+    expect(found({ repos }, 'service-742')[0]).toBe('repo:acme/service-742')
+    expect(found({ repos }, 'acme/service-742')[0]).toBe('repo:acme/service-742')
+    expect(found({ repos }, 'service-742 logs')[0]).toBe('tab:#/r/acme/service-742/logs')
+  })
+
+  it('looks for the letters of a slip only where nothing has the word', () => {
+    const repos = ['acme/cache', 'acme/coach']
+    expect(found({ repos }, 'cche')[0]).toBe('repo:acme/cache')
+    expect(found({ repos }, 'cach')).toContain('repo:acme/cache')
+    expect(found({ repos }, 'cach')).not.toContain('repo:acme/coach')
+  })
+
+  it('never lets one action on many runs hide the rest', () => {
+    const otherActs = Array.from({ length: 20 }, (_, i) => act('Run failed jobs again', i))
+    const list = found({ otherActs, known: known({ runs }) }, 'run')
+    expect(list.filter((id) => id.startsWith('act:'))).toHaveLength(3)
+    expect(list).toContain('page:local')
+  })
+
+  it('finds an action by what it does before what it is done to', () => {
+    const over = { otherActs: [act('Cancel run', 69)], known: known({ runs }) }
+    expect(found(over, 'cancel')[0]).toBe('act:Cancel run:69')
+    expect(found(over, 'cancel 69')[0]).toBe('act:Cancel run:69')
+    expect(found(over, 'ci #69')[0]).toBe('run:acme/web#2')
+  })
+})
+
+describe('a number that nothing here has', () => {
+  it('is a pull request of the repository on screen, after the runs that have it', () => {
+    const over = { known: known({ runs }), here: '#/r/acme/web' }
+    expect(found(over, '#69').slice(0, 3)).toEqual(['run:acme/web#2', 'run:acme/api#4', 'pr:acme/web#69'])
+    expect(found(over, '712')).toEqual(['pr:acme/web#712'])
+  })
+
+  it('is one of the repository the other words name', () => {
+    expect(found({}, 'api#12')[0]).toBe('pr:acme/api#12')
+    expect(found({}, 'acme/api#12')[0]).toBe('pr:acme/api#12')
+  })
+
+  it('is one of the last repository only when nothing else has that number', () => {
+    expect(found({ known: known({ runs }) }, '70')).not.toContain('pr:acme/web#70')
+    expect(found({ known: known({ runs }) }, '712')).toEqual(['pr:acme/web#712'])
+    expect(found({ lastRepo: '' }, '712')).toEqual([])
+  })
+
+  it('is the id of a run when it is long', () => {
+    const [first] = searchOf(source({ here: '#/r/acme/web' }))('50659250871')
+    expect(first).toMatchObject({ label: 'Run id 50659250871', to: '#/run/acme/web/50659250871/0' })
+  })
+})
+
+describe('a pasted link of GitHub', () => {
+  it('is one result that leads to the same place here, under its own name when it is known', () => {
+    const search = searchOf(source({ known: known({ runs }) }))
+    expect(search('https://github.com/acme/web/actions/runs/2/attempts/1')).toMatchObject([
+      { label: 'Fix the flaky cache', to: '#/run/acme/web/2/1' },
+    ])
+    expect(search('https://github.com/other/one/pull/7')).toMatchObject([
+      { label: 'Pull request #7', detail: 'other/one', to: '#/pr/other/one/7' },
+    ])
+  })
+
+  it('is no result when it leads somewhere else', () => {
+    expect(found({}, 'https://example.com/o/r/pull/1')).toEqual([])
+  })
+})
+
+describe('a text that names nothing', () => {
+  it('leads on to every run and to the logs, with a line that says why', () => {
+    const items = searchOf(source({ repos: [] }))('zzqx')
+    expect(items.map((i) => i.id)).toEqual(['further:runs', 'further:logs'])
+    expect(items[0]).toMatchObject({ to: '#/runs?q=zzqx', group: 'Nothing here has that name' })
+  })
+
+  it('has the same two ways after its results, without the line', () => {
+    const last = searchOf(source())('web').slice(-2)
+    expect(last.map((i) => [i.id, i.group])).toEqual([
+      ['further:runs', undefined],
+      ['further:logs', undefined],
+    ])
+  })
+})
+
+describe('the search, before anything is typed', () => {
+  it('starts with the places opened lately, without the one on screen', () => {
+    const places = [{ to: '#/runs' }, { to: '#/run/acme/web/2/1' }, { to: '#/failures' }]
+    expect(groups({ places, known: known({ runs }) }).slice(0, 2)).toEqual([
+      ['Recent', 'run:acme/web#2'],
+      ['Recent', 'page:failures'],
+    ])
+  })
+
+  it('names a place that has left the cache as it was called then, and hides one of a repository that is gone', () => {
+    const places = [
+      { to: '#/run/acme/web/9/1', label: 'An old run', detail: 'ci #9' },
+      { to: '#/run/gone/web/9/1', label: 'Not for you' },
+      { to: '#/pr/acme/web/3' },
+    ]
+    expect(searchOf(source({ places }))('').filter((i) => i.group === 'Recent')).toMatchObject([
+      { label: 'An old run', to: '#/run/acme/web/9/1' },
+    ])
+  })
+
+  it('goes on with what runs, what can be done here, the favourites and the pages, each thing once', () => {
+    const going = run({ id: 8, title: 'Going', status: 'in_progress' })
+    const list = groups({
+      known: known({ runs: [...runs, going] }),
+      favourites: ['acme/web'],
+      screenActs: [act('Copy link', 1)],
+      places: [{ to: '#/r/acme/web' }],
+    })
+    expect(list.slice(0, 4)).toEqual([
+      ['Recent', 'repo:acme/web'],
+      ['Running now', 'run:acme/web#8'],
+      ['On this page', 'act:Copy link:1'],
+      ['Pages', 'page:overview'],
+    ])
+    expect(new Set(list.map(([, id]) => id)).size).toBe(list.length)
+  })
+
+  it('leaves out the actions that nobody can use now', () => {
+    const off = entryOf({ id: 'act:off', label: 'Off', icon: 'stop', kind: 'Action', disabled: true })
+    expect(groups({ screenActs: [off] }).map(([, id]) => id)).not.toContain('act:off')
+  })
+})
+
+describe('the search over the repositories alone', () => {
+  const over = { onlyRepos: true, repos: ['acme/a', 'acme/b', 'acme/c'], favourites: ['acme/c'] }
+
+  it('lists them all, the favourites first', () => {
+    expect(groups(over)).toEqual([
+      ['Favourites', 'repo:acme/c'],
+      ['Repositories', 'repo:acme/a'],
+      ['Repositories', 'repo:acme/b'],
+    ])
+  })
+
+  it('finds nothing else', () => {
+    expect(ids(over, 'runs')).toEqual([])
+    expect(ids(over, 'acme/b')).toEqual(['repo:acme/b'])
+  })
+})
