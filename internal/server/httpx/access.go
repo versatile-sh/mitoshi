@@ -184,7 +184,7 @@ func (g *AccessGate) Wrap(next http.Handler) http.Handler {
 		}
 		known := g.valid(r)
 		link := ""
-		if r.Method == http.MethodGet && isPage(r.URL.Path) {
+		if r.Method == http.MethodGet && IsPage(r.URL.Path) {
 			link = r.URL.Query().Get(accessParam)
 		}
 		if known && link == "" {

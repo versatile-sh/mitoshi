@@ -34,7 +34,8 @@ var pageHeads = map[string]bool{
 	"setup":        true,
 }
 
-func isPage(path string) bool {
+// IsPage reports whether path is the address of a page of the dashboard, which may end in the name of a repository with a dot.
+func IsPage(path string) bool {
 	head, _, _ := strings.Cut(strings.TrimPrefix(path, "/"), "/")
 	return path == "/" || pageHeads[head]
 }

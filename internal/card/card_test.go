@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"maps"
 	"math"
 	"strings"
 	"testing"
@@ -71,8 +72,10 @@ func TestWordsOfARun(t *testing.T) {
 	}{
 		"passed":            {run("fix: the cart", good, 1480, many(28, good)...), "fix: the cart", "Passed on main in octo/shop.", "28 jobs passed", "[{Took 24m 40s} {Jobs 28 passed}]"},
 		"one failed":        {run("fix: the cart", bad, 61, append(many(2, good), job("lint", 1, 1, 9, bad))...), "fix: the cart", "Failed on main in octo/shop: lint.", "1 of 3 jobs failed", "[{Took 1m 01s} {Jobs 2 passed, 1 failed}]"},
-		"three failed":      {run("fix: the cart", bad, 9, many(3, bad)...), "fix: the cart", "Failed on main in octo/shop: test (0/3), test (1/3) and test (2/3).", "3 jobs failed", "[{Took 9s} {Jobs 3 failed}]"},
-		"many failed":       {run("fix: the cart", bad, 9, many(9, bad)...), "fix: the cart", "Failed on main in octo/shop: test (0/9), test (1/9), test (2/9) and 6 more.", "9 jobs failed", "[{Took 9s} {Jobs 9 failed}]"},
+		"three failed":      {run("fix: the cart", bad, 9, many(3, bad)...), "fix: the cart", "Failed on main in octo/shop: test (3 jobs).", "3 jobs failed", "[{Took 9s} {Jobs 3 failed}]"},
+		"some of a matrix":  {run("fix: the cart", bad, 9, append(many(2, bad), job("lint", 1, 1, 9, bad), job("deploy (eu)", 1, 1, 9, bad))...), "fix: the cart", "Failed on main in octo/shop: test (2 jobs), lint and deploy (eu).", "4 jobs failed", "[{Took 9s} {Jobs 4 failed}]"},
+		"many names failed": {run("fix: the cart", bad, 9, job("a", 1, 1, 9, bad), job("b", 1, 1, 9, bad), job("c", 1, 1, 9, bad), job("d", 1, 1, 9, bad), job("e", 1, 1, 9, bad)), "fix: the cart", "Failed on main in octo/shop: a, b, c and 2 more.", "5 jobs failed", "[{Took 9s} {Jobs 5 failed}]"},
+		"many failed":       {run("fix: the cart", bad, 9, many(9, bad)...), "fix: the cart", "Failed on main in octo/shop: test (9 jobs).", "9 jobs failed", "[{Took 9s} {Jobs 9 failed}]"},
 		"cancelled":         {run("fix: the cart", cut, 9, append(many(2, good), many(3, cut)...)...), "fix: the cart", "Cancelled on main in octo/shop.", "2 of 5 jobs passed", "[{Took 9s} {Jobs 2 passed, 3 cancelled}]"},
 		"stopped by a job":  {run("fix: the cart", cut, 9, append(many(3, cut), job("build", 1, 1, 9, bad))...), "fix: the cart", "Cancelled on main in octo/shop: build.", "stopped after 1 failure", "[{Took 9s} {Jobs 1 failed, 3 cancelled}]"},
 		"skipped jobs":      {run("fix: the cart", good, 9, append(many(1, good), many(4, model.ConclusionSkipped)...)...), "fix: the cart", "Passed on main in octo/shop.", "1 job passed", "[{Took 9s} {Jobs 1 passed}]"},
@@ -226,6 +229,7 @@ func hard() map[string]Card {
 	for _, end := range []model.Conclusion{good, bad, "timed_out", "cancelled", "skipped", "action_required", "neutral", "stale", "startup_failure"} {
 		cards[string(end)] = Run(run("ÀÇÉ jpqgy", end, 90, many(7, end)...))
 	}
+	maps.Copy(cards, hardPulls())
 	return cards
 }
 
@@ -255,17 +259,35 @@ func inked(pic *image.RGBA, area image.Rectangle) (box image.Rectangle) {
 	return box
 }
 
-func TestNothingLeavesTheMargin(t *testing.T) {
+func TestEverythingHasItsPlace(t *testing.T) {
+	t.Parallel()
 	room := image.Rect(56, 56, Width-56, Height-56)
 	for name, c := range hard() {
-		pic := drawn(c)
-		if box := inked(pic, pic.Rect); !box.In(room) || box.Dx() < 900 || box.Dy() < 400 {
-			t.Errorf("%s: the drawing covers %v", name, box)
-		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			pic := drawn(c)
+			if box := inked(pic, pic.Rect); !box.In(room) || box.Dx() < 900 || box.Dy() < 400 {
+				t.Errorf("the drawing covers %v", box)
+			}
+			if c.drawn.repo == "" {
+				return
+			}
+			top := 0
+			for pic.RGBAAt(finish+2, top) != c.drawn.state.ink && top < Height {
+				top++
+			}
+			if gap := inked(pic, image.Rect(finish+7, top, finish+36, Height)); !gap.Empty() {
+				t.Errorf("something stands between the finish line and the verdict: %v", gap)
+			}
+			if top < 200 || Height-margin-top < 200 {
+				t.Errorf("the finish line starts at %d", top)
+			}
+		})
 	}
 }
 
 func TestThePictureIsAPNG(t *testing.T) {
+	t.Parallel()
 	b, err := General().PNG()
 	if err != nil {
 		t.Fatal(err)
@@ -280,28 +302,8 @@ func TestThePictureIsAPNG(t *testing.T) {
 	}
 }
 
-func TestTheVerdictHasItsPlace(t *testing.T) {
-	for name, c := range hard() {
-		if c.drawn.repo == "" {
-			continue
-		}
-		pic, top := drawn(c), 0
-		for y := range Height {
-			if pic.RGBAAt(finish+2, y) == c.drawn.state.ink {
-				top = y
-				break
-			}
-		}
-		if gap := inked(pic, image.Rect(finish+7, top, finish+36, Height)); !gap.Empty() {
-			t.Errorf("%s: something stands between the finish line and the verdict: %v", name, gap)
-		}
-		if top < 200 || Height-margin-top < 200 {
-			t.Errorf("%s: the finish line starts at %d", name, top)
-		}
-	}
-}
-
 func TestNoSignIsClipped(t *testing.T) {
+	t.Parallel()
 	var buf sfnt.Buffer
 	for name, f := range map[string]face{"display": display(), "strong": strong(), "plain": plain()} {
 		signs := 0
@@ -364,6 +366,7 @@ func TestTitleTakesTwoLines(t *testing.T) {
 }
 
 func TestMarkFollowsThePicture(t *testing.T) {
+	t.Parallel()
 	view := run("fix: the cart", model.ConclusionSuccess, 60, many(4, model.ConclusionSuccess)...)
 	one, same := Run(view), Run(view)
 	if one.Mark() != same.Mark() || !bytes.Equal(drawn(one).Pix, drawn(same).Pix) || len(one.Mark()) != 16 {
@@ -388,10 +391,12 @@ func TestMarkFollowsThePicture(t *testing.T) {
 }
 
 func FuzzPicture(f *testing.F) {
-	f.Add("fix: the cart", "octo/shop", "main", "test (1/3)", "success", "completed", 60.0, 3.0, uint8(3))
-	f.Add("Correção às três \u202e", "o/r", "", "", "failure", "in_progress", -1.0, math.Inf(1), uint8(200))
-	f.Add(strings.Repeat("jW/", 99), strings.Repeat("a", 400), "\x00\xff", "Run A=\"", "cancelled", "queued", math.NaN(), 1e300, uint8(1))
-	f.Fuzz(func(t *testing.T, title, repo, branch, name, end, status string, seconds, wait float64, jobs uint8) {
+	f.Add("fix: the cart", "octo/shop", "main", "test (1/3)", "success", "completed", 60.0, 3.0, uint8(3), uint8(0))
+	f.Add("Correção às três \u202e", "o/r", "", "", "failure", "in_progress", -1.0, math.Inf(1), uint8(90), uint8(4))
+	f.Add(strings.Repeat("jW/", 99), strings.Repeat("a", 400), "\x00\xff", "Run A=\"", "cancelled", "queued", math.NaN(), 1e300, uint8(1), uint8(1))
+	f.Add("fix: the cart", "octo/shop", "main", "octocat", model.PRStateMerged, "completed", 60.0, 3.0, uint8(0), uint8(2))
+	f.Add("fix: the cart", "octo/shop", "main", "octocat", model.HealthWarn, "completed", 81.0, 3.0, uint8(2), uint8(3))
+	f.Fuzz(func(t *testing.T, title, repo, branch, name, end, status string, seconds, wait float64, jobs, kind uint8) {
 		v := run(title, model.Conclusion(end), seconds)
 		v.Run.Repo, v.Run.Branch, v.Run.Status, v.Run.Workflow = "o/"+repo, branch, model.Status(status), name
 		for i := range int(jobs) {
@@ -403,14 +408,27 @@ func FuzzPicture(f *testing.F) {
 		}
 		row := summary(9, model.Conclusion(end), seconds)
 		row.Title, row.Repo, row.Branch, row.Workflow = title, "o/"+repo, branch, name
-		for _, c := range []Card{Run(v), Row(row, []model.RunSummary{row, summary(1, "success", wait), summary(2, "success", seconds)})} {
-			pic := drawn(c)
-			if box := inked(pic, pic.Rect); !box.In(image.Rect(56, 56, Width-56, Height-56)) {
-				t.Errorf("the drawing covers %v", box)
-			}
-			c.Mark()
+		pr := model.PRSummary{Repo: "o/" + repo, Number: int(jobs), Title: title, Author: name, Branch: branch, Base: name, State: end}
+		whole := model.RepoCard{Repo: "o/" + repo, DefaultBranch: branch, Health: end, SuccessRate7d: &seconds, P50DurationS: &wait, Sparkline: []model.SparkPoint{{DurationS: seconds, Conclusion: model.Conclusion(end)}, {DurationS: wait}}}
+		cards := []Card{Run(v), Row(row, []model.RunSummary{row, summary(1, "success", wait), summary(2, "success", seconds)}), Pull(pr, nil), Repo(whole)}
+		if len(v.Jobs) > 0 {
+			pr.State = status
+			cards = append(cards, Pull(pr, checksOf(v.Jobs)))
 		}
+		c := cards[int(kind)%len(cards)]
+		pic := drawn(c)
+		if box := inked(pic, pic.Rect); !box.In(image.Rect(56, 56, Width-56, Height-56)) {
+			t.Errorf("the drawing covers %v", box)
+		}
+		c.Mark()
 	})
+}
+
+func checksOf(jobs []model.JobView) (checks []model.Check) {
+	for _, j := range jobs {
+		checks = append(checks, model.Check{Name: j.Name, Status: j.Status, Conclusion: j.Conclusion, StartedAt: j.StartedAt, DurationS: j.DurationS})
+	}
+	return checks
 }
 
 func BenchmarkPNG(b *testing.B) {

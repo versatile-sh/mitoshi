@@ -14,6 +14,9 @@ const (
 	iconClock
 	iconSpin
 	iconBranch
+	iconPull
+	iconMerge
+	iconAlert
 )
 
 func (c *canvas) ring(cx, cy, r, thick float64, ink color.RGBA) {
@@ -22,9 +25,29 @@ func (c *canvas) ring(cx, cy, r, thick float64, ink color.RGBA) {
 	})
 }
 
+func (kind icon) edges() (left, top, bottom float64) {
+	switch kind {
+	case iconCheck:
+		return 1.2, 2.4, 13.8
+	case iconCross:
+		return 1.8, 1.8, 14.2
+	case iconAlert:
+		return 0.8, 1.6, 14.2
+	case iconPull, iconMerge:
+		return 1.2, 1.5, 14.1
+	}
+	return 1, 1, 15
+}
+
 func (c *canvas) icon(kind icon, x, y, size, thick float64, ink color.RGBA) {
 	k := size / 16
 	at := func(px, py float64) (float64, float64) { return x + px*k, y + py*k }
+	dots := func(r float64, places ...point) {
+		for _, p := range places {
+			cx, cy := at(p.x, p.y)
+			c.ring(cx, cy, r*k, thick, ink)
+		}
+	}
 	switch kind {
 	case iconCheck:
 		c.stroke([][]point{{{2.4, 8.7}, {6.3, 12.6}, {13.6, 3.6}}}, x, y, k, thick, ink)
@@ -49,16 +72,28 @@ func (c *canvas) icon(kind icon, x, y, size, thick float64, ink color.RGBA) {
 		}
 		c.stroke([][]point{arc}, x, y, k, thick, ink)
 	case iconBranch:
-		for _, p := range []point{{4.5, 3.5}, {4.5, 12.5}, {11.5, 5.5}} {
-			cx, cy := at(p.x, p.y)
-			c.ring(cx, cy, 1.5*k, thick, ink)
-		}
-		curve := []point{}
-		for t := 0.0; t <= 1.0001; t += 1.0 / 12 {
-			curve = append(curve, cubic(point{11.5, 7}, point{11.5, 9.5}, point{4.5, 8.5}, point{4.5, 11}, t))
-		}
-		c.stroke([][]point{{{4.5, 5}, {4.5, 11}}, curve}, x, y, k, thick, ink)
+		dots(1.5, point{4.5, 3.5}, point{4.5, 12.5}, point{11.5, 5.5})
+		c.stroke([][]point{{{4.5, 5}, {4.5, 11}}, bend(point{11.5, 7}, point{11.5, 9.5}, point{4.5, 8.5}, point{4.5, 11})}, x, y, k, thick, ink)
+	case iconPull:
+		thick *= 0.72
+		dots(1.8, point{3.9, 4.2}, point{3.9, 11.4}, point{12, 11.4})
+		turn := append([]point{{8, 4.2}}, bend(point{9.4, 4.2}, point{10.9, 4.2}, point{12, 5.3}, point{12, 6.8})...)
+		c.stroke([][]point{{{3.9, 6}, {3.9, 9.6}}, append(turn, point{12, 9.6}), {{9.9, 2.4}, {8, 4.2}, {9.9, 6}}}, x, y, k, thick, ink)
+	case iconMerge:
+		thick *= 0.72
+		dots(1.8, point{3.9, 4.2}, point{3.9, 11.4}, point{12, 8.4})
+		c.stroke([][]point{{{3.9, 6}, {3.9, 9.6}}, bend(point{3.9, 6}, point{4.4, 7.8}, point{6.4, 8.4}, point{10.2, 8.4})}, x, y, k, thick, ink)
+	case iconAlert:
+		c.stroke([][]point{{{8, 2.8}, {14, 13}, {2, 13}, {8, 2.8}}, {{8, 6.6}, {8, 9.2}}, {{8, 11.2}, {8, 11.21}}}, x, y, k, thick, ink)
 	}
+}
+
+func bend(a, b, c, d point) (line []point) {
+	const steps = 32
+	for i := range steps + 1 {
+		line = append(line, cubic(a, b, c, d, float64(i)/steps))
+	}
+	return line
 }
 
 func cubic(a, b, c, d point, t float64) point {

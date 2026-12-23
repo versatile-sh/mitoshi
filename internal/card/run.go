@@ -12,9 +12,13 @@ import (
 
 const mostColumns = 40
 
-type tally struct{ passed, failed, stopped, ended, all int }
+type tally struct {
+	noun                                string
+	passed, failed, stopped, ended, all int
+}
 
-func tallyOf(jobs []model.JobView) (t tally) {
+func tallyOf(jobs []model.JobView) tally {
+	t := tally{noun: "job"}
 	for _, j := range jobs {
 		if j.Conclusion == model.ConclusionSkipped {
 			continue
@@ -38,9 +42,9 @@ func tallyOf(jobs []model.JobView) (t tally) {
 
 func (t tally) of(n int, what string) string {
 	if n == t.all {
-		return plural(n, "job") + " " + what
+		return plural(n, t.noun) + " " + what
 	}
-	return fmt.Sprintf("%d of %d jobs %s", n, t.all, what)
+	return fmt.Sprintf("%d of %s %s", n, plural(t.all, t.noun), what)
 }
 
 func (t tally) line(s state, end model.Conclusion) string {
@@ -60,10 +64,13 @@ func (t tally) line(s state, end model.Conclusion) string {
 	case t.passed > 0 || s == stopped && t.stopped > 0:
 		return t.of(t.passed, "passed")
 	}
-	return plural(t.all, "job")
+	return plural(t.all, t.noun)
 }
 
 func (t tally) short(s state) string {
+	if t.all == 0 {
+		return ""
+	}
 	if s == running || s == queued || s == waiting {
 		return fmt.Sprintf("%d of %d done", t.ended, t.all)
 	}
@@ -91,9 +98,14 @@ func headingOf(title, workflow string, number int) heading {
 	if number > 0 {
 		fallback += fmt.Sprintf(" #%d", number)
 	}
-	if title == "" || title == workflow {
-		title = fallback
+	if title == workflow {
+		title = ""
 	}
+	return titled(title, fallback)
+}
+
+func titled(title, fallback string) heading {
+	title = cmp.Or(strings.TrimSpace(title), fallback)
 	h := heading{full: title, shown: clean(title)}
 	if !readable(title, h.shown) {
 		h.shown = cmp.Or(clean(fallback), "Workflow run")
@@ -110,9 +122,21 @@ func place(branch, repo string) string {
 
 func brokenJobs(jobs []model.JobView) string {
 	var names []string
+	of := map[string][]string{}
 	for _, j := range jobs {
-		if broke(j.Conclusion) {
-			names = append(names, j.Name)
+		if !broke(j.Conclusion) {
+			continue
+		}
+		name := model.JobKey(j.Job)
+		if of[name] == nil {
+			names = append(names, name)
+		}
+		of[name] = append(of[name], j.Name)
+	}
+	for i, name := range names {
+		names[i] = of[name][0]
+		if n := len(of[name]); n > 1 {
+			names[i] = fmt.Sprintf("%s (%d jobs)", name, n)
 		}
 	}
 	const named = 3
@@ -138,34 +162,37 @@ func Run(v model.RunView) Card {
 	c.Text = short(c.Text, 2*longest) + "."
 	c.drawn = poster{
 		repo: clean(r.Repo), branch: clean(r.Branch), title: h.shown, detail: h.detail,
-		state: s, took: clock(v.ElapsedS), count: t.line(s, r.Conclusion),
+		state: s, value: clock(v.ElapsedS), count: t.line(s, r.Conclusion),
 	}
 	c.drawn.rows, c.drawn.total = timelineOf(v, s)
-	c.words(t.short(s), t.all)
+	about := ""
 	if t.all > 0 {
-		c.Alt = "The timeline of " + plural(t.all, "job") + ". " + c.Alt
+		about = "The timeline of " + plural(t.all, "job") + ". "
 	}
+	c.tell(about, s.time(v.ElapsedS), Fact{"Jobs", t.short(s)})
 	return c
 }
 
-func (c *Card) words(jobs string, all int) {
-	p := c.drawn
-	c.Alt = p.state.word + ", " + p.took
-	if p.count != "" {
-		c.Alt += ", " + p.count
+func (s state) time(seconds float64) Fact {
+	if s == running || s == queued || s == waiting {
+		return Fact{s.word + " for", clock(seconds)}
+	}
+	return Fact{"Took", clock(seconds)}
+}
+
+func (c *Card) tell(about string, facts ...Fact) {
+	c.Alt = about + c.drawn.state.word
+	for _, more := range []string{c.drawn.value, c.drawn.count} {
+		if more != "" {
+			c.Alt += ", " + more
+		}
 	}
 	c.Alt += "."
-	c.Facts = []Fact{{"Took", p.took}}
-	if p.state == running || p.state == queued || p.state == waiting {
-		c.Facts[0].Name = p.state.word + " for"
-	}
-	if all > 0 {
-		c.Facts = append(c.Facts, Fact{"Jobs", jobs})
-	}
+	c.Facts = slices.DeleteFunc(facts, func(f Fact) bool { return f.Value == "" })
 }
 
 func tallyOfRow(r model.RunSummary) tally {
-	t := tally{all: r.JobsTotal, ended: r.JobsDone}
+	t := tally{noun: "job", all: r.JobsTotal, ended: r.JobsDone}
 	if r.Conclusion == model.ConclusionSuccess {
 		t.passed = r.JobsDone
 	}
@@ -176,7 +203,7 @@ func tallyOfRow(r model.RunSummary) tally {
 func Row(r model.RunSummary, list []model.RunSummary) Card {
 	h, s, t := headingOf(r.Title, r.Workflow, r.Number), stateOf(r.Status, r.Conclusion), tallyOfRow(r)
 	c := Card{Title: short(h.full, longest), Color: webColor(s.ink), Text: short(s.word+" "+place(r.Branch, r.Repo), 2*longest) + "."}
-	p := poster{repo: clean(r.Repo), branch: clean(r.Branch), title: h.shown, detail: h.detail, state: s, took: clock(r.DurationS), count: t.line(s, r.Conclusion)}
+	p := poster{repo: clean(r.Repo), branch: clean(r.Branch), title: h.shown, detail: h.detail, state: s, value: clock(r.DurationS), count: t.line(s, r.Conclusion)}
 	workflow := model.WorkflowOf(r.Workflow)
 	before := slices.DeleteFunc(slices.Clone(list), func(o model.RunSummary) bool {
 		return model.WorkflowOf(o.Workflow) != workflow || o.Status != model.StatusCompleted || o.DurationS <= 0 || o.ID == r.ID || o.CreatedAt.After(r.CreatedAt)
@@ -188,10 +215,11 @@ func Row(r model.RunSummary, list []model.RunSummary) Card {
 		p.rows = s.wholeRun(p.total)
 	}
 	c.drawn = p
-	c.words(t.short(s), t.all)
+	about := ""
 	if len(p.columns) > 0 {
-		c.Alt = "The time of this run beside the ones before it. " + c.Alt
+		about = "The time of this run beside the ones before it. "
 	}
+	c.tell(about, s.time(r.DurationS), Fact{"Jobs", t.short(s)})
 	return c
 }
 

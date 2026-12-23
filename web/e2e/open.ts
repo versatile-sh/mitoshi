@@ -40,13 +40,22 @@ export const settle = async (page: Page) => {
   )
 }
 
-/** The address of a page of the demo; `query` is what it has in common with every page, such as a time range. */
-export const at = (place: string, query = ''): string =>
-  `${place}${place.includes('?') ? '&' : '?'}${['demo', query].filter(Boolean).join('&')}`
+/** The address of a page of the demo; `query` is what it has in common with every page, such as a time range or another sample (`demo=live`). */
+export const at = (place: string, query = ''): string => {
+  const shared = /\bdemo\b/.test(query) ? query : ['demo', query].filter(Boolean).join('&')
+  return `${place}${place.includes('?') ? '&' : '?'}${shared}`
+}
 
 /** What the address bar says about the page on screen, without what it has in common with every page. */
 export const placeOf = async (page: Page) =>
   placeIn(await page.evaluate(() => `${location.pathname}${location.search}`))
+
+/** Goes to another page of the demo the way a link does, without loading the app again. */
+export const goTo = (page: Page, place: string) =>
+  page.evaluate((to) => {
+    history.pushState(null, '', to)
+    dispatchEvent(new PopStateEvent('popstate'))
+  }, at(place))
 
 /** Opens an address of the demo and waits for it to settle. */
 export const open = async (page: Page, place: string, query?: string) => {

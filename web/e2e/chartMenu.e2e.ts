@@ -3,8 +3,8 @@ import { expect, test, type Download, type Page } from '@playwright/test'
 import { open, seed, themes } from './open'
 import { RUN } from './pages'
 
-/** The sample repository whose runs ended in every way a chart of results tells apart. */
-const TRENDS = '/r/versatile-sh/web-shop/trends'
+/** All sample repositories together: their runs ended in every way a chart of results tells apart. */
+const TRENDS = '/?tab=trends'
 
 /** The room around the charts of a picture, on both sides, and how many pixels of it make one of the page. */
 const EDGES = 40

@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -49,10 +48,13 @@ func (t turns) take(ctx context.Context) error {
 func (t turns) give() { <-t }
 
 // Config wires the cards to a server. Open says whether anybody who reaches the server may read the runs of a repository, and On whether there are cards at all.
+// Pull returns what is held of a pull request, and Judge the overview of a repository from its runs; neither may ask GitHub.
 type Config struct {
 	Hub            core.Hub
 	Open           func(repo string) bool
 	On             func() bool
+	Pull           func(ctx context.Context, repo string, number int) (model.PRSummary, []model.Check, bool)
+	Judge          func(repo string, runs []model.RunSummary) model.RepoCard
 	Local          bool
 	PublicURL      string
 	TrustedProxies []netip.Prefix
@@ -72,7 +74,7 @@ type Handlers struct {
 	draw     func(card.Card) ([]byte, error)
 }
 
-// New returns the handlers; Hub, Open and On are required.
+// New returns the handlers; Hub, Open, On and Judge are required.
 func New(c Config) *Handlers {
 	return &Handlers{
 		cfg: c, reads: make(turns, readAtOnce), drawings: make(turns, drawAtOnce), draw: card.Card.PNG,
@@ -85,6 +87,8 @@ func New(c Config) *Handlers {
 func (h *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /card/mitoshi.png", h.General)
 	mux.HandleFunc("GET /card/run/{owner}/{repo}/{id}/{file}", h.Run)
+	mux.HandleFunc("GET /card/pr/{owner}/{repo}/{file}", h.Pull)
+	mux.HandleFunc("GET /card/repo/{owner}/{file}", h.Repo)
 	mux.HandleFunc("GET /card/", nothing)
 }
 
@@ -96,17 +100,6 @@ func nothing(w http.ResponseWriter, r *http.Request) {
 // General serves the picture that names no repository.
 func (h *Handlers) General(w http.ResponseWriter, r *http.Request) {
 	h.picture(w, r, target{})
-}
-
-// Run serves the picture of one attempt of a run. Any run that not everybody may read, or that is not known, has the general one.
-func (h *Handlers) Run(w http.ResponseWriter, r *http.Request) {
-	attempt, picture := strings.CutSuffix(r.PathValue("file"), ".png")
-	t, ok := runOf(r.PathValue("owner"), r.PathValue("repo"), r.PathValue("id"), attempt)
-	if !picture || !ok {
-		nothing(w, r)
-		return
-	}
-	h.picture(w, r, t)
 }
 
 func (h *Handlers) picture(w http.ResponseWriter, r *http.Request, t target) {
@@ -132,6 +125,9 @@ func (h *Handlers) picture(w http.ResponseWriter, r *http.Request, t target) {
 }
 
 func (h *Handlers) drawn(ctx context.Context, s shown) ([]byte, error) {
+	if !s.own {
+		return generalPicture()
+	}
 	if png, ok := h.pictures.Get(s.mark); ok {
 		return png, nil
 	}
@@ -153,32 +149,6 @@ func (h *Handlers) drawn(ctx context.Context, s shown) ([]byte, error) {
 	})
 }
 
-type target struct {
-	repo    string
-	id      int64
-	attempt int
-}
-
-func (t target) path() string {
-	return "/run/" + t.repo + "/" + strconv.FormatInt(t.id, 10) + "/" + strconv.Itoa(t.attempt)
-}
-
-func number(s string, bits int) (int64, bool) {
-	if s == "" || strings.Trim(s, "0123456789") != "" {
-		return 0, false
-	}
-	n, err := strconv.ParseInt(s, 10, bits)
-	return n, err == nil
-}
-
-func runOf(owner, name, id, attempt string) (target, bool) {
-	t := target{repo: owner + "/" + name}
-	n, whole := number(id, 64)
-	a, counted := number(attempt, 32)
-	t.id, t.attempt = n, int(a)
-	return t, whole && counted && n > 0 && httpx.ValidRepo(t.repo)
-}
-
 type shown struct {
 	card card.Card
 	mark string
@@ -190,11 +160,13 @@ var general = sync.OnceValue(func() shown {
 	return shown{card: c, mark: c.Mark()}
 })
 
+var generalPicture = sync.OnceValues(func() ([]byte, error) { return general().card.PNG() })
+
 func (h *Handlers) at(ctx context.Context, t target) shown {
 	if t.repo == "" || !h.cfg.Open(t.repo) {
 		return general()
 	}
-	key := strings.ToLower(t.path())
+	key := strings.ToLower(t.picture())
 	if s, ok := h.shown.Get(key); ok {
 		return s
 	}
@@ -208,7 +180,7 @@ func (h *Handlers) at(ctx context.Context, t target) shown {
 			return shown{}, err
 		}
 		defer h.reads.give()
-		s := h.read(t)
+		s := h.read(own, t)
 		h.shown.Put(key, s)
 		return s, nil
 	})
@@ -216,51 +188,4 @@ func (h *Handlers) at(ctx context.Context, t target) shown {
 		return general()
 	}
 	return s
-}
-
-type knower interface {
-	Known(repo string, id int64, attempt int) (model.RunView, bool)
-}
-
-type syncer interface {
-	Sync(repo string) (model.RepoSync, bool)
-}
-
-func (h *Handlers) read(t target) shown {
-	c, ok := h.runCard(t)
-	if !ok {
-		return general()
-	}
-	return shown{card: c, mark: c.Mark(), own: true}
-}
-
-func (h *Handlers) runCard(t target) (card.Card, bool) {
-	var v model.RunView
-	known := false
-	if k, ok := h.cfg.Hub.(knower); ok {
-		v, known = k.Known(t.repo, t.id, t.attempt)
-	}
-	if known && v.Run.Over() {
-		return card.Run(v), true
-	}
-	list := h.listed(t.repo)
-	for _, r := range list {
-		if r.ID != t.id || t.attempt > 0 && r.Attempt != t.attempt || known && (r.Attempt < v.Run.Attempt || r.Status != model.StatusCompleted) {
-			continue
-		}
-		return card.Row(r, list), true
-	}
-	if !known {
-		return card.Card{}, false
-	}
-	return card.Run(v), true
-}
-
-func (h *Handlers) listed(repo string) []model.RunSummary {
-	if s, ok := h.cfg.Hub.(syncer); ok {
-		if state, followed := s.Sync(repo); !followed || state.Stored == 0 {
-			return nil
-		}
-	}
-	return h.cfg.Hub.Runs(repo)
 }
