@@ -33,7 +33,7 @@ type Input struct {
 type parser func(Segment) []model.Failure
 
 var parsers = []parser{
-	parseGoTest, parseGoBuild, parseJest, parsePytest, parseGolangci, parseESLint, parseTSC, parseNPM, parseDocker,
+	parseGoTest, parseGoBuild, parseJest, parsePlaywright, parseMocha, parsePytest, parseGolangci, parseESLint, parseTSC, parseNPM, parseDocker,
 	parseInfra, parsePermission,
 }
 

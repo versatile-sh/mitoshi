@@ -28,20 +28,6 @@ func jest(file, line, suite, test, want, got string) []string {
 	}
 }
 
-func jestTimeout(file, line, suite, test string) []string {
-	return []string{
-		"FAIL " + file,
-		"  ● " + suite + " › " + test,
-		"",
-		"    thrown: \"Exceeded timeout of 30000 ms for a test.\"",
-		"",
-		"      at Object.<anonymous> (" + file + ":" + line + ":3)",
-		"",
-		"Test Suites: 1 failed, 17 passed, 18 total",
-		"Tests:       1 failed, 96 passed, 97 total",
-	}
-}
-
 func vitest(file, line, name, message string) []string {
 	return []string{
 		"⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯",

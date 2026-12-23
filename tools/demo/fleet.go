@@ -171,57 +171,6 @@ func shinsoku() repoSpec {
 	}
 }
 
-func webShop() repoSpec {
-	install := job("npm run build:icons", 6, node(74)...)
-	install.name = "install"
-	lint := job("npm run lint", 58, node(74)...)
-	lint.name = "lint"
-	types := job("npx tsc --noEmit", 66, node(74)...)
-	types.name = "typecheck"
-	unit := job("npm test", 148, node(74)...).needing("install")
-	unit.name = "unit"
-	build := job("npm run build", 162, node(74)...).needing("install").sampled(4, 71, 58)
-	build.name = "build"
-	browser := job("npm run test:browser", 300, with(node(74), stepSpec{"Run npx playwright install --with-deps", 46})...).needing("build").at("ubuntu-latest-8-cores").limited(25).sampled(8, 17, 34)
-	browser.name = "browser"
-	preview := job("npm run deploy:preview", 52, node(74)...).needing("build")
-	preview.name = "preview"
-	return repoSpec{
-		name: "web-shop",
-		workflows: []workflowSpec{
-			{name: "ci", number: 3406, on: "all", drift: rampSince(4.5, 1.08), jobs: jobs(install, lint, types, unit.matrix([]string{"1/3", "2/3", "3/3"}, []float64{0.94, 1.08, 0.98}, "Run npm test"), build, browser.matrix([]string{"1/4", "2/4", "3/4", "4/4"}, []float64{0.66, 0.7, 1.98, 0.66}, "Run npm run test:browser"), preview)},
-		},
-		causes: []causeSpec{
-			{id: "checkout-total", job: "unit (2/3)", step: "Run npm test", on: "none", main: []int{2292, 2293}, log: jest("src/checkout/total.test.ts", "48", "Checkout", "applies the discount before the tax", "8400", "9000")},
-			registryOutage("install"),
-			{id: "cart-reload", job: "browser (3/4)", step: "Run npm run test:browser", on: "pr", from: 14, to: 0.6, rate: 0.24, flaky: true, main: []int{2290, 2276}, nights: []float64{230.2, 278.2}, log: jestTimeout("browser/cart.test.ts", "31", "Cart page", "keeps the items after a reload")},
-			{id: "address-form", job: "browser (1/4)", step: "Run npm run test:browser", on: "pr", from: 6.2, to: 1.8, rate: 0.35, log: jestTimeout("browser/address.test.ts", "72", "Address form", "suggests the street while typing")},
-			{id: "currency-prop", job: "typecheck", step: "Run npx tsc --noEmit", on: "pr", from: 10, to: 0.4, rate: 0.1, log: []string{"src/cart/Line.tsx(22,9): error TS2741: Property 'currency' is missing in type '{ amount: number; }' but required in type 'PriceProps'."}},
-			{id: "unused-discount", job: "lint", step: "Run npm run lint", on: "pr", from: 12, to: 1, rate: 0.1, log: eslint("src/checkout/total.ts", "14:9", "'discount' is assigned a value but never used", "@typescript-eslint/no-unused-vars")},
-		},
-		prs: []prSpec{
-			{number: 2291, title: "Pay with a saved card", author: "omar", branch: "feat/saved-card", state: "open", review: "REVIEW_REQUIRED", merge: "BLOCKED", reviewers: []string{"maria", "ines"}, opened: 29.4, updated: 0.21, pushes: 4},
-			{number: 2288, title: "Show the delivery day before the payment", author: "maria", branch: "feat/delivery-day", state: "open", review: "APPROVED", merge: "BEHIND", approved: []string{"omar"}, opened: 53.2, updated: 22.4, pushes: 3},
-			{number: 2284, title: "Suggest the street while typing", author: "ines", branch: "feat/street", state: "open", review: "CHANGES_REQUESTED", merge: "BLOCKED", reviewers: []string{"maria"}, opened: 98.6, updated: 45.3, pushes: 4, fails: "address-form"},
-			{number: 2279, title: "Bump next from 16.2.1 to 16.3.0", author: "dependabot[bot]", branch: "dependabot/npm/next-16.3.0", state: "open", review: "REVIEW_REQUIRED", merge: "BLOCKED", opened: 124, updated: 124, pushes: 1, fails: "currency-prop", labels: []string{"dependencies"}},
-			{number: 2271, title: "New product page", author: "omar", branch: "feat/product-page", state: "open", draft: true, review: "REVIEW_REQUIRED", merge: "DRAFT", opened: 218, updated: 27.6, pushes: 5},
-		},
-		merges: []mergeSpec{
-			{2293, "Read the tax from the order", "ines", "fix/tax-of-order", 2.4, 1},
-			{2292, "Round the discount after the tax", "ines", "fix/discount", 6.6, 1},
-			{2290, "Faster images on the home page", "omar", "perf/home-images", 24.7, 1},
-			{2287, "Keep the basket when the session ends", "maria", "feat/keep-basket", 49.6, 1},
-			{2285, "Read the stock from the orders service", "omar", "feat/stock-service", 73.8, 1},
-			{2281, "Translate the receipt", "ines", "feat/receipt", 121.7, 1},
-			{2276, "Smaller bundle for the search", "maria", "perf/search-bundle", 173.4, 2},
-			{2272, "Remove the old banner", "omar", "chore/old-banner", 216.3, 2},
-			{2263, "Fix the price of a bundle", "maria", "fix/bundle-price", 291.2, 2},
-		},
-		tried:   map[int]string{2272: "unused-discount", 2263: "currency-prop"},
-		nightly: []float64{14.2, 38.2, 62.2, 86.2, 110.2, 182.2, 206.2, 230.2, 254.2, 278.2, 326.2},
-	}
-}
-
 func ordersAPI() repoSpec {
 	build := job("go build ./...", 54, golang(23)...)
 	build.name = "build"

@@ -1,0 +1,179 @@
+tests/account.spec.ts | Account
+shows the orders of the last year
+changes the name
+changes the email address after a check
+changes the password
+refuses a password that is too short
+signs out on every device
+downloads the data of the customer
+deletes the account
+keeps the language after signing in again
+
+tests/address.spec.ts | Addresses
+adds an address
+changes an address
+removes an address
+marks one address as the usual one
+refuses a postcode that does not exist
+suggests the street while typing
+keeps two addresses with the same street
+shows the addresses in the order they were added
+
+tests/basket.spec.ts | Basket
+starts empty
+adds a product
+adds the same product twice
+changes the amount
+removes a product
+shows the total with tax
+shows the total with delivery
+keeps the products after a reload
+keeps the products after signing in
+says when a product is sold out
+says when a price has changed
+takes a discount code
+refuses a discount code that has ended
+shows free delivery from 50 euros
+
+tests/cards.spec.ts | Saved cards
+saves a card
+removes a card
+marks one card as the usual one
+shows only the last four digits
+refuses a card that has expired
+asks for the security code again
+lists the cards of two banks
+
+tests/catalogue.spec.ts | Catalogue
+lists the products of a category
+goes to the next page
+sorts by price
+sorts by newest
+filters by size
+filters by colour
+combines two filters
+clears the filters
+shows how many products were found
+shows the price before the discount
+keeps the filters after going back
+shows an empty category
+
+tests/checkout.spec.ts | Checkout
+asks for an address first
+shows the delivery days
+shows the cost of express delivery
+pays with a new card
+pays with a saved card
+pays with a gift card @51
+pays on delivery
+pays in two parts
+refuses a card that has expired
+refuses a wrong security code
+asks the bank to confirm the payment
+keeps the basket when the payment fails
+sends a receipt by email
+shows the number of the order
+orders without an account
+orders as a gift
+
+tests/home.spec.ts | Home
+shows the offers of the week
+shows the newest products
+opens a category
+opens an offer
+shows the opening hours of the stores
+subscribes to the newsletter
+refuses a wrong email address
+loads the pictures when they are near the screen
+
+tests/language.spec.ts | Language
+starts in the language of the browser
+changes to German
+changes to French
+changes to Spanish
+shows prices in the format of the country
+shows dates in the format of the country
+keeps the language on the next visit
+
+tests/menu.spec.ts | Menu
+opens and closes on a phone
+goes to a category
+goes back to the home page
+shows how many products are in the basket
+works with the keyboard alone
+closes with the Escape key
+stays at the top while scrolling
+marks the page that is open
+
+tests/orders.spec.ts | Orders
+lists the orders, newest first
+opens an order
+shows where a parcel is
+cancels an order before it is sent
+refuses to cancel an order that was sent
+sends back one product
+sends back a whole order
+prints the label for a return
+orders the same products again
+downloads an invoice
+
+tests/product.spec.ts | Product
+shows the pictures
+shows the next picture
+zooms into a picture
+shows the price
+shows the sizes
+says when a size is sold out
+shows the size guide
+shows the stock of a store
+shows the delivery day
+shows the reviews
+shows similar products
+shares the address of the page
+adds the product to the wish list
+shows the products seen last
+says when a product is gone
+
+tests/reviews.spec.ts | Reviews
+shows the average of the stars
+sorts by the most helpful
+writes a review
+adds a picture to a review
+refuses a review without stars
+reports a review
+shows only reviews of people who bought it
+
+tests/search.spec.ts | Search
+finds a product by its name
+finds a product by its number
+finds a product with a spelling mistake
+suggests products while typing
+shows the last searches
+clears the last searches
+says when nothing was found
+filters the results
+sorts the results
+opens the first result with the Enter key
+keeps the search after going back
+
+tests/sign-in.spec.ts | Sign in
+signs in with an email address
+signs in with a code by text message
+refuses a wrong password
+stops after five wrong passwords
+sends a link for a new password
+creates an account
+refuses an email address that is taken
+goes back to the page before
+
+tests/stores.spec.ts | Stores
+finds the nearest store
+shows the stores on a map
+shows the opening hours
+collects an order in a store
+
+tests/wish-list.spec.ts | Wish list
+adds a product
+removes a product
+moves a product to the basket
+shares the list

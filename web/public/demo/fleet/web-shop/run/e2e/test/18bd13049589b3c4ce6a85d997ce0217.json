@@ -1,0 +1,12 @@
+{
+ "framework": "playwright",
+ "source": "playwright-blob",
+ "unavailable": [
+  "shards"
+ ],
+ "test": {"id":"18bd13049589b3c4ce6a85d997ce0217","spec":"tests/sign-in.spec.ts","project":"","title_path":["Sign in","stops after five wrong passwords"],"line":33,"outcome":"passed","expected":"passed","duration_ms":2637,"retries":0,"media_count":0,"pictures":0},
+ "attempts": [
+  {"retry":0,"status":"passed","started_at":"2026-12-18T15:53:02.548Z","duration_ms":2637,"worker":3,"parallel":0,"machine":"browser-tests","errors":[],"steps":[{"title":"Before Hooks","category":"hook","depth":0,"offset_ms":58,"duration_ms":210},{"title":"Navigate to \"/sign-in\"","category":"pw:api","depth":0,"offset_ms":326,"duration_ms":740},{"title":"Expect \"toBeVisible\"","category":"expect","depth":0,"offset_ms":1124,"duration_ms":1237},{"title":"After Hooks","category":"hook","depth":0,"offset_ms":2419,"duration_ms":160}],"media":[]}
+ ],
+ "spec_media": []
+}
