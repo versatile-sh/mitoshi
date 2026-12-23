@@ -44,9 +44,9 @@ export function committedDates(): Record<string, string> {
   return Object.fromEntries(Object.entries(parsed).filter((pair): pair is [string, string] => typeof pair[1] === 'string' && isDate(pair[1])));
 }
 
-/** The last modification date of a docs source: from git, else from the committed dates file. */
+/** The last modification date of a docs source: from git when it has the full history, else from the committed dates file. */
 export function lastModified(repo: string, path: string): string | undefined {
-  return gitDate(repo, path) ?? committedDates()[path];
+  return (hasHistory(repo) ? gitDate(repo, path) : undefined) ?? committedDates()[path];
 }
 
 export { datesFile };

@@ -72,6 +72,7 @@ type Watch = (change: () => void) => () => void
 /** The scroll of the panels of a page: back and forward return to where each one was left, a new page is left alone. */
 export const createPanelScroll = (watch: Watch) => {
   const book = createPanelBook()
+  const seen = new Map<string, Element>()
   let left: Places = new Map()
   let stop = idle
 
@@ -97,10 +98,14 @@ export const createPanelScroll = (watch: Watch) => {
   return {
     scrolled: (panel: Element): void => {
       const name = nameOf(panel)
-      if (name !== null && !left.has(name)) book.record(name, panel.scrollTop)
+      if (name === null || left.has(name)) return
+      seen.set(name, panel)
+      book.record(name, panel.scrollTop)
     },
     move: (key: string, id: string): void => {
       stop()
+      for (const [name, panel] of seen) if (panel.isConnected) book.record(name, panel.scrollTop)
+      seen.clear()
       left = book.visit(key, id) ?? new Map()
     },
     shown: (): void => {
