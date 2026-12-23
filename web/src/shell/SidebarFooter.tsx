@@ -2,7 +2,7 @@ import { memo } from 'react'
 import { useConfig } from '../app/config'
 import { useAppDispatch, useAppSelector } from '../app/hooks'
 import { href, useRouteFact } from '../app/route'
-import { setHelp, toggleTheme } from '../app/uiSlice'
+import { setDrawer, setHelp, toggleTheme } from '../app/uiSlice'
 import { openHelp } from '../features/help/helpStore'
 import { useSignOut } from '../features/login/useSignOut'
 import { Avatar, Button, Kbd, LinkButton, Menu, MenuItem, Popover } from '../ui'
@@ -25,6 +25,11 @@ export const SidebarFooter = memo(({ expanded }: { expanded: boolean }) => {
   const signOut = useSignOut()
   const session = sessionOf(config)
   const leaves = session.mode === 'team' && session.signedIn
+  const showInstead = (menu: () => void, show: () => void) => () => {
+    menu()
+    dispatch(setDrawer(false))
+    show()
+  }
   return (
     <footer className="side-foot">
       <RequestMeter expanded={expanded} />
@@ -59,20 +64,11 @@ export const SidebarFooter = memo(({ expanded }: { expanded: boolean }) => {
                 <MenuItem
                   icon="keyboard"
                   trailing={<Kbd>?</Kbd>}
-                  onSelect={() => {
-                    close()
-                    dispatch(setHelp(true))
-                  }}
+                  onSelect={showInstead(close, () => dispatch(setHelp(true)))}
                 >
                   Keyboard shortcuts
                 </MenuItem>
-                <MenuItem
-                  icon="book"
-                  onSelect={() => {
-                    close()
-                    showDocs()
-                  }}
-                >
+                <MenuItem icon="book" onSelect={showInstead(close, showDocs)}>
                   Documentation
                 </MenuItem>
                 {session.mayLink ? (
