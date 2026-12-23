@@ -43,47 +43,58 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+const drawnNear = (parts: readonly Part[]) => {
+  const dressing = createDressing()
+  dressing.know(parts)
+  dressing.dress({ view: near, room, rests: true })
+  return dressing
+}
+
+const count = (parts: readonly Part[], detail: string) => detailsOf(parts).filter((d) => d === detail).length
+
 describe('the text and the details of the canvas', () => {
+  it('are there at the first draw, in sight or not, however much there is', () => {
+    const parts = [...many(BATCH * 3), part(5000, 0)]
+    drawnNear(parts)
+    expect(count(parts, 'all')).toBe(BATCH * 3 + 1)
+    expect(frames).toHaveLength(0)
+  })
+
+  it('are there at once too for what is drawn later', () => {
+    const [first, second] = [many(BATCH * 2), many(BATCH * 2)]
+    const { know, dress } = drawnNear(first)
+    know([...first, ...second])
+    dress({ view: near, room, rests: true })
+    expect(count(second, 'all')).toBe(BATCH * 2)
+  })
+
   it('follow the hand while little is in sight', () => {
     const parts = many(BATCH)
-    const { know, dress } = createDressing()
-    know(parts)
-    dress({ view: far, room, rests: false })
-    expect(new Set(detailsOf(parts))).toEqual(new Set(['names']))
+    drawnNear(parts).dress({ view: far, room, rests: false })
+    expect(count(parts, 'names')).toBe(BATCH)
     expect(frames).toHaveLength(0)
   })
 
   it('wait for the hand to rest when much is in sight, then come so many in a frame', () => {
     const parts = many(BATCH * 2 + 5)
-    const { know, dress } = createDressing()
-    know(parts)
+    const { dress } = drawnNear(parts)
     dress({ view: far, room, rests: false })
-    expect(detailsOf(parts).filter(Boolean)).toHaveLength(0)
+    expect(count(parts, 'names')).toBe(0)
     dress({ view: far, room, rests: true })
-    const inFrames = [0, BATCH, BATCH * 2, BATCH * 2 + 5]
-    for (const worn of inFrames) {
-      expect(detailsOf(parts).filter(Boolean)).toHaveLength(worn)
+    for (const worn of [0, BATCH, BATCH * 2, BATCH * 2 + 5]) {
+      expect(count(parts, 'names')).toBe(worn)
       nextFrame()
     }
     expect(frames).toHaveLength(0)
   })
 
-  it('are all there at the first draw, whatever is in sight', () => {
-    const parts = many(BATCH * 3)
-    const { know, dress } = createDressing()
-    know(parts)
-    dress({ view: far, room, rests: true }, Infinity)
-    expect(detailsOf(parts).filter(Boolean)).toHaveLength(BATCH * 3)
-  })
-
   it('leave alone what is out of sight, until it comes into it', () => {
-    const [here, there] = [part(0, 0), part(5000, 0)]
-    const { know, dress } = createDressing()
-    know([here, there])
-    dress({ view: near, room, rests: true })
-    expect(detailsOf([here, there])).toEqual(['all', undefined])
-    dress({ view: { x: -4800, y: 0, z: 1 }, room, rests: true })
-    expect(detailsOf([here, there])).toEqual(['all', 'all'])
+    const parts = [part(0, 0), part(5000, 0)]
+    const { dress } = drawnNear(parts)
+    dress({ view: far, room, rests: true })
+    expect(detailsOf(parts)).toEqual(['names', 'all'])
+    dress({ view: { ...far, x: -1400 }, room, rests: true })
+    expect(detailsOf(parts)).toEqual(['names', 'names'])
   })
 
   it('are written once for one look', () => {

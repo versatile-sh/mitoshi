@@ -10,6 +10,9 @@ export type Box = { id: string; name: string; legs: Leg[] }
 
 export type Plan = { boxes: Box[]; links: GraphEdge[] }
 
+/** What is drawn while the page still asks how the jobs depend on each other. */
+export const NO_PLAN: Plan = { boxes: [], links: [] }
+
 const byName = new Intl.Collator('en', { numeric: true })
 
 const stemOf = (node: GraphNode): string => {

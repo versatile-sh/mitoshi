@@ -3,7 +3,7 @@ import { readRunCaches, type RunCaches } from './cacheUses'
 
 export type RunCacheArg = { repo: string; id: number; attempt?: number | undefined }
 
-const runCacheApi = api.injectEndpoints({
+export const runCacheApi = api.injectEndpoints({
   endpoints: (b) => ({
     runCache: b.query<RunCaches, RunCacheArg>({
       query: ({ repo, id, attempt }) => ({ path: 'run/cache', params: { repo, id, attempt } }),

@@ -113,8 +113,7 @@ export const createStage = (): Stage => {
     dots.style.cssText = `--dots:${gap}px;${cover}`
     veil.style.cssText = cover
   }
-  const dress = (): void =>
-    dressing.dress({ view, room, rests: !moving && goal === null }, placed ? undefined : Infinity)
+  const dress = (): void => dressing.dress({ view, room, rests: !moving && goal === null })
   const place = (next: View): void => {
     view = next
     if (!host || !world) return

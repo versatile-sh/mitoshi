@@ -8,18 +8,14 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from 'react'
-import type { RunKey } from '../../../api/api'
 import type { RunView } from '../../../model/types'
 import { useExternalStore } from '../../../lib/externalStore'
 import { focusedByKeyboard } from '../../../lib/keyboardFocus'
 import { usePrefs } from '../../../lib/prefs'
 import { Cell, Empty } from '../../../ui'
 import { ClipText } from '../../fleet/ClipText'
-import type { RunCaches } from '../../performance/cacheUses'
 import { drift, jobs } from '../derive'
 import { CanvasNode } from './CanvasNode'
-import { NO_GRAPH } from './graph'
-import { useRunGraphQuery } from './graphApi'
 import { headlineOf } from './headline'
 import { layoutOf, type Flow, type Gaps, type Layout } from './layout'
 import { marksOf } from './legend'
@@ -27,11 +23,11 @@ import { Legend } from './Legend'
 import { isArrow, jobTowards, spotsOf } from './moves'
 import { isMoving, keepsNotes, longestOf, nodePieces, sizeOf } from './node'
 import { PieceTips } from './PieceTips'
-import { boxesWith, planOf, type Box } from './plan'
+import { boxesWith, NO_PLAN, planOf, type Box } from './plan'
 import { createStage } from './stage'
 import { cacheCount, stepOfPiece } from './strip'
 import { useFilling } from './useFilling'
-import { useRunCaches } from './useRunCaches'
+import { useRunFacts } from './useRunFacts'
 import { wirePaths } from './wires'
 import { ZoomTools } from './ZoomTools'
 import './canvas.css'
@@ -71,25 +67,16 @@ export type JobCanvasProps = {
   onPick: (job: number, step?: number) => void
 }
 
-const runKey = (view: RunView): RunKey => ({
-  repo: view.run.repo,
-  id: view.run.id,
-  attempt: view.run.attempt,
-})
-
-const useCaches = (view: RunView): RunCaches | undefined => useRunCaches(runKey(view))
-
 /** The jobs of a run as a graph to move around in: what ran before what, where the time went and what the caches did. */
 export const JobCanvas = ({ view, picked, onPick }: JobCanvasProps) => {
   const all = jobs(view)
-  const caches = useCaches(view)
-  const { data: graph = NO_GRAPH } = useRunGraphQuery({ ...runKey(view), jobs: all.length })
+  const { graph, caches, ready } = useRunFacts(view)
   const [stage] = useState(createStage)
   const [at, setAt] = useState<number | null>(null)
   const flow = useExternalStore(stage.flow)
   const { cacheHits } = usePrefs()
 
-  const plan = useMemo(() => planOf(view.jobs ?? [], graph), [view.jobs, graph])
+  const plan = useMemo(() => (ready ? planOf(view.jobs ?? [], graph) : NO_PLAN), [ready, view.jobs, graph])
   const layout = useMemo(
     () =>
       flow === null
@@ -105,7 +92,7 @@ export const JobCanvas = ({ view, picked, onPick }: JobCanvasProps) => {
   const spots = useMemo(() => spotsOf(plan.boxes, layout), [plan, layout])
   const live = useMemo(() => new Set(plan.boxes.filter(isMoving).map((b) => b.id)), [plan])
   const running = plan.boxes.flatMap((b) => b.legs).filter((l) => l.job.status === 'in_progress').length
-  const drawn = boxesWith(plan.boxes, useFilling(all.length))
+  const drawn = boxesWith(plan.boxes, useFilling(ready && flow !== null ? all.length : 0))
   const crit = useMemo(
     () => new Set(plan.boxes.filter((b) => b.legs.some((l) => l.job.critical)).map((b) => b.id)),
     [plan],
@@ -269,18 +256,20 @@ export const JobCanvas = ({ view, picked, onPick }: JobCanvasProps) => {
         )}
       </PieceTips>
       <footer className="pane-foot">
-        <Legend
-          marks={marks}
-          hits={{
-            count: caches
-              ? cacheCount(
-                  caches,
-                  all.map((j) => j.id),
-                ).hit
-              : null,
-            pending: (caches?.pending ?? 0) > 0,
-          }}
-        />
+        {ready ? (
+          <Legend
+            marks={marks}
+            hits={{
+              count: caches
+                ? cacheCount(
+                    caches,
+                    all.map((j) => j.id),
+                  ).hit
+                : null,
+              pending: (caches?.pending ?? 0) > 0,
+            }}
+          />
+        ) : null}
       </footer>
     </Cell>
   )
