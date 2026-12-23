@@ -27,7 +27,7 @@ vi.mock('../overview/api', async (original) => ({
 
 vi.mock('../../app/route', async (original) => ({
   ...(await original<typeof import('../../app/route')>()),
-  useHash: () => '#/tests/interface',
+  usePlace: () => '/tests/interface',
 }))
 
 vi.mock('../../app/urlState', async (original) => ({
@@ -35,7 +35,7 @@ vi.mock('../../app/urlState', async (original) => ({
   useSearch: () => '',
 }))
 
-vi.stubGlobal('location', { hash: '#/tests/interface', search: '' })
+vi.stubGlobal('location', { pathname: '/tests/interface', search: '' })
 
 const fleet = (over: Partial<FleetInterface> = {}): FleetInterface => ({
   repos: [fleetRepo(), fleetRepo({ repo: 'o/bank' })],
@@ -69,7 +69,7 @@ const draw = (repo?: string): string =>
 const words = (html: string): string => html.replaceAll(/<[^>]*>/g, ' ').replaceAll(/\s+/g, ' ')
 
 const links = (html: string): string[] =>
-  [...html.matchAll(/href="(#[^"]*)"/g)].map(([, at = '']) => decodeURIComponent(at))
+  [...html.matchAll(/href="(\/[^"]*)"/g)].map(([, at = '']) => decodeURIComponent(at))
 
 beforeEach(() => {
   answers.scope.length = 0
@@ -83,9 +83,9 @@ describe('the interface over time', () => {
     expect(answers.scope).toEqual([expect.objectContaining({ repo: '' })])
     expect(links(out)).toEqual(
       expect.arrayContaining([
-        '#/run/o/shop/9/1?tab=tests&tool=interface',
-        '#/run/o/shop/9/1?tab=tests&tool=interface&page=/cart?step=2',
-        '#/run/o/bank/11/2?tab=tests&tool=accessibility&rule=color-contrast',
+        '/run/o/shop/9/1?tab=tests&tool=interface',
+        '/run/o/shop/9/1?tab=tests&tool=interface&page=/cart?step=2',
+        '/run/o/bank/11/2?tab=tests&tool=accessibility&rule=color-contrast',
       ]),
     )
     expect(words(out)).toContain('7 runs, 1 partial')

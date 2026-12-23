@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { place } from '../app/address'
 import { onSearch, replaceSearch } from '../app/urlState'
 
 const LARGE = 'viewPanel'
@@ -8,12 +9,12 @@ const queryOf = (hash: string): URLSearchParams => new URLSearchParams(hash.spli
 const large = (): string | null => new URLSearchParams(location.search).get(LARGE)
 
 /** The panel the address leads to, which opens where it stands. */
-export const panelParam = (): string | null => queryOf(location.hash).get('panel')
+export const panelParam = (): string | null => queryOf(place()).get('panel')
 
 /** The link that leads to a panel of this page. */
 export const shareLink = (id: string): string => {
-  const path = location.hash.split('?')[0] ?? ''
-  const q = queryOf(location.hash)
+  const path = place().split('?')[0] ?? ''
+  const q = queryOf(place())
   q.set('panel', id)
   return `${location.origin}${location.pathname}${location.search}${path}?${q.toString()}`
 }

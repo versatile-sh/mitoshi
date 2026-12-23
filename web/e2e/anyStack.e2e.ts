@@ -3,10 +3,10 @@ import { demoAnswer } from './demoAnswer'
 import { at } from './open'
 import { choose, STACKS_RUN } from './pages'
 
-const TESTS = `#/run/${STACKS_RUN}?tab=tests`
+const TESTS = `/run/${STACKS_RUN}?tab=tests`
 
-const open = async (page: Page, hash: string) => {
-  await page.goto(at(hash))
+const open = async (page: Page, place: string) => {
+  await page.goto(at(place))
   await page.waitForLoadState('networkidle')
 }
 

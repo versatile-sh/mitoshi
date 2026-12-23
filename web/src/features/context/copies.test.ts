@@ -21,7 +21,7 @@ const copied = async (
   if (!thing) throw new Error(`nothing at ${address}`)
   return copyOf(
     what,
-    { thing, held, line, page: 'https://ci.example.com/?demo#/runs' },
+    { thing, held, line, page: 'https://ci.example.com/runs?demo' },
     { ...offline, ...read },
   )
 }

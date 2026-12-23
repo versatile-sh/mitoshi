@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { at } from './open'
 import { REPO } from './pages'
 
-const PAGE = at(`#/pr/${REPO}/709?tab=files`)
+const PAGE = at(`/pr/${REPO}/709?tab=files`)
 const FILES = 300
 const LINES = 150
 const LONG = 3_000
