@@ -58,8 +58,8 @@ describe('JobsList', () => {
       expect(render([job({ id: 1, conclusion: 'cancelled' })])).toContain('>Cancelled</span>')
     })
 
-    it('says critical path in words, not with a dot alone', () => {
-      expect(html.match(/>critical path</g)).toHaveLength(1)
+    it('says longest path in words, not with a dot alone', () => {
+      expect(html.match(/>longest path</g)).toHaveLength(1)
     })
 
     it('has one row per job and the header outside the list', () => {

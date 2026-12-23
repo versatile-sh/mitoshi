@@ -99,7 +99,7 @@ describe('Insights', () => {
     const chain = finding({
       id: 'C',
       detector: 'PAR002',
-      title: 'Critical path: 2 jobs set the run end',
+      title: 'Longest path: 2 jobs set the run end',
       target: 'run',
       action: { kind: 'shorten_critical_path', text: 'Shorten the chain.' },
       untrusted: { path: 'build > ci-ok' },

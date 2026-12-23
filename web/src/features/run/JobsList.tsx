@@ -116,7 +116,7 @@ type JobRowProps = Cols & {
 const JobRow = memo(({ job, label, selected, notes, ...cols }: JobRowProps) => (
   <Tooltip
     title={job.name}
-    description={job.critical ? 'On the critical path: the run ends when these jobs end' : undefined}
+    description={job.critical ? 'On the longest path: the run ends when these jobs end' : undefined}
     whenCut={label === job.name && !job.critical}
   >
     {(bind) => (
@@ -135,7 +135,7 @@ const JobRow = memo(({ job, label, selected, notes, ...cols }: JobRowProps) => (
           {job.critical ? (
             <span className="job-critical">
               <span className="crit" />
-              <span>critical path</span>
+              <span>longest path</span>
             </span>
           ) : null}
           <NoteCount n={notes} />
@@ -247,7 +247,7 @@ export const JobsList = ({ id, view, drift, selected, onSelect, preview }: JobsL
       size={limit === Infinity ? 'fill' : 'grow'}
       {...(preview && hidden > 0 ? { seeAll: { to: preview.to, label: `All ${all.length}` } } : {})}
       {...(all.length > 0 ? { meta: jobsMeta(view, wall) } : {})}
-      info="Every job of this workflow, with how long it waited for a runner, how long it ran and what share of the run's wall time that is. Pick a job to see its steps. Shards of one matrix are grouped; open a group to see each shard. The run ends when the jobs on the critical path end, so these are the ones to make faster."
+      info="Every job of this workflow, with how long it waited for a runner, how long it ran and what share of the run's wall time that is. Pick a job to see its steps. Shards of one matrix are grouped; open a group to see each shard. The run ends when the jobs on the longest path end, so these are the ones to make faster."
       menu={{
         data: all.map((j) => ({
           id: j.id,
