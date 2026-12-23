@@ -38,6 +38,9 @@ type fileStore struct {
 
 	e2eStep sync.Mutex
 	localFollows
+
+	keeping sync.RWMutex
+	closed  bool
 }
 
 type fileAudit struct {
@@ -778,4 +781,9 @@ func (f *fileStore) PruneAnalyses(ctx context.Context, before time.Time) (int, e
 	return total, err
 }
 
-func (f *fileStore) Close() error { return nil }
+func (f *fileStore) Close() error {
+	f.keeping.Lock()
+	defer f.keeping.Unlock()
+	f.closed = true
+	return nil
+}

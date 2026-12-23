@@ -4,10 +4,13 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -44,6 +47,30 @@ func wantCached(t *testing.T, f *fileStore, key string, want model.CacheEntry) {
 	if !ok || got.ETag != want.ETag || got.Next != want.Next || got.Immutable != want.Immutable || !got.At.Equal(want.At) || !bytes.Equal(got.Body, want.Body) {
 		t.Fatalf("read ok=%v etag=%q next=%q immutable=%v at=%v and %d bytes, want %q %q %v %v and %d bytes",
 			ok, got.ETag, got.Next, got.Immutable, got.At, len(got.Body), want.ETag, want.Next, want.Immutable, want.At, len(want.Body))
+	}
+}
+
+func TestAStoreThatWasClosedKeepsNothingMore(t *testing.T) {
+	f := openCacheFolder(t, t.TempDir())
+	var all sync.WaitGroup
+	for i := range 8 {
+		all.Go(func() {
+			for n := range 200 {
+				if err := f.PutCache(t.Context(), "http", strconv.Itoa(i*1000+n), answerOfRuns()); err != nil {
+					if !errors.Is(err, os.ErrClosed) {
+						t.Error(err)
+					}
+					return
+				}
+			}
+		})
+	}
+	must(t, f.Close())
+	kept := filepath.Join(f.dir, cacheDirName)
+	must(t, os.RemoveAll(kept))
+	all.Wait()
+	if _, err := os.Stat(kept); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a closed store wrote %d answers", len(cacheFiles(t, f, "http")))
 	}
 }
 
