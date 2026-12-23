@@ -187,7 +187,7 @@ func (c *Client) immutable(ctx context.Context, raw string, body []byte) bool {
 			Status     string `json:"status"`
 			Conclusion string `json:"conclusion"`
 		}
-		return json.Unmarshal(body, &run) == nil && run.Status == "completed" && run.Conclusion != ""
+		return json.Unmarshal(body, &run) == nil && attemptOver(run.Status, run.Conclusion)
 	}
 	var page struct {
 		Jobs []struct {
@@ -211,6 +211,10 @@ func (c *Client) immutable(ctx context.Context, raw string, body []byte) bool {
 	return done
 }
 
+func attemptOver(status, conclusion string) bool {
+	return status == "completed" && conclusion != "" && conclusion != "action_required"
+}
+
 func (c *Client) markDone(ctx context.Context, raw string, body []byte) {
 	u, err := url.Parse(raw)
 	if err != nil {
@@ -232,7 +236,7 @@ func (c *Client) markDone(ctx context.Context, raw string, body []byte) {
 		return
 	}
 	for _, r := range list.Runs {
-		if r.Status == "completed" && r.Conclusion != "" {
+		if attemptOver(r.Status, r.Conclusion) {
 			c.finished(ctx, m[1], r.ID, max(r.Attempt, 1))
 		}
 	}

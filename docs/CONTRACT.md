@@ -223,7 +223,7 @@ What cannot change is asked for once. The rest has a rule of its own:
 
 | What | Asked again | Because |
 | --- | --- | --- |
-| A completed attempt of a run and its jobs, the log of a completed job, a file at a commit | never | A new attempt has an address of its own. The run itself is always checked, which is how a new attempt is found |
+| A completed attempt of a run and its jobs, the log of a completed job, a file at a commit | never | A new attempt has an address of its own. The run itself is always checked, which is how a new attempt is found. An attempt that waits for an approval (`action_required`) is not over: it can start once somebody approves it |
 | The annotations of a job (`model.WithEnded`) | until they were confirmed 2 minutes after the job ended | They can arrive late |
 | The artifact list of a run (`model.WithEnded`) | until it was confirmed 10 minutes after the attempt ended, and again once one of its artifacts expired | Uploads arrive late, and artifacts expire |
 | The check suites and check runs of a commit | always | A commit can get more of them at any time |

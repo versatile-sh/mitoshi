@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -124,6 +125,47 @@ func TestHistoryJobsAreImmutableOnceTheListMarkedTheRunDone(t *testing.T) {
 	}
 	if calls.Load() != 2 {
 		t.Fatalf("calls = %d, want 2 (list once, jobs once)", calls.Load())
+	}
+}
+
+func TestARunThatWaitsForAnApprovalIsNotOver(t *testing.T) {
+	var approved atomic.Bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		run, jobs := `{"id":7,"run_attempt":1,"status":"completed","conclusion":"action_required"}`, `[]`
+		if approved.Load() {
+			run, jobs = `{"id":7,"run_attempt":1,"status":"in_progress","conclusion":null}`, `[{"id":1,"name":"build","status":"in_progress"}]`
+		}
+		w.Header().Set("ETag", strconv.Quote(strconv.FormatBool(approved.Load())))
+		switch r.URL.Path {
+		case "/repos/o/r/actions/runs":
+			_, _ = fmt.Fprintf(w, `{"workflow_runs":[%s]}`, run)
+		case "/repos/o/r/actions/runs/7/attempts/1/jobs":
+			_, _ = fmt.Fprintf(w, `{"jobs":%s}`, jobs)
+		default:
+			_, _ = fmt.Fprint(w, run)
+		}
+	}))
+	defer srv.Close()
+	c := NewClient("tok", srv.URL)
+	c.SetCache(&memCache{})
+	src := NewSource(c)
+	read := func() model.Run {
+		t.Helper()
+		if _, err := src.ListRuns(t.Context(), "o/r", model.ListOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		run, err := src.GetRun(t.Context(), "o/r", 7, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return run
+	}
+	if run := read(); run.Conclusion != "action_required" || len(run.Jobs) != 0 {
+		t.Fatalf("before the approval: %s, %d jobs", run.Conclusion, len(run.Jobs))
+	}
+	approved.Store(true)
+	if run := read(); run.Status != model.StatusInProgress || len(run.Jobs) != 1 {
+		t.Fatalf("after the approval the run is still %s %s with %d jobs, want it in progress with its job", run.Status, run.Conclusion, len(run.Jobs))
 	}
 }
 
