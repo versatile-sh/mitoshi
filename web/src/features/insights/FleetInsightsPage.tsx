@@ -55,7 +55,8 @@ type FiguresProps = {
   loading: boolean
 }
 
-const Figures = ({ insights, bars, groups, followed, loading }: FiguresProps) => {
+/** What the fixes would win back, and how many findings there are where. */
+export const Figures = ({ insights, bars, groups, followed, loading }: FiguresProps) => {
   const head = useMemo(() => headlineOf(groups), [groups])
   const fresh = insights.filter((i) => i.isNew).length
   const touched = new Set(insights.map((i) => i.repo)).size
@@ -117,10 +118,24 @@ type BarsProps = {
   loading: boolean
   size: 'fill' | 'm' | 'grow'
   labelOf: (id: string) => string
-  onPick: (id: string) => void
+  onPick?: (id: string) => void
+  toOf?: (id: string) => string
 }
 
-const SavingsBars = ({ id, title, info, rows, noun, picked, loading, size, labelOf, onPick }: BarsProps) => {
+/** What can be won back, by detector or by repository. A tick filters the page; with `toOf` each is a link instead. */
+export const SavingsBars = ({
+  id,
+  title,
+  info,
+  rows,
+  noun,
+  picked,
+  loading,
+  size,
+  labelOf,
+  onPick,
+  toOf,
+}: BarsProps) => {
   const { rows: drawn } = capped(rows, BARS)
   return (
     <Cell
@@ -138,7 +153,10 @@ const SavingsBars = ({ id, title, info, rows, noun, picked, loading, size, label
         <RankBars
           label={title}
           kind="seconds"
-          rows={drawn.map((r) => ({ id: r.id, label: labelOf(r.id), value: r.seconds }))}
+          rows={drawn.map(({ id: key, seconds }) => {
+            const row = { id: key, label: labelOf(key), value: seconds }
+            return toOf ? Object.assign(row, { to: toOf(key) }) : row
+          })}
           picked={picked}
           onPick={onPick}
         />

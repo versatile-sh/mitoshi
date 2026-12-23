@@ -68,7 +68,7 @@ const render = ({
   failures = [],
   provider = 'github',
 }: Setup = {}): string => {
-  const j = job({ id: 5, name: 'lighthouse-site', ...over })
+  const j = job({ id: 5, name: 'lighthouse-site', started_at: '2026-12-18T00:00:05Z', ...over })
   const v = view([j])
   const store = createStore()
   store.dispatch(
@@ -110,6 +110,16 @@ describe('JobDetail', () => {
 
     it('have no log where the provider hands none out', () => {
       expect(optionsOf(render({ provider: 'gitlab' }))).toEqual(['Steps', 'Findings', 'Tests'])
+    })
+
+    it('have no log when the job was skipped, also where the address asks for it', () => {
+      const html = render({ over: { conclusion: 'skipped' }, route: { job: 5, pane: 'logs' } })
+      expect(optionsOf(html)).toEqual(['Steps', 'Findings', 'Tests'])
+      expect(html).toContain('This job was skipped')
+    })
+
+    it('keep the log of a job that waits for a runner, because it comes', () => {
+      expect(optionsOf(render({ over: { status: 'queued', started_at: null } }))).toEqual(ALL)
     })
 
     it('are the same beside the timeline, with a button that closes the panel', () => {
@@ -191,6 +201,28 @@ describe('JobDetail', () => {
       expect(html).toContain('p95 90%')
       expect(html).toContain('<dt>Memory peak</dt>')
       expect(html).not.toContain('not measured for this job')
+    })
+
+    it('says what the disk moved in the same figure as its wait', () => {
+      const read = { read_bytes: 3_865_470_566, write_bytes: 1_073_741_824 }
+      const moved = render({ over: { footprint: { ...footprint, ...read } } })
+      expect(moved).toMatch(/Disk wait<.*1\.0%<span class="muted"> 3\.6 GB read, 1\.0 GB written</)
+      expect(html).not.toContain(' read, ')
+    })
+  })
+
+  describe('its runner', () => {
+    const labels = ['ubuntu-latest']
+    const html = render({ over: { labels, runner_name: 'GitHub Actions 1000046125' } })
+
+    it('stands with the figures in the words of the workflow, with the machine in a tooltip', () => {
+      expect(html).toContain('>ubuntu-latest</dd>')
+      expect(html).toContain('aria-description="The machine: GitHub Actions 1000046125"')
+    })
+
+    it('takes no room from the name in the head', () => {
+      expect(html).not.toContain('cell-meta')
+      expect(render({ over: { labels } })).not.toContain('The machine')
     })
   })
 

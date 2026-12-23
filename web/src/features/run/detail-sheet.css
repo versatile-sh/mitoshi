@@ -17,7 +17,8 @@
 .sheet-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
 }
 .run-sheet .drawer-body:has(> .logs) {
   display: flex;

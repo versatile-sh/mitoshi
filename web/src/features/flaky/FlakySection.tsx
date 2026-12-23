@@ -222,20 +222,20 @@ export function FlakySection({ repo = '' }: { repo?: string }) {
   const [lift, { isLoading: lifting, isError: liftFailed, error: liftError }] = useUnquarantineMutation()
   if (isError && data === undefined)
     return (
-      <Cell id="flaky-error" body="list" size="s" title="Flaky tests">
+      <Cell id="flaky" body="list" size="s" title="Flaky tests">
         <ErrorState error={error} onRetry={refetch} />
       </Cell>
     )
   if (isLoading || data === undefined)
     return (
-      <Cell id="flaky-loading" body="list" size="s" title="Flaky tests" data={[]}>
+      <Cell id="flaky" body="list" size="s" title="Flaky tests" data={[]}>
         <Skeleton lines={4} />
       </Cell>
     )
   const meta = coverageNote(data.coverage)
   if ((data.coverage.pending ?? 0) > 0 && data.tests.length === 0 && data.quarantined.length === 0)
     return (
-      <Cell id="flaky-scanning" size="s" title="Scanning test reports" meta={meta} data={[]}>
+      <Cell id="flaky" size="s" title="Scanning test reports" meta={meta} data={[]}>
         <div className="fk-scan" role="status">
           <Badge tone="neutral">Scan in progress</Badge>
           <Meter
@@ -255,7 +255,7 @@ export function FlakySection({ repo = '' }: { repo?: string }) {
     )
   if (data.coverage.runs_failed > 0 && data.coverage.runs_with_reports === 0 && data.quarantined.length === 0)
     return (
-      <Cell id="flaky-unavailable" size="s" title="Report coverage incomplete" meta={meta} data={[]}>
+      <Cell id="flaky" size="s" title="Report coverage incomplete" meta={meta} data={[]}>
         <GuidedEmpty
           title="Some runs could not be read"
           why="No readable JUnit report is available yet. Retry the scan before changing your artifact setup."

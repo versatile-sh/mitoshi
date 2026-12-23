@@ -85,7 +85,8 @@ const Drawing = ({ panel, a }: { panel: ExtensionPanel; a: PanelAnswer }) => {
   }
 }
 
-const Panel = ({ panel, ask }: { panel: ExtensionPanel; ask: Omit<PanelAsk, 'panel'> }) => {
+/** One panel of an extension with the answer to its question. */
+export const Panel = ({ panel, ask }: { panel: ExtensionPanel; ask: Omit<PanelAsk, 'panel'> }) => {
   const [pending, setPending] = useState(0)
   const { data, isError, error, refetch } = useExtensionPanelQuery(
     { panel: panel.id, ...ask },

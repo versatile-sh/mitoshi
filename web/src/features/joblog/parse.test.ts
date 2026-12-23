@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { StepView } from '../../model/types'
-import { failuresOf, indexOfLine, onlyStep, parseLog } from './parse'
+import { errorsIn, failuresOf, indexOfLine, onlyStep, parseLog } from './parse'
 
 const step = (number: number, name: string, conclusion: StepView['conclusion'] = 'success'): StepView => ({
   number,
@@ -41,6 +41,18 @@ const steps = [
 ]
 
 const shown = (n: number, parsed = parseLog(text, steps)) => parsed.lines.find((l) => l.n === n)
+
+describe('errorsIn', () => {
+  it('counts the errors of a step that failed, and none in a step that passed', () => {
+    const { sections, lines } = parseLog(text, steps)
+    expect(errorsIn(sections, lines)).toEqual([0, 0, 1, 0])
+  })
+
+  it('counts them all where the log does not say what became of its steps', () => {
+    const { sections, lines } = parseLog(text)
+    expect(errorsIn(sections, lines).reduce((n, e) => n + e, 0)).toBe(2)
+  })
+})
 
 describe('parseLog', () => {
   const parsed = parseLog(text, steps)

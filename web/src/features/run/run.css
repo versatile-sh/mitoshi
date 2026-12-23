@@ -36,6 +36,14 @@
 }
 :is(.pane-failures, .pane-insights) > .cell:nth-child(2) .cell-actions {
   flex: none;
+  align-self: start;
+}
+:is(.pane-failures, .pane-insights) > .cell:nth-child(2) .cell-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 @container open (inline-size >= 34rem) {
   .cell-head {
@@ -50,6 +58,10 @@
 .run-fact {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.head-facts > .run-fact:first-child {
+  flex: none;
+  max-inline-size: max(10rem, 40%);
 }
 .run-branch {
   display: flex;
@@ -400,7 +412,6 @@
 .fp-chart svg {
   display: block;
   inline-size: 100%;
-  block-size: auto;
   touch-action: none;
 }
 .fp-band {

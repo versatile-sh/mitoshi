@@ -23,9 +23,10 @@ import {
 } from '../../ui'
 import { useDiagnosisQuery } from '../diagnosis/api'
 import { problemsOf, splitQuarantined } from '../diagnosis/derive'
-import { jobs, pickJob } from './derive'
+import { jobs, lanes, pickJob } from './derive'
 import { STACKED } from './Detail'
 import { Failures } from './Failures'
+import { keptOpen } from './groups'
 import { Insights } from './Insights'
 import { JobDetail } from './JobDetail'
 import { JobsList } from './JobsList'
@@ -115,7 +116,10 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
     if (t === 'compare') return
     go(stacked ? withTabAlone(route, t, opensOnFailures) : withTab(route, t, job?.id, opensOnFailures))
   }
-  const choose = (id: number) => go(withJob(route, id, paneOf(route, job?.id)))
+  const choose = (id: number) => {
+    const groups = keptOpen({ open: route.open ?? [], shut: route.shut ?? [] }, lanes(view), job?.id ?? null)
+    go(withJob({ ...route, ...groups }, id, paneOf(route, job?.id)))
+  }
   const showPane = (id: number) => (pane: JobPane, at?: Pick<LogFocus, 'step' | 'line'>) =>
     go(withPane(route, id, pane, at))
   const onAttempt = (n: number, latest: number) => go(attemptRoute(route, n, latest, tab))
@@ -247,11 +251,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
           </div>
         )
       default:
-        return (
-          <Moving view={view}>
-            {(d) => <RunSummary view={view} route={route} drift={d} onSelect={openJob} />}
-          </Moving>
-        )
+        return <RunSummary view={view} route={route} onSelect={openJob} />
     }
   })()
 

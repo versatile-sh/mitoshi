@@ -337,26 +337,26 @@ button.segmented-item {
   max-inline-size: 100%;
   margin-inline-start: auto;
 }
-.cell-actions > :is(a:not(.btn), .route-link) {
+.cell-actions > :is(a, .route-link):not(.btn) {
   font-size: var(--text-label);
   white-space: nowrap;
 }
 .goes,
-.cell-actions > :is(a:not(.btn), .route-link) {
+.cell-actions > :is(a, .route-link):not(.btn) {
   color: var(--fg-soft);
 }
 :is(.goes, .goes .chip-text, a.crumb > .crumb-text),
-.cell-actions > :is(a:not(.btn), .route-link) {
+.cell-actions > :is(a, .route-link):not(.btn) {
   text-decoration: underline 1px var(--line-strong);
   text-underline-offset: 0.28em;
 }
 :is(.goes, a.crumb):hover,
-.cell-actions > :is(a:not(.btn), .route-link):hover {
+.cell-actions > :is(a, .route-link):not(.btn):hover {
   color: var(--fg);
 }
 :is(.goes, .goes .chip-text, a.crumb > .crumb-text):hover,
 :is(.goes:hover .chip-text, a.crumb:hover > .crumb-text),
-.cell-actions > :is(a:not(.btn), .route-link):hover {
+.cell-actions > :is(a, .route-link):not(.btn):hover {
   text-decoration-color: currentColor;
 }
 .cell-actions > .segmented-host {
@@ -500,6 +500,9 @@ button.segmented-item {
   max-inline-size: 42ch;
   color: var(--muted);
   font-size: var(--text-label);
+}
+.empty-body > p + .btn {
+  margin-block-start: var(--space-3);
 }
 [hidden] {
   display: none !important;

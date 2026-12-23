@@ -87,7 +87,8 @@ const sizeText = (fleet: E2EFleet | undefined, repo: string): string | undefined
 
 type ChartsProps = { route: ResultsRoute; fleet: E2EFleet | undefined; hourly: boolean; busy: boolean }
 
-const Charts = ({ route, fleet, hourly, busy }: ChartsProps) => {
+/** Runs, tests, duration, failure rate and size over time. */
+export const Charts = ({ route, fleet, hourly, busy }: ChartsProps) => {
   const frame = useFrame(fleet, hourly)
   const repo = route.repo ?? ''
   const every = hourly ? 'hour' : 'day'
@@ -242,7 +243,8 @@ type TopTestsProps = { route: ResultsRoute; tab: TestTab; rows?: number } & Pick
     lead?: (severity: Severity) => ReactNode
   }
 
-const TopTests = ({ route, tab, rows = TOP, lead, ...panel }: TopTestsProps) => {
+/** The tests that fail most, are the slowest or the flakiest. */
+export const TopTests = ({ route, tab, rows = TOP, lead, ...panel }: TopTestsProps) => {
   const repo = route.repo ?? ''
   const query = useE2eTestsInfiniteQuery({ ...useE2EScope(repo, route), sort: sortOf[tab] })
   const data = query.data?.pages[0]
@@ -286,6 +288,18 @@ const FlakyBands = ({ route, severity }: { route: ResultsRoute; severity: Severi
   </ul>
 )
 
+/** The flakiest tests under how many there are of each kind. */
+export const TopFlaky = ({ route }: { route: ResultsRoute }) => (
+  <TopTests
+    id="results-flaky"
+    size="m"
+    route={route}
+    tab="flaky"
+    rows={TOP_FLAKY}
+    lead={(severity) => <FlakyBands route={route} severity={severity} />}
+  />
+)
+
 const suiteRow =
   (route: ResultsRoute) =>
   (s: SuiteStat): RankRow => ({
@@ -303,7 +317,8 @@ const suiteRow =
     to: suiteHref(route)(s),
   })
 
-const TopSuites = ({ route }: { route: ResultsRoute }) => {
+/** The suites that fail most. */
+export const TopSuites = ({ route }: { route: ResultsRoute }) => {
   const query = useE2eSuitesInfiniteQuery(useE2EScope(route.repo ?? '', route))
   const data = query.data?.pages[0]
   return (
@@ -335,7 +350,8 @@ const errorRow =
     to: href({ ...route, repo: e.repo, tab: 'errors', error: e.id }),
   })
 
-const TopErrors = ({ route }: { route: ResultsRoute }) => {
+/** The errors that come most. */
+export const TopErrors = ({ route }: { route: ResultsRoute }) => {
   const query = useE2eErrorsInfiniteQuery(useE2EScope(route.repo ?? '', route))
   const data = query.data?.pages[0]
   return (
@@ -374,14 +390,7 @@ export const ResultsOverview = ({ route }: { route: ResultsRoute }) => {
     <>
       <div className="e2e-row is-charts">
         <Charts route={route} fleet={fleet} hourly={hourly} busy={isSwapping(query)} />
-        <TopTests
-          id="results-flaky"
-          size="m"
-          route={route}
-          tab="flaky"
-          rows={TOP_FLAKY}
-          lead={(severity) => <FlakyBands route={route} severity={severity} />}
-        />
+        <TopFlaky route={route} />
       </div>
       <div className="e2e-row is-ranks">
         {route.repo && route.framework ? null : <TopSuites route={route} />}

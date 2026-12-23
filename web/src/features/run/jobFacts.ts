@@ -11,6 +11,15 @@ export const jobFacts = (job: JobView, drift: number): JobFacts => ({
   queue_s: queueOf(job, drift),
 })
 
+/** The runner of a job as its workflow names it, such as `ubuntu-latest`, and the machine that took the job. */
+export const runnerOf = (
+  job: Pick<JobView, 'labels' | 'runner_name' | 'os'>,
+): { label: string; machine: string } => {
+  const machine = job.runner_name ?? ''
+  const label = (job.labels ?? []).join(', ') || machine || (job.os ?? '')
+  return { label, machine: machine === label ? '' : machine }
+}
+
 /** Whether the sampler measured CPU or memory for the job; a job without either has nothing to chart. */
 export const hasSamples = (facts: Pick<JobFacts, 'cpu' | 'mem'>): boolean =>
   facts.cpu !== null || facts.mem !== null

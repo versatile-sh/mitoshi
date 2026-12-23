@@ -33,7 +33,7 @@ export type CellProps = PanelSizing & {
 }
 
 export const Cell = ({
-  title,
+  title: named,
   meta,
   metaReserve,
   info,
@@ -56,6 +56,7 @@ export const Cell = ({
   const ref = useRef<HTMLElement>(null)
   const place = usePanelPlace()
   const id = place?.id ?? own
+  const title = place?.title ?? named
   const linked = id !== undefined && panelParam() === id
   const large = useLarge(place ? undefined : id)
   useEffect(() => {
@@ -84,6 +85,7 @@ export const Cell = ({
         id={id}
         title={title}
         about={place?.about}
+        leavesOut={place?.leavesOut}
         info={info}
         meta={meta}
         metaReserve={metaReserve}

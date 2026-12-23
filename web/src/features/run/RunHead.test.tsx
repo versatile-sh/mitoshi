@@ -1,19 +1,31 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vite-plus/test'
-import type { Run, RunView } from '../../model/types'
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import type { Run } from '../../model/types'
+import type { RunActionsProps } from '../actions/RunActions'
 import type { Attempt } from './attempts'
 import { RunHead } from './RunHead'
 import { job, view } from './testViews'
 
+const screen = vi.hoisted(() => ({ phone: false }))
+
+vi.mock('../../lib/media', () => ({
+  useMedia: (query: string) => screen.phone && query.includes('max-width'),
+}))
 vi.mock('../actions/RunActions', () => ({
-  RunActions: ({ view: counted }: { view?: RunView }) => (
-    <button type="button" data-counts={counted !== undefined}>
-      Run again
-    </button>
+  RunActions: ({ view: counted, more }: RunActionsProps) => (
+    <>
+      <button type="button" data-counts={counted !== undefined}>
+        Run again
+      </button>
+      <menu>{more?.(() => {})}</menu>
+    </>
   ),
 }))
 vi.mock('../follow/FollowButton', () => ({ FollowButton: () => <button type="button">Follow</button> }))
-vi.mock('../extensions/ExtensionLinks', () => ({ ExtensionLinks: () => null }))
+vi.mock('../extensions/ExtensionLinks', () => ({
+  ExtensionLinks: () => <a>Service logs</a>,
+  ExtensionItems: () => <li>Service logs</li>,
+}))
 vi.mock('./CopyForAI', () => ({ CopyForAI: () => null }))
 
 const TITLE = 'fix: Playwright and Jest false passes and failures (patches 38 to 50)'
@@ -50,7 +62,18 @@ const attempt = (n: number): Attempt => ({
   actor: '',
 })
 
+beforeEach(() => {
+  screen.phone = false
+})
+
 describe('RunHead', () => {
+  it('has the links of extensions beside its buttons, and in the menu on a phone', () => {
+    expect(render()).toContain('<menu></menu><a>Service logs</a>')
+    screen.phone = true
+    expect(render()).toContain('<menu><li>Service logs</li></menu>')
+    expect(render()).not.toContain('<a>Service logs</a>')
+  })
+
   it('has the whole title once, for a phone to show in lines of its own', () => {
     expect(render()).toContain(`<h1 class="head-name">${TITLE}</h1>`)
     expect(render().match(/<h1/g)).toHaveLength(1)

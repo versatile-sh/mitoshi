@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { flipGroup, groupOpen, groupsPlace, groupsOf } from './groups'
+import { flipGroup, groupOpen, groupsPlace, groupsOf, keptOpen } from './groups'
 import { job } from './testViews'
 
 const lane = (jobs = [job({ id: 1 }), job({ id: 2 })]) => ({ key: 'race', label: 'race', jobs })
@@ -43,6 +43,24 @@ describe('groupOpen', () => {
   it('lets the address force a group open or shut', () => {
     expect(groupOpen({ open: ['race'], shut: [] }, lane(), null)).toBe(true)
     expect(groupOpen({ open: [], shut: ['race'] }, lane(), 2)).toBe(false)
+  })
+})
+
+describe('the group of the selected job', () => {
+  const none = { open: [], shut: [] }
+
+  it('stays open when another job is picked', () => {
+    const kept = keptOpen(none, [lane()], 2)
+    expect(groupOpen(kept, lane(), null)).toBe(true)
+  })
+
+  it('needs no note when it is closed, open for another reason, or a single job', () => {
+    expect(keptOpen(none, [lane()], 9)).toBe(none)
+    expect(keptOpen(none, [lane([job({ id: 1 })])], 1)).toBe(none)
+    const failed = lane([job({ id: 1, conclusion: 'failure' }), job({ id: 2 })])
+    expect(keptOpen(none, [failed], 2)).toBe(none)
+    const shut = { open: [], shut: ['race'] }
+    expect(keptOpen(shut, [lane()], 2)).toBe(shut)
   })
 })
 

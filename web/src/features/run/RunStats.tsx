@@ -2,6 +2,7 @@ import { useTrendsQuery } from '../../api/api'
 import { bytes, duration, pct, plural, signedPct, usd } from '../../lib/format'
 import type { RunView } from '../../model/types'
 import { Stat, StatGrid, type StatTone } from '../../ui'
+import { Moving } from './Moving'
 import { NotMeasured } from './NotMeasured'
 import { didRun, jobs, longestQueue, resources, totalQueue, wallOf } from './derive'
 
@@ -22,67 +23,81 @@ const wallTone = (view: RunView): StatTone => {
   return t.delta_pct >= 25 ? 'danger' : 'warn'
 }
 
-/** Timing, cost and resource measurements with earlier-run comparison context. */
-export const RunStats = ({ view, drift }: { view: RunView; drift: number }) => {
+type StillMoving = { view: RunView; drift: number }
+
+const WallTime = ({ view, drift, past }: StillMoving & { past: number[] }) => {
+  const wall = wallOf(view, drift)
+  const series = [...past, wall]
+  const trend = view.trend && view.trend.n > 0 ? view.trend : null
+  return (
+    <Stat
+      id="stat-wall"
+      title="Wall time"
+      info="How long someone waits for this run: from the first job being queued to the last job ending."
+      value={duration(wall)}
+      tone={wallTone(view)}
+      sub={
+        trend
+          ? `median of ${plural(trend.n, 'earlier run')}: ${duration(trend.p50_s)}`
+          : view.run.status === 'completed'
+            ? 'no earlier green run on this branch'
+            : 'so far'
+      }
+      {...(trend && (trend.verdict === 'better' || trend.verdict === 'worse')
+        ? {
+            delta: {
+              text: signedPct(trend.delta_pct),
+              tone: trend.verdict === 'better' ? 'ok' : 'warn',
+              dir: trend.delta_s > 0 ? 'up' : 'down',
+            },
+          }
+        : {})}
+      spark={{
+        values: past.length > 1 ? series : [],
+        mark: series.length - 1,
+        label: `Wall time of ${past.length} earlier runs of this workflow and of this run`,
+      }}
+      menu={{ data: { wall_s: wall, trend: view.trend ?? null, recent_s: series } }}
+    />
+  )
+}
+
+const QueueTime = ({ view, drift }: StillMoving) => {
+  const waited = totalQueue(view, drift)
+  const longest = longestQueue(view, drift)
+  return (
+    <Stat
+      id="stat-queue"
+      title="Queue"
+      info="Time jobs waited for a runner, added up over all jobs. A long queue means too few runners, not slow code."
+      value={duration(waited)}
+      tone={level(longest, 30, 120)}
+      sub={longest > 0 ? `longest wait ${duration(longest)}` : 'no job waited'}
+      menu={{ data: { queue_s: waited, longest_wait_s: longest } }}
+    />
+  )
+}
+
+/** Timing, cost and resource measurements with earlier-run comparison context. While a run goes on only the time and the queue are drawn again. */
+export const RunStats = ({ view }: { view: RunView }) => {
   const { run, analysis } = view
   const t = analysis.totals
   const over = run.status === 'completed'
-  const wall = wallOf(view, drift)
   const { currentData: history } = useTrendsQuery({ repo: run.repo, workflow: run.workflow })
   const past = (history ?? [])
     .toSorted((a, b) => a.created_at.localeCompare(b.created_at))
     .filter((p) => p.run_id !== run.id && Date.parse(p.created_at) < Date.parse(run.created_at))
     .slice(-HISTORY_RUNS)
     .map((p) => p.duration_s)
-  const series = [...past, wall]
   const res = resources(view)
   const ran = jobs(view).filter(didRun).length
-  const waited = totalQueue(view, drift)
-  const longest = longestQueue(view, drift)
   const billed = Object.values(t.billed_min ?? {}).reduce((n, m) => n + m, 0)
-  const trend = view.trend && view.trend.n > 0 ? view.trend : null
 
   return (
     <>
       <StatGrid>
-        <Stat
-          id="stat-wall"
-          title="Wall time"
-          info="How long someone waits for this run: from the first job being queued to the last job ending."
-          value={duration(wall)}
-          tone={wallTone(view)}
-          sub={
-            trend
-              ? `median of ${plural(trend.n, 'earlier run')}: ${duration(trend.p50_s)}`
-              : over
-                ? 'no earlier green run on this branch'
-                : 'so far'
-          }
-          {...(trend && (trend.verdict === 'better' || trend.verdict === 'worse')
-            ? {
-                delta: {
-                  text: signedPct(trend.delta_pct),
-                  tone: trend.verdict === 'better' ? 'ok' : 'warn',
-                  dir: trend.delta_s > 0 ? 'up' : 'down',
-                },
-              }
-            : {})}
-          spark={{
-            values: past.length > 1 ? series : [],
-            mark: series.length - 1,
-            label: `Wall time of ${past.length} earlier runs of this workflow and of this run`,
-          }}
-          menu={{ data: { wall_s: wall, trend: view.trend ?? null, recent_s: series } }}
-        />
-        <Stat
-          id="stat-queue"
-          title="Queue"
-          info="Time jobs waited for a runner, added up over all jobs. A long queue means too few runners, not slow code."
-          value={duration(waited)}
-          tone={level(longest, 30, 120)}
-          sub={longest > 0 ? `longest wait ${duration(longest)}` : 'no job waited'}
-          menu={{ data: { queue_s: waited, longest_wait_s: longest } }}
-        />
+        <Moving view={view}>{(d) => <WallTime view={view} drift={d} past={past} />}</Moving>
+        <Moving view={view}>{(d) => <QueueTime view={view} drift={d} />}</Moving>
         <Stat
           id="stat-runner"
           title="Runner time"
