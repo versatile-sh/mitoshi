@@ -1,6 +1,8 @@
 package redact
 
 import (
+	"math/rand/v2"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -35,6 +37,39 @@ func TestRedactLeavesPlainTextAndSecretReferences(t *testing.T) {
 	for _, in := range []string{"plain text with no secret", "token: ${{ secrets.NPM_TOKEN }}", "user@example.com"} {
 		if got := Redact(in); got != in {
 			t.Errorf("Redact(%q) = %q", in, got)
+		}
+	}
+}
+
+func TestNoTextThatMatchesIsSkipped(t *testing.T) {
+	t.Parallel()
+	pieces := []string{
+		"ghp_", "ghr_", "github_pat_", "AKIA", "ASIA", "asia", "xoxb-", "xox", "eyJ", ".abcdefgh.ABCDEFGH",
+		"Bearer ", "bEaReR\t", "bearer", "-----BEGIN RSA PRIVATE KEY-----", "-----BEGIN ", "-----END RSA PRIVATE KEY-----",
+		"token", "to\u212aen", "\u017fecret", "PASSWORD", "api-key", "=", ": ", "HTTPS://user:", "http://", "@", "/", " ", "\n", `"`, "'",
+		"${{ secrets.X }}", "ABCDEFGHIJKLMNOP", "abcdefghijklmnop01234567",
+	}
+	patterns := append(slices.Clone(secretPatterns), assignment, urlAuth)
+	matched := make([]int, len(patterns))
+	random := rand.New(rand.NewPCG(1, 2))
+	for range 20_000 {
+		var text strings.Builder
+		for range 1 + random.IntN(12) {
+			text.WriteString(pieces[random.IntN(len(pieces))])
+		}
+		for i, p := range patterns {
+			if !p.re.MatchString(text.String()) {
+				continue
+			}
+			matched[i]++
+			if !p.mayMatch(text.String()) {
+				t.Fatalf("%q matches %s, but Redact would skip it", text.String(), p.re)
+			}
+		}
+	}
+	for i, n := range matched {
+		if n < 10 {
+			t.Errorf("only %d texts matched %s, so they prove nothing about it", n, patterns[i].re)
 		}
 	}
 }
