@@ -145,20 +145,6 @@ export const allowlist: Allow[] = [
   },
   {
     file: 'src/features/logs/logs.css',
-    rule: 'min-height-zero',
-    selector: '.logs-pane',
-    reason:
-      'The Lines and Fields cards are capped by max-block-size; the pane must shrink so its inner list scrolls.',
-  },
-  {
-    file: 'src/features/logs/logs.css',
-    rule: 'min-height-zero',
-    selector: '.logs-scroll',
-    reason:
-      'The internal scroller of a card capped by max-block-size; it scrolls instead of growing the page.',
-  },
-  {
-    file: 'src/features/logs/logs.css',
     rule: 'contain-size',
     selector: '.lg-row',
     reason:
@@ -503,7 +489,8 @@ export const allowlist: Allow[] = [
   {
     file: 'src/ui/kit.css',
     rule: 'clip-fixed-size',
-    selector: '.is-short > .section-tools .icon + .btn-label:last-child',
+    selector:
+      ':is(.is-short > .section-tools, .is-short + .head-bar > .head-actions, .page-head > .page-actions) .icon + .btn-label:last-child',
     reason: 'On a phone the button shows its icon and the label stays for a screen reader.',
   },
   {
@@ -657,5 +644,12 @@ export const allowlist: Allow[] = [
     selector: '.page-head:has(.page-views > .tabs) > .page-actions .icon + .btn-label:last-child',
     reason:
       'On a phone the action beside the tabs is its icon; its word stays for a screen reader in a clipped 1px box.',
+  },
+  {
+    file: 'src/ui/parts.css',
+    rule: 'negative-margin',
+    selector: '.cell-head .cell-meta:not(.is-beside)',
+    reason:
+      'On a phone the count has a line of its own under the title and stands closer to it than two rows of a head; it covers nothing.',
   },
 ]
