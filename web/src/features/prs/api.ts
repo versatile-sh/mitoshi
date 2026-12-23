@@ -1,4 +1,6 @@
 import { api } from '../../api/api'
+import { mapLimit } from '../../lib/mapLimit'
+import { joinOpenPrs, type OpenPrs } from './derive'
 import {
   OPEN_PRS_LIMIT,
   type PrContext,
@@ -16,6 +18,10 @@ type PageArg = { repo: string; state: string; cursor?: string }
 
 const COMMIT = /^[0-9a-f]{40}$/
 
+const REPOS_AT_ONCE = 6
+
+const isPrs = (v: unknown): v is PrSummary[] => Array.isArray(v)
+
 /** What the files of a pull request are asked with; the server finds the commit when the page has none. */
 export const filesOf = ({ repo, number, head_sha: sha }: PrSummary): FilesArg => ({
   repo,
@@ -32,8 +38,15 @@ export const prsApi = api.injectEndpoints({
       query: ({ repo }) => ({ path: 'prs', params: { repo, state: 'all', limit: 100 } }),
       providesTags: ['Live'],
     }),
-    openPrs: b.query<PrSummary[], { repo: string }>({
-      query: ({ repo }) => ({ path: 'prs', params: { repo, state: 'open', limit: OPEN_PRS_LIMIT } }),
+    openPrs: b.query<OpenPrs, { repos: string[] }>({
+      queryFn: async ({ repos }, _api, _extra, baseQuery) =>
+        joinOpenPrs(
+          await mapLimit(repos, REPOS_AT_ONCE, async (repo) => {
+            const params = { repo, state: 'open', limit: OPEN_PRS_LIMIT }
+            const { data, error } = await baseQuery({ path: 'prs', params })
+            return { repo, prs: isPrs(data) ? data : null, error }
+          }),
+        ),
       providesTags: ['Live'],
     }),
     prsPage: b.query<PrPage, PageArg>({

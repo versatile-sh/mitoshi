@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { workflowOf } from '../../lib/workflow'
+import { DEPENDABOT, workflowOf } from '../../lib/workflow'
 import type { Conclusion, RunSummary } from '../../model/types'
 import { workflowRows } from './derive'
+import type { RepoWorkflow } from './types'
 
 const run = (
   id: number,
@@ -31,6 +32,14 @@ const runs = [
   run(1, 'ci', 'success', '2026-12-17T10:00:00Z', 200),
   run(9, 'old', 'success', '2026-12-01T10:00:00Z', 50),
 ]
+
+const registered = (id: number, name: string, file: string): RepoWorkflow => ({
+  id,
+  name,
+  path: `dynamic/dependabot/${file}`,
+  state: 'active',
+  disabled: false,
+})
 
 describe('workflowRows', () => {
   it('counts only the runs in range and reads the last run from all of them', () => {
@@ -69,18 +78,17 @@ describe('workflowRows', () => {
     ])
   })
 
-  it('leaves out the registered workflow of Dependabot, which no run carries, beside its updates', () => {
+  it('is one row for Dependabot: what GitHub registered for it with the runs of its updates', () => {
     const listed = [
-      {
-        id: 1,
-        name: 'Dependabot Updates',
-        path: 'dynamic/dependabot/dependabot-updates',
-        state: 'active',
-        disabled: false,
-      },
+      registered(1, 'Dependabot Updates', 'dependabot-updates'),
+      registered(2, 'Dependency Graph', 'update-graph'),
     ]
-    const updates = [run(7, workflowOf('pip in /. - Update #7'), 'success', '2026-12-20T10:00:00Z', 60)]
-    expect(workflowRows(listed, updates, updates).map((r) => r.name)).toEqual(['Dependabot · pip'])
-    expect(workflowRows(listed, runs, runs).map((r) => r.name)).toContain('Dependabot Updates')
+    const updates = ['pip in /. - Update #7', 'docker in /. - Update #8'].map((name, i) =>
+      run(i, workflowOf(name), 'success', '2026-12-20T10:00:00Z', 60),
+    )
+    expect(workflowRows(listed, updates, updates)).toMatchObject([
+      { name: DEPENDABOT, path: 'dynamic/dependabot/dependabot-updates', total: 2 },
+      { name: 'Dependency Graph', total: 0 },
+    ])
   })
 })

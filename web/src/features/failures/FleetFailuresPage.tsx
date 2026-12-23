@@ -12,7 +12,7 @@ import { totalsOf } from '../fleet/derive'
 import { ROOM_ROWS } from '../fleet/room'
 import { useHashQuery } from '../fleet/useHashQuery'
 import { NoFollowedRepos } from '../onboarding/empty'
-import { greenReading, redEpisodes, timeToGreen } from '../trends/ci'
+import { greenReading, redNow, timeToGreen } from '../trends/ci'
 import { Most, OverTime } from './FailureCharts'
 import { useFleetFailures } from './fleetApi'
 import {
@@ -38,7 +38,7 @@ type FiguresProps = { runs: RunSummary[]; rows: FailedRow[]; loading: boolean }
 const Figures = ({ runs, rows, loading }: FiguresProps) => {
   const now = useNow(RELATIVE_TICK_MS)
   const totals = useMemo(() => totalsOf(runs), [runs])
-  const red = useMemo(() => redEpisodes(runs).filter((e) => e.endedAt === null), [runs])
+  const red = useMemo(() => redNow(runs), [runs])
   const green = useMemo(() => timeToGreen(runs), [runs])
   const read = rows.filter((r) => r.read)
   const flaky = read.filter((r) => r.kind === 'flaky').length
