@@ -1,20 +1,27 @@
 import { describe, expect, it } from 'vite-plus/test'
+import { workflowOf } from '../../lib/workflow'
 import type { Conclusion, RunSummary } from '../../model/types'
 import { workflowRows } from './derive'
 
-const run = (id: number, workflow: string, conclusion: Conclusion, at: string, duration_s: number): RunSummary => ({
-    provider: 'github',
-    repo: 'o/r',
-    id,
-    attempt: 1,
-    workflow,
-    status: conclusion === '' ? 'in_progress' : 'completed',
-    conclusion,
-    created_at: at,
-    duration_s,
-    jobs_done: 0,
-    jobs_total: 0,
-    findings: 0,
+const run = (
+  id: number,
+  workflow: string,
+  conclusion: Conclusion,
+  at: string,
+  duration_s: number,
+): RunSummary => ({
+  provider: 'github',
+  repo: 'o/r',
+  id,
+  attempt: 1,
+  workflow,
+  status: conclusion === '' ? 'in_progress' : 'completed',
+  conclusion,
+  created_at: at,
+  duration_s,
+  jobs_done: 0,
+  jobs_total: 0,
+  findings: 0,
 })
 
 const runs = [
@@ -30,7 +37,13 @@ describe('workflowRows', () => {
     const rows = workflowRows(
       [
         { id: 1, name: 'ci', path: '.github/workflows/ci.yml', state: 'active', disabled: false },
-        { id: 2, name: 'nightly', path: '.github/workflows/nightly.yml', state: 'disabled_manually', disabled: true },
+        {
+          id: 2,
+          name: 'nightly',
+          path: '.github/workflows/nightly.yml',
+          state: 'disabled_manually',
+          disabled: true,
+        },
         { id: 3, name: 'old', path: '.github/workflows/old.yml', state: 'active', disabled: false },
       ],
       runs,
@@ -54,5 +67,20 @@ describe('workflowRows', () => {
       ['ci', null, 'ci'],
       ['old', null, 'old'],
     ])
+  })
+
+  it('leaves out the registered workflow of Dependabot, which no run carries, beside its updates', () => {
+    const listed = [
+      {
+        id: 1,
+        name: 'Dependabot Updates',
+        path: 'dynamic/dependabot/dependabot-updates',
+        state: 'active',
+        disabled: false,
+      },
+    ]
+    const updates = [run(7, workflowOf('pip in /. - Update #7'), 'success', '2026-12-20T10:00:00Z', 60)]
+    expect(workflowRows(listed, updates, updates).map((r) => r.name)).toEqual(['Dependabot · pip'])
+    expect(workflowRows(listed, runs, runs).map((r) => r.name)).toContain('Dependabot Updates')
   })
 })
