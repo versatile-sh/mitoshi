@@ -6,7 +6,7 @@ import { createStore } from '../../app/store'
 import { readReport } from './read'
 import { RunTests } from './RunTests'
 import { e2eRun, e2eTest, totals } from './testData'
-import type { E2EReport } from './types'
+import type { E2EReport, Totals } from './types'
 
 const answer = vi.hoisted(() => ({ report: undefined as unknown }))
 
@@ -73,5 +73,14 @@ describe('the notes over the tests of a run', () => {
     expect(draw({ runs: [e2eRun({ tests, totals: totals({ tests: 2, passed: 2 }) })] })).not.toContain(
       'class="note',
     )
+  })
+})
+
+describe('the figure of the passed tests', () => {
+  const said = (over: Partial<Totals>): string => draw({ runs: [e2eRun({ totals: totals(over) })] })
+
+  it('says 100% only when every test passed', () => {
+    expect(said({ tests: 844, passed: 842, failed: 1, flaky: 1 })).toContain('of 844 tests, 99%')
+    expect(said({ tests: 844, passed: 844 })).toContain('of 844 tests, 100%')
   })
 })

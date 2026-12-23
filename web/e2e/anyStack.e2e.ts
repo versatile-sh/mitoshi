@@ -72,7 +72,7 @@ test.describe('the tests of any stack', () => {
     await expect(chosen(page, SOURCE)).toHaveAccessibleName('All')
     await expect(page.getByRole('radiogroup', { name: VIEW })).toContainText('Groups')
     await expect(page.locator('#e2e-view thead')).toContainText('Stack')
-    await expect(page.locator('#e2e-flaky')).toContainText('not told by pytest and Vitest')
+    await expect(page.locator('#e2e-flaky')).toContainText('pytest and Vitest cannot tell')
 
     await choose(SOURCE, 'Go')(page)
     await choose(VIEW, 'Packages')(page)

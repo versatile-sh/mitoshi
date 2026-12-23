@@ -8,7 +8,8 @@ import type { E2EReport, E2ERun, Outcome } from './types'
 /** The results on screen, and the tools they come from. */
 export type Shown = { run: E2ERun; tools: readonly E2ERun[] }
 
-const share = (n: number, of: number): number => (of > 0 ? (100 * n) / of : 0)
+const passedShare = (n: number, of: number): number =>
+  of > n ? Math.min(99, Math.round((100 * n) / of)) : of > 0 ? 100 : 0
 
 const flakyFigure = ({ run: { totals }, tools }: Shown) => {
   const blind = tools.filter((r) => r.totals.flaky === null)
@@ -26,7 +27,7 @@ const flakyFigure = ({ run: { totals }, tools }: Shown) => {
     value: String(totals.flaky),
     tone: totals.flaky > 0 ? ('warn' as const) : ('neutral' as const),
     sub:
-      blind.length > 0 ? `${said}; not told by ${listText(blind.map((r) => stackName(r.framework)))}` : said,
+      blind.length > 0 ? `${said}; ${listText(blind.map((r) => stackName(r.framework)))} cannot tell` : said,
   }
 }
 
@@ -110,7 +111,7 @@ export const Totals = ({ run, tools, focus, link }: TotalsProps) => {
           title="Passed"
           info="Tests that passed on their first attempt, of every test the report names."
           value={String(t.passed)}
-          sub={`of ${plural(t.tests, 'test')}, ${Math.round(share(t.passed, t.tests))}%`}
+          sub={`of ${plural(t.tests, 'test')}, ${passedShare(t.passed, t.tests)}%`}
           {...drill('passed', t.passed)}
         />
         <Stat
