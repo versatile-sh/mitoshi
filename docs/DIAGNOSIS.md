@@ -75,7 +75,7 @@ Without an App, `diag.Inferred` marks what timing shows, with `inferred: true`: 
 | Detector | From |
 | --- | --- |
 | FAIL001 to FAIL006 | failures of kind test, lint, build, infra, dependency, permission that are not flaky and not quarantined |
-| FAIL007 | failures with `flaky` that are not quarantined |
+| FAIL007 | failures with `flaky` that are not quarantined and not of kind `gate` |
 | OPS001 | `webhook_failed` and `webhook_missing` |
 | OPS002 | `queued_too_long` and `runner_offline` |
 

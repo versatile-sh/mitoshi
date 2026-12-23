@@ -67,6 +67,14 @@ func TestFlakyFailureIsNotAlsoReportedByItsKind(t *testing.T) {
 	}
 }
 
+func TestAJobThatOnlyReportsOthersIsNoFinding(t *testing.T) {
+	t.Parallel()
+	a := detect.Analyze(diagInput(&model.Diagnosis{Failures: []model.Failure{fail("f:1", model.FailTest, true), fail("f:2", model.FailGate, true)}}), detect.All())
+	if fs := byDetector(a, "FAIL007"); len(fs) != 1 || fs[0].Action.Params["failure_id"] != "f:1" {
+		t.Fatalf("findings: %+v", fs)
+	}
+}
+
 func TestOpsDetectors(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
