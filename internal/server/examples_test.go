@@ -3,6 +3,7 @@ package server
 import (
 	"io/fs"
 	"maps"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -64,6 +65,18 @@ func (r *running) linkOf(id string) string {
 		return rowsOf(x["links"], "url")[i]
 	}
 	return ""
+}
+
+func TestTheChatExampleHasNoLinkToARunWithoutAnAddress(t *testing.T) {
+	room := newChatRoom(t)
+	t.Setenv("MITOSHI_EXT_GOOGLE_CHAT_URL", room.URL+"/space")
+	r := startServe(t, "# nothing yet\n")
+	r.install("google-chat", exampleFiles(t, "google-chat"))
+	r.until("it is there", func() bool { return r.state("google-chat") == "ok" })
+	code, sent := r.ask(http.MethodPost, "/api/settings/sinks/google-chat:space/test", "{}")
+	if code != http.StatusOK || sent["outcome"] != "sent" || room.said("/space", "*Test message*") != 1 || room.said("/space", "Open the run") != 0 {
+		t.Errorf("the test message: %d %v, %v", code, sent, room.got)
+	}
 }
 
 func TestTheExamplesWorkChangeBreakAndGoWhileTheServerRuns(t *testing.T) {

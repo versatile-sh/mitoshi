@@ -140,15 +140,8 @@
   margin-inline-start: var(--space-1);
   border-radius: var(--radius-round);
   background: var(--muted);
-  animation: as-pulse 1s var(--ease-glide) infinite alternate;
-}
-@keyframes as-pulse {
-  from {
-    opacity: 0.25;
-  }
-  to {
-    opacity: 1;
-  }
+  --breath: 0.25;
+  animation: breathe calc(20 * var(--duration-spin)) var(--ease-glide) infinite;
 }
 .as-failure {
   display: flex;
@@ -352,8 +345,8 @@
   resize: none;
   field-sizing: content;
 }
-.as-input:focus-visible {
-  border-color: var(--accent-line);
+.as-input:focus {
+  border-color: var(--line-strong);
   outline-offset: 0;
 }
 .as-input[aria-invalid='true'] {

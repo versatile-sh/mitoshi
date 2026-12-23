@@ -4,6 +4,9 @@ import footprint from './Footprint.tsx?raw'
 import live from '../livetests/live.css?raw'
 import run from './run.css?raw'
 import timeline from './timeline.css?raw'
+import shell from '../../shell/shell.css?raw'
+import kit from '../../ui/kit.css?raw'
+import parts from '../../ui/parts.css?raw'
 import workflow from './workflow.css?raw'
 
 describe('run panel css', () => {
@@ -12,9 +15,21 @@ describe('run panel css', () => {
   })
 
   it('puts the two panels of a tab side by side in its frame', () => {
-    expect(run).toMatch(/:is\(\.pane-failures, \.pane-jobs\):has\(> :nth-child\(2\)\) \{\s*--frame-cols: /)
+    expect(run).toMatch(
+      /:is\(\.pane-failures, \.pane-insights, \.pane-jobs\):has\(> :nth-child\(2\)\) \{\s*--frame-cols: /,
+    )
     expect(run).toMatch(/\.pane-summary > \.panel-frame\.has-top \{\s*--frame-cols: /)
     expect(detail).toMatch(/\.pane-graph\.has-detail \{\s*--frame-cols: /)
+  })
+
+  it('lets the title of a run give way first, then its branch, and never the commit', () => {
+    expect(shell).toMatch(/> \.head-bar\) > \.crumbs \{\s*flex: 99 0 12rem;/)
+    expect(parts).toMatch(/\.head-facts > \* \{\s*flex: none;/)
+    expect(run).toMatch(/\.head-facts > :is\(\.run-fact, \.run-branch\) \{\s*flex: 0 1 auto;/)
+  })
+
+  it('keeps the view switch of a tab off the edge of the window', () => {
+    expect(kit).toMatch(/\.section-tools \{[^}]*padding: [^;]*var\(--gutter-page\);/)
   })
 
   it('draws the footprint chart at a fixed height, never a ratio of its width', () => {
@@ -24,7 +39,7 @@ describe('run panel css', () => {
   it('has no scroller left on a list the kit body already scrolls', () => {
     expect(run).not.toContain('.jobs-scroll')
     expect(run).not.toContain('.shard-scroll')
-    expect(detail).not.toContain('.cell-body')
+    expect(detail).not.toMatch(/\.cell-body[^{]*\{[^}]*overflow(?:-[a-z]+)?:\s*(?:auto|scroll)/)
     expect(live).not.toMatch(/\.lt-(?:list|running|finished)\s*\{[^}]*(?:overflow|max-block-size)/)
   })
 })

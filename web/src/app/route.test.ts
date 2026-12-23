@@ -439,13 +439,13 @@ describe('view state in the hash', () => {
       shut: ['c'],
     })
   })
-  it('opens the timeline for an old canvas address, ignoring the view and node it carried', () => {
+  it('opens the canvas for an old canvas address, ignoring the view and node it carried', () => {
     expect(parseRoute('#/run/o/r/9/1?tab=pipeline&view=canvas&node=grp%3Atest')).toEqual({
       name: 'run',
       repo: 'o/r',
       id: 9,
       attempt: 1,
-      tab: 'graph',
+      tab: 'canvas',
     })
     expect(parseRoute('#/run/o/r/9/1?view=canvas')).toEqual({
       name: 'run',
@@ -611,10 +611,10 @@ describe('canonicalHash', () => {
     expect(canonicalHash('#/r/o/r/pipelines')).toBe('#/r/o/r/runs')
     expect(canonicalHash('#/runs/o/r')).toBe('#/r/o/r/runs')
   })
-  it('rewrites the Pipeline tab of a run to the Timeline and keeps the rest of the focus', () => {
-    expect(canonicalHash('#/run/o/r/9/1?tab=pipeline')).toBe('#/run/o/r/9/1?tab=graph')
+  it('rewrites the Pipeline tab of a run to its canvas and keeps the rest of the focus', () => {
+    expect(canonicalHash('#/run/o/r/9/1?tab=pipeline')).toBe('#/run/o/r/9/1?tab=canvas')
     expect(canonicalHash('#/run/o/r/9/1?tab=pipeline&job=5&open=a')).toBe(
-      '#/run/o/r/9/1?tab=graph&job=5&open=a',
+      '#/run/o/r/9/1?tab=canvas&job=5&open=a',
     )
   })
   it('leaves a current link alone', () => {
@@ -626,6 +626,7 @@ describe('canonicalHash', () => {
       '#/r/o/r',
       '#/run/o/r/9/1',
       '#/run/o/r/9/1?tab=graph&job=5',
+      '#/run/o/r/9/1?tab=canvas&job=5&step=3',
       '#/run/o/r/9/1?tab=jobs',
     ])
       expect(canonicalHash(hash)).toBe(hash)

@@ -39,7 +39,7 @@ const useFollowed = (): RepoCardData[] => {
 }
 
 const ReposPanel = () => {
-  const { data, currentData, isLoading, isFetching, isError, error, refetch } = useOverview()
+  const { data, currentData, isLoading, isError, error, refetch } = useOverview()
   const first = useFirstLoad(isLoading, data !== undefined)
   const [health, setHealth] = useState<HealthFilter>('all')
   const [search, setSearch] = useState('')
@@ -51,7 +51,7 @@ const ReposPanel = () => {
       id="repos"
       body="list"
       stale={isError && data !== undefined}
-      busy={isFetching && currentData === undefined && data !== undefined}
+      busy={currentData === undefined && data !== undefined && !isError}
       title="Repositories"
       info="Every followed repository with its health, recent runs and open pull requests."
       data={repos}
@@ -102,7 +102,7 @@ const ReposPanel = () => {
       ) : (
         <div className="repo-grid fill-grid">
           {repos.map((r) => (
-            <RepoSummary key={r.repo} card={r} layout="card" />
+            <RepoSummary key={r.repo} card={r} />
           ))}
         </div>
       )}
@@ -258,9 +258,7 @@ const RunsPanel = ({ spec }: PanelProps) => {
       stale={isError && data !== undefined}
       title="Recent runs"
       meta={repo}
-      actions={
-        repo ? <RouteLink to={href({ name: 'repo', repo, tab: 'runs' })}>All</RouteLink> : undefined
-      }
+      actions={repo ? <RouteLink to={href({ name: 'repo', repo, tab: 'runs' })}>All</RouteLink> : undefined}
     >
       {!repo || first ? (
         <Skeleton lines={5} />

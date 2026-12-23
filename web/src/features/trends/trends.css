@@ -1,20 +1,93 @@
-.tr-root {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: var(--gutter-card);
-  min-inline-size: 0;
-}
 .tr-bar {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
+  gap: var(--space-2) var(--space-5);
+  min-inline-size: 0;
+  min-block-size: calc(var(--control-height) + var(--space-3));
+  padding: calc(var(--space-3) / 2) var(--gutter-page);
+  box-shadow: 0 1px 0 var(--line);
+}
+.tr-bar > .segmented-host {
+  flex: 0 1 auto;
+  margin-inline-start: auto;
 }
 .tr-count {
   margin: 0;
+  color: var(--muted);
   font-size: var(--text-label);
+  font-variant-numeric: tabular-nums;
+}
+.tr-compare {
+  display: flex;
+  flex: 1 1 18rem;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+.tr-compare > .switch {
+  flex: none;
+}
+.tr-compare-state {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+.tr-view {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: var(--gutter-card);
+  min-inline-size: 0;
+}
+.tr-view > :last-child {
+  flex-grow: 1;
+  align-content: stretch;
+}
+.tr-view .cell {
+  --panel-max: none;
+}
+.tr-health {
+  --frame-cols: repeat(2, minmax(0, 1fr));
+}
+.tr-charts {
+  --tr-chart: 13rem;
+}
+.tr-charts .hm-chart {
+  --chart-plot: 9rem;
+}
+.tr-charts .empty {
+  padding-block: 0;
+}
+.tr-charts .ge {
+  padding-block-end: 0;
+}
+@container page (min-width: 52rem) {
+  .tr-view {
+    flex: 1 1 0;
+    min-block-size: calc(var(--panel-floor) * 2);
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+  }
+  .tr-charts .hm-chart {
+    --chart-plot: 4.5rem;
+  }
+  .page .panel-frame.tr-charts:not(.is-whole) {
+    --frame-cols: repeat(2, minmax(0, 1fr));
+    min-block-size: calc(var(--tr-chart) * 3);
+    grid-template-rows: none;
+    grid-auto-rows: minmax(var(--tr-chart), 1fr);
+  }
+}
+@container page (min-width: 64rem) {
+  .page .panel-frame.tr-charts:not(.is-whole) {
+    --frame-cols: repeat(3, minmax(0, 1fr));
+    min-block-size: calc(var(--tr-chart) * 2);
+  }
 }
 .tr-grid {
   display: grid;
@@ -33,9 +106,6 @@
   align-content: start;
   gap: var(--space-4);
   min-inline-size: 0;
-}
-.tr-metric.is-slim {
-  --chart-plot: 6rem;
 }
 .tr-note {
   display: grid;
@@ -94,6 +164,12 @@
   align-items: center;
   gap: var(--space-2);
 }
+.tr-lines .trends-bar {
+  grid-template-columns: minmax(1.5rem, 1fr) 4.5rem;
+}
+.tr-lines .trends-bar.is-pair {
+  grid-template-columns: minmax(1.5rem, 1fr) 9.5rem;
+}
 .trends-bar .mono {
   text-align: end;
   white-space: nowrap;
@@ -101,24 +177,55 @@
 .trends-bar-cell {
   min-inline-size: 8rem;
 }
+.dt.tr-lines {
+  table-layout: fixed;
+}
+.tr-lines td {
+  block-size: var(--row-height);
+  padding-block: 0;
+}
+.tr-w-count {
+  inline-size: 5.5rem;
+}
+.tr-w-time {
+  inline-size: 40%;
+}
+.tr-opt {
+  display: none;
+}
+@container page (min-width: 52rem) {
+  .tr-opt {
+    display: table-cell;
+  }
+  .tr-w-name {
+    inline-size: 22%;
+  }
+  .tr-w-time {
+    inline-size: 28%;
+  }
+  .tr-w-time.is-wide {
+    inline-size: 45%;
+  }
+}
+.note:has(+ .dt-wrap.is-sticky) {
+  padding-block: var(--space-2);
+}
+.cell-body:has(> .note + .dt-wrap.is-sticky) {
+  --dt-sticky-top: 0px;
+  padding-block-start: 0;
+}
+.tr-red {
+  color: var(--danger);
+}
 .dt-wrap + .tr-note {
   margin-block-start: var(--space-4);
 }
 
 @container page (max-width: 40rem) {
-  .tr-bar .segmented {
-    inline-size: 100%;
-    grid-template-columns: repeat(var(--seg-count), minmax(0, 1fr));
+  .tr-bar > .segmented-host {
+    flex: 1 1 100%;
+    margin-inline-start: 0;
   }
-  .tr-bar .segmented-thumb {
-    inline-size: calc((100% - 4px) / var(--seg-count));
-  }
-}
-.tr-compare {
-  margin: 0;
-  font-size: var(--text-meta);
-  line-height: var(--leading-body);
-  text-wrap: pretty;
 }
 .tr-slot {
   display: grid;
@@ -146,7 +253,7 @@
 }
 .tr-facts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
   gap: var(--space-3) var(--space-4);
   margin: 0;
 }

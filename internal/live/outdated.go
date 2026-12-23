@@ -5,7 +5,9 @@ import (
 	"reflect"
 	"slices"
 
+	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/trail"
 )
 
 type configured interface{ ConfigDigest() string }
@@ -13,6 +15,22 @@ type configured interface{ ConfigDigest() string }
 func (p *Poller) outdated(v model.RunView) bool {
 	c, ok := p.v.(configured)
 	return ok && !v.Analysis.Unread() && v.Analysis.Config != c.ConfigDigest()
+}
+
+// remake returns v, or the view of w made again from what is held of its run when v was made under other settings.
+// While w is being read it returns v: that read makes the view again.
+func (p *Poller) remake(ctx context.Context, r *repoState, w *watch, v model.RunView) model.RunView {
+	if !p.outdated(v) || !w.fetch.try() {
+		return v
+	}
+	defer w.fetch.give()
+	if err := p.fetchWatch(trail.Without(ctx), r, w, modeKnown); err != nil {
+		p.noteError(r, err)
+		return v
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return w.view
 }
 
 func (p *Poller) remakeSeen(ctx context.Context, r *repoState) {
@@ -29,7 +47,7 @@ func (p *Poller) remakeSeen(ctx context.Context, r *repoState) {
 	}
 	r.mu.Unlock()
 	for _, w := range ws {
-		if err := p.refreshWatch(ctx, r, w, modeKnown); err != nil {
+		if err := p.refreshWatch(github.WithHeld(ctx), r, w, modeKnown); err != nil {
 			p.report(err)
 		}
 	}

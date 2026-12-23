@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import {
   byNeed,
+  byRule,
   controlFacets,
   controlTitle,
   doubtsOf,
@@ -10,7 +11,6 @@ import {
   linkedFrom,
   matchesControl,
   matchesProblem,
-  matchesRule,
   moveOf,
   noBaseText,
   placeText,
@@ -21,7 +21,8 @@ import {
   severityCounts,
   shareOf,
   shareText,
-  splitView,
+  viewTitle,
+  viewWords,
   worstViews,
 } from './derive'
 import { control, problem, pullRun, rule, viewRow } from './testData'
@@ -132,20 +133,39 @@ describe('the list of views', () => {
     expect(worstViews(rows).map((v) => v.view)).toEqual(['/new', '/idle', '/half', '/none'])
   })
 
-  it('splits an address before the part that tells it from its neighbours', () => {
-    expect(splitView('#/run/:owner/:run?tab=tests&tool=interface')).toEqual([
-      '#/run/:owner/:run',
-      '?tab=tests&tool=interface',
-    ])
-    expect(splitView('/orders/:id/refunds')).toEqual(['/orders/:id', '/refunds'])
-    expect(splitView('/')).toEqual(['', '/'])
-    expect(splitView('cart')).toEqual(['', 'cart'])
-    expect(splitView('?step=2')).toEqual(['', '?step=2'])
+  it('names a view by what tells its address from the others', () => {
+    expect(viewTitle('#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface')).toBe(
+      'Run, tests, interface',
+    )
+    expect(viewTitle('/orders/:id/refunds')).toBe('Orders, refunds')
+    expect(viewTitle('/checkout/gift-card')).toBe('Checkout, gift card')
+    expect(viewTitle('cart')).toBe('Cart')
+  })
+
+  it('keeps a parameter that ends the path, which alone tells the view from its list', () => {
+    expect(viewTitle('/orders')).toBe('Orders')
+    expect(viewTitle('/orders/:id')).toBe('Orders :id')
+    expect(viewTitle('#/e2e/:owner/:repo/test/:test')).toBe('E2e, test :test')
+    expect(viewTitle('/:slug')).toBe('Page :slug')
+  })
+
+  it('names the first page of an application, which has no word in its address', () => {
+    expect(['/', '#/', '#!/', ''].map(viewTitle)).toEqual(Array(4).fill('Start page'))
+    expect(viewTitle('/?step=2')).toBe('Start page, step 2')
+  })
+
+  it('says what a choice is about when its value is no word', () => {
+    expect(viewTitle('/orders?open=true&page=3&customer=:id')).toBe('Orders, open, page 3, customer')
+  })
+
+  it('leaves the name of a host as it is', () => {
+    expect(viewTitle('admin.example/users')).toBe('admin.example, users')
+    expect(viewWords('/help')).toBe('help')
   })
 
   it('says where a view that nobody opened is linked from', () => {
-    expect(linkedFrom({ view: '/help', from: ['/'] })).toBe('linked from /')
-    expect(linkedFrom({ view: '/help', from: ['/', '/a', '/b'] })).toBe('linked from / and 2 more views')
+    expect(linkedFrom({ view: '/help', from: ['/'] })).toBe('linked from Start page')
+    expect(linkedFrom({ view: '/help', from: ['/a', '/', '/b'] })).toBe('linked from A and 2 more views')
     expect(linkedFrom({ view: '/help', from: [] })).toBe('a link leads there')
   })
 })
@@ -156,8 +176,6 @@ describe('accessibility problems', () => {
   it('are found by the title of their rule, the element and the view', () => {
     expect([found('contrast'), found('pay cart'), found('/help')]).toEqual([true, true, false])
     expect(matchesProblem(problem({ state: 'known' }), '', { state: ['new'] })).toBe(false)
-    expect(matchesRule(rule(), { q: '1.4.3', severity: ['serious'] })).toBe(true)
-    expect(matchesRule(rule({ severity: null }), { severity: ['serious'] })).toBe(false)
   })
 
   it('keep the words of the tools and say when one gave none', () => {
@@ -181,6 +199,19 @@ describe('accessibility problems', () => {
     })
   })
 
+  it('stay together under their rule, in the order in which each rule comes first', () => {
+    const groups = byRule([
+      problem({ id: 'a', state: 'new' }),
+      problem({ id: 'b', rule: 'label', severity: 'minor' }),
+      problem({ id: 'c', state: 'known' }),
+    ])
+    expect(groups.map((g) => g.problems.map((p) => p.id))).toEqual([['a', 'c'], ['b']])
+    expect(groups.map((g) => [g.severity, g.state])).toEqual([
+      ['serious', null],
+      ['minor', null],
+    ])
+  })
+
   it('name the element, else its place, else the page', () => {
     expect(elementText(problem())).toBe('button “Pay”')
     expect(elementText(problem({ name: '', selector: '#pay' }))).toBe('#pay')
@@ -191,10 +222,16 @@ describe('accessibility problems', () => {
 describe('what may be missing', () => {
   it('is said once for each reason, with the shard by its number', () => {
     const facts = { base: null, no_base: '', gaps: ['still_running', 'failed_tests'], notes: [], sources: [] }
-    const said = doubtsOf(facts, { total: 4, reported: [1, 4], missing: [2, 3] })
-    expect(said).toHaveLength(3)
-    expect(said[1]).toBe('Shards 2, 3 of 4 left no file about the interface.')
-    expect(doubtsOf({ ...facts, gaps: [] })).toEqual([])
+    const { lacking, said } = doubtsOf(facts, { total: 4, reported: [1, 4], missing: [2, 3] })
+    expect(lacking).toBe(true)
+    expect(said).toHaveLength(2)
+    expect(said[0]).toBe('Shards 2, 3 of 4 left no file about the interface.')
+    expect(doubtsOf({ ...facts, gaps: [] })).toEqual({ lacking: false, said: [] })
+  })
+
+  it('is no warning when all is there and only something is worth knowing', () => {
+    const facts = { base: null, no_base: '', gaps: ['failed_tests'], notes: [], sources: [] }
+    expect(doubtsOf(facts)).toEqual({ lacking: false, said: [expect.stringMatching(/^Some tests failed/)] })
   })
 
   it('has a sentence for each reason that a run has no base', () => {

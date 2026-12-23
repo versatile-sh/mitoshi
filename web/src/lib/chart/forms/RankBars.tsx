@@ -1,5 +1,7 @@
 import { useMemo, useRef } from 'react'
-import { RouteLink } from '../../../ui/RouteLink'
+import { ClipLink } from '../../../ui/ClipLink'
+import { Icon } from '../../../ui/Icon'
+import { Tooltip } from '../../../ui/Tooltip'
 import { useFlip } from '../../../ui/useFlip'
 import { useChartSource } from '../source'
 import { seenShare, useGrow } from './bar'
@@ -20,20 +22,34 @@ const Row = ({ row, peak, kind, picked, onPick }: RowProps) => {
   return (
     <>
       {row.to ? (
-        <RouteLink to={row.to} className="row-link ch-rank-name">
+        <ClipLink to={row.to} tip={row.label} className="row-link ch-rank-name">
           {row.label}
-        </RouteLink>
+        </ClipLink>
       ) : onPick ? (
-        <button
-          type="button"
-          className="row-link ch-rank-name"
-          aria-pressed={picked?.includes(row.id) ?? false}
-          onClick={() => onPick(row.id)}
-        >
-          {row.label}
-        </button>
+        <Tooltip title={row.label} whenCut>
+          {(bind) => (
+            <button
+              {...bind}
+              type="button"
+              className="row-link ch-rank-name"
+              aria-pressed={picked?.includes(row.id) ?? false}
+              onClick={() => onPick(row.id)}
+            >
+              <span className="ch-rank-tick" aria-hidden>
+                {picked?.includes(row.id) ? <Icon name="check" size={12} /> : null}
+              </span>
+              <span className="clip">{row.label}</span>
+            </button>
+          )}
+        </Tooltip>
       ) : (
-        <span className="ch-rank-name">{row.label}</span>
+        <Tooltip title={row.label} whenCut>
+          {(bind) => (
+            <span {...bind} className="clip ch-rank-name">
+              {row.label}
+            </span>
+          )}
+        </Tooltip>
       )}
       <span className="ch-rank-track" aria-hidden>
         <span
@@ -48,7 +64,7 @@ const Row = ({ row, peak, kind, picked, onPick }: RowProps) => {
   )
 }
 
-/** Named things in the order of one number, each with its bar and its value: whole names, a link or a button per row, and rows that glide when the order changes. */
+/** Named things in the order of one number, each with its bar and its value: one line per row with the full name in a tooltip, a link or a tick box, and rows that glide when the order changes. */
 export const RankBars = ({ label, kind, rows, picked, onPick }: RankBarsProps) => {
   const list = useRef<HTMLOListElement>(null)
   const figure = useChartSource(() => rankSource({ label, kind, rows }))

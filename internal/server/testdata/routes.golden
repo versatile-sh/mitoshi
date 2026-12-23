@@ -84,6 +84,9 @@ GET /badge/{owner}/{file}
 GET /badge/
 GET /api/retention
 GET /api/stream
+GET /api/follows
+POST /api/follows
+DELETE /api/follows
 GET /api/github/actions
 POST /api/github/runs/rerun
 POST /api/github/runs/rerun-failed
@@ -122,6 +125,7 @@ POST /api/assistant/chat
 GET /api/assistant/conversations
 GET /api/assistant/conversations/{id}
 DELETE /api/assistant/conversations/{id}
+GET /api/github/budget
 GET /healthz
 GET /readyz
 GET /metrics
@@ -212,6 +216,9 @@ GET /badge/{owner}/{file}
 GET /badge/
 GET /api/retention
 GET /api/stream
+GET /api/follows
+POST /api/follows
+DELETE /api/follows
 GET /api/github/actions
 POST /api/github/runs/rerun
 POST /api/github/runs/rerun-failed
@@ -250,6 +257,7 @@ POST /api/assistant/chat
 GET /api/assistant/conversations
 GET /api/assistant/conversations/{id}
 DELETE /api/assistant/conversations/{id}
+GET /api/github/budget
 GET /healthz
 GET /readyz
 GET /metrics
@@ -362,6 +370,9 @@ GET /badge/{owner}/{file}
 GET /badge/
 GET /api/retention
 GET /api/stream
+GET /api/follows
+POST /api/follows
+DELETE /api/follows
 GET /api/github/actions
 POST /api/github/runs/rerun
 POST /api/github/runs/rerun-failed
@@ -400,6 +411,7 @@ POST /api/assistant/chat
 GET /api/assistant/conversations
 GET /api/assistant/conversations/{id}
 DELETE /api/assistant/conversations/{id}
+GET /api/github/budget
 GET /healthz
 GET /readyz
 GET /metrics
@@ -529,6 +541,9 @@ GET /badge/{owner}/{file}
 GET /badge/
 GET /api/retention
 GET /api/stream
+GET /api/follows
+POST /api/follows
+DELETE /api/follows
 GET /api/github/actions
 POST /api/github/runs/rerun
 POST /api/github/runs/rerun-failed
@@ -567,6 +582,7 @@ POST /api/assistant/chat
 GET /api/assistant/conversations
 GET /api/assistant/conversations/{id}
 DELETE /api/assistant/conversations/{id}
+GET /api/github/budget
 GET /healthz
 GET /readyz
 GET /metrics
@@ -681,6 +697,9 @@ GET /badge/{owner}/{file}
 GET /badge/
 GET /api/retention
 GET /api/stream
+GET /api/follows
+POST /api/follows
+DELETE /api/follows
 GET /api/github/actions
 POST /api/github/runs/rerun
 POST /api/github/runs/rerun-failed
@@ -719,6 +738,7 @@ POST /api/assistant/chat
 GET /api/assistant/conversations
 GET /api/assistant/conversations/{id}
 DELETE /api/assistant/conversations/{id}
+GET /api/github/budget
 GET /healthz
 GET /readyz
 GET /metrics

@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"math"
 	"net/http"
 	"slices"
@@ -9,13 +10,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/memo"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
+	"github.com/versatile-sh/mitoshi/internal/trail"
 )
 
 const overviewWorkers = 4
@@ -89,34 +90,29 @@ func (s *Handlers) unreadOf(repo string) string {
 
 // RepoMeta returns the cached default branch and open pull request count of a repository.
 func (s *Handlers) RepoMeta(ctx context.Context, repo string) memo.RepoMeta {
-	ctx = github.WithStale(ctx)
 	src := s.prSource(repo)
 	if src == nil {
 		return memo.RepoMeta{}
 	}
-	if m, ok := s.cache.Meta.Get(repo); ok {
-		return m
-	}
-	var (
-		m                 memo.RepoMeta
-		b                 string
-		n                 int
-		errBranch, errPRs error
-		wg                sync.WaitGroup
-	)
-	wg.Go(func() { b, errBranch = src.DefaultBranch(ctx, repo) })
-	wg.Go(func() { n, errPRs = src.OpenPRCount(ctx, repo) })
-	wg.Wait()
-	if errBranch == nil {
-		m.DefaultBranch = b
-		s.deps.Branches.Set(repo, b)
-	}
-	if errPRs == nil {
-		m.OpenPRs = n
-	}
-	if errBranch == nil && errPRs == nil {
-		s.cache.Meta.Put(repo, m)
-	}
+	m, _ := s.cache.Meta.Of(ctx, repo, func(ctx context.Context) (m memo.RepoMeta, err error) {
+		var (
+			b                 string
+			n                 int
+			errBranch, errPRs error
+			wg                sync.WaitGroup
+		)
+		wg.Go(func() { b, errBranch = src.DefaultBranch(ctx, repo) })
+		wg.Go(func() { n, errPRs = src.OpenPRCount(ctx, repo) })
+		wg.Wait()
+		if errBranch == nil {
+			m.DefaultBranch = b
+			s.deps.Branches.Set(repo, b)
+		}
+		if errPRs == nil {
+			m.OpenPRs = n
+		}
+		return m, errors.Join(errBranch, errPRs)
+	})
 	return m
 }
 
@@ -147,7 +143,7 @@ func (s *Handlers) Overview(w http.ResponseWriter, r *http.Request) {
 	runsOf := make([][]model.RunSummary, len(repos))
 	jobs := make([]*overviewJob, len(repos))
 	for i, repo := range repos {
-		runsOf[i] = inRange(s.deps.Hub.Runs(repo), since, until)
+		runsOf[i] = inRange(s.runs(r.Context(), repo), since, until)
 		if unread := s.unreadOf(repo); unread != "" {
 			cards[i] = s.localCard(repo, runsOf[i], now)
 			cards[i].Unread = unread
@@ -175,6 +171,7 @@ func (s *Handlers) Overview(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-j.done:
 			cards[i] = j.card
+			j.made.Note(r.Context())
 		default:
 			cards[i] = s.localCard(repos[i], runsOf[i], now)
 			pending++
@@ -215,13 +212,9 @@ func (s *Handlers) rangeCounts(ctx context.Context, repo string, since, until ti
 	}
 	since = since.UTC().Truncate(runCountBucket)
 	key := repo + "|" + since.Format(time.RFC3339)
-	c, ok := s.cache.Count.Get(key)
-	if !ok {
-		var err error
-		if c, err = counter.CountRuns(ctx, repo, since); err != nil {
-			return runs, failed
-		}
-		s.cache.Count.Put(key, c)
+	c, err := s.cache.Count.Of(ctx, key, func(ctx context.Context) (model.RunCount, error) { return counter.CountRuns(ctx, repo, since) })
+	if err != nil {
+		return runs, failed
 	}
 	return max(runs, c.Total), max(failed, c.Failed)
 }
@@ -415,6 +408,7 @@ func summarize(runsOf [][]model.RunSummary) model.OverviewSummary {
 type overviewJob struct {
 	done chan struct{}
 	card model.RepoCard
+	made trail.Made
 }
 
 func (s *Handlers) localCard(repo string, rows []model.RunSummary, now time.Time) model.RepoCard {
@@ -438,6 +432,7 @@ func (s *Handlers) startCard(ctx context.Context, repo string, since, until time
 	j := &overviewJob{done: make(chan struct{})}
 	s.cardJobs[key] = j
 	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), loaderFetchWait)
+	bg, made := trail.Making(bg)
 	go func() {
 		defer cancel()
 		s.cardSem <- struct{}{}
@@ -452,7 +447,7 @@ func (s *Handlers) startCard(ctx context.Context, repo string, since, until time
 		card := BuildCard(repo, sources.ProviderOf(repo, s.opt.LocalRuns), meta, rows, now)
 		card.Runs, card.FailedRuns = runs, failed
 		<-s.cardSem
-		j.card = card
+		j.card, j.made = card, made()
 		s.cardMu.Lock()
 		delete(s.cardJobs, key)
 		s.cardMu.Unlock()

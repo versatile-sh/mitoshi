@@ -2,7 +2,6 @@ import { useMemo } from 'react'
 import { useConfig } from '../../app/config'
 import { useTimeRange } from '../../app/range'
 import { HeatGrid, RankBars, TimeSeries } from '../../lib/chart'
-import { plural } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { usePrefs } from '../../lib/prefs'
 import type { RunSummary } from '../../model/types'
@@ -20,7 +19,7 @@ import {
   type FailFilter,
 } from './fleetCauses'
 
-const BARS = 8
+const BARS = 50
 
 const mostNoun = { jobs: 'job', steps: 'step', tests: 'test' } as const
 
@@ -113,7 +112,7 @@ export const Most = ({ rows, filter, loading, room, onFilter }: ChartProps) => {
     () => mostOf(filterRows(rows, filter, timezone, 'most'), filter.by),
     [rows, filter, timezone],
   )
-  const { rows: drawn, hidden } = capped(ranked, BARS)
+  const { rows: drawn } = capped(ranked, BARS)
   const noun = mostNoun[filter.by]
   return (
     <Cell
@@ -147,18 +146,13 @@ export const Most = ({ rows, filter, loading, room, onFilter }: ChartProps) => {
           }
         />
       ) : (
-        <>
-          <RankBars
-            label={`Failed runs by ${noun}`}
-            kind="count"
-            rows={drawn}
-            picked={filter.most ? [filter.most] : []}
-            onPick={(id) => onFilter({ most: id === filter.most ? '' : id })}
-          />
-          {hidden > 0 ? (
-            <p className="fleet-rest">{`${plural(hidden, `more ${noun}`)} in the table of this panel.`}</p>
-          ) : null}
-        </>
+        <RankBars
+          label={`Failed runs by ${noun}`}
+          kind="count"
+          rows={drawn}
+          picked={filter.most ? [filter.most] : []}
+          onPick={(id) => onFilter({ most: id === filter.most ? '' : id })}
+        />
       )}
     </Cell>
   )

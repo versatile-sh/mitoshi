@@ -1,9 +1,10 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Download, type Page } from '@playwright/test'
 import { open, seed, themes } from './open'
-import { REPO, RUN } from './pages'
+import { RUN } from './pages'
 
-const TRENDS = `#/r/${REPO}/trends`
+/** The sample repository whose runs ended in every way a chart of results tells apart. */
+const TRENDS = '#/r/versatile-sh/web-shop/trends'
 
 /** The room around the charts of a picture, on both sides, and how many pixels of it make one of the page. */
 const EDGES = 40
@@ -112,7 +113,7 @@ test.describe('the charts of a panel', () => {
   })
 
   test('are not offered by the menu of a panel that has none', async ({ page }) => {
-    await open(page, '#/')
+    await open(page, '#/?tab=health')
     await page.getByRole('button', { name: 'Menu of Health by repository', exact: true }).click()
     await expect(page.getByRole('menuitem', { name: 'View' })).toBeVisible()
     await expect(page.getByRole('menuitem', { name: /table|picture|CSV/ })).toHaveCount(0)

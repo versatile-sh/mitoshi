@@ -1,5 +1,20 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { approx, byImpact, compareOf, detailsOf, labelOf, plainTitle, savingOf, savingShort } from './insight'
+import {
+  approx,
+  byImpact,
+  compareOf,
+  detailsOf,
+  findingTitle,
+  gapsOf,
+  isNews,
+  labelOf,
+  leadOf,
+  placeOf,
+  plainTitle,
+  readable,
+  savingOf,
+  savingShort,
+} from './insight'
 import { finding } from './testViews'
 
 describe('plainTitle', () => {
@@ -24,6 +39,115 @@ describe('plainTitle', () => {
     expect(plainTitle(finding({ detector: 'PAR006', title: 'Jobs waited 57.5 min in queue' }))).toBe(
       'Jobs waited 57.5 min in queue',
     )
+  })
+})
+
+describe('findingTitle', () => {
+  it('leaves the place out, and does not say shard twice', () => {
+    const slow = finding({ detector: 'REG001', title: '22% slower', untrusted: { job: 'check' } })
+    expect(findingTitle(slow)).toBe('22% slower')
+    expect(findingTitle(finding({ target: 'test-shard' }))).toBe('test-shard is unbalanced')
+  })
+})
+
+describe('readable', () => {
+  it('writes long waits as minutes and leaves short ones alone', () => {
+    expect(readable('14 jobs waited for a runner: 4345 s in total')).toBe(
+      '14 jobs waited for a runner: 1h 12m in total',
+    )
+    expect(readable('a job waited 60 s or more')).toBe('a job waited 60 s or more')
+  })
+  it('counts one job as a job', () => {
+    expect(readable('Critical path: 1 jobs set the run end')).toBe('Critical path: 1 job set the run end')
+    expect(readable('11 jobs waited')).toBe('11 jobs waited')
+  })
+  it('says counters and signs in words', () => {
+    expect(readable('cpu >= 90% or psi_cpu >= 20')).toBe('cpu at least 90% or cpu pressure at least 20')
+  })
+})
+
+describe('placeOf', () => {
+  it('names the job and the step without the pinned commit', () => {
+    const f = finding({
+      target: 'check/4',
+      untrusted: { job: 'check', step: 'Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5' },
+    })
+    expect(placeOf(f)).toBe('check · actions/setup-go@d8cbb80')
+  })
+  it('names every job of a repeated step, and the file and line of a failure', () => {
+    expect(placeOf(finding({ untrusted: { job: 'a (1)', jobs: 'a (1), a (2)', step: 'Test' } }))).toBe(
+      'a (1), a (2) · Test',
+    )
+    expect(
+      placeOf(
+        finding({ evidence: { line: { v: 6, u: 'count' } }, untrusted: { job: 'go', file: 'a_test.go' } }),
+      ),
+    ).toBe('go · a_test.go:6')
+  })
+  it('puts the chain of jobs in words', () => {
+    expect(placeOf(finding({ target: 'run', untrusted: { path: 'build > test > ci-ok' } }))).toBe(
+      'build, then test, then ci-ok',
+    )
+  })
+  it('says which job a finding of many jobs points at', () => {
+    expect(placeOf(finding({ untrusted: { group: 'shards', slowest_job: 'shards (4)' } }))).toBe(
+      'Slowest: shards (4)',
+    )
+    expect(placeOf(finding({ target: 'run', untrusted: { worst_job: 'e2e (2)' } }))).toBe(
+      'Longest wait: e2e (2)',
+    )
+  })
+  it('falls back to the runners, the whole run or the target', () => {
+    expect(placeOf(finding({ target: 'runner:linux' }))).toBe('linux runners')
+    expect(placeOf(finding({ target: 'run' }))).toBe('Whole run')
+    expect(placeOf(finding({}))).toBe('portability (macos-15-intel)')
+  })
+})
+
+describe('isNews', () => {
+  const title = '14 jobs waited for a runner: 1h 12m in total'
+  it('is false when every figure was said already', () => {
+    expect(isNews('1h 12m', title)).toBe(false)
+    expect(isNews('The run billed 52 minutes, about $0.31.', 'Run billed 52 min, about $0.31')).toBe(false)
+  })
+  it('is true for a new figure, also one inside a known one', () => {
+    expect(isNews('14 jobs waited: 1h 12m in total, the longest 8m 29s.', title)).toBe(true)
+    expect(isNews('4', title)).toBe(true)
+  })
+  it('compares words when there is no figure', () => {
+    expect(isNews('Diagnosed from the job log', title)).toBe(true)
+    expect(isNews('Type string is wrong.', 'TS2322: Type string is wrong')).toBe(false)
+  })
+})
+
+describe('leadOf', () => {
+  it('is the message of a failure', () => {
+    expect(leadOf(finding({ detector: 'FAIL001', untrusted: { message: 'got 3, want 2' } }))).toBe(
+      'got 3, want 2',
+    )
+  })
+  it('does not say that one job ran one after another', () => {
+    const one = finding({
+      detector: 'PAR002',
+      evidence: { jobs: { v: 1, u: 'count' }, path_s: { v: 70, u: 's' }, wall_s: { v: 77, u: 's' } },
+    })
+    expect(leadOf(one)).toBe(
+      'One job ran up to the end of the 1m 17s run. Only this job decides when the run ends.',
+    )
+  })
+})
+
+describe('gapsOf', () => {
+  it('gathers the checks that were skipped for the same reason', () => {
+    const skipped = [
+      { id: 'RES001', reason: 'no runner samples' },
+      { id: 'REG001', reason: 'no run history' },
+      { id: 'X1', reason: 'no runner samples' },
+    ]
+    expect(gapsOf(skipped, { RES001: 'Underused runner', REG001: 'Regression' })).toEqual([
+      { reason: 'no runner samples', checks: ['Underused runner', 'X1'] },
+      { reason: 'no run history', checks: ['Regression'] },
+    ])
   })
 })
 

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { href, integrationKeys, replaceHash, useRoute, type IntegrationKey } from '../../app/route'
 import { relative } from '../../lib/format'
-import { useNow } from '../../lib/now'
+import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import {
   Badge,
   Cell,
@@ -50,7 +50,7 @@ const Snippets = ({ snippets }: { snippets: Snippet[] }) => {
 const ago = (iso: string | null, now: number): string => (iso ? relative(iso, now) : 'never')
 
 const Clients = ({ clients }: { clients: McpClient[] }) => {
-  const now = useNow()
+  const now = useNow(RELATIVE_TICK_MS)
   if (clients.length === 0)
     return (
       <GuidedEmpty

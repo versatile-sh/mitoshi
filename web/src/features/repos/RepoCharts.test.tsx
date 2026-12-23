@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vite-plus/test'
 import { createStore } from '../../app/store'
 import type { RepoCardData } from '../overview/types'
 import type { HistoryWindow, RepoHistory } from './history'
-import { knownRepos, RunsOverTime, SlowAndFragile } from './RepoCharts'
+import { drawnRepos, knownRepos, SlowAndFragile } from './RepoCharts'
 
 vi.mock('../../app/urlState', async (original) => ({
   ...(await original<typeof import('../../app/urlState')>()),
@@ -40,32 +40,42 @@ const card = (repo: string, over: Partial<RepoHistory> = {}): RepoCardData => ({
   },
 })
 
-const both = (cards: RepoCardData[]): string =>
+const chart = (cards: RepoCardData[]): string =>
   renderToStaticMarkup(
     <Provider store={createStore()}>
-      <RunsOverTime cards={cards} window={days} loading={false} room />
-      <SlowAndFragile cards={cards} window={days} loading={false} room />
+      <SlowAndFragile cards={cards} window={days} loading={false} />
     </Provider>,
   )
 
-describe('the charts of the repositories page', () => {
-  it('count only the repositories that finished something', () => {
+describe('the chart of the repositories', () => {
+  it('counts only the repositories that finished something', () => {
     const known = knownRepos([card('a/one'), blank('a/two')])
     expect(known.map((k) => [k.card.repo, k.finished, k.failed])).toEqual([['a/one', 5, 1]])
   })
 
-  it('compare the repositories from three on, and follow the duration of one or two', () => {
+  it('compares the repositories from three on, and follows the duration of one or two', () => {
     const cards = ['a/one', 'a/two', 'a/three'].map((r) => card(r))
-    expect(both(cards)).toContain('Slow and fragile')
-    expect(both(cards.slice(0, 2))).toContain('Duration over time')
+    expect(chart(cards)).toContain('Slow and fragile')
+    expect(chart(cards.slice(0, 2))).toContain('Duration over time')
   })
 
-  it('say when a repository ran more than is held', () => {
-    expect(both([card('a/one', { from: 1 })])).toContain('1 repository ran more than Mitoshi keeps')
-    expect(both([card('a/one')])).not.toContain('Mitoshi keeps')
+  it('draws every repository of a small fleet, and of a large one those that are slow and fragile the most', () => {
+    const fleet = Array.from({ length: 1000 }, (_, i) =>
+      card(`a/r${i}`, {
+        failed: [i < 20 ? 2 : 0, 0],
+        main: { workflow: 'ci', runs: 5, p50_s: i < 10 ? 900 : 60 + i },
+      }),
+    )
+    const drawn = drawnRepos(knownRepos(fleet))
+    expect(drawn).toHaveLength(60)
+    expect(drawn.slice(0, 10).map((k) => k.card.repo)).toEqual(
+      Array.from({ length: 10 }, (_, i) => `a/r${i}`),
+    )
+    expect(drawnRepos(knownRepos(fleet.slice(0, 60)))).toHaveLength(60)
+    expect(chart(fleet)).toContain('60 of 1000')
   })
 
-  it('say so when nothing finished', () => {
-    expect(both([blank('a/one')])).toContain('No finished run to draw')
+  it('says so when nothing finished', () => {
+    expect(chart([blank('a/one')])).toContain('No finished run to draw')
   })
 })

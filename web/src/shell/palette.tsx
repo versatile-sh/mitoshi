@@ -40,6 +40,8 @@ export type PaletteHandlers = {
 }
 
 export const LIMIT = 40
+/** What a typed search lists: the best answers that fit the sheet, so a key never draws rows nobody sees. */
+export const MATCH_LIMIT = 14
 
 const RUN_LIMIT = 8
 const RUN_ID_DIGITS = 7
@@ -262,6 +264,7 @@ export const searchItems = (
   h: PaletteHandlers,
 ): PaletteItem[] => {
   const q = query.trim()
+  const limit = q === '' || ctx.reposOnly ? LIMIT : MATCH_LIMIT
   const link = githubRoute(q)
   if (link !== null) return [linkItem(link, ctx.runs, h)]
   const n = numericTarget(q)
@@ -301,7 +304,7 @@ export const searchItems = (
     mark: <StatusIcon status={run.status} conclusion={run.conclusion} />,
     onSelect: openRun(run, h),
   }))
-  if (n === null || !ctx.repo) return [...matches, ...ordered].slice(0, LIMIT)
+  if (n === null || !ctx.repo) return [...matches, ...ordered].slice(0, limit)
   const byId: PaletteItem = {
     id: `jump:run:${n}`,
     group: 'Jump to',
@@ -319,5 +322,5 @@ export const searchItems = (
     onSelect: () => h.go(href({ name: 'pr', repo: ctx.repo, number: n })),
   }
   const jump = isShortNumber(n) ? [pr] : [byId]
-  return [...matches, ...jump, ...ordered].slice(0, LIMIT)
+  return [...matches, ...jump, ...ordered].slice(0, limit)
 }

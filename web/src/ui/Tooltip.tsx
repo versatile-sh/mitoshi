@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom'
 import { MOTION } from '../lib/motion'
 import { closeNow, isTooltipOpen, requestClose, requestOpen, subscribeTooltip } from './tooltipStore'
 import { useLinger } from './useLinger'
+import { focusedByKeyboard } from '../lib/keyboardFocus'
 
 export type TooltipPlacement = 'above' | 'below' | 'right'
 export type TooltipAlign = 'start' | 'center' | 'end'
@@ -30,6 +31,7 @@ export type TooltipProps = {
   placement?: TooltipPlacement
   align?: TooltipAlign
   disabled?: boolean
+  whenCut?: boolean
   children: (bind: TooltipBind) => ReactNode
 }
 
@@ -92,13 +94,27 @@ const Bubble = ({
   )
 }
 
-/** The one tooltip primitive: opens after 600 ms, closes after 100 ms, one at a time, never on touch. */
+type Room = { scrollWidth: number; clientWidth: number }
+
+type Clipped = Room & {
+  matches: (selector: string) => boolean
+  querySelector: (selector: string) => Room | null
+}
+
+/** Whether an element, or the `.clip` inside of it, had to cut its text. */
+export const isCut = (el: Clipped): boolean => {
+  const text = el.matches('.clip') ? el : (el.querySelector('.clip') ?? el)
+  return text.scrollWidth > text.clientWidth
+}
+
+/** The one tooltip primitive: opens after 600 ms, closes after 100 ms, one at a time, never on touch. With `whenCut` it only speaks when its text did not fit. */
 export const Tooltip = ({
   title,
   description,
   placement = 'above',
   align = 'center',
   disabled = false,
+  whenCut = false,
   children,
 }: TooltipProps) => {
   const id = useId()
@@ -111,6 +127,7 @@ export const Tooltip = ({
   )
   const shown = useLinger(open && !disabled, MOTION.out)
   const arm = (el: HTMLElement) => {
+    if (whenCut && !isCut(el)) return
     target.current = el
     setSpot(spotOf(el, placement, align))
     requestOpen(id)
@@ -122,7 +139,7 @@ export const Tooltip = ({
     },
     onPointerLeave: () => requestClose(id),
     onFocus: (e) => {
-      if (disabled || !e.currentTarget.matches(':focus-visible')) return
+      if (disabled || !focusedByKeyboard(e.currentTarget)) return
       arm(e.currentTarget)
     },
     onBlur: () => closeNow(),

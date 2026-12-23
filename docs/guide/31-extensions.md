@@ -14,7 +14,7 @@ Open **Settings**, Connections, **Extensions** (`#/settings/extensions`) to see 
 | `sinks` | A message to a chat, a ticket system or an endpoint of your own | A template of the body, with an address from a variable or a secret file |
 | `panels` | A chart on Home, on a repository or on a run | A title, a query and a form |
 | `prices` | What a minute of your own runners costs | Data |
-| `links` | A link from a repository, a run, a job, a test or a pull request to another tool | An address with places such as `{run_id}` |
+| `links` | A link from a repository, a run, a job, a test or a pull request to another tool | An address with places such as `{run_id}`. The link is not shown while a place has no value, such as `{completed_ms}` of a run that has not ended |
 
 Prefer data. A program is for what data cannot say, and a team server runs none until its operator allows them.
 
@@ -78,13 +78,15 @@ readers:
     status: { from: status.@status, passed: PASS, failed: FAIL, skipped: SKIP }
 ```
 
-A path walks down by names joined with dots. `@name` is an attribute of XML, `*` is any one name, `**` any depth, and `^` goes one step up. The results appear in the pages about tests and in the flaky tests of the repository.
+A path walks down by names joined with dots. `@name` is an attribute of XML, `*` is any one name, `**` any depth, and `^` goes one step up. The results appear in the **Tests** tab of the run, under the name of the extension and with the message of each failure, and in the pages about tests.
+
+A run that was read before the extension came, or before it changed, is read again when you open it. Until then the lists show what was read the first time. A run whose artifacts have expired keeps the results it has.
 
 ## A sink
 
 The body is a template over the event: `{{.run.repo}}`, `{{.run.workflow}}`, `{{.run.conclusion}}`, `{{range first 5 .findings}}`. Each value is escaped for the place it stands in, and `plain` takes the signs of a chat markup out of text that came from a run. The address comes from a variable whose name starts with `MITOSHI_EXT_`, or from a file in the directory of secrets; it is never written in the manifest and never shown in full.
 
-A local server that reads GitHub only on demand does not notice a run that ends, so its sinks stay silent. Start it with `mitoshi serve --sync background`. A test message, on the [Alerting](21-alerting.md) page, works in both modes.
+A local server that reads GitHub only on demand does not notice a run that ends, so its sinks stay silent, except for a run you [follow](03-the-portal.md#follow-a-run). Start it with `mitoshi serve --sync background` to hear about every run. A test message, on the [Alerting](21-alerting.md) page, works in both modes.
 
 ## On a team server
 

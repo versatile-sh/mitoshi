@@ -44,9 +44,9 @@ export const Footprint = ({
   const figure = useCallback(
     (el: HTMLElement | null) => {
       const undo = describe(el)
-      measure(el)
+      const stop = measure(el)
       return () => {
-        measure(null)
+        stop?.()
         undo?.()
       }
     },

@@ -1,9 +1,11 @@
 .fail-frame {
-  --frame-cols: minmax(0, 3fr) minmax(20rem, 2fr);
-  --chart-plot: 7rem;
+  --chart-plot: 4.5rem;
 }
 .fail-frame.is-whole {
   --chart-plot: 11rem;
+}
+.fail-frame > .fleet-side {
+  --segment-width: 3.25rem;
 }
 .fail-picks {
   display: flex;
@@ -11,22 +13,37 @@
   gap: var(--space-1) var(--space-2);
   min-inline-size: 0;
 }
-.cause .ins-title {
-  grid-template-columns: minmax(0, 1fr) auto auto;
+.fail-red {
+  display: flex;
+  gap: var(--space-1);
+  min-inline-size: 0;
 }
-.cause .ins-toggle {
-  grid-template-columns: auto 7.5rem minmax(0, 7rem) minmax(0, 1fr);
+.fail-red > :last-child {
+  flex: none;
+}
+.cause:hover {
+  background: none;
+}
+.is-fleet .cause .ins-toggle {
+  grid-template-columns: auto 7.25rem minmax(0, 8rem) minmax(0, 1fr);
+}
+.is-one .cause .ins-toggle {
+  grid-template-columns: auto 7.25rem minmax(0, 1fr);
 }
 .cause-reach {
   display: grid;
-  align-content: center;
+  grid-template-columns: 4rem 5rem;
+  align-items: baseline;
   justify-items: end;
-  min-inline-size: 5rem;
+  gap: var(--space-2);
   color: var(--muted);
   font-size: var(--text-meta);
-  line-height: var(--leading-tight);
-  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   cursor: pointer;
+}
+.is-run .cause-reach {
+  grid-template-columns: minmax(0, 10rem) 5rem;
 }
 .cause-reach > * {
   max-inline-size: 100%;
@@ -34,78 +51,141 @@
 .cause-reach b {
   color: var(--fg);
 }
-.cause-line {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.cause-message {
-  display: block;
-  color: var(--fg);
-  font-family: var(--font-mono);
-  font-size: var(--text-meta);
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-.cause-runs {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  overflow-wrap: anywhere;
-  list-style: none;
-}
-.fail-run {
-  display: grid;
-  grid-template-columns: 7.5rem minmax(0, 7rem) minmax(0, 1fr) minmax(0, 7rem);
-  align-items: center;
-  gap: var(--space-2);
-  padding-block: var(--space-2);
-  font-size: var(--text-label);
-}
-.fail-run > .badge {
-  justify-self: start;
-}
-.fail-run .cause-reach {
-  cursor: inherit;
-}
 .fail-run-text {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
-}
-.fail-run-title {
-  color: var(--fg);
-  text-decoration: none;
+  padding-block: var(--space-2);
 }
 .fail-run-why {
   font-size: var(--text-meta);
 }
+
+.fail-log {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.fail-log-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  min-inline-size: 0;
+}
+.fail-log-head > b {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.fail-log-head > :is(.muted:not(.clip), .open-leave) {
+  flex: none;
+}
+.fail-log-head > .open-leave {
+  margin-inline-start: auto;
+}
+.fail-lines {
+  align-content: start;
+  inline-size: 100%;
+  max-block-size: none;
+}
+.fail-lines.is-reading {
+  min-block-size: 7.5rem;
+}
+.fail-lines > .ex-line {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.fail-job {
+  display: block;
+}
+.fail-job > .muted::before {
+  content: ', ';
+}
+.fail-runs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-1);
+}
+.fail-runs > p {
+  margin: 0;
+  color: var(--muted);
+}
+.fail-runs > ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border-block-start: 1px solid var(--line);
+  list-style: none;
+}
+.fail-runs > ul > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: 2rem;
+  border-block-end: 1px solid var(--line);
+}
+.fail-runs > ul > li:hover {
+  background: none;
+}
+.fail-runs > ul > li > .muted {
+  font-size: var(--text-meta);
+  white-space: nowrap;
+}
+.fail-runs > .btn {
+  justify-self: start;
+}
 @container fleet-insights (max-width: 44rem) {
-  .cause-reach {
+  .is-fleet .cause .ins-toggle {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+  .cause .ins-toggle > .fail-run-text {
+    grid-row: 2;
+    grid-column: 2 / -1;
+    padding-block-start: 0;
+  }
+  .cause-reach,
+  .is-run .cause-reach {
+    grid-template-columns: minmax(0, 7rem);
+    gap: 0;
     align-content: start;
     padding-block-start: var(--space-2);
   }
-  .fail-run {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-  .fail-run-text {
-    grid-row: 2;
-    grid-column: 1 / -1;
-  }
-  .cause .ins-toggle {
-    grid-template-columns: auto auto minmax(0, 1fr);
-  }
 }
 @container fleet-insights (max-width: 30rem) {
-  .cause .ins-title {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .cause-reach {
+  .is-fleet .cause .cause-reach {
     display: flex;
     grid-column: 1 / -1;
-    padding-block-start: 0;
     gap: var(--space-2);
     margin-block: 0 var(--space-2);
+    padding-block-start: 0;
     padding-inline-start: calc(var(--icon-status) + var(--space-2));
-    text-align: start;
+  }
+}
+@container fleet-insights (max-width: 44rem) {
+  .is-one .cause .ins-toggle {
+    grid-area: 1 / 1 / 2 / -1;
+    grid-template-columns: auto minmax(0, 1fr);
+    padding-block: var(--space-2);
+  }
+  .is-one .cause .ins-toggle > :is(.ins-name, .fail-run-text) {
+    grid-area: 1 / 2;
+    padding: 0;
+  }
+  .is-one .cause .ins-toggle > .badge {
+    grid-area: 2 / 2;
+  }
+  .is-one .cause .cause-reach {
+    display: flex;
+    grid-area: 1 / 1 / 2 / -1;
+    align-self: end;
+    justify-self: end;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-2);
+    padding: 0;
   }
 }

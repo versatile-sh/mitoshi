@@ -1,65 +1,77 @@
 import {
-  useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent,
+  type CSSProperties,
   type ReactNode,
 } from 'react'
 import { runHref, type LogFocus, type RunFocus } from '../../app/route'
 import { useClipboard } from '../../lib/clipboard'
-import { duration, plural } from '../../lib/format'
-import type { StepView } from '../../model/types'
-import { Badge, Button, Icon, SearchField, StatusIcon } from '../../ui'
-import { openByDefault, stepOfSection } from './openSections'
+import { Icon } from '../../ui'
 import type { Annotation } from '../diagnosis/types'
+import { linesLabel } from '../logs/derive'
 import {
   anchorNotes,
+  breaksOf,
   bucketed,
   buildRows,
+  nextIn,
   noteText,
   offsetsOf,
+  partsOf,
   rowAt,
   searchLines,
   type Metrics,
-  type Row,
 } from './layout'
-import { indexOfLine } from './parse'
+import { LogBar } from './LogBar'
+import { openByDefault } from './openSections'
+import { failuresOf, indexOfLine } from './parse'
+import { StepHead } from './StepHead'
 import type { ParsedLog } from './types'
+import './logs.css'
 
 const GUTTER_MIN_DIGITS = 4
+const OVERSCAN = 400
 
 type Size = { w: number; h: number; fontPx: number; lineH: number; rem: number }
 
 const initialSize: Size = { w: 0, h: 560, fontPx: 12, lineH: 20, rem: 16 }
-const OVERSCAN = 400
 
-const cycle = (list: readonly number[], from: number, dir: 1 | -1): number =>
-  list.length === 0 ? -1 : (from + dir + list.length) % list.length
+const same = (a: Size, b: Size): boolean =>
+  a.w === b.w && a.h === b.h && a.fontPx === b.fontPx && a.lineH === b.lineH && a.rem === b.rem
 
-const highlight = (text: string, q: string): ReactNode => {
-  const needle = q.trim().toLowerCase()
-  if (needle.length < 2) return text
+const matchesIn = (text: string, needle: string): [number, number][] => {
+  const out: [number, number][] = []
+  if (needle.length < 2) return out
   const low = text.toLowerCase()
-  const out: ReactNode[] = []
-  let at = 0
-  let hit = low.indexOf(needle)
-  while (hit >= 0) {
-    if (hit > at) out.push(text.slice(at, hit))
-    out.push(<mark key={hit}>{text.slice(hit, hit + needle.length)}</mark>)
-    at = hit + needle.length
-    hit = low.indexOf(needle, at)
-  }
-  out.push(text.slice(at))
+  for (let at = low.indexOf(needle); at >= 0; at = low.indexOf(needle, at + needle.length))
+    out.push([at, at + needle.length])
   return out
 }
 
-export type LogLink = Pick<RunFocus, 'tab' | 'pane'>
+const written = (text: string, breaks: readonly number[], needle: string): ReactNode => {
+  const marks = matchesIn(text, needle)
+  if (breaks.length === 0 && marks.length === 0) return text || ' '
+  const cuts = [...new Set([0, ...breaks, ...marks.flat(), text.length])].toSorted((a, b) => a - b)
+  const turns = new Set(breaks)
+  return cuts.slice(0, -1).map((from, i) => {
+    const piece = text.slice(from, cuts[i + 1])
+    const marked = marks.some(([a, b]) => from >= a && from < b)
+    return (
+      <span key={from}>
+        {turns.has(from) ? <wbr /> : null}
+        {marked ? <mark>{piece}</mark> : piece}
+      </span>
+    )
+  })
+}
+
+export type LogLink = Pick<RunFocus, 'tab' | 'pane' | 'open'>
 
 export type LogViewProps = {
   parsed: ParsedLog
-  steps: StepView[]
   annotations: Annotation[]
   failureLines: number[]
   runKey: { repo: string; id: number; attempt: number }
@@ -67,11 +79,12 @@ export type LogViewProps = {
   focus: LogFocus
   link: LogLink
   running: boolean
+  compact?: boolean
 }
 
+/** The log of a job, one head per step; `compact` is one step alone, without heads. It opens at the line in `focus`, else at the first failure. */
 export const LogView = ({
   parsed,
-  steps,
   annotations,
   failureLines,
   runKey,
@@ -79,79 +92,61 @@ export const LogView = ({
   focus,
   link,
   running,
+  compact = false,
 }: LogViewProps) => {
   const scroller = useRef<HTMLDivElement>(null)
-  const [, setTick] = useState(0)
+  const { lines, sections } = parsed
   const [size, setSize] = useState<Size>(initialSize)
   const [top, setTop] = useState(0)
   const [wrap, setWrap] = useState(true)
-  const [follow, setFollow] = useState(running)
   const [query, setQuery] = useState('')
-  const [match, setMatch] = useState(-1)
-  const [fail, setFail] = useState(-1)
-  const [picked, setPicked] = useState<number | null>(null)
   const [copied, copy] = useClipboard()
-  const deferred = useDeferredValue(query)
-  const { lines, sections } = parsed
 
-  const focusIdx = useMemo(
-    () => (focus.line && lines.length ? indexOfLine(lines, focus.line) : -1),
-    [focus.line, lines],
-  )
-
-  const failing = useMemo(
-    () =>
-      [
-        ...new Set([
-          ...lines.flatMap((l, i) => (l.failing ? [i] : [])),
-          ...failureLines.map((n) => indexOfLine(lines, n)).filter((i) => i >= 0),
-        ]),
-      ].toSorted((a, b) => a - b),
-    [lines, failureLines],
-  )
-
+  const failures = useMemo(() => failuresOf(lines, failureLines), [lines, failureLines])
+  const failing = useMemo(() => new Set(failures), [failures])
   const { anchored, loose } = useMemo(() => anchorNotes(lines, annotations), [lines, annotations])
-
-  const defaults = useMemo(() => {
-    const flagged = new Set<number>()
-    for (const i of failing) flagged.add(lines[i]?.section ?? -1)
-    for (const i of anchored.keys()) flagged.add(lines[i]?.section ?? -1)
-    return openByDefault({ sections, steps, flagged, lineCount: lines.length })
-  }, [failing, anchored, lines, sections, steps])
-
-  const focusSection = useMemo(
+  const defaults = useMemo(
     () =>
-      focusIdx >= 0
-        ? (lines[focusIdx]?.section ?? -1)
-        : focus.step
-          ? (sections.find((s) => stepOfSection(s, sections, steps)?.number === focus.step)?.index ?? -1)
-          : -1,
-    [focusIdx, focus.step, lines, sections, steps],
-  )
-  const jump = useRef<number | null>(
-    focusIdx >= 0 ? focusIdx : focusSection >= 0 ? (sections[focusSection]?.from ?? null) : null,
-  )
-  const [open, setOpen] = useState<Record<number, boolean>>(() =>
-    focusSection >= 0 ? { [focusSection]: true } : {},
-  )
-  const errorCounts = useMemo(
-    () => sections.map((s) => lines.slice(s.from, s.to).filter((l) => l.level === 'error').length),
-    [sections, lines],
+      openByDefault(sections, new Set([...failures, ...anchored.keys()].map((i) => lines[i]?.section ?? -1))),
+    [failures, anchored, lines, sections],
   )
 
+  const asked = useMemo(() => {
+    if (focus.line && lines.length > 0) return indexOfLine(lines, focus.line)
+    const step = focus.step ? sections.find((s) => s.step?.number === focus.step) : undefined
+    if (!step) return -1
+    return failures.find((i) => i >= step.from && i < step.to) ?? step.from
+  }, [focus.line, focus.step, lines, sections, failures])
+  const start = asked >= 0 ? asked : running ? -1 : (failures[0] ?? -1)
+  const jump = useRef(-1)
+  const placed = useRef(false)
+  const [chosen, setChosen] = useState<number | null>(null)
+  const here = chosen ?? (focus.line || failures.includes(start) ? start : -1)
+  const [follow, setFollow] = useState(running && asked < 0)
+  const [open, setOpen] = useState<Record<number, boolean>>(() => {
+    const section = lines[asked]?.section
+    return section === undefined ? {} : { [section]: true }
+  })
   const isOpen = (s: number): boolean => open[s] ?? defaults[s] ?? false
 
   const built = useMemo(
-    () => buildRows(parsed, (s) => open[s] ?? defaults[s] ?? false, anchored),
-    [parsed, open, defaults, anchored],
+    () =>
+      buildRows({
+        parsed,
+        isOpen: (s) => open[s] ?? defaults[s] ?? false,
+        heads: !compact,
+        anchored,
+        loose,
+      }),
+    [parsed, open, defaults, anchored, loose, compact],
   )
 
   const digits = Math.max(GUTTER_MIN_DIGITS, String(lines.at(-1)?.n ?? 1).length)
   const charW = size.fontPx * 0.6
-  const gutterW = digits * charW + size.rem
+  const gutterW = digits * charW + size.rem * 1.75
   const metrics: Metrics = useMemo(
     () => ({
-      cpl: size.w === 0 ? 100000 : Math.max(16, Math.floor((size.w - gutterW - size.rem * 1.5) / charW)),
+      cpl: size.w === 0 ? 100_000 : Math.max(16, Math.floor((size.w - gutterW - size.rem) / charW)),
       lineH: size.lineH,
       headH: size.rem * 2,
       wrap,
@@ -160,304 +155,245 @@ export const LogView = ({
   )
   const offsets = useMemo(() => offsetsOf(built.rows, lines, metrics), [built.rows, lines, metrics])
   const total = offsets[built.rows.length] ?? 0
+  const longest = useMemo(
+    () => (wrap ? 0 : lines.reduce((most, l) => Math.max(most, l.text.length), 0)),
+    [lines, wrap],
+  )
 
-  const hits = useMemo(() => searchLines(lines, deferred), [lines, deferred])
+  const hits = useMemo(() => searchLines(lines, query), [lines, query])
   const hitSet = useMemo(() => new Set(hits), [hits])
+  const needle = query.trim().toLowerCase()
+  const errors = useMemo(
+    () => sections.map((s) => lines.slice(s.from, s.to).filter((l) => l.level === 'error').length),
+    [sections, lines],
+  )
 
-  const scrollToRow = (row: number) => {
-    const el = scroller.current
-    if (!el || row < 0) return
-    el.scrollTop = Math.max(0, (offsets[row] ?? 0) - el.clientHeight / 3)
-  }
-
-  useEffect(() => {
+  useLayoutEffect(function measureTheFrame() {
     const el = scroller.current
     if (!el) return undefined
     const measure = () => {
       const cs = getComputedStyle(el)
-      setSize({
+      const now: Size = {
         w: el.clientWidth,
         h: el.clientHeight,
         fontPx: parseFloat(cs.fontSize) || 12,
         lineH: parseFloat(cs.lineHeight) || 20,
         rem: parseFloat(getComputedStyle(document.documentElement).fontSize) || 16,
-      })
+      }
+      setSize((was) => (same(was, now) ? was : now))
     }
     measure()
-    const ro = new ResizeObserver(measure)
-    ro.observe(el)
-    return () => ro.disconnect()
+    const watch = new ResizeObserver(measure)
+    watch.observe(el)
+    return () => watch.disconnect()
   }, [])
 
-  useEffect(() => {
-    const idx = jump.current
-    if (idx === null || size.w === 0) return
-    const row = built.rowOfLine[idx] ?? -1
-    if (row < 0) return
-    jump.current = null
-    scrollToRow(row)
-  })
+  useLayoutEffect(
+    function showTheLineAskedFor() {
+      const el = scroller.current
+      const line = jump.current < 0 && !placed.current ? start : jump.current
+      const row = line < 0 ? -1 : (built.rowOfLine[line] ?? -1)
+      if (!el || row < 0 || size.w === 0) return
+      jump.current = -1
+      placed.current = true
+      el.scrollTop = Math.max(0, (offsets[row] ?? 0) - el.clientHeight / 3)
+      setTop(el.scrollTop)
+    },
+    [built, offsets, size.w, start],
+  )
 
-  useEffect(() => {
-    const el = scroller.current
-    if (follow && el) el.scrollTop = el.scrollHeight
-  }, [follow, total])
+  useEffect(
+    function followTheEnd() {
+      const el = scroller.current
+      if (follow && el) el.scrollTop = el.scrollHeight
+    },
+    [follow, total],
+  )
 
   const goTo = (idx: number) => {
     const line = lines[idx]
     if (!line) return
     jump.current = idx
-    setOpen((o) => ({ ...o, [line.section]: true }))
-    setTick((t) => t + 1)
+    setChosen(idx)
     setFollow(false)
+    setOpen((o) => ({ ...o, [line.section]: true }))
   }
-
-  const nextMatch = (dir: 1 | -1) => {
-    const n = cycle(hits, match, dir)
-    setMatch(n)
-    if (n >= 0) goTo(hits[n] ?? 0)
-  }
-  const nextFail = (dir: 1 | -1) => {
-    const n = cycle(failing, fail, dir)
-    setFail(n)
-    if (n >= 0) goTo(failing[n] ?? 0)
+  const find = (text: string) => {
+    setQuery(text)
+    const all = searchLines(lines, text)
+    const hit = all.find((i) => i >= here) ?? all[0]
+    if (hit !== undefined) goTo(hit)
   }
 
   const allOpen = sections.every((s) => isOpen(s.index))
-  const toggleAll = () => setOpen(Object.fromEntries(sections.map((s) => [s.index, !allOpen])))
-
-  const linkTo = (idx: number): string => {
-    const line = lines[idx]
-    if (!line) return ''
-    const section = sections[line.section]
-    const stepNo = section ? stepOfSection(section, sections, steps)?.number : undefined
-    const hash = runHref(runKey, { ...link, job: jobId, ...(stepNo ? { step: stepNo } : {}), line: line.n })
-    return `${location.origin}${location.pathname}${hash}`
+  const placeOf = (section: number, line?: number): string => {
+    const step = sections[section]?.step?.number
+    return runHref(runKey, { ...link, job: jobId, ...(step ? { step } : {}), ...(line ? { line } : {}) })
   }
+  const hashOf = (idx: number): string | undefined => {
+    const line = lines[idx]
+    return line && placeOf(line.section, line.n)
+  }
+  const linkTo = (idx: number): string => `${location.origin}${location.pathname}${hashOf(idx) ?? ''}`
 
   const onScroll = () => {
     const el = scroller.current
     if (!el) return
+    placed.current = true
     setTop(el.scrollTop)
     if (follow && el.scrollHeight - el.scrollTop - el.clientHeight > 48) setFollow(false)
   }
 
-  const onSearchKey = (e: KeyboardEvent<HTMLElement>) => {
-    if (e.key === 'Enter') {
-      e.preventDefault()
-      nextMatch(e.shiftKey ? -1 : 1)
-    } else if (e.key === 'Escape') {
-      setQuery('')
-      setMatch(-1)
-    }
+  const yOf = (idx: number): number => {
+    const line = lines[idx]
+    if (!line || total === 0) return 0
+    const r = built.rowOfLine[idx] ?? -1
+    return ((offsets[r >= 0 ? r : (built.rowOfSection[line.section] ?? 0)] ?? 0) / total) * 100
   }
+  const scrolls = total > size.h
 
-  const first = rowAt(offsets, Math.max(0, top - OVERSCAN))
-  const visible: { row: Row; i: number }[] = []
-  for (let i = first; i < built.rows.length && (offsets[i] ?? 0) < top + size.h + OVERSCAN; i++) {
+  const renderRow = (i: number, from: number): ReactNode => {
     const row = built.rows[i]
-    if (row) visible.push({ row, i })
-  }
-
-  const yOf = useMemo(
-    () =>
-      (idx: number): number => {
-        const line = lines[idx]
-        if (!line || total === 0) return 0
-        const r = built.rowOfLine[idx] ?? -1
-        const row = r >= 0 ? r : (built.rowOfSection[line.section] ?? 0)
-        return ((offsets[row] ?? 0) / total) * 100
-      },
-    [lines, built, offsets, total],
-  )
-  const failMarks = useMemo(() => bucketed(failing.map(yOf), 2), [failing, yOf])
-  const hitMarks = useMemo(() => bucketed(hits.map(yOf), 2), [hits, yOf])
-
-  const status =
-    query.trim().length < 2 ? '' : hits.length === 0 ? 'No matches' : `${match + 1 || '–'} / ${hits.length}`
-
-  const renderRow = ({ row, i }: { row: Row; i: number }) => {
-    const y = offsets[i] ?? 0
-    const h = (offsets[i + 1] ?? 0) - y
-    const style = { transform: `translateY(${y}px)`, blockSize: `${h}px` }
-    if (row.kind === 'head') {
-      const s = sections[row.section]
-      if (!s) return null
-      const st = stepOfSection(s, sections, steps)
-      const errors = errorCounts[s.index] ?? 0
-      const o = isOpen(s.index)
-      return (
-        <div key={`h${s.index}`} className="log-row log-head" style={style}>
-          <button
-            type="button"
-            className="log-head-btn"
-            aria-expanded={o}
-            onClick={() => setOpen((cur) => ({ ...cur, [s.index]: !o }))}
-          >
-            <Icon name="arrow-down" size={14} className={o ? 'log-chev' : 'log-chev is-closed'} />
-            {st ? <StatusIcon status={st.status} conclusion={st.conclusion} size={14} /> : null}
-            <span className="log-head-title">{st?.name ?? (s.title || 'Job setup')}</span>
-            {errors ? <Badge tone="danger">{plural(errors, 'error')}</Badge> : null}
-            <span className="log-head-meta mono muted">{s.to - s.from} lines</span>
-            {st && st.status !== 'pending' ? (
-              <span className="log-head-dur mono">{duration(st.duration_s)}</span>
-            ) : null}
-          </button>
-        </div>
-      )
+    if (!row || row.kind === 'head' || row.kind === 'gap') return null
+    const y = (offsets[i] ?? 0) - from
+    const style: CSSProperties = {
+      transform: `translateY(${y}px)`,
+      blockSize: `${(offsets[i + 1] ?? 0) - (offsets[i] ?? 0)}px`,
     }
     if (row.kind === 'note') {
+      const text = noteText(row.note)
       return (
-        <div key={`n${row.idx}-${i}`} className={`log-row log-note is-${row.note.level}`} style={style}>
-          <span className="log-num" aria-hidden />
-          <span className="log-text">
-            <Icon name="alert" size={12} /> {noteText(row.note)}
+        <div
+          key={`n${i}`}
+          className={`log-row log-note is-${row.note.level}`}
+          style={style}
+          data-context={hashOf(row.idx)}
+        >
+          <span className="log-num">
+            <Icon name="alert" size={12} label={row.note.level} />
           </span>
+          <span className="log-text">{written(text, wrap ? breaksOf(text, metrics.cpl) : [], '')}</span>
         </div>
       )
     }
-    const l = lines[row.idx]
-    if (!l) return null
+    const line = lines[row.idx]
+    if (!line) return null
     const cls = [
       'log-row',
-      `lvl-${l.level}`,
-      l.failing ? 'is-failing' : '',
-      row.idx === focusIdx || row.idx === picked ? 'is-focus' : '',
-      hitSet.has(row.idx) ? 'is-hit' : '',
-      hits[match] === row.idx ? 'is-hit-cur' : '',
+      `lvl-${line.level}`,
+      failing.has(row.idx) || line.failing ? 'is-failing' : '',
+      row.idx === here ? 'is-here' : '',
     ]
-      .filter(Boolean)
-      .join(' ')
     return (
-      <div key={`l${row.idx}`} className={cls} style={style}>
+      <div
+        key={`l${row.idx}`}
+        className={cls.filter(Boolean).join(' ')}
+        style={style}
+        data-context={hashOf(row.idx)}
+      >
         <button
           type="button"
-          className="log-num mono"
-          title={`Copy link to line ${l.n}`}
-          aria-label={`Copy link to line ${l.n}`}
+          className="log-num"
+          aria-label={`Copy the link to line ${line.n}`}
+          title="Copy the link to this line"
           onClick={() => {
-            setPicked(row.idx)
+            setChosen(row.idx)
             void copy(linkTo(row.idx))
           }}
         >
-          {l.n}
+          {line.n}
         </button>
-        <span className="log-text">{hitSet.has(row.idx) ? highlight(l.text, deferred) : l.text || ' '}</span>
+        <span className="log-text">
+          {written(
+            line.text,
+            wrap ? breaksOf(line.text, metrics.cpl) : [],
+            hitSet.has(row.idx) ? needle : '',
+          )}
+        </span>
       </div>
     )
   }
 
+  const first = rowAt(offsets, Math.max(0, top - OVERSCAN))
+  const last = rowAt(offsets, top + size.h + OVERSCAN) + 1
+  const parts = partsOf(built, lines, first, last)
+
   return (
-    <div className="logs">
-      <div className="log-toolbar" role="toolbar" aria-label="Log tools">
-        <div className="log-find" role="search" onKeyDown={onSearchKey}>
-          <SearchField
-            label="Search this log"
-            placeholder="Search this log"
-            value={query}
-            onChange={(v) => {
-              setQuery(v)
-              setMatch(-1)
-            }}
-          />
-          <span className="log-search-count mono" role="status" aria-live="polite">
-            {status}
-          </span>
-        </div>
-        <Button
-          variant="ghost"
-          icon="arrow-up"
-          aria-label="Previous match"
-          disabled={hits.length === 0}
-          onClick={() => nextMatch(-1)}
-        />
-        <Button
-          variant="ghost"
-          icon="arrow-down"
-          aria-label="Next match"
-          disabled={hits.length === 0}
-          onClick={() => nextMatch(1)}
-        />
-        <span className="log-sep" aria-hidden />
-        <Button variant="ghost" icon="flag" disabled={failing.length === 0} onClick={() => nextFail(1)}>
-          {failing.length ? `Next failure (${failing.length})` : 'No failures'}
-        </Button>
-        <span className="log-toolbar-end">
-          <span className="log-copied" role="status" aria-live="polite">
-            {copied ? 'Link copied' : ''}
-          </span>
-          {running ? (
-            <Button
-              variant="ghost"
-              className={follow ? 'is-on' : ''}
-              aria-pressed={follow}
-              icon="arrow-down"
-              onClick={() => setFollow((f) => !f)}
-            >
-              Follow
-            </Button>
-          ) : null}
-          <Button
-            variant="ghost"
-            className={wrap ? 'is-on' : ''}
-            aria-pressed={wrap}
-            onClick={() => setWrap((w) => !w)}
-          >
-            Wrap lines
-          </Button>
-          <Button variant="ghost" onClick={toggleAll}>
-            {allOpen ? 'Collapse all' : 'Expand all'}
-          </Button>
-        </span>
-      </div>
-      {loose.length ? (
-        <ul className="log-loose" aria-label="Annotations">
-          {loose.map((a, i) => (
-            <li key={`${a.job_id}-${i}`} className={`is-${a.level}`}>
-              <Icon name="alert" size={12} />
-              <span className="mono">
-                {a.path ? `${a.path}${a.start_line ? `:${a.start_line}` : ''}` : a.level}
-              </span>
-              <span>
-                {a.title ? `${a.title}. ` : ''}
-                {a.message}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+    <div className={compact ? 'logs is-compact' : 'logs'}>
+      <LogBar
+        query={query}
+        onQuery={find}
+        hits={hits.length}
+        hit={hits.indexOf(here) + 1}
+        onHit={(dir) => goTo(nextIn(hits, here, dir))}
+        failures={failures.length}
+        failure={failures.findLastIndex((i) => i <= here) + 1}
+        onFailure={() => goTo(nextIn(failures, here, 1))}
+        copied={copied}
+        follow={running ? { on: follow, toggle: () => setFollow((f) => !f) } : undefined}
+        wrap={compact ? undefined : { on: wrap, toggle: () => setWrap((w) => !w) }}
+        all={
+          compact || sections.length < 2
+            ? undefined
+            : {
+                open: allOpen,
+                toggle: () => setOpen(Object.fromEntries(sections.map((s) => [s.index, !allOpen]))),
+              }
+        }
+      />
       <div className="log-frame">
         <div
           ref={scroller}
           className={wrap ? 'log-scroll' : 'log-scroll is-nowrap'}
-          style={{ ['--log-digits' as string]: digits }}
+          style={{ ['--log-digits' as string]: digits, ['--log-width' as string]: `${size.w}px` }}
           tabIndex={0}
           role="region"
-          aria-label={`Log output, ${lines.length} lines`}
+          aria-label={`Log, ${linesLabel(lines.length)}`}
           onScroll={onScroll}
         >
-          <div className="log-spacer" style={{ blockSize: `${total}px` }}>
-            {visible.map(renderRow)}
+          <div
+            className="log-spacer"
+            style={{
+              blockSize: `${total}px`,
+              ...(longest > 0 ? { inlineSize: `max(100%, ${gutterW + size.rem + longest * charW}px)` } : {}),
+            }}
+          >
+            {parts.map(({ section, rows }) => {
+              const s = sections[section]
+              const from = s ? (offsets[built.rowOfSection[section] ?? 0] ?? 0) : 0
+              const after = s ? built.rowOfSection[section + 1] : built.rowOfSection[0]
+              const to = after === undefined ? total : (offsets[after] ?? total)
+              return (
+                <div
+                  key={section}
+                  className="log-part"
+                  style={{ insetBlockStart: `${from}px`, blockSize: `${to - from}px` }}
+                >
+                  {s && !compact ? (
+                    <StepHead
+                      section={s}
+                      place={s.step ? placeOf(section) : undefined}
+                      errors={errors[section] ?? 0}
+                      open={isOpen(section)}
+                      onToggle={() => setOpen((cur) => ({ ...cur, [section]: !isOpen(section) }))}
+                    />
+                  ) : null}
+                  {rows.map((i) => renderRow(i, from))}
+                </div>
+              )
+            })}
           </div>
         </div>
-        <div className="log-marks" aria-hidden>
-          {hitMarks.map((b) => (
-            <span key={`m${b}`} className="log-mark is-hit" style={{ insetBlockStart: `${b / 2}%` }} />
-          ))}
-          {failMarks.map((b) => (
-            <button
-              key={`f${b}`}
-              type="button"
-              tabIndex={-1}
-              className="log-mark is-fail"
-              style={{ insetBlockStart: `${b / 2}%` }}
-              onClick={() => {
-                const target = failing.find((i) => Math.round(yOf(i) * 2) === b)
-                if (target !== undefined) goTo(target)
-              }}
-            />
-          ))}
-        </div>
+        {scrolls ? (
+          <div className="log-marks" aria-hidden>
+            {bucketed(hits.map(yOf), 2).map((b) => (
+              <span key={`m${b}`} className="log-mark is-hit" style={{ insetBlockStart: `${b / 2}%` }} />
+            ))}
+            {bucketed(failures.map(yOf), 2).map((b) => (
+              <span key={`f${b}`} className="log-mark is-fail" style={{ insetBlockStart: `${b / 2}%` }} />
+            ))}
+          </div>
+        ) : null}
       </div>
     </div>
   )

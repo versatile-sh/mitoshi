@@ -3,15 +3,13 @@ import { useHighlighter } from '../../lib/highlight'
 import { safeHref } from '../../lib/safeHref'
 import { Button, Cell, Drawer, ErrorState, LinkButton, Note, SearchField, Skeleton } from '../../ui'
 import { GuidedEmpty } from '../onboarding/empty'
-import { usePrFilesQuery } from './api'
+import { filesOf, usePrFilesQuery } from './api'
 import { FileSection } from './FileSection'
 import { FileTree } from './FileTree'
 import { buildTree, fileAnchor, filterFiles, treeOrder } from './tree'
 import { filesTotals, filesUrl, startsCollapsed, tooLong } from './files'
 import type { PrFile, PrSummary } from './types'
 import './files.css'
-
-const HEAD = /^[0-9a-f]{40}$/
 
 const plural = (n: number): string => `${n} ${n === 1 ? 'file' : 'files'}`
 
@@ -117,12 +115,7 @@ const TreePane = ({ files, filter, onFilter, shut, active, onToggle, onPick, scr
 
 /** The Files changed panel: a file tree beside the diffs (a drawer on narrow screens), a filter, and the tree follows the diff in view; it reads the files and loads the highlighter only once it is on screen. */
 export const PrFiles = ({ pr }: { pr: PrSummary }) => {
-  const head = HEAD.test(pr.head_sha) ? pr.head_sha : ''
-  const { data, isLoading, isError, error, refetch } = usePrFilesQuery({
-    repo: pr.repo,
-    number: pr.number,
-    head,
-  })
+  const { data, isLoading, isError, error, refetch } = usePrFilesQuery(filesOf(pr))
   const highlighter = useHighlighter()
   const [overrides, setOverrides] = useState<ReadonlyMap<string, boolean>>(new Map())
   const [filter, setFilter] = useState('')

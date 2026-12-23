@@ -116,8 +116,8 @@ const OnDemand = () => {
   const { sync } = useConfig()
   return sync === 'on-demand' ? (
     <Banner tone="info" icon="info">
-      This server reads GitHub only when you ask, so it does not notice a run that ends and sends nothing by
-      itself. Start it with <code>mitoshi serve --sync background</code> to be told; a test message works now.
+      This server reads GitHub only when you ask, so by itself it tells only how a run you follow ended. Start
+      it with <code>mitoshi serve --sync background</code> to hear about every run; a test message works now.
     </Banner>
   ) : null
 }

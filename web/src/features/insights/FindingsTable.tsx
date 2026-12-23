@@ -1,7 +1,7 @@
 import { Fragment } from 'react'
 import { href } from '../../app/route'
 import { duration, plural, relative, usd } from '../../lib/format'
-import { useNow } from '../../lib/now'
+import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { runIdLabel } from '../../lib/runName'
 import { Cell, RouteLink, SeverityBadge, Table } from '../../ui'
 import { detectorNames, type DetectorGroup } from './types'
@@ -13,7 +13,7 @@ const saves = (seconds: number | null, cost: number | null): string =>
     : [seconds === null ? '' : duration(seconds), cost === null ? '' : usd(cost)].filter(Boolean).join(' · ')
 
 export const FindingsTable = ({ groups, analysed }: { groups: DetectorGroup[]; analysed: number }) => {
-  const now = useNow()
+  const now = useNow(RELATIVE_TICK_MS)
   return (
     <Cell
       id="insights-findings"

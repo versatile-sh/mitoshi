@@ -1,7 +1,8 @@
 import { useEffect, useRef, type PointerEvent, type RefObject } from 'react'
 import { scrollOf, thumbOf } from './pageScroll'
 
-/** The scrollbar of the page region, drawn over it: it takes no room, so nothing moves when a page starts or stops to scroll. */
+/** The scrollbar of the page region, drawn over it: it takes no room, so nothing moves when a page starts or stops to scroll.
+ * It reads the page only when the browser has just laid it out: after a change of size and while it scrolls. */
 export const PageScrollbar = ({ of }: { of: RefObject<HTMLElement | null> }) => {
   const rail = useRef<HTMLDivElement>(null)
   const thumb = useRef<HTMLDivElement>(null)
@@ -11,32 +12,30 @@ export const PageScrollbar = ({ of }: { of: RefObject<HTMLElement | null> }) => 
     function followTheScroll() {
       const box = of.current
       if (!box) return undefined
-      let frame = 0
+      let drawn = ''
       const draw = () => {
-        frame = 0
         const at = thumbOf(box.clientHeight, box.scrollHeight, box.scrollTop, rail.current?.clientHeight ?? 0)
+        const next = at ? `${at.size} ${at.at}` : 'idle'
+        if (next === drawn) return
+        drawn = next
         rail.current?.toggleAttribute('data-idle', at === null)
         if (!at || !thumb.current) return
         thumb.current.style.blockSize = `${at.size}px`
         thumb.current.style.transform = `translateY(${at.at}px)`
       }
-      const ask = () => {
-        if (frame === 0) frame = requestAnimationFrame(draw)
-      }
-      const sizes = new ResizeObserver(ask)
-      const watch = () => {
-        sizes.disconnect()
-        sizes.observe(box)
-        for (const child of box.children) sizes.observe(child)
-        ask()
-      }
-      const pages = new MutationObserver(watch)
+      const sizes = new ResizeObserver(draw)
+      const pages = new MutationObserver((seen) => {
+        for (const { addedNodes, removedNodes } of seen) {
+          for (const n of removedNodes) if (n instanceof Element) sizes.unobserve(n)
+          for (const n of addedNodes) if (n instanceof Element) sizes.observe(n)
+        }
+      })
+      sizes.observe(box)
+      for (const child of box.children) sizes.observe(child)
       pages.observe(box, { childList: true })
-      box.addEventListener('scroll', ask, { passive: true })
-      watch()
+      box.addEventListener('scroll', draw, { passive: true })
       return () => {
-        cancelAnimationFrame(frame)
-        box.removeEventListener('scroll', ask)
+        box.removeEventListener('scroll', draw)
         pages.disconnect()
         sizes.disconnect()
       }
@@ -48,9 +47,17 @@ export const PageScrollbar = ({ of }: { of: RefObject<HTMLElement | null> }) => 
     const box = of.current
     if (!box || !grip.current || !rail.current || !thumb.current) return
     const moved = e.clientY - grip.current.from
-    box.scrollTop =
-      grip.current.top +
-      scrollOf(moved, box.clientHeight, box.scrollHeight, rail.current.clientHeight, thumb.current.offsetHeight)
+    box.scrollTo({
+      top:
+        grip.current.top +
+        scrollOf(
+          moved,
+          box.clientHeight,
+          box.scrollHeight,
+          rail.current.clientHeight,
+          thumb.current.offsetHeight,
+        ),
+    })
   }
   const drop = () => {
     grip.current = null

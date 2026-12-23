@@ -7,9 +7,9 @@ import { Sidebar } from './Sidebar'
 
 const current = vi.hoisted(() => ({ route: { name: 'overview' } as Route }))
 
-vi.mock('../app/hooks', async (original) => ({
-  ...(await original<typeof import('../app/hooks')>()),
-  useCurrentRoute: () => current.route,
+vi.mock('../app/route', async (original) => ({
+  ...(await original<typeof import('../app/route')>()),
+  useRouteFact: (factOf: (route: Route) => unknown) => factOf(current.route),
 }))
 vi.mock('../features/overview/api', () => ({ useOverview: () => ({ data: undefined }) }))
 vi.mock('./SidebarNav', () => ({ SidebarNav: () => null }))
@@ -19,7 +19,7 @@ const at = (route: Route): string => {
   current.route = route
   return renderToStaticMarkup(
     <Provider store={createStore()}>
-      <Sidebar expanded collapsible={false} onNavigate={() => {}} />
+      <Sidebar expanded fold={null} onNavigate={() => {}} />
     </Provider>,
   )
 }

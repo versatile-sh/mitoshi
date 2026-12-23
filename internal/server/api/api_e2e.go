@@ -291,7 +291,7 @@ const (
 func (s *Handlers) e2eOf(ctx context.Context, repo string, win model.E2EWindow, read e2eRead) (e2eOfRepo, error) {
 	key := strings.Join([]string{
 		strings.ToLower(repo), strconv.FormatInt(win.Since.Unix(), 10), strconv.FormatInt(win.Until.Unix(), 10), win.Workflow, win.RefClass, win.Branch, win.Actor, win.OS,
-		win.Framework, win.Project, win.Tag, string(read),
+		win.Framework, win.Project, win.Tag, string(read), s.extensions().Digest(),
 	}, "\x00")
 	if got, ok := s.e2eCache.Get(key); ok {
 		return got, nil

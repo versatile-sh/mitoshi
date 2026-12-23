@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { href, parseRoute, type Route } from '../../app/route'
-import { job } from './testViews'
 import {
-  failureLogJob,
   paneOf,
   resolveTab,
+  withFailure,
+  withFinding,
   withJob,
   withPane,
-  withGraphJob,
+  withPipelineJob,
+  withoutFailure,
+  withoutJob,
   withTab,
   type RunRoute,
 } from './tabs'
@@ -34,10 +36,10 @@ describe('resolveTab', () => {
     const back = roundTrip(withTab(run({ tab: 'failures' }), 'summary', undefined, true))
     expect(back.name === 'run' ? resolveTab(back, false, true) : null).toBe('summary')
   })
-  it('sends a log deep link to the failures tab and a job link to the jobs tab', () => {
-    expect(resolveTab(run({ job: 3, line: 9 }), false)).toBe('failures')
-    expect(resolveTab(run({ job: 3, step: 2 }), false)).toBe('failures')
+  it('opens a job on the jobs tab, also when the link points inside its log', () => {
     expect(resolveTab(run({ job: 3 }), false)).toBe('jobs')
+    expect(resolveTab(run({ job: 3, line: 9 }), false)).toBe('jobs')
+    expect(resolveTab(run({ job: 3, step: 2 }), false, true)).toBe('jobs')
   })
   it('lets an explicit tab win, and drops shards when there are none', () => {
     expect(resolveTab(run({ tab: 'graph', job: 3 }), false)).toBe('graph')
@@ -50,6 +52,32 @@ describe('the Tests tab', () => {
   it('is there for every run, so a run without a report says how to add one', () => {
     expect(resolveTab(run({ tab: 'tests' }), false)).toBe('tests')
     expect(resolveTab(run({ tab: 'tests' }), false, true)).toBe('tests')
+  })
+})
+
+describe('withFinding', () => {
+  it('keeps the open finding in the address, and closes it without leaving the tab', () => {
+    const open = withFinding(run({ tab: 'insights', job: 7 }), 'PAR001:9f2a')
+    expect(roundTrip(open)).toEqual(run({ tab: 'insights', job: 7, open: ['PAR001:9f2a'] }))
+    expect(withFinding(open)).toEqual(run({ tab: 'insights', job: 7 }))
+  })
+})
+
+describe('withFailure', () => {
+  it('keeps the open failure and the job of its log in the address, and closes it without leaving the tab', () => {
+    const open = withFailure(run({ tab: 'failures', job: 3, step: 2, line: 9 }), 'f:16aa', 7)
+    expect(roundTrip(open)).toEqual(run({ tab: 'failures', job: 7, open: ['f:16aa'] }))
+    expect(withoutFailure(open)).toEqual(run({ tab: 'failures' }))
+  })
+  it('names the log when a small screen shows it alone', () => {
+    expect(roundTrip(withFailure(run({ tab: 'failures' }), 'f:16aa', 7, 'logs'))).toEqual(
+      run({ tab: 'failures', job: 7, pane: 'logs', open: ['f:16aa'] }),
+    )
+  })
+  it('leaves the job for the other tabs and does not pass the failure on as a group', () => {
+    const open = withFailure(run({ tab: 'failures' }), 'f:16aa', 7)
+    expect(withTab(open, 'jobs')).toEqual(run({ tab: 'jobs', job: 7 }))
+    expect(withJob(open, 8)).toEqual(run({ tab: 'jobs', job: 8 }))
   })
 })
 
@@ -101,6 +129,22 @@ describe('withJob', () => {
       run({ tab: 'jobs', job: 7 }),
     )
   })
+  it('keeps the matrix groups the reader opened, so that no other group moves', () => {
+    expect(withJob(run({ tab: 'jobs', open: ['a', 'b'], shut: ['c'] }), 7)).toEqual(
+      run({ tab: 'jobs', job: 7, open: ['a', 'b'], shut: ['c'] }),
+    )
+  })
+  it('does not take the open finding of the Insights tab for a group', () => {
+    expect(withJob(run({ tab: 'insights', open: ['finding-1'] }), 7)).toEqual(run({ tab: 'jobs', job: 7 }))
+  })
+})
+
+describe('withoutJob', () => {
+  it('leaves the list of jobs alone with its groups', () => {
+    expect(withoutJob(run({ tab: 'jobs', job: 7, pane: 'logs', step: 2, open: ['a'] }))).toEqual(
+      run({ tab: 'jobs', open: ['a'] }),
+    )
+  })
 })
 
 describe('withPane', () => {
@@ -116,6 +160,17 @@ describe('withPane', () => {
       run({ tab: 'jobs', job: 7 }),
     )
   })
+  it('opens the log at a step or a line, and forgets the place when the reader leaves the log', () => {
+    const reading = run({ tab: 'jobs', job: 7, pane: 'logs', step: 3, line: 40 })
+    expect(withPane(run({ tab: 'jobs', job: 7 }), 7, 'logs', { step: 3, line: 40 })).toEqual(reading)
+    expect(withPane(reading, 7, 'steps')).toEqual(run({ tab: 'jobs', job: 7 }))
+  })
+  it('stays on the canvas or the timeline the panel is open beside', () => {
+    expect(withPane(run({ tab: 'graph', job: 7, open: ['a'] }), 7, 'logs', { step: 3 })).toEqual(
+      run({ tab: 'graph', job: 7, pane: 'logs', step: 3, open: ['a'] }),
+    )
+    expect(withPane(run({ tab: 'tests' }), 7, 'logs')).toEqual(run({ tab: 'jobs', job: 7, pane: 'logs' }))
+  })
 })
 
 describe('paneOf', () => {
@@ -127,39 +182,6 @@ describe('paneOf', () => {
   it('lets the chosen pane win', () => {
     expect(paneOf(run({ job: 7, line: 9, pane: 'steps' }), 7)).toBe('steps')
     expect(paneOf(run({ tab: 'jobs', job: 7, pane: 'logs' }), 7)).toBe('logs')
-  })
-})
-
-describe('failureLogJob', () => {
-  const ok = job({ id: 1, conclusion: 'success' })
-  const bad = job({ id: 2, conclusion: 'failure' })
-  const worse = job({ id: 3, conclusion: 'timed_out' })
-
-  it('shows the first failed job when none is linked', () => {
-    expect(failureLogJob([ok, bad, worse], run())?.id).toBe(2)
-  })
-  it('shows the linked job when it failed', () => {
-    expect(failureLogJob([ok, bad, worse], run({ job: 3 }))?.id).toBe(3)
-  })
-  it('ignores a job picked on the jobs tab that did not fail', () => {
-    expect(failureLogJob([ok, bad, worse], run({ tab: 'failures', job: 1 }))?.id).toBe(2)
-  })
-  it('keeps a job that did not fail when the link points inside its log', () => {
-    expect(failureLogJob([ok, bad], run({ job: 1, line: 40 }))?.id).toBe(1)
-  })
-  it('falls back to the job that holds a diagnosed failure when no job carries a failed conclusion', () => {
-    const running = job({ id: 5, conclusion: '' })
-    expect(failureLogJob([ok, running], run(), [5])?.id).toBe(5)
-  })
-  it('opens the linked job when it holds a diagnosed failure', () => {
-    const running = job({ id: 5, conclusion: '' })
-    expect(failureLogJob([bad, running], run({ tab: 'failures', job: 5 }), [5])?.id).toBe(5)
-  })
-  it('shows nothing when the diagnosed job is not in the run', () => {
-    expect(failureLogJob([ok], run(), [9])).toBeUndefined()
-  })
-  it('shows nothing for a run with no failed job and no deep link', () => {
-    expect(failureLogJob([ok], run({ job: 1 }))).toBeUndefined()
   })
 })
 
@@ -181,21 +203,33 @@ describe('run routes in the url', () => {
   })
 })
 
-describe('withGraphJob', () => {
-  it('picks a job and stays on the timeline', () => {
-    expect(withGraphJob(run({ tab: 'graph' }), 7)).toEqual(run({ tab: 'graph', job: 7 }))
-    expect(resolveTab(withGraphJob(run(), 7), false)).toBe('graph')
+describe('withPipelineJob', () => {
+  it('picks a job and stays on the view the reader is on', () => {
+    expect(withPipelineJob(run({ tab: 'graph' }), 7)).toEqual(run({ tab: 'graph', job: 7 }))
+    expect(withPipelineJob(run({ tab: 'canvas' }), 7)).toEqual(run({ tab: 'canvas', job: 7 }))
+    expect(resolveTab(withPipelineJob(run(), 7), false)).toBe('canvas')
   })
-  it('clears the pick with no job', () => {
-    expect(withGraphJob(run({ tab: 'graph', job: 7 }), undefined)).toEqual(run({ tab: 'graph' }))
+  it('points at one step of the job', () => {
+    expect(withPipelineJob(run({ tab: 'canvas', job: 7, step: 2 }), 7, 4)).toEqual(
+      run({ tab: 'canvas', job: 7, step: 4 }),
+    )
+  })
+  it('keeps the view of the panel from one job to the next', () => {
+    expect(
+      withPipelineJob(run({ tab: 'canvas', job: 7, pane: 'logs', step: 2 }), 8, undefined, 'logs'),
+    ).toEqual(run({ tab: 'canvas', job: 8, pane: 'logs' }))
+  })
+  it('clears the pick with no job, and its step with it', () => {
+    expect(withPipelineJob(run({ tab: 'graph', job: 7, step: 3 }), undefined)).toEqual(run({ tab: 'graph' }))
+    expect(withPipelineJob(run({ tab: 'graph', job: 7 }), undefined, 3)).toEqual(run({ tab: 'graph' }))
   })
   it('keeps the matrix groups the reader opened or shut, and drops the log position', () => {
-    const next = withGraphJob(run({ tab: 'graph', open: ['a'], shut: ['b'], step: 2, line: 4 }), 7)
+    const next = withPipelineJob(run({ tab: 'graph', open: ['a'], shut: ['b'], step: 2, line: 4 }), 7)
     expect(next).toEqual(run({ tab: 'graph', job: 7, open: ['a'], shut: ['b'] }))
   })
   it('survives the address round trip', () => {
-    expect(roundTrip(withGraphJob(run({ open: ['a'] }), 7))).toEqual(
-      run({ tab: 'graph', job: 7, open: ['a'] }),
+    expect(roundTrip(withPipelineJob(run({ tab: 'graph', open: ['a'] }), 7, 3))).toEqual(
+      run({ tab: 'graph', job: 7, step: 3, open: ['a'] }),
     )
   })
 })
@@ -205,7 +239,6 @@ describe('failure card link', () => {
     const r = parseRoute(href({ ...run(), tab: 'failures', job: 2, step: 4, line: 262 }))
     if (r.name !== 'run') throw new Error('not a run route')
     expect(resolveTab(r, false)).toBe('failures')
-    expect(failureLogJob([job({ id: 2, conclusion: '' })], r, [2])?.id).toBe(2)
-    expect(r.line).toBe(262)
+    expect(r).toMatchObject({ job: 2, step: 4, line: 262 })
   })
 })

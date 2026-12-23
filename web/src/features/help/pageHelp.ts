@@ -54,16 +54,20 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
         text: 'One row for each workflow and branch that is still failing, with how many runs failed in a row and since when; then what has passed since.',
       },
       {
-        name: 'Charts',
-        text: 'Runs by result, failure rate and run duration over the range. The duration line is the median and its band reaches up to the 95th percentile.',
+        name: 'Trends',
+        text: 'Runs by result, failure rate, run duration and queue wait over the range. The duration line is the median and its band reaches up to the 95th percentile.',
       },
       {
-        name: 'When runs start',
-        text: 'Runs by weekday and hour. It is there for a range of at least one week with 50 runs or more.',
+        name: 'Health',
+        text: 'The repositories that need a look, what is failing first, beside the ones that are both slow and fragile and the slowest workflows.',
+      },
+      {
+        name: 'Breakdown',
+        text: 'How the runs ended, workflow by workflow, how long they take and when they start. The last one is there for a range of at least one week with 50 runs or more.',
       },
       {
         name: 'Dashboard',
-        text: 'The second view: the panels set under dashboard.panels in the configuration.',
+        text: 'The panels set under dashboard.panels in the configuration.',
       },
     ],
     reading:
@@ -102,7 +106,7 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       },
       {
         name: 'Causes',
-        text: 'Each cause cut out of the logs, once, with the runs, branches and pull requests it hits. Open one for the message, how to reproduce it and its newest runs. Switch to Runs for the list of failed runs.',
+        text: 'Each cause cut out of the logs, once, with the runs, branches and pull requests it hits. Open one for its log lines, what to do next and the runs it failed. Switch to Runs for the list of failed runs.',
       },
       {
         name: 'Over time',
@@ -206,12 +210,16 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
         text: 'Wall time, queue, runner time and billed minutes; with the sampler, CPU, memory and disk; the jobs; the top insights.',
       },
       {
-        name: 'Jobs, List',
-        text: 'Steps with duration, share of the job, trend against history and, with the sampler, the footprint of each step.',
+        name: 'Pipeline, Canvas',
+        text: 'Every job as a box, with lines to the jobs it waits for. The strip in a box is its steps, each as wide as the time it took. A matrix is one box. Drag to move, zoom with Ctrl and the wheel, and click a step to open its log.',
       },
       {
-        name: 'Jobs, Timeline',
-        text: 'The jobs on one time axis, with the critical path marked, queue time optional and a detail panel for the job you pick.',
+        name: 'Pipeline, Timeline',
+        text: 'The jobs on one time axis, with the longest path marked and the time each one waited for a runner. Zoom in down to single seconds; open a matrix to see its jobs and a job to see its steps.',
+      },
+      {
+        name: 'Jobs, List',
+        text: 'Steps with duration, share of the job, trend against history and, with the sampler, the footprint of each step.',
       },
       { name: 'Jobs, Shards', text: 'Only for matrix groups: the slowest shard against an even split.' },
       {
@@ -366,15 +374,19 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
   },
   'repo-insights': {
     title: 'Insights',
-    summary: 'Findings of every detector across runs, grouped, with the time they could save.',
+    summary: 'What to fix first in this repository, ranked by the time it costs.',
     panels: [
       {
-        name: 'Findings by detector',
-        text: 'Each detector with its findings across runs: severity, where it happened, how often and how it is moving.',
+        name: 'By impact',
+        text: 'Every insight of the runs in the range, the one that costs most time first. Choose one to open it beside the list: what happened, why it matters, a fix to copy and the numbers behind it.',
       },
       {
-        name: 'Savings by detector',
-        text: 'The time the findings could recover if fixed. Unknown savings stay blank.',
+        name: 'Tests',
+        text: 'The slowest tests, the ones that fail most and the flakiest ones, from the test reports of the runs. Choose a column to sort by it.',
+      },
+      {
+        name: 'Runs analysed',
+        text: 'Reading a run costs a few GitHub requests, so runs nobody opened are read only when you ask, ten at a time.',
       },
     ],
     reading:
@@ -382,12 +394,19 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
   },
   'repo-failures': {
     title: 'Failures',
-    summary: 'Failed runs and what went wrong, diagnosed from their logs.',
+    summary: 'Why this repository fails, read from the logs of its failed runs.',
     panels: [
-      { name: 'Recent failures', text: 'The newest failed and timed-out runs of the followed repositories.' },
       {
-        name: 'Diagnosis',
-        text: 'The cause cut out of the logs, by kind: test, lint, build, timeout, infra, dependency, permission or gate.',
+        name: 'Causes',
+        text: 'Each cause cut out of the logs, once, with how many runs it failed. Choose one to open it beside the list: its log lines, what to do next and the runs it failed.',
+      },
+      {
+        name: 'Runs',
+        text: 'The failed runs, the newest first, each with why it failed.',
+      },
+      {
+        name: 'Runs read',
+        text: 'Reading the logs of a failed run costs a few GitHub requests. The open one is read by itself, the others only when you ask, ten at a time.',
       },
     ],
   },

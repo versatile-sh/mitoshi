@@ -1,10 +1,11 @@
-import { useMemo } from 'react'
+import { useContext, useMemo } from 'react'
 import { useConfig } from '../../app/config'
 import { href } from '../../app/route'
 import { useTimeRange } from '../../app/range'
 import { activeCount, useVariables } from '../../app/variables'
 import { useNow } from '../../lib/now'
-import { Note, useFirstLoad } from '../../ui'
+import { shortRepo } from '../../lib/repo'
+import { Button, Note, OrgScope, useFirstLoad } from '../../ui'
 import { useCost } from '../cost/api'
 import { reportUsd } from '../cost/derive'
 import { useFleetRuns } from '../fleet/api'
@@ -12,6 +13,7 @@ import { useJobsPending } from '../fleet/useJobsPending'
 import { bucketsFor, summarize, windowOf } from '../trends/derive'
 import { TrendTiles } from '../trends/TrendTiles'
 import { useOverview } from './api'
+import { someOf } from './derive'
 import { fleetBaseline } from './metrics'
 
 const drill = {
@@ -21,6 +23,16 @@ const drill = {
   flight: { to: href({ name: 'runs', status: 'running' }), label: 'Open the running runs' },
 }
 
+const Unread = ({ repos, onRetry }: { repos: string[]; onRetry: () => void }) => {
+  const org = useContext(OrgScope)
+  return (
+    <Note icon="alert" tone="warn" action={<Button onClick={onRetry}>Try again</Button>}>
+      The runs of {someOf(repos.map((r) => shortRepo(r, org)))} could not be read. The figures leave them out.
+    </Note>
+  )
+}
+
+/** The figures of the range over the panels of Home; nothing when no repository could be read. */
 export const Tiles = () => {
   const time = useTimeRange()
   const { mode } = useConfig()
@@ -39,9 +51,10 @@ export const Tiles = () => {
     [mode, all, repos, vars, time, now, summary],
   )
   const first = useFirstLoad(isLoading || fleet.isLoading, data !== undefined && fleet.data !== undefined)
+  if (fleet.isError && fleet.data === undefined) return null
   return (
     <>
-      {unreachable.length > 0 && <Note icon="info">Run data unavailable for {unreachable.join(', ')}.</Note>}
+      {unreachable.length > 0 ? <Unread repos={unreachable} onRetry={() => void fleet.refetch()} /> : null}
       <TrendTiles
         scope="tile"
         runs={runs}

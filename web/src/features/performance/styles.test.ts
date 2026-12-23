@@ -51,8 +51,15 @@ const used = (path: string): string[] =>
     .flatMap((m) => (m[1] ?? m[2] ?? '').split(/[^\w-]+/))
     .filter(ofAFeature)
 
-describe('the pages of the Performance group', () => {
+const boxOf = (path: string, name: string): string | undefined =>
+  [...(sheets.get(path) ?? '').matchAll(/([^{}]+)\{\s*container:\s*([^;/]+)\//g)]
+    .find((m) => m[2]?.includes(name))?.[1]
+    ?.trim()
+
+describe('the pages about the whole fleet', () => {
   it.each([
+    'failures/FleetFailuresPage',
+    'insights/FleetInsightsPage',
     'trends/FleetTrendsPage',
     'queue/FleetQueuePage',
     'cost/CostPage',
@@ -69,5 +76,9 @@ describe('the pages of the Performance group', () => {
       )
     expect(graph.size).toBeGreaterThan(20)
     expect(missing).toEqual([])
+  })
+  it('keep the narrow layout of a row whatever the order their stylesheets load in', () => {
+    expect(boxOf('/src/features/insights/insights.css', 'rows')).toBe('.ins-list')
+    expect(boxOf('/src/features/insights/fleetInsights.css', 'fleet-insights')).toBe('.ins-list.is-fleet')
   })
 })

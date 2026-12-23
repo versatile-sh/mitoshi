@@ -222,6 +222,7 @@ Every route the team server registers, what it requires and who gets through. "S
 | `GET /metrics` | API token with the scope `metrics` or `ingest` and no repository limits, or an admin session | `admin_settings` | none | denials |
 | `GET /badge/{owner}/{repo}.svg` | none | none | the repositories the configuration lists under [`badges`](CONFIG.md#badges); every other address gets the same `404` | no |
 | `GET /api/config` | optional session | none | repositories listed are the ones the person may read | no |
+| `GET /api/github/budget` | none; a team server answers without a number | none | none | no |
 | `GET /api/auth/providers` | none | none | none | no |
 | `GET /api/runs`, `/api/trends`, `/api/prs`, `/api/prs/page`, `/api/prs/counts`, `/api/pr`, `/api/run/artifacts`, `/api/run/annotations`, `/api/run/diagnosis`, `/api/run/graph` | session, linked | `read_runs` | one repository, per request | decisions |
 | `GET /api/pr/runs`, `/api/pr/files`, `/api/pr/context`, `/api/run/workflow` | session, linked | `read_runs`, and the person's own GitHub account reads the repository (`read_source`) | one repository, per request | decisions |
@@ -238,6 +239,10 @@ Every route the team server registers, what it requires and who gets through. "S
 | `GET /api/run/e2e/compare`, `/api/pr/e2e` | session, linked | `read_runs`; the first line of each error also needs `export` | one repository | decisions |
 | `GET /api/run/interface`, `/api/run/interface/view`, `/api/run/a11y`, `/api/pr/interface` | session, linked | `read_runs`; what an accessibility tool said about an element also needs `export`, in the CSV too | one repository | decisions |
 | `GET /api/stream` | session, linked | `read_runs`, `read_samples`, `read_analysis` | one repository; rechecked every ping interval | decisions |
+| `GET /api/stream?answers=true` | session, never a token | `read_runs` on the repository of each answer | the addresses of the answers this person got, and whether they changed; that something changed in what they follow, without saying what; the session is rechecked every ping interval | none |
+| `GET /api/follows` | session, linked, never a token | `read_runs` | the runs this person follows; each repository is filtered by the same checks | decisions |
+| `POST /api/follows` | session, linked, same-origin, JSON, never a token | `read_runs` | one repository; only the sinks the operator set up that take it, and never one that opens an incident | decisions |
+| `DELETE /api/follows` | session, linked, same-origin, never a token | none | what this person follows, also in a repository they can no longer read | none |
 | `GET /api/overview`, `/api/sync`, `/api/logs`, `/api/findings`, `/api/failures`, `/api/stats`, `/api/queue`, `/api/queue/plan`, `/api/cost`, `/api/cost/window`, `/api/cost/month`, `/api/trends/fleet`, `/api/delivery`, `/api/tuning`, `/api/tuning/whatif`, `/api/tuning/runners`, `/api/tuning/storage`, `/api/tests` | session, linked | `read_runs` (and `read_analysis` for findings and failures) | each repository is filtered by the same checks | decisions |
 | `POST /api/runs/read` | session, linked, same-origin | `read_runs` and `read_analysis` | each repository is filtered by the same checks | decisions |
 | `GET /api/tests/profile`, `/api/tests/history` | session, linked | `read_runs` | each repository is filtered by the same checks | decisions |

@@ -151,9 +151,20 @@ export const isFiltered = (f: TestFilter): boolean =>
 
 const rank = (o: Outcome): number => outcomes.indexOf(o)
 
-/** Tests worst outcome first, then slowest first. */
+const ageRank = (t: E2ETest): number => {
+  if (t.outcome !== 'failed') return 0
+  if (isAside(t)) return 3
+  return t.failure === 'new' ? 0 : t.failure === 'known' ? 2 : 1
+}
+
+/** Tests worst outcome first, of the failures the new ones before the known and those in quarantine last, then slowest first. */
 export const worstTests = (tests: readonly E2ETest[]): E2ETest[] =>
-  tests.toSorted((a, b) => rank(a.outcome) - rank(b.outcome) || (b.duration_ms ?? -1) - (a.duration_ms ?? -1))
+  tests.toSorted(
+    (a, b) =>
+      rank(a.outcome) - rank(b.outcome) ||
+      ageRank(a) - ageRank(b) ||
+      (b.duration_ms ?? -1) - (a.duration_ms ?? -1),
+  )
 
 /** One error with the tests it broke; `more` counts the ones a big run does not list. */
 export type Cause = {
@@ -286,20 +297,12 @@ export const specRows = (specs: readonly E2ESpec[], f: TestFilter): SpecRow[] =>
   )
 }
 
-/** The failed test before and after the one on screen, in the order the causes list them, and its place among them. */
+/** Where a test stands among the failures of a list, in the order of that list, and the failures beside it. */
 export const failureStep = (
-  tests: readonly E2ETest[],
-  groups: readonly FailureGroup[],
+  listed: readonly E2ETest[],
   id: string,
 ): { at: number; total: number; prev: string | null; next: string | null } => {
-  const failed = [
-    ...new Set(
-      causesOf(groups, tests)
-        .flatMap((c) => c.tests)
-        .filter((t) => t.outcome === 'failed')
-        .map((t) => t.id),
-    ),
-  ]
+  const failed = [...new Set(listed.filter((t) => t.outcome === 'failed').map((t) => t.id))]
   const at = failed.indexOf(id)
   const from = at === -1 ? -1 : at
   return {
@@ -378,11 +381,14 @@ export const coverageText = (c: CoverageNote): string | null =>
 
 const asides = new Set(['other_attempt', 'duplicate_test', 'junit_only'])
 
+/** Whether a note tells how the results were counted, and not that some are missing. */
+export const isAsideNote = (reason: string): boolean => asides.has(reason)
+
 /** The notes to show beside one tool, its own and those of the whole run, or beside all of them; what the totals lack comes first. */
 export const notesFor = (notes: readonly CoverageNote[], framework: Framework): CoverageNote[] =>
   notes
     .filter((c) => framework === ALL_TOOLS || c.framework === null || c.framework === framework)
-    .toSorted((a, b) => Number(asides.has(a.reason)) - Number(asides.has(b.reason)))
+    .toSorted((a, b) => Number(isAsideNote(a.reason)) - Number(isAsideNote(b.reason)))
 
 /** What was left out, in words and each thing once. */
 export const notesText = (notes: readonly CoverageNote[]): string[] => [

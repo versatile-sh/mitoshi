@@ -21,6 +21,7 @@ import { pointNames } from './pointNames'
 import { scatterSource } from './sources'
 import type { ScatterPoint, ScatterProps } from './types'
 import { Vacant } from './Vacant'
+import { focusedByKeyboard } from '../../keyboardFocus'
 import './forms.css'
 
 /** The most points drawn; past it the largest stay and the rest is counted beside the chart. */
@@ -55,9 +56,9 @@ const across = (top: number, plot: Plot) => (v: number) =>
 const numberTicks = (kind: AxisKind, ticks: readonly number[]) =>
   ticks.map((t) => ({ t, label: axisLabel(kind, t), major: false }))
 
-/** One mark per thing by two of its numbers, to find the ones that are both slow and fragile; the nearest mark answers the pointer and the arrow keys walk from left to right. */
+/** One mark per thing by two of its numbers, to find the ones that are both slow and fragile; the nearest mark answers the pointer and the arrow keys walk from left to right. `legend` stands on the line of the horizontal axis. */
 export const Scatter = (props: ScatterProps) => {
-  const { label, x, y, points, named } = props
+  const { label, x, y, points, named, legend } = props
   const figure = useChartSource(() => scatterSource(props))
   const [plot, plotRef] = useElementSize()
   const [at, setAt] = useState<string | null>(null)
@@ -137,7 +138,7 @@ export const Scatter = (props: ScatterProps) => {
     onClick: open,
     onKeyDown: keys,
     onFocus: (e: FocusEvent<HTMLDivElement>) => {
-      if (e.currentTarget.matches(':focus-visible')) setAt(placed[0]?.point.id ?? null)
+      if (focusedByKeyboard(e.currentTarget)) setAt(placed[0]?.point.id ?? null)
     },
     onBlur: () => setAt(null),
   }
@@ -196,12 +197,13 @@ export const Scatter = (props: ScatterProps) => {
           </text>
         ))}
       </ChartFrame>
-      <p className="ch-axis-name is-x">
+      <div className="ch-axis-name is-x">
+        {legend}
         {points.length > drawn.length ? (
           <span className="ch-more">{`${points.length - drawn.length} smaller points not drawn`}</span>
         ) : null}
-        {x.label}
-      </p>
+        <span className="ch-axis-end">{x.label}</span>
+      </div>
     </figure>
   )
 }

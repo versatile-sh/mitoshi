@@ -2,16 +2,17 @@ import { href, type Route } from '../app/route'
 import { nameOf, ownerOf } from '../lib/repo'
 import type { Run } from '../model/types'
 import type { IconName } from '../ui'
-import { repoTabIcon, repoTabLabel } from '../features/scope/tabs'
 import { settingsSectionInfos } from '../features/settings/tabs'
 import { navPage, navPageOf } from './nav'
 
 /** The state of a run, drawn in place of the icon of its crumb. */
 export type CrumbState = Pick<Run, 'status' | 'conclusion'>
 
+/** One place in the path; `short` stands for the label on a phone when the page has its whole name under the bar. */
 export type Crumb = {
   key: string
   label: string
+  short?: string
   icon: IconName
   href?: string
   owner?: string
@@ -19,9 +20,9 @@ export type Crumb = {
 }
 
 export type CrumbContext = {
-  jobName?: string | undefined
   runName?: string | undefined
   runState?: CrumbState | undefined
+  prTitle?: string | undefined
 }
 
 const repoCrumb = (repo: string): Crumb => {
@@ -39,17 +40,22 @@ const pageCrumb = (route: Route): Crumb => {
   return { key: 'page', label: item?.label ?? 'Home', icon: item?.icon ?? 'home' }
 }
 
+const reposCrumb = (): Crumb => ({
+  key: 'repos',
+  label: navPage('repos')?.label ?? 'Repositories',
+  icon: 'repo',
+  href: href({ name: 'repos' }),
+})
+
 const buildCrumbs = (route: Route, ctx: CrumbContext): Crumb[] => {
   switch (route.name) {
     case 'repo':
-      return [
-        repoCrumb(route.repo),
-        { key: 'tab', label: repoTabLabel[route.tab], icon: repoTabIcon[route.tab] },
-      ]
+      return [reposCrumb(), repoCrumb(route.repo)]
     case 'run': {
       const run: Crumb = {
         key: 'run',
         label: ctx.runName ?? 'Run',
+        short: 'Run',
         icon: 'workflow',
         ...(ctx.runState ? { state: ctx.runState } : {}),
       }
@@ -61,12 +67,7 @@ const buildCrumbs = (route: Route, ctx: CrumbContext): Crumb[] => {
           { key: 'replay', label: 'Replay', icon: 'play' },
         ]
       }
-      const job: Crumb[] = ctx.jobName ? [{ key: 'job', label: ctx.jobName, icon: 'cpu' }] : []
-      const linked =
-        job.length > 0
-          ? { ...run, href: href({ name: 'run', repo: route.repo, id: route.id, attempt: route.attempt }) }
-          : run
-      return [repoCrumb(route.repo), linked, ...job]
+      return [repoCrumb(route.repo), run]
     }
     case 'pr':
       return [
@@ -77,7 +78,12 @@ const buildCrumbs = (route: Route, ctx: CrumbContext): Crumb[] => {
           icon: 'pr',
           href: href({ name: 'repo', repo: route.repo, tab: 'prs' }),
         },
-        { key: 'pr', label: `#${route.number}`, icon: 'pr' },
+        {
+          key: 'pr',
+          label: ctx.prTitle ? `#${route.number} ${ctx.prTitle}` : `#${route.number}`,
+          short: `#${route.number}`,
+          icon: 'pr',
+        },
       ]
     case 'queue':
     case 'trends':

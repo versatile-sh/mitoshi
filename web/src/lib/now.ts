@@ -1,57 +1,58 @@
 import { useState, useSyncExternalStore } from 'react'
+import { whileSeen } from './whileSeen'
 
-type Clock = {
-  now: number
-  listeners: Set<() => void>
-  timer: ReturnType<typeof setInterval> | null
-  subscribe: (cb: () => void) => () => void
-  snapshot: () => number
-}
+type Clock = { subscribe: (hear: () => void) => () => void; read: () => number }
 
 /** The tick for a reader of `relative()`, whose finest unit is a minute: a faster tick only re-renders what did not change. */
 export const RELATIVE_TICK_MS = 60_000
 
-const clocks = new Map<number, Clock>()
-
-const clockOf = (resolutionMs: number): Clock => {
-  const found = clocks.get(resolutionMs)
-  if (found) return found
-  const clock: Clock = {
-    now: Date.now(),
-    listeners: new Set(),
-    timer: null,
-    subscribe: (cb) => {
-      clock.now = Date.now()
-      clock.listeners.add(cb)
-      clock.timer ??= setInterval(() => {
-        if (document.hidden) return
-        clock.now = Date.now()
-        for (const l of clock.listeners) l()
-      }, resolutionMs)
+/** One timer for everybody who follows the time at the same pace. `read` is its last turn, so a new reader draws nothing again. */
+export const createClock = (resolutionMs: number): Clock => {
+  const hearers = new Set<() => void>()
+  let now = 0
+  let turned = 0
+  let stop: (() => void) | null = null
+  const turn = (): void => {
+    const at = Date.now()
+    if (at - turned < resolutionMs / 2) return
+    turned = at
+    now = at
+    for (const hear of hearers) hear()
+  }
+  return {
+    subscribe: (hear) => {
+      hearers.add(hear)
+      if (stop === null) {
+        turned = Date.now()
+        stop = whileSeen(turn, resolutionMs)
+      }
       return () => {
-        clock.listeners.delete(cb)
-        if (clock.listeners.size === 0 && clock.timer) {
-          clearInterval(clock.timer)
-          clock.timer = null
-        }
+        hearers.delete(hear)
+        if (hearers.size > 0) return
+        stop?.()
+        stop = null
       }
     },
-    snapshot: () => clock.now,
+    read: () => now,
   }
+}
+
+const still: Clock = { subscribe: () => () => {}, read: () => 0 }
+
+const clocks = new Map<number, Clock>()
+
+const clockOf = (resolutionMs: number | null): Clock => {
+  if (resolutionMs === null) return still
+  const clock = clocks.get(resolutionMs) ?? createClock(resolutionMs)
   clocks.set(resolutionMs, clock)
   return clock
 }
 
-const idle = (): (() => void) => () => {}
-
-/** The current time, refreshed every `resolutionMs` (1 s by default); `null` reads it once and never re-renders. */
-export const useNow = (resolutionMs: number | null = 1000): number => {
-  const [once] = useState(Date.now)
-  const clock = clockOf(resolutionMs ?? 1000)
-  const tick = useSyncExternalStore(
-    resolutionMs === null ? idle : clock.subscribe,
-    clock.snapshot,
-    clock.snapshot,
-  )
-  return resolutionMs === null ? once : tick
+/** The current time, refreshed every `resolutionMs`: `RELATIVE_TICK_MS` for a time in words, a second only for one that counts up; `null` reads it once and never re-renders. */
+export const useNow = (resolutionMs: number | null): number => {
+  const [held, setHeld] = useState(() => ({ at: Date.now(), resolutionMs }))
+  const since = held.resolutionMs === resolutionMs ? held : { at: Date.now(), resolutionMs }
+  if (since !== held) setHeld(since)
+  const clock = clockOf(resolutionMs)
+  return Math.max(since.at, useSyncExternalStore(clock.subscribe, clock.read, clock.read))
 }

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { runHref, type TestsFocus } from '../../app/route'
-import { useNow } from '../../lib/now'
+import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { Empty, ErrorState, Note, RelativeTime, RouteLink, Skeleton, Table, Td, Th } from '../../ui'
 import './compare.css'
 import {
@@ -32,7 +32,7 @@ const Fact = ({ name, children }: { name: string; children: ReactNode }) => (
 )
 
 const Facts = ({ c, tool, base }: { c: RunComparison; tool: ToolComparison; base: CompareBase }) => {
-  const now = useNow()
+  const now = useNow(RELATIVE_TICK_MS)
   const link = runHref(
     { repo: c.repo, id: base.run_id, attempt: base.run_attempt },
     { tab: 'tests', tests: { tool: tool.framework } },
@@ -140,6 +140,7 @@ type ComparedListsProps = {
   shown: readonly ShownGroup[]
   place: Place
   to: (id: string) => string
+  open?: string | undefined
   pictures?: (id: string) => number
   none: ReactNode
 }
@@ -151,6 +152,7 @@ export const ComparedLists = ({
   shown,
   place,
   to,
+  open,
   pictures = noPictures,
   none,
 }: ComparedListsProps) => {
@@ -183,6 +185,7 @@ export const ComparedLists = ({
           tools={tools.map((t) => t.framework)}
           branch={c}
           to={(t) => (t.outcome ? to(t.id) : toBase(t))}
+          shown={open}
           pictures={pictures}
         />
       ) : groupsOf(...tools).length > 0 ? (
@@ -205,11 +208,30 @@ export type CompareViewProps = {
   }
   focus: TestsFocus
   to: (id: string) => string
+  open?: string | undefined
   none: ReactNode
 }
 
+const shownGroups = (report: E2ERun, tools: readonly ToolComparison[], focus: TestsFocus): ShownGroup[] => {
+  const here = new Map(report.tests.map((t) => [t.id, t]))
+  return groupsOf(...tools)
+    .map((list): ShownGroup => ({
+      list,
+      kept: isFiltered(focus) ? keptRows(list.tests, focus, here) : null,
+    }))
+    .filter((g) => g.kept?.length !== 0 || isCut(g.list))
+}
+
+/** The tests of this run in the order the comparison lists them. */
+export const comparedOrder = (report: E2ERun, c: RunComparison | undefined, focus: TestsFocus): string[] =>
+  c
+    ? shownGroups(report, comparedTools(c, report.framework), focus).flatMap((g) =>
+        (g.kept ?? g.list.tests).filter((t) => t.outcome !== null).map((t) => t.id),
+      )
+    : []
+
 /** What a run did to its tests against the base: the base with its totals, what may be missing, then each list with the failures that are new on top. */
-export const CompareView = ({ report, answer, focus, to, none }: CompareViewProps) => {
+export const CompareView = ({ report, answer, focus, to, open, none }: CompareViewProps) => {
   const { currentData: c, isError, error, reading, refetch } = answer
   if (!c)
     return isError && !reading ? (
@@ -234,17 +256,14 @@ export const CompareView = ({ report, answer, focus, to, none }: CompareViewProp
       </Empty>
     )
   const here = new Map(report.tests.map((t) => [t.id, t]))
-  const groups = groupsOf(first, ...rest).map((list): ShownGroup => ({
-    list,
-    kept: isFiltered(focus) ? keptRows(list.tests, focus, here) : null,
-  }))
   return (
     <ComparedLists
       c={c}
       tools={[first, ...rest]}
-      shown={groups.filter((g) => g.kept?.length !== 0 || isCut(g.list))}
+      shown={shownGroups(report, [first, ...rest], focus)}
       place="run"
       to={to}
+      open={open}
       pictures={(id) => here.get(id)?.pictures ?? 0}
       none={none}
     />

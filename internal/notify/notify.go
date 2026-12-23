@@ -187,7 +187,7 @@ type FindingInfo struct {
 }
 
 // Payload is the JSON body of a webhook or generic delivery. FindingsUnread says no detector looked at the run, so Findings is empty for want of data.
-// BrokenTests and FlakyRate come only with their own event.
+// BrokenTests, FlakyRate and Followed come only with their own event.
 type Payload struct {
 	Schema         string        `json:"schema"`
 	Event          string        `json:"event"`
@@ -197,6 +197,7 @@ type Payload struct {
 	FindingsUnread bool          `json:"findings_unread,omitempty"`
 	BrokenTests    *BrokenTests  `json:"broken_tests,omitempty"`
 	FlakyRate      *FlakyRate    `json:"flaky_rate,omitempty"`
+	Followed       *FollowedRun  `json:"followed,omitempty"`
 }
 
 const (
@@ -669,8 +670,11 @@ func slackClean(s string, max int) string {
 }
 
 func slackText(p Payload) string {
-	if p.Event == EventTest {
+	switch {
+	case p.Event == EventTest:
 		return testNote
+	case p.Followed != nil:
+		return slackEnd(p)
 	}
 	head := fmt.Sprintf("*%s* %s #%d", slackClean(p.Event, 40), slackClean(p.Run.Repo, 140), p.Run.ID)
 	if p.Run.Workflow != "" {

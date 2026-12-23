@@ -120,13 +120,13 @@
   --duration-out: 150ms;
   --duration-in: 160ms;
   --duration-fast: var(--duration-in);
+  --duration-unseen: 120ms;
   --duration-spin: 900ms;
   --duration-pulse: 1600ms;
   --duration-loop: 1.4s;
   --duration-fetch: 1.2s;
   --duration-stagger: 15ms;
   --duration-settle: 220ms;
-  --duration-page: 260ms;
   --duration-morph: 300ms;
   --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-glide: cubic-bezier(0.45, 0, 0.15, 1);
@@ -146,9 +146,7 @@
   --brand-paper: #f5f5f2;
   --scrim: rgb(14 17 22 / 0.5);
   --tip-delay: 600ms;
-  --live-dot: #8b5cf6;
   --ring-accent: inset 0 0 0 1px var(--accent);
-  --duration-live: 2s;
   --accent-fill: #7044e0;
   --accent-hover: #5f35cf;
   --accent-on-fill: #ffffff;
@@ -173,9 +171,10 @@
   --line: #e6e6ea;
   --line-strong: #c6c6cd;
   --dot: rgb(20 20 28 / 0.1);
-  --hit: #0b7285;
+  --hit: #0a7f72;
   --miss: #ad4808;
-  --work: #6d43d8;
+  --work: #2563eb;
+  --live: #12306b;
   --idle: #b3b4bb;
   --thumb: #a6a7af;
   --track: #eeeef1;
@@ -186,7 +185,7 @@
   --mist: #ebebef;
   --code-surface: color-mix(in srgb, var(--mist) 55%, var(--raised));
   --success: #1a7642;
-  --failure: #c8232f;
+  --failure: #be0d1f;
   --running: #1f63d6;
   --queued: #855700;
   --control-line: #7f8089;
@@ -197,13 +196,11 @@
   --accent-line: var(--accent);
   --focus: var(--accent);
   --accent-soft: rgb(20 20 28 / 0.08);
-  --live-accent: var(--accent);
-  --live-soft: rgb(98 52 206 / 0.16);
   --ok: #1a7642;
   --ok-soft: #e2f3e8;
   --warn: var(--queued);
   --warn-soft: #fbefd2;
-  --danger: #c8232f;
+  --danger: #be0d1f;
   --danger-soft: #fce8ea;
   --info: var(--running);
   --info-soft: #e4edfb;
@@ -212,7 +209,6 @@
   --tip-fg: #f4f4f6;
   --shadow-pop: 0 0 0 1px rgb(20 20 28 / 0.08), 0 8px 24px rgb(20 20 28 / 0.12);
   --shadow-key: none;
-  --shimmer: rgb(255 255 255 / 0.35);
   --viz-1: #2e78ad;
   --viz-2: #673cc3;
   --viz-3: #939400;
@@ -246,8 +242,12 @@
   --syn-comment: var(--muted);
   --diff-add: var(--ok-soft);
   --diff-del: var(--danger-soft);
-  --menu-bg: #f9f9fa;
+  --menu-bg: #f6f6f8;
+  --menu-line: #dfdfe5;
+  --menu-control: #ffffff;
+  --menu-edge: #d9d9e0;
   --control: #f7f7f8;
+  --control-hover: color-mix(in srgb, var(--fg) 8%, var(--control));
   --control-edge: #dcdce2;
   --shadow-side: 0 1px 2px rgb(20 20 28 / 0.05);
 }
@@ -263,9 +263,10 @@
   --line: #1f1f21;
   --line-strong: #36363a;
   --dot: rgb(255 255 255 / 0.07);
-  --hit: #45c8d8;
+  --hit: #3fd6c0;
   --miss: #f08c4a;
-  --work: #a78bfa;
+  --work: #4c82f7;
+  --live: #a9d3ff;
   --idle: #5b5c63;
   --thumb: #4a4a50;
   --track: #0d0d0f;
@@ -276,7 +277,7 @@
   --mist: #1c1c1f;
   --code-surface: color-mix(in srgb, var(--mist) 70%, var(--sunken));
   --success: #45b36b;
-  --failure: #f7616a;
+  --failure: #f7616c;
   --running: #4fa8ff;
   --queued: #e5ab3a;
   --control-line: #6e6f77;
@@ -287,14 +288,12 @@
   --accent-line: #8b5cf6;
   --focus: #9b74ff;
   --accent-soft: rgb(255 255 255 / 0.1);
-  --live-accent: var(--accent);
-  --live-soft: rgb(139 92 246 / 0.24);
   --ok: var(--success);
   --ok-soft: rgb(69 179 107 / 0.15);
   --warn: var(--queued);
   --warn-soft: rgb(229 171 58 / 0.14);
-  --danger: #f7616a;
-  --danger-soft: rgb(247 97 106 / 0.15);
+  --danger: #f7616c;
+  --danger-soft: rgb(247 97 108 / 0.15);
   --info: var(--running);
   --info-soft: rgb(79 168 255 / 0.15);
   --neutral-soft: rgb(255 255 255 / 0.08);
@@ -302,7 +301,6 @@
   --tip-fg: #f0f0f2;
   --shadow-pop: 0 0 0 1px #27272a, 0 12px 32px rgb(0 0 0 / 0.7);
   --shadow-key: none;
-  --shimmer: rgb(255 255 255 / 0.12);
   --viz-1: #639df6;
   --viz-2: #814bc0;
   --viz-3: #b69902;
@@ -336,8 +334,12 @@
   --syn-comment: var(--muted);
   --diff-add: var(--ok-soft);
   --diff-del: var(--danger-soft);
-  --menu-bg: #0a0a0b;
+  --menu-bg: #151517;
+  --menu-line: #2d2d32;
+  --menu-control: #1e1e21;
+  --menu-edge: #38383e;
   --control: #131314;
+  --control-hover: color-mix(in srgb, var(--fg) 8%, var(--control));
   --control-edge: #27272a;
-  --shadow-side: none;
+  --shadow-side: 0 0 #0000;
 }

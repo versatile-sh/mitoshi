@@ -1,119 +1,42 @@
-import { href, runHref } from '../../app/route'
+import { useState } from 'react'
+import { href } from '../../app/route'
 import { plural, relative, shortSha } from '../../lib/format'
-import { useRoomForLists } from '../../lib/media'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { isNotFound } from '../../lib/problem'
-import { runIdLabel } from '../../lib/runName'
 import {
   Cell,
   ClipLink,
   ErrorState,
   Icon,
-  LinkButton,
+  Menu,
+  MenuItem,
   Page,
+  Popover,
   RelativeTime,
-  RouteLink,
   Skeleton,
   Stat,
   StatGrid,
   Table,
   Td,
   Th,
-  Tooltip,
 } from '../../ui'
 import '../bounded.css'
 import { ClipText } from '../fleet/ClipText'
-import { GuidedEmpty, routeAction } from '../onboarding/empty'
-import { CsvButton } from './csv'
 import { quarantineTarget } from '../flaky/quarantine'
-import { QuarantineButton } from '../flaky/Quarantining'
+import { QuarantineDialog, useAside } from '../flaky/Quarantining'
+import { GuidedEmpty, routeAction } from '../onboarding/empty'
+import { saveCsv } from './csv'
 import { ms, outcomeLabel, placeOf, share, titleOf } from './derive'
 import { useE2eHistoryQuery } from './e2eApi'
 import './e2e.css'
-import { Missing, OutcomeIcon, outcomeIcon, RowFlag, RowName, Took } from './parts'
+import './history.css'
+import { OpenHead } from './OpenHead'
+import { Missing, OutcomeIcon, RowFlag, RowName, StatMarks, Took } from './parts'
+import { pastRun, PastStrip, runName, sameResult, STRIP_RESULTS, type PastProps } from './PastStrip'
 import { fullReport, sentences } from './stacks'
 import type { E2EHistory, PastResult, TestStat } from './types'
 
-const SHOWN = 60
-
-const runOf = (repo: string, r: PastResult, test: string): string =>
-  runHref({ repo, id: r.run_id, attempt: r.run_attempt }, { tab: 'tests', tests: { test } })
-
-/** The workflow and number of a run, or its id when it has no number. */
-export const runName = (r: Pick<PastResult, 'workflow' | 'run_number' | 'run_id'>): string =>
-  [r.workflow, r.run_number ? `#${r.run_number}` : runIdLabel(r.run_id)].filter(Boolean).join(' ')
-
-const same = (a: PastResult, b: PastResult | null): boolean =>
-  b !== null && a.run_id === b.run_id && a.run_attempt === b.run_attempt
-
-type PastProps = {
-  repo: string
-  test: string
-  results: readonly PastResult[]
-  first: PastResult | null
-}
-
-/** The past results of a test as columns on a time axis: height for the duration, icon and colour for the result, a flag on the `first` of the present failures. */
-export const PastStrip = ({ repo, test, results, first, median }: PastProps & { median: number | null }) => {
-  const shown = results.slice(0, SHOWN)
-  const times = shown.flatMap((r) => r.duration_ms ?? [])
-  const top = Math.max(1, ...times)
-  return (
-    <figure className="e2e-strip">
-      <figcaption className="e2e-strip-key">
-        <span className="muted">
-          {shown.length < results.length
-            ? `The newest ${shown.length} results`
-            : plural(shown.length, 'result')}
-          , the newest on the right. {times.length ? 'The height is the duration.' : 'None has a duration.'}
-        </span>
-        {times.length ? <span className="mono muted">Highest {ms(top)}</span> : null}
-      </figcaption>
-      <div className="e2e-strip-scroll" aria-hidden>
-        <div
-          className="e2e-strip-bars"
-          {...(median === null
-            ? {}
-            : { style: { ['--median' as string]: `${Math.min(100, (100 * median) / top)}%` } })}
-        >
-          {shown.map((r) => (
-            <Tooltip
-              key={`${r.run_id}/${r.run_attempt}`}
-              title={`${outcomeLabel[r.outcome]}${same(r, first) ? ', first of the present failures' : ''}`}
-              description={[
-                runName(r),
-                `${r.branch} ${shortSha(r.sha)}`.trim(),
-                r.duration_ms === null ? 'no duration' : ms(r.duration_ms),
-              ].join(' · ')}
-            >
-              {(bind) => (
-                <RouteLink
-                  to={runOf(repo, r, test)}
-                  tabIndex={-1}
-                  className={`e2e-result-bar is-${r.outcome}`}
-                  onPointerEnter={bind.onPointerEnter}
-                  onPointerLeave={bind.onPointerLeave}
-                >
-                  <span className="e2e-result-flag">
-                    {same(r, first) ? <Icon name="flag" size={12} /> : null}
-                  </span>
-                  <span className="e2e-result-plot">
-                    <span style={{ blockSize: `${Math.max(4, (100 * (r.duration_ms ?? 0)) / top)}%` }} />
-                  </span>
-                  <Icon name={outcomeIcon[r.outcome]} size={12} />
-                </RouteLink>
-              )}
-            </Tooltip>
-          ))}
-        </div>
-      </div>
-      <span className="visually-hidden">
-        Of the shown results, {shown.filter((r) => r.outcome === 'failed').length} failed. The table below
-        lists each one.
-      </span>
-    </figure>
-  )
-}
+export { PastStrip }
 
 const Projects = ({ rows, current }: { rows: readonly TestStat[]; current: string }) => (
   <Table className="ln-table e2e-table" label="The same test under each project" sticky>
@@ -169,11 +92,13 @@ const Projects = ({ rows, current }: { rows: readonly TestStat[]; current: strin
   </Table>
 )
 
+const neverRan = (r: PastResult): boolean => r.outcome === 'skipped' || r.outcome === 'not_run'
+
 /** The past results of a test, newest first; a row opens the test in that run and `how` says why a count of attempts is absent. */
 export const PastResults = ({ repo, test, results, first, how }: PastProps & { how: string }) => {
   const now = useNow(RELATIVE_TICK_MS)
   return (
-    <Table className="ln-table e2e-table" label="Every result of this test" sticky>
+    <Table className="ln-table e2e-table e2e-past-list" label="Every result of this test" sticky>
       <thead>
         <tr>
           <Th>Run</Th>
@@ -196,14 +121,14 @@ export const PastResults = ({ repo, test, results, first, how }: PastProps & { h
               <span className="dt-cell">
                 <OutcomeIcon outcome={r.outcome} />
                 <RowName
-                  to={runOf(repo, r, test)}
+                  to={pastRun(repo, r, test)}
                   tip={`${runName(r)}, ${outcomeLabel[r.outcome].toLowerCase()}${r.branch ? ` on ${r.branch}` : ''}`}
                   trail={r.branch}
                   sub={[r.branch, shortSha(r.sha)].filter(Boolean).join(' · ')}
                 >
                   <span>{runName(r)}</span>
                 </RowName>
-                {same(r, first) ? (
+                {sameResult(r, first) ? (
                   <RowFlag icon="flag" tone="danger">
                     First failure: the oldest result of the failures the test is in now.
                   </RowFlag>
@@ -214,10 +139,10 @@ export const PastResults = ({ repo, test, results, first, how }: PastProps & { h
               {shortSha(r.sha) || '–'}
             </Td>
             <Td label="Attempts" className="col-num mono e2e-opt-attempts">
-              {r.retries === null ? <Missing how={how} /> : r.retries + 1}
+              {neverRan(r) ? '–' : r.retries === null ? <Missing how={how} /> : r.retries + 1}
             </Td>
             <Td label="Duration" className="col-num mono">
-              <Took value={r.duration_ms} />
+              {neverRan(r) ? '–' : <Took value={r.duration_ms} />}
             </Td>
             <Td label="When" className="col-num mono">
               {r.at ? <RelativeTime at={r.at} now={now} /> : '–'}
@@ -226,6 +151,55 @@ export const PastResults = ({ repo, test, results, first, how }: PastProps & { h
         ))}
       </tbody>
     </Table>
+  )
+}
+
+const mixedText = (n: number): string =>
+  n === 0 ? 'no commit both passed and failed' : `${plural(n, 'commit')} both passed and failed`
+
+const HistoryMenu = ({ repo, test: t }: { repo: string; test: TestStat }) => {
+  const { aside, reason, off, act } = useAside(repo, t.quarantine)
+  const [asking, setAsking] = useState(false)
+  return (
+    <>
+      <Popover
+        label="More about this test"
+        placement="end"
+        caret={false}
+        triggerClassName="is-quiet"
+        trigger={<Icon name="more" size={16} />}
+      >
+        {(close) => (
+          <div className="e2e-issue">
+            <Menu label="More about this test">
+              <MenuItem
+                icon="flag"
+                disabled={off}
+                onSelect={() => {
+                  close()
+                  act(() => setAsking(true))
+                }}
+              >
+                {aside ? 'Lift quarantine' : 'Quarantine this test'}
+              </MenuItem>
+              <MenuItem
+                icon="download"
+                onSelect={() => {
+                  close()
+                  saveCsv({ path: 'e2e/history', params: { repo, test: t.id } })
+                }}
+              >
+                Save the results as CSV
+              </MenuItem>
+            </Menu>
+            {reason ? <p className="e2e-issue-note">{reason}</p> : null}
+          </div>
+        )}
+      </Popover>
+      {asking ? (
+        <QuarantineDialog target={quarantineTarget(repo, t)} onClose={() => setAsking(false)} />
+      ) : null}
+    </>
   )
 }
 
@@ -253,7 +227,7 @@ const Figures = ({ data }: { data: E2EHistory }) => {
             )
           }
           {...(first
-            ? { drill: { to: runOf(data.repo, first, t.id), label: 'Open the run of the first failure' } }
+            ? { drill: { to: pastRun(data.repo, first, t.id), label: 'Open the run of the first failure' } }
             : {})}
         />
         <Stat
@@ -269,7 +243,7 @@ const Figures = ({ data }: { data: E2EHistory }) => {
           info="Runs where the test failed and then passed on a retry. A commit that separate runs both failed and passed is a second sign, counted apart."
           {...(t.flaky === null
             ? { off: sentences('Not available.', fullReport(t.framework)) }
-            : { value: String(t.flaky), sub: `${plural(t.mixed_commits, 'commit')} with mixed results` })}
+            : { value: String(t.flaky), sub: mixedText(t.mixed_commits) })}
         />
         <Stat
           id="e2e-duration"
@@ -288,15 +262,9 @@ const Figures = ({ data }: { data: E2EHistory }) => {
 export const TestHistory = ({ repo, test }: { repo: string; test: string }) => {
   const { data, currentData, isError, error, refetch } = useE2eHistoryQuery({ repo, test })
   const shown = currentData ?? (data?.repo === repo ? data : undefined)
-  const room = useRoomForLists()
-  const back = (
-    <LinkButton href={href({ name: 'e2e', repo, tab: 'tests' })} icon="arrow-left">
-      Tests of this repository
-    </LinkButton>
-  )
   if (!shown)
     return (
-      <Page title="Test history" subtitle={repo} width="wide" actions={back}>
+      <Page title="Test history" width="wide">
         <div className="page-body">
           <Cell title="Results over time" size="grow" body="list">
             {isError && isNotFound(error) ? (
@@ -316,52 +284,56 @@ export const TestHistory = ({ repo, test }: { repo: string; test: string }) => {
     )
   const t = shown.test
   const past = { repo, test: t.id, results: shown.results, first: shown.first_failing }
+  const compared = shown.projects.length > 1
   return (
-    <Page
-      title={titleOf(t)}
-      subtitle={[...placeOf(t), repo].join(' · ')}
-      width="wide"
-      actions={
-        <>
-          {back}
-          <QuarantineButton target={quarantineTarget(repo, t)} held={t.quarantine} />
-        </>
-      }
-    >
+    <Page title={titleOf(t)} width="wide">
       <div className="page-body fill-host">
+        <OpenHead
+          icon={<OutcomeIcon outcome={t.last_outcome} />}
+          name={
+            <span className="e2e-title" aria-hidden>
+              {titleOf(t)}
+            </span>
+          }
+          marks={<StatMarks test={t} />}
+          place={placeOf(t).join(' · ')}
+          menu={<HistoryMenu repo={repo} test={t} />}
+        />
         <Figures data={shown} />
-        <Cell
-          id="e2e-over-time"
-          size="s"
-          title="Results over time"
-          info="One column a run: its height is the duration, its icon and colour the result. The dashed line is the median and the flag marks the first of the present failures."
-        >
-          <PastStrip {...past} median={t.p50_ms} />
-        </Cell>
-        <div className={`panel-frame${room ? '' : ' is-whole'} e2e-history-lists`}>
+        <div className={compared ? 'panel-frame e2e-history is-compared' : 'panel-frame e2e-history'}>
+          <div>
+            <Cell
+              id="e2e-over-time"
+              size="flow"
+              reason="A drawing of one height."
+              title="Results over time"
+              meta={shown.results.length > STRIP_RESULTS ? `the newest ${STRIP_RESULTS} runs` : undefined}
+              info="One column for each run, the newest at the end. Its height is the duration and its colour the result. The line across is the median, and the flag marks the first of the present failures."
+            >
+              <PastStrip {...past} median={t.p50_ms} />
+            </Cell>
+            {compared ? (
+              <Cell
+                id="e2e-projects"
+                size="fill"
+                body="list"
+                scroll
+                title="Projects compared"
+                info="The same test under each browser or project. A failure in one project only points at that browser."
+              >
+                <Projects rows={shown.projects} current={t.id} />
+              </Cell>
+            ) : null}
+          </div>
           <Cell
             id="e2e-results"
-            size={room ? 'fill' : 'grow'}
+            size="fill"
             body="list"
             scroll
             title="Results"
-            meta={
-              shown.truncated ? `the newest ${shown.results.length}` : plural(shown.results.length, 'result')
-            }
-            actions={<CsvButton path="e2e/history" params={{ repo, test }} name="the results of this test" />}
+            meta={`${shown.truncated ? 'the newest ' : ''}${plural(shown.results.length, 'run')}`}
           >
             <PastResults {...past} how={sentences('No report could tell.', fullReport(t.framework))} />
-          </Cell>
-          <Cell
-            id="e2e-projects"
-            size={room ? 'fill' : 'grow'}
-            body="list"
-            scroll
-            title="Projects compared"
-            meta={plural(shown.projects.length, 'project')}
-            info="The same test under each browser or project. A failure in one project only points at that browser."
-          >
-            <Projects rows={shown.projects} current={t.id} />
           </Cell>
         </div>
       </div>

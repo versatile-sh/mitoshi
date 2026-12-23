@@ -78,6 +78,7 @@ func (d *DiagSource) PullOfRun(ctx context.Context, run model.Run) (model.RunPul
 	if len(named) > 0 {
 		return named[0], true, nil
 	}
+	ctx = quietAfter(ctx, run)
 	if strings.HasPrefix(run.Event, "pull_request") && w.HeadRepository.Owner.Login != "" {
 		return d.pullOfHead(ctx, base, w.HeadRepository.Owner.Login, run)
 	}
@@ -122,7 +123,7 @@ func (d *DiagSource) RunsBefore(ctx context.Context, run model.Run, branch strin
 	q := url.Values{
 		"branch": {branch}, "status": {string(model.StatusCompleted)}, "created": {"<" + run.CreatedAt.UTC().Format(time.RFC3339)}, "per_page": {strconv.Itoa(runsBeforePage)},
 	}
-	raw, err := d.sameWorkflow(ctx, run, q)
+	raw, err := d.sameWorkflow(quietAfter(ctx, run), run, q)
 	if err != nil {
 		return nil, err
 	}

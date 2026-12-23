@@ -197,6 +197,24 @@ describe('worstTests', () => {
     ]
     expect(worstTests(tests).map((t) => t.id)).toEqual(['F', 'f', 'untimed', 'k', 'n', 's', 'p'])
   })
+
+  it('puts a new failure before a slower known one, and one in quarantine last', () => {
+    const quarantine = {
+      repo: 'o/r',
+      suite: 'a',
+      name: 'a',
+      actor: 'ana',
+      at: '2026-11-28T10:00:00Z',
+      expired: false,
+    }
+    const tests = [
+      e2eTest({ id: 'aside', outcome: 'failed', duration_ms: 90, quarantine }),
+      e2eTest({ id: 'known', outcome: 'failed', duration_ms: 80, failure: 'known' }),
+      e2eTest({ id: 'unknown', outcome: 'failed', duration_ms: 70 }),
+      e2eTest({ id: 'new', outcome: 'failed', duration_ms: 10, failure: 'new' }),
+    ]
+    expect(worstTests(tests).map((t) => t.id)).toEqual(['new', 'unknown', 'known', 'aside'])
+  })
 })
 
 describe('causesOf', () => {
@@ -319,23 +337,25 @@ describe('keptText', () => {
 })
 
 describe('failureStep', () => {
-  const tests = ['f1', 'f2', 'f3']
-    .map((id) => e2eTest({ id, outcome: 'failed' as const }))
-    .concat(e2eTest({ id: 'ok' }))
-  const groups = [group('A', ['f1', 'f2']), group('B', ['f3'])]
+  const listed = [
+    e2eTest({ id: 'f2', outcome: 'failed' }),
+    e2eTest({ id: 'ok' }),
+    e2eTest({ id: 'f1', outcome: 'failed' }),
+    e2eTest({ id: 'f3', outcome: 'failed' }),
+  ]
 
-  it('steps through the failed tests in the order the causes list them', () => {
-    expect(failureStep(tests, groups, 'f2')).toEqual({ at: 2, total: 3, prev: 'f1', next: 'f3' })
-    expect(failureStep(tests, groups, 'f1')).toMatchObject({ prev: null, next: 'f2' })
-    expect(failureStep(tests, groups, 'f3')).toMatchObject({ prev: 'f2', next: null })
+  it('steps through the failed tests in the order of the list on screen', () => {
+    expect(failureStep(listed, 'f1')).toEqual({ at: 2, total: 3, prev: 'f2', next: 'f3' })
+    expect(failureStep(listed, 'f2')).toMatchObject({ prev: null, next: 'f1' })
+    expect(failureStep(listed, 'f3')).toMatchObject({ prev: 'f1', next: null })
   })
 
   it('leads from a test that passed to the first failure', () => {
-    expect(failureStep(tests, groups, 'ok')).toEqual({ at: 0, total: 3, prev: null, next: 'f1' })
+    expect(failureStep(listed, 'ok')).toEqual({ at: 0, total: 3, prev: null, next: 'f2' })
   })
 
   it('counts a test once when two causes list it', () => {
-    expect(failureStep(tests, [...groups, group('C', ['f1'])], 'f1').total).toBe(3)
+    expect(failureStep([...listed, ...listed], 'f2').total).toBe(3)
   })
 })
 

@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vite-plus/test'
 import type { PaletteItem } from './Palette'
 import { paletteSectionKey, paletteSections } from './paletteSections'
 
-const item = (id: string, group: string): PaletteItem => ({ id, group, label: id, icon: 'home', onSelect: () => {} })
+const item = (id: string, group: string): PaletteItem => ({
+  id,
+  group,
+  label: id,
+  icon: 'home',
+  onSelect: () => {},
+})
 
 describe('paletteSections', () => {
   describe('with a ranking that interleaves two groups', () => {

@@ -12,6 +12,7 @@ export type LayoutCheck =
   | 'unbounded-panel'
   | 'bottom-gap'
   | 'double-scroll'
+  | 'phantom-scrollbar'
   | 'prose-hscroll'
   | 'row-overlap'
   | 'empty-band'
@@ -326,10 +327,11 @@ export const layoutChecks = (): LayoutResult => {
   document.body.appendChild(probe)
   const largestBody = probe.getBoundingClientRect().height
   probe.remove()
+  const stacked = 52 * parseFloat(getComputedStyle(document.documentElement).fontSize)
   for (const el of all) {
     if (!el.matches('.cell') || el.closest(IGNORE) || el.matches(':fullscreen')) continue
     const body = [...el.children].find((c) => c.classList.contains('cell-body'))
-    if (!body) continue
+    if (!body || (el.closest('.page')?.clientWidth ?? Infinity) < stacked) continue
     const rect = el.getBoundingClientRect()
     if (el.getAttribute('data-panel-size') === 'grow') continue
     if (el.getAttribute('data-panel-size') === 'flow') {
@@ -404,6 +406,14 @@ export const layoutChecks = (): LayoutResult => {
       else rows.push({ top: it.r.top, items: [it] })
     }
     const end = (row: (typeof rows)[number]): number => Math.max(...row.items.map((i) => i.r.right))
+    const columnEnd = ({ r: first }: (typeof items)[number]): number =>
+      items.reduce(
+        (bottom, { r }) =>
+          r.left < first.right && r.right > first.left && r.top >= bottom - TOL && r.top < bottom + BAND
+            ? r.bottom
+            : bottom,
+        first.bottom,
+      )
     const reaching = rows.filter((row) => end(row) >= right - 8)
     const packed = ccs.display === 'grid' || ccs.display === 'flex' || ccs.display === 'inline-flex'
     for (const row of rows) {
@@ -423,12 +433,13 @@ export const layoutChecks = (): LayoutResult => {
         continue
       const heights = row.items.map((i) => i.r.height)
       const diff = Math.max(...heights) - Math.min(...heights)
-      if (diff > HEIGHT_TOL)
+      const ends = row.items.map(columnEnd)
+      if (diff > HEIGHT_TOL && Math.max(...ends) - Math.min(...ends) > HEIGHT_TOL)
         add(
           'row-height-mismatch',
           container,
           diff,
-          `panels in one row differ in height by ${Math.round(diff)}px: a row shares one height`,
+          `panels in one row differ in height by ${Math.round(diff)}px: a row shares one height, and a tall panel ends with the ones stacked beside it`,
         )
     }
   }
@@ -528,10 +539,19 @@ export const layoutChecks = (): LayoutResult => {
       )
     content.scrollTop = previous
     const wide = 60 * parseFloat(getComputedStyle(document.documentElement).fontSize)
-    if (overflowing && content.clientWidth >= wide) {
+    const rail = document.querySelector('.page-rail')
+    if (rail && !overflowing && getComputedStyle(rail).visibility !== 'hidden')
+      add(
+        'phantom-scrollbar',
+        rail,
+        rail.getBoundingClientRect().height,
+        'the scrollbar of the page shows although the page has nothing to scroll',
+      )
+    if (overflowing) {
+      const roomy = content.clientWidth >= wide
       const inner = all.filter(
         (el) =>
-          el.closest('.cell') !== null &&
+          (roomy ? el.closest('.cell') !== null : el.matches('.cell-body')) &&
           content.contains(el) &&
           el.clientHeight > 0 &&
           el.scrollHeight > el.clientHeight + TOL &&
@@ -542,7 +562,7 @@ export const layoutChecks = (): LayoutResult => {
           'double-scroll',
           el,
           el.scrollHeight - el.clientHeight,
-          `scrolls inside its panel while the page scrolls ${Math.round(content.scrollHeight - content.clientHeight)}px; share the screen in a .panel-frame, or show the whole list`,
+          `scrolls inside its panel while the page scrolls ${Math.round(content.scrollHeight - content.clientHeight)}px; share the screen in a .panel-frame, or show the whole list; under 52rem of page every panel shows all it has`,
         )
     }
     if (!overflowing) {

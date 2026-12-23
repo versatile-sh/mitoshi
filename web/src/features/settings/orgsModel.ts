@@ -45,7 +45,8 @@ export const toggled = (selected: string[], login: string, on: boolean): string[
     : selected.filter((s) => !same(s, login))
 
 /** The choice that names every listed owner, what turning "show every organization" off keeps. */
-export const everyOwner = (owners: OrgOwner[]): string[] => owners.map((o) => o.login.toLowerCase()).toSorted()
+export const everyOwner = (owners: OrgOwner[]): string[] =>
+  owners.map((o) => o.login.toLowerCase()).toSorted()
 
 /** Whether the first run still has to ask: more than one owner, nothing chosen, nothing fixed by the server. */
 export const needsChoice = (doc: OrgsDoc | null | undefined): boolean =>
@@ -53,3 +54,9 @@ export const needsChoice = (doc: OrgsDoc | null | undefined): boolean =>
 
 /** Repository count with a plus sign when the list was cut short. */
 export const countLabel = (repos: number, partial: boolean): string => `${repos}${partial ? '+' : ''}`
+
+/** How many organizations a choice adds or leaves out; going to or from every organization is one change. */
+export const changedOwners = (saved: string[], next: string[]): number => {
+  if (saved.length === 0 || next.length === 0) return saved.length === next.length ? 0 : 1
+  return next.filter((o) => !isTicked(saved, o)).length + saved.filter((o) => !isTicked(next, o)).length
+}

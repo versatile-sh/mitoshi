@@ -1,5 +1,7 @@
 import { approx, bytes, duration, metric, pct, ratio, usd } from '../../lib/format'
-import type { Finding, Metric, Severity } from '../../model/types'
+import { stepLabel } from '../../model/read'
+import type { Analysis, Finding, Metric, Severity } from '../../model/types'
+import { happenedOf } from '../insights/explain'
 
 export const SEVERITY_RANK: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 }
 
@@ -18,7 +20,7 @@ const LABELS: Record<string, string> = {
   setup_s: 'Setup time',
   job_s: 'Job time',
   share: 'Share of the job',
-  step_s: 'Longest step',
+  step_s: 'Step time',
   total_step_s: 'All copies together',
   duration_s: 'Job time',
   elapsed: 'Time so far',
@@ -57,10 +59,10 @@ const LABELS: Record<string, string> = {
   write: 'Data written',
 }
 
-const humanize = (key: string): string => {
-  const words = key.replace(/_s$/, '').replace(/_/g, ' ')
-  return words.charAt(0).toUpperCase() + words.slice(1)
-}
+/** The text with a capital at its start. */
+export const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
+
+const humanize = (key: string): string => sentence(key.replace(/_s$/, '').replace(/_/g, ' '))
 
 export const labelOf = (key: string): string => {
   if (key.startsWith('billed_min_')) return `Billed minutes, ${key.slice('billed_min_'.length)}`
@@ -91,21 +93,88 @@ const OS_NAMES: [RegExp, string][] = [
   [/ubuntu|linux/i, 'Linux'],
 ]
 
+const LONG_SECONDS = /\b(\d{3,}(?:\.\d+)?) s\b/g
+
+const ONE_OF_MANY = /\b1 (job|shard|sample|run|minute|time)s\b/g
+
+/** A sentence of the analysis in the words of the page: 100 seconds or more as minutes, one job is a job, and no names of counters. */
+export const readable = (text: string): string =>
+  text
+    .replace(LONG_SECONDS, (_, s: string) => duration(Number(s)))
+    .replace(ONE_OF_MANY, '1 $1')
+    .replace(/\bpsi_(\w+)/g, '$1 pressure')
+    .replace(/ >= /g, ' at least ')
+
+const FIGURE = /\$?\d+(?:[.,]\d+)*(?:h \d+m|m \d+s|s\b|[%×])?/g
+
+const figuresOf = (text: string): string[] => text.match(FIGURE) ?? []
+
+/** Whether a text brings a figure, or a sentence, that was not said yet. */
+export const isNews = (text: string, said: string): boolean => {
+  const figures = figuresOf(text)
+  if (figures.length === 0) return !said.includes(text.replace(/\.$/, ''))
+  const known = new Set(figuresOf(said))
+  return figures.some((x) => !known.has(x))
+}
+
+/** Where a finding is, in the words of the workflow: its job and step, the chain of jobs, the runners, or the whole run. */
+export const placeOf = (f: Finding): string => {
+  const said = f.untrusted ?? {}
+  if (said['path']) return said['path'].split(' > ').join(', then ')
+  if (said['slowest_job']) return `Slowest: ${said['slowest_job']}`
+  if (said['worst_job']) return `Longest wait: ${said['worst_job']}`
+  const line = f.evidence?.['line']?.v
+  const file = said['file'] ? `${said['file']}${line ? `:${line}` : ''}` : ''
+  const inside = said['step'] ? stepLabel(said['step']).text : file || said['subject'] || ''
+  const parts = [said['jobs'] || said['job'] || '', inside].filter(Boolean)
+  if (parts.length) return parts.join(' · ')
+  if (f.target === 'run') return 'Whole run'
+  const label = /^runner:(.+)$/.exec(f.target)?.[1]
+  return label ? `${label} runners` : f.target
+}
+
+/** One sentence on what happened: the message of a failure, else the words of the check. */
+export const leadOf = (f: Finding): string => {
+  const message = f.untrusted?.['message']
+  if (message) return message
+  const wall = f.evidence?.['wall_s']
+  if (f.detector === 'PAR002' && f.evidence?.['jobs']?.v === 1 && wall)
+    return `One job ran up to the end of the ${metric(wall)} run. Only this job decides when the run ends.`
+  return readable(happenedOf(f))
+}
+
+export type Gap = { reason: string; checks: string[] }
+
+/** What the analysis could not judge, one entry per reason. */
+export const gapsOf = (
+  skipped: Analysis['coverage']['skipped'],
+  names: Readonly<Record<string, string>>,
+): Gap[] => {
+  const by = new Map<string, string[]>()
+  for (const { id, reason } of skipped ?? []) by.set(reason, [...(by.get(reason) ?? []), names[id] ?? id])
+  return Array.from(by, ([reason, checks]) => ({ reason, checks }))
+}
+
+/** What was found, without the place, for a row that says the place beside it. */
+export const findingTitle = (f: Finding): string => {
+  if (f.detector !== 'PAR001') return readable(f.title)
+  const os = OS_NAMES.find(([re]) => re.test(f.target))?.[1]
+  if (os) return `${os} shards are unbalanced`
+  return /shard/i.test(f.target) ? `${f.target} is unbalanced` : `${f.target} shards are unbalanced`
+}
+
+/** What was found and, for a slowdown, in which job and step. */
 export const plainTitle = (f: Finding): string => {
-  if (f.detector === 'PAR001') {
-    const os = OS_NAMES.find(([re]) => re.test(f.target))?.[1]
-    return `${os ?? f.target} shards are unbalanced`
-  }
+  const title = findingTitle(f)
   const job = f.detector === 'REG001' ? f.untrusted?.['job'] : undefined
-  if (job) {
-    const step = f.untrusted?.['step']
-    return `${f.title}: ${job}${step ? `, step ${step}` : ''}`
-  }
-  return f.title
+  if (!job) return title
+  const step = f.untrusted?.['step']
+  return `${title}: ${job}${step ? `, step ${step}` : ''}`
 }
 
 export type Side = { label: string; v: number; u: string; text: string }
 
+/** A measured value and the one it is held against, on one scale. */
 export type Compare = {
   now: Side
   ideal: Side

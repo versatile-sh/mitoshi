@@ -301,7 +301,7 @@ const Model = ({ repo, workflow, edits: texts }: { repo: string; workflow: strin
   const edits = useMemo(() => editsOf(texts), [texts])
   const result = useWhatIf(repo, workflow, sample ? [] : edits.map(editText))
   const data = result.data?.repo === repo && result.data.workflow === workflow ? result.data : null
-  const first = useFirstLoad(result.isLoading || (result.isFetching && !data), data !== null)
+  const first = useFirstLoad(result.isLoading || (result.asking && !data), data !== null)
   const [side, setSide] = useState<'ideas' | 'job' | null>(null)
   const [chosen, setChosen] = useState<string | null>(null)
   const room = useRoomForLists(ROOM_ROWS)
@@ -362,7 +362,7 @@ const Model = ({ repo, workflow, edits: texts }: { repo: string; workflow: strin
           title="When each job works"
           size={size}
           info="One bar for each job, from its first machine to its last. A job on the critical path delays the run when it takes longer."
-          busy={result.isFetching && result.currentData === undefined && !first}
+          busy={result.asking && result.currentData === undefined && !first}
           data={after?.legs ?? today?.legs}
           actions={
             <Button variant="ghost" disabled={edits.length === 0} onClick={() => change([])}>

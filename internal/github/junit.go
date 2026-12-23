@@ -107,7 +107,7 @@ func (d *DiagSource) RunTests(ctx context.Context, repo string, runID int64, glo
 	}
 	reads, every := 0, model.EveryJobTests(ctx)
 	var browser []model.TestCase
-	more := d.readerPass(repo, base, runID)
+	more := d.readerPass(repo, base, runID, maxReaderOpens)
 	t := turn{slots: testSlots}
 	defer t.free()
 	for _, a := range list {

@@ -1,6 +1,16 @@
 import { useState } from 'react'
 import { useAppDispatch } from '../../app/hooks'
-import { Banner, Button, Dialog, Field, Input, SelectField, Textarea, TextField } from '../../ui'
+import {
+  Banner,
+  Button,
+  Dialog,
+  DialogActions,
+  Field,
+  Input,
+  SelectField,
+  Textarea,
+  TextField,
+} from '../../ui'
 import { useSave } from '../settings/useSave'
 import { refreshAlerting } from './api'
 import { sinkLabel } from './derive'
@@ -183,23 +193,26 @@ export const SinkForm = ({
             ))}
           </datalist>
         </fieldset>
-        <div className="af-actions">
-          <Button variant="primary" type="submit" disabled={saver.saving || !name || patch.on.length === 0}>
-            {saver.saving ? 'Saving' : 'Save sink'}
-          </Button>
+        <DialogActions
+          aside={
+            sink ? (
+              <Button
+                variant={removing ? 'secondary' : 'ghost'}
+                disabled={saver.saving}
+                onClick={() => (removing ? void send(null) : setRemoving(true))}
+              >
+                {removing ? 'Remove it for good' : 'Remove'}
+              </Button>
+            ) : null
+          }
+        >
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          {sink ? (
-            <Button
-              variant={removing ? 'secondary' : 'ghost'}
-              disabled={saver.saving}
-              onClick={() => (removing ? void send(null) : setRemoving(true))}
-            >
-              {removing ? 'Remove it for good' : 'Remove'}
-            </Button>
-          ) : null}
-        </div>
+          <Button variant="primary" type="submit" disabled={saver.saving || !name || patch.on.length === 0}>
+            {saver.saving ? 'Saving' : 'Save sink'}
+          </Button>
+        </DialogActions>
       </form>
     </Dialog>
   )

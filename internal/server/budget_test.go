@@ -53,3 +53,14 @@ func TestTheBudgetIsEmptyWithoutALimitToShow(t *testing.T) {
 		}
 	}
 }
+
+func TestThePageDoesNotWaitForGitHubToCountItsRequests(t *testing.T) {
+	var held bool
+	readBudget(t, Options{Budget: func(ctx context.Context) RequestBudget {
+		held = github.HeldFirst(ctx)
+		return RequestBudget{}
+	}})
+	if !held {
+		t.Error("the page waits for the count although the last one is held")
+	}
+}

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import type { Route } from '../app/route'
-import { frameOf, navModeOf } from './layout'
+import { navModeOf, readsTimeRange } from './layout'
 
 describe('navModeOf', () => {
   it('is a drawer on a phone, folded or not', () => {
@@ -19,27 +18,13 @@ describe('navModeOf', () => {
   })
 })
 
-describe('frameOf', () => {
-  it('fits the viewport on the fleet home and on a repository home', () => {
-    expect(frameOf({ name: 'overview' })).toBe('fit')
-    expect(frameOf({ name: 'repo', repo: 'a/b', tab: 'overview' })).toBe('fit')
+describe('readsTimeRange', () => {
+  it('offers the range where it changes what is shown', () => {
+    expect(readsTimeRange({ name: 'e2e' })).toBe(true)
+    expect(readsTimeRange({ name: 'e2e', repo: 'a/b', tab: 'tests' })).toBe(true)
   })
 
-  it('flows on every repository tab that is not the home', () => {
-    for (const tab of ['runs', 'prs', 'insights', 'failures', 'logs', 'trends'] as const)
-      expect(frameOf({ name: 'repo', repo: 'a/b', tab })).toBe('flow')
-  })
-
-  it('flows on every other route', () => {
-    const routes: Route[] = [
-      { name: 'repos' },
-      { name: 'run', repo: 'a/b', id: 1, attempt: 0 },
-      { name: 'pr', repo: 'a/b', number: 1 },
-      { name: 'local' },
-      { name: 'alerting' },
-      { name: 'settings' },
-      { name: 'login' },
-    ]
-    for (const route of routes) expect(frameOf(route)).toBe('flow')
+  it('offers none over the history of one test, which has its newest results whatever their date', () => {
+    expect(readsTimeRange({ name: 'e2e', repo: 'a/b', test: 'ab12' })).toBe(false)
   })
 })

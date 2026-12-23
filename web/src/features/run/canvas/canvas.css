@@ -1,0 +1,272 @@
+#run-canvas > .cell-body {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: clip;
+}
+.cv-stage {
+  position: relative;
+  flex: 1 1 var(--panel-list);
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.cv-stage[data-dragging] {
+  cursor: grabbing;
+}
+.cv-world {
+  --text: 1;
+  --line-size: 6px;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  transform-origin: 0 0;
+}
+.cv-stage[data-glide] > .cv-world {
+  transition: transform var(--duration-morph) var(--ease-settle);
+}
+.cv-stage[data-moving] > .cv-world {
+  will-change: transform;
+}
+.cv-stage[data-dragging] .cv-nodes {
+  pointer-events: none;
+}
+.cv-dots {
+  --dots: 24px;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  background-image: radial-gradient(circle at center, var(--dot) calc(var(--dots) / 24), transparent 0);
+  background-size: var(--dots) var(--dots);
+  pointer-events: none;
+}
+.cv-wires {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.cv-wire {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+  transition: opacity var(--duration-in) var(--ease-settle);
+}
+.cv-wire.is-crit {
+  stroke: var(--muted);
+}
+.cv-wire.is-live {
+  stroke: var(--running);
+  stroke-dasharray: 4 6;
+}
+.cv-wire.is-lit {
+  stroke: var(--fg);
+}
+.cv-wire.is-dim {
+  opacity: 0.25;
+}
+.cv-nodes,
+.cv-legs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cv-node {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--raised);
+  transition: opacity var(--duration-in) var(--ease-settle);
+}
+.cv-stage[data-settled] .cv-node {
+  transition:
+    transform var(--duration-morph) var(--ease-settle),
+    opacity var(--duration-in) var(--ease-settle);
+}
+.cv-node:hover {
+  border-color: var(--line-strong);
+}
+.cv-node.is-failed {
+  border-color: color-mix(in srgb, var(--danger) 60%, transparent);
+}
+.cv-node.is-live {
+  border-color: color-mix(in srgb, var(--running) 60%, transparent);
+}
+.cv-node.has-pick {
+  border-color: var(--fg-soft);
+}
+.cv-node.is-skipped > *,
+.cv-node.is-waiting > .cv-job > .strip {
+  opacity: 0.55;
+}
+.cv-node.is-dim {
+  opacity: 0.3;
+}
+.cv-job,
+.cv-leg {
+  display: block;
+  inline-size: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.cv-job {
+  padding: 0 10px;
+}
+.cv-node .status-icon svg {
+  inline-size: calc(14px * var(--text));
+  block-size: calc(14px * var(--text));
+}
+.cv-head {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--space-2) * var(--text));
+  block-size: 34px;
+}
+.cv-name {
+  min-inline-size: 0;
+  overflow: hidden;
+  font-size: calc(var(--text-label) * var(--text));
+  font-weight: 600;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cv-count {
+  margin-inline-end: var(--space-2);
+  color: var(--muted);
+  font-size: calc(var(--text-meta) * var(--text));
+  line-height: 1.2;
+}
+.cv-head em,
+.cv-leg em {
+  flex: none;
+  color: var(--fg-soft);
+  font-size: calc(var(--text-meta) * var(--text));
+  font-style: normal;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.cv-head em {
+  margin-inline-start: auto;
+}
+.cv-notes {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--space-3) * var(--text));
+  block-size: 24px;
+  font-size: min(20px, calc(var(--text-meta) * var(--text)));
+  line-height: 1;
+}
+.cv-notes svg {
+  inline-size: 1em;
+  block-size: 1em;
+}
+.cv-notes .is-wait {
+  color: var(--queued);
+}
+.cv-foot {
+  padding: 0 10px;
+  border-block-start: 1px solid var(--line);
+  cursor: pointer;
+}
+.cv-foot > .cv-notes {
+  block-size: 100%;
+}
+.cv-legs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+.cv-leg {
+  display: grid;
+  grid-template-columns:
+    calc(13px * var(--text)) calc(var(--leg-name) * var(--text)) minmax(0, 1fr)
+    calc(52px * var(--text));
+  align-items: center;
+  gap: 6px;
+  block-size: 22px;
+  padding: 0 10px;
+  border-block-start: 1px solid var(--line);
+}
+.cv-leg:hover {
+  background: var(--wash);
+}
+.cv-leg[aria-pressed='true'],
+.cv-job[aria-pressed='true'] {
+  background: var(--accent-soft);
+}
+.cv-leg-name {
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--fg-soft);
+  font-size: calc(var(--text-meta) * var(--text));
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cv-world[data-crowd] .spin {
+  animation: none;
+}
+.cv-stage[data-detail='most'] .cv-world {
+  --line-size: 8px;
+}
+.cv-stage:is([data-detail='most'], [data-detail='names']) .strip-cache {
+  padding-block: 0;
+  line-height: 1.1;
+}
+.cv-stage[data-detail='most'] .cv-leg {
+  grid-template-columns: calc(13px * var(--text)) calc(var(--leg-name) * var(--text)) minmax(0, 1fr);
+}
+.cv-stage[data-detail='names'] .cv-world {
+  --line-size: 11px;
+}
+.cv-stage[data-detail='names'] .cv-leg {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cv-stage:is([data-detail='most'], [data-detail='names']) :is(.cv-leg > em, .cv-count),
+.cv-stage[data-detail='names'] :is(.cv-head > em, .cv-notes > :not(.strip-cache.is-miss)),
+.cv-stage[data-detail='names'] .strip-word,
+.cv-notes.is-full .strip-word,
+.cv-stage[data-detail='names'] .cv-leg > :is(.status-icon, .cv-leg-name) {
+  display: none;
+}
+.cv-stage[data-detail='names'] .cv-node:has(.strip-cache.is-miss) .cv-head {
+  padding-inline-end: calc(2.5rem * var(--text));
+}
+.cv-stage[data-detail='names'] .strip-cache.is-miss {
+  position: absolute;
+  inset-block-start: calc(16px - 0.55em);
+  inset-inline-end: 8px;
+  font-size: calc(var(--text-meta) * var(--text));
+}
+.cv-stage[data-detail='names'] .cv-foot {
+  border-color: transparent;
+}
+.cv-leg em {
+  color: var(--muted);
+  text-align: end;
+}
+.cv-leg .strip {
+  gap: 1px;
+}
+.cv-leg .strip-piece:not(.is-fail, .is-miss) {
+  min-inline-size: 1.5px;
+}
+[data-keyboard-focus].cv-job:focus-visible,
+[data-keyboard-focus].cv-leg:focus-visible {
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cv-node {
+    transition: none;
+  }
+}

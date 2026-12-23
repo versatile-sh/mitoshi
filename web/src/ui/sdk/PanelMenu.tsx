@@ -2,11 +2,12 @@ import { useState, type ReactNode } from 'react'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/react/menu'
 import { replaceSearch, useSearch } from '../../app/urlState'
 import { copyText } from '../../lib/clipboard'
+import { dateTime } from '../../lib/format'
 import { isRecord } from '../../lib/record'
 import { Icon, type IconName } from '../Icon'
 import { Table } from '../Table'
 import type { OpenOnMount } from '../lazy'
-import type { PanelMenuProps } from '../PanelMenu'
+import type { PanelAction, PanelMenuProps } from '../PanelMenu'
 import { Segmented } from '../Segmented'
 import { SaveItems, TableItem, useChartTools, useNote } from './chartTools'
 import { Dialog } from './Dialog'
@@ -17,11 +18,21 @@ export type { PanelMenuProps }
 type Flat = Record<string, string>
 type InspectView = 'data' | 'json'
 
+const MOMENTS = { from: 1e12, to: 1e13 }
+
+const numberText = (v: number): string =>
+  Number.isInteger(v)
+    ? v > MOMENTS.from && v < MOMENTS.to
+      ? dateTime(v)
+      : `${v}`
+    : `${Number(v.toFixed(3))}`
+
 const cellText = (v: unknown): string => {
   if (v === null || v === undefined) return ''
   if (typeof v === 'object') return JSON.stringify(v)
   if (typeof v === 'string') return v
-  if (typeof v === 'number' || typeof v === 'boolean' || typeof v === 'bigint') return `${v}`
+  if (typeof v === 'number') return numberText(v)
+  if (typeof v === 'boolean' || typeof v === 'bigint') return `${v}`
   return ''
 }
 
@@ -66,18 +77,23 @@ const shareUrl = (id: string): string => {
 
 const closeView = (): void => replaceSearch((q) => q.delete('viewPanel'))
 
-const Item = ({ value, icon, children }: { value: string; icon: IconName; children: ReactNode }) => (
-  <MenuItem value={value}>
+type ItemProps = { value: string; icon: IconName; disabled?: boolean; children: ReactNode }
+
+const Item = ({ value, icon, disabled = false, children }: ItemProps) => (
+  <MenuItem value={value} disabled={disabled}>
     <Icon name={icon} />
     <span>{children}</span>
   </MenuItem>
 )
+
+const NO_ACTIONS: readonly PanelAction[] = []
 
 export const PanelMenu = ({
   id,
   title,
   target,
   data,
+  more = NO_ACTIONS,
   openOnMount = false,
   children,
 }: PanelMenuProps & OpenOnMount) => {
@@ -98,7 +114,12 @@ export const PanelMenu = ({
     else if (value === 'ai')
       copy(JSON.stringify({ panel: title, id, at: new Date().toISOString(), data }, null, 2), 'Copied for AI')
     else if (value === 'link') copy(shareUrl(id), 'Link copied')
-    else charts.act(value)
+    else {
+      const own = more.find((a) => a.label === value)
+      if (own?.copy) copy(own.copy(), 'Copied')
+      else if (own) own.run?.()
+      else charts.act(value)
+    }
   }
 
   return (
@@ -108,6 +129,11 @@ export const PanelMenu = ({
           <Icon name={note ? 'check' : 'more'} />
         </MenuTrigger>
         <MenuContent aria-label={`Actions of ${title}`} align="end">
+          {more.map((a) => (
+            <Item key={a.label} value={a.label} icon={a.icon} disabled={a.disabled ?? false}>
+              {a.label}
+            </Item>
+          ))}
           <Item value="view" icon="expand">
             View
           </Item>

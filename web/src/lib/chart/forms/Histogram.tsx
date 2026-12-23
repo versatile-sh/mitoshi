@@ -12,6 +12,7 @@ import { namedEdges } from './grid'
 import { histogramSource } from './sources'
 import type { HistogramBin, HistogramProps } from './types'
 import { Vacant } from './Vacant'
+import { focusedByKeyboard } from '../../keyboardFocus'
 import './forms.css'
 
 const GAP = 2
@@ -66,7 +67,7 @@ export const Histogram = (props: HistogramProps) => {
   const ready = plot.w > 0 && plot.h > 0 && count > 0
 
   useMorph(scene, {
-    origin: (shown, next) => (ready ? sceneOrigin(shown?.plot.w ? shown : null, next) : null),
+    origin: (shown, next) => (ready && shown?.plot.w ? sceneOrigin(shown, next) : null),
     mix: mixScene,
     paint: (now) => {
       for (const l of now.layers) paths.current.get(l.key)?.setAttribute('d', columnsPath(l, now.w))
@@ -103,7 +104,7 @@ export const Histogram = (props: HistogramProps) => {
     onPointerLeave: () => setAt(null),
     onKeyDown: keys,
     onFocus: (e: FocusEvent<HTMLDivElement>) => {
-      if (e.currentTarget.matches(':focus-visible')) setAt(fullest())
+      if (focusedByKeyboard(e.currentTarget)) setAt(fullest())
     },
     onBlur: () => setAt(null),
   }
@@ -152,18 +153,20 @@ export const Histogram = (props: HistogramProps) => {
           />
         ) : null}
         <svg className="ch-marks" width={plot.w} height={plot.h}>
-          {scene.layers.map((l) => (
-            <path
-              key={l.key}
-              ref={(el) => {
-                if (el) paths.current.set(l.key, el)
-                else paths.current.delete(l.key)
-              }}
-              className="ch-bars"
-              style={{ ['--c' as string]: l.key }}
-              d={columnsPath(l, scene.w)}
-            />
-          ))}
+          <g className="ch-rise" style={{ transformOrigin: `0 ${scene.base}px` }}>
+            {scene.layers.map((l) => (
+              <path
+                key={l.key}
+                ref={(el) => {
+                  if (el) paths.current.set(l.key, el)
+                  else paths.current.delete(l.key)
+                }}
+                className="ch-bars"
+                style={{ ['--c' as string]: l.key }}
+                d={columnsPath(l, scene.w)}
+              />
+            ))}
+          </g>
         </svg>
       </ChartFrame>
     </figure>

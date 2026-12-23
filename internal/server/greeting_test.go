@@ -39,7 +39,7 @@ func TestServeSaysWhereItIsAndWhatItFollows(t *testing.T) {
 			greeting{base: base, fragment: "#/run/a/a/5/1", access: "key", repos: []string{"a/a"}, account: "octocat", source: "gh", app: "acme-ci", ingest: "secret"},
 			`mitoshi listening on http://127.0.0.1:7788
   run           http://127.0.0.1:7788/#/run/a/a/5/1
-  sign in       http://127.0.0.1:7788/?access=key once in each browser
+  sign in       http://127.0.0.1:7788/?access=key for one new browser; those already signed in stay in
   repositories  a/a
   github        the app acme-ci in its organizations, else the token of the gh CLI
   ingest token  secret as MITOSHI_INGEST_TOKEN on a runner; its file could not be written

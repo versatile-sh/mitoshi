@@ -2,12 +2,13 @@ import { ExtensionLinks } from '../extensions/ExtensionLinks'
 import { runValues } from '../extensions/read'
 import { baselineOf, type Attempt } from './attempts'
 import { shortSha } from '../../lib/format'
-import { useMedia } from '../../lib/media'
+import { branchWeb, commitWeb } from '../../lib/githubWeb'
 import { runName, runWorkflowLine } from '../../lib/runName'
 import type { RunView } from '../../model/types'
-import { Button, Chip, InTopBar, Meter, Picker, statusLook } from '../../ui'
+import { Button, Chip, HeadBar, Picker } from '../../ui'
 import { attemptOptions, AttemptPickerView } from './AttemptPicker'
 import { RunActions } from '../actions/RunActions'
+import { FollowButton } from '../follow/FollowButton'
 import { CopyForAI } from './CopyForAI'
 import { overallPct } from './derive'
 
@@ -53,43 +54,59 @@ const Attempts = ({ view, attempts, baseline, onCompare, onAttempt }: RunHeadPro
   )
 }
 
-/** What a run is and what can be done with it: beside its name in the top bar when the window is wide, in a row of its own under it otherwise. */
+const OUT = { className: 'goes', target: '_blank', rel: 'noreferrer' } as const
+
+/** Where a run comes from and what can be done with it, beside its name; the sign before the name is its state, and the line under the head how far it is. */
 export const RunHead = (props: RunHeadProps) => {
   const { run, analysis } = props.view
-  const wide = useMedia('(min-width: 100rem)')
-  const running = run.status !== 'completed'
-  const look = statusLook(run.status, run.conclusion)
   const pct = Math.round(overallPct(props.view))
   const line = runWorkflowLine(run)
-  const bar = (
-    <div className="run-bar">
-      <div className="run-facts">
-        <span className={`state tone-${look.tone}`}>
-          {look.label}
-          {run.status === 'in_progress' ? <span className="mono"> {pct}%</span> : null}
-        </span>
-        {line ? <span className="run-fact">{line}</span> : null}
-        {run.branch ? <Chip icon="branch">{run.branch}</Chip> : null}
-        {run.sha ? <Chip icon="commit">{shortSha(run.sha)}</Chip> : null}
-        {run.actor ? <span className="run-fact">{run.actor}</span> : null}
-        <Attempts {...props} />
-      </div>
-      <div className="run-actions">
-        <RunActions run={run} />
-        <ExtensionLinks on="run" values={runValues(run)} />
-        <CopyForAI analysis={analysis} />
-      </div>
-    </div>
-  )
   return (
-    <section className="run-head" aria-label="Run summary">
-      <h1 className="run-h1">{runName(run)}</h1>
-      {wide ? <InTopBar>{bar}</InTopBar> : bar}
-      {running ? (
-        <div className="run-progress">
-          <Meter value={pct} label={`Run ${pct}% done`} tone="accent" />
-        </div>
-      ) : null}
-    </section>
+    <HeadBar
+      title={runName(run)}
+      {...(run.status === 'completed' ? {} : { progress: { value: pct, label: `Run ${pct}% done` } })}
+      facts={
+        <>
+          {line && run.url ? (
+            <a {...OUT} className="run-fact goes" href={run.url} title={`${line}: open on GitHub`}>
+              {line}
+            </a>
+          ) : line ? (
+            <span className="run-fact" title={line}>
+              {line}
+            </span>
+          ) : null}
+          {run.branch ? (
+            <a
+              {...OUT}
+              className="run-branch goes"
+              href={branchWeb(run, run.branch)}
+              title="Open the branch on GitHub"
+            >
+              <Chip icon="branch">{run.branch}</Chip>
+            </a>
+          ) : null}
+          {run.sha ? (
+            <a {...OUT} href={commitWeb(run, run.sha)} title="Open the commit on GitHub">
+              <Chip icon="commit">{shortSha(run.sha)}</Chip>
+            </a>
+          ) : null}
+          {run.actor ? (
+            <span className="run-fact" title={run.actor}>
+              {run.actor}
+            </span>
+          ) : null}
+          <Attempts {...props} />
+        </>
+      }
+      actions={
+        <>
+          <FollowButton view={props.view} />
+          <RunActions run={run} />
+          <ExtensionLinks on="run" values={runValues(run)} />
+          <CopyForAI analysis={analysis} />
+        </>
+      }
+    />
   )
 }

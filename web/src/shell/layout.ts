@@ -24,10 +24,6 @@ const UNTIMED: ReadonlySet<Route['name']> = new Set([
 
 /** Whether what a route shows depends on the time range, so that the top bar offers it. */
 export const readsTimeRange = (route: Route): boolean =>
-  !UNTIMED.has(route.name) && !(route.name === 'repo' && route.tab === 'prs')
-
-export type Frame = 'fit' | 'flow'
-
-/** The one rule for which routes may fill the viewport: only the dashboards (the fleet home and a repository home) fit; every other route flows at its natural height and scrolls in the content region. */
-export const frameOf = (route: Route): Frame =>
-  route.name === 'overview' || (route.name === 'repo' && route.tab === 'overview') ? 'fit' : 'flow'
+  !UNTIMED.has(route.name) &&
+  !(route.name === 'repo' && route.tab === 'prs') &&
+  !(route.name === 'e2e' && route.test !== undefined)

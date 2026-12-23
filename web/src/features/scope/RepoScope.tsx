@@ -1,22 +1,22 @@
-import { lazy, Suspense } from 'react'
-import { go } from '../../app/navigate'
-import { href, type RepoTab } from '../../app/route'
-import { SectionTabs, sectionOf, Skeleton, tabIds } from '../../ui'
+import { Suspense } from 'react'
+import { repoParts } from '../../app/pages'
+import type { RepoTab } from '../../app/route'
+import { PageBars, PanelSkeleton, sectionOf, tabIds } from '../../ui'
 import { OverviewTab } from './OverviewTab'
 import { RepoHeader } from './RepoHeader'
-import { sectionsOf, tabsOf } from './tabs'
-import './fit.css'
+import { RepoTabs } from './RepoTabs'
+import { SCOPE, sectionsOf, tabsOf } from './tabs'
 import './scope.css'
 
-const RunsTab = lazy(() => import('../runs/RunsTab').then((m) => ({ default: m.RunsTab })))
-const WorkflowsTab = lazy(() =>
-  import('../workflows/WorkflowsTab').then((m) => ({ default: m.WorkflowsTab })),
-)
-const PrsTab = lazy(() => import('../prs/PrsTab').then((m) => ({ default: m.PrsTab })))
-const InsightsTab = lazy(() => import('../insights/InsightsTab').then((m) => ({ default: m.InsightsTab })))
-const FailuresTab = lazy(() => import('../failures/FailuresTab').then((m) => ({ default: m.FailuresTab })))
-const LogsTab = lazy(() => import('../logs/LogsTab').then((m) => ({ default: m.LogsTab })))
-const TrendsTab = lazy(() => import('../trends/TrendsTab').then((m) => ({ default: m.TrendsTab })))
+const {
+  runs: RunsTab,
+  workflows: WorkflowsTab,
+  prs: PrsTab,
+  insights: InsightsTab,
+  failures: FailuresTab,
+  logs: LogsTab,
+  trends: TrendsTab,
+} = repoParts
 
 const Body = ({ repo, tab }: { repo: string; tab: RepoTab }) => {
   switch (tab) {
@@ -39,36 +39,25 @@ const Body = ({ repo, tab }: { repo: string; tab: RepoTab }) => {
   }
 }
 
-const BASE = 'scope'
-
-/** One repository opened as a scope: its header, its sub-tabs and the active tab.
- * Only the tab body is keyed by repository and tab, so the header and tabs stay mounted. */
+/** One repository opened as a scope: its head, its tabs and the open tab.
+ * Only the body is keyed by repository and tab, so the head and the tabs stay mounted. */
 export const RepoScope = ({ repo, tab }: { repo: string; tab: RepoTab }) => {
   const active = tabsOf(repo).includes(tab) ? tab : 'overview'
-  const sections = sectionsOf(repo)
-  const ids = tabIds(BASE, sectionOf(sections, active))
+  const ids = tabIds(SCOPE, sectionOf(sectionsOf(repo), active))
   return (
-    <main className={`page page-wide scope${active === 'overview' ? ' fit' : ''}`} data-repo={repo}>
-      <RepoHeader repo={repo} tab={active} />
-      <div className="scope-tabs">
-        <SectionTabs
-          label={`${repo} sections`}
-          base={BASE}
-          value={active}
-          sections={sections}
-          onChange={(t) => {
-            go(href({ name: 'repo', repo, tab: t }))
-          }}
-        />
-      </div>
+    <main className="page page-wide scope" data-repo={repo}>
+      <PageBars>
+        <RepoHeader repo={repo} />
+        <RepoTabs repo={repo} tab={active} />
+      </PageBars>
       <div
         key={`${repo}/${active}`}
-        className="page-body fit-body scope-body"
+        className="page-body scope-body"
         role="tabpanel"
         id={ids.panel}
         aria-labelledby={ids.tab}
       >
-        <Suspense fallback={<Skeleton lines={8} />}>
+        <Suspense fallback={<PanelSkeleton />}>
           <Body repo={repo} tab={active} />
         </Suspense>
       </div>

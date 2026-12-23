@@ -42,7 +42,7 @@ test.beforeEach(({}, info) => {
 test.describe('the pages behind one menu entry', () => {
   test('share a title and a switch that stay where they are', async ({ page }) => {
     await open(page, '#/tests')
-    await expect(page).toHaveTitle('mitoshi')
+    await expect(page).toHaveTitle('> ~/mitoshi')
     await expect(title(page)).toHaveText('Tests')
     await watchHead(page)
     const before = await boxesOf(page, ...HEAD)
@@ -88,7 +88,6 @@ test.describe('the tabs of a run', () => {
   test('open every view of the jobs, each with an address', async ({ page }) => {
     await open(page, `#/run/${RUN}?tab=jobs`)
     for (const [view, tab] of [
-      ['Timeline', 'graph'],
       ['Shards', 'shards'],
       ['Workflow file', 'workflow'],
       ['List', 'jobs'],
@@ -97,6 +96,19 @@ test.describe('the tabs of a run', () => {
       await expect.poll(() => hashOf(page)).toContain(`#/run/${RUN}?tab=${tab}`)
       await expect(page.getByRole('tab', { name: /^Jobs/ })).toHaveAttribute('aria-selected', 'true')
       await expect(page.getByRole('tabpanel')).toBeVisible()
+    }
+  })
+
+  test('open the canvas and the timeline of the pipeline, each with an address', async ({ page }) => {
+    await open(page, `#/run/${RUN}?tab=canvas`)
+    for (const [view, tab, panel] of [
+      ['Timeline', 'graph', '#timeline'],
+      ['Canvas', 'canvas', '#run-canvas'],
+    ] as const) {
+      await choose('Pipeline: view', view)(page)
+      await expect.poll(() => hashOf(page)).toContain(`#/run/${RUN}?tab=${tab}`)
+      await expect(page.getByRole('tab', { name: 'Pipeline' })).toHaveAttribute('aria-selected', 'true')
+      await expect(page.locator(panel)).toBeVisible()
     }
   })
 })

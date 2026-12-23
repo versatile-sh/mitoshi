@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { withAsking } from '../../api/quiet'
 import { useConfig } from '../../app/config'
-import { Button, Dialog, ErrorState, Note, Picker, Skeleton, TextField } from '../../ui'
+import { Button, Dialog, DialogActions, ErrorState, Note, Picker, Skeleton, TextField } from '../../ui'
 import { AMOUNT_ERROR, draftOfBudget, putOfBudget, type BudgetDoc, type BudgetDraft } from './budget'
 import { useBudgetQuery, useSaveBudgetMutation } from './budgetApi'
 
@@ -65,24 +66,25 @@ const Form = ({ doc, onClose }: { doc: BudgetDoc; onClose: () => void }) => {
       ) : null}
       {demo ? <Note icon="info">The demo has no server to save this on.</Note> : null}
       {isError ? <ErrorState error={error} /> : null}
-      <div className="budget-actions">
+      <DialogActions>
         <Button variant="ghost" onClick={onClose}>
           Cancel
         </Button>
         <Button variant="primary" type="submit" disabled={isLoading || demo}>
           Save the budget
         </Button>
-      </div>
+      </DialogActions>
     </form>
   )
 }
 
 const Loaded = ({ onClose }: { onClose: () => void }) => {
-  const { data, isError, error, isFetching, refetch } = useBudgetQuery(undefined, {
+  const { data, isError, error, asking, refetch } = useBudgetQuery(undefined, {
     refetchOnMountOrArgChange: true,
+    selectFromResult: withAsking,
   })
   if (isError) return <ErrorState error={error} onRetry={() => void refetch()} />
-  if (!data || isFetching) return <Skeleton lines={4} />
+  if (!data || asking) return <Skeleton lines={4} />
   return <Form key={data.version} doc={data} onClose={onClose} />
 }
 

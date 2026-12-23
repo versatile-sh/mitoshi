@@ -1,5 +1,6 @@
-import { isRecord } from '../../lib/record'
-import type { Conclusion, Status } from '../../model/types'
+import { isPlainRecord, isRecord } from '../../lib/record'
+import { freshness } from '../../model/read'
+import type { Conclusion, Freshness, Status } from '../../model/types'
 import type { RunRoute } from './tabs'
 
 /** One execution of a run, as `GET /api/run/attempts` lists it, newest first. */
@@ -12,7 +13,7 @@ export type Attempt = {
   actor: string
 }
 
-export type RunAttempts = { attempts: Attempt[] }
+export type RunAttempts = Freshness & { attempts: Attempt[] }
 
 const STATUSES: readonly Status[] = ['queued', 'waiting', 'in_progress', 'completed', 'pending']
 const CONCLUSIONS: readonly Conclusion[] = [
@@ -50,7 +51,7 @@ export const readRunAttempts = (body: unknown): RunAttempts => {
     .map(readAttempt)
     .filter((a): a is Attempt => a !== null && !seen.has(a.attempt) && Boolean(seen.add(a.attempt)))
     .toSorted((a, b) => b.attempt - a.attempt)
-  return { attempts }
+  return { ...freshness(isPlainRecord(body) ? body : {}), attempts }
 }
 
 /** The trigger text: `Latest #N` on the newest attempt, else `Attempt #k of N`. */

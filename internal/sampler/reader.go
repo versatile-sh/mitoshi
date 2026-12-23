@@ -170,7 +170,7 @@ func addSamples(out map[int64][]model.Sample, samples []model.Sample, fallback i
 
 func (g githubSamples) fromArtifacts(ctx context.Context, run model.Run, out map[int64][]model.Sample) error {
 	var page artifactsPage
-	if err := g.api.GetJSON(ctx, fmt.Sprintf("/repos/%s/actions/runs/%d/artifacts?per_page=100", run.Repo, run.ID), &page); err != nil {
+	if err := g.api.GetJSON(model.WithEnded(ctx, run.CompletedAt), fmt.Sprintf("/repos/%s/actions/runs/%d/artifacts?per_page=100", run.Repo, run.ID), &page); err != nil {
 		return err
 	}
 	for _, a := range page.Artifacts {

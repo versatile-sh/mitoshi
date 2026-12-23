@@ -1,0 +1,73 @@
+.follow-ring {
+  inline-size: var(--nav-icon);
+  block-size: var(--nav-icon);
+  fill: none;
+  stroke-width: 2.25;
+  transform: rotate(-90deg);
+}
+.follow-ring circle {
+  stroke: var(--track-line);
+}
+.follow-ring circle + circle {
+  stroke: var(--running);
+  stroke-linecap: round;
+  transition: stroke-dasharray var(--duration-settle) var(--ease-settle);
+}
+.follow-ring.is-failing circle + circle {
+  stroke: var(--failure);
+}
+.nav-item .follow-count {
+  position: absolute;
+  inset-inline-end: var(--space-2);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  font-variant-numeric: tabular-nums;
+  transition: opacity var(--duration-fast) var(--ease-settle);
+}
+.nav-pin .nav-item:has(> .follow-count) {
+  padding-inline-end: 3.75rem;
+}
+.nav-pin:hover .follow-count,
+.nav-pin:has(> .pin-btn:focus-visible) .follow-count,
+.sidebar[data-nav='rail'] .follow-count {
+  opacity: 0;
+}
+.popover-trigger.is-following > .icon:first-child {
+  fill: currentColor;
+  color: var(--accent);
+}
+@media (max-width: 48rem) {
+  .follow-word {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+.follow-panel {
+  display: grid;
+  gap: var(--space-3);
+  inline-size: 18rem;
+  max-inline-size: 100%;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  font-size: var(--text-label);
+  grid-template-columns: minmax(0, 1fr);
+}
+.follow-panel > p {
+  margin: 0;
+  color: var(--muted);
+  line-height: var(--leading-body);
+}
+.follow-panel > .route-link {
+  justify-self: start;
+}
+.follow-ways {
+  display: grid;
+  gap: var(--space-2);
+}
+.follow-ways:empty {
+  display: none;
+}

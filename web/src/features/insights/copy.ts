@@ -1,8 +1,8 @@
 import { runHref } from '../../app/route'
-import { approx, plural, usd } from '../../lib/format'
+import { duration, plural, usd } from '../../lib/format'
 import type { Finding } from '../../model/types'
 import { detailsOf, plainTitle } from '../run/insight'
-import { costOf, fixOf, happenedOf, matterOf } from './explain'
+import { costOf, fixOf, happenedOf, matterOf, readable, titleOf } from './explain'
 import { detectorNames, type Insight } from './types'
 
 /** Where the prompt points: `base` is the absolute address of the app page that run links hang from. */
@@ -62,7 +62,10 @@ const render = (s: Subject, ctx: CopyContext): string => {
   const evidence = [...s.evidence, s.seen, ...runLinks(s, ctx.base)].filter(Boolean)
   const matter = f ? matterOf(f) : ''
   const why = [matter, s.cost, s.yields].filter(Boolean).join(' ')
-  const fixBody = [f?.action.text ?? '', fix ? `${fix.note}\n\`\`\`${fix.lang}\n${fix.code}\n\`\`\`` : '']
+  const fixBody = [
+    readable(f?.action.text ?? ''),
+    fix ? `${fix.note}\n\`\`\`${fix.lang}\n${fix.code}\n\`\`\`` : '',
+  ]
     .filter(Boolean)
     .join('\n\n')
   return [
@@ -80,8 +83,8 @@ const render = (s: Subject, ctx: CopyContext): string => {
 
 const yieldOf = (i: Insight): string => {
   if (i.perWeekS !== null && i.perWeekS > 0)
-    return `Estimated savings: about ${approx(i.perWeekS)} per week${i.perWeekUsd ? ` (${usd(i.perWeekUsd)})` : ''}.`
-  if (i.savingS > 0) return `Estimated savings: about ${approx(i.savingS)} across ${plural(i.runs, 'run')}.`
+    return `Estimated savings: about ${duration(i.perWeekS)} per week${i.perWeekUsd ? ` (${usd(i.perWeekUsd)})` : ''}.`
+  if (i.savingS > 0) return `Estimated savings: about ${duration(i.savingS)} across ${plural(i.runs, 'run')}.`
   return ''
 }
 
@@ -93,7 +96,7 @@ const subjectOfInsight = (i: Insight): Subject => {
   return {
     repo: i.repo,
     detector: i.detector,
-    title: f ? plainTitle(f) : i.title,
+    title: titleOf(i),
     severity: i.severity,
     confidence: i.confidence,
     happened: f ? happenedOf(f) : i.title,
@@ -116,7 +119,7 @@ export const findingMarkdown = (f: Finding, run: RunPointer, ctx: CopyContext): 
     {
       repo: run.repo,
       detector: f.detector,
-      title: plainTitle(f),
+      title: readable(plainTitle(f)),
       severity: f.severity,
       confidence: f.confidence,
       happened: happenedOf(f),
@@ -138,7 +141,7 @@ const headerOf = (count: number, ctx: CopyContext, saving: number): string =>
       [
         line('Repository', ctx.repo || 'all repositories'),
         ctx.runs === undefined ? '' : line('Analysed runs', String(ctx.runs)),
-        saving > 0 ? line('Estimated savings', `about ${approx(saving)} (insights can overlap)`) : '',
+        saving > 0 ? line('Estimated savings', `about ${duration(saving)} (insights can overlap)`) : '',
       ].filter(Boolean),
     ),
   ].join('\n\n')

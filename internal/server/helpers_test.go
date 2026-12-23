@@ -196,5 +196,6 @@ func (s *Server) resyncAPI() {
 	*s.api = *s.newAPI()
 	*s.mcpH = *s.newMCP()
 	*s.aiH = *s.newAI()
+	*s.followH = *s.newFollowAPI()
 	*s.streamH = *s.newStream()
 }

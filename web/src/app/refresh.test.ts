@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { api } from '../api/api'
-import { defaultRefresh, isOnDemand, refreshCalls, refreshScope, syncAndRefetch } from './refresh'
+import { callsOf, defaultRefresh, isOnDemand, refreshCalls, refreshScope, syncAndRefetch } from './refresh'
 import { createStore } from './store'
 
 describe('defaultRefresh', () => {
@@ -64,9 +64,26 @@ describe('refreshCalls', () => {
   })
 })
 
+describe('callsOf', () => {
+  it('is the one run on the page of a run, whatever else its repository does', () => {
+    expect(callsOf({ name: 'run', repo: 'o/a', id: 7, attempt: 2 }, ['o/a', 'o/b'])).toEqual([
+      { repo: 'o/a', id: 7, attempt: 2 },
+    ])
+  })
+
+  it('is nothing for a pull request, whose answers are asked for themselves, and for a run of this machine', () => {
+    expect(callsOf({ name: 'pr', repo: 'o/a', number: 3 }, ['o/a'])).toEqual([])
+    expect(callsOf({ name: 'run', repo: 'local/here', id: 7, attempt: 1 }, [])).toEqual([])
+  })
+
+  it('is every followed repository on a page about all of them', () => {
+    expect(callsOf({ name: 'prs' }, ['o/a', 'o/b'])).toEqual([[], ['o/a', 'o/b']])
+  })
+})
+
 const asked = () => {
   const initiate = vi.spyOn(api.endpoints.refresh, 'initiate')
-  return () => initiate.mock.calls.map(([arg]) => arg.repos)
+  return () => initiate.mock.calls.map(([arg]) => (arg.run ? arg : arg.repos))
 }
 
 describe('syncAndRefetch', () => {
@@ -76,6 +93,28 @@ describe('syncAndRefetch', () => {
     const calls = asked()
     await syncAndRefetch(createStore().dispatch, { sync: 'on-demand' }, [[], ['o/a', 'o/b'], ['o/c']])
     expect(calls()).toEqual([[], ['o/a', 'o/b'], ['o/c']])
+  })
+
+  it('names the run whose page is refreshed, and says whether a person asked', async () => {
+    const calls = asked()
+    const run = { repo: 'o/a', id: 7, attempt: 0 }
+    await syncAndRefetch(createStore().dispatch, { sync: 'on-demand' }, [run], true)
+    await syncAndRefetch(createStore().dispatch, { sync: 'on-demand' }, [run])
+    const sent = { repos: ['o/a'], run: { id: 7, attempt: 0 } }
+    expect(calls()).toEqual([
+      { ...sent, asked: true },
+      { ...sent, asked: false },
+    ])
+  })
+
+  it('lets a person who refreshes wait for the timer, and the timer join whatever goes on', async () => {
+    const calls = asked()
+    const { dispatch } = createStore()
+    const timer = syncAndRefetch(dispatch, { sync: 'on-demand' }, [['o/a']])
+    const click = syncAndRefetch(dispatch, { sync: 'on-demand' }, [['o/b']], true)
+    const next = syncAndRefetch(dispatch, { sync: 'on-demand' }, [['o/c']])
+    await Promise.all([timer, click, next])
+    expect(calls()).toEqual([['o/a'], ['o/b']])
   })
 
   it('asks a team server for nothing, since it polls GitHub by itself', async () => {

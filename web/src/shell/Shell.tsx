@@ -1,24 +1,28 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useAnswers } from '../api/answers'
 import { useConfig } from '../app/config'
-import { useAppDispatch, useAppSelector, useCurrentRoute } from '../app/hooks'
+import { useAppDispatch, useAppSelector } from '../app/hooks'
 import { go } from '../app/navigate'
 import { useRefreshTimer } from '../app/refresh'
-import { href, repoOf, scopeRepoOf, showsFollowed, type Route } from '../app/route'
+import { href, repoOf, showsFollowed, useRouteFact } from '../app/route'
 import { setDrawer, setHelp, setPalette, toggleSidebar } from '../app/uiSlice'
 import { FirstReadScope } from '../features/fleet/firstRead'
 import { useFirstRead } from '../features/fleet/useFirstRead'
+import { FollowLayer } from '../features/follow/FollowLayer'
 import { useActiveOrg } from '../features/workspace/org'
 import { usePreferencesSync } from '../features/workspace/sync'
-import { Drawer, OrgScope, PageHold, PageTools, PageTop, PageViews, Segmented, useFold } from '../ui'
+import { Drawer, OrgScope, PageHold, PageTop, ToastCorner, useFold } from '../ui'
 import { AssistantLayer } from '../features/assistant/AssistantLayer'
 import { openAssistant } from '../features/assistant/panel'
+import { ContextLayer } from '../features/context/ContextLayer'
 import { HelpLayer } from '../features/help/HelpLayer'
+import { SetupLayer } from '../features/onboarding/SetupLayer'
 import { CommandPalette } from './CommandPalette'
 import { ConnectionBanner } from './ConnectionBanner'
 import { FirstReadPanel, RefusalNotice } from './FirstReadPanel'
 import { HaltNotice } from './HaltNotice'
-import { frameOf, navModeOf } from './layout'
-import { navRoute, navSwitchOf } from './nav'
+import { navModeOf } from './layout'
+import { navRoute } from './nav'
 import { PageScrollbar } from './PageScrollbar'
 import { sessionOf } from './session'
 import { ShellTop } from './ShellTop'
@@ -30,29 +34,13 @@ import { useOverflowGuard } from './useOverflowGuard'
 import { useScrollbarSize } from './useScrollbarSize'
 import { TopBar } from './TopBar'
 import { useViewport } from './useViewport'
-import { VariablesBar, variablesFor } from './VariablesBar'
+import { VersionNotice } from './VersionNotice'
 import './shell.css'
 import './workspace.css'
 
-const switchBeside = (route: Route) => {
-  const s = navSwitchOf(route)
-  if (!s) return null
-  return {
-    title: s.title,
-    switcher: (
-      <Segmented
-        label={`${s.title}: view`}
-        value={s.value}
-        options={s.views}
-        onChange={(v) => {
-          const next = s.views.find((o) => o.value === v)
-          if (next) go(href(next.route))
-        }}
-      />
-    ),
-  }
-}
+const stay = (): void => {}
 
+/** The frame around every page. It reads of the address only what changes the frame itself; the page follows the address by itself. */
 export const Shell = ({ children }: { children: ReactNode }) => {
   const dispatch = useAppDispatch()
   const config = useConfig()
@@ -63,19 +51,19 @@ export const Shell = ({ children }: { children: ReactNode }) => {
   const content = useRef<HTMLDivElement>(null)
   const drawerOpen = useAppSelector((s) => s.ui.drawerOpen)
   const help = useAppSelector((s) => s.ui.helpOpen)
-  const route = useCurrentRoute()
-  const scopedRepo = scopeRepoOf(route) ?? ''
-  const variables = variablesFor(route)
   const nav = navModeOf(viewport, collapsed)
   const box = useRef<HTMLDivElement>(null)
   useFold(box, nav)
-  const views = useMemo(() => switchBeside(route), [route])
   const org = useActiveOrg()
-  const { pages, refusals } = useFirstRead(repoOf(route))
-  const followed = showsFollowed(route)
-  const hold = followed && pages?.blank ? <FirstReadPanel read={pages} /> : null
+  const { pages, refusals } = useFirstRead(useRouteFact(repoOf))
+  const followed = useRouteFact(showsFollowed)
+  const hold = useMemo(
+    () => (followed && pages?.blank ? <FirstReadPanel read={pages} /> : null),
+    [followed, pages],
+  )
 
   useRefreshTimer()
+  useAnswers()
   useInputModality()
   useOverflowGuard()
   useScrollbarSize()
@@ -94,13 +82,18 @@ export const Shell = ({ children }: { children: ReactNode }) => {
   )
   useShortcuts(onAction, ai)
 
-  const closeDrawer = () => dispatch(setDrawer(false))
-  const fold =
-    viewport === 'wide' ? { open: nav === 'expanded', onToggle: () => dispatch(toggleSidebar()) } : null
+  const closeDrawer = useCallback(() => {
+    dispatch(setDrawer(false))
+  }, [dispatch])
+  const fold = useMemo(
+    () =>
+      viewport === 'wide' ? { open: nav === 'expanded', onToggle: () => dispatch(toggleSidebar()) } : null,
+    [viewport, nav, dispatch],
+  )
 
   return (
     <OrgScope.Provider value={org}>
-      <div ref={box} className="shell" data-nav={nav} data-frame={frameOf(route)}>
+      <div ref={box} className="shell" data-nav={nav}>
         <button
           type="button"
           className="skip-link"
@@ -114,7 +107,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
           </Drawer>
         ) : (
           <aside className="shell-side">
-            <Sidebar expanded={nav === 'expanded'} fold={fold} onNavigate={() => {}} />
+            <Sidebar expanded={nav === 'expanded'} fold={fold} onNavigate={stay} />
           </aside>
         )}
         <div className="shell-main">
@@ -126,27 +119,23 @@ export const Shell = ({ children }: { children: ReactNode }) => {
           </ShellTop>
           <div ref={content} id="content" tabIndex={-1} className="shell-content fade-end">
             <PageTop value={top}>
-              <PageTools
-                value={
-                  variables.length > 0 ? (
-                    <VariablesBar keys={variables} {...(scopedRepo ? { repo: scopedRepo } : {})} />
-                  ) : null
-                }
-              >
-                <PageViews value={views}>
-                  <PageHold value={hold}>
-                    <FirstReadScope value={followed ? pages : null}>{children}</FirstReadScope>
-                  </PageHold>
-                </PageViews>
-              </PageTools>
+              <PageHold value={hold}>
+                <FirstReadScope value={followed ? pages : null}>{children}</FirstReadScope>
+              </PageHold>
             </PageTop>
             <span id="content-floor" className="shell-floor" aria-hidden="true" />
           </div>
           <PageScrollbar of={content} />
         </div>
         <CommandPalette />
+        <ContextLayer />
         <ShortcutsSheet open={help} onClose={() => dispatch(setHelp(false))} />
         <HelpLayer />
+        <SetupLayer />
+        <ToastCorner>
+          <VersionNotice />
+          <FollowLayer />
+        </ToastCorner>
         {ai ? <AssistantLayer /> : null}
       </div>
     </OrgScope.Provider>

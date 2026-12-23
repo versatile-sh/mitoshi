@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useSyncExternalStore } from 'react'
+import { createContext, useContext, useSyncExternalStore } from 'react'
 import { own } from '../lib/own'
 import { performanceHref, performanceRoute, type PerformanceRoute } from './performance'
 import { LAST_REPO_KEY, readStored, writeStored } from './persist'
@@ -9,6 +9,7 @@ export type LogFocus = { job?: number; step?: number; line?: number }
 
 export const runTabs = [
   'summary',
+  'canvas',
   'graph',
   'jobs',
   'insights',
@@ -21,7 +22,7 @@ export const runTabs = [
 ] as const
 export type RunTab = (typeof runTabs)[number]
 
-export const jobPanes = ['steps', 'logs', 'tests'] as const
+export const jobPanes = ['steps', 'logs', 'findings', 'tests'] as const
 export type JobPane = (typeof jobPanes)[number]
 
 export const testViews = ['causes', 'compare', 'specs', 'tests', 'timeline'] as const
@@ -118,7 +119,7 @@ export const e2eTabs = ['overview', 'suites', 'runs', 'specs', 'tests', 'flaky',
 /** What the results of the test suites show; the overview is the default and is not written. */
 export type E2ETab = (typeof e2eTabs)[number]
 
-export const homeTabs = ['trends', 'health', 'breakdown', 'dashboard'] as const
+export const homeTabs = ['trends', 'health', 'breakdown', 'dashboard', 'extensions'] as const
 /** The tabs of the home after its overview, which is the default and is not written. */
 export type HomeTab = (typeof homeTabs)[number]
 
@@ -352,7 +353,7 @@ const tabAliases: Record<string, RepoTab> = {
   trends: 'trends',
 }
 
-const runTabParam = (v: string | null): string | null => (v === 'pipeline' ? 'graph' : v)
+const runTabParam = (v: string | null): string | null => (v === 'pipeline' ? 'canvas' : v)
 
 const isPickTab = (v: string): v is PickTab => pickTabs.some((t) => t === v)
 
@@ -673,14 +674,34 @@ const settle = (): void => {
   if (next !== hash) history.replaceState(history.state, '', `${location.pathname}${location.search}${next}`)
 }
 
+const hearers = new Set<() => void>()
+
 if (typeof window !== 'undefined') {
   settle()
-  addEventListener('hashchange', settle)
+  addEventListener('hashchange', () => {
+    settle()
+    for (const hear of hearers) hear()
+  })
 }
 
-const subscribe = (cb: () => void) => {
-  addEventListener('hashchange', cb)
-  return () => removeEventListener('hashchange', cb)
+/** Every reader of the address hears of a change in the same event, so React draws them all at once. */
+const subscribe = (hear: () => void) => {
+  hearers.add(hear)
+  return () => {
+    hearers.delete(hear)
+  }
+}
+
+const READ = 4
+let read: readonly { hash: string; route: Route }[] = []
+
+/** The route of a hash, read once for everybody: the same hash gives the same object. */
+export const routeOf = (hash: string): Route => {
+  const known = read.find((r) => r.hash === hash)
+  if (known) return known.route
+  const route = parseRoute(hash)
+  read = [{ hash, route }, ...read.slice(0, READ - 1)]
+  return route
 }
 
 const ShownHash = createContext<string | null>(null)
@@ -691,32 +712,45 @@ export const ShownHashProvider = ShownHash.Provider
 /** True while the page on screen renders the address in the bar, false for the instant a deferred render still lags behind it. */
 export const useAddressShown = (): boolean => {
   const shown = useContext(ShownHash)
-  const live = useSyncExternalStore(
+  return useSyncExternalStore(
     subscribe,
-    () => location.hash,
-    () => '',
+    () => shown === null || shown === location.hash,
+    () => true,
   )
-  return shown === null || shown === live
 }
 
-/** The location hash; inside a page, the one that page renders. */
+/** The same question for a part of the page, asked while it is drawn: it is drawn again anyway once the page has caught up, so it does not listen. */
+export const useCaughtUp = (): boolean => {
+  const shown = useContext(ShownHash)
+  return shown === null || shown === location.hash
+}
+
+/** The location hash; inside a page, the one that page renders, whatever the bar says meanwhile. */
 export const useHash = (): string => {
   const shown = useContext(ShownHash)
-  const live = useSyncExternalStore(
+  return useSyncExternalStore(
     subscribe,
-    () => location.hash,
-    () => '',
+    () => shown ?? location.hash,
+    () => shown ?? '',
   )
-  return shown ?? live
 }
 
-/** The route of the location hash, parsed again only when the hash changes. */
-export const useRoute = (): Route => {
-  const hash = useHash()
-  return useMemo(() => parseRoute(hash), [hash])
+/** The route of the location hash. */
+export const useRoute = (): Route => routeOf(useHash())
+
+/** One fact of the route, such as the page it names: its reader is drawn again only when that fact changes. */
+export const useRouteFact = <T extends string | number | boolean | null | undefined>(
+  factOf: (route: Route) => T,
+): T => {
+  const shown = useContext(ShownHash)
+  return useSyncExternalStore(
+    subscribe,
+    () => factOf(routeOf(shown ?? location.hash)),
+    () => factOf(routeOf(shown ?? '')),
+  )
 }
 
-export const useScopeRepo = (): string | null => scopeRepoOf(parseRoute(useHash()))
+export const useScopeRepo = (): string | null => useRouteFact(scopeRepoOf)
 
 export const runHref = (r: { repo: string; id: number; attempt: number }, focus: RunFocus = {}): string =>
   href({ name: 'run', repo: r.repo, id: r.id, attempt: r.attempt, ...focus })
