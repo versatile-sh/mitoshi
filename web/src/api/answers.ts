@@ -61,7 +61,8 @@ const landed =
     return askedOf(getState(), key)
   }
 
-const askAgain =
+/** Asks for the answer of the query `key` again in the way of `how`, after the request for it that is on its way. */
+export const askAgain =
   (key: string, how: ReadMode | null): Thunk<Promise<void>> =>
   async (dispatch) => {
     const q = await dispatch(landed(key))
