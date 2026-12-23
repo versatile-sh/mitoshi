@@ -26,6 +26,8 @@ export type CellProps = PanelSizing & {
   body?: 'tile' | 'list' | 'chart'
   stale?: boolean
   busy?: boolean
+  /** A bar under the body that stays in view: what is so now, and what can be done about it. */
+  foot?: ReactNode
   children: ReactNode
   id?: string
 }
@@ -47,6 +49,7 @@ export const Cell = ({
   body,
   stale,
   busy,
+  foot,
   children,
   id: own,
 }: CellProps) => {
@@ -99,6 +102,7 @@ export const Cell = ({
         stale={stale ?? false}
       />
       <div className={body ? `cell-body cell-body-${body}` : 'cell-body'}>{children}</div>
+      {foot}
     </section>
   )
 }
