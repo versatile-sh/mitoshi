@@ -1,7 +1,7 @@
 import { useRunsQuery } from '../../api/api'
 import { useConfig } from '../../app/config'
 import { useTimeRange } from '../../app/range'
-import { parseRoute, useHash } from '../../app/route'
+import { parseRoute, usePlace } from '../../app/route'
 import { useMedia } from '../../lib/media'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { Cell, ErrorState, Note, Skeleton, useFirstLoad } from '../../ui'
@@ -17,7 +17,7 @@ const NO_VARIABLES = { repo: [], workflow: [], branch: [], event: [], actor: [],
 
 /** Every workflow of the open repository and, beside the list, the runs or the file of the selected one; a narrow window shows one of the two. */
 export const WorkflowsTab = ({ repo }: { repo: string }) => {
-  const route = parseRoute(useHash())
+  const route = parseRoute(usePlace())
   const picked = route.name === 'repo' && route.tab === 'workflows' ? route : null
   const both = useMedia('(min-width: 60rem)')
   const { mode } = useConfig()

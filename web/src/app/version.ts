@@ -1,3 +1,4 @@
+import { place } from './address'
 import { createExternalStore } from '../lib/externalStore'
 
 const SEEN = 'mitoshi:versions'
@@ -54,10 +55,10 @@ const placesNow = (): Place[] =>
     .map((el) => ({ path: pathOf(el), top: el.scrollTop }))
 
 /** Loads the newer version, at the address `to` or where the reader is now. */
-export const loadVersion = (next: string, to: string = location.hash): void => {
+export const loadVersion = (next: string, to: string = place()): void => {
   const known = [...seen(), running() ?? '', next].filter(Boolean)
   sessionStorage.setItem(SEEN, [...new Set(known)].slice(-MOST_SEEN).join(' '))
-  if (to === location.hash) {
+  if (to === place()) {
     const kept: Kept = { hash: to, places: placesNow() }
     sessionStorage.setItem(PLACES, JSON.stringify(kept))
   } else history.pushState(null, '', to)
@@ -72,7 +73,7 @@ const keptPlaces = (): Place[] => {
   sessionStorage.removeItem(PLACES)
   if (text === null) return []
   const kept: unknown = JSON.parse(text)
-  return isKept(kept) && kept.hash === location.hash ? kept.places : []
+  return isKept(kept) && kept.hash === place() ? kept.places : []
 }
 
 /** After `loadVersion`, puts every list back to where it stood as soon as it is long enough, unless the reader moves first. */

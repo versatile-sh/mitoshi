@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useHashQuery } from './useHashQuery'
+import { usePlaceQuery } from './usePlaceQuery'
 
 /** The parameter of the address that names the row which is open beside its list. */
 export const OPEN = 'open'
@@ -21,7 +21,7 @@ export const pickOf = <T>(
 
 /** The row that is open beside a list. The first one opens by itself and stays open while newer rows arrive above it. */
 export const usePicked = <T>(rows: readonly T[], keyOf: (row: T) => string): T | undefined => {
-  const [query] = useHashQuery()
+  const [query] = usePlaceQuery()
   const [kept, keep] = useState('')
   const picked = pickOf(rows, keyOf, query.get(OPEN), kept)
   const key = picked === undefined ? '' : keyOf(picked)

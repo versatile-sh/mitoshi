@@ -26,7 +26,7 @@ const at = (route: Route): string => {
 
 describe('Sidebar brand', () => {
   it('links to Home from any other page', () => {
-    expect(at({ name: 'repos' })).toMatch(/<a href="#\/" class="route-link brand" aria-label="Mitoshi, home"/)
+    expect(at({ name: 'repos' })).toMatch(/<a href="\/" class="route-link brand" aria-label="Mitoshi, home"/)
   })
 
   it('is plain text on Home, because a link there would open the page already open', () => {

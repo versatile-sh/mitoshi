@@ -12,7 +12,7 @@ describe('PickList', () => {
 
   it('opens each row by a link over the whole row, which keeps the choice in the address', () => {
     expect(html.match(/row-link/g)).toHaveLength(2)
-    expect(html).toContain('href="#/?open=a"')
+    expect(html).toContain('href="/?open=a"')
   })
 
   it('marks the open row only', () => {

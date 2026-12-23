@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from 'react'
+import { place } from '../../app/address'
 import { useConfig } from '../../app/config'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { go } from '../../app/navigate'
@@ -47,7 +48,7 @@ export const useSwitchOrg = (): ((org: string) => void) => {
   const all = useAllRepos()
   return useCallback(
     (org: string) => {
-      const route = routeOf(location.hash)
+      const route = routeOf(place())
       dispatch(setOrg(org))
       dispatch(setRepo(firstRepoOf(all, org)))
       if (sameOrg(org, LOCAL_ORG)) go(href({ name: 'local' }))
