@@ -38,7 +38,7 @@ dashboard:
     - { id: runs, type: runs, span: 8 }
     - { id: trend, type: trend, repo: acme/app, span: 4 }
 
-features: { prs: true, logs: true, diagnosis: true, graph: true }
+features: { prs: true, logs: true, diagnosis: true, graph: true, cards: true }
 ```
 
 Check it without starting anything long:
@@ -115,4 +115,4 @@ delivery:
 
 ## Dashboard and features
 
-`dashboard.panels` lays out Home. A panel has a lowercase unique `id`, a `type` (`runs`, `trend`, `repos`, `prs`, `findings`, `stat`), an optional `repo` (`owner/name`) and a `span` of 1 to 12 (default 12); at most 50 panels. `features` turns pages off: `prs`, `logs`, `diagnosis`, `graph`, all true by default.
+`dashboard.panels` lays out Home. A panel has a lowercase unique `id`, a `type` (`runs`, `trend`, `repos`, `prs`, `findings`, `stat`), an optional `repo` (`owner/name`) and a `span` of 1 to 12 (default 12); at most 50 panels. `features` turns parts off: the pages `prs`, `logs`, `diagnosis` and `graph`, and `cards`, the [picture that a link shows in a chat](03-the-portal.md#the-card-of-a-link). All are true by default.
