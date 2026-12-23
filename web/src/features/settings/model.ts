@@ -93,7 +93,11 @@ export type SettingsPatch = {
   sinks?: Record<string, SinkPatch | null>
 }
 
-const readThreshold = (t: Json): Threshold => ({
+/** What a detector needs so that its numbers can be tuned. */
+export type Tunable = Pick<DetectorRow, 'id' | 'enabled' | 'thresholds'>
+
+/** Reads a threshold of the settings or of the alerting. */
+export const readThreshold = (t: Json): Threshold => ({
   key: str(t['key']),
   label: str(t['label']) || str(t['key']),
   help: str(t['help']),
@@ -155,8 +159,19 @@ export const thresholdError = (t: Threshold, text: string): string => {
 }
 
 /** The thresholds that do something for this detector, or that somebody set. */
-export const shownThresholds = (d: DetectorRow): Threshold[] =>
+export const shownThresholds = (d: Pick<DetectorRow, 'thresholds'>): Threshold[] =>
   d.thresholds.filter((t) => !t.idle || t.custom)
+
+const BUDGET = 'budget_usd'
+
+/** True for a detector that says something about every run and never raises a finding, which it only does with a budget. */
+export const informsOnly = (
+  d: Pick<DetectorRow, 'describes' | 'thresholds'>,
+  change?: Record<string, number | null>,
+): boolean =>
+  d.describes &&
+  !(change !== undefined && BUDGET in change) &&
+  !d.thresholds.some((t) => t.key === BUDGET && t.value > 0)
 
 const readConfigState = (c: Json): ConfigState => ({
   file: str(c['file']),
@@ -273,7 +288,7 @@ export const parseNumber = (text: string): number | null => {
 
 /** The patch that turns `doc` into the draft: only detectors whose switch or thresholds differ; an empty box resets the key. */
 export const detectorPatch = (
-  doc: SettingsDoc,
+  doc: { detectors: readonly Tunable[] },
   drafts: Record<string, DetectorDraft>,
 ): NonNullable<SettingsPatch['detectors']> => {
   const out: NonNullable<SettingsPatch['detectors']> = {}

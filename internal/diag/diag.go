@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -85,7 +86,7 @@ func diagnoseSegment(seg Segment) []model.Failure {
 		out = append(out, p(seg)...)
 	}
 	out = dropWeak(out)
-	if len(out) == 0 && seg.Conclusion != model.ConclusionCancelled {
+	if len(out) == 0 && (seg.Failed || seg.Step == 0) && seg.Conclusion != model.ConclusionCancelled {
 		out = append(out, genericFailure(seg))
 	}
 	for i := range out {
@@ -114,6 +115,13 @@ func jobFailure(in Input) model.Failure {
 	f := model.Failure{
 		Kind: model.FailUnknown, Title: "Job failed", Message: "no log or annotation explains the failure",
 		Hint: "Open the job on GitHub: its log was not available here, so the cause is unknown.",
+	}
+	if i := slices.IndexFunc(in.Job.Steps, failedStep); i >= 0 {
+		f.Title, f.StepNumber = "Step \""+in.Job.Steps[i].Name+"\" failed", in.Job.Steps[i].Number
+	}
+	if in.Log.Text != "" {
+		f.Message = "the log has no line of what failed"
+		f.Hint = "Open the job on GitHub: the log does not show what failed, so the cause is unknown."
 	}
 	for _, a := range in.Annotations {
 		if a.Level == "failure" && a.Message != "" {

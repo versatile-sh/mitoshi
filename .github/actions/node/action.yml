@@ -1,0 +1,14 @@
+name: node
+description: Node 24, the one of the runner image when it is there
+
+runs:
+  using: composite
+  steps:
+    - name: Look for Node 24
+      id: image
+      shell: bash
+      run: echo "major=$(node --version | cut -d . -f 1)" >> "$GITHUB_OUTPUT"
+    - if: steps.image.outputs.major != 'v24'
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: "24"

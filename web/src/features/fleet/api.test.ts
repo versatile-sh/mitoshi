@@ -37,7 +37,7 @@ describe('the runs of the app', () => {
       repoRunsApi.endpoints.repoRuns.initiate({ repo: 'o/a', since: '2026-12-01T00:00:00Z' }),
     )
     for (const runs of [one.data, all.data?.runs, ranged.data]) {
-      expect(runs?.map((r) => r.workflow).toSorted()).toEqual(['Dependabot · npm', 'ci'])
+      expect(runs?.map((r) => r.workflow).toSorted()).toEqual(['Dependabot', 'ci'])
       expect(runs?.find((r) => r.id === 1)?.title).toBe(UPDATE)
     }
   })

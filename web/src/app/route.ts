@@ -52,9 +52,12 @@ export type RunFocus = LogFocus & {
   tests?: TestsFocus
 }
 
-export const prTabs = ['pipeline', 'files'] as const
-/** The sections of a pull request page after its overview, kept in the hash query. */
+export const prTabs = ['pipeline', 'timeline', 'tests', 'files'] as const
+/** The sections of a pull request page after its overview, kept in the hash query; `timeline` is the pipeline on a time axis. */
 export type PrTab = (typeof prTabs)[number]
+
+/** What a pull request page is showing: its section and, in its pipeline, the run with the open job and the place in the log of it. */
+export type PrFocus = LogFocus & { tab?: PrTab; run?: number; pane?: JobPane }
 
 export const prFilters = ['closed', 'all'] as const
 /** The pull request list filter kept in the hash of the prs tab; the open list is the default and is not written. */
@@ -139,7 +142,7 @@ export type Route =
   | { name: 'repos'; query?: string }
   | ({ name: 'repo'; repo: string; tab: RepoTab; state?: PrFilter } & WorkflowPick & RunsView)
   | ({ name: 'run'; repo: string; id: number; attempt: number } & RunFocus)
-  | { name: 'pr'; repo: string; number: number; tab?: PrTab; run?: number }
+  | ({ name: 'pr'; repo: string; number: number } & PrFocus)
   | { name: 'local' }
   | { name: 'alerting'; tab?: AlertingTab }
   | { name: 'settings'; tab?: SettingsTab; query?: string }
@@ -236,6 +239,39 @@ const workflowPick = (query: URLSearchParams): WorkflowPick => {
 }
 
 const names = (values: string[]): string[] => values.filter(Boolean)
+
+type JobFocus = LogFocus & { pane?: JobPane }
+
+const jobFocus = (query: URLSearchParams): JobFocus => {
+  const job = positive(query.get('job'))
+  const step = positive(query.get('step'))
+  const line = positive(query.get('line'))
+  const pane = oneOf(jobPanes, query.get('pane'))
+  return {
+    ...(job === null ? {} : { job }),
+    ...(step === null ? {} : { step }),
+    ...(line === null ? {} : { line }),
+    ...(pane === null ? {} : { pane }),
+  }
+}
+
+const jobQuery = (f: JobFocus, q: URLSearchParams): void => {
+  if (f.job) q.set('job', String(f.job))
+  if (f.step) q.set('step', String(f.step))
+  if (f.line) q.set('line', String(f.line))
+  if (f.pane) q.set('pane', f.pane)
+}
+
+const showsRun = (tab: PrTab): boolean => tab === 'pipeline' || tab === 'timeline'
+
+const prFocus = (query: URLSearchParams): PrFocus => {
+  const tab = oneOf(prTabs, query.get('tab'))
+  if (tab === null) return {}
+  const run = showsRun(tab) ? positive(query.get('run')) : null
+  if (run === null) return { tab }
+  const focus = jobFocus(query)
+  return { tab, run, ...(focus.job ? focus : {}) }
+}
 
 const attemptIndex = (v: string | null): number | null => {
   if (v === null || !/^\d{1,3}$/.test(v)) return null
@@ -364,12 +400,8 @@ const parseHash = (hash: string): Route => {
   if (head === 'run' && parts.length >= 4) {
     const id = positive(parts[3] ?? null)
     const attempt = Number(parts[4] ?? 0)
-    const job = positive(query.get('job'))
-    const step = positive(query.get('step'))
-    const line = positive(query.get('line'))
     const tab = oneOf(runTabs, runTabParam(query.get('tab')))
     const vs = tab === 'compare' ? positive(query.get('vs')) : null
-    const pane = oneOf(jobPanes, query.get('pane'))
     const open = names(query.getAll('open'))
     const shut = names(query.getAll('shut'))
     const tests = tab === 'tests' ? testsFocus(query) : null
@@ -384,10 +416,7 @@ const parseHash = (hash: string): Route => {
         ...base,
         ...(tab === null ? {} : { tab }),
         ...(vs === null ? {} : { vs }),
-        ...(job === null ? {} : { job }),
-        ...(step === null ? {} : { step }),
-        ...(line === null ? {} : { line }),
-        ...(pane === null ? {} : { pane }),
+        ...jobFocus(query),
         ...(open.length ? { open } : {}),
         ...(shut.length ? { shut } : {}),
         ...(tests === null ? {} : { tests }),
@@ -427,16 +456,7 @@ const parseHash = (hash: string): Route => {
   if (isPickTab(head)) return { name: 'pick', tab: head, ...filtersOf(query) }
   if (head === 'pr' && parts.length >= 4) {
     const number = positive(parts[3] ?? null)
-    const tab = oneOf(prTabs, query.get('tab'))
-    const run = tab === 'pipeline' ? positive(query.get('run')) : null
-    if (number !== null)
-      return {
-        name: 'pr',
-        repo: `${parts[1]}/${parts[2]}`,
-        number,
-        ...(tab === null ? {} : { tab }),
-        ...(run === null ? {} : { run }),
-      }
+    if (number !== null) return { name: 'pr', repo: `${parts[1]}/${parts[2]}`, number, ...prFocus(query) }
   }
   const performance = performanceRoute(head, query)
   if (performance) return performance
@@ -480,19 +500,21 @@ export const parseRoute = (hash: string): Route => {
   return route
 }
 
-const prQuery = (r: { tab?: PrTab; run?: number }): string => {
-  if (!r.tab) return ''
-  return `?tab=${r.tab}${r.tab === 'pipeline' && r.run ? `&run=${r.run}` : ''}`
+const prQuery = (f: PrFocus): string => {
+  if (!f.tab) return ''
+  const q = new URLSearchParams({ tab: f.tab })
+  if (showsRun(f.tab) && f.run) {
+    q.set('run', String(f.run))
+    if (f.job) jobQuery(f, q)
+  }
+  return `?${q.toString()}`
 }
 
 const focusQuery = (f: RunFocus): string => {
   const q = new URLSearchParams()
   if (f.tab) q.set('tab', f.tab)
   if (f.tab === 'compare' && f.vs) q.set('vs', String(f.vs))
-  if (f.job) q.set('job', String(f.job))
-  if (f.step) q.set('step', String(f.step))
-  if (f.line) q.set('line', String(f.line))
-  if (f.pane) q.set('pane', f.pane)
+  jobQuery(f, q)
   for (const g of f.open ?? []) q.append('open', g)
   for (const g of f.shut ?? []) q.append('shut', g)
   if (f.tab === 'tests' && f.tests) testsQuery(f.tests, q)
@@ -750,7 +772,17 @@ export const useRouteFact = <T extends string | number | boolean | null | undefi
   )
 }
 
-export const useScopeRepo = (): string | null => useRouteFact(scopeRepoOf)
+const HeldRepo = createContext<string | null>(null)
+
+/** Holds everything inside it to one repository, as on the pages of that repository. */
+export const HeldRepoProvider = HeldRepo.Provider
+
+/** The repository that what is drawn here is about: the one it is held to, else the one that is open. */
+export const useScopeRepo = (): string | null => {
+  const held = useContext(HeldRepo)
+  const open = useRouteFact(scopeRepoOf)
+  return held ?? open
+}
 
 export const runHref = (r: { repo: string; id: number; attempt: number }, focus: RunFocus = {}): string =>
   href({ name: 'run', repo: r.repo, id: r.id, attempt: r.attempt, ...focus })

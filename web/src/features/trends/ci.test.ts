@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vite-plus/test'
+import { underWorkflow } from '../../lib/workflow'
 import type { RunSummary } from '../../model/types'
-import { defaultHealth, flakyOf, greenReading, inFlightOf, redEpisodes, timeToGreen, wasteOf } from './ci'
+import {
+  defaultHealth,
+  flakyOf,
+  greenReading,
+  inFlightOf,
+  redEpisodes,
+  redNow,
+  timeToGreen,
+  wasteOf,
+} from './ci'
 
 const T0 = Date.parse('2026-12-18T00:00:00Z')
 
@@ -26,6 +36,11 @@ const run = (minute: number, over: Partial<RunSummary> = {}): RunSummary => ({
 
 const fail = (minute: number, over: Partial<RunSummary> = {}): RunSummary =>
   run(minute, { conclusion: 'failure', ...over })
+
+const update = (minute: number, name: string, over: Partial<RunSummary> = {}): RunSummary => {
+  const title = `${name} - Update #${minute}`
+  return underWorkflow(fail(minute, { workflow: title, title, ...over }))
+}
 
 describe('redEpisodes', () => {
   it('closes a spell at the next success of the same workflow', () => {
@@ -55,6 +70,24 @@ describe('redEpisodes', () => {
   })
   it('counts a scheduled run as the default branch', () => {
     expect(redEpisodes([fail(0, { event: 'schedule', branch: 'x' })])).toHaveLength(1)
+  })
+})
+
+describe('redNow', () => {
+  it('names each red workflow once, the one that broke first at the top', () => {
+    const runs = [
+      fail(20, { workflow: 'lint' }),
+      fail(10),
+      update(30, 'pip in /.'),
+      update(40, 'npm in /web'),
+    ]
+    expect(redNow(runs).map((e) => e.workflow)).toEqual(['ci', 'lint', 'Dependabot'])
+  })
+
+  it('follows each update of Dependabot on its own', () => {
+    const passed = update(50, 'pip in /.', { conclusion: 'success' })
+    expect(redNow([update(30, 'pip in /.'), passed])).toEqual([])
+    expect(redNow([update(30, 'go_modules in /.'), passed])).toMatchObject([{ update: 'Go modules in /' }])
   })
 })
 

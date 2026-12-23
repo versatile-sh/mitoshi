@@ -211,6 +211,14 @@ export const Dashboard = part(
   () => import('../features/overview/Dashboard'),
   (m) => m.Dashboard,
 )
+
+/** The panels a board can hold, by the page they come from: their code loads when one of them is on the board. */
+export const boardParts = {
+  home: part(
+    () => import('../features/board/panels/Home'),
+    (m) => m.HomePanel,
+  ),
+}
 export const WorkflowFileView = part(
   () => import('../features/workflows/WorkflowFileView'),
   (m) => m.WorkflowFileView,
@@ -254,7 +262,7 @@ const pageCode = (route: Route): Loaded[] => {
 const tabCode = (route: Route): Loaded[] => {
   switch (route.name) {
     case 'overview':
-      return route.tab === 'dashboard' ? [Dashboard] : []
+      return route.tab === 'dashboard' ? [Dashboard, boardParts.home] : []
     case 'repo':
       return [...oneOf(repoParts, route.tab), ...(route.view === 'file' ? [WorkflowFileView] : [])]
     case 'runs':
@@ -274,7 +282,7 @@ const tabCode = (route: Route): Loaded[] => {
 const besideOf = (route: Route): Loaded[] => {
   switch (route.name) {
     case 'overview':
-      return [Dashboard]
+      return [Dashboard, ...Object.values(boardParts)]
     case 'repo':
     case 'runs':
     case 'prs':

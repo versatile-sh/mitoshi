@@ -1,11 +1,20 @@
 import { refClassOf } from '../../lib/refClass'
+import { DEPENDABOT, streamOf } from '../../lib/workflow'
 import type { RunSummary } from '../../model/types'
 import { isFailed, newestFirst } from '../fleet/derive'
 
-/** One workflow on one branch with a failed run in the range: its newest failure, how many failed in a row up to it and since when; `open` while no run passed after it. */
-export type Trouble = { key: string; run: RunSummary; open: boolean; streak: number; since: string }
+/** One workflow on one branch with a failed run in the range: its newest failure, how many failed in a row up to it and since when; `open` while no run passed after it.
+ * The updates of Dependabot in one repository share a row: `updates` says how many of them it stands for. */
+export type Trouble = {
+  key: string
+  run: RunSummary
+  open: boolean
+  streak: number
+  since: string
+  updates?: number
+}
 
-const laneOf = (r: RunSummary): string => [r.repo, r.workflow, r.branch ?? ''].join('\n')
+const laneOf = (r: RunSummary): string => [r.repo, streamOf(r), r.branch ?? ''].join('\n')
 
 const passed = (r: RunSummary): boolean => r.status === 'completed' && r.conclusion === 'success'
 
@@ -27,6 +36,16 @@ const troubleOf = (key: string, run: RunSummary, lane: readonly RunSummary[]): T
   }
 }
 
+const inOneRow = (all: readonly Trouble[]): Trouble[] => {
+  const rows = new Map<string, Trouble>()
+  for (const t of all) {
+    const key = t.run.workflow === DEPENDABOT ? [t.run.repo, DEPENDABOT, t.open].join('\n') : t.key
+    const first = rows.get(key)
+    rows.set(key, first ? { ...first, updates: (first.updates ?? 1) + 1 } : t)
+  }
+  return [...rows.values()]
+}
+
 /** What needs a look, most urgent first: what is still failing, the default branch before the others, and then what failed and has passed since.
  * `held` is every run read, so a row of failures that began before the range is counted whole; cancelled and skipped runs say nothing either way. */
 export const needsAttention = (
@@ -40,12 +59,14 @@ export const needsAttention = (
     const key = laneOf(r)
     if (newest.has(key)) lanes.set(key, [...(lanes.get(key) ?? []), r])
   }
-  return [...newest]
-    .map(([key, run]) => troubleOf(key, run, lanes.get(key) ?? [run]))
-    .toSorted(
-      (a, b) =>
-        Number(b.open) - Number(a.open) ||
-        (a.open ? Number(isDefault(b)) - Number(isDefault(a)) : 0) ||
-        Date.parse(b.run.created_at) - Date.parse(a.run.created_at),
-    )
+  return inOneRow(
+    [...newest]
+      .map(([key, run]) => troubleOf(key, run, lanes.get(key) ?? [run]))
+      .toSorted(
+        (a, b) =>
+          Number(b.open) - Number(a.open) ||
+          (a.open ? Number(isDefault(b)) - Number(isDefault(a)) : 0) ||
+          Date.parse(b.run.created_at) - Date.parse(a.run.created_at),
+      ),
+  )
 }

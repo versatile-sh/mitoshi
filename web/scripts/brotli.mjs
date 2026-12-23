@@ -1,10 +1,15 @@
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { brotliCompressSync, constants } from 'node:zlib'
+import { promisify } from 'node:util'
+import { brotliCompress, constants } from 'node:zlib'
 
+const QUALITY = 11
 const root = fileURLToPath(new URL('../static/', import.meta.url))
+const kept = fileURLToPath(new URL('../node_modules/.cache/brotli/', import.meta.url))
 const kinds = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.txt', '.webmanifest'])
+const compress = promisify(brotliCompress)
 
 const walk = (dir) =>
   readdirSync(dir).flatMap((name) => {
@@ -12,19 +17,39 @@ const walk = (dir) =>
     return statSync(path).isDirectory() ? walk(path) : [path]
   })
 
-let count = 0
-for (const file of walk(root)) {
-  if (!kinds.has(extname(file).toLowerCase())) continue
-  const data = readFileSync(file)
-  if (data.length <= 512) continue
-  const br = brotliCompressSync(data, {
+mkdirSync(kept, { recursive: true })
+const had = new Set(readdirSync(kept))
+const used = new Set()
+
+/** The compressed form of a file, taken from the build before this one when the file has not changed since. */
+const compressed = async (data) => {
+  const name = `${createHash('sha256').update(data).digest('hex')}.${QUALITY}.${process.versions.brotli}`
+  const path = join(kept, name)
+  used.add(name)
+  if (had.has(name)) return readFileSync(path)
+  const br = await compress(data, {
     params: {
-      [constants.BROTLI_PARAM_QUALITY]: 11,
+      [constants.BROTLI_PARAM_QUALITY]: QUALITY,
       [constants.BROTLI_PARAM_SIZE_HINT]: data.length,
     },
   })
-  if (br.length >= data.length) continue
-  writeFileSync(`${file}.br`, br)
-  count++
+  writeFileSync(`${path}.part`, br)
+  renameSync(`${path}.part`, path)
+  return br
 }
-console.log(`brotli: ${count} files`)
+
+const written = await Promise.all(
+  walk(root)
+    .filter((file) => kinds.has(extname(file).toLowerCase()))
+    .map(async (file) => {
+      const data = readFileSync(file)
+      if (data.length <= 512) return false
+      const br = await compressed(data)
+      if (br.length >= data.length) return false
+      writeFileSync(`${file}.br`, br)
+      return true
+    }),
+)
+const fresh = [...used].filter((name) => !had.has(name)).length
+for (const name of had) if (!used.has(name)) rmSync(join(kept, name), { force: true })
+console.log(`brotli: ${written.filter(Boolean).length} files, ${fresh} compressed anew`)

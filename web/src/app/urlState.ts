@@ -8,7 +8,8 @@ const tell = (): void => {
 
 if (typeof window !== 'undefined') addEventListener('popstate', tell)
 
-const subscribe = (hear: () => void) => {
+/** Calls `hear` at each change of the query string. Returns how to stop. */
+export const onSearch = (hear: () => void) => {
   hearers.add(hear)
   return () => {
     hearers.delete(hear)
@@ -16,7 +17,7 @@ const subscribe = (hear: () => void) => {
 }
 
 /** The current `location.search`, shared by every URL-backed setting (time range, refresh, variables). */
-export const useSearch = (): string => useSyncExternalStore(subscribe, () => location.search)
+export const useSearch = (): string => useSyncExternalStore(onSearch, () => location.search)
 
 /** Rewrites the query string in place, keeping the path and the hash, and wakes every `useSearch` reader. */
 export const replaceSearch = (edit: (q: URLSearchParams) => void): void => {
