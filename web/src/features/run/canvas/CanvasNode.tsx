@@ -18,7 +18,7 @@ import {
   stateOf,
   type Notes,
 } from './node'
-import { MissNote } from './MissNote'
+import { CacheNotes } from './CacheNotes'
 import type { Box, Leg } from './plan'
 import { StripBar } from './StripBar'
 import { stripOf } from './strip'
@@ -45,16 +45,8 @@ const timeOf = (job: JobView, drift: number): string =>
 
 const NoteLine = ({ box, notes }: { box: Box; notes: Notes }) => (
   <span className={notes.hit > 0 && notes.miss > 0 && notes.wait > 0 ? 'cv-notes is-full' : 'cv-notes'}>
-    {notes.hit > 0 ? (
-      <span className="strip-note is-hit">
-        <span className="strip-figure">
-          <Icon name="bolt" size={12} />
-          {notes.hit}
-        </span>
-        <span className="strip-word">hit</span>
-      </span>
-    ) : null}
-    <MissNote
+    <CacheNotes
+      always
       caches={notes}
       nameOf={(id) => {
         const leg = box.legs.find((l) => l.job.id === id)

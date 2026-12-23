@@ -47,7 +47,13 @@ describe('the notes of a node', () => {
   it('of a matrix add up its restores and take its longest wait', () => {
     const matrix = box({ queue_s: 70 }, { queue_s: 200 }, { queue_s: 3 })
     const caches = facts(read(1, [use(1, 'exact')]), read(2, [use(4, 'missed')]))
-    expect(notesOf(matrix, caches, 0)).toEqual({ hit: 1, miss: 1, wait: 200, first: { job: 2, step: 4 } })
+    expect(notesOf(matrix, caches, 0)).toEqual({
+      hit: 1,
+      miss: 1,
+      wait: 200,
+      first: { job: 2, step: 4 },
+      firstHit: { job: 1, step: 1 },
+    })
   })
 
   it('leave a short wait out', () => {

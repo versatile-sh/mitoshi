@@ -6,7 +6,7 @@ import { Caret } from '../Caret'
 import { readout, type JobRow } from '../chart'
 import { groupLook, jobDuration } from '../derive'
 import { isSmall, type Entry, type GroupEntry, type JobEntry, type StepEntry } from '../timeline'
-import { MissNote } from './MissNote'
+import { CacheNotes } from './CacheNotes'
 import type { CacheCount } from './strip'
 
 /** How long a job ran so far, or in a word why it has no time. */
@@ -72,7 +72,7 @@ const GroupName = ({ entry, caches, picked, stop }: GroupNameProps) => {
             <span className="tl-count">{rows.length}</span>
             <span className="tl-notes">
               {failed > 0 && !open ? <span className="strip-note is-fail">{failed} failed</span> : null}
-              <MissNote
+              <CacheNotes
                 caches={caches}
                 nameOf={(id) => lane.jobs.find((j) => j.id === id)?.name ?? lane.label}
               />
@@ -132,10 +132,14 @@ const JobName = ({ entry, caches, picked, drift, wall, stop }: JobNameProps) => 
           aria-label={`${job.name}. ${text}`}
         >
           <StatusIcon status={job.status} conclusion={job.conclusion} size={14} />
-          <span className="tl-text" data-full={job.name} data-note={text}>
-            {name}
+          <span className="tl-what">
+            <span className="tl-text" data-full={job.name} data-note={text}>
+              {name}
+            </span>
+            <span className="tl-notes">
+              <CacheNotes caches={caches} nameOf={() => job.name} />
+            </span>
           </span>
-          <MissNote caches={caches} nameOf={() => job.name} />
           <em className="mono">{timeText(row, drift)}</em>
         </button>
       </div>
