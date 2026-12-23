@@ -367,6 +367,10 @@
 .fill-grid > .cell[data-panel-size='grow'] {
   flex: 1 0 min(100%, var(--fill-min, 14rem));
 }
+@property --frame-cols {
+  syntax: '*';
+  inherits: false;
+}
 .page .panel-frame {
   display: flex;
   flex: 1 0 auto;
