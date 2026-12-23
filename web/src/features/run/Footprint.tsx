@@ -25,7 +25,7 @@ export const Footprint = ({
 }) => {
   const id = useId()
   const [hover, setHover] = useState<number | null>(null)
-  const [box, measure] = useElementSize()
+  const [box, measure] = useElementSize('footprint')
   const describe = useChartSource(() => ({
     label: 'CPU, memory and I/O wait',
     columns: [
@@ -102,6 +102,7 @@ export const Footprint = ({
     <figure ref={figure} className="fp-chart">
       <svg
         viewBox={`0 0 ${W} ${H}`}
+        height={H}
         role="img"
         aria-label="CPU, memory and I/O wait over the job, with step boundaries"
         onPointerMove={onMove}

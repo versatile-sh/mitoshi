@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { findingsOfJob, hasSamples, jobFacts, shardLabel } from './jobFacts'
+import { findingsOfJob, hasSamples, jobFacts, runnerOf, shardLabel } from './jobFacts'
 import { finding, job } from './testViews'
 
 describe('jobFacts', () => {
@@ -11,6 +11,24 @@ describe('jobFacts', () => {
   it('counts a job still waiting for a runner as queued until it starts', () => {
     const j = job({ status: 'queued', duration_s: 0, queue_s: 7, started_at: null })
     expect(jobFacts(j, 4).queue_s).toBe(11)
+  })
+})
+
+describe('runnerOf', () => {
+  it('names the runner as the workflow does, and keeps the machine beside it', () => {
+    expect(runnerOf({ labels: ['ubuntu-latest'], runner_name: 'GitHub Actions 1000046125' })).toEqual({
+      label: 'ubuntu-latest',
+      machine: 'GitHub Actions 1000046125',
+    })
+    expect(runnerOf({ labels: ['self-hosted', 'linux', 'gpu'] })).toEqual({
+      label: 'self-hosted, linux, gpu',
+      machine: '',
+    })
+  })
+  it('falls back to the machine, then to the system, and never says one name twice', () => {
+    expect(runnerOf({ labels: [], runner_name: 'mac-7' })).toEqual({ label: 'mac-7', machine: '' })
+    expect(runnerOf({ os: 'linux' })).toEqual({ label: 'linux', machine: '' })
+    expect(runnerOf({})).toEqual({ label: '', machine: '' })
   })
 })
 
