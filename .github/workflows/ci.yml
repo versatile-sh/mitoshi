@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       fresh:
-        description: Run everything, and take no result of an earlier run
+        description: Run everything, take no result of an earlier run, and check vxtest with go test
         type: boolean
         default: false
       only:
@@ -114,6 +114,8 @@ jobs:
     permissions:
       contents: read
       actions: read
+    env:
+      FRESH: ${{ inputs.fresh }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -123,11 +125,24 @@ jobs:
           build: race
       - uses: ./.github/actions/tools
         with:
-          names: mitoshi
+          names: mitoshi vxc
+      - name: Take what vxtest kept in an earlier run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_BRANCH: ${{ !github.event.pull_request.head.repo.fork && (github.head_ref || github.ref_name) || '' }}
+        run: tools/gate/results.sh go-tests || rm -rf .shinsoku/go-tests
       - uses: versatile-sh/mitoshi/action@51d6868e2aea2652b7dc8abbbb2c481305f3df03
       - uses: ./.github/actions/shinsoku
         with:
           step: test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: go-tests
+          include-hidden-files: true
+          path: .shinsoku/go-tests
+          if-no-files-found: ignore
+          retention-days: 7
       - uses: versatile-sh/mitoshi/action@51d6868e2aea2652b7dc8abbbb2c481305f3df03
         if: always()
         with:

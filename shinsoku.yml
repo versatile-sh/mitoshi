@@ -50,7 +50,7 @@ gates:
         outputs: []
 
       - id: test
-        run: tools/gate/reads.py test go test -race -count=1 ./...
+        run: tools/gate/reads.py test tools/gate/go-tests.py
         inputs:
           - "**/*.go"
           - "cmd/**"
