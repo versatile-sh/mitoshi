@@ -23,6 +23,7 @@ describe('an address from before the paths', () => {
     ['/?q=level%3Aerror&range=7d#/logs?view=repeated', '/logs?view=repeated&q=level%3Aerror&range=7d'],
     ['/?q=level%3Aerror#/r/acme/web/logs', '/r/acme/web/logs?q=level%3Aerror'],
     ['/setup#/setup?token=abc', '/setup?token=abc'],
+    ['/#/runs?q=#69', '/runs?q=%2369'],
   ])('is written the way it is now: %s', async (before, now) => {
     const { browser } = await openAt(before)
     expect(browser.bar()).toBe(now)
@@ -38,8 +39,8 @@ describe('an address from before the paths', () => {
     expect((await openAt('/#/\\evil.example/x')).browser.bar()).toBe('/evil.example/x')
   })
 
-  it('opens the page in a tab that already runs', async () => {
-    const { browser, onPlace, place } = await openAt('/runs?demo')
+  it('opens the page in a tab that already runs, and takes nothing along that belongs to the page before', async () => {
+    const { browser, onPlace, place } = await openAt('/runs?status=failed&demo')
     const heard = vi.fn()
     onPlace(() => heard(place()))
     browser.follow('#/run/acme/web/12/1?tab=jobs')

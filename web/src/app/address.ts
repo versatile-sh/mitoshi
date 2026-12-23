@@ -151,19 +151,18 @@ export const replaceShared = (edit: (q: URLSearchParams) => void): void => {
   tell()
 }
 
-const BEFORE = '#/'
+const BEFORE = /^#[/\\]+/
 const SAMPLE = /\bdemo=?&run=(?=(?:live|small)\b)/
 const LOGS = /^\/(?:r\/[^/]+\/[^/]+\/)?logs\b/
 
-const pageBefore = (hash: string): Parts => cut(`/${hash.slice(1).replace(/^[/\\]+/, '')}`)
-
 /** Writes an address from before, `/?range=7d#/runs?status=failed`, the way it is written now.
- * The words of the log search stood in the query of every page opened after it: only the logs take them along. */
+ * The panel open large and the words of the log search stood before the hash too, the words on every page opened after the search: only the logs take them along. */
 const renew = (): void => {
-  if (!location.hash.startsWith(BEFORE)) return
-  const page = pageBefore(location.hash)
+  if (!location.hash.startsWith('#/')) return
+  const page = cut(location.hash.replace(BEFORE, '/').replaceAll('#', '%23'))
   const rest = cut(location.search.replace(SAMPLE, 'demo='))
-  const left = rest.own.split('&').filter((p) => keyOf(p) !== 'q' || LOGS.test(page.path))
+  const along = LOGS.test(page.path) ? ['viewPanel', 'q'] : ['viewPanel']
+  const left = rest.own.split('&').filter((p) => along.includes(keyOf(p)))
   write(join(page.path, page.own, ...left, rest.shared, page.shared))
 }
 
