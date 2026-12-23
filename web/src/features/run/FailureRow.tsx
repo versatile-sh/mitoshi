@@ -1,8 +1,9 @@
 import type { JobView } from '../../model/types'
-import { Badge, Icon } from '../../ui'
+import { Badge } from '../../ui'
 import { inRun } from '../context/target'
 import { jobNames, kindOfFailure, stepOf } from '../diagnosis/derive'
 import type { Failure } from '../diagnosis/types'
+import { FailureMark } from './FailureMark'
 import './findings.css'
 
 export type FailureRowProps = {
@@ -24,11 +25,7 @@ export const FailureRow = ({ f, jobs, open = false, onOpen }: FailureRowProps) =
       aria-current={open ? 'true' : undefined}
       onClick={() => onOpen(f)}
     >
-      <Icon
-        name={f.kind === 'cancelled' ? 'slash' : 'x'}
-        size={14}
-        className={f.kind === 'cancelled' ? 'finding-mark' : 'finding-mark is-failed'}
-      />
+      <FailureMark f={f} />
       <span className="finding-name">
         <span className="finding-title">{f.title}</span>
         <span className="finding-place">

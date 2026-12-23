@@ -10,6 +10,7 @@ import { useDiagnosisQuery } from '../diagnosis/api'
 import { jobsOf } from '../diagnosis/derive'
 import type { Annotation, Failure } from '../diagnosis/types'
 import { isWaiting, stepDuration } from './derive'
+import { FailureMark } from './FailureMark'
 import { Footprint } from './Footprint'
 import { hasSamples, jobFacts, satHint, satLabel } from './jobFacts'
 import { JobNotes } from './JobNotes'
@@ -113,7 +114,7 @@ const Why = ({ failures, job, more, onOpen }: WhyProps) => {
             data-context-text={f.message || f.title}
           >
             <button type="button" className="job-why-row" onClick={() => onOpen(placeIn(f, job))}>
-              <Icon name="x-circle" size={16} />
+              <FailureMark f={f} />
               <span className="job-why-text">
                 <span>{f.title}</span>
                 <span className="muted">{placeText(placeIn(f, job), job)}</span>
