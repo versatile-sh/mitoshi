@@ -26,6 +26,7 @@ Every parser runs over each failed step and their failures are merged. If none m
 | `gotest.go` | `go test` | test, timeout | `--- FAIL: TestX` with subtests (parents dropped), a panic merged into its test, `test timed out`, `WARNING: DATA RACE`, `FAIL pkg`, `-json` events |
 | `gobuild.go` | `go build`, `go vet`, `go` | build, dependency | `file.go:line:col: msg`, `[build failed]`, missing `go.sum` entry |
 | `jest.go` | `jest`, `vitest` | test, build | `FAIL path`, `● Suite › test`, `Test suite failed to run`, `FAIL path > test` |
+| `playwright.go` | `playwright` | test | the numbered block of each failed test, as the `list`, `line`, `dot` and `github` reporters print it: the test, its place, what was expected and what came. A test that passed on a retry is not a failure |
 | `pytest.go` | `pytest` | test, dependency, build | the short summary (`FAILED path::test - msg`, `ERROR`) and the matching section |
 | `junit.go` | `junit` | test | JUnit XML artifacts passed in `Input.JUnit` |
 | `lint.go` | `golangci-lint`, `eslint`, `oxlint` | lint | `file:line:col: msg (linter)`, ESLint stylish and unix, oxlint graphical |
