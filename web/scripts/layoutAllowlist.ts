@@ -515,4 +515,25 @@ export const allowlist: Allow[] = [
     selector: '.follow-word',
     reason: 'On a phone the button shows its icon and the word stays for a screen reader.',
   },
+  {
+    file: 'src/features/settings/sheet.css',
+    rule: 'min-height-zero',
+    selector: '.page:has(> .st-body), .st-body, .st-body > .st-sheet',
+    reason:
+      'A section of Settings is as tall as the screen: its rows scroll inside their panel, so the head and the bar that saves stay in view.',
+  },
+  {
+    file: 'src/features/settings/sheet.css',
+    rule: 'clip-fixed-size',
+    selector: '.st-sheet.is-section > .cell > .cell-head > .cell-title',
+    reason:
+      'The tab and the path already show the name of the section; here it stays for a screen reader only.',
+  },
+  {
+    file: 'src/features/settings/sheet.css',
+    rule: 'contain-size',
+    selector: '.st-list > li',
+    reason:
+      'A list may hold a thousand repositories: a row off the screen is not drawn and keeps the height it had (contain-intrinsic-block-size), so nothing moves.',
+  },
 ]
