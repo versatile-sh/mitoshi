@@ -112,7 +112,7 @@ export const SinksTab = ({ view }: { view: AlertingView }) => {
   const seldom = useConfig().sync === 'on-demand'
   const at = useOpenAt()
   const stacked = useMedia(STACKED)
-  const [notice, setNotice] = useState({ name: '', text: '' })
+  const [saved, setSaved] = useState({ name: '', made: false })
   const { data: recent, refetch } = useRecentAlertsQuery(undefined, poll(10_000))
   const unsaved = useUnsavedSinks(view.sinks)
   const reason = useReason(view, TAB)
@@ -124,11 +124,15 @@ export const SinksTab = ({ view }: { view: AlertingView }) => {
   const open = fresh ? undefined : (picked ?? sinks[0])
   const hidden = open?.repos_hidden ?? 0
   const lastOf = (s: AlertSink) => recent?.deliveries.find((d) => d.sink === s.id)
-  const close = () => {
-    replaceHash(href({ name: 'alerting', tab: TAB }))
-    if (fresh) document.getElementById(ADD)?.focus({ preventScroll: true })
+  const close = () => replaceHash(href({ name: 'alerting', tab: TAB }))
+  const closeToAdd = () => {
+    close()
+    document.getElementById(ADD)?.focus({ preventScroll: true })
   }
-  const sent = () => void refetch()
+  const sent = () => {
+    setSaved({ name: '', made: false })
+    void refetch()
+  }
   return (
     <>
       {reason || seldom ? (
@@ -180,15 +184,15 @@ export const SinksTab = ({ view }: { view: AlertingView }) => {
             edit={edit}
             taken={sinks.map((s) => s.id)}
             last={open && lastOf(open)}
-            notice={notice.name === open?.id ? notice.text : ''}
+            saved={saved.name !== open?.id ? undefined : saved.made ? 'made' : 'changed'}
             picked={at.fresh || picked !== undefined}
             asked={at.fresh}
-            onClose={close}
+            onClose={fresh ? closeToAdd : close}
             onSaved={(name) => {
-              setNotice({ name, text: open ? 'Saved' : 'Saved. Now send a test message.' })
+              setSaved({ name, made: open === undefined })
               replaceHash(openHref(TAB, name))
             }}
-            onRemoved={close}
+            onRemoved={closeToAdd}
             onSent={sent}
           />
         ) : open ? (

@@ -299,8 +299,8 @@ export type SinkPanelProps = {
   edit: AlertingEdit
   taken: readonly string[]
   last: Delivery | undefined
-  /** What the last save did. */
-  notice: string
+  /** What the last save did with it, until a test message is sent. */
+  saved: 'made' | 'changed' | undefined
   picked: boolean
   /** True when a person asked for this form, so that its first box takes the focus. */
   asked: boolean
@@ -312,7 +312,7 @@ export type SinkPanelProps = {
 
 /** A sink with everything it is made of in one form, a new one or one that exists: where it sends, when, about what, and a message to try it. */
 export const SinkPanel = (props: SinkPanelProps) => {
-  const { sink, edit, taken, last, notice, picked, asked, onClose, onSaved, onRemoved, onSent } = props
+  const { sink, edit, taken, last, saved, picked, asked, onClose, onSaved, onRemoved, onSent } = props
   const dispatch = useAppDispatch()
   const saver = useSave()
   const key = sink?.id ?? NEW
@@ -346,7 +346,7 @@ export const SinkPanel = (props: SinkPanelProps) => {
     <Side
       title={sink ? sink.id : 'New sink'}
       picked={picked}
-      first={asked ? firstRow(d.type) : undefined}
+      first={asked ? firstRow(d.type) : saved === 'made' ? 'sink-test' : undefined}
       onClose={onClose}
       onSave={() => {
         if (wrong === 0 && lacks === '') void send(sinkOf(d))
@@ -357,7 +357,7 @@ export const SinkPanel = (props: SinkPanelProps) => {
           wrong={wrong}
           missing={lacks}
           saving={saver.saving}
-          saved={notice}
+          saved={saved === 'made' ? 'Saved. Now send a test message.' : saved ? 'Saved' : ''}
           rest={sink ? 'No changes' : 'Ready to save'}
           fresh={sink === undefined && (asked || changes > 0)}
           {...(problem ? { problem } : {})}
