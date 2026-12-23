@@ -1,5 +1,4 @@
-import type { ReactNode, RefObject } from 'react'
-import { useLarge } from '../lib/panelLink'
+import type { RefObject } from 'react'
 import { Button } from './Button'
 import type { IconName } from './Icon'
 import { lazyTrigger, type Gate } from './lazy'
@@ -16,10 +15,7 @@ export type PanelMenuProps = {
   target: RefObject<HTMLElement | null>
   data?: unknown
   more?: readonly PanelAction[] | undefined
-  children: ReactNode
 }
-
-const useViewing = ({ id }: PanelMenuProps): boolean => useLarge(id)
 
 const PanelMenuStatic = ({ title, gate }: PanelMenuProps & { gate: Gate }) => (
   <div className="panel-menu" {...gate.root}>
@@ -34,9 +30,8 @@ const PanelMenuStatic = ({ title, gate }: PanelMenuProps & { gate: Gate }) => (
   </div>
 )
 
-/** The menu of a panel (view, inspect, copy for AI, share link, and the table and the files of its charts) with its dialogs; the chunk loads on first intent or when the URL names the panel. */
+/** The menu of a panel (maximise, inspect, copy for AI, share link, and the table and the files of its charts) with its dialogs; the chunk loads on first intent. */
 export const PanelMenu = lazyTrigger<PanelMenuProps>(
   () => import('./sdk/PanelMenu').then((m) => m.PanelMenu),
   PanelMenuStatic,
-  useViewing,
 )

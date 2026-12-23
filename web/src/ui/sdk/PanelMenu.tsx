@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/react/menu'
 import { copyText } from '../../lib/clipboard'
 import { dateTime } from '../../lib/format'
-import { closeLarge, largeLink, openLarge, useLarge } from '../../lib/panelLink'
+import { largeLink, useLarge } from '../../lib/panelLink'
 import { isRecord } from '../../lib/record'
 import { Icon, type IconName } from '../Icon'
 import { Table } from '../Table'
@@ -11,6 +11,7 @@ import type { PanelAction, PanelMenuProps } from '../PanelMenu'
 import { Segmented } from '../Segmented'
 import { SaveItems, TableItem, useChartTools, useNote } from './chartTools'
 import { Dialog } from './Dialog'
+import { actOnSize, SizeItem } from './SizeItem'
 import './sdk.css'
 
 export type { PanelMenuProps }
@@ -87,9 +88,8 @@ export const PanelMenu = ({
   data,
   more = NO_ACTIONS,
   openOnMount = false,
-  children,
 }: PanelMenuProps & OpenOnMount) => {
-  const viewing = useLarge(id)
+  const large = useLarge(id)
   const [inspect, setInspect] = useState(false)
   const [view, setView] = useState<InspectView>('data')
   const [note, say] = useNote()
@@ -101,8 +101,8 @@ export const PanelMenu = ({
     void copyText(text).then((ok) => say(ok ? done : 'Copy failed'))
   }
   const act = (value: string) => {
-    if (value === 'view') openLarge(id)
-    else if (value === 'inspect') setInspect(true)
+    if (actOnSize(id, large, value)) return
+    if (value === 'inspect') setInspect(true)
     else if (value === 'ai')
       copy(JSON.stringify({ panel: title, id, at: new Date().toISOString(), data }, null, 2), 'Copied for AI')
     else if (value === 'link') copy(largeLink(id), 'Link copied')
@@ -126,9 +126,7 @@ export const PanelMenu = ({
               {a.label}
             </Item>
           ))}
-          <Item value="view" icon="expand">
-            View
-          </Item>
+          <SizeItem id={id} panel={target} />
           <TableItem panel={target} />
           {hasData ? (
             <Item value="inspect" icon="code">
@@ -151,9 +149,6 @@ export const PanelMenu = ({
           {note}
         </span>
       ) : null}
-      <Dialog open={viewing} onClose={closeLarge} title={title} size="lg">
-        {viewing ? children : null}
-      </Dialog>
       {charts.table}
       <Dialog open={inspect} onClose={() => setInspect(false)} title={`Inspect: ${title}`} size="lg">
         {inspect ? (
