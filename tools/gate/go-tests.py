@@ -20,6 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 KEPT = ROOT / ".shinsoku/go-tests"
 COUNT = KEPT / "count"
+MOST_FILES = 3000
 TEST = re.compile(r"^func ((?:Test|Fuzz)(?![a-z])\w*)\(\w+ \*testing\.[TF]\)", re.M)
 FILES = "{{range .%s}}{{$.ImportPath}}\t{{$.Dir}}/{{.}}\n{{end}}"
 
@@ -32,12 +33,21 @@ def forget_results(but=None):
 
 
 def results_of_this_week():
-    """Returns the folder for the results of this image and week, and removes those of another one: no result lives longer than a week."""
+    """Returns the folder for the results of this image and week. Removes those of another one, so that no result lives longer than a week, and the oldest files when there are too many: their packages run again."""
     machine = subprocess.check_output(["tools/gate/machine.sh"], text=True)
     week = datetime.datetime.now(datetime.timezone.utc).strftime("%G-%V")
     folder = KEPT / hashlib.sha256(f"{machine}{week}".encode()).hexdigest()[:16]
     forget_results(but=folder)
+    files = sorted((file for file in folder.rglob("*") if file.is_file()), key=lambda file: file.stat().st_mtime)
+    for file in files[:-MOST_FILES]:
+        file.unlink()
     return folder
+
+
+def vxtest(report):
+    """Runs all tests and returns the exit code. The kernel refuses an io_uring: vxtest cannot see what Node reads through one, and would run its test every time."""
+    without_ring = ["enosys", "--syscall", "io_uring_setup"] if shutil.which("enosys") else []
+    return subprocess.call([*without_ring, "vxtest", "-all", "-race", "-ignore-env", "TMPDIR", "-report", report, "./..."])
 
 
 def in_sources():
@@ -93,7 +103,7 @@ def main():
         os.environ["VXTEST_CACHE"] = str(results_of_this_week())
     with tempfile.TemporaryDirectory() as work:
         report = Path(work, "report.json")
-        if code := subprocess.call(["vxtest", "-all", "-race", "-ignore-env", "TMPDIR", "-report", report, "./..."]):
+        if code := vxtest(report):
             sys.exit(code)
         packages = [one for one in json.loads(report.read_text(encoding="utf-8"))["packages"] if one["outcome"] != "no-tests"]
 
