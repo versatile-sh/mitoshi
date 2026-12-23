@@ -593,17 +593,29 @@ label.st-row {
   }
 }
 @container st (max-width: 84rem) {
-  .st-sheet:not(.is-side) .st-aside:has(> .is-alone) {
+  .st-sheet:not(.is-side) .st-row:has(> .st-aside > .is-alone) > :is(.st-text, .st-aside) {
     grid-area: 1 / 1;
+  }
+  .st-sheet:not(.is-side) .st-row:has(> .st-aside > .is-alone) .st-name {
+    padding-inline-end: 8.5rem;
+  }
+  .st-sheet:not(.is-side) .st-aside:has(> .is-alone) {
     align-self: start;
     justify-self: end;
+    margin-block-start: calc((var(--text-label) * var(--leading-body) - 1.5rem) / 2);
   }
 }
 @container st (max-width: 51.99rem) {
-  .st-sheet.is-side .st-aside:has(> .is-alone) {
+  .st-sheet.is-side .st-row:has(> .st-aside > .is-alone) > :is(.st-text, .st-aside) {
     grid-area: 1 / 1;
+  }
+  .st-sheet.is-side .st-row:has(> .st-aside > .is-alone) .st-name {
+    padding-inline-end: 8.5rem;
+  }
+  .st-sheet.is-side .st-aside:has(> .is-alone) {
     align-self: start;
     justify-self: end;
+    margin-block-start: calc((var(--text-label) * var(--leading-body) - 1.5rem) / 2);
   }
 }
 @container st (max-width: 60rem) {
