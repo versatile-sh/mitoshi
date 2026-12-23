@@ -160,14 +160,13 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
         name: 'What it covers',
         text: 'The search reads the logs Mitoshi already has and never downloads one. The log of a failed job is here once somebody opened its run or asked to read it, ten runs at a time; a team server can store every log.',
       },
-      { name: 'Histogram', text: 'Matching lines over time, with the share that are errors.' },
-      {
-        name: 'Fields',
-        text: 'The most frequent values of each field, the repository among them. Click one to add or remove it from the query.',
-      },
       {
         name: 'Lines',
-        text: 'The newest lines, or Repeated: the loaded lines that say the same thing as one row, whatever their numbers, times and ids.',
+        text: 'All that match over time, errors apart, and under it the newest lines. Repeated joins the loaded lines that say the same thing, whatever their numbers, times and ids. Choose a line to read it whole, with its job and its step.',
+      },
+      {
+        name: 'Fields',
+        text: 'The most frequent values of each field, the repository among them. Tick one to add it to the query, tick it again to take it out. A line you open stands here until you close it.',
       },
     ],
   },
@@ -418,14 +417,13 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
         name: 'Query bar',
         text: 'Free text plus fields such as repo, workflow, job, step, level and run. Prefix a field with minus to exclude it. Example: job:build -level:info timeout.',
       },
-      { name: 'Histogram', text: 'Matching lines over time, with the share that are errors.' },
-      {
-        name: 'Fields',
-        text: 'The most frequent values of each field. Click one to add or remove it from the query.',
-      },
       {
         name: 'Lines',
-        text: 'The newest lines, or Repeated: the loaded lines that say the same thing as one row, whatever their numbers, times and ids.',
+        text: 'All that match over time, errors apart, and under it the newest lines. Repeated joins the loaded lines that say the same thing, whatever their numbers, times and ids. Choose a line to read it whole, with its job and its step.',
+      },
+      {
+        name: 'Fields',
+        text: 'The most frequent values of each field. Tick one to add it to the query, tick it again to take it out. A line you open stands here until you close it.',
       },
     ],
   },
