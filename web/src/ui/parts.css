@@ -240,6 +240,9 @@
 }
 @container drawer (width < 28rem) {
   .drawer-head {
+    grid-template: 'titles close' / minmax(0, 1fr) auto;
+  }
+  .drawer-head:has(> .drawer-tools) {
     grid-template: 'titles close' 'tools tools' / minmax(0, 1fr) auto;
   }
 }
