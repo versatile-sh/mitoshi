@@ -7,7 +7,7 @@ import { Caret } from '../Caret'
 import { readout, type JobRow } from '../chart'
 import { groupLook, jobDuration } from '../derive'
 import { Moving } from '../Moving'
-import { isSmall, type Entry, type GroupEntry, type JobEntry, type StepEntry } from '../timeline'
+import type { Entry, GroupEntry, JobEntry, StepEntry } from '../timeline'
 import { CacheNotes } from './CacheNotes'
 import { contextOfRow } from './context'
 import type { CacheCount } from './strip'
@@ -117,6 +117,10 @@ const Time = ({ entry, view }: { entry: Entry; view: RunView }) =>
 
 type NameProps<E extends Entry> = {
   entry: E
+  /** Its place from the top. */
+  at: number
+  /** How many rows there are, when not all of them are in the list. */
+  of?: number | undefined
   view: RunView
   caches: CacheCount
   picked: boolean
@@ -124,21 +128,21 @@ type NameProps<E extends Entry> = {
   stop: boolean
 }
 
-const GroupName = ({ entry, view, caches, picked, wall, stop }: NameProps<GroupEntry>) => {
+const placeOf = ({ at, of }: Pick<NameProps<Entry>, 'at' | 'of'>) => ({
+  style: { gridRow: at + 1 },
+  'data-at': at,
+  ...(of === undefined ? {} : { 'aria-posinset': at + 1, 'aria-setsize': of }),
+})
+
+const GroupName = ({ entry, view, caches, picked, wall, stop, ...place }: NameProps<GroupEntry>) => {
   const { lane, open, rows, failed } = entry
   const look = groupLook(lane.jobs)
-  const { tone } = statusLook(look.status, look.conclusion)
   const { title, text } = wordsOf(entry, caches, null, wall)
   return (
     <li
-      className={rowClass(
-        entry,
-        'is-group',
-        isSmall(rows.length) || open ? '' : 'is-tall',
-        picked ? 'is-picked' : '',
-      )}
+      className={rowClass(entry, 'is-group', picked ? 'is-picked' : '')}
       data-row={entry.key}
-      data-tone={tone}
+      {...placeOf(place)}
     >
       <div className="tl-cell">
         <button
@@ -179,15 +183,14 @@ const GroupName = ({ entry, view, caches, picked, wall, stop }: NameProps<GroupE
   )
 }
 
-const JobName = ({ entry, view, caches, picked, wall, stop }: NameProps<JobEntry>) => {
+const JobName = ({ entry, view, caches, picked, wall, stop, ...place }: NameProps<JobEntry>) => {
   const { job, name, expandable, expanded } = entry
-  const { tone } = statusLook(job.status, job.conclusion)
   return (
     <li
       className={rowClass(entry, entry.nested ? 'is-nested' : '', picked ? 'is-picked' : '')}
       data-row={entry.key}
-      data-tone={tone}
       data-context={contextOfRow(entry, view.run)}
+      {...placeOf(place)}
     >
       <div className="tl-cell">
         {expandable ? (
@@ -236,7 +239,12 @@ const JobName = ({ entry, view, caches, picked, wall, stop }: NameProps<JobEntry
   )
 }
 
-const StepName = ({ entry, view, stop }: Pick<NameProps<StepEntry>, 'entry' | 'view' | 'stop'>) => {
+const StepName = ({
+  entry,
+  view,
+  stop,
+  ...place
+}: Pick<NameProps<StepEntry>, 'entry' | 'view' | 'stop' | 'at' | 'of'>) => {
   const { job, bar } = entry
   const label = stepLabel(bar.name)
   return (
@@ -244,6 +252,7 @@ const StepName = ({ entry, view, stop }: Pick<NameProps<StepEntry>, 'entry' | 'v
       className={rowClass(entry, 'is-step', entry.nested ? 'is-nested' : '')}
       data-row={entry.key}
       data-context={contextOfRow(entry, view.run)}
+      {...placeOf(place)}
     >
       <div className="tl-cell">
         <button
@@ -301,6 +310,8 @@ const sameCaches = (a: CacheCount, b: CacheCount): boolean =>
 
 /** Whether a row would be drawn the same: a new report of the run draws only the rows of the jobs that it changed. */
 export const isSameName = (a: TimeNameProps, b: TimeNameProps): boolean =>
+  a.at === b.at &&
+  a.of === b.of &&
   a.picked === b.picked &&
   a.stop === b.stop &&
   a.wall === b.wall &&
@@ -316,7 +327,7 @@ export const TimeName = memo(
     ) : entry.type === 'job' ? (
       <JobName entry={entry} {...rest} />
     ) : (
-      <StepName entry={entry} view={rest.view} stop={rest.stop} />
+      <StepName entry={entry} view={rest.view} stop={rest.stop} at={rest.at} of={rest.of} />
     ),
   isSameName,
 )
