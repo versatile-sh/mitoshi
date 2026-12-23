@@ -474,6 +474,12 @@ export const parseRoute = (at: string): Route => {
   return route
 }
 
+const OF_THIS_SERVER = /^\/(?!\/)/
+
+/** Whether an address leads to a page of the app, and not to a file, to an answer of the server or away from it. */
+export const isPage = (address: string): boolean =>
+  OF_THIS_SERVER.test(address) && parseRoute(address).name !== 'notfound'
+
 const prQuery = (r: { tab?: PrTab; run?: number }): string => {
   if (!r.tab) return ''
   return `?tab=${r.tab}${r.tab === 'pipeline' && r.run ? `&run=${r.run}` : ''}`

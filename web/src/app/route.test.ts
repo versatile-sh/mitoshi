@@ -1,10 +1,13 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vite-plus/test'
 import {
   canonicalPlace,
   e2eTabs,
   href,
+  isPage,
   parseRoute,
   repoOf,
+  pickTabs,
   repoTabs,
   scopeRepoOf,
   settingsTabs,
@@ -546,6 +549,79 @@ describe('href', () => {
   it('writes the repository overview without a tab and a repository-less scope as the list', () => {
     expect(href({ name: 'repo', repo: 'o/r', tab: 'overview' })).toBe('/r/o/r')
     expect(href({ name: 'repo', repo: '', tab: 'trends' })).toBe('/repos')
+  })
+})
+
+describe('isPage', () => {
+  it('knows the pages of the app, those with an old name too', () => {
+    for (const at of [
+      '/',
+      '/runs?status=failed',
+      '/r/o/r',
+      '/run/o/r/5/1?tab=jobs',
+      '/pulls',
+      '/admin/audit',
+    ])
+      expect(isPage(at), at).toBe(true)
+  })
+
+  it('takes no file, no answer of the server and no other address for one', () => {
+    for (const at of [
+      '',
+      '#content',
+      'runs',
+      '/assets/index.js',
+      '/api/runs',
+      '/auth/login',
+      '/badge/o/r.svg',
+      '/nowhere',
+      '//evil.example/runs',
+      'https://evil.example/runs',
+    ])
+      expect(isPage(at), at).toBe(false)
+  })
+})
+
+describe('the server', () => {
+  const list = readFileSync(new URL('../../../internal/server/httpx/pages.go', import.meta.url), 'utf8')
+  const served = [...list.matchAll(/"([a-z0-9-]+)": +true/g)].map(([, head]) => head ?? '')
+
+  const pages: { [N in Exclude<Route['name'], 'notfound'>]: Extract<Route, { name: N }> } = {
+    overview: { name: 'overview' },
+    repos: { name: 'repos' },
+    repo: { name: 'repo', repo: 'o/r', tab: 'runs' },
+    run: { name: 'run', repo: 'o/r', id: 5, attempt: 1 },
+    pr: { name: 'pr', repo: 'o/r', number: 3 },
+    local: { name: 'local' },
+    alerting: { name: 'alerting' },
+    settings: { name: 'settings' },
+    login: { name: 'login' },
+    setup: { name: 'setup' },
+    runs: { name: 'runs' },
+    prs: { name: 'prs' },
+    flaky: { name: 'flaky' },
+    profile: { name: 'profile' },
+    e2e: { name: 'e2e' },
+    interface: { name: 'interface' },
+    trends: { name: 'trends' },
+    queue: { name: 'queue' },
+    cost: { name: 'cost' },
+    delivery: { name: 'delivery' },
+    tuning: { name: 'tuning' },
+    failures: { name: 'failures' },
+    pick: { name: 'pick', tab: 'logs' },
+    rules: { name: 'rules' },
+    sinks: { name: 'sinks' },
+  }
+
+  it('answers the address of every page with the app', () => {
+    for (const route of [...Object.values(pages), ...pickTabs.map((tab) => ({ name: 'pick' as const, tab }))])
+      expect(['', ...served], route.name).toContain(href(route).split(/[/?]/)[1])
+  })
+
+  it('answers no address with the app that the app does not know', () => {
+    for (const head of served)
+      expect([`/${head}`, `/${head}/o/r`, `/${head}/o/r/1`].some(isPage), head).toBe(true)
   })
 })
 
