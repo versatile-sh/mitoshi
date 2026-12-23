@@ -30,10 +30,12 @@ export const showSetting = (row: HTMLElement): void => {
     })
 }
 
-/** The setting that the address names with `?at=`. */
+/** The setting that the address names with `?at=`, or with the `?open=` of an older link. */
 export const useSettingAt = (): string | null => {
   const route = parseRoute(useHash())
-  return route.name === 'settings' ? new URLSearchParams(route.query).get('at') : null
+  if (route.name !== 'settings') return null
+  const asked = new URLSearchParams(route.query)
+  return asked.get('at') ?? asked.get('open')
 }
 
 /** The ref of a row, which shows itself once when the address names it, however late the row arrives. */

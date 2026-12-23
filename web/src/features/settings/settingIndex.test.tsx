@@ -2,12 +2,19 @@ import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Provider } from 'react-redux'
 import { describe, expect, it } from 'vite-plus/test'
+import integrationsBody from '../../../public/demo/integrations.json'
+import webhooksBody from '../../../public/demo/integrations/webhooks.json'
 import settingsBody from '../../../public/demo/settings.json'
 import costBody from '../../../public/demo/settings/cost.json'
 import orgsBody from '../../../public/demo/settings/orgs.json'
 import { parseRoute, type SettingsTab } from '../../app/route'
 import { ConfigProvider } from '../../app/config'
 import { createStore } from '../../app/store'
+import { ExtensionsBody } from '../extensions/ExtensionsTab'
+import { extension, extensionsDoc } from '../extensions/testData'
+import { IntegrationsBody } from '../integrations/IntegrationsPage'
+import { readIntegrations } from '../integrations/read'
+import { readWebhooks } from '../integrations/webhooks'
 import { AiForm } from './AiTab'
 import { readAiDoc } from './aiModel'
 import { CostTable } from './CostTab'
@@ -49,6 +56,15 @@ const sections: [SettingsTab, ReactElement][] = [
   ['cost', <CostTable key="cost" doc={must(readCostDoc(costBody))} saver={saver} onSave={() => {}} />],
   ['orgs', <OrgsBody key="orgs" doc={must(readOrgsDoc(orgsBody))} saver={saver} />],
   ['ai', <AiForm key="ai" doc={ai} saver={saver} />],
+  [
+    'integrations',
+    <IntegrationsBody
+      key="integrations"
+      doc={must(readIntegrations(integrationsBody))}
+      hooks={must(readWebhooks(webhooksBody))}
+    />,
+  ],
+  ['extensions', <ExtensionsBody key="extensions" doc={extensionsDoc(extension({}))} locked="" />],
 ]
 
 const html = (section: ReactElement): string =>

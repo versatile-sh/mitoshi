@@ -3,11 +3,14 @@ import { useConfig } from '../../app/config'
 import { go } from '../../app/navigate'
 import { settingsParts } from '../../app/pages'
 import { href, type SettingsTab } from '../../app/route'
+import { useMedia } from '../../lib/media'
 import { sessionOf } from '../../shell/session'
 import { Cell, NestedPages, Page, PageBars, SectionTabs, sectionOf, Skeleton, tabIds } from '../../ui'
+import { STACKED } from '../run/Detail'
 import { useSettingsQuery } from './api'
 import { DetectorsTab } from './DetectorsTab'
 import { DisplayTab } from './DisplayTab'
+import { Finder } from './Finder'
 import type { SettingsDoc } from './model'
 import { Notice } from './Notice'
 import { RepositoriesTab } from './RepositoriesTab'
@@ -30,11 +33,11 @@ const ownTabs: Partial<Record<SettingsTab, (props: object) => ReactNode>> = {
   cost: settingsParts.cost,
   orgs: settingsParts.orgs,
   ai: settingsParts.ai,
+  integrations: settingsParts.integrations,
+  extensions: settingsParts.extensions,
 }
 
 const oldTabs: Partial<Record<SettingsTab, (props: object) => ReactNode>> = {
-  extensions: settingsParts.extensions,
-  integrations: settingsParts.integrations,
   access: settingsParts.access,
   policy: settingsParts.policy,
   audit: settingsParts.audit,
@@ -90,6 +93,7 @@ export const SettingsPage = ({ tab }: { tab: SettingsTab }) => {
   const { isAdmin, adminAi, mode } = sessionOf(useConfig())
   const who = { isAdmin, adminAi, isLocal: mode === 'local' }
   const sections = settingsSectionsFor(who, tab)
+  const stacked = useMedia(STACKED)
   const ids = tabIds('settings', sectionOf(sections, tab))
   const Old = maySeeTab(settingsTabInfo(tab), who) ? oldTabs[tab] : undefined
   return (
@@ -104,6 +108,7 @@ export const SettingsPage = ({ tab }: { tab: SettingsTab }) => {
           base="settings"
           value={tab}
           sections={sections}
+          {...(stacked ? { tools: <Finder /> } : {})}
           onChange={(t) => {
             go(href({ name: 'settings', tab: t }))
           }}

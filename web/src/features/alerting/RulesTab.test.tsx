@@ -164,7 +164,7 @@ describe('RulesTab', () => {
   it('leads from a rule of an extension to the extension', () => {
     const { rule: _, ...bare } = own
     const html = markup({ rules: [{ ...bare, extension: 'slow-tests' }], edit })
-    expect(html).toContain('href="#/settings/extensions"')
+    expect(html).toContain('href="#/settings/extensions?at=x-slow-tests"')
     expect(html).not.toContain('id="set-rule-title"')
   })
 })

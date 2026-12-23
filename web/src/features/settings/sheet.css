@@ -229,7 +229,10 @@ label.st-row {
 }
 .st-sheet.is-side .st-group-head {
   position: static;
-  padding-block-end: 0;
+  padding-block-end: var(--space-2);
+}
+.st-sheet.is-side .st-rows {
+  border-block-start: 1px solid var(--line);
 }
 .st-sheet.is-side :is(.st-rows, .st-foot-row) {
   grid-column: 1;
@@ -461,6 +464,14 @@ label.st-row {
 .st-row.is-open .st-help {
   padding-inline-start: calc(0.875rem + var(--space-2));
 }
+.st-row.is-open > .st-control:empty {
+  display: none;
+}
+@container st (width > 40rem) {
+  .st-row.is-open:has(> .st-control:empty) > .st-aside {
+    grid-column: 2 / -1;
+  }
+}
 .st-row.is-open .st-control > * {
   position: relative;
   z-index: var(--z-float);
@@ -656,7 +667,7 @@ label.st-row {
   }
   .st-group-head {
     position: static;
-    padding-block-end: 0;
+    padding-block-end: var(--space-2);
   }
   .st-group.has-tools > .st-group-head {
     position: sticky;
@@ -669,6 +680,9 @@ label.st-row {
   .st-foot-row {
     grid-column: 1;
     border-inline-start: 0;
+  }
+  .st-group:not(.has-tools) > .st-rows {
+    border-block-start: 1px solid var(--line);
   }
 }
 @container page (max-width: 40rem) {
@@ -707,6 +721,9 @@ label.st-row {
   }
   .st-row.is-open > .st-aside {
     grid-column: 1;
+    padding-inline-start: calc(0.875rem + var(--space-2));
+  }
+  .st-inside > .st-row:has(> .st-text) > :is(.st-control, .st-fact, .st-aside) {
     padding-inline-start: calc(0.875rem + var(--space-2));
   }
   .st-row.is-dense .st-price {

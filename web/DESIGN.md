@@ -190,7 +190,7 @@ Bounded is not light: every row a panel scrolls past is still in the page. The d
 On a desktop window either the panels scroll or the page does, never both (owner rule, 2026-12-21). A wheel turned over a list then always moves what the reader expects.
 
 - **A frame** is a tab made of panels that fits the screen. `.panel-frame` (`src/ui/parts.css`) gives its panels what is left under the head of the page, side by side in the columns of `--frame-cols`; each is `size="fill"` and scrolls inside, with a floor of `--panel-floor` (10rem). Failures, Jobs, Timeline, Logs, the Summary, the history of a test, the tabs of Home, and the Overview, the runs by workflow, the failures, the insights and the charts of a repository are frames. One tall panel may stand beside two stacked ones (`grid-row: span 2`); they end together. A page with one main list needs no frame: its panel is `fill` in the page itself.
-- **A document** has more than one screen can hold: the trends of the fleet, queue, cost, delivery, the test profile, a pull request, one test, the cards of Settings. The page scrolls and every panel is whole: `flow`, or `grow` for the last ones. A long list on it is cut to its first rows with a link or a note, not given a scroll of its own.
+- **A document** has more than one screen can hold: the trends of the fleet, queue, cost, delivery, the test profile, a pull request, one test. The page scrolls and every panel is whole: `flow`, or `grow` for the last ones. A long list on it is cut to its first rows with a link or a note, not given a scroll of its own.
 - **Figures over lists** are a frame only when the window has room under the figures (`useRoomForLists`: 64rem wide and 58rem tall, 48rem for the Tests tab, which has less above its list). On a smaller one the frame gets `is-whole`: the page scrolls, the lists of the Logs page, of the Tests tab and of a test history are whole, and the Summary shows six jobs, failed ones first, with a link to the Jobs tab.
 - Under 52rem of the page container (a phone, a tablet) the panels of a frame stand one above the other, every panel shows all it has and only the page scrolls. The kit does it for every `Cell`; a feature never brings the inner scroller back there.
 
@@ -269,12 +269,12 @@ Rules and Sinks are a list with what is open beside it (`.al-frame`, 2 to 3), an
 
 ## Settings tabs
 
-- Cards in a Settings tab never scroll inside: each is `size="grow"`, or `flow` with a reason, so the page scrolls and no content is clipped.
-- Detectors is a `.fill-grid` of one card per detector (`--fill-min` 21rem, three across on a wide screen, one on a phone). A card carries the name, the category and the id, an icon-less switch (`hideLabel` keeps its name for assistive tech), one sentence on what it flags, a strip of the last 30 finished runs with what it says about each (`EffectBox`, and `DraftBox` while a number is typed), its thresholds in one column with a name in words, the unit, the usual range and the default, and `Reset detector`. A number that does nothing for a detector is not shown. Cards of a row share a height; the save bar stays sticky under the grid.
-- Extensions is two `grow` cards: what is installed (one row per extension: name, version, state, what it adds, its problems with file and line, what it did) and `Write one`, a template to copy. 3 to 2 from 68.75rem, one column below.
-- Display is three cards side by side (`.st-cols`, `--fill-min` 21rem: three columns from about 72rem, two, then one). A stepped card was rejected: Appearance, Time and numbers and Dashboard are independent groups read at a glance, a step hides two of them, and the three together fit one screen at 1440. The shortest card keeps blank space under its rows rather than breaking the equal row height.
-- Integrations cards carry the brand mark of the tool (`features/integrations/Brand.tsx`): inline monochrome SVG on `currentColor`, `role="img"` with the brand as its name. Marks come from Simple Icons (CC0: GitHub, Model Context Protocol, PagerDuty, Opsgenie) and Phosphor (MIT: Slack, Microsoft Teams); a sink kind with no brand (webhook, generic, incident.io) and the concepts with no brand (clients, tools, run data source, the sinks summary) use the kit icons. The marks identify the integration and imply no endorsement.
-- A card subtitle sits under its badge and wraps to two lines (`line-clamp`) instead of ending in an ellipsis on one.
+- **Every section is one `Sheet`** (`src/features/settings/Sheet.tsx`): one line that says what it is for, the search for a setting, groups of rows, and one bar at the foot when it has something to save. From 52rem of page the rows scroll inside while the head and the foot stay. On a narrow page the page scrolls, and the search stands under the tabs on one line with the picker of the section. Access, Policy, the Audit log and Compliance still have cards of their own.
+- **A row is a `Setting`**: its name and one line of help, its control in a column that is the same on the whole page, and beside it what became of it (`Standing`): an error, "Not saved, was X" or "Changed. Default X", each with the button that takes it back. What can only be read is a `Fact` in the same columns. What holds more rows opens in place (`OpenRow`), and so does the form for something new (`InlineForm`): no dialog.
+- **A switch and a choice apply at once; text and numbers wait for Save** and are still there after a look at another section.
+- **What a person cannot change stays in its place, greyed, and the head says the reason once** (`useLock`).
+- **Every setting has an address** (`?at=<id>`) that scrolls to it and lights it, and an entry in `settingIndex.ts`, which the search reads. A test fails when a row of a section is missing there.
+- A sink carries the brand mark of its service (`features/integrations/Brand.tsx`): inline monochrome SVG on `currentColor`, `role="img"` with the brand as its name. Marks come from Simple Icons (CC0: GitHub, PagerDuty, Opsgenie) and Phosphor (MIT: Slack, Microsoft Teams); a kind with no brand (webhook, generic, incident.io) uses the kit icons. The marks identify the integration and imply no endorsement.
 
 ## Home panels
 
@@ -311,10 +311,8 @@ Every panel of a repository page and of a fleet page follows the panel contract 
 - Text is clipped with an ellipsis and the full text opens in the kit tooltip: `ClipLink` for a link, `ClipText` (`src/features/fleet/ClipText.tsx`) for plain text, `tabbable={false}` inside a link or a button. The native `title` attribute is not used for text; a plain cell with an explanation uses `Tip`.
 - A grid that holds a table or a code block (`.al-sections`, `.al-section`, the `.collapse` of a YAML snippet) declares `grid-template-columns: minmax(0, 1fr)`. An implicit `auto` column takes the widest min-content of its items (the 520 px of a YAML line), so the whole section grows past its panel; `minmax(0, 1fr)` pins the track to the panel and the table or the code scrolls inside its own box.
 - A log row keeps the count of hidden lines (`(+6 lines)`) as its own `lg-more` item beside the ellipsized first line (`lg-first`), never inside it, so the count is always shown and is not a child that sticks out of a clipped parent.
-- A list inside a card that has other content (the followed repositories of Settings, the sources of an integration) takes the class `bound-list`: `--panel-max-s` tall, scrolling inside.
 - An insight is a one-line row (severity, detector, title, yield) that opens in place to what happened, the evidence, why it matters and the fix. The first one is open; the rest are closed. The list keeps `scroll` (a stable scrollbar gutter) because opening a row can push its body past the cap, and the rows must not move sideways when the scrollbar appears.
 - Two panels in one row share the row height (grid stretch, no `align-items: start`); the shorter one keeps its rows at the top and does not stretch its content.
-- Settings cards sit in a fill grid with a 26rem minimum (`.st-cols`) and share the height of their row, so the cards of a row end together; a short last row grows to the full width. A card that sits alone in the panel, outside a grid, is at most `--st-card-max` (48rem) wide.
 
 ## Fleet pages
 
@@ -371,7 +369,7 @@ A menu is read many times a day, so it is short, it names questions and it never
 - **One tooltip.** `Tooltip` and `Tip` only keep their words; one layer draws the one that is open (`TooltipLayer`), so a row costs its words and nothing else. A screen reader gets them from `aria-description` on the element itself, never from hidden text beside it. A tooltip names or explains, it never holds the only way to do something.
 - **The right button offers what can be done with the thing under it** (`src/features/context`): open, open on GitHub, copy as text for an agent, filter, run again. It adds no action that has no button elsewhere, and a text that is selected, a field and a link of the browser keep the menu of the browser.
 - **An action that was refused says why** in the corner of the page (`Toast`), in the words of the server, and the button is back as it was. Nothing fails in silence.
-- A label is the click target of its control: it wraps the control or names it with `htmlFor`, and the control keeps its own box. A settings row whose control is a picker is one `<label>` (`Row` with `opens`), so a click on the name or the hint opens the list.
+- A label is the click target of its control: it wraps the control or names it with `htmlFor`, and the control keeps its own box. A settings row whose control is a picker is one `<label>` (`Setting` with `opens`), so a click on the name or the hint opens the list.
 - A control that cannot act in the demo (ending a session) is disabled with a tooltip that says why, never left to fail on click.
 
 ## Run panels
@@ -491,11 +489,10 @@ Two views of the Tests tab, the map of one view of the application, the page `#/
 - **The fleet page opens no repository by itself.** The chart has one line for each workflow, at most eight, coloured in the order of their names, so a new number never changes a colour. The table beside it carries the swatch of each line and is its legend.
 - **In a pull request** the interface follows the comparison of the browser tests, in the same panel: one sentence with what needs a look, then how the whole stands, with the links to both views. A count of zero is left out, unless all are zero.
 
-## Flaky, queue, cost and webhook panels
+## Flaky, queue and cost panels
 
 - Flaky tests is `flow` with a reason (the ranking is the page) over Quarantined, which is `grow`; the Queue charts and lists are `m`, its two tables about the number of runners are `flow` (at most 12 labels and 10 numbers) and the last one is `grow`; the cost tables are whole (`flow`, and `grow` for the last two); the Price table form is `flow` with a reason; the loading, error and defaults cards are `s`. Rows are one line: `ClipText` or `ClipLink` with the extra facts (suite, file, reason, repository) in the kit tooltip.
 - The cost tables and the queue lists show at most 15 and 12 rows (`capped`) with a note that says how many are left out. They have no `seeAll` because no other page lists more; the CSV holds every cost row. A cost stack has at most five parts: the four largest names and the others together. The budgets show four, the one for everything first, then the repositories nearest to theirs.
-- The repository list of the webhook health card takes `bound-list`.
 - `PanelHead`, `StatusIcon`, `Badge` and `KeyValueList` use the kit tooltip, not the native `title`. The panel title and the key open it only when they are cut; `StatusIcon` keeps its `aria-label`; a `Badge` with a `title` is a `Tip`, so it is also reachable by keyboard.
 
 ## Performance panels
