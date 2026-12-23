@@ -33,7 +33,7 @@ class Part {
 
 class Anchor extends Part {}
 
-const link = (href = '/r/acme/web'): Anchor => new Anchor(['a', '.row-link'], href)
+const link = (href = '/r/acme/web'): Anchor => new Anchor(['a', '.row-link', '.route-link'], href)
 const readout = (): Part => new Part(['[data-tip]'])
 const row = (...parts: Part[]): Part => new Part(['tr']).with(...parts)
 
@@ -61,6 +61,7 @@ beforeEach(() => {
   vi.stubGlobal('Element', Part)
   vi.stubGlobal('HTMLAnchorElement', Anchor)
   vi.stubGlobal('window', { open })
+  vi.stubGlobal('location', { pathname: '/repos', search: '?range=7d' })
   vi.stubGlobal('getSelection', () => ({ isCollapsed: !selected }))
   vi.stubGlobal('document', {
     addEventListener: (type: string, hear: Heard) => (heard[type] = hear),
@@ -89,10 +90,17 @@ describe('a click on a readout', () => {
     press(bars, { ctrlKey: true })
     press(bars, { button: 1 })
     expect(open.mock.calls).toEqual([
-      ['/r/acme/web', '_blank', 'noopener'],
-      ['/r/acme/web', '_blank', 'noopener'],
+      ['/r/acme/web?range=7d', '_blank', 'noopener'],
+      ['/r/acme/web?range=7d', '_blank', 'noopener'],
     ])
     expect(to.click).not.toHaveBeenCalled()
+  })
+
+  it('leaves the address of another site as it is', () => {
+    const [to, bars] = [new Anchor(['a', '.row-link'], 'https://github.com/acme/web'), readout()]
+    row(to, bars)
+    press(bars, { button: 1 })
+    expect(open).toHaveBeenCalledWith('https://github.com/acme/web', '_blank', 'noopener')
   })
 
   it('follows the link of its own row, never that of a row inside of it', () => {

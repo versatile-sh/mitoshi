@@ -16,7 +16,7 @@ The list below was built statically; the manual `ci` workflow is the measurement
 1. `mitoshi serve` (the dashboard listens on `http://127.0.0.1:7788`).
 2. Open the URL in Chrome, DevTools, Lighthouse tab.
 3. Mode Navigation, device Desktop then Mobile, categories Performance, Accessibility, Best practices, SEO; use an Incognito window so extensions do not skew the score.
-4. Run on Home and on a run page (`#/run/<owner>/<repo>/<id>/0`).
+4. Run on Home and on a run page (`/run/<owner>/<repo>/<id>/0`).
 
 SEO may report "blocked from indexing" on purpose.
 
@@ -27,5 +27,6 @@ The manual `ci` workflow runs `lighthouse-portal` and `lighthouse-site`, each wi
 - `image` builds `deploy/Dockerfile` (target `source`), checks the image user is `nonroot` and hands the image to `lighthouse-portal`, which starts the container in local mode (`serve`, host network, `127.0.0.1:7788`), waits for `/readyz`, then audits Home, a repository, a run, Trends, Alerting and Settings in demo mode. `web/lighthouserc.json` holds no server command: whoever runs it starts the server first (`mitoshi serve` locally, the container in CI).
 - `lighthouse-site` audits the docs site with `docs/site/lighthouserc.json`.
 - The portal config skips the `is-crawlable` audit because the dashboard is `noindex` on purpose.
-- Several machines share the pages of each config (`.github/actions/lhci/measure.sh`), one browser on a machine at a time. The job `complete` then puts the runs together, checks that each page has all its runs, and asserts the budgets over all of them (`judge.sh`), as one machine would.
+- Several machines share the pages of each config (`.github/actions/lhci/measure.sh`), one browser on a machine at a time. The job `ci-ok` then puts the runs together, checks that each page has all its runs, and asserts the budgets over all of them (`judge.sh`), as one machine would.
+- Now and then Chrome loses the start of the page from the trace (`NO_NAVSTART`, 2 of 42 runs). Lighthouse CI then measures that page again by itself: it costs about ten seconds and leaves no value out. Chrome without its spare renderer (`SpareRendererForSitePerProcess`) never did it in 42 runs, but painted the settings page 6 to 18 percent later, so the gate leaves Chrome as it is.
 - The runs and the container log are uploaded as artifacts.

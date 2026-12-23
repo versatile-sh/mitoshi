@@ -1,6 +1,6 @@
 # Delivery
 
-**Delivery** (`#/delivery`, a view of **Performance**) answers four questions: how often you deploy, how long a change takes to reach its users, how often a deploy goes wrong, and how long it takes to recover. It covers every followed repository until you choose one, and it follows the time range of the top bar.
+**Delivery** (`/delivery`, a view of **Performance**) answers four questions: how often you deploy, how long a change takes to reach its users, how often a deploy goes wrong, and how long it takes to recover. It covers every followed repository until you choose one, and it follows the time range of the top bar.
 
 Every figure opens the list it was counted from, and the page says what it counts as a deploy. A figure without a source reads "n/a", never 0.
 
