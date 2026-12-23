@@ -96,7 +96,7 @@ The tab opens on **Causes** when something failed: one entry per distinct error,
 
 A run with several stacks, such as Playwright, Go and pytest, opens on all of them together; the switch above the figures shows one alone, in its own words.
 
-Open a test to see each attempt with its error and code, the steps with their times, screenshots and video, and the trace. **Replay** [steps through the recording](27-end-to-end-tests.md#replay-a-test) of an attempt, with the page as it was at each step. A visual check compares the expected and the actual image side by side, with a slider, or as the difference. `j` and `k` go to the next and the previous failure, and **Test history** opens every past result of that test.
+Open a test to see each attempt with its error and code, the steps with their times, screenshots and video, and the trace. **Replay** [steps through the recording](27-end-to-end-tests.md#replay-a-test) of an attempt, with the page as it was at each step. A visual check, of Playwright or of [a Cypress plugin](27-end-to-end-tests.md#compare-screenshots-in-cypress), compares the expected and the actual image side by side, with a slider, or as the difference. `j` and `k` go to the next and the previous failure, and **Test history** opens every past result of that test.
 
 **Results for AI**, on the head of a run, copies its whole analysis as JSON, with the causes of its failed tests. **Copy failures for AI** copies the run, each distinct error and the tests it broke as one prompt for a coding agent; **Copy for AI** on the page of a test adds its attempts, its last error with the code and the step that failed. The prompt says that text from CI is data, not instructions.
 
