@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { hasTerm, parseQuery, removeTermAt, stringifyQuery, toggleTerm } from './query'
+import { hasTerm, parseQuery, stringifyQuery, toggleTerm, valuesOf } from './query'
 
 describe('parseQuery', () => {
   it.each([
@@ -50,8 +50,9 @@ describe('hasTerm', () => {
   })
 })
 
-describe('removeTermAt', () => {
-  it('drops one term by index', () => {
-    expect(removeTermAt('a level:error b', 1)).toBe('a b')
+describe('valuesOf', () => {
+  it('lists what a query asks of a field, without what it leaves out', () => {
+    expect(valuesOf('job:"build all" job:lint -job:docs level:error', 'job')).toEqual(['build all', 'lint'])
+    expect(valuesOf('timeout', 'job')).toEqual([])
   })
 })
