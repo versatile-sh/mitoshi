@@ -16,6 +16,7 @@ export default defineConfig({
   testMatch: '**/*.e2e.ts',
   fullyParallel: true,
   forbidOnly: Boolean(process.env['CI']),
+  captureGitInfo: { commit: false, diff: false },
   retries: 0,
   workers: process.env['CI'] ? 6 : 2,
   timeout: 60_000,
