@@ -26,16 +26,14 @@ const Fact = ({
   name,
   tip,
   note,
-  wide = false,
   children,
 }: {
   name: string
   tip?: string | undefined
   note?: string
-  wide?: boolean
   children: ReactNode
 }) => (
-  <div className={wide ? 'is-wide' : undefined}>
+  <div>
     <dt>{tip ? <Tip tip={tip}>{name}</Tip> : name}</dt>
     <dd className="mono">
       {children}
@@ -75,7 +73,7 @@ const Facts = ({ job, drift }: { job: JobView; drift: number }) => {
           <Fact name="Memory peak" note={pct(fp.mem_peak_pct)}>
             {bytes(fp.mem_peak)}
           </Fact>
-          <Fact name="Disk wait" tip="Share of the time the processor waited for the disk" note={moved} wide>
+          <Fact name="Disk wait" tip="Share of the time the processor waited for the disk" note={moved}>
             {pct(fp.iowait_avg, 1)}
           </Fact>
         </>

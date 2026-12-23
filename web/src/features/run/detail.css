@@ -71,13 +71,13 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .job-facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(6.75rem, 1fr));
-  gap: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
   margin: 0;
 }
-.job-facts > .is-wide {
-  grid-column: span 2;
+.job-facts > div {
+  min-inline-size: 4.5rem;
 }
 .job-facts dt {
   color: var(--muted);
