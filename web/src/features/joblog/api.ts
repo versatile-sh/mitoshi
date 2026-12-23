@@ -2,7 +2,7 @@ import { api, currentTransport, poll, type RunKey } from '../../api/api'
 import { useConfig } from '../../app/config'
 import { useLivePollMs } from '../../app/refresh'
 import { toProblem } from '../../lib/problem'
-import type { JobView } from '../../model/types'
+import type { JobView, StepView } from '../../model/types'
 import { redirectToLogin } from '../login/redirect'
 import type { LogKey, LogText } from './types'
 
@@ -68,6 +68,13 @@ export const hasLogs = (provider: string): boolean => LOG_PROVIDERS.has(provider
 /** True for a job that never ran, so that no log of it can exist. */
 export const neverRan = (job: JobView): boolean =>
   job.conclusion === 'skipped' || (job.status === 'completed' && !job.started_at)
+
+/** True for a job that has no log yet or never gets one: it was skipped, or no runner has started it. */
+export const isSilentJob = (job: JobView): boolean => job.conclusion === 'skipped' || !job.started_at
+
+/** True for a step that wrote nothing into the log of its job: it was skipped, or it has not begun. */
+export const isSilentStep = ({ status, conclusion }: Pick<StepView, 'status' | 'conclusion'>): boolean =>
+  conclusion === 'skipped' || (status !== 'completed' && status !== 'in_progress')
 
 const LATE_POLL_MS = 15_000
 
