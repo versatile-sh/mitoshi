@@ -25,7 +25,7 @@ func (s *Handlers) PRRuns(w http.ResponseWriter, r *http.Request) {
 	}
 	branch, err := src.PullRequestBranch(r.Context(), repo, number)
 	if err != nil {
-		s.log.Warn("pull request runs failed", "repo", repo, "number", number, "err", err.Error())
+		s.log.WarnContext(r.Context(), "pull request runs failed", "repo", repo, "number", number, "err", err.Error())
 		httpx.UpstreamProblem(s.now, w, r, err, "pull request runs unavailable")
 		return
 	}
@@ -94,7 +94,7 @@ func (s *Handlers) runsOfHead(ctx context.Context, src model.PRSource, pr model.
 	}
 	listed, err := reader.CommitRuns(ctx, pr.Repo, pr.HeadSHA)
 	if err != nil {
-		s.log.Warn("runs of a commit failed", "repo", pr.Repo, "number", pr.Number, "err", err.Error())
+		s.log.WarnContext(ctx, "runs of a commit failed", "repo", pr.Repo, "number", pr.Number, "err", err.Error())
 		return known
 	}
 	named := map[int64]struct{}{}

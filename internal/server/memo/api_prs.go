@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/trail"
 )
@@ -82,10 +83,13 @@ func (c *Cache[V]) Note(ctx context.Context, key string) {
 	made.Note(ctx)
 }
 
-// Of returns the value that Held returns, or else what read makes, which is kept unless it failed.
+// Of returns the value that Held returns, or else what read makes, which is kept unless it failed or belongs to a read ahead: the click after it looks whether what is held is current.
 func (c *Cache[V]) Of(ctx context.Context, key string, read func(ctx context.Context) (V, error)) (V, error) {
 	if v, ok := c.Held(ctx, key); ok {
 		return v, nil
+	}
+	if ahead.Is(ctx) {
+		return read(ctx)
 	}
 	inner, made := trail.Making(ctx)
 	v, err := read(inner)

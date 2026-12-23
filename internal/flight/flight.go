@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"sync"
+
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 )
 
 var errPanicked = errors.New("flight: call panicked")
@@ -22,7 +24,11 @@ type Group[V any] struct {
 }
 
 // Do runs fn for key unless a call for key is in flight, then waits for it; a waiter stops early when ctx ends.
+// A read ahead waits for nobody and keeps nobody waiting: it runs fn by itself.
 func (g *Group[V]) Do(ctx context.Context, key string, fn func() (V, error)) (V, error) {
+	if ahead.Is(ctx) {
+		return fn()
+	}
 	g.mu.Lock()
 	if g.calls == nil {
 		g.calls = make(map[string]*call[V])

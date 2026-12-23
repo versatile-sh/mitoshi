@@ -148,7 +148,7 @@ func (s *Handlers) fetchJobCaches(ctx context.Context, key jobLogKey, since time
 		if err != nil {
 			return jobLogRead{}, since, err
 		}
-		s.deps.StoreLater(v.Run, job, log)
+		s.storeLater(ctx, v.Run, job, log)
 	}
 	if log.Truncated || log.SkippedLines > 0 {
 		return jobLogRead{State: CachesTooLong, Uses: []cachelog.Use{}}, since, nil

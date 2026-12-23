@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/zipfetch"
 )
@@ -129,6 +130,9 @@ func (s *storage) signed(ctx context.Context, path string, refresh bool) (string
 }
 
 func (s *storage) get(ctx context.Context, path, span string) (*http.Response, error) {
+	if ahead.Miss(ctx) {
+		return nil, ahead.ErrNotHeld
+	}
 	for try := range 2 {
 		raw, err := s.signed(ctx, path, try > 0)
 		if err != nil {

@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/trail"
@@ -108,6 +109,12 @@ func (r *reads[K, V]) start(ctx context.Context, key K, since time.Time) (readOf
 	return readOf[V]{}, b
 }
 
+func (r *reads[K, V]) early(ctx context.Context, key K, since time.Time) {
+	if !ahead.Is(ctx) {
+		r.start(ctx, key, since)
+	}
+}
+
 func (r *reads[K, V]) keep(turn readTurn[K], e readOf[V]) readOf[V] {
 	key := turn.key
 	r.mu.Lock()
@@ -136,6 +143,9 @@ func (r *reads[K, V]) keep(turn readTurn[K], e readOf[V]) readOf[V] {
 }
 
 func (r *reads[K, V]) gather(ctx context.Context, keys []K, since time.Time) map[K]readOf[V] {
+	if ahead.Is(ctx) {
+		return r.gatherAhead(ctx, keys, since)
+	}
 	out, busy := make(map[K]readOf[V], len(keys)), make(map[K]*reading[V], len(keys))
 	for _, key := range keys {
 		if e, b := r.start(ctx, key, since); b != nil {

@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/e2estats"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
@@ -50,7 +51,9 @@ func (s *Handlers) wholeE2E(ctx context.Context, run model.Run) (model.E2ERunRep
 		for i := range rep.Runs {
 			rep.Runs[i].Specs, rep.Runs[i].FailureGroups = nil, nil
 		}
-		s.e2eRuns.Put(key, rep)
+		if !ahead.Is(ctx) {
+			s.e2eRuns.Put(key, rep)
+		}
 	}
 	return rep, nil
 }

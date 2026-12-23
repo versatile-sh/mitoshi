@@ -20,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
 	"github.com/versatile-sh/mitoshi/internal/server/auditlog"
@@ -474,6 +475,9 @@ func (a *Auth) repoInfo(ctx context.Context, key, repo string, sameName bool, re
 		return e.meta, e.ok
 	}
 	a.mu.Unlock()
+	if ahead.Miss(ctx) {
+		return RepoMeta{}, false
+	}
 	var out struct {
 		FullName   string    `json:"full_name"`
 		Private    *bool     `json:"private"`

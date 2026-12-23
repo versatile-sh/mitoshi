@@ -7,7 +7,8 @@ How the packages of mitoshi fit together. Change this file in the same pull requ
 | Package | Owns | Depends on |
 | --- | --- | --- |
 | `internal/model` | The CI-neutral types, the `Analysis` and `Event` JSON contracts, the `Source`, `SampleSource`, `Detector` and `Store` interfaces | standard library only |
-| `internal/github` | The GitHub REST client, the `model.Source` for GitHub, conversion from API JSON to `model.Run`, webhook HMAC verification, GitHub App JWT and installation tokens, token discovery | `model`, `trail` |
+| `internal/github` | The GitHub REST client, the `model.Source` for GitHub, conversion from API JSON to `model.Run`, webhook HMAC verification, GitHub App JWT and installation tokens, token discovery | `model`, `ahead`, `trail` |
+| `internal/ahead` | The mark of what is read before anybody opened it: `Bind` sets it, `Miss` stands before everything that asks, waits, writes or goes on behind an answer and ends such a read, `Is` and `Missed` tell | standard library only |
 | `internal/trail` | Which pieces each answer of the server was made from, and one event for its reader once the checks behind it are done: `New`, `Board.Open`, `Board.Checked`, `Board.Subscribe`, `Used`, `Checking`, `Age` | standard library only |
 | `internal/zipfetch` | Zip archives read over byte ranges with block caching and hard limits | standard library only |
 | `internal/e2ereport` | Decoders of the test reports of [every stack](#test-results-of-any-stack), test identity, error fingerprints and the merge of the shards of a run | `model`, `junit`, `zipfetch` |
@@ -80,7 +81,7 @@ How the packages of mitoshi fit together. Change this file in the same pull requ
 | `internal/server/integrations` | The integrations view of settings |
 | `internal/server/stream` | The `/api/stream` SSE endpoint and its snapshot, with revocation checks at every ping |
 | `internal/server/followapi` | The runs a person follows: how far each one is, the sinks that can hear how it ends, and the wish to follow one or to stop |
-| `internal/server/answers` | How a read of a page is answered (the header `Mitoshi-Read`), and the `answer` events that tell a page what the checks behind its answers found |
+| `internal/server/answers` | How a read of a page is answered (the header `Mitoshi-Read`), whole or not at all when it is read ahead, and the `answer` events that tell a page what the checks behind its answers found |
 | `internal/server/oidc` | The Actions OIDC verifier and the identity provider client for human sign-in |
 | `internal/server/fleet` | The poller fleet, local and team repository discovery, identity resolution |
 | `internal/server/setup` | First-run setup mode: the one-time token, the GitHub App manifest, the callback that stores the credentials (`New`, `Flow.Handler`, `Flow.SetupURL`, `GitHubExchanger`, `AppInstalled`) |
@@ -215,6 +216,7 @@ How a read uses what is held depends on its context:
 | none, or `github.Waiting` | returned after GitHub confirmed it | asked before the answer; what a poller wants |
 | `github.WithStale` | returned at once, however old, also after a restart | asked behind the answer, at most once every 10 seconds per address |
 | `github.WithHeld` | returned at once | not asked, except for what is missing or known to be outdated |
+| `github.WithHeld` under `ahead.Bind` | returned at once | never asked: what is missing or known to be outdated ends the read |
 | `github.WithAsk` | not used, and remembered refusals are forgotten | asked before the answer; what a person who presses refresh wants |
 
 The questions behind answers run four at a time with 30 seconds each, at most 256 wait, an address waits once however many pages want it, none starts while the budget is paused, and all end with the context given to `Client.Bind`. `Client.OnChecked` hears what each one found. `Client.Outdated(repo)` says that something of a repository changed, as a webhook tells: what is held of it is asked for again at its next use. Values that are not the body of one address (the pages and counts of pull requests, the context of a pull request, required checks, run counts, the connection) follow the same rules under a name of their own.
@@ -252,11 +254,14 @@ A `GET` never waits for something that was read before. It is answered from memo
 | --- | --- |
 | none | At once from what is held; it waits only for what was never read |
 | `held` | At once, and GitHub is asked only for what is missing or known to have changed. For a page that was told of a change |
+| `ahead` | At once and whole, as with `held`, or not at all: where `held` would ask GitHub, the answer is the problem `not_held` (412). For what a click may show next |
 | `fresh` | After GitHub was asked. For a person who presses refresh: refusals that were remembered (404, 403) are forgotten |
 
 The answers about a run (`GET /api/run/diagnosis`, `artifacts`, `annotations`, `attempts`) and a pull request (`GET /api/pr`, `context`, `files`, `runs`, `GET /api/prs/page`, `counts`) carry `at`, when GitHub last confirmed the oldest piece of the answer (left out when none of it can change), and `reading`, how many pieces are being checked behind it (left out at 0). `GET /api/run` and `GET /api/sync` carry `reading` too. An open page is told to read `GET /api/sync` again after every look at the runs of a repository, because its `synced_at` moves with it.
 
 When the checks behind an answer are done, the page that got it is told once on the live stream, with an event of type `answer`: `{"path","at"?,"changed":bool}`. `path` is the address the page asked for, after `/api/`. With `changed` the page asks for it again with `Mitoshi-Read: held`; without it the answer was right and `at` is its new age. An answer is told to the pages of the person who asked, never to another one, and not once the person lost `read_runs` on its repository. An API token has no page and is told nothing. The server remembers an answer for 15 minutes, and the last 1024 at most. A page that was closed, or whose server restarted, is not told, and learns it from its next request.
+
+A read `ahead` costs nothing: it asks GitHub nothing, starts nothing behind its answer, waits for nobody, writes nothing to the store or the audit log, and nothing it made is remembered for the next request. A file or a recording that this process did not open yet, the pull requests merged and the deployments made in a window of time that this process did not read yet, the live stream, and results that are read for the first time and would be stored are not held either. It also asks nobody whether what is held is still current, so the click that follows has to send its own request without the header; no browser keeps the answer (`no-store`). The page is told of a change of an answer that it got, and hears nothing of a refused one.
 
 ### Error envelope
 
@@ -266,7 +271,7 @@ Every error is an RFC 9457 `application/problem+json` body and every response, s
 {"type":"https://mitoshi.versatile.sh/problems/<code>","title":"Not Found","status":404,"detail":"not found","code":"not_found","instance":"/api/run","request_id":"...","retry_after_s":30}
 ```
 
-`code` is one of `not_found`, `forbidden`, `unauthenticated`, `rate_limited`, `upstream_unavailable`, `bad_request`, `not_linked`, `conflict`, `internal`. `retry_after_s` appears only with `rate_limited` and mirrors `Retry-After`. A GitHub rate limit reached while serving a request is `429 rate_limited`, and so is a request over the [limits of a team server](SECURITY-MODEL.md#limits-of-a-request); any other upstream failure is `502 upstream_unavailable`. Go: `model.Problem`, `model.NewProblem`.
+`code` is one of `not_found`, `forbidden`, `unauthenticated`, `rate_limited`, `upstream_unavailable`, `bad_request`, `not_linked`, `conflict`, `not_held`, `internal`. `retry_after_s` appears only with `rate_limited` and mirrors `Retry-After`. `not_held` answers only a request with `Mitoshi-Read: ahead`. A GitHub rate limit reached while serving a request is `429 rate_limited`, and so is a request over the [limits of a team server](SECURITY-MODEL.md#limits-of-a-request); any other upstream failure is `502 upstream_unavailable`. Go: `model.Problem`, `model.NewProblem`.
 
 | Method and path | Returns |
 | --- | --- |

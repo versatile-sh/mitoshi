@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
@@ -118,6 +119,9 @@ func (h *Handlers) LiveSession(r *http.Request) (*Session, bool) {
 			sess = h.reissueCookie(r, sess)
 		}
 		return sess, ok
+	}
+	if ahead.Miss(r.Context()) {
+		return nil, false
 	}
 	a.refreshMu.Lock()
 	defer a.refreshMu.Unlock()

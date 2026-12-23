@@ -36,6 +36,7 @@ type pageGitHub struct {
 	going bool
 	gate  chan struct{}
 	asked []string
+	more  map[string][]byte
 }
 
 func newPageGitHub(t *testing.T) *pageGitHub {
@@ -90,6 +91,7 @@ func (g *pageGitHub) serve(w http.ResponseWriter, r *http.Request) {
 	g.mu.Lock()
 	g.asked = append(g.asked, r.URL.Path)
 	gate, title, going := g.gate, g.title, g.going
+	body, found := g.more[r.URL.Path]
 	g.mu.Unlock()
 	if gate != nil {
 		select {
@@ -101,7 +103,9 @@ func (g *pageGitHub) serve(w http.ResponseWriter, r *http.Request) {
 		title, going = g.title, g.going
 		g.mu.Unlock()
 	}
-	body, found := pageBody(r.URL.Path, string(query), title, going)
+	if !found {
+		body, found = pageBody(r.URL.Path, string(query), title, going)
+	}
 	if !found {
 		http.NotFound(w, r)
 		return
@@ -188,6 +192,7 @@ func pageBody(path, query, title string, going bool) ([]byte, bool) {
 type localServer struct {
 	base string
 	stop func()
+	log  func() string
 }
 
 func serveFor(t *testing.T, github, storeDir string, more ...string) *localServer {
@@ -198,7 +203,7 @@ func serveFor(t *testing.T, github, storeDir string, more ...string) *localServe
 	go func() {
 		done <- MainServe(ctx, append([]string{"--addr", "127.0.0.1:0", "--open=false", "--discover=false", "--repo", "o/r", "--sync", "on-demand", "--store", "file:" + storeDir, "--api-url", github}, more...), out, errb)
 	}()
-	s := &localServer{stop: sync.OnceFunc(func() {
+	s := &localServer{log: errb.String, stop: sync.OnceFunc(func() {
 		cancel()
 		if code := <-done; code != 0 {
 			t.Errorf("exit %d: %s", code, errb.String())

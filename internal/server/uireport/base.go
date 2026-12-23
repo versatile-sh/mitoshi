@@ -69,7 +69,7 @@ func (s *Service) basesOf(ctx context.Context, run model.Run, rep *model.UIRepor
 		f := s.finder(run.Repo)
 		to, err := f.Target(ctx, run, s.defaultBranch(ctx, run.Repo))
 		if err != nil {
-			s.cfg.Log.Warn("base branch of a run unavailable", "repo", run.Repo, "run", run.ID, "err", err.Error())
+			s.cfg.Log.WarnContext(ctx, "base branch of a run unavailable", "repo", run.Repo, "run", run.ID, "err", err.Error())
 		}
 		return f.Find(ctx, run, to, rep)
 	})

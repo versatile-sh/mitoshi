@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/cost"
 	"github.com/versatile-sh/mitoshi/internal/export"
@@ -107,7 +108,7 @@ func (s *Handlers) readableRepos(w http.ResponseWriter, r *http.Request, org str
 	for _, repo := range repos {
 		s.runs(r.Context(), repo)
 	}
-	return repos, true
+	return repos, !ahead.Missed(r.Context())
 }
 
 type jobAcc struct {

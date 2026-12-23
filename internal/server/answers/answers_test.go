@@ -42,6 +42,7 @@ func TestThePageSaysHowItsAnswerIsMade(t *testing.T) {
 		{"a page that is opened", http.MethodGet, "", mode{heldFirst: true}},
 		{"a person who pressed refresh", http.MethodGet, Fresh, mode{asks: true}},
 		{"a page that was told of a change", http.MethodGet, Held, mode{heldFirst: true, heldOnly: true}},
+		{"a page that reads ahead", http.MethodGet, Ahead, mode{heldFirst: true, heldOnly: true}},
 		{"a word nobody knows", http.MethodGet, "now!", mode{heldFirst: true}},
 		{"a write", http.MethodPost, Held, mode{}},
 	} {

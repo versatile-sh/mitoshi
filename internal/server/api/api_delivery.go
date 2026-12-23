@@ -57,7 +57,7 @@ func (s *Handlers) Delivery(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	previous := ask.since.Add(-ask.until.Sub(ask.since))
 	for _, repo := range ask.repos[:min(len(ask.repos), historyRepos)] {
-		s.tuning.facts.start(ctx, repo, dayFloor(previous))
+		s.tuning.facts.early(ctx, repo, dayFloor(previous))
 	}
 	p := s.past(ctx, ask.repos, previous)
 	facts := s.tuning.facts.gather(ctx, p.repos, dayFloor(previous))

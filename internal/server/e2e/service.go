@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/e2ebase"
 	"github.com/versatile-sh/mitoshi/internal/e2estats"
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -33,6 +34,8 @@ const (
 
 // ErrReading means the reports of the run are still being read; the same request answers from the result a moment later.
 var ErrReading = errors.New("e2e: the reports are still being read")
+
+var errPanicked = errors.New("e2e: reading the reports failed")
 
 // Config carries the collaborators of a Service; Store may lack a browser result store, and then nothing outlives the process. Readers is the digest of the test readers in force.
 // Alerts hears of no run that ended before AlertsSince, which is set when the store forgets at a restart; PublicURL is where a message links to.
@@ -154,6 +157,9 @@ func (s *Service) load(ctx context.Context, run model.Run) (*model.E2ERecord, er
 			return nil, nil
 		}
 	}
+	if ahead.Is(ctx) {
+		return s.readAhead(ctx, run, by, again)
+	}
 	s.mu.Lock()
 	r := s.reading[key+"#"+by]
 	if r == nil {
@@ -171,11 +177,47 @@ func (s *Service) load(ctx context.Context, run model.Run) (*model.E2ERecord, er
 	}
 }
 
+func (s *Service) readAhead(ctx context.Context, run model.Run, by string, again bool) (*model.E2ERecord, error) {
+	if again {
+		ahead.Miss(ctx)
+		return nil, ahead.ErrNotHeld
+	}
+	rec, err := s.gather(ctx, run, by)
+	if err != nil {
+		return nil, err
+	}
+	if s.store != nil && run.Status == model.StatusCompleted && len(rec.Runs) > 0 {
+		ahead.Miss(ctx)
+		return nil, ahead.ErrNotHeld
+	}
+	return &rec, nil
+}
+
+func (s *Service) gather(ctx context.Context, run model.Run, by string) (rec model.E2ERecord, err error) {
+	defer func() {
+		if recover() != nil {
+			rec, err = model.E2ERecord{}, errPanicked
+			s.cfg.Log.Error("browser test reports panicked", "repo", run.Repo, "run", run.ID)
+		}
+	}()
+	rec = model.E2ERecord{Ref: run.RunRef, Runs: []model.E2ERunRecord{}, Coverage: []model.CoverageNote{}}
+	if src := s.source(run.Repo); src != nil {
+		if rec, err = src.E2EReport(ctx, run, s.cfg.Globs()); err != nil {
+			return rec, err
+		}
+	}
+	rec.RefClass, rec.Actor, rec.OS = model.RefClassOf(run, s.cfg.Branches.Get(run.Repo)), run.Actor, model.SystemsOf(run.Jobs)
+	for i := range rec.Runs {
+		rec.Runs[i].Run.Readers = by
+	}
+	return rec, nil
+}
+
 func (s *Service) read(ctx context.Context, key string, run model.Run, r *reading) {
 	ctx, made := trail.Making(ctx)
 	defer func() {
-		if p := recover(); p != nil {
-			r.rec, r.err = nil, errors.New("e2e: reading the reports failed")
+		if recover() != nil {
+			r.rec, r.err = nil, errPanicked
 			s.cfg.Log.Error("browser test reports panicked", "repo", run.Repo, "run", run.ID)
 		}
 		r.made = made()
@@ -198,15 +240,9 @@ func (s *Service) read(ctx context.Context, key string, run model.Run, r *readin
 		r.err = ctx.Err()
 		return
 	}
-	rec := model.E2ERecord{Ref: run.RunRef, Runs: []model.E2ERunRecord{}, Coverage: []model.CoverageNote{}}
-	if src := s.source(run.Repo); src != nil {
-		if rec, r.err = src.E2EReport(ctx, run, s.cfg.Globs()); r.err != nil {
-			return
-		}
-	}
-	rec.RefClass, rec.Actor, rec.OS = model.RefClassOf(run, s.cfg.Branches.Get(run.Repo)), run.Actor, model.SystemsOf(run.Jobs)
-	for i := range rec.Runs {
-		rec.Runs[i].Run.Readers = r.by
+	rec, err := s.gather(ctx, run, r.by)
+	if r.err = err; err != nil {
+		return
 	}
 	if run.Status != model.StatusCompleted {
 		s.recent.put(key, r.by, &rec, liveTTL, made())

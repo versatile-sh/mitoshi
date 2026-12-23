@@ -109,13 +109,15 @@ func (p *Poller) probe() ActivityProbe {
 	return pr
 }
 
+func (r *repoState) actionsDueLocked(now time.Time) bool {
+	pushedSince := r.actions != actionsYes && r.pushedAt.After(r.actionsPush)
+	return r.actions == actionsUnknown || now.Sub(r.actionsAt) >= actionsRecheck || pushedSince
+}
+
 func (p *Poller) checkActions(ctx context.Context, r *repoState) {
 	pr := p.probe()
 	r.mu.Lock()
-	now := p.now()
-	pushedSince := r.actions != actionsYes && r.pushedAt.After(r.actionsPush)
-	due := r.actions == actionsUnknown || now.Sub(r.actionsAt) >= actionsRecheck || pushedSince
-	skip := pr == nil || r.noProbe || !due
+	skip := pr == nil || r.noProbe || !r.actionsDueLocked(p.now())
 	pushed := r.pushedAt
 	r.mu.Unlock()
 	if skip {

@@ -15,6 +15,7 @@ const (
 	CodeBadRequest          = "bad_request"
 	CodeNotLinked           = "not_linked"
 	CodeConflict            = "conflict"
+	CodeNotHeld             = "not_held"
 	CodeInternal            = "internal"
 )
 

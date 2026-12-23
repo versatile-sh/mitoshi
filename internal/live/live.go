@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/engine"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -1140,7 +1141,7 @@ func (p *Poller) Runs(repo string) []model.RunSummary {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if !r.hasRuns && p.onDemand(r) {
+	if p.onDemand(r) && r.unlistedLocked(p.now()) {
 		r.kickList = true
 		p.signal(r)
 	}
@@ -1166,18 +1167,6 @@ func (r *repoState) watchOfLocked(id int64, attempt int) *watch {
 	return best
 }
 
-func (p *Poller) watchFor(r *repoState, id int64, attempt int) *watch {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	w := r.watchOfLocked(id, attempt)
-	if w == nil {
-		w = newWatch(watchKey{id, attempt})
-		r.watches[w.key] = w
-	}
-	w.lastWant = p.now()
-	return w
-}
-
 // View returns the view of a run and marks it watched. What was read before, also by an earlier process, is returned at once and looked at behind the answer;
 // only a run that was never read, or a context made with github.WithAsk, waits for GitHub.
 func (p *Poller) View(ctx context.Context, repo string, id int64, attempt int) (model.RunView, error) {
@@ -1191,6 +1180,9 @@ func (p *Poller) viewOf(ctx context.Context, repo string, id int64, attempt int,
 	}
 	if p.opt.Source == nil {
 		return model.RunView{}, errors.New("live: no source")
+	}
+	if ahead.Is(ctx) {
+		return p.viewAhead(ctx, r, id, attempt)
 	}
 	w := p.viewWatch(r, id, attempt)
 	v, held := p.heldView(r, w, attempt, now || github.HeldFirst(ctx))

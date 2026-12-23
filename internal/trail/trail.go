@@ -50,6 +50,7 @@ type answer struct {
 	key     answerKey
 	seq     uint64
 	open    int
+	given   bool
 	pieces  map[uint64]time.Time
 	waiting map[uint64]struct{}
 	dated   map[uint64]struct{}
@@ -85,6 +86,8 @@ type Trail struct {
 	a      *answer
 	at     time.Time
 	checks map[uint64]struct{}
+	seq    uint64
+	toldAt time.Time
 }
 
 type ctxKey struct{}
@@ -106,8 +109,8 @@ func (b *Board) Open(ctx context.Context, reader, path string) (context.Context,
 	b.seq++
 	a.seq = b.seq
 	a.open++
+	t := &Trail{b: b, a: a, checks: map[uint64]struct{}{}, seq: b.seq, toldAt: a.toldAt}
 	a.toldAt = time.Time{}
-	t := &Trail{b: b, a: a, checks: map[uint64]struct{}{}}
 	return context.WithValue(ctx, ctxKey{}, t), t
 }
 
@@ -129,6 +132,25 @@ func (t *Trail) Close() {
 	t.b.mu.Lock()
 	defer t.b.mu.Unlock()
 	t.a.open--
+	t.a.given = true
+	t.b.settle(t.a, now)
+}
+
+// Drop ends the record of an answer that its reader did not get. An earlier answer to the same path stays recorded; without one the reader is told nothing.
+func (t *Trail) Drop() {
+	now := t.b.now()
+	t.b.mu.Lock()
+	defer t.b.mu.Unlock()
+	t.a.open--
+	if !t.a.given {
+		if t.a.open == 0 && t.b.answers[t.a.key] == t.a {
+			delete(t.b.answers, t.a.key)
+		}
+		return
+	}
+	if t.a.seq == t.seq && t.a.toldAt.IsZero() {
+		t.a.toldAt = t.toldAt
+	}
 	t.b.settle(t.a, now)
 }
 

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
@@ -162,6 +163,9 @@ func (h *Handlers) liveBySID(ctx context.Context, sid string) (*Session, bool) {
 	cancel()
 	if !ok || !a.refreshDue(s) {
 		return s, ok
+	}
+	if ahead.Miss(ctx) {
+		return nil, false
 	}
 	a.refreshMu.Lock()
 	defer a.refreshMu.Unlock()

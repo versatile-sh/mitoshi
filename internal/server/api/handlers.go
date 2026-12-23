@@ -230,7 +230,7 @@ func New(cfg Config) *Handlers {
 		return cfg.Hub.View(ctx, ref.repo, ref.rs.ID, ref.rs.Attempt)
 	}, runViewTTL)
 	h.testLoader = newLoader(cfg.Now, h.scanOne, func(runTests) time.Duration { return testsTTL }).within(keptBytes, func(r runTests) int { return sizeOfRunTests(r.Tests) })
-	h.facts = newLoader(cfg.Now, h.readFacts, factsTTL)
+	h.facts = newLoader(cfg.Now, h.readFacts, factsTTL).ofHeld()
 	return h
 }
 

@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/e2ereport"
 	"github.com/versatile-sh/mitoshi/internal/junit"
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -210,8 +211,11 @@ func (t *turn) ask(ctx context.Context, _ int64) error { return t.take(ctx) }
 func (t *turn) decode(ctx context.Context) error { return t.take(ctx) }
 
 func (t *turn) take(ctx context.Context) error {
-	if t.held {
+	if t.try() {
 		return nil
+	}
+	if ahead.Miss(ctx) {
+		return ahead.ErrNotHeld
 	}
 	select {
 	case t.slots <- struct{}{}:

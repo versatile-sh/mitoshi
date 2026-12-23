@@ -74,7 +74,7 @@ func (s *Handlers) CostWindow(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()
 	for _, repo := range ask.repos[:min(len(ask.repos), historyRepos)] {
-		s.tuning.facts.start(ctx, repo, dayFloor(ask.since))
+		s.tuning.facts.early(ctx, repo, dayFloor(ask.since))
 	}
 	spent := s.spending(ctx, ask.repos, ask.filter, ask.since, ask.until, prices)
 	out := cost.Window{

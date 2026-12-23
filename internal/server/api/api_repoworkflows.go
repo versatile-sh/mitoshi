@@ -27,7 +27,7 @@ func (s *Handlers) RepoWorkflows(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		s.log.Warn("repository workflows failed", "repo", repo, "err", err.Error())
+		s.log.WarnContext(r.Context(), "repository workflows failed", "repo", repo, "err", err.Error())
 		httpx.UpstreamProblem(s.now, w, r, err, "workflows unavailable")
 		return
 	}

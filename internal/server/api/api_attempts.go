@@ -28,7 +28,7 @@ func (s *Handlers) RunAttempts(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	latest, err := s.deps.Source.GetRun(ctx, repo, id, 0)
 	if err != nil {
-		s.log.Warn("run attempts failed", "repo", repo, "run", id, "err", err.Error())
+		s.log.WarnContext(ctx, "run attempts failed", "repo", repo, "run", id, "err", err.Error())
 		httpx.UpstreamProblem(s.now, w, r, err, "run unavailable")
 		return
 	}

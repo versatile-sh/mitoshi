@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/reach"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
@@ -79,12 +80,15 @@ func (p *PolicyAuthorizer) CanRead(ctx context.Context, u auth.User, repo string
 	return d.Allow, err
 }
 
-// AuditDecision records an authorization decision; denials are rate limited.
+// AuditDecision records an authorization decision; denials are rate limited, and a read ahead that ended because something is not held is none.
 func (g *Guard) AuditDecision(ctx context.Context, u auth.User, action rbac.Action, target string, d rbac.Decision) {
 	verdict := "deny"
-	if d.Allow {
+	switch {
+	case d.Allow:
 		verdict = "allow"
-	} else if !g.cfg.DenyLimit.Allow(auth.ActorOf(u) + "\x00" + string(action)) {
+	case ahead.Missed(ctx):
+		return
+	case !g.cfg.DenyLimit.Allow(auth.ActorOf(u) + "\x00" + string(action)):
 		g.cfg.Metrics.AuditDropped.Add(1)
 		return
 	}

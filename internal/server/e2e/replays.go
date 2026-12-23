@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/replay"
 )
@@ -120,6 +121,9 @@ func (c *replays) join(ctx context.Context, key string, open openFunc) (*Replay,
 	defer c.mu.Unlock()
 	if r := c.lend(key); r != nil {
 		return r, nil
+	}
+	if ahead.Miss(ctx) {
+		return nil, nil
 	}
 	if o := c.opening[key]; o != nil {
 		return nil, o

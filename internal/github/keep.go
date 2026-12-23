@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/trail"
 )
 
@@ -47,12 +48,15 @@ func keep[T any](ctx context.Context, c *Client, k kept[T]) (T, error) {
 		trail.Used(ctx, key, e.at)
 		return v, nil
 	}
+	var out T
+	if ahead.Miss(ctx) {
+		return out, ahead.ErrNotHeld
+	}
 	res, err := c.together(ctx, key, func() (readResult, error) { return askKept(ctx, c, key, k) })
 	trail.Used(ctx, key, c.now())
 	if res.firstToTell() {
 		c.tell(ctx, k.repo, key, trail.Changed)
 	}
-	var out T
 	if err != nil {
 		return out, err
 	}

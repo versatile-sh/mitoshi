@@ -298,7 +298,7 @@ func (s *Handlers) viewWith(w http.ResponseWriter, r *http.Request, fail httpx.F
 	}
 	v, err := s.deps.Hub.View(r.Context(), repo, id, attempt)
 	if err != nil {
-		s.log.Warn("view failed", "repo", repo, "run", id, "err", err.Error())
+		s.log.WarnContext(r.Context(), "view failed", "repo", repo, "run", id, "err", err.Error())
 		httpx.UpstreamProblem(s.now, w, r, err, "run unavailable")
 		return model.RunView{}, false
 	}
@@ -380,7 +380,7 @@ func (s *Handlers) Analysis(w http.ResponseWriter, r *http.Request) {
 		if wt, ok := s.deps.Workflows.(model.WorkflowTextSource); ok && !(s.opt.LocalRuns && sources.IsLocalRepo(v.Run.Repo)) {
 			text, err := wt.WorkflowText(r.Context(), v.Run)
 			if err != nil {
-				s.log.Warn("workflow text unavailable", "repo", v.Run.Repo, "run", v.Run.ID, "err", err.Error())
+				s.log.WarnContext(r.Context(), "workflow text unavailable", "repo", v.Run.Repo, "run", v.Run.ID, "err", err.Error())
 			}
 			in.WorkflowYAML = text
 		}

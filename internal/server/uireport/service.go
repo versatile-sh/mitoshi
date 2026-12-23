@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/e2ebase"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/memo"
@@ -114,6 +115,7 @@ func (s *Service) known(ctx context.Context, run model.Run) (*model.UIReport, bo
 
 func late(ctx context.Context, err error) error {
 	if ctx.Err() != nil {
+		ahead.Miss(ctx)
 		return ErrReading
 	}
 	return err
@@ -158,11 +160,13 @@ func (s *Service) read(ctx context.Context, run model.Run) (rep *model.UIReport,
 		}
 		failed = failedTests(tests)
 	}
-	select {
-	case s.slots <- struct{}{}:
-		defer func() { <-s.slots }()
-	case <-ctx.Done():
-		return nil, ctx.Err()
+	if !ahead.Is(ctx) {
+		select {
+		case s.slots <- struct{}{}:
+			defer func() { <-s.slots }()
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
 	}
 	var globs []string
 	if s.cfg.Tests != nil {
@@ -173,6 +177,13 @@ func (s *Service) read(ctx context.Context, run model.Run) (rep *model.UIReport,
 		return nil, err
 	}
 	got.Failed = failed
+	if ahead.Is(ctx) {
+		if run.Status == model.StatusCompleted && s.lasts(got) {
+			ahead.Miss(ctx)
+			return nil, ahead.ErrNotHeld
+		}
+		return &got, nil
+	}
 	if run.Status != model.StatusCompleted {
 		s.recent.Put(keyOf(run), &got, liveTTL)
 		return &got, nil
@@ -182,9 +193,13 @@ func (s *Service) read(ctx context.Context, run model.Run) (rep *model.UIReport,
 	return &got, nil
 }
 
-func (s *Service) keep(ctx context.Context, run model.Run, rep model.UIReport) {
+func (s *Service) lasts(rep model.UIReport) bool {
 	unread := slices.ContainsFunc(rep.Notes, func(n model.CoverageNote) bool { return n.Reason == model.SkipFailed })
-	if s.store == nil || rep.Empty() || unread {
+	return s.store != nil && !rep.Empty() && !unread
+}
+
+func (s *Service) keep(ctx context.Context, run model.Run, rep model.UIReport) {
+	if !s.lasts(rep) {
 		return
 	}
 	if err := s.store.PutUI(ctx, uicover.Record(run, model.RefClassOf(run, s.cfg.Branches.Get(run.Repo)), rep)); err != nil {

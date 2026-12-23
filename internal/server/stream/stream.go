@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/follow"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -236,7 +237,11 @@ func (s *Handlers) pageStream(w http.ResponseWriter, r *http.Request) {
 }
 
 // Stream serves one SSE subscription to the run list or a single run view, together with what the page is told about its answers and the followed runs; with answers=true it carries only the latter two.
+// It waits for what comes, so there is no reading it ahead.
 func (s *Handlers) Stream(w http.ResponseWriter, r *http.Request) {
+	if ahead.Miss(r.Context()) {
+		return
+	}
 	q := r.URL.Query()
 	if q.Get("answers") == "true" {
 		s.pageStream(w, r)

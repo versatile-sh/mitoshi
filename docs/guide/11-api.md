@@ -83,7 +83,7 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 
 ## How fresh an answer is
 
-A `GET` is answered at once from what the server has, also after a restart, and GitHub is asked behind the answer. Only what was never read is waited for. An answer about a run or a pull request says in `at` when GitHub last confirmed it, and in `reading` how many checks go on. A script that needs what GitHub says now sends the header `Mitoshi-Read: fresh`: the answer then comes after GitHub was asked.
+A `GET` is answered at once from what the server has, also after a restart, and GitHub is asked behind the answer. Only what was never read is waited for. An answer about a run or a pull request says in `at` when GitHub last confirmed it, and in `reading` how many checks go on. A script that needs what GitHub says now sends the header `Mitoshi-Read: fresh`: the answer then comes after GitHub was asked. With `Mitoshi-Read: ahead` GitHub is never asked: the answer is what the server has, or `412 not_held` when a part of it is missing.
 
 ```sh
 curl -s -H 'Mitoshi-Read: fresh' "http://127.0.0.1:7788/api/pr?repo=owner/name&number=42"
@@ -97,7 +97,7 @@ Every error is `application/problem+json` (RFC 9457) and every response carries 
 {"type":"https://mitoshi.versatile.sh/problems/not_found","title":"Not Found","status":404,"detail":"not found","code":"not_found","instance":"/api/run","request_id":"..."}
 ```
 
-`code` is one of `not_found`, `forbidden`, `unauthenticated`, `rate_limited`, `upstream_unavailable`, `bad_request`, `not_linked`, `conflict`, `internal`. `rate_limited` is 429 and adds `retry_after_s`. A job log requested before the job completes is `409 not_ready` (log endpoint), described in [DIAGNOSIS.md](../DIAGNOSIS.md). The files of a browser test add `expired`, `disabled`, `too_large`, `unsupported`, `damaged` and `503 not_ready`, which says when to ask again ([CONTRACT.md](../CONTRACT.md)).
+`code` is one of `not_found`, `forbidden`, `unauthenticated`, `rate_limited`, `upstream_unavailable`, `bad_request`, `not_linked`, `conflict`, `not_held`, `internal`. `rate_limited` is 429 and adds `retry_after_s`. A job log requested before the job completes is `409 not_ready` (log endpoint), described in [DIAGNOSIS.md](../DIAGNOSIS.md). The files of a browser test add `expired`, `disabled`, `too_large`, `unsupported`, `damaged` and `503 not_ready`, which says when to ask again ([CONTRACT.md](../CONTRACT.md)).
 
 ## Authentication
 

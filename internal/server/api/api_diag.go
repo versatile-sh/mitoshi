@@ -95,7 +95,7 @@ func (s *Handlers) Logs(w http.ResponseWriter, r *http.Request) {
 			httpx.DiagProblem(w, r, http.StatusBadGateway, "upstream_unavailable", "Log unavailable", "GitHub did not return the log", 0)
 			return
 		}
-		s.deps.StoreLater(v.Run, job, jl)
+		s.storeLater(r.Context(), v.Run, job, jl)
 	}
 	body := diag.StripANSI(jl.Text)
 	if step > 0 {

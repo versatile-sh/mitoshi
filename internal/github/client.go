@@ -20,6 +20,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/flight"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/trail"
@@ -218,6 +219,9 @@ func portOf(u *url.URL) string {
 }
 
 func (c *Client) do(ctx context.Context, method, rawURL string, body []byte, etag string) (*http.Response, error) {
+	if ahead.Miss(ctx) {
+		return nil, ahead.ErrNotHeld
+	}
 	token := ""
 	if c.sameHost(rawURL) {
 		var err error

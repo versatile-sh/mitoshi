@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/trail"
@@ -238,6 +239,9 @@ func sameRun(a, b model.Run) bool {
 
 // List returns the runs of repo for the answer under ctx. On demand it also asks GitHub behind the answer for newer ones, once every 30 seconds.
 func (p *Poller) List(ctx context.Context, repo string) []model.RunSummary {
+	if ahead.Is(ctx) {
+		return p.listAhead(ctx, repo)
+	}
 	rows := p.Runs(repo)
 	r := p.repo(repo)
 	if r == nil {
@@ -274,32 +278,40 @@ func (p *Poller) latestAttempts(r *repoState, id int64) (read, listed int) {
 }
 
 func (p *Poller) viewWatch(r *repoState, id int64, attempt int) *watch {
-	if attempt > 0 {
-		return p.watchFor(r, id, attempt)
+	w := p.knownWatch(r, id, attempt)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if other := r.watches[w.key]; other != nil {
+		w = other
 	}
-	key := watchKey{id: id}
+	r.watches[w.key], w.lastWant = w, p.now()
+	return w
+}
+
+func (p *Poller) knownWatch(r *repoState, id int64, attempt int) *watch {
+	key := watchKey{id, attempt}
 	r.mu.Lock()
 	w := r.watches[key]
 	r.mu.Unlock()
+	if w != nil {
+		return w
+	}
 	latest := 0
-	if w == nil {
+	if attempt == 0 {
 		read, listed := p.latestAttempts(r, id)
 		latest = max(read, listed)
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if w = r.watches[key]; w == nil {
-		w = newWatch(key)
-		if best := r.watchOfLocked(id, 0); best != nil && best.has && best.run.Attempt >= latest {
-			if !best.done {
-				best.lastWant = p.now()
-				return best
-			}
-			w.run, w.view, w.has, w.rev = best.run, best.view, true, best.rev
-			w.done, w.completed, w.lastFetch, w.stored = true, true, best.lastFetch, best.stored
-		}
-		r.watches[key] = w
+	best := r.watchOfLocked(id, attempt)
+	switch {
+	case best == nil, attempt == 0 && best.key != key && (!best.has || best.run.Attempt < latest):
+		return newWatch(key)
+	case best.key == key, attempt > 0, !best.done:
+		return best
 	}
-	w.lastWant = p.now()
+	w = newWatch(key)
+	w.run, w.view, w.has, w.rev = best.run, best.view, true, best.rev
+	w.done, w.completed, w.lastFetch, w.stored = true, true, best.lastFetch, best.stored
 	return w
 }

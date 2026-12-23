@@ -167,7 +167,7 @@ func (s *Handlers) Tuning(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()
 	for _, repo := range ask.repos[:min(len(ask.repos), historyRepos)] {
-		s.tuning.facts.start(ctx, repo, dayFloor(ask.since))
+		s.tuning.facts.early(ctx, repo, dayFloor(ask.since))
 	}
 	t := s.tuned(ctx, ask)
 	facts := s.tuning.facts.gather(ctx, t.past.repos, dayFloor(ask.since))

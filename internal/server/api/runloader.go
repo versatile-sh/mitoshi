@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/trail"
@@ -48,6 +49,7 @@ type loader[V any] struct {
 	limit    int
 	held     int
 	size     func(V) int
+	local    bool
 }
 
 type load[V any] struct {
@@ -67,6 +69,20 @@ func newLoader[V any](now func() time.Time, fetch func(ctx context.Context, ref 
 func (l *loader[V]) within(limit int, size func(V) int) *loader[V] {
 	l.limit, l.size = limit, size
 	return l
+}
+
+func (l *loader[V]) ofHeld() *loader[V] {
+	l.local = true
+	return l
+}
+
+func (l *loader[V]) lasting(e loaded[V]) loaded[V] {
+	if e.err != nil {
+		e.until = l.now().Add(loaderFailTTL)
+	} else if d := l.ttl(e.val); d > 0 {
+		e.until = l.now().Add(d)
+	}
+	return e
 }
 
 func refKey(ref scanRef) string {
@@ -129,12 +145,7 @@ func (l *loader[V]) start(ctx context.Context, ref scanRef) (loaded[V], *load[V]
 			close(ld.done)
 			return
 		}
-		e := loaded[V]{val: val, err: err, made: made()}
-		if err != nil {
-			e.until = l.now().Add(loaderFailTTL)
-		} else if d := l.ttl(val); d > 0 {
-			e.until = l.now().Add(d)
-		}
+		e := l.lasting(loaded[V]{val: val, err: err, made: made()})
 		l.mu.Lock()
 		ld.got = &e
 		l.store(key, e)
@@ -158,6 +169,9 @@ type outcome[V any] struct {
 }
 
 func (l *loader[V]) each(ctx context.Context, refs []scanRef, wait time.Duration) []outcome[V] {
+	if ahead.Is(ctx) {
+		return l.eachAhead(ctx, refs)
+	}
 	out, loads := make([]outcome[V], len(refs)), make([]*load[V], len(refs))
 	for i, ref := range refs {
 		e, ld := l.start(ctx, ref)

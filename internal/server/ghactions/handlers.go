@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
@@ -155,7 +156,9 @@ func (s *Handlers) repoCaps(ctx context.Context, r *http.Request, repo string) (
 	if !s.team {
 		v.Write, v.Merge = true, true
 	}
-	s.caps.Put(key, v)
+	if !ahead.Is(ctx) {
+		s.caps.Put(key, v)
+	}
 	return v, true
 }
 

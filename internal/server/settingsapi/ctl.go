@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/detect"
 	"github.com/versatile-sh/mitoshi/internal/notify"
@@ -227,10 +228,18 @@ func (c *Ctl) probe(ctx context.Context) (TokenProbe, error) {
 	if c.h.Probe == nil {
 		return TokenProbe{}, errors.New("no token")
 	}
-	c.probeMu.Lock()
+	if !c.probeMu.TryLock() {
+		if ahead.Miss(ctx) {
+			return TokenProbe{}, ahead.ErrNotHeld
+		}
+		c.probeMu.Lock()
+	}
 	defer c.probeMu.Unlock()
 	if !c.probeAt.IsZero() && c.now().Sub(c.probeAt) < probeTTL {
 		return c.probeVal, c.probeErr
+	}
+	if ahead.Is(ctx) {
+		return c.h.Probe(ctx)
 	}
 	pctx, cancel := context.WithTimeout(ctx, checkRepoLimit)
 	defer cancel()

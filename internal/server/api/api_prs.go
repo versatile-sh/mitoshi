@@ -59,7 +59,7 @@ func (s *Handlers) loadPRPage(w http.ResponseWriter, r *http.Request) (model.PRP
 		return page, err
 	})
 	if err != nil {
-		s.log.Warn("pull requests failed", "repo", repo, "err", err.Error())
+		s.log.WarnContext(r.Context(), "pull requests failed", "repo", repo, "err", err.Error())
 		httpx.UpstreamProblem(s.now, w, r, err, "pull requests unavailable")
 		return model.PRPage{}, false
 	}
@@ -94,7 +94,7 @@ func (s *Handlers) PRCounts(w http.ResponseWriter, r *http.Request) {
 	}
 	counts, err := s.cache.PRCounts.Of(r.Context(), repo, func(ctx context.Context) (model.PRCounts, error) { return src.PRCounts(ctx, repo) })
 	if err != nil {
-		s.log.Warn("pull request counts failed", "repo", repo, "err", err.Error())
+		s.log.WarnContext(r.Context(), "pull request counts failed", "repo", repo, "err", err.Error())
 		httpx.UpstreamProblem(s.now, w, r, err, "pull request counts unavailable")
 		return
 	}
@@ -153,18 +153,18 @@ func (s *Handlers) PR(w http.ResponseWriter, r *http.Request) {
 	if d, ok := src.(model.PRDetailSource); ok {
 		pr, checks, err = d.PullRequestDetail(ctx, repo, number)
 		if err != nil {
-			s.log.Warn("pull request failed", "repo", repo, "number", number, "err", err.Error())
+			s.log.WarnContext(ctx, "pull request failed", "repo", repo, "number", number, "err", err.Error())
 			httpx.UpstreamProblem(s.now, w, r, err, "pull request unavailable")
 			return
 		}
 	} else {
 		if pr, err = src.PullRequest(ctx, repo, number); err != nil {
-			s.log.Warn("pull request failed", "repo", repo, "number", number, "err", err.Error())
+			s.log.WarnContext(ctx, "pull request failed", "repo", repo, "number", number, "err", err.Error())
 			httpx.UpstreamProblem(s.now, w, r, err, "pull request unavailable")
 			return
 		}
 		if checks, err = src.Checks(ctx, repo, pr.HeadSHA, pr.Base); err != nil {
-			s.log.Warn("checks failed", "repo", repo, "number", number, "err", err.Error())
+			s.log.WarnContext(ctx, "checks failed", "repo", repo, "number", number, "err", err.Error())
 			httpx.UpstreamProblem(s.now, w, r, err, "checks unavailable")
 			return
 		}

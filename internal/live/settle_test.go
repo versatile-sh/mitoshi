@@ -201,7 +201,7 @@ func TestAnOpenPageReportsItsRunAndTheSettlerTakesOverWhenItDoesNot(t *testing.T
 	run := endedAgo(3, model.ConclusionSuccess, 1, 0)
 	at := clock.Now()
 	run.CompletedAt, run.UpdatedAt = &at, at
-	w := p.watchFor(r, 3, 1)
+	w := p.viewWatch(r, 3, 1)
 
 	p.notice(r, unsettled{run: run})
 	u, _ := p.settler.next()
@@ -218,7 +218,7 @@ func TestAnOpenPageReportsItsRunAndTheSettlerTakesOverWhenItDoesNot(t *testing.T
 
 	other := run
 	other.ID = 4
-	w = p.watchFor(r, 4, 1)
+	w = p.viewWatch(r, 4, 1)
 	w.completed = true
 	p.notice(r, unsettled{run: other})
 	u, _ = p.settler.next()

@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
@@ -422,7 +423,29 @@ func (s *Handlers) localCard(repo string, rows []model.RunSummary, now time.Time
 	return card
 }
 
+func (s *Handlers) fullCard(ctx context.Context, repo string, since, until time.Time, rows []model.RunSummary, now time.Time) model.RepoCard {
+	var (
+		meta         memo.RepoMeta
+		runs, failed int
+		wg           sync.WaitGroup
+	)
+	wg.Go(func() { meta = s.RepoMeta(ctx, repo) })
+	wg.Go(func() { runs, failed = s.rangeCounts(ctx, repo, since, until, rows) })
+	wg.Wait()
+	card := BuildCard(repo, sources.ProviderOf(repo, s.opt.LocalRuns), meta, rows, now)
+	card.Runs, card.FailedRuns = runs, failed
+	return card
+}
+
 func (s *Handlers) startCard(ctx context.Context, repo string, since, until time.Time, rows []model.RunSummary, now time.Time) *overviewJob {
+	if ahead.Is(ctx) {
+		j := &overviewJob{done: make(chan struct{})}
+		defer close(j.done)
+		if ctx.Err() == nil {
+			j.card = s.fullCard(ctx, repo, since, until, rows, now)
+		}
+		return j
+	}
 	key := repo + "|" + since.UTC().Format(time.RFC3339) + "|" + until.UTC().Format(time.RFC3339)
 	s.cardMu.Lock()
 	defer s.cardMu.Unlock()
@@ -436,16 +459,7 @@ func (s *Handlers) startCard(ctx context.Context, repo string, since, until time
 	go func() {
 		defer cancel()
 		s.cardSem <- struct{}{}
-		var (
-			meta         memo.RepoMeta
-			runs, failed int
-			wg           sync.WaitGroup
-		)
-		wg.Go(func() { meta = s.RepoMeta(bg, repo) })
-		wg.Go(func() { runs, failed = s.rangeCounts(bg, repo, since, until, rows) })
-		wg.Wait()
-		card := BuildCard(repo, sources.ProviderOf(repo, s.opt.LocalRuns), meta, rows, now)
-		card.Runs, card.FailedRuns = runs, failed
+		card := s.fullCard(bg, repo, since, until, rows, now)
 		<-s.cardSem
 		j.card, j.made = card, made()
 		s.cardMu.Lock()
