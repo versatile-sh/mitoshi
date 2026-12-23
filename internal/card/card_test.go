@@ -82,7 +82,7 @@ func TestWordsOfARun(t *testing.T) {
 		"for an approval":   {alive(run("fix: the cart", "", 4), model.StatusWaiting), "fix: the cart", "Waiting on main in octo/shop.", "for an approval", "[{Waiting for 4s}]"},
 		"did not start":     {run("fix: the cart", "startup_failure", 1), "fix: the cart", "Failed on main in octo/shop.", "it did not start", "[{Took 1s}]"},
 		"without a title":   {untitled, "ci #7", "Passed on main in octo/shop.", "3 jobs passed", "[{Took 1m 00s} {Jobs 3 passed}]"},
-		"dependabot":        {dependabot, "Dependabot · npm in /docs for glob", "Failed on main in octo/shop: Dependabot.", "1 job failed", "[{Took 12m 13s} {Jobs 1 failed}]"},
+		"dependabot":        {dependabot, "Dependabot: npm in /docs for glob", "Failed on main in octo/shop: Dependabot.", "1 job failed", "[{Took 12m 13s} {Jobs 1 failed}]"},
 		"with odd spaces":   {run("  fix:\tthe\n\ncart ", good, 1, many(1, good)...), "fix:\tthe\n\ncart", "Passed on main in octo/shop.", "1 job passed", "[{Took 1s} {Jobs 1 passed}]"},
 		"in another script": {run("修复购物车", good, 1, many(1, good)...), "修复购物车", "Passed on main in octo/shop.", "1 job passed", "[{Took 1s} {Jobs 1 passed}]"},
 	} {
@@ -112,8 +112,8 @@ func TestTitleInThePicture(t *testing.T) {
 		{run("修复购物车", "", 1), "ci #7", ""},
 		{run("🚀", "", 1), "ci #7", ""},
 		{run("evil \u202e\u0000title", "", 1), "evil title", ""},
-		{dependabot, "Dependabot · npm", "in /docs for glob"},
-		{root, "Dependabot · Go modules", ""},
+		{dependabot, "Dependabot", "npm in /docs for glob"},
+		{root, "Dependabot", "Go modules in /"},
 		{nameless, "Workflow run", ""},
 	} {
 		if got := Run(c.view).drawn; got.title != c.title || got.detail != c.detail {

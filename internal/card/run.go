@@ -82,18 +82,14 @@ func (t tally) short(s state) string {
 type heading struct{ full, shown, detail string }
 
 func headingOf(title, workflow string, number int) heading {
-	named := model.WorkflowOf(workflow)
-	fallback := cmp.Or(named, "Workflow run")
+	title = strings.TrimSpace(title)
+	if name := cmp.Or(title, workflow); model.UpdateOf(name) != "" {
+		update := model.UpdateOf(name)
+		return heading{full: model.WorkflowOf(name) + ": " + update, shown: model.WorkflowOf(name), detail: clean(update)}
+	}
+	fallback := cmp.Or(workflow, "Workflow run")
 	if number > 0 {
 		fallback += fmt.Sprintf(" #%d", number)
-	}
-	title = strings.TrimSpace(title)
-	if update := model.UpdateOf(workflow); update != "" && (title == "" || title == workflow) {
-		h := heading{full: named + " in " + update, shown: named}
-		if update != "/." {
-			h.detail = "in " + clean(update)
-		}
-		return h
 	}
 	if title == "" || title == workflow {
 		title = fallback
