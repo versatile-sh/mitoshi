@@ -64,7 +64,7 @@ const facts = (over: Partial<IssueFacts> = {}): IssueFacts => ({
   }),
   error: failure(),
   history: { first_failing: first, test: stat() },
-  page: 'https://ci.example.com/#/run/acme/shop/128?tab=tests&test=a',
+  page: 'https://ci.example.com/run/acme/shop/128?tab=tests&test=a',
   ...over,
 })
 
@@ -105,7 +105,7 @@ describe('a new issue on GitHub', () => {
         `- Failing since: ${sha('b')} on \`main\`, 2026-12-18, \`e2e #120\``,
         '- How often: failed in 7 of its last 40 runs',
         '- Run: https://github.com/acme/shop/actions/runs/128',
-        '- Test in Mitoshi: https://ci.example.com/#/run/acme/shop/128?tab=tests&test=a',
+        '- Test in Mitoshi: https://ci.example.com/run/acme/shop/128?tab=tests&test=a',
         '',
         'The error, thrown at `tests/checkout.spec.ts:52`:',
         '',
@@ -202,7 +202,7 @@ const endless = (letter: string): IssueFacts => {
       first_failing: { ...first, branch: text, workflow: text },
       test: stat({ runs: 1000, failed: 999, flaky: 999 }),
     },
-    page: `https://ci.example.com/mitoshi/#/run/${'o'.repeat(39)}/${'r'.repeat(100)}/12345678901?tab=tests&test=${'a'.repeat(32)}`,
+    page: `https://ci.example.com/mitoshi/run/${'o'.repeat(39)}/${'r'.repeat(100)}/12345678901?tab=tests&test=${'a'.repeat(32)}`,
   })
 }
 
@@ -272,7 +272,7 @@ describe('a new issue in Jira', () => {
       ...failure().message.split('\n'),
       '{noformat}',
       'Run: https://github.com/acme/shop/actions/runs/128',
-      'Test in Mitoshi: https://ci.example.com/#/run/acme/shop/128?tab=tests&test=a',
+      'Test in Mitoshi: https://ci.example.com/run/acme/shop/128?tab=tests&test=a',
     ])
   })
 
@@ -305,7 +305,7 @@ describe('what surrounds the text', () => {
       return sharedPage(run, 'ab12', { origin: u.origin, pathname: '/ci/', hostname: u.hostname })
     }
     expect(at('https://ci.example.com')).toBe(
-      'https://ci.example.com/ci/#/run/acme/shop/128/1?tab=tests&test=ab12',
+      'https://ci.example.com/ci/run/acme/shop/128/1?tab=tests&test=ab12',
     )
     for (const local of ['http://localhost:7788', 'http://127.0.0.1:7788', 'http://[::1]:7788'])
       expect(at(local)).toBe('')

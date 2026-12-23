@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 const labels = (page: Page) => page.locator('[data-slot="palette-label"]').allTextContents()
 
 const openPalette = async (page: Page) => {
-  await page.goto('/?demo#/')
+  await page.goto('/?demo')
   await page.waitForLoadState('networkidle')
   await page.keyboard.press('Control+k')
   const input = page.getByRole('combobox', { name: 'Command palette' })
@@ -30,7 +30,9 @@ test.describe('command palette', () => {
     }
   })
 
-  test('narrows the list while the query grows, with no row left over from a shorter one', async ({ page }) => {
+  test('narrows the list while the query grows, with no row left over from a shorter one', async ({
+    page,
+  }) => {
     const input = await openPalette(page)
     await page.keyboard.type('settings', { delay: 20 })
     await expect.poll(() => labels(page)).toEqual(['Settings'])

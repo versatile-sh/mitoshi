@@ -5,7 +5,7 @@ import { createStore } from '../../app/store'
 import { Compare, Comparison } from './Compare'
 import { job, view } from './testViews'
 
-vi.stubGlobal('location', { hash: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 describe('Comparison', () => {
   it('shows both timings, queue, outcome changes and one-sided jobs in a bounded panel', () => {

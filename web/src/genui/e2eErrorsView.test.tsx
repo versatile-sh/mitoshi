@@ -5,7 +5,7 @@ import { E2EErrorsView } from './e2eErrorsView'
 import { normalizeResult } from './normalize'
 import { kindOfTool, resolveResult } from './registry'
 
-vi.stubGlobal('location', { hash: '', search: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 const lastRun = {
   run_id: 55,
@@ -73,8 +73,8 @@ describe('the errors tool', () => {
 describe('E2EErrorsView', () => {
   it('links each error to its page and to its newest run, and says how many were left out', () => {
     const out = html(errors)
-    expect(out).toContain('#/tests/results/o/r?tab=errors&amp;error=0123456789abcdef')
-    expect(out).toContain('#/run/o/r/55/1?tab=tests&amp;tool=playwright')
+    expect(out).toContain('/tests/results/o/r?tab=errors&amp;error=0123456789abcdef')
+    expect(out).toContain('/run/o/r/55/1?tab=tests&amp;tool=playwright')
     expect(out).toContain('Showing 1 of 9 errors.')
     expect(out).not.toContain('Tests with this error')
   })

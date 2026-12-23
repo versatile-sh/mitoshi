@@ -17,7 +17,7 @@ vi.mock('./e2eApi', async (original) => ({
 
 vi.mock('../../app/route', async (original) => ({
   ...(await original<typeof import('../../app/route')>()),
-  useHash: () => '',
+  usePlace: () => '/',
 }))
 
 vi.mock('../../app/urlState', async (original) => ({
@@ -25,7 +25,7 @@ vi.mock('../../app/urlState', async (original) => ({
   useSearch: () => '',
 }))
 
-vi.stubGlobal('location', { hash: '', search: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 const run = { repo: 'o/r', id: 9, attempt: 2 }
 

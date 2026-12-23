@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
+import { replacePlace } from '../../app/address'
 import { useConfig } from '../../app/config'
 import { costBys, type CostBy } from '../../app/performance'
-import { href, replaceHash } from '../../app/route'
+import { href } from '../../app/route'
 import { RankBars, TimeSeries } from '../../lib/chart'
 import { DAY } from '../../lib/chart/chartKit'
 import { exact } from '../../lib/chart/forms/exact'
@@ -165,7 +166,7 @@ const Days = ({ data, by, first }: { data: CostWindow | undefined; by: CostBy; f
           label="Stack by"
           value={by}
           options={costBys.map((b) => ({ value: b, label: byLabel[b] }))}
-          onChange={(v) => replaceHash(href({ name: 'cost', by: v }))}
+          onChange={(v) => replacePlace(href({ name: 'cost', by: v }))}
         />
       }
     >

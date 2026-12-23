@@ -20,7 +20,7 @@ const row = (over: Partial<SpecRow>): SpecRow => ({
   ...over,
 })
 
-const to = (t: { id: string }) => `#/${t.id}`
+const to = (t: { id: string }) => `/${t.id}`
 
 type Drawn = { tools?: readonly Framework[]; tests?: E2ETest[]; narrowed?: boolean; open?: string }
 
@@ -48,15 +48,15 @@ describe('the rows of spec files', () => {
     const out = draw(both, { tests: [inCart, inShop] })
     expect(out.match(/aria-expanded="true"/g)).toHaveLength(1)
     expect(out.match(/aria-expanded="false"/g)).toHaveLength(1)
-    expect(out).toContain('href="#/c"')
-    expect(out).not.toContain('href="#/s"')
+    expect(out).toContain('href="/c"')
+    expect(out).not.toContain('href="/s"')
     expect(out).toContain('1.2s')
   })
 
   it('open every file that is left once a filter leaves few', () => {
     const out = draw(both, { tests: [inCart, inShop], narrowed: true })
     expect(out).not.toContain('aria-expanded="false"')
-    expect(out).toContain('href="#/s"')
+    expect(out).toContain('href="/s"')
   })
 
   it('mark the test that is open beside the list', () => {

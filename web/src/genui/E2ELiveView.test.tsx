@@ -4,7 +4,7 @@ import { E2ERunView } from './e2eViews'
 import { isE2ERunResult } from './guards'
 import { normalizeResult } from './normalize'
 
-vi.stubGlobal('location', { hash: '', search: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 const none = { tests: 0, passed: 0, failed: 0, flaky: 0, skipped: 0, not_run: 0 }
 
@@ -56,7 +56,7 @@ describe('E2ERunView of a run that still goes', () => {
     const out = html(run)
     expect(out).toContain('Browser tests so far')
     expect(out).toContain('Shard 2 of 3')
-    expect(out).toContain('#/run/o/r/55/1?tab=jobs&amp;job=7&amp;pane=tests')
+    expect(out).toContain('/run/o/r/55/1?tab=jobs&amp;job=7&amp;pane=tests')
     expect(out).toContain('3 of 9 specs')
     expect(out).toContain('Runs e2e/pay.spec.ts, e2e/cart.spec.ts')
     expect(out).toContain('2 failed')

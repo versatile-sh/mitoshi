@@ -54,7 +54,7 @@ beforeEach(() => {
   waiting = []
   page.hidden = false
   setTransport({ mode: 'server', url: ({ path }) => `http://127.0.0.1/api/${path}`, stream: () => null })
-  vi.stubGlobal('location', { hash: '', search: '', pathname: '/' })
+  vi.stubGlobal('location', { pathname: '/', search: '' })
   vi.stubGlobal('window', {
     requestIdleCallback: (run: () => void) => waiting.push(run),
     cancelIdleCallback: () => (waiting = []),
