@@ -119,5 +119,5 @@ func (p *Poller) RunJobs(ctx context.Context, repo string, id int64, attempt int
 			return v.Run, nil
 		}
 	}
-	return p.opt.Source.GetRun(github.WithoutDefs(ctx), r.name, id, attempt)
+	return p.opt.Source.GetRun(github.AsListed(github.WithoutDefs(ctx)), r.name, id, attempt)
 }
