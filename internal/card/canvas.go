@@ -140,12 +140,6 @@ func (c *canvas) flush(f face, size, x, y float64, ink color.RGBA, s string) flo
 	return x + right - left
 }
 
-func (c *canvas) flushRight(f face, size, x, y float64, ink color.RGBA, s string) float64 {
-	_, right := f.ink(s, size)
-	c.text(f, size, x-right, y, ink, s)
-	return x - right
-}
-
 func (c *canvas) bar(x0, y0, x1, y1, r float64, left, right bool, ink color.RGBA) {
 	r = math.Min(r, math.Min((x1-x0)/2, (y1-y0)/2))
 	area := cells(x0, y0, x1, y1)
@@ -153,14 +147,13 @@ func (c *canvas) bar(x0, y0, x1, y1, r float64, left, right bool, ink color.RGBA
 		for x := area.Min.X; x < area.Max.X; x++ {
 			cover := overlap(x0, x1, x) * overlap(y0, y1, y)
 			px, py := float64(x)+0.5, float64(y)+0.5
-			cx, cy := px, py
+			cx, cy := px, math.Max(y0+r, math.Min(y1-r, py))
 			if left && px < x0+r {
 				cx = x0 + r
 			}
 			if right && px > x1-r {
 				cx = x1 - r
 			}
-			cy = math.Max(y0+r, math.Min(y1-r, py))
 			if cx != px {
 				cover = math.Min(cover, 0.5+r-math.Hypot(px-cx, py-cy))
 			}

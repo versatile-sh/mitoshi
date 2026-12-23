@@ -117,7 +117,7 @@ func (h *Handlers) picture(w http.ResponseWriter, r *http.Request, t target) {
 	s := h.at(r.Context(), t)
 	png, err := h.drawn(r.Context(), s)
 	if err != nil {
-		h.cfg.Log.Warn("a card without its picture", "err", err.Error())
+		h.cfg.Log.WarnContext(r.Context(), "a card without its picture", "err", err.Error())
 		w.Header().Set("Retry-After", "2")
 		httpx.WriteProblem(w, r, http.StatusServiceUnavailable, "try again")
 		return
