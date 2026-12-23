@@ -25,6 +25,9 @@
   :is(#run-canvas, #timeline) > .cell-head > .cell-actions {
     flex: 1 1 auto;
   }
+  :is(#run-canvas, .pane-graph > #timeline) > .cell-head > .cell-actions {
+    margin-inline-end: 0;
+  }
   :is(#run-canvas, #timeline) > .cell-head .zoom-tools {
     margin-inline-start: auto;
   }

@@ -56,7 +56,7 @@ export const RepoHeader = ({ repo }: { repo: string }) => {
             </span>
           ) : null}
           {followed ? null : <Badge tone="neutral">Not followed</Badge>}
-          {config.sampler ? null : (
+          {config.sampler || !roomy ? null : (
             <Badge tone="neutral" title="The sampler step reports CPU, memory and disk of each job">
               Sampler off
             </Badge>
@@ -73,7 +73,7 @@ export const RepoHeader = ({ repo }: { repo: string }) => {
               label="Open on GitHub"
               external
             >
-              {roomy ? 'Open on GitHub' : 'GitHub'}
+              Open on GitHub
             </LinkButton>
           )}
         </>
