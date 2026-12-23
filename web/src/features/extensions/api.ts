@@ -5,7 +5,8 @@ export type PanelAsk = { panel: string; repo?: string; id?: number; attempt?: nu
 
 const zone = (): number => -new Date().getTimezoneOffset()
 
-const extensionsApi = api.injectEndpoints({
+/** The extensions of this server: what is installed, its switches, and the panels they draw. */
+export const extensionsApi = api.injectEndpoints({
   endpoints: (b) => ({
     extensions: b.query<ExtensionsDoc, void>({ query: () => ({ path: 'extensions' }) }),
     reloadExtensions: b.mutation<ExtensionsDoc, void>({
@@ -21,9 +22,16 @@ const extensionsApi = api.injectEndpoints({
         method: 'PATCH',
         body: { enabled },
       }),
-      onQueryStarted: async (_arg, { dispatch, queryFulfilled }) => {
+      onQueryStarted: async ({ name, enabled }, { dispatch, queryFulfilled }) => {
+        const asked = dispatch(
+          extensionsApi.util.updateQueryData('extensions', undefined, (doc) => {
+            const x = doc.extensions.find((e) => e.name === name)
+            if (x) x.state = enabled ? 'ok' : 'off'
+          }),
+        )
         const done = await queryFulfilled.catch(() => null)
         if (done) void dispatch(extensionsApi.util.upsertQueryData('extensions', undefined, done.data))
+        else asked.undo()
       },
     }),
     extensionPanel: b.query<PanelAnswer, PanelAsk>({

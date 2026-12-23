@@ -256,6 +256,8 @@ export type RulePanelProps = {
   /** The rule that is open; none for a new one. */
   rule?: AlertRule | undefined
   taken: string[]
+  /** Why this person can save nothing: the form is then there to read, without its foot. */
+  locked: string
   /** What the last save did with it. */
   saved: 'made' | 'changed' | undefined
   picked: boolean
@@ -268,7 +270,7 @@ export type RulePanelProps = {
 
 /** A rule of this server as one form, a new one or one that exists: the finding it raises, when, and what it would say about the last runs while it is typed. */
 export const RulePanel = (props: RulePanelProps): ReactNode => {
-  const { rule, taken, saved, picked, asked, onClose, onSaved, onRemoved } = props
+  const { rule, taken, locked, saved, picked, asked, onClose, onSaved, onRemoved } = props
   const dispatch = useAppDispatch()
   const saver = useSave()
   const key = rule?.id ?? NEW
@@ -324,27 +326,30 @@ export const RulePanel = (props: RulePanelProps): ReactNode => {
       title={rule ? rule.title : 'New rule'}
       sub={rule ? <span className="mono">{rule.id}</span> : null}
       picked={picked}
+      locked={locked}
       first={asked || saved === 'made' ? FIRST_ROW : undefined}
       onClose={onClose}
       onSave={() => {
-        if (wrong === 0 && lacks === '') void send(spec)
+        if (locked === '' && wrong === 0 && lacks === '') void send(spec)
       }}
       foot={
-        <>
-          <TriedBand {...trying} />
-          <SaveBar
-            changes={rule ? changes : 0}
-            wrong={wrong}
-            missing={lacks}
-            saving={saver.saving}
-            saved={saved ? 'Saved' : ''}
-            rest={rule ? 'No changes' : 'Ready to save'}
-            fresh={!rule}
-            {...(problem ? { problem } : {})}
-            {...(rule ? {} : { labels: { save: 'Save rule', drop: 'Cancel' } })}
-            onDiscard={drop}
-          />
-        </>
+        locked ? null : (
+          <>
+            <TriedBand {...trying} />
+            <SaveBar
+              changes={rule ? changes : 0}
+              wrong={wrong}
+              missing={lacks}
+              saving={saver.saving}
+              saved={saved ? 'Saved' : ''}
+              rest={rule ? 'No changes' : 'Ready to save'}
+              fresh={!rule}
+              {...(problem ? { problem } : {})}
+              {...(rule ? {} : { labels: { save: 'Save rule', drop: 'Cancel' } })}
+              onDiscard={drop}
+            />
+          </>
+        )
       }
     >
       <Finding {...rows} />

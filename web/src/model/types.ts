@@ -357,7 +357,7 @@ export type AppConfig = {
   without_github?: boolean
   roles?: string[]
   providers?: { id: string; kind: string; display_name: string; login_url: string }[]
-  features?: Partial<Record<'prs' | 'logs' | 'diagnosis' | 'graph' | 'ai', boolean>>
+  features?: Partial<Record<'prs' | 'logs' | 'diagnosis' | 'graph' | 'cards' | 'ai', boolean>>
   version?: string
   sync?: 'on-demand' | 'background'
   listing?: boolean

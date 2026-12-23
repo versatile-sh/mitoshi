@@ -24,6 +24,10 @@ func (syncingHub) Held(repo string, id int64, attempt int) (model.RunView, bool)
 	return model.RunView{Run: model.Run{RunRef: model.RunRef{Repo: repo, ID: id, Attempt: attempt}}}, true
 }
 
+func (syncingHub) Known(repo string, id int64, attempt int) (model.RunView, bool) {
+	return model.RunView{Run: model.Run{RunRef: model.RunRef{Repo: repo, ID: id, Attempt: attempt}, Status: model.StatusInProgress}}, true
+}
+
 func (syncingHub) List(_ context.Context, repo string) []model.RunSummary {
 	return []model.RunSummary{{RunRef: model.RunRef{Repo: repo, ID: 7}}}
 }
@@ -71,8 +75,15 @@ func TestFleetForwardsHeldViewsToTheHubThatFollowsTheRepository(t *testing.T) {
 	if v, ok := New(syncingHub{newFakeHub()}, []string{"o/a"}, nil).Held("o/a", 7, 1); !ok || v.Run.ID != 7 {
 		t.Errorf("held = %+v, %v", v.Run.RunRef, ok)
 	}
-	if _, ok := New(newFakeHub(), []string{"o/a"}, nil).Held("o/a", 7, 1); ok {
+	if v, ok := New(syncingHub{newFakeHub()}, []string{"o/a"}, nil).Known("o/a", 7, 1); !ok || v.Run.ID != 7 || v.Run.Over() {
+		t.Errorf("known = %+v, %v", v.Run.RunRef, ok)
+	}
+	plain := New(newFakeHub(), []string{"o/a"}, nil)
+	if _, ok := plain.Held("o/a", 7, 1); ok {
 		t.Error("a hub that keeps no views held one")
+	}
+	if _, ok := plain.Known("o/a", 7, 1); ok {
+		t.Error("a hub that keeps no views knew one")
 	}
 }
 
