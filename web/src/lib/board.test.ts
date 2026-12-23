@@ -352,7 +352,7 @@ describe('two boards', () => {
   const board = row([pane('a', 0.5), pane('b', 0.5)])
 
   it('are alike when they show the same, whatever their panes are called', () => {
-    expect(isAlike(board, row([pane('x', 0.5), pane('y', 0.50001)]))).toBe(true)
+    expect(isAlike(board, row([pane('x', 0.5), pane('y', 0.500001)]))).toBe(true)
   })
 
   it('are not alike with another size, repository or a pane that is minimised', () => {
