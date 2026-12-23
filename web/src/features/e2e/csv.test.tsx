@@ -30,7 +30,7 @@ describe('CsvButton', () => {
     vi.stubGlobal('location', { search: '?demo' })
     setTransport(createTransport('demo'))
     expect(renderToStaticMarkup(<CsvButton path="e2e" params={params} name="the runs" />)).toContain(
-      'href="demo/e2e.csv"',
+      'href="/demo/e2e.csv"',
     )
   })
 })

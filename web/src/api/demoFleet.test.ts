@@ -11,7 +11,7 @@ import { createTransport, demoRepos } from './transport'
 type Row = { repo: string; status: string; conclusion?: string; created_at: string; cost_usd?: number }
 type Pull = { number: number; state: string }
 
-const PUBLIC = '../../public/'
+const PUBLIC = '../../public'
 
 const files = new Set(Object.keys(import.meta.glob('../../public/demo/**/*.json')))
 const runsOf = import.meta.glob<Row[]>('../../public/demo/{runs,fleet/*/runs}.json', {
@@ -100,7 +100,7 @@ describe('the repositories of the sample data', () => {
       'run/a11y',
     ].map((path) => at(path, { repo, id: 1 }))
     expect([...asked, ...own].filter((file) => !files.has(file))).toEqual([])
-    const folder = repo === demoRepos[0] ? 'demo/' : `demo/fleet/${repo.split('/')[1]}/`
+    const folder = repo === demoRepos[0] ? '/demo/' : `/demo/fleet/${repo.split('/')[1]}/`
     expect(own.filter((file) => !file.startsWith(PUBLIC + folder))).toEqual([])
   })
 })
