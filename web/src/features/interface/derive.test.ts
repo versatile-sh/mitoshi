@@ -164,9 +164,9 @@ describe('the list of views', () => {
   })
 
   it('says where a view that nobody opened is linked from', () => {
-    expect(linkedFrom({ view: '/help', from: ['/'] })).toBe('linked from Start page')
-    expect(linkedFrom({ view: '/help', from: ['/a', '/', '/b'] })).toBe('linked from A and 2 more views')
-    expect(linkedFrom({ view: '/help', from: [] })).toBe('a link leads there')
+    expect(linkedFrom({ view: '/help', from: ['/'] })).toBe('Linked from Start page')
+    expect(linkedFrom({ view: '/help', from: ['/a', '/', '/b'] })).toBe('Linked from A and 2 more views')
+    expect(linkedFrom({ view: '/help', from: [] })).toBe('A link leads there')
   })
 })
 

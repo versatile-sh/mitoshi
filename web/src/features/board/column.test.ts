@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { boardOf, folded, type Node } from '../../lib/board'
-import { isFigure } from './catalog'
+import { isFigure } from './known'
 import { columnOf } from './column'
 
 const boardWith = (...panels: string[]): Node => {

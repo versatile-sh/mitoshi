@@ -8,7 +8,7 @@ Team server only. Every admin endpoint answers `401` without a session and `404`
 
 | Parameter | Meaning |
 | --- | --- |
-| `actor` | Case-insensitive substring of the actor (`<idp subject>/<github login>`) |
+| `actor` | Case-insensitive substring of the actor (`<idp subject>/<github login>`), or of the `name` below |
 | `action` | Exact action, such as `read_runs`, `login`, `audit.export` |
 | `decision` | `allow` or `deny`, read from the detail of policy decisions |
 | `resource` | Case-insensitive substring of the target (`owner/name`) |
@@ -16,7 +16,11 @@ Team server only. Every admin endpoint answers `401` without a session and `404`
 | `order` | `desc` (default) or `asc` |
 | `limit`, `cursor` | Page size (1 to 500, default 100) and the opaque `next` of the previous page |
 
-The answer is `{"entries":[{seq,tenant,t,actor,action,target,detail,decision,prev,hash}],"next":"...","more":true}`. A malformed filter or cursor is `400`.
+The answer is `{"entries":[{seq,tenant,t,actor,name,action,target,detail,decision,prev,hash}],"next":"...","more":true}`. A malformed filter or cursor is `400`.
+
+`name` is the email address of an actor who has no GitHub login, so that a reader does not face a bare subject id. It comes from the live sessions: it is there only while that person is signed in and only for a caller who holds `admin_access`, and it stands in no row, no hash and no export.
+
+The page (**Settings, Audit log**) shows each event as a sentence, puts the same decision made again within ten minutes on one line with the number of times, and keeps the codes of the row (actor, action, target, detail, request, hash) under it with a button that copies each one.
 
 `GET /api/admin/audit/export?format=csv|ndjson` takes the same filters and streams every match, per tenant, oldest first. It needs both `admin_audit` and `export`, which only the `admin` role holds, and writes an `audit.export` row (format, tenants, filters) to the `_system` chain before the first byte (a failed audit write refuses the export). CSV cells that start with `=`, `+`, `-`, `@`, tab or carriage return are prefixed with `'`. A store failure mid-stream aborts the connection instead of ending a truncated file as if complete.
 
@@ -140,7 +144,7 @@ Finished jobs have their samples sealed into one compressed chunk (`sample_chunk
 
 ## Data erasure
 
-`POST /api/admin/erasure/user`, `/repo` and `/org` (action `admin_erasure`, the `admin` role) remove a person, a repository or an organisation. Open **Settings, Access, Erase data** for the same flow in the portal.
+`POST /api/admin/erasure/user`, `/repo` and `/org` (action `admin_erasure`, the `admin` role) remove a person, a repository or an organisation. Open **Settings, Access, Erase** for the same flow in the portal.
 
 | Scope | Body | Removes |
 | --- | --- | --- |

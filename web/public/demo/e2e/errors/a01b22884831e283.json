@@ -7,10 +7,10 @@
    "playwright"
   ],
   "message": "Error: expect(page).toHaveScreenshot(expected) failed\nSnapshot: home.png",
-  "count": 26,
+  "count": 8,
   "tests": 2,
-  "runs": 10,
-  "duration_ms": 60840,
+  "runs": 6,
+  "duration_ms": 18720,
   "first_at": "2026-12-13T02:08:00.000Z",
   "last_at": "2026-12-18T15:08:00.000Z",
   "last_run": {
@@ -23,27 +23,6 @@
   }
  },
  "tests": [
-  {
-   "id": "3894cdafc802da9e7090e580471f10a5",
-   "spec": "tests/home.visual.spec.ts",
-   "project": "chromium",
-   "title_path": [
-    "Home page",
-    "matches the reference image"
-   ],
-   "framework": "playwright",
-   "runs": 7,
-   "first_at": "2026-12-16T07:08:00.000Z",
-   "last_at": "2026-12-18T15:08:00.000Z",
-   "last_run": {
-    "run_id": 50322554217,
-    "run_attempt": 1,
-    "run_number": 1117,
-    "workflow": "e2e",
-    "branch": "main",
-    "sha": "b6589fc6ab0dc82cf12099d1c2d40ab994e8410c"
-   }
-  },
   {
    "id": "9af62171011002e372658e276785e2c5",
    "spec": "tests/home.visual.spec.ts",
@@ -63,6 +42,27 @@
     "workflow": "e2e",
     "branch": "fix/checkout",
     "sha": "77de68daecd823babbb58edb1c8e14d7106e83bb"
+   }
+  },
+  {
+   "id": "3894cdafc802da9e7090e580471f10a5",
+   "spec": "tests/home.visual.spec.ts",
+   "project": "chromium",
+   "title_path": [
+    "Home page",
+    "matches the reference image"
+   ],
+   "framework": "playwright",
+   "runs": 1,
+   "first_at": "2026-12-18T15:08:00.000Z",
+   "last_at": "2026-12-18T15:08:00.000Z",
+   "last_run": {
+    "run_id": 50322554217,
+    "run_attempt": 1,
+    "run_number": 1117,
+    "workflow": "e2e",
+    "branch": "main",
+    "sha": "b6589fc6ab0dc82cf12099d1c2d40ab994e8410c"
    }
   }
  ],

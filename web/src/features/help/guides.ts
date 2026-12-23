@@ -36,8 +36,6 @@ export const GUIDES: GuideEntry[] = [
   { slug: '31-extensions', title: 'Extensions' },
 ]
 
-export const guideTitle = (slug: string): string => GUIDES.find((g) => g.slug === slug)?.title ?? slug
-
 const forRoute: Record<HelpKey, string> = {
   overview: '03-the-portal',
   repos: '03-the-portal',

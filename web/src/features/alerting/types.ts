@@ -13,6 +13,8 @@ export type AlertDetector = {
   summary: string
   /** True for one that says something about every run and not only about those that stand out. */
   describes: boolean
+  /** What it goes by when it has no number to set; empty for one that has. */
+  fixed: string
   needs: string[]
   state: DetectorState
   enabled: boolean

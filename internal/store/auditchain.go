@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -110,6 +111,8 @@ type AuditFilter struct {
 	Target   string
 	Since    time.Time
 	Until    time.Time
+	// Actors also fit an Actor filter, each by its whole name.
+	Actors []string
 }
 
 // Match reports whether e satisfies every set field of f; Until is exclusive.
@@ -120,7 +123,7 @@ func (f AuditFilter) Match(e ChainedEntry) bool {
 	if f.Decision != "" && AuditDecision(e.Detail) != f.Decision {
 		return false
 	}
-	if f.Actor != "" && !strings.Contains(strings.ToLower(e.Actor), strings.ToLower(f.Actor)) {
+	if f.Actor != "" && !strings.Contains(strings.ToLower(e.Actor), strings.ToLower(f.Actor)) && !slices.Contains(f.Actors, e.Actor) {
 		return false
 	}
 	if f.Target != "" && !strings.Contains(strings.ToLower(e.Target), strings.ToLower(f.Target)) {

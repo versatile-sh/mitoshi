@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Provider } from 'react-redux'
-import { describe, expect, it } from 'vite-plus/test'
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { ConfigProvider } from '../../app/config'
 import { createStore } from '../../app/store'
 import { SetupPage } from './SetupPage'
 
@@ -11,7 +12,23 @@ const html = (props: Parameters<typeof SetupPage>[0]): string =>
     </Provider>,
   )
 
+const onThisMachine = (): string =>
+  renderToStaticMarkup(
+    <Provider store={createStore()}>
+      <ConfigProvider value={{ mode: 'local', repos: [] }}>
+        <SetupPage token="abc123" />
+      </ConfigProvider>
+    </Provider>,
+  )
+
+beforeEach(() => vi.stubGlobal('location', { pathname: '/setup', search: '', href: '' }))
+
 describe('SetupPage', () => {
+  it('says that there is nothing to set up on a server of this machine, and leads to the app', () => {
+    expect(onThisMachine()).toContain('There is nothing to set up here')
+    expect(onThisMachine()).toContain('Open Mitoshi')
+  })
+
   describe('without a token in the link', () => {
     const out = html({})
 

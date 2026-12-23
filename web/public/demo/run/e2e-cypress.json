@@ -169,7 +169,8 @@
      "retries": 2,
      "media_count": 3,
      "pictures": 3,
-     "failure": "unknown"
+     "failure": "known",
+     "broken": true
     },
     {
      "id": "cbbbe0f6535fa3de385c21f797b28181",
@@ -198,7 +199,7 @@
      "retries": 2,
      "media_count": 12,
      "pictures": 12,
-     "failure": "unknown"
+     "failure": "new"
     },
     {
      "id": "7d5ac5fdf4f8a6699862a8ba36847f05",
@@ -213,7 +214,7 @@
      "retries": 2,
      "media_count": 5,
      "pictures": 5,
-     "failure": "unknown"
+     "failure": "known"
     }
    ],
    "failure_groups": [
@@ -251,6 +252,7 @@
   }
  ],
  "coverage": [],
+ "base_branch": "main",
  "can_read_detail": true,
  "jira": {
   "site": "https://jira.example.com",

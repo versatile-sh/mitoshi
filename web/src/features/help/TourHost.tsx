@@ -129,9 +129,11 @@ const Stop = ({ tour, closing }: { tour: NonNullable<TourState>; closing: boolea
             {tour.at + 1} of {tour.stops.length}
           </span>
           <span className="tour-actions">
-            <Button variant="ghost" onClick={stopTour}>
-              Skip tour
-            </Button>
+            {last ? null : (
+              <Button variant="ghost" onClick={stopTour}>
+                Skip tour
+              </Button>
+            )}
             {canGoBack(tour) ? <Button onClick={() => stepTour(-1)}>Back</Button> : null}
             <Button data-tour-next="" variant="primary" onClick={last ? stopTour : () => stepTour(1)}>
               {last ? 'Done' : 'Next'}

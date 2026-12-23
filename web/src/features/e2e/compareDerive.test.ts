@@ -278,6 +278,7 @@ const reportWith = (failure: 'new' | 'unknown'): E2EReport => ({
   run_attempt: 1,
   runs: [e2eRun({ tests: [e2eTest({ id: 'a', outcome: 'failed', failure })] })],
   coverage: [],
+  base_branch: '',
   can_read_detail: true,
   jira: null,
 })

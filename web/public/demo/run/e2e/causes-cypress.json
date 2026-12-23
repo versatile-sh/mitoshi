@@ -1,6 +1,30 @@
 {
  "causes": [
   {
+   "id": "e2eafb7476138866",
+   "framework": "cypress",
+   "error": {
+    "message": "The 'home' image is different. Threshold limit of '0.01' exceeded: '0.037'",
+    "stack": "    at Context.eval (cypress/e2e/home.cy.ts:9:8)",
+    "file": "cypress/e2e/home.cy.ts",
+    "line": 9
+   },
+   "total": 1,
+   "tests": [
+    {
+     "id": "54cbd51f5e90328ae67f1f275cbe5471",
+     "spec": "cypress/e2e/home.cy.ts",
+     "project": "chrome",
+     "title_path": [
+      "Home page",
+      "matches the baseline"
+     ],
+     "outcome": "failed",
+     "failure": "new"
+    }
+   ]
+  },
+  {
    "id": "6ca223b12faca12d",
    "framework": "cypress",
    "error": {
@@ -20,7 +44,8 @@
       "uploads a picture"
      ],
      "outcome": "failed",
-     "failure": "unknown"
+     "failure": "known",
+     "broken": true
     }
    ]
   },
@@ -44,31 +69,7 @@
       "shows the new prices"
      ],
      "outcome": "failed",
-     "failure": "unknown"
-    }
-   ]
-  },
-  {
-   "id": "e2eafb7476138866",
-   "framework": "cypress",
-   "error": {
-    "message": "The 'home' image is different. Threshold limit of '0.01' exceeded: '0.037'",
-    "stack": "    at Context.eval (cypress/e2e/home.cy.ts:9:8)",
-    "file": "cypress/e2e/home.cy.ts",
-    "line": 9
-   },
-   "total": 1,
-   "tests": [
-    {
-     "id": "54cbd51f5e90328ae67f1f275cbe5471",
-     "spec": "cypress/e2e/home.cy.ts",
-     "project": "chrome",
-     "title_path": [
-      "Home page",
-      "matches the baseline"
-     ],
-     "outcome": "failed",
-     "failure": "unknown"
+     "failure": "known"
     }
    ]
   }

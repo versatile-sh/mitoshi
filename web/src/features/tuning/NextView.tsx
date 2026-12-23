@@ -114,7 +114,8 @@ const TimeTable = ({ nodes, whole, open }: { nodes: TimeNode[]; whole: number; o
 /** The least height of the window, in rem, in which the map and the list each keep their place and scroll inside it. */
 const ROOM_ROWS = 34
 
-const TimePanel = ({
+/** The runner time as a map or as a table. */
+export const TimePanel = ({
   data,
   first,
   route,
@@ -200,7 +201,8 @@ const TimePanel = ({
   )
 }
 
-const Suggestions = ({
+/** The changes worth making, the one that saves the most first. */
+export const Suggestions = ({
   tuning,
   first,
   route,

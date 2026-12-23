@@ -1,18 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { actionTone, chainLook, isDenied, readAuditPage, readChain, type AuditEntry } from './derive'
-import { emptyFilters, filtersPlace, isFiltered, readFilters } from './filters'
-
-const entry = (over: Partial<AuditEntry> = {}): AuditEntry => ({
-  seq: 1,
-  tenant: 'o',
-  t: '2026-12-18T10:00:00Z',
-  actor: 'sub-1/ana',
-  action: 'read_runs',
-  target: 'o/web',
-  decision: '',
-  hash: 'h',
-  ...over,
-})
+import { chainLook, fits, readAuditPage, readChain } from './derive'
+import { askedParams, emptyFilters, filtersPlace, isFiltered, readFilters } from './filters'
+import { event } from './testData'
 
 describe('readAuditPage', () => {
   it('returns an empty page for a body without entries', () => {
@@ -52,54 +41,68 @@ describe('readAuditPage', () => {
   })
 })
 
-describe('readChain and chainLook', () => {
-  it('reports an intact chain with its row count', () => {
-    const r = readChain({
-      ok: true,
-      tenants: [
-        { tenant: 'o', ok: true, entries: 12 },
-        { tenant: '_system', ok: true, entries: 3 },
-      ],
+const chain = (over: object, ok = true) =>
+  chainLook(readChain({ ok, tenants: [{ tenant: 'acme', ok, entries: 12, ...over }] }))
+
+const asked = (over: object) => askedParams({ ...emptyFilters, ...over }, 'America/Sao_Paulo')
+
+describe('the proof that nothing was changed', () => {
+  it('says how many entries fit together', () => {
+    const look = chainLook(
+      readChain({
+        ok: true,
+        tenants: [
+          { tenant: 'acme', ok: true, entries: 12 },
+          { tenant: '_system', ok: true, entries: 3 },
+        ],
+      }),
+    )
+    expect(look).toMatchObject({ broken: false, text: 'Nothing was changed: 15 entries fit together' })
+  })
+
+  it('names the first entry that does not fit, and whose log it is', () => {
+    const look = chain({ tenant: '_system', broken_seq: 2, reason: 'row does not match its hash' }, false)
+    expect(look).toMatchObject({
+      broken: true,
+      text: 'Entry 2 of this server does not fit the one before it',
     })
-    expect(chainLook(r)).toMatchObject({ tone: 'ok', label: 'Chain intact · 15' })
+    expect(look.why).toContain('row does not match its hash')
   })
 
-  it('names the first broken row', () => {
-    const r = readChain({
-      ok: false,
-      tenants: [{ tenant: 'o', ok: false, entries: 4, broken_seq: 2, reason: 'row does not match its hash' }],
-    })
-    expect(chainLook(r)).toMatchObject({ tone: 'danger', label: 'Chain broken at #2' })
-    expect(chainLook(r).title).toContain('o:')
+  it('never says that all is well when the server does not', () => {
+    expect(
+      chainLook(readChain({ ok: false, tenants: [{ tenant: 'acme', ok: true, entries: 1 }] })).broken,
+    ).toBe(true)
   })
 
-  it('never claims intact when the top level flag is false', () => {
-    expect(readChain({ ok: false, tenants: [{ tenant: 'o', ok: true, entries: 1 }] })?.ok).toBe(false)
+  it('claims nothing while it waits or when the answer cannot be read', () => {
+    expect(chainLook(undefined).text).toContain('Checking')
+    expect(chainLook(readChain('nope')).text).toContain('does not say')
   })
 
-  it('handles pending and unreadable reports', () => {
-    expect(chainLook(undefined).tone).toBe('neutral')
-    expect(chainLook(readChain('nope')).label).toBe('Chain unknown')
-  })
-
-  it('mentions retention when the chain starts after pruned rows', () => {
-    const r = readChain({ ok: true, tenants: [{ tenant: 'o', ok: true, entries: 2, anchored: true }] })
-    expect(chainLook(r).title).toContain('retention')
+  it('explains a log that begins late', () => {
+    expect(chain({ anchored: true }).why).toContain('were deleted')
   })
 })
 
-describe('row looks', () => {
-  it('marks denied decisions and failed actions', () => {
-    expect(isDenied(entry({ decision: 'deny' }))).toBe(true)
-    expect(isDenied(entry({ action: 'login.failed' }))).toBe(true)
-    expect(isDenied(entry({ decision: 'allow' }))).toBe(false)
+describe('the filter of the sample data', () => {
+  it('takes what holds the text, in any case', () => {
+    expect(fits(event(), asked({ actor: 'ANA', resource: 'Pay' }))).toBe(true)
+    expect(fits(event(), asked({ actor: 'bruno' }))).toBe(false)
+    expect(fits(event({ actor: '00u8c1', name: 'carla@acme.com' }), asked({ actor: 'Carla' }))).toBe(true)
   })
 
-  it('picks a tone per kind', () => {
-    expect(actionTone(entry({ decision: 'deny' }))).toBe('danger')
-    expect(actionTone(entry({ decision: 'allow' }))).toBe('ok')
-    expect(actionTone(entry({ action: 'login' }))).toBe('info')
-    expect(actionTone(entry({ action: 'audit.export' }))).toBe('accent')
+  it('takes an action and an answer only when they are the same', () => {
+    expect(fits(event({ decision: 'deny' }), asked({ action: 'read_runs', decision: 'deny' }))).toBe(true)
+    expect(fits(event(), asked({ action: 'read' }))).toBe(false)
+    expect(fits(event(), asked({ decision: 'allow' }))).toBe(false)
+  })
+
+  it('takes the whole day of the reader', () => {
+    const day = asked({ since: '2026-12-18', until: '2026-12-18' })
+    const at = (t: string) => fits(event({ t }), day)
+    expect(['2026-12-18T02:59:59Z', '2026-12-18T03:00:00Z'].map(at)).toEqual([false, true])
+    expect(['2026-12-19T02:59:59Z', '2026-12-19T03:00:00Z'].map(at)).toEqual([true, false])
   })
 })
 
