@@ -1,35 +1,30 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useRunQuery } from '../../api/api'
-import { useAppDispatch, useAppSelector, useAppStore } from '../../app/hooks'
-import { go } from '../../app/navigate'
+import { useAppSelector, useAppStore } from '../../app/hooks'
 import type { RootState } from '../../app/store'
-import { selectFavourite, toggleFavourite } from '../../app/workspaceSlice'
-import { copyText } from '../../lib/clipboard'
+import { selectFavourite } from '../../app/workspaceSlice'
+import { useExternalStore } from '../../lib/externalStore'
 import { ContextMenu, type ContextMenuGroup, type ContextMenuPlace } from '../../ui'
 import { closeNow } from '../../ui/tooltipStore'
 import { useGithubActionsQuery } from '../actions/api'
-import { failureMessage, runGateOf, type Gate } from '../actions/derive'
+import { runGateOf, type Gate } from '../actions/derive'
 import type { Capabilities } from '../actions/types'
 import { useQuarantining } from '../flaky/Quarantining'
-import { useFollowMutation, useUnfollowMutation } from '../follow/api'
 import type { RunRoute } from '../run/tabs'
 import { githubOf, repoOfThing } from './addresses'
-import { copyOf, testOf } from './copies'
-import { followFrom } from './followFrom'
-import { actionsOff, heldFor, screenOf, type Held, type TestFacts } from './held'
-import { menuOf, type Act, type Facts, type Group } from './items'
+import { asked } from './asked'
+import { actionsOff, heldFor, screenOf, type Held } from './held'
+import { doneOf, menuOf, type Facts, type Group } from './items'
 import { nameOf } from './nameOf'
 import { listenForLeaving, listenForMenus } from './press'
-import { QuestionDialog, type Question } from './Questions'
-import { readsOf } from './reads'
+import { QuestionDialog } from './Questions'
 import { ofAttempt, type Found, type Thing } from './target'
+import { useActs } from './useActs'
 import './context.css'
 
 const OPEN = 'data-context-open'
 const TEXT = 'data-context-text'
-
-type Asked = Extract<Act, { kind: 'ask' }>['what']
 
 type Opened = {
   thing: Thing
@@ -73,39 +68,20 @@ const openedAt = (
   }
 }
 
-const copy = async (text: string | Promise<string>): Promise<void> => {
-  let refusal: unknown
-  const kept =
-    typeof text === 'string'
-      ? text
-      : text.catch((error: unknown) => {
-          refusal = error
-          throw error
-        })
-  if (await copyText(kept)) return
-  throw refusal instanceof Error ? refusal : new Error('The browser did not allow the copy')
-}
-
-const sent = async (answer: Promise<unknown>): Promise<void> => {
-  try {
-    await answer
-  } catch (error) {
-    throw new Error(failureMessage(error), { cause: error })
-  }
-}
-
 const gateOf = (caps: Capabilities | undefined, failed: boolean): Gate | null => {
   if (caps) return runGateOf(caps)
   return failed ? { mode: 'locked', reason: 'This server did not say what you may do here.' } : null
 }
 
 const shownAs = ({ entries, note }: Group): ContextMenuGroup => ({
-  items: entries.map(({ act, ...item }) => ({
-    ...item,
-    ...(act.kind === 'out' ? { to: act.to } : {}),
-    ...(act.kind === 'copy' ? { done: 'Copied' } : {}),
-    ...(act.kind === 'follow' && act.on ? { done: 'Following' } : {}),
-  })),
+  items: entries.map(({ act, ...item }) => {
+    const done = doneOf(act)
+    return {
+      ...item,
+      ...(act.kind === 'out' ? { to: act.to } : {}),
+      ...(done === null ? {} : { done }),
+    }
+  }),
   ...(note === null ? {} : { note }),
 })
 
@@ -135,21 +111,13 @@ const useFacts = (opened: Opened | null, open: boolean): Facts => {
   }
 }
 
-const questionOf = (repo: string, test: TestFacts): Question => {
-  const { quarantine: held } = test
-  return held && !held.expired ? { about: 'lift', repo, held } : { about: 'quarantine', repo, test }
-}
-
 /** The menus of the right button for the whole app: finds the thing under a press, shows its menu and does what is chosen. */
 export const ContextHost = () => {
   const store = useAppStore()
-  const dispatch = useAppDispatch()
   const [opened, setOpened] = useState<Opened | null>(null)
   const [open, setOpen] = useState(false)
-  const [asked, setAsked] = useState<{ turn: number; question: Question } | null>(null)
-  const [follow] = useFollowMutation()
-  const [unfollow] = useUnfollowMutation()
-  const reads = useMemo(() => readsOf(dispatch), [dispatch])
+  const question = useExternalStore(asked)
+  const act = useActs()
   const facts = useFacts(opened, open)
   const groups = opened ? menuOf(opened.thing, facts) : []
 
@@ -182,29 +150,11 @@ export const ContextHost = () => {
     [open, opened],
   )
 
-  const ask = (question: Question): void => setAsked((last) => ({ turn: (last?.turn ?? 0) + 1, question }))
-
-  const askAbout = async (what: Asked, thing: Thing): Promise<void> => {
-    if (thing.kind === 'test') ask(questionOf(thing.repo, await testOf({ thing, held: facts }, reads)))
-    else if (facts.run && what !== 'quarantine' && what !== 'lift')
-      ask({ about: 'run', ask: what, run: facts.run })
-  }
-
   const onAct = (id: string): Promise<void> | undefined => {
-    const act = groups.flatMap((g) => g.entries).find((e) => e.id === id)?.act
-    if (!opened || !act) return undefined
-    const { thing, line } = opened
-    if (act.kind === 'copy')
-      return copy(copyOf(act.what, { thing, held: facts, line, page: location.href }, reads))
-    if (act.kind === 'ask') return askAbout(act.what, thing)
-    if (act.kind === 'follow' && facts.run) {
-      const { run, view } = facts
-      const answer = act.on ? follow(followFrom(run, view)) : unfollow({ repo: run.repo, id: run.id })
-      return sent(answer.unwrap())
-    }
-    if (act.kind === 'go') go(act.to)
-    else if (act.kind === 'favourite') dispatch(toggleFavourite(repoOfThing(thing)))
-    return undefined
+    const chosen = groups.flatMap((g) => g.entries).find((e) => e.id === id)?.act
+    return opened && chosen
+      ? act({ act: chosen, thing: opened.thing, held: facts, line: opened.line })
+      : undefined
   }
 
   return (
@@ -218,7 +168,7 @@ export const ContextHost = () => {
         onAct={onAct}
         onClose={() => setOpen(false)}
       />
-      {asked ? <QuestionDialog key={asked.turn} question={asked.question} /> : null}
+      {question ? <QuestionDialog key={question.turn} question={question.question} /> : null}
     </>
   )
 }
