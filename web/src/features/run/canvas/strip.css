@@ -49,6 +49,11 @@
 .strip-piece.is-left {
   --piece: var(--line);
 }
+.strip > .strip-piece[data-context-open] {
+  outline: 1px solid var(--fg);
+  outline-offset: 1px;
+  background: var(--piece);
+}
 .strip-note {
   display: inline-flex;
   flex: none;

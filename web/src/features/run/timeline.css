@@ -148,7 +148,7 @@
 .tl-name.is-picked:not(.is-group) {
   background: var(--accent-soft);
 }
-.tl-name.is-picked > .tl-cell {
+.tl-name:is(.is-picked, [data-context-open]) > .tl-cell {
   background: color-mix(in srgb, var(--fg) 14%, var(--control));
 }
 .tl-pick,
@@ -408,6 +408,14 @@
 }
 .ink.is-fail {
   fill: var(--danger);
+}
+.tl-around {
+  display: none;
+  fill: none;
+  stroke: var(--fg);
+}
+.tl-names:has(> [data-context-open]) ~ .tl-plot .tl-around {
+  display: inline;
 }
 .tl-word {
   position: absolute;

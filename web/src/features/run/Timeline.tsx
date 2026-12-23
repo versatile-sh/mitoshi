@@ -14,7 +14,9 @@ import { focusedByKeyboard } from '../../lib/keyboardFocus'
 import { usePrefs } from '../../lib/prefs'
 import type { RunView } from '../../model/types'
 import { Cell, Empty, Switch } from '../../ui'
+import { byKeyboard, CONTEXT } from '../context/target'
 import { ClipText } from '../fleet/ClipText'
+import { contextOfHit, contextOfRow } from './canvas/context'
 import { NO_GRAPH } from './canvas/graph'
 import { useRunGraphQuery } from './canvas/graphApi'
 import { headlineOf } from './canvas/headline'
@@ -71,18 +73,27 @@ const tipOf = (at: Under | null, wordsOfRow: (entry: Entry) => Words): Tip | nul
   const { entry, low, hit, box } = at
   if (low) return { key: entry.key, box, ...wordsOfRow(entry) }
   if (!hit) return null
-  const key = `${entry.key} ${hit.on === 'piece' ? hit.piece.key : hit.on}`
-  switch (hit.on) {
-    case 'piece':
-      return { key, box, ...pieceText(hit.piece) }
-    case 'wait': {
-      const waited = duration(hit.row.queueTo - hit.row.queueFrom)
-      return { key, box, title: `Waited ${waited} for a runner`, text: hit.row.job.name }
-    }
-    default:
-      return { key, box, title: wordsOfRow(entry).title, text: 'Click to see each job' }
-  }
+  if (hit.on === 'group')
+    return { key: entry.key, box, title: wordsOfRow(entry).title, text: 'Click to see each job' }
+  const { name, id } = hit.job
+  if (hit.on === 'wait')
+    return { key: `${id} wait`, box, title: `Waited ${duration(hit.seconds)} for a runner`, text: name }
+  const { title, text } = pieceText(hit.piece)
+  const words = entry.type === 'group' ? { title: name, text: `${title} · ${text}` } : { title, text }
+  return { key: `${id} ${hit.piece.key}`, box, ...words }
 }
+
+const isAim = ({ entry, low, hit }: Under): boolean =>
+  low || (hit !== null && (entry.type === 'group' || hit.on !== 'wait'))
+
+type Press = MouseEvent<HTMLElement> | PointerEvent<HTMLElement>
+
+const isByKeyboard = (e: Press): boolean =>
+  byKeyboard({
+    button: e.button,
+    ctrlKey: e.ctrlKey,
+    pointerType: 'pointerType' in e.nativeEvent ? e.nativeEvent.pointerType : '',
+  })
 
 const moveOn = (e: KeyboardEvent<HTMLElement>): void => {
   const target = e.target
@@ -239,7 +250,7 @@ export const Timeline = ({
   const pressDrawing = ({ entry, low, hit }: Under) => {
     if (entry.type === 'group') {
       if (low || hit) flip(entry.key)
-    } else if (hit?.on === 'piece' && !low) openPiece(hit.job, hit.piece)
+    } else if (hit?.on === 'piece' && !low) openPiece(hit.job.id, hit.piece)
     else if (low) onSelect(entry.job.id, entry.type === 'step' ? entry.bar.number : undefined)
   }
   const press = (e: MouseEvent<HTMLElement>) => {
@@ -270,8 +281,19 @@ export const Timeline = ({
     const el = e.currentTarget
     if (el.dataset['dragging'] !== undefined) return
     const at = stage.under(e)
-    el.toggleAttribute('data-aim', at !== null && (at.low || (at.hit !== null && at.hit.on !== 'wait')))
+    el.toggleAttribute('data-aim', at !== null && isAim(at))
     tips.point(tipOf(at, wordsOfRow), e)
+  }
+  const nameThing = (e: Press) => {
+    const row = rowUnder(e.target)
+    const entry = entries.find((x) => x.key === row?.dataset['row'])
+    if (!row || !entry) return
+    const at = isByKeyboard(e) ? null : stage.under(e)
+    const hit = at?.low ? null : at?.hit
+    const address = (hit && contextOfHit(hit, view.run)) ?? contextOfRow(entry, view.run)
+    if (address === undefined) row.removeAttribute(CONTEXT)
+    else row.setAttribute(CONTEXT, address)
+    stage.point(hit ? at : null)
   }
 
   return (
@@ -320,7 +342,11 @@ export const Timeline = ({
                 }}
                 onPointerMove={(e) => aim(e, tips)}
                 onPointerLeave={tips.onPointerLeave}
-                onPointerDown={tips.onPointerDown}
+                onPointerDown={(e) => {
+                  tips.onPointerDown(e)
+                  if (e.pointerType === 'touch') nameThing(e)
+                }}
+                onContextMenu={nameThing}
               >
                 <div className="tl-ruler" data-ruler aria-hidden>
                   <div className="tl-plot" data-plot>

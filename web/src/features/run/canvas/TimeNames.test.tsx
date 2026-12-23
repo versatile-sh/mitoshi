@@ -3,6 +3,7 @@ import { Provider } from 'react-redux'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createStore } from '../../../app/store'
 import type { JobView, RunView } from '../../../model/types'
+import { thingAt } from '../../context/target'
 import { buildChart } from '../chart'
 import { job, view } from '../testViews'
 import { entriesOf, type Entry } from '../timeline'
@@ -95,6 +96,18 @@ describe('a row of the timeline', () => {
     vi.setSystemTime(Date.parse(AT) + 12_000)
     expect(markup(reported(running))).toMatch(/has-clock.*<em class="mono is-counting">1m 12s<\/em>/)
     expect(markup(reported({ duration_s: 60 }))).toMatch(/<em class="mono">1m 00s<\/em>/)
+  })
+
+  it('names its job for the menu of the right button, with the run it belongs to', () => {
+    const v = reported({ id: 7 })
+    const { repo, id, attempt } = v.run
+    const [, address = ''] = markup(v).match(/data-context="([^"]+)"/) ?? []
+    expect(thingAt(address.replaceAll('&amp;', '&'))).toMatchObject({
+      kind: 'job',
+      job: 7,
+      run: { repo, id, attempt },
+    })
+    expect(markup(reported(...legs))).not.toContain('data-context')
   })
 
   it('is drawn again for a job that changed or runs, not for a new report of the others', () => {
