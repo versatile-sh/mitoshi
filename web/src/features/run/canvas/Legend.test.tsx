@@ -57,8 +57,7 @@ describe('Legend', () => {
   describe('with a run that hit nothing', () => {
     it('says so on the button itself, the only stop of the keyboard there', () => {
       const out = legend({ count: 0, pending: false })
-      expect(out).toContain('No cache hit in this run')
-      expect(out).toMatch(/<button[^>]*aria-disabled="true"[^>]*aria-describedby=/)
+      expect(out).toMatch(/<button[^>]*aria-disabled="true"[^>]*aria-description="No cache hit in this run"/)
       expect(out).not.toContain('tabindex')
       expect(legend({ count: 0, pending: true })).toContain('No cache hit so far')
     })
