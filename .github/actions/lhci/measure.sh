@@ -8,23 +8,6 @@ part=$2
 parts=$3
 here=$(cd "$(dirname "$0")" && pwd)
 
-said=$(mktemp -d)
-mkdir "$said/bin"
-cat > "$said/bin/node" << WRAPPER
-#!/usr/bin/env bash
-case "\$*" in *lighthouse/cli/index.js*) ;; *) exec "$(command -v node)" "\$@" ;; esac
-words=\$(mktemp)
-began=\$(date +%s%N)
-"$(command -v node)" "\$@" 2> "\$words"
-code=\$?
-echo "\$(date +%T) Lighthouse ended with \$code after \$(((\$(date +%s%N) - began) / 1000000)) ms" >> "$said/log"
-[ \$code = 0 ] || tail -n 25 "\$words" >> "$said/log"
-cat "\$words" >&2
-exit \$code
-WRAPPER
-chmod +x "$said/bin/node"
-PATH=$said/bin:$PATH
-
 trial=$(mktemp --suffix .json)
 trap 'rm -f "$trial"' EXIT
 rm -rf .lighthouseci lighthouse-runs
@@ -48,4 +31,3 @@ while read -r -a line; do
     mv "$run" "lighthouse-runs/$preset/lhr-$((part + 1))${run##*/lhr-}"
   done
 done < <(node "$here/pages.mjs" "$config" "$part" "$parts")
-cat "$said/log"

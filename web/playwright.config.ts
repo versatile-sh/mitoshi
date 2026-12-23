@@ -17,7 +17,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env['CI']),
   retries: 0,
-  workers: process.env['CI'] ? 6 : 2,
+  workers: process.env['CI'] ? 4 : 2,
   timeout: 60_000,
   expect: { timeout: 10_000 },
   outputDir: 'layout-report/artifacts',
