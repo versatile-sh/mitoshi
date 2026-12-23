@@ -114,7 +114,7 @@ const LinkProblem = ({ problem }: { problem: 'missing' | 'expired' }) =>
     <GuidedEmpty
       title="This setup link no longer works"
       why="A setup link works for a short time. Restart the server to get a new one, or sign in if setup is already finished."
-      action={{ kind: 'link', href: './', label: 'Go to sign in', primary: true }}
+      action={{ kind: 'link', href: '/', label: 'Go to sign in', primary: true }}
     />
   )
 
@@ -272,7 +272,7 @@ const Finished = ({ p }: { p: ReadyProps }) => (
       <KeyValueList items={facts(p.info)} />
     </div>
     <div className="ghs-actions">
-      <LinkButton href="./" variant="primary" icon="arrow-right">
+      <LinkButton href="/" variant="primary" icon="arrow-right">
         Sign in
       </LinkButton>
     </div>

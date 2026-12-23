@@ -119,8 +119,8 @@ const GithubBody = ({ facts, recheck }: BodyProps) => {
           then link GitHub.
         </p>
         <div className="su-actions">
-          <LinkButton href="auth/login">Sign in</LinkButton>
-          <LinkButton href="auth/link">Link GitHub</LinkButton>
+          <LinkButton href="/auth/login">Sign in</LinkButton>
+          <LinkButton href="/auth/link">Link GitHub</LinkButton>
         </div>
       </div>
     )

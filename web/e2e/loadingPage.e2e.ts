@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { layoutChecks } from './layoutChecks'
+import { at } from './open'
 import { RUN } from './pages'
 
 const FIRST = [
@@ -27,7 +28,7 @@ for (const { name, title, hash, file } of FIRST)
       await held
       await route.continue()
     })
-    await page.goto(`/?demo${hash}`)
+    await page.goto(at(hash))
     const waiting = page.locator('.page.is-opening')
     await expect(waiting).toBeVisible()
     await expect(waiting.getByRole('heading')).toHaveText([title])

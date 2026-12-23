@@ -1,14 +1,13 @@
 import { expect, test, type Page } from '@playwright/test'
+import { at, hashOf } from './open'
 import { choose, REPO, RUN } from './pages'
 
 const open = async (page: Page, hash: string) => {
-  await page.goto(`/?demo${hash}`)
+  await page.goto(at(hash))
   await page.waitForLoadState('networkidle')
 }
 
 const title = (page: Page) => page.getByRole('heading', { level: 1 })
-
-const hashOf = (page: Page) => page.evaluate(() => location.hash)
 
 const boxesOf = (page: Page, ...selectors: string[]) =>
   page.evaluate(
