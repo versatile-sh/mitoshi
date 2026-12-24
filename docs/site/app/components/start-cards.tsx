@@ -7,7 +7,7 @@ import { docRoutes } from '../../src/nav';
 const starts = [
   ['local', docRoutes.quickStart],
   ['command', docRoutes.localRuns],
-  ['example', '/'],
+  ['example', '/#insights'],
   ['machine', docRoutes.sampler],
   ['team', docRoutes.deploy],
   ['agent', docRoutes.agents],

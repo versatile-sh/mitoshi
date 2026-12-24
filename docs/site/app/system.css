@@ -1,39 +1,16 @@
+.system {
+  margin: var(--space-8) var(--gutter) 0;
+}
 .views {
   min-width: 0;
-  margin: var(--space-6) 0 0;
+  margin: 0;
   padding: 0;
   border: 0;
 }
 .view-tabs {
   display: flex;
-  align-self: start;
+  justify-content: center;
   gap: clamp(1rem, 2vw, 2rem);
-}
-.view-says {
-  display: grid;
-  margin-top: var(--space-3);
-  color: var(--muted);
-  font-size: var(--text-body);
-  line-height: 1.5;
-}
-.view-says p {
-  grid-area: 1 / 1;
-  max-width: 35rem;
-  text-wrap: pretty;
-  visibility: hidden;
-}
-@media (min-width: 62rem) {
-  .views {
-    display: grid;
-    grid-template-columns: var(--col) minmax(0, 1fr);
-  }
-  .view-says {
-    margin: 0;
-    padding-block: 0.5625rem;
-  }
-  .window {
-    grid-column: 1 / -1;
-  }
 }
 .view-tabs label {
   position: relative;
@@ -80,7 +57,7 @@
   border-radius: var(--radius-window);
 }
 .window::after,
-.scene .shot::after {
+.broke .shot::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -105,7 +82,6 @@
 .views:has([value='pipeline']:checked) [data-view='pipeline'],
 .views:has([value='failures']:checked) [data-view='failures'],
 .views:has([value='insights']:checked) [data-view='insights'],
-.views:has([value='tests']:checked) [data-view='tests'],
 .views:has([value='home']:checked) [data-view='home'] {
   display: block;
   visibility: visible;
@@ -120,47 +96,5 @@
   }
   .window {
     aspect-ratio: 390 / 844;
-  }
-}
-
-.premise h2 {
-  max-width: 14em;
-}
-.premise h2 span {
-  color: var(--muted);
-}
-.premise ul {
-  margin-top: var(--space-8);
-}
-.premise li {
-  display: grid;
-  gap: var(--space-2) 0;
-  padding-block: 1.75rem;
-  border-top: var(--hairline) solid var(--line);
-}
-.premise li:last-child {
-  padding-bottom: 0;
-}
-.premise h3 {
-  font: 500 clamp(1.375rem, 1.05rem + 1.1vw, 2rem) / 1.2 var(--font-serif);
-  letter-spacing: var(--tracking-tight);
-  text-wrap: balance;
-}
-.premise li p {
-  max-width: 38rem;
-  color: var(--muted);
-  font-size: var(--text-lead);
-  line-height: 1.5;
-  text-wrap: pretty;
-}
-@media (min-width: 22.5rem) {
-  .premise li a {
-    white-space: nowrap;
-  }
-}
-@media (min-width: 62rem) {
-  .premise li {
-    grid-template-columns: var(--col) minmax(0, 1fr);
-    align-items: baseline;
   }
 }

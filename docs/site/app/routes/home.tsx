@@ -1,5 +1,4 @@
 import '../landing.css';
-import '../run.css';
 import '../story.css';
 import '../system.css';
 import '../works-with.css';
@@ -10,12 +9,8 @@ import { PageShell } from '@/components/page-shell';
 import { DrawLater } from '@/components/draw-later';
 import { Hero } from '@/components/hero';
 import { WorksWith } from '@/components/works-with';
-import { System } from '@/components/system';
-import { Premise } from '@/components/premise';
-import { SlowStep } from '@/components/slow-step';
 import { FirstChange } from '@/components/first-change';
 import { Broke } from '@/components/broke';
-import { Tests } from '@/components/tests';
 import { Enterprise } from '@/components/enterprise';
 import { Faq } from '@/components/faq';
 import { Close } from '@/components/close';
@@ -42,13 +37,9 @@ export default function Home() {
       <SiteHeader />
       <DrawLater>
         <Hero />
-        <WorksWith />
-        <System />
-        <Premise />
-        <SlowStep />
         <FirstChange />
         <Broke />
-        <Tests />
+        <WorksWith />
         <Enterprise />
         <Faq />
         <Close />

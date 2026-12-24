@@ -12,10 +12,10 @@ const post = read('build/client/sitemap.xml').match(/\/blog\/[^<]+/)![0];
 const widths = [992, 1280, 1440, 1904, 2560];
 const narrow = [320, 360, 390, 768];
 const menu = { left: '#nd-sidebar a svg', right: '#nd-toc, #nd-page' };
-const run = { left: '.run', right: '.run' };
+const landing = { left: '.window', right: '.window' };
 const missing = { left: '.not-found', right: '.not-found' };
 const pages: Record<string, { left: string; right: string }> = {
-  ...Object.fromEntries(languages.map((language) => [pathIn(language, '/'), run])),
+  ...Object.fromEntries(languages.map((language) => [pathIn(language, '/'), landing])),
   ...Object.fromEntries(languages.flatMap((language) => ['/docs', docRoutes.quickStart].map((path) => [pathIn(language, path), menu]))),
   '/docs/start/troubleshooting': menu,
   '/docs/guides/detectors-and-diagnosis': menu,
@@ -48,7 +48,7 @@ const measure = (left: string, right: string) => `(() => {
 
 const crossed = `(() => {
   const drawn = (selector, text) => [...document.querySelectorAll(selector)].map((part) => ({ box: part.getBoundingClientRect(), text, drawn: true }));
-  const words = [...drawn('.run .row-bar i', 'a bar of the run'), ...drawn('.site-header .logo', 'the logo')];
+  const words = [...drawn('.bar i', 'a bar of the run'), ...drawn('.site-header .logo', 'the logo')];
   const range = document.createRange();
   const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let text; (text = texts.nextNode()); ) {
@@ -70,16 +70,6 @@ const crossed = `(() => {
   });
   return found;
 })()`;
-
-const near = `(() => {
-  const words = [...document.querySelectorAll('.run-over :is(p, button)')].map((part) => part.getBoundingClientRect());
-  return [...document.querySelectorAll('.run-plot .row-time')].filter((time) => {
-    const box = time.getBoundingClientRect();
-    return words.some((other) => other.width && other.top < box.bottom && other.bottom > box.top && other.left - box.right > -1 && other.left - box.right < 16);
-  }).map((time) => time.textContent.trim());
-})()`;
-
-const unseen = `(() => [...document.querySelectorAll('.run-plot .row-time, .run-why')].filter((part) => getComputedStyle(part).opacity !== '1').map((part) => part.textContent.trim().slice(0, 40)))()`;
 
 const outside = `(() => {
   const wide = document.documentElement.clientWidth;
@@ -120,7 +110,7 @@ await view.cdp('Page.addScriptToEvaluateOnNewDocument', { source: watch });
 for (const [path, { left, right }] of Object.entries(pages)) {
   for (const failure of await open(new URL(path, server.url).href)) wrong.push(`${path}: while React takes the page over, ${failure}`);
   for (const width of widths) {
-    for (const height of left === run.left ? [720, 900] : [900]) {
+    for (const height of left === landing.left ? [720, 900] : [900]) {
       await view.cdp('Emulation.setDeviceMetricsOverride', { width, height, mobile: false, deviceScaleFactor: 1 });
       const at = await inPage<Edges>(measure(left, right));
       const say = (what: string, a: number, b: number) => same(a, b) || wrong.push(`${path} at ${width}: ${what}, ${a.toFixed(1)} and ${b.toFixed(1)}`);
@@ -129,21 +119,12 @@ for (const [path, { left, right }] of Object.entries(pages)) {
       say('the divider of the menu has two different gaps', at.before, at.after);
       say('the text has two different gaps to the lines at its sides', at.after, at.ends);
       for (const pair of await inPage<string[]>(crossed)) wrong.push(`${path} at ${width} by ${height}: one lies on the other, ${pair}`);
-      for (const time of await inPage<string[]>(near)) wrong.push(`${path} at ${width} by ${height}: less than 16 px between a sentence and the time of a bar, ${time}`);
     }
   }
   for (const width of narrow) {
     await view.cdp('Emulation.setDeviceMetricsOverride', { width, height: 844, mobile: false, deviceScaleFactor: 1 });
     for (const part of await inPage<string[]>(outside)) wrong.push(`${path} at ${width}: wider than the window, ${part}`);
   }
-}
-
-await view.cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-await view.cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, mobile: false, deviceScaleFactor: 1 });
-for (const language of languages) {
-  const path = pathIn(language, '/');
-  await open(new URL(path, server.url).href);
-  for (const part of await inPage<string[]>(unseen)) wrong.push(`${path}: with reduced motion the run does not show its end at once, "${part}" is missing`);
 }
 
 for (const line of wrong) console.error(line);
