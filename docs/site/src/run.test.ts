@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { join } from 'node:path';
-import { aloneFor, aloneFrom, browserTests, changes, clock, jobs, partsOf, slowJob, slowStep, splitOver, stepAt, tallyAt, wall } from './run';
+import { aloneFor, aloneFrom, changes, clock, jobs, partsOf, slowJob, slowStep, splitOver, wall } from './run';
 
 const took = ({ start, end }: { start: number; end: number }) => end - start;
 const lengthOf = (count: number) => Math.max(...splitOver(count).map((job) => job.end));
@@ -23,28 +23,18 @@ describe('the example run', () => {
 
   it('took 15m 44s over ten jobs and failed', () => {
     expect(clock(wall)).toBe('15m\u00a044s');
-    expect(tallyAt(wall)).toEqual({ waiting: 0, running: 0, passed: 7, failed: 2, skipped: 1 });
-  });
-
-  it('counts every job at every second', () => {
-    const counted = [...Array(wall + 1).keys()].map((second) => Object.values(tallyAt(second)).reduce((sum, count) => sum + count));
-    expect(new Set(counted)).toEqual(new Set([jobs.length]));
+    expect(jobs.filter(({ result }) => result === 'failed').length).toBe(2);
   });
 
   it('left the browser tests running alone for 8m 07s', () => {
     expect([clock(aloneFrom), clock(aloneFor)]).toEqual(['7m\u00a028s', '8m\u00a007s']);
-    expect(tallyAt(aloneFrom).running).toBe(1);
+    expect(jobs.filter(({ start, end }) => start <= aloneFrom && aloneFrom < end)).toEqual([slowJob]);
   });
 
   it('spent 82% of that job and 62% of the run in one step', () => {
     expect(slowStep.id).toBe('tests');
     expect(clock(took(slowStep))).toBe('9m\u00a043s');
     expect([took(slowJob), wall].map((whole) => Math.round((took(slowStep) / whole) * 100))).toEqual([82, 62]);
-    expect(stepAt(slowJob, 600)).toBe(slowStep);
-  });
-
-  it('broke one browser test', () => {
-    expect(browserTests.broken).toBe(1);
   });
 });
 

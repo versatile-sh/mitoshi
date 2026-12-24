@@ -50,7 +50,7 @@ The look of the site and its rules are in `DESIGN.md`.
 | `app/messages/` | Every sentence that is not in a document: the landing page, the header, the footer, the menu of the docs, the search, the share cards and the missing page. One file for each language |
 | `app/components/` | Site chrome, one file for each section of the landing page and the pieces they share: `run-rows` (the rows of a run and their legend), `run-icons` (an icon for each job and step), `minutes` (the axis), `shot` (a picture of the application) |
 | `app/lib/` | The pictures of the application (`shot-files.ts`), the sentences of a page (`text.ts`), the button skin, the copy hook, SEO helpers |
-| `app/*.css` | Tokens and base (`app.css`), frame and controls (`frame.css`), the panes of the docs (`docs.css`), their text and its bands (`prose.css`), and the landing page: its ground (`landing.css`), the drawing of a run (`run.css`), the connected tools (`works-with.css`), the tabs and the premise (`system.css`), the stories (`story.css`) and the band for a company (`enterprise.css`) |
+| `app/*.css` | Tokens and base (`app.css`), frame and controls (`frame.css`), the panes of the docs (`docs.css`), their text and its bands (`prose.css`), and the landing page: its ground (`landing.css`), the connected tools (`works-with.css`), the tabs of the application (`system.css`), the changes to a run (`story.css`) and the band for a company (`enterprise.css`) |
 | `src/run.ts` | The example of the landing page: the jobs of one run with their steps and times, and what is counted from them |
 | `src/languages.ts` | The languages of the site and the address of a page in each of them |
 | `src/translations.ts` | Which documents are translated, and where a translation stands |

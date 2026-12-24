@@ -12,21 +12,18 @@ export const groups = [
   { id: 'agents', to: docRoutes.agents, tools: { claude: 'Claude Code', cursor: 'Cursor', vscode: 'VS Code' } },
 ] as const;
 
-/** The tools a team already has, by what Mitoshi does with them, each group with the page that sets it up. */
+/** The tools a team already has, one row for each thing Mitoshi does with them; the name of a row leads to the page that sets it up. */
 export function WorksWith() {
   const text = useText().worksWith;
   return (
     <section id="integrations" className="works-with" aria-labelledby="works-with">
-      <div className="words">
-        <h2 id="works-with">{text.title}</h2>
-        <p>
-          {text.text} <Link to={docRoutes.integrations}>{text.all}</Link>.
-        </p>
-      </div>
+      <h2 id="works-with">{text.title}</h2>
       <ul className="uses">
         {groups.map(({ id, to, tools }) => (
           <li key={id}>
-            <h3>{text.groups[id].name}</h3>
+            <h3>
+              <Link to={to}>{text.groups[id]}</Link>
+            </h3>
             <ul>
               {Object.entries(tools).map(([mark, name]) => (
                 <li key={mark}>
@@ -37,9 +34,6 @@ export function WorksWith() {
                 </li>
               ))}
             </ul>
-            <p>
-              {text.groups[id].text} <Link to={to}>{text.groups[id].more}</Link>.
-            </p>
           </li>
         ))}
       </ul>

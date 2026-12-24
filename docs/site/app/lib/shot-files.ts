@@ -5,8 +5,8 @@ type Size = { width: number; height: number };
 
 export type ShotFile = { place: string; window: Size; from?: string; part: Size; widths: number[]; shows: string };
 
-/** The five screens of the product that the landing page shows as a whole. */
-export const screens = ['pipeline', 'failures', 'insights', 'tests', 'home'] as const;
+/** The four screens of the product that the landing page shows as a whole. */
+export const screens = ['pipeline', 'failures', 'insights', 'home'] as const;
 export type Screen = (typeof screens)[number];
 
 const run = '/run/versatile-sh/web-shop/50322593997/1';
@@ -17,7 +17,6 @@ const address: Record<Screen, string> = {
   pipeline: `${run}?tab=graph`,
   failures,
   insights: `${run}?tab=insights&open=PAR004%3A6252704d`,
-  tests: test,
   home: '/',
 };
 
@@ -25,7 +24,6 @@ const words: Record<Screen, string> = {
   pipeline: 'Browser tests',
   failures: 'Received: "Card declined"',
   insights: 'A job cannot finish faster than its longest step.',
-  tests: 'Screenshot comparison',
   home: 'Pay with a saved card',
 };
 
@@ -42,14 +40,12 @@ export const shotFiles = {
   'failures-phone': whole('failures', hand, `${failures}&job=5032259399707&open=f%3A441ee6ce133b`),
   insights: whole('insights', desk),
   'insights-phone': whole('insights', hand),
-  tests: whole('tests', desk),
-  'tests-phone': whole('tests', hand),
   home: whole('home', desk),
   'home-phone': whole('home', hand),
   timeline: { place: address.pipeline, window: { width: 900, height: 640 }, from: '.section-tabs', part: { width: 828, height: 548 }, widths: [828, 1242, 1656], shows: words.pipeline },
   'timeline-phone': { place: address.pipeline, window: hand, from: '.tl-stage', part: { width: 390, height: 505 }, widths: [780, 1170], shows: words.pipeline },
-  test: { place: test, window: { width: 2513, height: 1100 }, from: '.e2e-one', part: { width: 1344, height: 630 }, widths: [1008, 1344, 2688], shows: words.tests },
-  'test-phone': { place: test, window: { width: 391, height: 844 }, from: '.e2e-attempt > .cell', part: { width: 390, height: 612 }, widths: [780, 1170], shows: words.tests },
+  test: { place: test, window: { width: 2513, height: 1100 }, from: '.e2e-one', part: { width: 1344, height: 630 }, widths: [1008, 1344, 2688], shows: 'Screenshot comparison' },
+  'test-phone': { place: test, window: { width: 391, height: 844 }, from: '.e2e-attempt > .cell', part: { width: 390, height: 612 }, widths: [780, 1170], shows: 'Screenshot comparison' },
 } satisfies Record<string, ShotFile>;
 
 export type ShotId = keyof typeof shotFiles;

@@ -6,7 +6,7 @@ import { en, type Messages } from '../app/messages/en';
 import { ptBr } from '../app/messages/pt-br';
 import { languages, type Language } from './languages';
 import { tradeWords } from './plain-words';
-import { changes, clock, everyTest, jobOf, lengthOf, slowJob, slowShare, wall, type JobId, type StepId } from './run';
+import { changes, clock, jobOf, lengthOf, slowJob, slowShare, wall, type JobId, type StepId } from './run';
 
 type Said = { at: string; text: string; needs: number };
 
@@ -48,11 +48,7 @@ describe('the sentences of the site in English', () => {
     for (const { system } of [en, ptBr]) expect(system.views.insights).toContain(says);
   });
 
-  it('count as many runs of the broken test as its picture shows', () => {
-    for (const { system } of [en, ptBr]) expect(system.views.tests).toContain(` ${everyTest.before + 1} `);
-  });
-
-  it('say that the first change nearly halves the run and that two save nothing', () => {
+  it('can call the first change the biggest, and say that the run does not wait for two of them', () => {
     expect(changes[0]!.saved / wall).toBeGreaterThan(0.45);
     expect(changes.filter(({ saved }) => saved === 0).length).toBe(2);
     expect(slowJob.id).toBe('browser');
@@ -82,15 +78,9 @@ for (const { id, name } of languages.slice(1)) {
   });
 }
 
-describe('the count of the jobs in the example run', () => {
-  it('agrees with its word in Portuguese', () => {
-    expect([1, 7].map(ptBr.run.states.done)).toEqual(['concluído', 'concluídos']);
-  });
-});
-
 describe('the components and pages of the site', () => {
   const app = join(import.meta.dir, '../app');
-  const own = /^(GitHub|Mitoshi|web-shop|payments, refunds)$/;
+  const own = /^(GitHub|Mitoshi)$/;
   const inTags = />([^<>{}]*[A-Za-z]{2,}[^<>{}]*)<\//g;
   const inNames = /\s(?:aria-label|title|alt|placeholder)="([^"]*[A-Za-z]{2,}[^"]*)"/g;
 

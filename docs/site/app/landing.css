@@ -1,62 +1,41 @@
-.landing main {
-  --names: 11.5rem;
-  --tail: 5.5rem;
-  --done: 0.4746;
-  --beside: 4.75rem;
-  --col: calc(var(--names) + (100% - var(--names) - var(--tail)) * var(--done) + var(--beside));
-  position: relative;
-  isolation: isolate;
-}
 .hero {
-  display: grid;
-  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
-  gap: clamp(1.5rem, 4svh, 2.75rem) 0;
-  min-height: max(100svh - var(--header-h), 33rem);
-  padding-block: clamp(1.25rem, 4.6svh, 3.25rem) var(--space-4);
+  padding-block: clamp(3rem, 9svh, 6.5rem) var(--space-9);
 }
 .hero-words {
   display: grid;
-  gap: var(--space-5) 0;
+  justify-items: center;
   margin-inline: var(--gutter);
+  text-align: center;
 }
 .hero h1 {
-  margin-inline-start: -0.03em;
-  font: 500 var(--text-hero) / 0.98 var(--font-serif);
+  max-width: 13em;
+  font: 500 var(--text-hero) / 1 var(--font-serif);
   letter-spacing: var(--tracking-display);
   text-wrap: balance;
 }
 .hero .lead {
   max-width: 35rem;
-  color: var(--fg-soft);
+  margin-top: var(--space-5);
+  color: var(--muted);
   font-size: var(--text-lead);
   line-height: 1.5;
-  text-wrap: pretty;
+  text-wrap: balance;
 }
 .start-links {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
-  margin-top: clamp(1rem, 2.6svh, 1.5rem);
+}
+.hero .start-links {
+  justify-content: center;
+  margin-top: var(--space-6);
 }
 .hero .copy-line {
-  margin-top: clamp(0.375rem, 1.2svh, 0.75rem);
+  margin-top: var(--space-4);
 }
 .hero-note {
   color: var(--muted);
   font-size: var(--text-label);
-  text-wrap: balance;
-}
-
-@media (min-width: 62rem) {
-  .hero-words {
-    grid-template-columns: var(--col) minmax(0, 1fr);
-  }
-  .hero h1 {
-    font-size: min(var(--text-hero), var(--span) * 0.0595);
-  }
-  .hero .copy-line {
-    font-size: clamp(0.75rem, 1.18vw, 0.8125rem);
-  }
 }
 
 :where(.landing main > section:not(.hero)) {
@@ -64,9 +43,9 @@
   padding-block: var(--space-9);
   border-top: var(--hairline) solid var(--line);
 }
-[data-later]:not(:has(:target)) > section:not(.hero, .works-with) {
+[data-later]:not(:has(:target)) > section:not(.hero, .first-change) {
   content-visibility: auto;
-  contain-intrinsic-block-size: auto 60rem;
+  contain-intrinsic-block-size: auto 45rem;
   overflow-clip-margin: var(--side);
 }
 .landing main > section > * {
@@ -74,45 +53,63 @@
 }
 :where(.landing main) h2 {
   max-width: 11em;
-  font: 500 var(--text-h2) / 1.02 var(--font-serif);
+  font: 500 var(--text-h2) / 1.04 var(--font-serif);
   letter-spacing: var(--tracking-display);
   text-wrap: balance;
 }
-.landing section p a {
+.words {
+  display: grid;
+  gap: var(--space-4);
+}
+.words p {
+  max-width: 38rem;
+  color: var(--muted);
+  font-size: var(--text-lead);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.landing section :is(p, h3, .reading) a {
   color: var(--fg);
   text-decoration: underline;
   text-decoration-color: var(--line-strong);
 }
-.landing section p a:hover {
+.landing section :is(p, h3, .reading) a:hover {
   text-decoration-color: currentColor;
+}
+@media (min-width: 22.5rem) {
+  .words a {
+    white-space: nowrap;
+  }
+}
+@media (min-width: 62rem) {
+  :is(.works-with, .faq) {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    column-gap: var(--space-7);
+  }
+}
+
+.broke .shot {
+  position: relative;
+  margin-top: var(--space-7);
+  overflow: clip;
+  border-radius: var(--radius-window);
 }
 
 .close {
   display: grid;
-  gap: var(--space-6) 0;
+  justify-items: center;
+  gap: var(--space-6);
+  text-align: center;
 }
-.close h2 {
-  font-size: var(--text-hero);
-}
-.close p {
-  max-width: 30rem;
-  color: var(--muted);
-  font-size: var(--text-lead);
-  line-height: 1.5;
-  text-wrap: balance;
-}
-@media (min-width: 62rem) {
-  .close {
-    grid-template-columns: var(--col) minmax(0, 1fr);
-    align-items: end;
-  }
+.close .start-links {
+  justify-content: center;
 }
 
-.faq {
-  display: grid;
-  gap: var(--space-7) 0;
+.faq > div {
+  margin-top: var(--space-6);
 }
-.faq details {
+.faq details + details {
   border-top: var(--hairline) solid var(--line);
 }
 .faq summary {
@@ -149,10 +146,7 @@
   color: var(--muted);
 }
 @media (min-width: 62rem) {
-  .faq {
-    grid-template-columns: var(--col) minmax(0, 1fr);
-  }
-  .faq h2 {
-    max-width: 8em;
+  .faq > div {
+    margin-top: 0;
   }
 }

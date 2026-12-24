@@ -31,7 +31,6 @@ export type StepId = keyof typeof kinds;
 export type Step = { id: StepId; kind: Kind; start: number; end: number };
 export type Job = { id: JobId; free: number; start: number; end: number; result: Result; steps: Step[] };
 export type Part = { kind: 'wait' | Kind | 'bad'; from: number; to: number };
-export type Tally = { waiting: number; running: number; passed: number; failed: number; skipped: number };
 
 type Plan = { id: JobId; after: JobId[]; wait?: number; result?: Result; steps?: [StepId, number][] };
 
@@ -69,11 +68,6 @@ export const lengthOf = ({ start, end }: { start: number; end: number }): number
 export const jobs: Job[] = schedule(shop);
 export const wall: number = endOf(jobs);
 
-/** The tests that ran in the browser, and how many of them broke. */
-export const browserTests = { all: 148, broken: 1 };
-
-/** Every test of the run, and the runs before it in which the broken one passed. */
-export const everyTest = { all: 844, before: 47 };
 
 export const jobOf = (id: JobId): Job => jobs.find((job) => job.id === id)!;
 
@@ -136,20 +130,4 @@ export const changes: Change[] = [
 export function clock(seconds: number): string {
   const whole = Math.round(seconds);
   return whole < 60 ? `${whole}s` : `${Math.floor(whole / 60)}m\u00a0${String(whole % 60).padStart(2, '0')}s`;
-}
-
-/** How many jobs are in each state at one second of the run; a job that has not begun waits. */
-export function tallyAt(second: number): Tally {
-  const tally: Tally = { waiting: 0, running: 0, passed: 0, failed: 0, skipped: 0 };
-  for (const job of jobs) {
-    if (second < job.start) tally.waiting++;
-    else if (second < job.end) tally.running++;
-    else tally[job.result]++;
-  }
-  return tally;
-}
-
-/** The step a job is in at one second, or undefined before and after it. */
-export function stepAt(job: Job, second: number): Step | undefined {
-  return job.steps.find((step) => second >= step.start && second < step.end);
 }
