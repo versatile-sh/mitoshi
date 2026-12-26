@@ -7,7 +7,7 @@ pre-commit:
       stage_fixed: true
     - name: lint-fast
       glob: "*.go"
-      run: mise run lint-fast
+      run: mise run lint-fast {staged_files}
       stage_fixed: true
 
 pre-push:
