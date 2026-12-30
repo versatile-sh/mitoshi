@@ -1,7 +1,10 @@
-/** The languages of the site. The first one stands at the root; every other one under its prefix, with a route file of its id. */
+import { languagesOf } from './find';
+import { addressOf } from './site';
+
+/** The languages of the site. The first one stands at the root; every other one under its prefix, with a route file of its id. `tongue` is its name in `family.ts`. */
 export const languages = [
-  { id: 'en', prefix: '', tag: 'en', locale: 'en_US', name: 'English' },
-  { id: 'pt-br', prefix: '/pt-br', tag: 'pt-BR', locale: 'pt_BR', name: 'Português' },
+  { id: 'en', tongue: 'en', prefix: '', tag: 'en', locale: 'en_US', name: 'English' },
+  { id: 'pt-br', tongue: 'pt', prefix: '/pt-br', tag: 'pt-BR', locale: 'pt_BR', name: 'Português' },
 ] as const;
 
 export type Language = (typeof languages)[number];
@@ -24,6 +27,10 @@ export function pathIn({ prefix }: { prefix: string }, path: string): string {
   const plain = plainPath(path);
   return prefix && /^\/(#|$)/.test(plain) ? `${prefix}${plain.slice(1)}` : `${prefix}${plain}`;
 }
+
+/** The address of a page in every language, for its head and for the sitemap. A page in one language names none. */
+export const versionsOf = (path: string, isTranslated: boolean): Record<string, string> =>
+  isTranslated ? languagesOf((tongue) => addressOf(pathIn(languages.find((language) => language.tongue === tongue)!, path))) : {};
 
 /** The parts of the site whose routes draw a missing page themselves, with the addresses that each one answers. */
 const parts = [

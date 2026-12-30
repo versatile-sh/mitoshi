@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { dayIn, languageOf, languages, linkIn, missingFor, missingPages, pathIn, plainPath, searchFile, wantedOf } from './languages';
+import { dayIn, languageOf, languages, linkIn, missingFor, missingPages, pathIn, plainPath, searchFile, versionsOf, wantedOf } from './languages';
+import { siteUrl } from './site';
 
 const [english, portuguese] = languages;
 
@@ -23,6 +24,20 @@ describe('the address of a page in another language', () => {
   it('is the same address when the page is in that language already', () => {
     expect(pathIn(portuguese, '/pt-br/docs')).toBe('/pt-br/docs');
     expect(plainPath('/pt-br')).toBe('/');
+  });
+});
+
+describe('the addresses that a page names for a search engine', () => {
+  it('are one for each language, and the English one for a reader of any other', () => {
+    expect(versionsOf('/pt-br/docs', true)).toEqual({ en: `${siteUrl}/docs`, 'pt-BR': `${siteUrl}/pt-br/docs`, 'x-default': `${siteUrl}/docs` });
+  });
+
+  it('end in a slash only at the root', () => {
+    expect(versionsOf('/', true)).toEqual({ en: `${siteUrl}/`, 'pt-BR': `${siteUrl}/pt-br`, 'x-default': `${siteUrl}/` });
+  });
+
+  it('are none for a page that nobody translated', () => {
+    expect(versionsOf('/pt-br/docs/start/faq', false)).toEqual({});
   });
 });
 

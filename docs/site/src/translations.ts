@@ -26,7 +26,18 @@ export function languagesOf(path: string): Language[] {
   return path.startsWith('/blog/') ? [languages[0]] : [...languages];
 }
 
-/** Every document the site reads: the sources of the menu and their translations. */
+/** The line of the menu that holds the words of a page which are not in its document, such as its description. */
+export const lineOf = ({ slug }: Entry): string => `docs/site/src/nav.ts#${slug}`;
+
+/** The first page of the docs in one language. */
+export const firstPageOf = (language: Language): string => `docs/site/content/pages/index${language === languages[0] ? '' : `.${language.id}`}.mdx`;
+
+/** The sentences of the landing page in one language. */
+export const messagesOf = ({ id }: Language): string => `docs/site/app/messages/${id}.ts`;
+
+const sourcesOf = (entry: Entry) => [entry.source, lineOf(entry), ...languages.slice(1).filter((language) => isWritten(language, entry)).map((language) => translationOf(language, entry.source))];
+
+/** Everything whose day the site names: each document of the menu with its translations and its line, and the pages that the site writes itself. */
 export const documents = (): string[] => [
-  ...new Set(groups.flatMap(({ entries }) => entries.flatMap((entry) => [entry.source, ...languages.slice(1).filter((language) => isWritten(language, entry)).map((language) => translationOf(language, entry.source))]))),
+  ...new Set([...groups.flatMap(({ entries }) => entries.flatMap(sourcesOf)), ...languages.flatMap((language) => [firstPageOf(language), messagesOf(language)])]),
 ].sort();

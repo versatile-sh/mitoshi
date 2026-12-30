@@ -1,15 +1,13 @@
 import './blog.css';
-import { CaretDown } from '@/components/icons';
-import { HomeLayout } from 'fumadocs-ui/layouts/home';
 import { useLocation } from 'react-router';
 import { Link } from '@/components/site-link';
-import { SiteHeader } from '@/components/site-header';
-import { SiteFooter } from '@/components/site-footer';
 import { PageShell } from '@/components/page-shell';
-import { baseOptions } from '@/lib/layout.shared';
+import { AsWritten } from '@/components/ui';
 import { blogSource } from '@/lib/blog-source';
+import { Clay, Icon, PageHead } from '@/kit';
+import { clay } from '@/kit/clay-pieces';
 import { seo } from '@/lib/seo';
-import { siteUrl } from '@/lib/shared';
+import { addressOf } from '@/lib/shared';
 import { textOf, useText } from '@/lib/text';
 import { dayIn, languageOf, languages, pathIn } from '../../src/languages';
 import type { Route } from './+types/blog';
@@ -30,11 +28,8 @@ export function meta({ matches, location }: Route.MetaArgs) {
     text,
     title: text.blog.title,
     description: text.blog.text,
-    crumbs: [
-      { name: 'Mitoshi', path: language.prefix },
-      { name: text.header.blog, path },
-    ],
-    extra: [{ '@type': 'Blog', name: text.blog.name, url: `${siteUrl}${path}`, description: text.blog.text, inLanguage: language.tag }],
+    steps: [{ name: text.header.blog, path }],
+    extra: [{ '@type': 'Blog', name: text.blog.name, url: addressOf(path), description: text.blog.text, inLanguage: language.tag }],
   });
 }
 
@@ -43,13 +38,14 @@ export default function Blog({ loaderData: posts }: Route.ComponentProps) {
   const language = languageOf(useLocation().pathname);
   const lang = language === languages[0] ? undefined : languages[0].tag;
   return (
-    <HomeLayout {...baseOptions()} slots={{ header: SiteHeader, container: PageShell }}>
-      <main id="main" className="page-main">
-        <header className="blog-head">
-          <h1>{text.header.blog}</h1>
-          <p className="lead">{text.blog.text}</p>
-          {lang && <p className="as-written">{text.blog.english}</p>}
-        </header>
+    <PageShell>
+      <main id="main" className="k-page blog">
+        <div className="leaf-head">
+          <Clay piece={clay.pencilViolet} size="var(--clay-head)" first />
+          <PageHead name={text.header.blog} say={text.blog.text}>
+            {lang && <AsWritten>{text.blog.english}</AsWritten>}
+          </PageHead>
+        </div>
         <ul className="blog-list">
           {posts.map((post) => (
             <li key={post.url}>
@@ -61,13 +57,12 @@ export default function Blog({ loaderData: posts }: Route.ComponentProps) {
                   </h2>
                   <p>{post.description}</p>
                 </div>
-                <CaretDown aria-hidden="true" />
+                <Icon name="caret-right" />
               </article>
             </li>
           ))}
         </ul>
       </main>
-      <SiteFooter />
-    </HomeLayout>
+    </PageShell>
   );
 }

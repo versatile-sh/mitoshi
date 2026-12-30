@@ -25,7 +25,7 @@ function rulesOf(file: string, css: string, around = ''): Rule[] {
 
 const rules = files.flatMap(({ file, css }) => rulesOf(file, css));
 const tokens = Object.fromEntries(
-  [...rules.find((rule) => rule.selector === ':root' && !rule.around)!.body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name!, value!]),
+  [...rules.find((rule) => rule.file === 'kit/styles/tokens.css' && rule.selector === ':root')!.body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name!, value!]),
 );
 
 function pixels(text: string, window: number): number {
@@ -61,42 +61,52 @@ function pixels(text: string, window: number): number {
   return sum();
 }
 
+const bodies = (selector: string) => rules.filter((rule) => rule.selector === selector).map((rule) => rule.body).join('\n');
+
 describe('the frame of the site', () => {
+  const span = (window: number) => pixels('min(100% - 2 * var(--side), var(--frame))', window);
+
   it('leaves space at both sides of every window', () => {
-    const side = (window: number) => Math.round(pixels('var(--gutter)', window));
-    expect([390, 768, 1280, 1440, 1904, 2560].map(side)).toEqual([17, 34, 56, 63, 280, 608]);
+    expect([390, 768, 1280, 1440, 1904, 2560].map((window) => Math.round((window - span(window)) / 2))).toEqual([17, 34, 56, 63, 280, 608]);
   });
 
   it('is never wider than 84rem', () => {
-    const span = (window: number) => Math.round(pixels('var(--span)', window));
-    expect([390, 1280, 1904, 3840].map(span)).toEqual([356, 1167, 1344, 1344]);
+    expect([390, 1280, 1904, 3840].map((window) => Math.round(span(window)))).toEqual([356, 1167, 1344, 1344]);
   });
 
   it('holds the header, the content and the footer of every kind of page', () => {
-    const blocks = [
-      '.site-header-inner',
-      '.site-footer',
-      '.hero-words',
-      '.system',
-      ':where(.landing main > section:not(.hero))',
-      '.blog-head',
-      '.blog-list',
-      'article.post:not([id])',
-      '.not-found',
-    ];
-    const kept = (block: string) => rules.some((rule) => rule.selector === block && /(margin|padding)[\w-]*:[^;]*var\(--gutter\)/.test(rule.body));
+    const blocks = ['.k-page,\n.k-wide', '.k-header-row'];
+    const kept = (block: string) => bodies(block).includes('width: min(100% - 2 * var(--side), var(--frame))');
     expect(blocks.filter((block) => !kept(block))).toEqual([]);
+    const own = rules.filter((rule) => !rule.file.startsWith('kit/') && /var\(--(side|frame)\)/.test(rule.body));
+    expect(own.map((rule) => `${rule.file} ${rule.selector}`)).toEqual(['landing.css [data-later]:not(:has(:target)) > section:not(.hero, .system)', 'routes/blog.css article.post']);
   });
 
-  it('holds the three panes of the docs, which stand on a grid of their own', () => {
-    const docs = rules.filter((rule) => rule.selector === '#nd-notebook-layout').map((rule) => rule.body).join('\n');
-    expect(docs).toContain('--fd-layout-width: calc(var(--frame) + var(--space-2))');
-    expect(docs).toContain('padding-inline: calc(var(--side) - var(--space-2)) var(--side)');
+  it('holds every part of the landing page, the blog, the missing page and the footer', () => {
+    const blocks = {
+      'components/hero.tsx': 'className="hero k-wide"',
+      'components/system.tsx': 'className="k-wide system"',
+      'components/first-change.tsx': 'className="k-wide first-change"',
+      'components/broke.tsx': 'className="k-wide broke"',
+      'components/works-with.tsx': 'className="k-wide works-with"',
+      'components/enterprise.tsx': 'className="k-wide k-part security"',
+      'components/faq.tsx': 'className="k-wide faq"',
+      'components/close.tsx': 'className="k-wide close"',
+      'routes/blog.tsx': 'className="k-page blog"',
+      'routes/not-found.tsx': 'className="k-wide lost"',
+      'kit/footer.tsx': 'className="k-wide"',
+    };
+    expect(Object.entries(blocks).filter(([file, held]) => !readFileSync(join(app, file), 'utf8').includes(held)).map(([file]) => file)).toEqual([]);
   });
 
   it('is left only on a phone', () => {
-    const across = '#nd-notebook-layout > .site-header';
-    const out = rules.filter((rule) => /var\(--(gutter|side)\) \* -1/.test(rule.body) && rule.selector !== across && !rule.around.includes('(max-width: 47.99rem)'));
+    const out = rules.filter((rule) => !rule.file.startsWith('kit/') && /var\(--side\) \* -1|-1 \* var\(--side\)/.test(rule.body) && !/max-width|width </.test(rule.around));
     expect(out.map((rule) => `${rule.file} ${rule.selector}`)).toEqual([]);
+  });
+
+  it('holds the three panes of the docs, which stand on a grid of their own', () => {
+    const docs = bodies('#nd-notebook-layout');
+    expect(docs).toContain('--fd-layout-width: calc(var(--frame) + var(--gap-3))');
+    expect(docs).toContain('padding-inline: calc(var(--side) - var(--gap-3)) var(--side)');
   });
 });

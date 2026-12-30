@@ -1,0 +1,43 @@
+{
+  "to": "app/kit",
+  "bundler": "vite",
+  "docs": true,
+  "router": true,
+  "clay": [
+    "binoculars",
+    "stamp-violet",
+    "unplugged-violet",
+    "pencil-violet",
+    "envelope-violet",
+    "binoculars-tiny",
+    "ball-tiny",
+    "platypus-tiny",
+    "camera-tiny",
+    "flag-tiny",
+    "book-violet-tiny",
+    "wrench-violet-tiny",
+    "magnifier-tiny",
+    "gauge-tiny",
+    "plug-violet-tiny",
+    "key-violet-tiny",
+    "padlock-violet-tiny",
+    "chain-tiny",
+    "pegboard-tiny",
+    "gears-tiny",
+    "sprout-tiny",
+    "book-tiny",
+    "stamp-violet-tiny",
+    "coins-tiny",
+    "toolbox-violet-tiny",
+    "signpost-violet-tiny",
+    "clipboard-tiny",
+    "envelope-violet-tiny",
+    "stopwatch-violet-tiny",
+    "hourglass-tiny",
+    "unplugged-violet-tiny"
+  ],
+  "icons": [
+    "magnifying-glass",
+    "caret-right"
+  ]
+}

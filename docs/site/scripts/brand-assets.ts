@@ -40,7 +40,7 @@ export function generateBrandAssets(site: string) {
   run([join(out, 'favicon-16.png'), join(out, 'favicon-32.png'), join(out, 'favicon-48.png'), '-strip', join(out, 'favicon.ico')]);
 
   const fonts = {
-    title: join(site, 'node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-500-normal.woff'),
+    title: join(site, 'node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-300-normal.woff'),
     body: join(site, 'node_modules/@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff'),
   };
   const word = /<path\b[^>]*\bd="([^"]+)"/.exec(readFileSync(join(site, '../assets/brand/wordmark.svg'), 'utf8'))?.[1];

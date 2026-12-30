@@ -1,10 +1,11 @@
+import { member } from '../../src/family';
 import type { Messages } from './en';
 
 /** The sentences of `en.ts` in Brazilian Portuguese. */
 export const ptBr: Messages = {
   meta: {
-    title: 'Mitoshi | Por que sua pipeline do GitHub Actions demora',
-    description: 'Um painel de código aberto para as execuções do GitHub Actions, na sua máquina ou no seu servidor. Ache a etapa lenta, o que quebrou e o que mudar primeiro.',
+    title: 'Mitoshi: um painel de código aberto para o GitHub Actions',
+    description: `${member('mitoshi').sentence.pt} Roda na sua máquina ou servidor.`,
     card: 'Um painel de código aberto para o GitHub Actions, na sua máquina ou servidor.',
     alone: (time: string) => `Os testes de navegador rodaram sozinhos por ${time}.`,
   },
@@ -28,13 +29,12 @@ export const ptBr: Messages = {
   },
   blog: {
     name: 'Blog do Mitoshi',
-    title: 'Mitoshi · Blog em português',
+    title: 'Blog sobre CI, governança e agentes de código · Mitoshi',
     text: 'Notas do time do Mitoshi sobre observabilidade de CI, governança e auditoria, e o uso do Mitoshi por um agente de código.',
     all: 'Todos os textos',
     english: 'Os textos estão em inglês.',
   },
   docs: {
-    name: 'Docs do Mitoshi',
     menu: 'Abrir o menu das docs',
     contents: 'Nesta página',
     previous: 'Página anterior',
@@ -71,9 +71,7 @@ export const ptBr: Messages = {
   },
   header: {
     home: 'Mitoshi, início',
-    main: 'Principal',
     menu: 'Menu',
-    openMenu: 'Abrir o menu',
     closeMenu: 'Fechar o menu',
     product: 'Produto',
     enterprise: 'Empresas',
@@ -81,18 +79,37 @@ export const ptBr: Messages = {
     security: 'Segurança',
     blog: 'Blog',
     search: 'Buscar',
-    searchDocs: 'Buscar nas docs',
-    theme: 'Trocar o tema',
+    theme: 'Tema escuro',
     quickStart: 'Começar',
   },
   hero: {
     title: 'Saiba por que sua pipeline demora e por que ela falhou.',
+    underlined: 'e por que ela falhou.',
     lead: 'Um painel de código aberto para o GitHub Actions, na sua máquina ou no seu servidor.',
     start: 'Começar',
     deploy: 'Instalar para o time',
     copy: 'Copiar o comando de instalação',
     platforms: 'Linux e macOS.',
     builds: 'Precisa do Go e do Node.',
+  },
+  look: {
+    choose: 'Escolha o que olhar',
+    example: (time: string) => `Exemplo: uma execução de uma loja online, ${time}`,
+    slow: {
+      name: 'Demora',
+      say: (machines: number) => `a menos com os testes de navegador em ${machines} máquinas`,
+      why: (after: string, before: string) => `Arrume isto primeiro. A execução leva ${after} em vez de ${before}.`,
+    },
+    wait: {
+      name: 'Espera',
+      say: 'a menos com mais uma máquina',
+      why: (time: string) => `Deixe assim. Os testes de API esperaram ${time}, mas a execução não espera por eles.`,
+    },
+    broke: {
+      name: 'Falha',
+      say: 'teste quebrado deixou dois jobs vermelhos',
+      why: 'Arrume só este. “Pay with a saved card” (pagar com um cartão salvo) falhou em 1 de 48 execuções.',
+    },
   },
   run: {
     rows: 'Os jobs da execução: quando cada um rodou e quanto demorou',

@@ -1,4 +1,5 @@
 import { Link } from '@/components/site-link';
+import { Part } from '@/kit';
 import { useText } from '@/lib/text';
 import { docRoutes } from '../../src/nav';
 
@@ -16,8 +17,7 @@ export const groups = [
 export function WorksWith() {
   const text = useText().worksWith;
   return (
-    <section id="integrations" className="works-with" aria-labelledby="works-with">
-      <h2 id="works-with">{text.title}</h2>
+    <Part id="integrations" className="k-wide works-with" title={text.title}>
       <ul className="uses">
         {groups.map(({ id, to, tools }) => (
           <li key={id}>
@@ -37,6 +37,6 @@ export function WorksWith() {
           </li>
         ))}
       </ul>
-    </section>
+    </Part>
   );
 }

@@ -1,6 +1,6 @@
 # vtc
 
-[vtc](https://github.com/versatile-sh/vtc) writes one versioned run record per run or CI shard: `.vtc/runs/<id>/run.json`, schema `vtc.run/1` (the older `shinsoku.run/1` is read too). It holds what a dashboard needs and never a command or an environment value: per test the outcome, time, whether the test cache replayed it, retries and flaky label; per run CPU, peak memory, cache hits and misses, the time the cache saved, and vtc's own hints. Mitoshi reads those records with no change to vtc.
+[vtc](https://vtc.versatile.sh) writes one versioned run record per run or CI shard: `.vtc/runs/<id>/run.json`, schema `vtc.run/1` (the older `shinsoku.run/1` is read too). It holds what a dashboard needs and never a command or an environment value: per test the outcome, time, whether the test cache replayed it, retries and flaky label; per run CPU, peak memory, cache hits and misses, the time the cache saved, and vtc's own hints. Mitoshi reads those records with no change to vtc.
 
 ## Send the records
 

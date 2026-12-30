@@ -1,8 +1,10 @@
+import { member } from '../../src/family';
+
 /** Every sentence of the header, the footer and the pages outside the docs, in English. */
 export const en = {
   meta: {
-    title: 'Mitoshi | Know why your GitHub Actions pipeline is slow',
-    description: 'An open source dashboard for your GitHub Actions runs, on your own machine or server. Find the slow step, what really broke and what to change first.',
+    title: 'Mitoshi: an open source dashboard for GitHub Actions',
+    description: `${member('mitoshi').sentence.en} It runs on your own machine or server.`,
     card: 'An open source dashboard for GitHub Actions, on your own machine or server.',
     alone: (time: string) => `The browser tests ran alone for ${time}.`,
   },
@@ -26,13 +28,12 @@ export const en = {
   },
   blog: {
     name: 'Mitoshi blog',
-    title: 'Mitoshi · Blog',
-    text: 'Notes from the Mitoshi team on CI observability, governance and audit, and using Mitoshi from a coding agent.',
+    title: 'Blog on CI, governance and coding agents · Mitoshi',
+    text: 'Notes from the Mitoshi team on CI observability, on governance and audit, and on using Mitoshi from a coding agent.',
     all: 'All posts',
     english: 'The posts are in English.',
   },
   docs: {
-    name: 'Mitoshi docs',
     menu: 'Open the menu of the docs',
     contents: 'On this page',
     previous: 'Previous page',
@@ -69,9 +70,7 @@ export const en = {
   },
   header: {
     home: 'Mitoshi, home',
-    main: 'Main',
     menu: 'Menu',
-    openMenu: 'Open the menu',
     closeMenu: 'Close the menu',
     product: 'Product',
     enterprise: 'Enterprise',
@@ -79,18 +78,37 @@ export const en = {
     security: 'Security',
     blog: 'Blog',
     search: 'Search',
-    searchDocs: 'Search the docs',
-    theme: 'Switch the theme',
+    theme: 'Dark theme',
     quickStart: 'Quick start',
   },
   hero: {
     title: 'Know why your pipeline is slow, and why it failed.',
+    underlined: 'and why it failed.',
     lead: 'An open source dashboard for GitHub Actions, on your own machine or server.',
     start: 'Quick start',
     deploy: 'Deploy for a team',
     copy: 'Copy the install command',
     platforms: 'Linux and macOS.',
     builds: 'Needs Go and Node.',
+  },
+  look: {
+    choose: 'Choose what to look at',
+    example: (time: string) => `Example: one run of an online shop, ${time}`,
+    slow: {
+      name: 'Slow',
+      say: (machines: number) => `faster with the browser tests on ${machines} machines`,
+      why: (after: string, before: string) => `Fix this first. The run takes ${after} instead of ${before}.`,
+    },
+    wait: {
+      name: 'Waiting',
+      say: 'faster with another machine',
+      why: (time: string) => `Leave this. The API tests waited ${time}, but the run does not wait for them.`,
+    },
+    broke: {
+      name: 'Failed',
+      say: 'broken test turned two jobs red',
+      why: 'Fix only this one. “Pay with a saved card” failed in 1 of 48 runs.',
+    },
   },
   run: {
     rows: 'The jobs of the run: when each one ran and how long it took',

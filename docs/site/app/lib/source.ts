@@ -13,7 +13,7 @@ const english = defineDocs({
   docs: {
     async: true,
     mdxOptions,
-    schema: pageSchema.extend({ updated: z.string().optional(), newer: z.string().optional() }),
+    schema: pageSchema.extend({ seoTitle: z.string().optional(), updated: z.string(), newer: z.string().optional() }),
   },
 });
 
@@ -22,7 +22,7 @@ const translated = defineDocs({
   docs: {
     async: true,
     mdxOptions,
-    schema: pageSchema.extend({ updated: z.string().optional(), newer: z.string().optional() }),
+    schema: pageSchema.extend({ seoTitle: z.string().optional(), updated: z.string(), newer: z.string().optional() }),
   },
 });
 

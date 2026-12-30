@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { join } from 'node:path';
-import { aloneFor, aloneFrom, changes, clock, jobs, partsOf, slowJob, slowStep, splitOver, wall } from './run';
+import { aloneFor, aloneFrom, changes, clock, jobOf, jobs, partsOf, share, slowJob, slowStep, splitOver, wall } from './run';
 
 const took = ({ start, end }: { start: number; end: number }) => end - start;
 const lengthOf = (count: number) => Math.max(...splitOver(count).map((job) => job.end));
@@ -35,6 +35,17 @@ describe('the example run', () => {
     expect(slowStep.id).toBe('tests');
     expect(clock(took(slowStep))).toBe('9m\u00a043s');
     expect([took(slowJob), wall].map((whole) => Math.round((took(slowStep) / whole) * 100))).toEqual([82, 62]);
+  });
+});
+
+describe('share', () => {
+  it('places a moment on the clock of the whole run', () => {
+    expect([share(0), share(jobOf('browser').start), share(wall)]).toEqual([0, 24.05, 100]);
+  });
+
+  it('tells how much of a job a change takes away', () => {
+    const { saved, job } = changes.find(({ id }) => id === 'split')!;
+    expect(share(saved, took(jobOf(job)))).toBe(64.23);
   });
 });
 

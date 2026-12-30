@@ -1,39 +1,42 @@
-import { Link } from '@/components/site-link';
-import { System } from '@/components/system';
-import { CopyLine } from '@/components/ui';
-import { installCommand, released } from '@/lib/shared';
-import { button } from '@/lib/skin';
+import { Look } from '@/components/look';
+import { useLinkTo } from '@/components/site-link';
+import { Button, Command, FirstWords, Lines } from '@/kit';
+import { family, installCommand } from '@/lib/shared';
 import { useText } from '@/lib/text';
 import { docRoutes } from '../../src/nav';
 
-/** The two ways in: follow your own runs, or host it for a team. */
+/** The two ways in: the quick start, and the guide to run it for a team. */
 export function StartLinks() {
   const text = useText().hero;
+  const linkTo = useLinkTo();
   return (
-    <div className="start-links">
-      <Link className={button()} to={docRoutes.quickStart}>
+    <>
+      <Button main size="large" href={linkTo(docRoutes.quickStart)}>
         {text.start}
-      </Link>
-      <Link className={button({ variant: 'secondary' })} to={docRoutes.deploy}>
+      </Button>
+      <Button size="large" href={linkTo(docRoutes.deploy)}>
         {text.deploy}
-      </Link>
-    </div>
+      </Button>
+    </>
   );
 }
 
-/** What Mitoshi is good for, the two ways in, and the dashboard itself right below. */
+/** What Mitoshi is good for, the ways in, and one run told with clay right below. */
 export function Hero() {
-  const text = useText().hero;
+  const { hero: text, page } = useText();
+  const { title, underlined } = text;
   return (
-    <section className="hero" aria-labelledby="hero-title">
-      <div className="hero-words">
-        <h1 id="hero-title">{text.title}</h1>
-        <p className="lead">{text.lead}</p>
+    <section className="hero k-wide" aria-labelledby="hero-title">
+      <FirstWords>{family}</FirstWords>
+      <h1 id="hero-title" className="k-hero-title">
+        <Lines of={[title.slice(0, -underlined.length).trim(), underlined]} stroke />
+      </h1>
+      <p className="k-lead">{text.lead}</p>
+      <div className="start-links">
         <StartLinks />
-        <CopyLine command={installCommand} label={text.copy} />
-        <p className="hero-note">{released ? text.platforms : `${text.platforms} ${text.builds}`}</p>
+        <Command text={installCommand} copy={text.copy} copied={page.copied} />
       </div>
-      <System />
+      <Look />
     </section>
   );
 }

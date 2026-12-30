@@ -1,5 +1,7 @@
 # Quick start (local)
 
+Mitoshi is an open source dashboard for GitHub Actions. It shows why a pipeline is slow and why it failed.
+
 Goal: see your repository's runs on `127.0.0.1:7788` in a few minutes.
 
 Three steps: install it, sign in to GitHub, start it.
@@ -113,3 +115,9 @@ mitoshi analyze <run-url> --format md
 ```
 
 Problems: [troubleshooting](13-troubleshooting.md).
+
+## Works well with
+
+- [vtc](https://vtc.versatile.sh) when the tests are the slowest step: it splits the suite into parts that end together, and Mitoshi reads its [run records](26-vtc.md) and gives the timings back.
+- [shinsoku](https://shinsoku.versatile.sh) when a pipeline repeats checks whose files did not change: the pipeline of Mitoshi itself skips those checks with it.
+- [vxc](https://vxc.versatile.sh) when the slow step is the lint of a Go project: its linter reads the golangci-lint config you already have.

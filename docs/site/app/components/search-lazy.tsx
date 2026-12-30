@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
 import type { SharedProps } from 'fumadocs-ui/components/dialog/search';
 
-const loadSearch = () => import('./search');
+const loadSearch = () => import('./search-dialog');
 const SearchDialog = lazy(loadSearch);
 
 /** Starts fetching the search dialog before the first click. */

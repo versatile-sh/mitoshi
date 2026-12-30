@@ -1,0 +1,141 @@
+#nd-page,
+article.post {
+  container: page / inline-size;
+}
+#nd-page .prose :not(pre) > code,
+.post .prose :not(pre) > code {
+  white-space: nowrap;
+}
+.prose code > wbr {
+  white-space: normal;
+}
+.prose .fd-scroll-container pre {
+  width: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.prose .fd-scroll-container .line {
+  --hang: calc((var(--in, 0) + 2) * 1ch);
+  padding-inline: calc(1.25rem + var(--hang)) 1.25rem;
+  text-indent: calc(var(--hang) * -1);
+}
+.prose figure.shiki:not(:has(figcaption)) .fd-scroll-container {
+  margin-inline-end: 2.5rem;
+}
+.prose :is(figure:has(> .fd-scroll-container:focus-visible), div:has(> table):focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: -3px;
+}
+
+.prose div:has(> table) {
+  container-type: inline-size;
+}
+.prose table {
+  --letter: 0.5rem;
+  --ends: 2.5rem;
+  table-layout: fixed;
+  min-width: calc((var(--sum) - 2) * var(--letter) + var(--ends));
+}
+.prose table :is(th, td) {
+  padding: 0.6875rem calc(var(--gap, 3) * var(--letter)) 0.6875rem 0;
+}
+.prose table :is(th, td):first-child {
+  padding-inline-start: 1.25rem;
+}
+.prose table :is(th, td):last-child {
+  padding-inline-end: 1.25rem;
+}
+.prose col {
+  width: calc(var(--least) * var(--letter));
+}
+.prose > div > table {
+  --rest: max(-2 * var(--letter), 100cqw - var(--ends) - var(--sum) * var(--letter));
+}
+.prose > div > table col {
+  width: calc(var(--least) * var(--letter) + var(--grow) * var(--rest));
+}
+.prose > div > table col:first-child {
+  width: calc(1.25rem + var(--least) * var(--letter) + var(--grow) * var(--rest));
+}
+.prose > div > table col:last-child {
+  width: calc(var(--least) * var(--letter) + var(--grow) * var(--rest) + 1.25rem);
+}
+
+.prose > p:has(> .shot) {
+  overflow: clip;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-card);
+}
+.prose .shot img {
+  border-radius: 0;
+}
+
+@container page (width < 38.5rem) {
+  .prose > div > table[data-pair] {
+    min-width: 0;
+  }
+  .prose > div > table[data-pair] col {
+    width: 58%;
+  }
+  .prose > div > table[data-pair] col:first-child {
+    width: 42%;
+  }
+  .prose table[data-rows] {
+    min-width: 0;
+  }
+  .prose table[data-rows],
+  .prose table[data-rows] :is(tbody, tr) {
+    display: block;
+  }
+  .prose table[data-rows] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .prose table[data-rows] tr {
+    padding: 0.75rem 1rem;
+  }
+  .prose table[data-rows] tbody tr:first-child {
+    border-top: 0;
+  }
+  .prose table[data-rows] :is(td, td:first-child, td:last-child) {
+    display: flow-root;
+    padding: 0.125rem 0 0.125rem 9rem;
+  }
+  .prose table[data-rows] td:first-child {
+    padding: 0 0 var(--gap-1);
+  }
+  .prose table[data-rows] td:empty {
+    display: none;
+  }
+  .prose table[data-rows] td:not(:first-child)::before {
+    content: var(--name);
+    float: inline-start;
+    width: 8.25rem;
+    margin-inline-start: -9rem;
+    color: var(--muted);
+  }
+  .prose table[data-rows] td:nth-child(2) {
+    --name: var(--name-2);
+  }
+  .prose table[data-rows] td:nth-child(3) {
+    --name: var(--name-3);
+  }
+  .prose table[data-rows] td:nth-child(4) {
+    --name: var(--name-4);
+  }
+  .prose table[data-rows] td:nth-child(5) {
+    --name: var(--name-5);
+  }
+  .prose table[data-rows] td:nth-child(6) {
+    --name: var(--name-6);
+  }
+  .prose table[data-rows] td:nth-child(7) {
+    --name: var(--name-7);
+  }
+  .prose table[data-rows] td:nth-child(8) {
+    --name: var(--name-8);
+  }
+}

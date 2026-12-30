@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { installCommand, released } from './site';
 
-const pages = ['guide/02-quick-start-local.md', 'guide/16-releases.md', 'guide/24-faq.md'];
+const pages = ['guide/02-quick-start-local.md', 'guide/16-releases.md', 'guide/24-faq.md', 'site/src/nav.ts'];
 const textOf = (page: string) => readFileSync(join(import.meta.dir, '../..', page), 'utf8');
 const saysThereIsNone = (page: string) => /no (published )?release|until the first release|não há versão publicada/i.test(textOf(page));
 

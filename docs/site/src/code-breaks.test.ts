@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { codeBreaks, lineIndent, piecesOf } from './code-breaks';
+import { codeBreaks, longLines, piecesOf } from './code-breaks';
 
 const text = (value: string) => ({ type: 'text', value });
 const element = (tagName: string, properties: object, ...children: object[]) => ({ type: 'element', tagName, properties, children });
@@ -60,12 +60,13 @@ describe('codeBreaks', () => {
   });
 });
 
-describe('lineIndent', () => {
-  const styled = (value: string) => {
-    const line = element('span', { class: 'line' }, element('span', {}, text(value))) as Parameters<typeof lineIndent.line>[0];
-    lineIndent.line(line);
-    return line.properties!.style;
+describe('longLines', () => {
+  const written = (value: string) => {
+    const line = element('span', { class: 'line' }, element('span', {}, text(value))) as Parameters<typeof longLines.line>[0];
+    longLines.line(line);
+    return line;
   };
+  const styled = (value: string) => written(value).properties!.style;
 
   it('says how far a long line stands from the left', () => {
     expect(styled('    run: go test -json ./... | tee test.json')).toBe('--in:4');
@@ -74,5 +75,14 @@ describe('lineIndent', () => {
   it('leaves a short line and a line without an indentation as they are', () => {
     expect(styled('    if: always()')).toBeUndefined();
     expect(styled('mitoshi serve --repo owner/name --open --sync=background')).toBeUndefined();
+  });
+
+  it('lets a long address go on after a slash and in no other place', () => {
+    const [word] = written('curl -fsSL https://mitoshi.versatile.sh/install | sh').children!;
+    expect(word!.children!.map((child) => child.value ?? child.tagName)).toEqual(['curl -fsSL https://mitoshi.versatile.sh/', 'wbr', 'install | sh']);
+  });
+
+  it('writes nothing into a short line', () => {
+    expect(written('go build ./cmd/mitoshi').children![0]!.children).toHaveLength(1);
   });
 });

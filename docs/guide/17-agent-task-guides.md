@@ -76,7 +76,7 @@ Use it when the jobs of one matrix finish at different times and the slowest hol
 
 3. Look inside the slowest job. In `run_view.jobs`, find the entry whose `id` equals `job_id` and read its `step_views` to see where its time went. Compare it with the quickest job of the group: the same step costing very different times points to uneven work, a different step points to something else.
 
-4. Change the split. The action of the finding says to split the work by measured duration, not by file count. Do it in your own repository, in a branch and a pull request. Mitoshi does not change workflows.
+4. Change the split. The action of the finding says to split the work by measured duration, not by file count. Do it in your own repository, in a branch and a pull request. Mitoshi does not change workflows. For tests, [vtc](https://vtc.versatile.sh) makes that split from recorded times, and Mitoshi can [give it those times](26-vtc.md#give-the-timings-back-to-vtc).
 
 5. Measure. After the new run ends, call `get_run` again and read the same `shards` entry. Compare `ratio` and `max_s` with the values from step 1, or run `compare_runs` on the two URLs.
 

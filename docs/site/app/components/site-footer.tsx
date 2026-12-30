@@ -1,77 +1,58 @@
-import { LanguageLinks } from '@/components/language-links';
+import { memo, useSyncExternalStore } from 'react';
 import { Logo } from '@/components/logo';
-import { Link } from '@/components/site-link';
-import { org, repoBlob, repoUrl } from '@/lib/shared';
+import { Family, Phrase, SiteFooter as Footer, type Outline } from '@/kit';
+import { clay } from '@/kit/clay-pieces';
+import { footerLinks } from '@/lib/footer-links';
+import { repoBlob } from '@/lib/shared';
 import { usePage } from '@/lib/page';
 import { useText } from '@/lib/text';
-import { languageOf } from '../../src/languages';
-import { docRoutes } from '../../src/nav';
-import type { Messages } from '@/messages/en';
+import { languageOf, linkIn, type Language } from '../../src/languages';
 
-type Columns = Omit<Messages['footer'], 'license'>;
+const columns = Object.keys(footerLinks) as (keyof typeof footerLinks)[];
 
-const targets: { [Column in keyof Columns]: Record<keyof Columns[Column]['links'], string> } = {
-  product: {
-    portal: docRoutes.portal,
-    failures: docRoutes.diagnosis,
-    tests: docRoutes.tests,
-    tuning: docRoutes.tuning,
-    cost: docRoutes.cost,
-    alerts: docRoutes.alerting,
-    integrations: docRoutes.integrations,
-  },
-  docs: { what: docRoutes.what, start: docRoutes.quickStart, faq: docRoutes.faq, config: docRoutes.config, api: docRoutes.api, agents: docRoutes.agents, blog: '/blog' },
-  deploy: { methods: docRoutes.deploy, team: docRoutes.teamServer, upgrade: docRoutes.upgrade, backup: docRoutes.backup, releases: docRoutes.releases },
-  security: { enterprise: docRoutes.enterprise, model: docRoutes.securityModel, signIn: docRoutes.identity, verify: docRoutes.verify, report: `${repoBlob}SECURITY.md` },
-  versatile: { site: org.url, source: repoUrl, vxc: 'https://vxc.versatile.sh', all: org.github },
-};
+let outline: Outline | undefined;
 
-const columns = Object.keys(targets) as (keyof Columns)[];
-
-function Languages() {
-  return (
-    <p className="footer-languages">
-      <span>{languageOf(usePage()).name}</span> <LanguageLinks />
-    </p>
-  );
+function fetchPhrase(arrived: () => void) {
+  void import('@/lib/phrase').then((m) => {
+    outline = m.PHRASE.name;
+    arrived();
+  });
+  return () => {};
 }
 
-/** The foot of every page: the brand, five columns of links, the licence and the languages. */
-export function SiteFooter() {
+/** The outlines of the phrase are only drawing, so they arrive after the page and weigh nothing on its first answer. */
+function LaterPhrase() {
+  const drawn = useSyncExternalStore(fetchPhrase, () => outline, () => undefined);
+  return drawn ? <Phrase outline={drawn} /> : null;
+}
+
+const FooterIn = memo(function FooterIn({ language }: { language: Language }) {
   const { footer, hero } = useText();
   return (
-    <footer className="site-footer">
-      <div className="footer-grid">
-        <div className="footer-brand">
-          <Logo />
+    <Footer
+      say={
+        <>
+          <span className="k-brand">
+            <Logo />
+          </span>
           <p>{hero.title}</p>
-        </div>
-        {columns.map((column) => {
-          const names: Record<string, string> = footer[column].links;
-          return (
-            <nav key={column} className="footer-col" aria-label={footer[column].name}>
-              <h2>{footer[column].name}</h2>
-              {Object.entries<string>(targets[column]).map(([id, to]) =>
-                to.startsWith('/') ? (
-                  <Link key={id} to={to}>
-                    {names[id]}
-                  </Link>
-                ) : (
-                  <a key={id} href={to}>
-                    {names[id]}
-                  </a>
-                ),
-              )}
-            </nav>
-          );
-        })}
-      </div>
-      <div className="footer-end">
-        <p>
-          <a href={`${repoBlob}LICENSE`}>{footer.license}</a>
-        </p>
-        <Languages />
-      </div>
-    </footer>
+          <p>
+            <a href={`${repoBlob}LICENSE`}>{footer.license}</a>
+          </p>
+        </>
+      }
+      columns={columns.map((column) => {
+        const names: Record<string, string> = footer[column].links;
+        return { title: footer[column].name, ways: Object.entries<string>(footerLinks[column]).map(([id, to]) => ({ href: linkIn(language, to), label: names[id]! })) };
+      })}
+    >
+      <Family lang={language.id === 'en' ? 'en' : 'pt'} pieces={{ versatile: clay.ballTiny, vxc: clay.platypusTiny, live: clay.cameraTiny }} />
+      <LaterPhrase />
+    </Footer>
   );
+});
+
+/** The foot of every page: who makes it, five columns of links, the other products and the phrase of the site. It is drawn again only when the language changes. */
+export function SiteFooter() {
+  return <FooterIn language={languageOf(usePage())} />;
 }

@@ -1,6 +1,8 @@
 import { createContext, use } from 'react';
 import { en, type Messages } from '@/messages/en';
 
+export type { Messages };
+
 /** The sentences of the page in the language of its address. */
 export const TextContext = createContext<Messages>(en);
 
