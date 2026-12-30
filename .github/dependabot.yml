@@ -63,6 +63,11 @@ updates:
   - package-ecosystem: bun
     directory: "/docs/site"
     open-pull-requests-limit: 10
+    ignore:
+      - dependency-name: "fumadocs-core"
+        versions: [">=17.0.0"]
+      - dependency-name: "fumadocs-ui"
+        versions: [">=17.0.0"]
     schedule:
       interval: weekly
     cooldown:
