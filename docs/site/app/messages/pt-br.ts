@@ -14,7 +14,7 @@ export const ptBr: Messages = {
     language: 'Idioma',
     copy: 'Copiar',
     copied: 'Copiado',
-    copyFailed: 'Não deu para copiar: selecione o comando e copie à mão',
+    copyFailed: 'Não deu para copiar: selecione e copie à mão',
     missing: 'Página não encontrada',
     missingTitle: 'Esta página não está aqui.',
     missingText: 'Confira o endereço ou comece pelas docs.',
@@ -85,7 +85,7 @@ export const ptBr: Messages = {
   hero: {
     title: 'Saiba por que sua pipeline demora e por que ela falhou.',
     underlined: 'e por que ela falhou.',
-    lead: 'Um painel de código aberto para o GitHub Actions, na sua máquina ou no seu servidor.',
+    lead: 'Um painel de código aberto para o GitHub Actions, na sua máquina ou servidor.',
     start: 'Começar',
     deploy: 'Instalar para o time',
     copy: 'Copiar o comando de instalação',
