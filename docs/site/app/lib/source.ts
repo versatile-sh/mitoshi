@@ -8,16 +8,22 @@ import { mdxOptions } from './mdx';
 import { SpriteGlyph, glyphs } from '@/components/glyph-sprite';
 import { pathIn, type Language } from '../../src/languages';
 
-const schema = pageSchema.extend({ seoTitle: z.string().optional(), updated: z.string(), newer: z.string().optional() });
-
 const english = defineDocs({
   dir: 'content/docs',
-  docs: { async: true, mdxOptions, schema },
+  docs: {
+    async: true,
+    mdxOptions,
+    schema: pageSchema.extend({ seoTitle: z.string().optional(), updated: z.string(), newer: z.string().optional() }),
+  },
 });
 
 const translated = defineDocs({
   dir: 'content/translations',
-  docs: { async: true, mdxOptions, schema },
+  docs: {
+    async: true,
+    mdxOptions,
+    schema: pageSchema.extend({ seoTitle: z.string().optional(), updated: z.string(), newer: z.string().optional() }),
+  },
 });
 
 /** The document of a page, in English when nobody translated it. */
