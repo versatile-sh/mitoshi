@@ -15,24 +15,39 @@ function git(...args: string[]): void {
   if (run.exitCode !== 0) throw new Error(run.stderr.toString());
 }
 
-function commit(path: string, date: string): void {
+function commit(path: string, date: string, text = date): void {
   mkdirSync(dirname(join(full, path)), { recursive: true });
-  writeFileSync(join(full, path), date);
+  writeFileSync(join(full, path), text);
   git('-C', full, 'add', '--all');
   git('-C', full, 'commit', '--quiet', '--no-verify', `--date=${date}T12:00:00`, `--message=${date}`);
 }
+
+const menu = (words: string) => `{ slug: 'faq', description: 'old' },\n{ slug: 'sampler', description: '${words}' },\n`;
 
 describe.skipIf(!Bun.which('git'))('lastModified', () => {
   beforeAll(() => {
     git('init', '--quiet', full);
     commit(source, '2001-02-03');
     commit('other.md', '2004-05-06');
+    commit('nav.ts', '2007-08-09', menu('old'));
+    commit('nav.ts', '2010-11-12', menu('new'));
     git('clone', '--quiet', '--depth=1', `file://${full}`, shallow);
   });
   afterAll(() => rmSync(box, { recursive: true, force: true }));
 
   it('takes the date of the last commit that touched the source', () => {
     expect(lastModified(full, source)).toBe('2001-02-03');
+  });
+
+  it('takes the date of one line of the menu, not the one of its file', () => {
+    expect(lastModified(full, 'nav.ts#faq')).toBe('2007-08-09');
+    expect(lastModified(full, 'nav.ts#sampler')).toBe('2010-11-12');
+  });
+
+  it('takes today for a line that is not committed yet', () => {
+    writeFileSync(join(full, 'nav.ts'), menu('newer'));
+    expect(lastModified(full, 'nav.ts#faq')).toBe('2007-08-09');
+    expect(lastModified(full, 'nav.ts#sampler')).toBe(new Date().toLocaleDateString('sv-SE'));
   });
 
   it('takes the recorded date in a shallow clone, where git gives every source the date of its one commit', () => {
