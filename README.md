@@ -1,7 +1,9 @@
 <p align="center">
   <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/banner-hero-phone-dark.svg">
+    <source media="(max-width: 600px)" srcset="docs/assets/banner-hero-phone-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-hero-dark.svg">
-    <img src="docs/assets/banner-hero-light.svg" alt="Mitoshi: see every GitHub Actions run, before it ends. A live x-ray with every job and step with its share of the run, resource use per step, shard balance, trends against history, and findings an AI agent can act on." width="100%">
+    <img src="docs/assets/banner-hero-light.svg" alt="Mitoshi: Know why your pipeline is slow, and why it failed. A live x-ray of every GitHub Actions run, before it ends." width="100%">
   </picture>
 </p>
 
@@ -78,7 +80,10 @@ That is the dashboard of every repository you can see on GitHub, on `127.0.0.1:7
 
 <a id="results"></a>
 
-## What you see
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-results-dark.svg">
+  <img src="docs/assets/section-results-light.svg" alt="What you see" width="100%">
+</picture>
 
 A run page says a step took 14 minutes. Mitoshi adds what it does not: the percent of each job a step took, a progress estimate for the step under way, CPU, memory and disk per step, the sibling jobs of a matrix that finish far apart, and the trend of every step against earlier comparable runs.
 
@@ -141,7 +146,10 @@ The packages and their boundaries are in [docs/CONTRACT.md](docs/CONTRACT.md).
 
 <a id="hotplug"></a>
 
-## Hotplug: two ways, you choose
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-hotplug-dark.svg">
+  <img src="docs/assets/section-hotplug-light.svg" alt="Hotplug: two ways, you choose" width="100%">
+</picture>
 
 **Zero change.** Run `mitoshi serve --open`. Mitoshi polls the GitHub API; no workflow is touched.
 
@@ -169,7 +177,10 @@ The sampler records its own CPU time and peak memory with each sample (the `Samp
 
 <a id="deploy"></a>
 
-## Deploy a team server
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-deploy-dark.svg">
+  <img src="docs/assets/section-deploy-light.svg" alt="Deploy a team server" width="100%">
+</picture>
 
 One shared instance with webhooks, a GitHub App, Postgres, sign-in and an audit log. Samplers push to it with the job's own OIDC token, so no shared secret sits in a workflow. No image is published yet, so each path below builds from a clone; once a release exists, set the image to its tag. A team server needs a GitHub App: register it from [`deploy/github-app/manifest.json`](deploy/github-app/manifest.json) ([docs/DEPLOY.md](docs/DEPLOY.md#registering-the-github-app)). Secrets are never committed: the files name environment variables only.
 
@@ -186,7 +197,10 @@ The Render blueprint, the Helm chart and the systemd unit are written to the doc
 
 <a id="ai-setup"></a>
 
-## Set it up with an AI agent
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-ai-setup-dark.svg">
+  <img src="docs/assets/section-ai-setup-light.svg" alt="Set it up with an AI agent" width="100%">
+</picture>
 
 Give the setup to the agent that already works in your repository. It installs Mitoshi, asks which repositories to follow, writes `mitoshi.yaml`, adds the sampler step to the workflows you choose in a pull request (never touching a trigger), registers the MCP server and verifies the dashboard.
 
@@ -240,7 +254,10 @@ The shortest start is three lines of YAML (`public_url`, `org`) and `mitoshi ser
 
 <a id="documentation"></a>
 
-## Documentation
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-documentation-dark.svg">
+  <img src="docs/assets/section-documentation-light.svg" alt="Documentation" width="100%">
+</picture>
 
 The [guide](docs/README.md) walks through every feature, task by task:
 

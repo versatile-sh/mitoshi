@@ -1,0 +1,97 @@
+{
+  "name": "Mitoshi",
+  "sections": [
+    [
+      "install",
+      "start here",
+      "Install",
+      ""
+    ],
+    [
+      "quick-start",
+      "start here",
+      "Quick start",
+      ""
+    ],
+    [
+      "results",
+      "use",
+      "What you see",
+      ""
+    ],
+    [
+      "how-it-works",
+      "overview",
+      "How it works",
+      ""
+    ],
+    [
+      "modes",
+      "overview",
+      "Modes",
+      ""
+    ],
+    [
+      "hotplug",
+      "use",
+      "Hotplug: two ways, you choose",
+      ""
+    ],
+    [
+      "deploy",
+      "use",
+      "Deploy a team server",
+      ""
+    ],
+    [
+      "ai-setup",
+      "use",
+      "Set it up with an AI agent",
+      ""
+    ],
+    [
+      "configuration",
+      "reference",
+      "Configuration",
+      ""
+    ],
+    [
+      "team-server",
+      "use",
+      "Team server",
+      ""
+    ],
+    [
+      "documentation",
+      "use",
+      "Documentation",
+      ""
+    ],
+    [
+      "contributing",
+      "project",
+      "Contributing",
+      ""
+    ],
+    [
+      "license",
+      "project",
+      "License",
+      ""
+    ]
+  ],
+  "diagrams": [],
+  "diagramsWhy": "The architecture picture is a blueprint, kept as it is.",
+  "clay": {
+    "accent": "violet",
+    "scene": "scene-mitoshi",
+    "lines": [
+      "Know why your",
+      "pipeline is slow,"
+    ],
+    "last": "and why it failed.",
+    "say": "A live x-ray of every GitHub Actions run, before it ends."
+  },
+  "heroLabel": "Mitoshi: Know why your pipeline is slow, and why it failed. A live x-ray of every GitHub Actions run, before it ends.",
+  "look": "clay.mjs"
+}
