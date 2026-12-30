@@ -5,8 +5,6 @@ export const en = {
   meta: {
     title: 'Mitoshi: an open source dashboard for GitHub Actions',
     description: `${member('mitoshi').sentence.en} It runs on your own machine or server.`,
-    card: 'An open source dashboard for GitHub Actions, on your own machine or server.',
-    alone: (time: string) => `The browser tests ran alone for ${time}.`,
   },
   page: {
     skip: 'Skip to content',
@@ -23,8 +21,8 @@ export const en = {
     openDocs: 'Open the docs',
   },
   cards: {
-    docs: { corner: 'Documentation', title: 'What do you want to see first?', text: 'Pick a starting point and follow it to a result you can check on your own runs.', alt: 'The documentation of Mitoshi' },
-    blog: { corner: 'Blog', title: 'Notes from the Mitoshi team', text: 'CI observability, governance and audit, and using Mitoshi from a coding agent.', alt: 'Mitoshi blog: notes on CI observability, governance and coding agents' },
+    docs: { alt: 'The documentation of Mitoshi' },
+    blog: { alt: 'Mitoshi blog: notes on CI observability, governance and coding agents' },
   },
   blog: {
     name: 'Mitoshi blog',

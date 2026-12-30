@@ -97,7 +97,7 @@ backup:
   # -- Image that carries pg_dump and pg_restore. Use a major version at least as new as the server.
   image:
     repository: postgres
-    tag: "17"
+    tag: "19"
     # -- Digest (sha256:...) that replaces the tag when set.
     digest: ""
   # -- Secret holding the DSN of a role with BYPASSRLS and read access to every table (a dump role, not the schema owner), created by you. Leave `mitoshi_role` out of it.
