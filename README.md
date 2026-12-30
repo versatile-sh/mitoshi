@@ -1,7 +1,9 @@
 <p align="center">
   <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/banner-hero-phone-dark.svg">
+    <source media="(max-width: 600px)" srcset="docs/assets/banner-hero-phone-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-hero-dark.svg">
-    <img src="docs/assets/banner-hero-light.svg" alt="Mitoshi: see every GitHub Actions run, before it ends. A live x-ray with every job and step with its share of the run, resource use per step, shard balance, trends against history, and findings an AI agent can act on." width="100%">
+    <img src="docs/assets/banner-hero-light.svg" alt="Mitoshi: Know why your pipeline is slow, and why it failed. A live x-ray of every GitHub Actions run, before it ends." width="100%">
   </picture>
 </p>
 
@@ -78,7 +80,10 @@ That is the dashboard of every repository you can see on GitHub, on `127.0.0.1:7
 
 <a id="results"></a>
 
-## What you see
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-results-dark.svg">
+  <img src="docs/assets/section-results-light.svg" alt="What you see" width="100%">
+</picture>
 
 A run page says a step took 14 minutes. Mitoshi adds what it does not: the percent of each job a step took, a progress estimate for the step under way, CPU, memory and disk per step, the sibling jobs of a matrix that finish far apart, and the trend of every step against earlier comparable runs.
 
@@ -114,15 +119,17 @@ Every finding is deterministic, with its evidence, its baseline and a suggested 
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagram-architecture-dark.svg">
-    <img src="docs/assets/diagram-architecture-light.svg" alt="How the parts connect. A GitHub source feeds a live poller. The poller feeds the engine, which runs the detectors and builds one view per run. The serve, watch, server, analyze and mcp commands all read that view. A sampler inside the job sends readings through a relay to the ingest of the poller or the server." width="100%">
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/diagram-system-phone-dark.svg">
+    <source media="(max-width: 600px)" srcset="docs/assets/diagram-system-phone-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagram-system-dark.svg">
+    <img src="docs/assets/diagram-system-light.svg" alt="How Mitoshi works. GitHub gives runs, jobs and steps to a source that uses an ETag cache and respects rate limits. An optional sampler in your job records CPU, memory and disk, and sends the samples by check run, artifact or OTLP. The engine joins both with the history of the workflow, runs every detector and builds one view per run. The dashboard of serve, the analyze report and the mcp server for agents all read that view." width="100%">
   </picture>
 </p>
 
-1. A source reads runs, jobs and steps from the GitHub API, with ETag caching and rate-limit handling.
-2. Optionally, a sampler inside the job records CPU, memory, disk and pressure readings and relays them live to the ingest.
-3. The engine joins both with the history of the same workflow and runs every detector.
-4. The result is one view per run: the dashboard, the JSON analysis, the Markdown and the MCP tools all read the same one.
+1. The source reads runs, jobs and steps from the GitHub API, with ETag caching and rate-limit handling.
+2. Optionally, `mitoshi sample` inside the job records CPU, memory and disk and sends the samples by check run, artifact or OTLP.
+3. `Engine.View` joins both with the history of the same workflow and runs every detector.
+4. The result is one view per run: `mitoshi serve`, `mitoshi analyze` and `mitoshi mcp` all read the same one.
 
 The packages and their boundaries are in [docs/CONTRACT.md](docs/CONTRACT.md).
 
@@ -141,7 +148,10 @@ The packages and their boundaries are in [docs/CONTRACT.md](docs/CONTRACT.md).
 
 <a id="hotplug"></a>
 
-## Hotplug: two ways, you choose
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-hotplug-dark.svg">
+  <img src="docs/assets/section-hotplug-light.svg" alt="Hotplug: two ways, you choose" width="100%">
+</picture>
 
 **Zero change.** Run `mitoshi serve --open`. Mitoshi polls the GitHub API; no workflow is touched.
 
@@ -169,7 +179,10 @@ The sampler records its own CPU time and peak memory with each sample (the `Samp
 
 <a id="deploy"></a>
 
-## Deploy a team server
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-deploy-dark.svg">
+  <img src="docs/assets/section-deploy-light.svg" alt="Deploy a team server" width="100%">
+</picture>
 
 One shared instance with webhooks, a GitHub App, Postgres, sign-in and an audit log. Samplers push to it with the job's own OIDC token, so no shared secret sits in a workflow. No image is published yet, so each path below builds from a clone; once a release exists, set the image to its tag. A team server needs a GitHub App: register it from [`deploy/github-app/manifest.json`](deploy/github-app/manifest.json) ([docs/DEPLOY.md](docs/DEPLOY.md#registering-the-github-app)). Secrets are never committed: the files name environment variables only.
 
@@ -186,7 +199,10 @@ The Render blueprint, the Helm chart and the systemd unit are written to the doc
 
 <a id="ai-setup"></a>
 
-## Set it up with an AI agent
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-ai-setup-dark.svg">
+  <img src="docs/assets/section-ai-setup-light.svg" alt="Set it up with an AI agent" width="100%">
+</picture>
 
 Give the setup to the agent that already works in your repository. It installs Mitoshi, asks which repositories to follow, writes `mitoshi.yaml`, adds the sampler step to the workflows you choose in a pull request (never touching a trigger), registers the MCP server and verifies the dashboard.
 
@@ -240,7 +256,10 @@ The shortest start is three lines of YAML (`public_url`, `org`) and `mitoshi ser
 
 <a id="documentation"></a>
 
-## Documentation
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-documentation-dark.svg">
+  <img src="docs/assets/section-documentation-light.svg" alt="Documentation" width="100%">
+</picture>
 
 The [guide](docs/README.md) walks through every feature, task by task:
 
