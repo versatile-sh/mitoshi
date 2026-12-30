@@ -80,8 +80,152 @@
       ""
     ]
   ],
-  "diagrams": [],
-  "diagramsWhy": "The architecture picture is a blueprint, kept as it is.",
+  "diagrams": [
+    {
+      "slug": "system",
+      "kind": "flow",
+      "why": "A run flows from two inputs through one engine to every output, which a flow shows.",
+      "says": [
+        "Every screen reads ",
+        "one view."
+      ],
+      "lede": "Mitoshi joins what GitHub says with what the job itself measured. The dashboard, the reports and your agent read the same view of a run.",
+      "label": "How Mitoshi works. GitHub gives runs, jobs and steps to a source that uses an ETag cache and respects rate limits. An optional sampler in your job records CPU, memory and disk, and sends the samples by check run, artifact or OTLP. The engine joins both with the history of the workflow, runs every detector and builds one view per run. The dashboard of serve, the analyze report and the mcp server for agents all read that view.",
+      "zones": [
+        {
+          "label": "GitHub Actions",
+          "rows": [
+            0,
+            0
+          ]
+        },
+        {
+          "label": "Mitoshi, one Go binary",
+          "rows": [
+            1,
+            3
+          ]
+        }
+      ],
+      "rows": [
+        {
+          "nodes": [
+            {
+              "id": "api",
+              "icon": "workflow",
+              "title": "GitHub API",
+              "sub": "runs, jobs, steps and logs"
+            },
+            {
+              "id": "sample",
+              "icon": "activity",
+              "title": "mitoshi sample",
+              "sub": "optional step inside your job",
+              "code": true,
+              "tone": "strong"
+            }
+          ]
+        },
+        {
+          "nodes": [
+            {
+              "id": "source",
+              "icon": "refresh-cw",
+              "title": "Source",
+              "sub": "ETag cache and rate limit handling"
+            },
+            {
+              "id": "samples",
+              "icon": "gauge",
+              "title": "Samples",
+              "sub": "CPU, memory and disk per step"
+            },
+            {
+              "id": "detect",
+              "icon": "search-check",
+              "title": "Detectors",
+              "sub": "fixed rules that write the findings"
+            }
+          ]
+        },
+        {
+          "bar": {
+            "id": "view",
+            "icon": "scan-eye",
+            "title": "Engine.View",
+            "code": true,
+            "sub": "one view per run",
+            "notes": [
+              "joins history",
+              "runs every detector"
+            ]
+          }
+        },
+        {
+          "nodes": [
+            {
+              "id": "serve",
+              "icon": "layout-dashboard",
+              "title": "mitoshi serve",
+              "sub": "the dashboard, updated while runs go",
+              "code": true,
+              "tone": "accent"
+            },
+            {
+              "id": "analyze",
+              "icon": "file-text",
+              "title": "mitoshi analyze",
+              "sub": "JSON, Markdown or a PR comment",
+              "code": true
+            },
+            {
+              "id": "mcp",
+              "icon": "bot",
+              "title": "mitoshi mcp",
+              "sub": "the same answers for your agent",
+              "code": true
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "api",
+          "to": "source"
+        },
+        {
+          "from": "sample",
+          "to": "samples",
+          "dash": true,
+          "label": "check run, artifact or OTLP"
+        },
+        {
+          "from": "source",
+          "to": "view"
+        },
+        {
+          "from": "samples",
+          "to": "view"
+        },
+        {
+          "from": "detect",
+          "to": "view"
+        },
+        {
+          "from": "view",
+          "to": "serve"
+        },
+        {
+          "from": "view",
+          "to": "analyze"
+        },
+        {
+          "from": "view",
+          "to": "mcp"
+        }
+      ]
+    }
+  ],
   "clay": {
     "accent": "violet",
     "scene": "scene-mitoshi",

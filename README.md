@@ -119,15 +119,17 @@ Every finding is deterministic, with its evidence, its baseline and a suggested 
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagram-architecture-dark.svg">
-    <img src="docs/assets/diagram-architecture-light.svg" alt="How the parts connect. A GitHub source feeds a live poller. The poller feeds the engine, which runs the detectors and builds one view per run. The serve, watch, server, analyze and mcp commands all read that view. A sampler inside the job sends readings through a relay to the ingest of the poller or the server." width="100%">
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/diagram-system-phone-dark.svg">
+    <source media="(max-width: 600px)" srcset="docs/assets/diagram-system-phone-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagram-system-dark.svg">
+    <img src="docs/assets/diagram-system-light.svg" alt="How Mitoshi works. GitHub gives runs, jobs and steps to a source that uses an ETag cache and respects rate limits. An optional sampler in your job records CPU, memory and disk, and sends the samples by check run, artifact or OTLP. The engine joins both with the history of the workflow, runs every detector and builds one view per run. The dashboard of serve, the analyze report and the mcp server for agents all read that view." width="100%">
   </picture>
 </p>
 
-1. A source reads runs, jobs and steps from the GitHub API, with ETag caching and rate-limit handling.
-2. Optionally, a sampler inside the job records CPU, memory, disk and pressure readings and relays them live to the ingest.
-3. The engine joins both with the history of the same workflow and runs every detector.
-4. The result is one view per run: the dashboard, the JSON analysis, the Markdown and the MCP tools all read the same one.
+1. The source reads runs, jobs and steps from the GitHub API, with ETag caching and rate-limit handling.
+2. Optionally, `mitoshi sample` inside the job records CPU, memory and disk and sends the samples by check run, artifact or OTLP.
+3. `Engine.View` joins both with the history of the same workflow and runs every detector.
+4. The result is one view per run: `mitoshi serve`, `mitoshi analyze` and `mitoshi mcp` all read the same one.
 
 The packages and their boundaries are in [docs/CONTRACT.md](docs/CONTRACT.md).
 
