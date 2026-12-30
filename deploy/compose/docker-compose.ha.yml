@@ -8,7 +8,7 @@ x-server-env: &server-env
 
 services:
   postgres:
-    image: postgres:17
+    image: postgres:19
     restart: unless-stopped
     environment:
       POSTGRES_USER: mitoshi_owner
