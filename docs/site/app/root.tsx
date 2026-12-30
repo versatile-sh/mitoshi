@@ -2,16 +2,16 @@ import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration, 
 import { RootProvider } from 'fumadocs-ui/provider/react-router';
 import type { Route } from './+types/root';
 import './app.css';
-import displayLatin from '@fontsource/space-grotesk/files/space-grotesk-latin-500-normal.woff2?url';
-import bodyLatin from '@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff2?url';
-import bodyBoldLatin from '@fontsource/noto-sans/files/noto-sans-latin-600-normal.woff2?url';
+import skin from '@/kit/matter/skin.webp?url';
+import textFont from '@/kit/fonts/noto-sans-400.woff2?url';
+import titleFont from '@/kit/fonts/space-grotesk.woff2?url';
 import { PrefetchLink } from '@/components/prefetch-link';
 import { SkipLink } from '@/components/skip-link';
-import { InputModality } from '@/components/input-modality';
+import { RouteLink } from '@/components/kit-route';
+import { LinkProvider, themeScript } from '@/kit';
 import SearchDialog from '@/components/search-lazy';
-import { layoutWords, TextContext, textOf } from '@/lib/text';
+import { layoutWords, TextContext, textOf, type Messages } from '@/lib/text';
 import { languageOf } from '../src/languages';
-import { themeScript } from '../src/theme';
 import NotFound from './routes/not-found';
 
 export const links: Route.LinksFunction = () => [
@@ -26,29 +26,42 @@ export const links: Route.LinksFunction = () => [
   { rel: 'alternate', type: 'text/plain', title: 'llms.txt', href: '/llms.txt' },
   { rel: 'alternate', type: 'application/rss+xml', title: 'Mitoshi blog (RSS)', href: '/blog/rss.xml' },
   { rel: 'alternate', type: 'application/atom+xml', title: 'Mitoshi blog', href: '/blog/feed.xml' },
-  ...[displayLatin, bodyLatin, bodyBoldLatin].map((href) => ({ rel: 'preload', href, as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' as const })),
+  { rel: 'preload', href: skin, as: 'image', type: 'image/webp', fetchPriority: 'high' },
+  ...[titleFont, textFont].map((href) => ({ rel: 'preload', href, as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' as const })),
 ];
+
+const docsComponents = { Link: PrefetchLink };
+const docsSearch = { SearchDialog };
+const docsTheme = { enabled: false };
+const layoutLanguages = new Map<string, { locale: string; translations: Record<string, string> }>();
+
+function layoutLanguage(locale: string, text: Messages) {
+  const known = layoutLanguages.get(locale) ?? { locale, translations: layoutWords(text) };
+  layoutLanguages.set(locale, known);
+  return known;
+}
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { tag } = languageOf(useLocation().pathname);
   const text = textOf(useMatches());
   return (
-    <html lang={tag} suppressHydrationWarning>
+    <html lang={tag} data-product="mitoshi" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#010101" />
-        <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+        <meta name="theme-color" content="#f8f8f9" suppressHydrationWarning />
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <Meta />
         <Links />
       </head>
-      <body className="flex flex-col min-h-screen">
+      <body>
         <TextContext value={text}>
           <SkipLink />
-          <RootProvider components={{ Link: PrefetchLink }} search={{ SearchDialog }} theme={{ enabled: false }} i18n={{ locale: tag, translations: layoutWords(text) }}>
-            {children}
-          </RootProvider>
+          <LinkProvider link={RouteLink}>
+            <RootProvider components={docsComponents} search={docsSearch} theme={docsTheme} i18n={layoutLanguage(tag, text)}>
+              {children}
+            </RootProvider>
+          </LinkProvider>
         </TextContext>
         <ScrollRestoration />
         <Scripts />
@@ -58,12 +71,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-  return (
-    <>
-      <InputModality />
-      <Outlet />
-    </>
-  );
+  return <Outlet />;
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {

@@ -1,17 +1,16 @@
-import '../prose.css';
+import '../text.css';
 import './blog.css';
 import type { Route } from './+types/blog-post';
 import { use } from 'react';
-import { HomeLayout } from 'fumadocs-ui/layouts/home';
 import { useLocation } from 'react-router';
 import { DocsBody } from 'fumadocs-ui/layouts/notebook/page';
 import { Link } from '@/components/site-link';
-import { SiteHeader } from '@/components/site-header';
-import { SiteFooter } from '@/components/site-footer';
 import { PageShell } from '@/components/page-shell';
+import { AsWritten } from '@/components/ui';
 import { useMDXComponents } from '@/components/mdx';
-import { baseOptions } from '@/lib/layout.shared';
 import { blogDocs, blogSource } from '@/lib/blog-source';
+import { Clay } from '@/kit';
+import { clay } from '@/kit/clay-pieces';
 import { seo } from '@/lib/seo';
 import { textOf, useText } from '@/lib/text';
 import { dayIn, languageOf, languages, pathIn } from '../../src/languages';
@@ -43,13 +42,12 @@ export function meta({ loaderData: data, matches, location }: Route.MetaArgs) {
     path: pathIn(language, data.url),
     text,
     written: [english.id],
-    title: `${text.blog.name} · ${data.title}`,
+    title: `${data.title} · ${text.blog.name}`,
     description: data.description,
-    post: { published: data.date, author: data.author },
-    crumbs: [
-      { name: 'Mitoshi', path: language.prefix },
-      { name: text.header.blog, path: pathIn(language, '/blog') },
-      { name: data.title, path: pathIn(language, data.url) },
+    article: { headline: data.title, published: data.date, updated: data.date },
+    steps: [
+      { name: text.header.blog, path: '/blog' },
+      { name: data.title, path: data.url },
     ],
   });
 }
@@ -70,24 +68,22 @@ function Article({ post }: { post: NonNullable<ReturnType<typeof postData>> }) {
   const { blog: text, docs } = useText();
   const language = languageOf(useLocation().pathname);
   return (
-    <HomeLayout {...baseOptions()} slots={{ header: SiteHeader, container: PageShell }}>
-      <main id="main" className="page-main">
+    <PageShell>
+      <main id="main">
         <article className="post" lang={language === english ? undefined : english.tag}>
+          <Clay piece={clay.envelopeViolet} size="var(--clay-head)" first />
           <h1>{post.title}</h1>
-          <p>{post.description}</p>
+          <p className="post-say">{post.description}</p>
           <p className="post-meta" lang={language.tag}>
             <time dateTime={post.date}>{dayIn(language, post.date)}</time>, {post.author}. <Link to="/blog">{text.all}</Link>
           </p>
           {language !== english && (
-            <p className="as-written" lang={language.tag}>
-              {docs.english}
-            </p>
+            <AsWritten lang={language.tag}>{docs.english}</AsWritten>
           )}
           <Body path={post.path} />
         </article>
       </main>
-      <SiteFooter />
-    </HomeLayout>
+    </PageShell>
   );
 }
 

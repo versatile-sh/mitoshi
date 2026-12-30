@@ -1,7 +1,14 @@
 ---
 title: "Documentação"
+seoTitle: "Docs do Mitoshi: veja suas execuções do GitHub Actions"
 icon: "House"
-description: O que você quer ver primeiro? Escolha um ponto de partida e siga até um resultado que você confere nas suas próprias execuções.
+description: O Mitoshi é um painel de código aberto para o GitHub Actions. Ele mostra por que uma pipeline está lenta e por que ela falhou. Escolha o que ver primeiro.
 ---
 
 <StartCards />
+
+## Funciona bem com [!toc]
+
+- [vtc](https://vtc.versatile.sh) quando os testes são a etapa mais lenta: ele divide a suíte em partes que terminam juntas, e o Mitoshi lê os [registros das execuções](/pt-br/docs/guides/vtc) dele e devolve os tempos.
+- [shinsoku](https://shinsoku.versatile.sh) quando uma pipeline repete checagens cujos arquivos não mudaram: é com ele que a pipeline do próprio Mitoshi pula essas checagens.
+- [vxc](https://vxc.versatile.sh) quando a etapa lenta é o lint de um projeto Go: o linter dele lê a configuração do golangci-lint que você já tem.

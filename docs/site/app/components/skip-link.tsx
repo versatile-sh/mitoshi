@@ -5,7 +5,7 @@ export function SkipLink() {
   const { skip } = useText().page;
   return (
     <a
-      className="skip-link"
+      className="k-skip"
       href="#main"
       onClick={(event) => {
         const main = document.getElementById('main');

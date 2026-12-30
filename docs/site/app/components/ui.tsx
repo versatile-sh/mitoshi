@@ -1,34 +1,9 @@
-import { Check, Copy } from '@/components/icons';
-import { useText } from '@/lib/text';
-import { useCopy } from '@/lib/use-copy';
-
-/** A command that breaks only between its words: a flag keeps its dashes, a pipe stays with the program behind it. */
-export function Command({ text }: { text: string }) {
-  return text.split(/(?<!\|) /).flatMap((word, i) => [
-    i ? ' ' : '',
-    <span key={i} className="word">
-      {word}
-    </span>,
-  ]);
-}
-
-/** A command as plain text with a small copy key behind it, for a place where a box would ask for too much. */
-export function CopyLine({ command, label }: { command: string; label: string }) {
-  const { copied: done, copyFailed } = useText().page;
-  const { state, copy } = useCopy(command);
-  const copied = state === 'copied';
+/** A quiet line about the language or the age of the text that follows. */
+export function AsWritten({ children, lang }: { children: React.ReactNode; lang?: string }) {
   return (
-    <div className="copy-line">
-      <code>
-        <Command text={command} />
-      </code>
-      <button type="button" className="icon-button" aria-label={label} title={label} onClick={copy}>
-        {copied ? <Check /> : <Copy />}
-      </button>
-      <span className="sr-only" role="status">
-        {copied ? done : state === 'failed' ? copyFailed : ''}
-      </span>
-    </div>
+    <p className="as-written" lang={lang}>
+      {children}
+    </p>
   );
 }
 

@@ -1,7 +1,9 @@
 import { Glob } from 'bun';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { languages, pathIn, type Language } from './languages';
+import { messages } from '../app/messages';
+import { languageOf, languages, linkIn, pathIn, type Language } from './languages';
+import { starts } from './nav';
 
 export type Page = { slug: string; url: string; title: string; description: string; updated: string; body: string };
 
@@ -19,13 +21,18 @@ export function readPages(root: string, language: Language = languages[0]): Page
     const text = readFileSync(join(root, file), 'utf8');
     const fm = /^---\n([\s\S]*?)\n---\n?/.exec(text);
     const slug = file.replace(/\.mdx$/, '').replace(/(^|\/)index$/, '');
-    const body = text.slice(fm?.[0].length ?? 0).replace(/\\([{}<>])/g, '$1').trim();
+    const body = text.slice(fm?.[0].length ?? 0).replace(/\\([{}<>])/g, '$1').replace(/ \[!toc\]$/gm, '').trim();
     pages.push({ slug, url: pathIn(language, `/docs${slug ? `/${slug}` : ''}`), title: field(fm?.[1] ?? '', 'title'), description: field(fm?.[1] ?? '', 'description'), updated: field(fm?.[1] ?? '', 'updated'), body });
   }
   return pages;
 }
 
-/** The page as one Markdown document: title, description, body. */
-export function markdown(page: Page): string {
-  return `# ${page.title}\n\n> ${page.description}\n\n${page.body.replace(/<StartCards \/>/g, '')}\n`;
+function startList(language: Language): string {
+  const said = messages[language.id].docs.starts;
+  return starts.map(([id, to]) => `- [${said[id].name}](${linkIn(language, to)}): ${said[id].text}`).join('\n');
+}
+
+/** The page as one Markdown document: title, description, body. The cards of the first page become a list. */
+export function markdown({ url, title, description, body }: Page): string {
+  return `# ${title}\n\n> ${description}\n\n${body.replace('<StartCards />', () => startList(languageOf(url)))}\n`;
 }

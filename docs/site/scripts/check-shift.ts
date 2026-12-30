@@ -11,7 +11,7 @@ const { collect, assert } = JSON.parse(read('lighthouserc.json')).ci;
 const limit: number = assert.assertions['cumulative-layout-shift'][1].maxNumericValue;
 const measured: string[] = collect.url.map((url: string) => new URL(url).pathname);
 const post = read('build/client/sitemap.xml').match(/\/blog\/[^<]+/)![0];
-const wide = ['/docs/start/troubleshooting', '/docs/guides/integrations'];
+const wide = ['/docs/start/troubleshooting', '/docs/guides/data-sources', '/docs/nowhere'];
 const screens = [{ width: 1350, height: 940, mobile: false }, { width: 412, height: 823, mobile: true }];
 const piece = 2048;
 

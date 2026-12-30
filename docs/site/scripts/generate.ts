@@ -2,16 +2,17 @@ import GithubSlugger from 'github-slugger';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { messages } from '../app/messages';
+import { member } from '../src/family';
 import { languages, pathIn, type Language } from '../src/languages';
 import { groups, routeOf, type Entry } from '../src/nav';
 import { counterpart, describe, descriptionOf, dropMissingImages, escapeMdx, escapeTablePipes, headingsOf, nameLinks, rewriteLinks, sections, stripComments, stripTitle, titleOf, withAnchors, type Registry } from '../src/markdown';
 import { docsTree } from '../src/docs-tree';
 import { schemaPage } from '../src/schema-page';
 import { lastModified, newerOriginal } from '../src/lastmod';
-import { isWritten, translationOf } from '../src/translations';
+import { firstPageOf, isWritten, lineOf, translationOf } from '../src/translations';
 import { generateBrandAssets } from './brand-assets';
 
-type Page = { title: string; description: string; text: string };
+type Page = { title: string; seoTitle?: string; description: string; text: string };
 type Shelf = { routes: Registry; titles: Map<string, string> };
 
 const site = join(import.meta.dir, '..');
@@ -31,6 +32,16 @@ const dates = new Map<string, string | undefined>();
 function dateOf(source: string): string | undefined {
   if (!dates.has(source)) dates.set(source, lastModified(repo, source));
   return dates.get(source);
+}
+
+/** The latest day on which one of the places that hold the words of a page changed. */
+function dayOf(sources: readonly string[]): string {
+  const days = sources.map((source) => {
+    const day = dateOf(source);
+    if (!day) throw new Error(`${source} has no date in content-dates.json; run "bun run dates"`);
+    return day;
+  });
+  return days.sort().at(-1)!;
 }
 
 function write(path: string, text: string) {
@@ -93,16 +104,17 @@ function mdx(source: string, text: string, { routes, titles }: Shelf): string {
   return escapeMdx(rewriteLinks(nameLinks(escapeTablePipes(pictured), source, titles), source, routes)).replace(/\n{3,}/g, '\n\n');
 }
 
-function original({ source, section, kind, title, description }: Entry): Page {
+function original({ source, section, kind, title, seoTitle, description: said }: Entry): Page {
   const raw = read(source);
+  const description = said?.replace('{sentence}', member('mitoshi').sentence.en);
   if (kind === 'schema') {
     const page = schemaPage(JSON.parse(raw), files[source]!);
-    return { title: title ?? page.title, description: description ?? page.description, text: escapeMdx(page.text) };
+    return { title: title ?? page.title, seoTitle, description: description ?? page.description, text: escapeMdx(page.text) };
   }
   const part = section && sections(raw, 2).get(section);
   if (section && !part) throw new Error(`${source}: no section "${section}"`);
   const text = part ? partPage(part, anchorsOf(withoutHeading(part)), shelf.routes.get(source)) : stripTitle(raw);
-  return { title: title ?? titleOf(raw), description: description ?? describe(raw), text: mdx(source, text, shelf) };
+  return { title: title ?? titleOf(raw), seoTitle, description: description ?? describe(raw), text: mdx(source, text, shelf) };
 }
 
 function translation(language: Language, { source, section }: Entry, own: Shelf): Page {
@@ -120,18 +132,22 @@ function translation(language: Language, { source, section }: Entry, own: Shelf)
   return { title, description, text: withAnchors(mdx(path, text, own), anchors) };
 }
 
-function pageFile({ title, description, text }: Page, icon: string, source: string): string {
+function pageFile({ title, seoTitle, description, text }: Page, icon: string, sources: readonly [string, ...string[]]): string {
+  const [source] = sources;
   if (!title || !description) throw new Error(`${source}: needs a title and a description`);
-  const front = { title, description, icon, updated: dateOf(source), newer: newerOriginal(dateOf, source) };
+  const front = { title, seoTitle, description, icon, updated: dayOf(sources), newer: newerOriginal(dateOf, source) };
   const lines = Object.entries(front).flatMap(([name, value]) => (value ? [`${name}: ${JSON.stringify(value)}`] : []));
   return `---\n${lines.join('\n')}\n---\n\n${text.trim()}\n`;
 }
+
+/** The first page of the docs in one language, which the site writes itself, with the day of its words. */
+const firstPage = (language: Language) => read(firstPageOf(language)).replace('\n---\n', `\nupdated: ${JSON.stringify(dayOf([firstPageOf(language)]))}\n---\n`);
 
 const metaFile = ({ icon, open, entries }: (typeof groups)[number], title: string) => `${JSON.stringify({ title, icon, defaultOpen: open ?? false, pages: entries.map(({ slug }) => slug) }, null, 2)}\n`;
 
 const out = join(site, 'content/docs');
 rmSync(out, { recursive: true, force: true });
-const home = readFileSync(join(site, 'content/pages/index.mdx'), 'utf8');
+const home = firstPage(english);
 write(join(out, 'index.mdx'), home);
 write(join(out, 'meta.json'), `${JSON.stringify({ pages: ['index', ...groups.map(({ id }) => id)] }, null, 2)}\n`);
 const titles = new Map<string, string>();
@@ -141,7 +157,7 @@ for (const group of groups) {
     if (!existsSync(join(repo, entry.source))) throw new Error(`${entry.source} is listed in src/nav.ts but does not exist`);
     const page = original(entry);
     titles.set(routeOf(group, entry), page.title);
-    write(join(out, group.id, `${entry.slug}.mdx`), pageFile(page, entry.icon, entry.source));
+    write(join(out, group.id, `${entry.slug}.mdx`), pageFile(page, entry.icon, [entry.source, lineOf(entry)]));
   }
 }
 write(join(site, 'content/docs-tree.json'), `${JSON.stringify(docsTree(groups, titles, home))}\n`);
@@ -152,7 +168,7 @@ const names = Object.fromEntries(
   others.map((language) => {
     const own = shelfOf(language);
     const heads: Record<string, string> = messages[language.id].docs.groups;
-    const first = readFileSync(join(site, `content/pages/index.${language.id}.mdx`), 'utf8');
+    const first = firstPage(language);
     const said: Record<string, string> = { 'index.mdx': JSON.parse(/^title: (.+)$/m.exec(first)![1]!) };
     write(join(translations, language.id, 'index.mdx'), first);
     for (const group of groups) {
@@ -161,7 +177,7 @@ const names = Object.fromEntries(
       for (const entry of group.entries.filter((one) => isWritten(language, one))) {
         const page = translation(language, entry, own);
         said[`${group.id}/${entry.slug}.mdx`] = page.title;
-        write(join(translations, language.id, group.id, `${entry.slug}.mdx`), pageFile(page, entry.icon, translationOf(language, entry.source)));
+        write(join(translations, language.id, group.id, `${entry.slug}.mdx`), pageFile(page, entry.icon, [translationOf(language, entry.source)]));
       }
     }
     return [language.id, said];

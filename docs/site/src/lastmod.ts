@@ -19,8 +19,16 @@ function today(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
-/** The author date (YYYY-MM-DD) of the last commit that touched a path, today when the path has uncommitted changes, undefined when git or the history is unavailable. */
-export function gitDate(repo: string, path: string): string | undefined {
+function lineDate(repo: string, path: string, slug: string): string | undefined {
+  const line = git(repo, ['blame', '-w', '--date=short', '-L', `/slug: '${slug}'/,+1`, '--', path]);
+  if (/^0+\s/.test(line ?? '')) return today();
+  return /\s(\d{4}-\d{2}-\d{2})\s+\d+\)/.exec(line ?? '')?.[1];
+}
+
+/** The author date (YYYY-MM-DD) of the last commit that touched a path, or its line of one page after a `#`. Today when that is not committed, undefined when git or the history is unavailable. */
+export function gitDate(repo: string, source: string): string | undefined {
+  const [path, slug] = source.split('#') as [string, string?];
+  if (slug) return lineDate(repo, path, slug);
   if (git(repo, ['status', '--porcelain', '--', path])) return today();
   const date = git(repo, ['log', '-1', '--format=%as', '--', path]);
   return date !== undefined && isDate(date) ? date : undefined;

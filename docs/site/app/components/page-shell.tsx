@@ -1,6 +1,14 @@
-import type { ComponentProps } from 'react';
+import type { ReactNode } from 'react';
+import { SiteFooter } from '@/components/site-footer';
+import { SiteHeader } from '@/components/site-header';
 
-/** The container of a page outside the docs: a plain element, so the page's own main is the only main landmark. */
-export function PageShell({ ref: _ref, className, ...props }: ComponentProps<'main'>) {
-  return <div id="nd-home-layout" {...props} className={className ? `flex flex-1 flex-col ${className}` : 'flex flex-1 flex-col'} />;
+/** A page outside the docs: the header, its content with its own main landmark, and the footer. */
+export function PageShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="site">
+      <SiteHeader />
+      {children}
+      <SiteFooter />
+    </div>
+  );
 }

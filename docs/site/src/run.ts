@@ -68,6 +68,8 @@ export const lengthOf = ({ start, end }: { start: number; end: number }): number
 export const jobs: Job[] = schedule(shop);
 export const wall: number = endOf(jobs);
 
+/** A moment or a length as a part of the whole run, or of another length, in percent. */
+export const share = (seconds: number, of: number = wall): number => +((seconds / of) * 100).toFixed(2);
 
 export const jobOf = (id: JobId): Job => jobs.find((job) => job.id === id)!;
 

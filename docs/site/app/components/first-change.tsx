@@ -1,37 +1,64 @@
-import { useState, type CSSProperties } from 'react';
+import { useState } from 'react';
 import { jobIcons } from '@/components/run-icons';
 import { Link } from '@/components/site-link';
+import { Clay, Count, Part, playOnce, Swap, vars } from '@/kit';
+import { clay } from '@/kit/clay-pieces';
 import { useText } from '@/lib/text';
 import { docRoutes } from '../../src/nav';
-import { changes, clock, jobs, lengthOf, wall, type Change } from '../../src/run';
+import { changes, clock, jobOf, lengthOf, share, wall, type Change } from '../../src/run';
 
 const drawn = Object.keys(jobIcons) as (keyof typeof jobIcons)[];
+const worthDrawing = 10;
 
-const percent = (second: number): string => `${+((second / wall) * 100).toFixed(2)}%`;
+const glyphs = Object.fromEntries(
+  drawn.map((id) => {
+    const Glyph = jobIcons[id];
+    return [id, <Glyph key={id} />];
+  }),
+);
 
-/** The jobs that the changes touch, one bar each on one clock; the pale bar behind it is the job before the change. */
+const { jobs: apart, job: longest, machines } = changes.find((change) => change.machines)!;
+const each = apart.find(({ id }) => id === longest)!;
+
+/** The long piece cut into one thin piece for each machine, side by side. */
+const Machines = () => (
+  <span className="bar-machines" style={vars({ '--from': share(each.start), '--long': share(lengthOf(each)), '--of': machines! })}>
+    {Array.from({ length: machines! }, (_, index) => (
+      <span key={index} className="k-roll" data-tone="pigment" style={vars({ '--i': index })} />
+    ))}
+  </span>
+);
+
+/** The jobs that the changes touch, one groove each on one clock, as long as the job was. What a change saves is the empty part, and the flag stands where the run ends. */
 function Bars({ change }: { change: Change }) {
   const text = useText().run;
   return (
     <ol className="bars" aria-label={text.rows}>
       {drawn.map((id) => {
-        const Glyph = jobIcons[id];
-        const was = jobs.find((job) => job.id === id)!;
+        const was = jobOf(id);
         const now = change.jobs.find((job) => job.id === id)!;
-        const machines = change.job === id ? change.machines : undefined;
+        const from = was.start - was.free < worthDrawing ? was.start : was.free;
         return (
-          <li key={id} data-changed={change.job === id || undefined}>
+          <li key={id} data-job={id} data-changed={change.job === id || undefined} data-apart={(change.job === id && change.machines) || undefined}>
             <span className="bar-name">
-              <Glyph /> {text.jobs[id]}
+              {glyphs[id]} {text.jobs[id]}
             </span>
-            <span className="bar-time">{clock(lengthOf(now))}</span>
-            <span className="bar">
-              <i className="was" style={{ left: percent(was.start), width: percent(lengthOf(was)) }} />
-              <i
-                className="now"
-                data-machines={machines}
-                style={{ left: percent(now.start), width: percent(lengthOf(now)), '--machines': machines } as CSSProperties}
-              />
+            <Count className="bar-time">{clock(lengthOf(now))}</Count>
+            <span className="bar" aria-hidden="true">
+              <span className="k-groove" style={vars({ '--from': share(from), '--long': share(was.end - from) })}>
+                <span className="bar-piece" style={vars({ '--gap': share(was.start - from), '--slide': share(now.end - was.end, lengthOf(was)) })}>
+                  <span className="k-roll" />
+                  <span className="k-roll" data-tone="pigment" />
+                </span>
+              </span>
+              {id === longest ? (
+                <>
+                  <Machines />
+                  <span className="bar-end" style={vars({ '--end': share(change.end) })}>
+                    <Clay piece={clay.flagTiny} size="var(--flag)" />
+                  </span>
+                </>
+              ) : null}
             </span>
           </li>
         );
@@ -46,34 +73,42 @@ export function FirstChange() {
   const [index, setIndex] = useState(0);
   const change = changes[index]!;
   return (
-    <section id="insights" className="first-change" aria-labelledby="change-title">
-      <div className="words">
-        <h2 id="change-title">{text.title}</h2>
-        <p>
+    <Part
+      id="insights"
+      className="k-wide first-change"
+      title={text.title}
+      say={
+        <>
           {text.text} <Link to={docRoutes.tuning}>{text.yours}</Link>.
-        </p>
-      </div>
-      <div className="stage">
+        </>
+      }
+    >
+      <div className="k-stage fix" ref={playOnce}>
         <ul className="choices" aria-label={text.choose}>
           {changes.map((item, i) => (
             <li key={item.id}>
-              <button type="button" aria-pressed={i === index} onClick={() => setIndex(i)}>
+              <button type="button" className="k-slab" data-tone={i === index ? 'pigment' : undefined} aria-pressed={i === index} onClick={() => setIndex(i)}>
                 <span>{text.changes[item.id].name(item.machines ?? 1)}</span>
                 <strong>{item.saved ? `−${clock(item.saved)}` : clock(0)}</strong>
               </button>
             </li>
           ))}
         </ul>
-        <div className="outcome">
-          <div aria-live="polite">
-            <p className="outcome-time">
-              <strong>{clock(change.end)}</strong> <span>{change.saved ? text.ends(clock(wall)) : text.same}</span>
-            </p>
-            <p className="outcome-why">{text.changes[change.id].text}</p>
+        <div className="outcome" aria-live="polite">
+          <Count className="outcome-time">{clock(change.end)}</Count>
+          <div>
+            <Swap
+              value={change.saved ? 'less' : 'same'}
+              of={[
+                { value: 'less', show: <b>{text.ends(clock(wall))}</b> },
+                { value: 'same', show: <b>{text.same}</b> },
+              ]}
+            />
+            <Swap value={change.id} of={changes.map(({ id }) => ({ value: id, show: text.changes[id].text }))} />
           </div>
-          <Bars change={change} />
         </div>
+        <Bars change={change} />
       </div>
-    </section>
+    </Part>
   );
 }

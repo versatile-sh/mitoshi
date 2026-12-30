@@ -1,4 +1,7 @@
+import { LinkRows } from '@/components/link-rows';
 import { Link } from '@/components/site-link';
+import { Clay } from '@/kit';
+import { clay } from '@/kit/clay-pieces';
 import { repoBlob } from '@/lib/shared';
 import { useText } from '@/lib/text';
 import { docRoutes } from '../../src/nav';
@@ -18,27 +21,21 @@ const reading = [
   ['report', `${repoBlob}SECURITY.md`],
 ] as const;
 
-/** What a company asks first: four facts, each with the page that proves it, and the pages for the person who does the review. */
+/** What a company asks first: four facts, each a row that leads to the page that proves it, and the pages for the person who does the review. */
 export function Enterprise() {
   const text = useText().enterprise;
   return (
-    <section id="enterprise" className="enterprise" aria-labelledby="enterprise-title">
-      <div className="words">
-        <h2 id="enterprise-title">{text.title}</h2>
-        <p>
-          {text.text} <Link to={docRoutes.deploy}>{text.more}</Link>.
-        </p>
+    <section id="enterprise" className="k-wide k-part security" aria-labelledby="enterprise-title">
+      <div className="security-head">
+        <Clay piece={clay.stampViolet} size="var(--clay-head)" />
+        <div className="k-part-head">
+          <h2 id="enterprise-title">{text.title}</h2>
+          <p className="k-lead">
+            {text.text} <Link to={docRoutes.deploy}>{text.more}</Link>.
+          </p>
+        </div>
       </div>
-      <ul className="facts">
-        {facts.map(([id, to]) => (
-          <li key={id}>
-            <h3>
-              <Link to={to}>{text.facts[id].name}</Link>
-            </h3>
-            <p>{text.facts[id].text}</p>
-          </li>
-        ))}
-      </ul>
+      <LinkRows rows={facts.map(([id, to]) => ({ id, to, name: text.facts[id].name, say: text.facts[id].text }))} />
       <div className="reading">
         <h3>{text.review}</h3>
         <ul>

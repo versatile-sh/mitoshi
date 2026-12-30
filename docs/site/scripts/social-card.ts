@@ -24,10 +24,23 @@ const headlines = [
 const at = (second: number) => +(edge + names + (second / wall) * (width - 2 * edge - names)).toFixed(1);
 const row = (index: number) => top + (index + 0.5) * pitch;
 
+/** The dark value of every colour of the kit and of the accent of this site, under the names the card draws with. */
 function darkTokens(site: string): Record<string, string> {
-  const css = readFileSync(join(site, 'app/app.css'), 'utf8');
-  const dark = css.slice(css.indexOf('.dark {'));
-  return Object.fromEntries([...dark.slice(0, dark.indexOf('}')).matchAll(/--([a-z-]+): (#[0-9a-f]{6});/g)].map(([, name, value]) => [name!, value!]));
+  const read = (name: string) => readFileSync(join(site, 'app/kit/styles', name), 'utf8');
+  const accents = read('accents.css');
+  const own = accents.slice(accents.indexOf("[data-product='mitoshi']"));
+  const dark = (css: string) => Object.fromEntries([...css.matchAll(/--([a-z-]+): light-dark\(#[0-9a-f]{6}, (#[0-9a-f]{6})\)/g)].map(([, name, value]) => [name!, value!]));
+  const color = { ...dark(read('tokens.css')), ...dark(own.slice(0, own.indexOf('}'))) };
+  return {
+    ...color,
+    canvas: color.ground!,
+    brand: color['accent-stroke']!,
+    'bar-work': color['accent-stroke']!,
+    'bar-ready': color['line-strong']!,
+    'bar-was': color.line!,
+    'bar-wait': color['wait-ink']!,
+    'bar-bad': color['bad-ink']!,
+  };
 }
 
 function lines(text: string, limit: number): string[] {

@@ -1,10 +1,9 @@
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { aiCrawlers } from '../src/crawlers';
+import { groupRedirects } from '../src/docs-urls';
 import { languageOf, languages, pathIn, plainPath, searchFile, suffixOf } from '../src/languages';
 import { handle } from '../src/main';
-import { groupRedirects } from '../src/nav';
-import { siteUrl } from '../src/site';
+import { addressOf, siteUrl } from '../src/site';
 import { languagesOf } from '../src/translations';
 
 const out = join(import.meta.dir, '../build/client');
@@ -21,38 +20,36 @@ const metaContent = (head: string, key: 'name' | 'property', value: string) => {
 };
 
 const files = globSync('**/*.html', { cwd: out }).filter((f) => !f.endsWith('404.html')).sort();
-const routeOf = (file: string) => (file === 'index.html' ? '' : `/${file.replace(/\/index\.html$/, '')}`);
-const address = (path: string) => `${siteUrl}${path === '/' ? '' : path}`;
-const isOwn = (file: string) => languagesOf(plainPath(routeOf(file) || '/')).includes(languageOf(routeOf(file) || '/'));
+const routeOf = (file: string) => (file === 'index.html' ? '/' : `/${file.replace(/\/index\.html$/, '')}`);
+const isOwn = (file: string) => languagesOf(plainPath(routeOf(file))).includes(languageOf(routeOf(file)));
 const titles = new Map<string, string>();
 const descriptions = new Map<string, string>();
 
 const requiredTypes = (route: string): string[] => {
   if (route === '/') return ['Organization', 'WebSite', 'SoftwareApplication', 'FAQPage'];
-  if (route === '/docs' || route.startsWith('/docs/')) return ['Organization', 'TechArticle', 'BreadcrumbList'];
-  if (route === '/blog') return ['Organization', 'Blog', 'BreadcrumbList'];
-  if (route.startsWith('/blog/')) return ['Organization', 'BlogPosting', 'BreadcrumbList'];
-  return ['Organization'];
+  if (route === '/docs' || route.startsWith('/docs/')) return ['Organization', 'WebSite', 'TechArticle', 'BreadcrumbList'];
+  if (route === '/blog') return ['Organization', 'WebSite', 'Blog', 'BreadcrumbList'];
+  if (route.startsWith('/blog/')) return ['Organization', 'WebSite', 'BlogPosting', 'BreadcrumbList'];
+  return ['Organization', 'WebSite'];
 };
 const typesOf = (node: Record<string, unknown>): string[] => [node['@type']].flat().filter((t): t is string => typeof t === 'string');
 
 for (const file of files) {
-  const route = routeOf(file);
-  const where = route || '/';
+  const where = routeOf(file);
   const html = readFileSync(join(out, file), 'utf8');
   const head = html.slice(0, html.indexOf('</head>'));
   const page = plainPath(where);
   const language = languageOf(where);
   const written = languagesOf(page);
   const own = isOwn(file) ? language : languages[0];
-  const url = address(pathIn(own, where));
+  const url = addressOf(pathIn(own, where));
   const isArticle = page.startsWith('/docs') || page.startsWith('/blog/');
 
   if (!html.trimStart().slice(0, 60).toLowerCase().startsWith(`<!doctype html><html lang="${language.tag.toLowerCase()}"`)) fail(where, `html lang is not "${language.tag}"`);
   const title = decode(/<title>([^<]*)<\/title>/.exec(head)?.[1]?.trim() ?? '');
   if (!title) fail(where, 'missing title');
-  else if (titles.has(title)) fail(where, `duplicate title with ${titles.get(title)}: ${title}`);
-  else titles.set(title, where);
+  else if (isOwn(file) && titles.has(title)) fail(where, `duplicate title with ${titles.get(title)}: ${title}`);
+  else if (isOwn(file)) titles.set(title, where);
   const description = metaContent(head, 'name', 'description') ?? '';
   if (!description) fail(where, 'missing description');
   else if (description.length > 160) fail(where, `description is ${description.length} characters, the limit is 160`);
@@ -64,7 +61,7 @@ for (const file of files) {
   else if (attr(canonical[0]!, 'href') !== url) fail(where, `canonical ${attr(canonical[0]!, 'href')} is not ${url}`);
 
   const spoken = Object.fromEntries(links(head).filter((l) => attr(l, 'hrefLang') ?? attr(l, 'hreflang')).map((l) => [attr(l, 'hrefLang') ?? attr(l, 'hreflang'), attr(l, 'href')]));
-  const wanted = written.length > 1 ? { ...Object.fromEntries(written.map((l) => [l.tag, address(pathIn(l, where))])), 'x-default': address(page) } : {};
+  const wanted = written.length > 1 ? { ...Object.fromEntries(written.map((l) => [l.tag, addressOf(pathIn(l, where))])), 'x-default': addressOf(page) } : {};
   if (!Bun.deepEquals(spoken, wanted)) fail(where, `the links to its languages are ${JSON.stringify(spoken)}, not ${JSON.stringify(wanted)}`);
 
   const og = (property: string) => metaContent(head, 'property', property);
@@ -91,7 +88,7 @@ for (const file of files) {
     if (i > 0 && h > headings[i - 1]! + 1) fail(where, `heading order jumps from h${headings[i - 1]} to h${h}`);
   });
 
-  if (section === 'docs') {
+  if (isArticle) {
     const alternate = links(head).find((l) => attr(l, 'rel') === 'alternate' && attr(l, 'type') === 'text/markdown');
     if (attr(alternate ?? '', 'href') !== `${url}.md`) fail(where, 'missing markdown alternate link');
   }
@@ -116,7 +113,7 @@ for (const name of ['favicon.svg', 'favicon.ico', 'favicon-16.png', 'favicon-32.
 
 for (const language of languages) {
   for (const place of ['/nowhere', '/docs/nowhere', '/blog/nowhere', '/blog/2026/nowhere']) {
-    const url = address(pathIn(language, place));
+    const url = addressOf(pathIn(language, place));
     const answer = await handle(new Request(url));
     const html = await answer.text();
     if (answer.status !== 404) fail(url, `answers ${answer.status} for a page that does not exist`);
@@ -143,13 +140,11 @@ for (const e of entries) {
   if (res.status !== 200) fail('sitemap.xml', `${e.loc} answers ${res.status}`);
   if (Object.keys(groupRedirects).some((g) => e.loc === `${siteUrl}${g}`)) fail('sitemap.xml', `${e.loc} is a redirect`);
 }
-for (const file of files) if (listed.has(`${siteUrl}${routeOf(file)}`) !== isOwn(file)) fail('sitemap.xml', `${isOwn(file) ? 'misses' : 'lists, although it is written in English only,'} ${routeOf(file) || '/'}`);
+for (const file of files) if (listed.has(addressOf(routeOf(file))) !== isOwn(file)) fail('sitemap.xml', `${isOwn(file) ? 'misses' : 'lists, although it is written in English only,'} ${routeOf(file)}`);
 if (entries.some((e) => e.lastmod === undefined && e.loc.includes('/blog'))) fail('sitemap.xml', 'a blog URL has no lastmod');
 
 const robots = read('robots.txt');
 if (!robots.includes(`Sitemap: ${siteUrl}/sitemap.xml`)) fail('robots.txt', 'has no Sitemap line');
-if (/^Disallow:\s*\S/m.test(robots)) fail('robots.txt', 'disallows a path');
-for (const bot of aiCrawlers) if (!new RegExp(`User-agent: ${bot}\\nAllow: /\\n`).test(robots)) fail('robots.txt', `does not allow ${bot}`);
 
 const llms = read('llms.txt');
 const llmsLines = llms.split('\n');

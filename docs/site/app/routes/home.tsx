@@ -1,13 +1,9 @@
 import '../landing.css';
-import '../story.css';
-import '../system.css';
-import '../works-with.css';
-import '../enterprise.css';
-import { SiteHeader } from '@/components/site-header';
-import { SiteFooter } from '@/components/site-footer';
+import '../run.css';
 import { PageShell } from '@/components/page-shell';
 import { DrawLater } from '@/components/draw-later';
 import { Hero } from '@/components/hero';
+import { System } from '@/components/system';
 import { WorksWith } from '@/components/works-with';
 import { FirstChange } from '@/components/first-change';
 import { Broke } from '@/components/broke';
@@ -21,22 +17,22 @@ import type { Route } from './+types/home';
 
 export function meta({ matches, location }: Route.MetaArgs) {
   const text = textOf(matches);
+  const language = languageOf(location.pathname);
   return seo({
-    path: pathIn(languageOf(location.pathname), '/'),
+    path: pathIn(language, '/'),
     text,
     title: text.meta.title,
     description: text.meta.description,
-    ogTitle: text.hero.title,
-    extra: [softwareApplication(text.meta.description), faqPage(text.faq.items)],
+    extra: [softwareApplication(language), faqPage(text.faq.items)],
   });
 }
 
 export default function Home() {
   return (
-    <PageShell className="landing">
-      <SiteHeader />
+    <PageShell>
       <DrawLater>
         <Hero />
+        <System />
         <FirstChange />
         <Broke />
         <WorksWith />
@@ -44,7 +40,6 @@ export default function Home() {
         <Faq />
         <Close />
       </DrawLater>
-      <SiteFooter />
     </PageShell>
   );
 }
