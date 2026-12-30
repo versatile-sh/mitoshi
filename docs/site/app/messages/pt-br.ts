@@ -6,8 +6,6 @@ export const ptBr: Messages = {
   meta: {
     title: 'Mitoshi: um painel de código aberto para o GitHub Actions',
     description: `${member('mitoshi').sentence.pt} Roda na sua máquina ou servidor.`,
-    card: 'Um painel de código aberto para o GitHub Actions, na sua máquina ou servidor.',
-    alone: (time: string) => `Os testes de navegador rodaram sozinhos por ${time}.`,
   },
   page: {
     skip: 'Pular para o conteúdo',
@@ -24,8 +22,8 @@ export const ptBr: Messages = {
     openDocs: 'Abrir as docs',
   },
   cards: {
-    docs: { corner: 'Documentação', title: 'O que você quer ver primeiro?', text: 'Escolha um ponto de partida e siga até um resultado que você confere nas suas execuções.', alt: 'A documentação do Mitoshi' },
-    blog: { corner: 'Blog', title: 'Notas do time do Mitoshi', text: 'Observabilidade de CI, governança e auditoria, e o Mitoshi usado por um agente de código.', alt: 'Blog do Mitoshi: notas sobre observabilidade de CI, governança e agentes de código' },
+    docs: { alt: 'A documentação do Mitoshi' },
+    blog: { alt: 'Blog do Mitoshi: notas sobre observabilidade de CI, governança e agentes de código' },
   },
   blog: {
     name: 'Blog do Mitoshi',

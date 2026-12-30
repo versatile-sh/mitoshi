@@ -1,14 +1,10 @@
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { messages } from '../app/messages';
-import { languages, suffixOf } from '../src/languages';
-import { siteUrl } from '../src/site';
-import { socialCard, type CardText } from './social-card';
 
 const ink = '#0e1116';
 const iconViolet = '#8b5cf6';
 
-/** Generates the favicon family and section social cards with the site's bundled fonts. */
+/** Generates the favicon family and puts the share cards of the sections beside it. */
 export function generateBrandAssets(site: string) {
   const command = Bun.which('magick') ?? Bun.which('convert');
   if (!command) throw new Error('Brand assets require ImageMagick (magick or convert). Install imagemagick before running generate, dev or build.');
@@ -39,31 +35,9 @@ export function generateBrandAssets(site: string) {
   run(['-background', ink, 'svg:-', '-resize', '180x180', '-alpha', 'remove', '-depth', '8', '-strip', join(out, 'apple-touch-icon.png')], icon);
   run([join(out, 'favicon-16.png'), join(out, 'favicon-32.png'), join(out, 'favicon-48.png'), '-strip', join(out, 'favicon.ico')]);
 
-  const fonts = {
-    title: join(site, 'node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-300-normal.woff'),
-    body: join(site, 'node_modules/@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff'),
-  };
-  const word = /<path\b[^>]*\bd="([^"]+)"/.exec(readFileSync(join(site, '../assets/brand/wordmark.svg'), 'utf8'))?.[1];
-  if (!word) throw new Error('Wordmark has no path: docs/assets/brand/wordmark.svg');
-  const cards = languages.flatMap((language) => {
-    const said = messages[language.id];
-    const { docs, blog } = said.cards;
-    return [
-      { name: `home${suffixOf(language)}`, said, corner: new URL(siteUrl).host, title: said.hero.title, description: said.meta.card },
-      { name: `docs${suffixOf(language)}`, said, corner: docs.corner, title: docs.title, description: docs.text },
-      { name: `blog${suffixOf(language)}`, said, corner: blog.corner, title: blog.title, description: blog.text },
-    ];
-  });
-  const letters = ({ font, size }: CardText) => ['-font', fonts[font], '-kerning', font === 'title' ? String(size * -0.035) : '0', '-pointsize', String(size)];
-  for (const { name, said, ...card } of cards) {
-    const { ground, texts } = socialCard(site, { mark: bars, word }, card, said);
-    const widths = run([...texts.flatMap((text) => [...letters(text), `label:${text.words}`]), '-format', '%w\n', 'info:']).trim().split('\n').map(Number);
-    const wide = texts.find(({ room }, index) => !(widths[index]! <= room));
-    if (wide) throw new Error(`The share card ${name} has ${wide.room} pixels for “${wide.words}”, which needs more. Write it shorter in app/messages.`);
-    if (texts.some(({ font, size, y }) => font === 'title' && y - size * 0.72 < 100)) throw new Error(`The headline of the share card ${name} reaches the logo. Write it shorter in app/messages.`);
-    const written = texts.flatMap((text) => [...letters(text), '-fill', text.fill, '-annotate', `+${text.x}+${text.y}`, text.words]);
-    run(['svg:-', ...written, '-depth', '8', '-strip', join(out, `og-${name}.png`)], ground);
-  }
+  const cards = join(site, '../assets/brand/cards');
+  const pictures = readdirSync(cards);
+  for (const picture of pictures) copyFileSync(join(cards, picture), join(out, picture));
   copyFileSync(join(out, 'og-home.png'), join(out, 'og.png'));
-  console.log(`brand: SVG, ICO, 5 PNG sizes, apple-touch icon and ${cards.length} Open Graph images`);
+  console.log(`brand: SVG, ICO, 5 PNG sizes, apple-touch icon and ${pictures.length} Open Graph images`);
 }
