@@ -2,7 +2,10 @@ import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration, 
 import { RootProvider } from 'fumadocs-ui/provider/react-router';
 import type { Route } from './+types/root';
 import './app.css';
+import kitSheet from '@/kit/styles/index.css?url';
 import skin from '@/kit/matter/skin.webp?url';
+import codeFont from '@/kit/fonts/jetbrains-mono.woff2?url';
+import strongFont from '@/kit/fonts/noto-sans-600.woff2?url';
 import textFont from '@/kit/fonts/noto-sans-400.woff2?url';
 import titleFont from '@/kit/fonts/space-grotesk.woff2?url';
 import { PrefetchLink } from '@/components/prefetch-link';
@@ -15,6 +18,7 @@ import { languageOf } from '../src/languages';
 import NotFound from './routes/not-found';
 
 export const links: Route.LinksFunction = () => [
+  { rel: 'stylesheet', href: kitSheet },
   { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
   { rel: 'icon', href: '/favicon.ico', sizes: '16x16 32x32 48x48' },
   { rel: 'icon', href: '/favicon-16.png', type: 'image/png', sizes: '16x16' },
@@ -27,7 +31,7 @@ export const links: Route.LinksFunction = () => [
   { rel: 'alternate', type: 'application/rss+xml', title: 'Mitoshi blog (RSS)', href: '/blog/rss.xml' },
   { rel: 'alternate', type: 'application/atom+xml', title: 'Mitoshi blog', href: '/blog/feed.xml' },
   { rel: 'preload', href: skin, as: 'image', type: 'image/webp', fetchPriority: 'high' },
-  ...[titleFont, textFont].map((href) => ({ rel: 'preload', href, as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' as const })),
+  ...[titleFont, textFont, strongFont, codeFont].map((href) => ({ rel: 'preload', href, as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' as const })),
 ];
 
 const docsComponents = { Link: PrefetchLink };

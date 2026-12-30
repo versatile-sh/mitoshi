@@ -86,7 +86,7 @@ export function Look() {
         <span className="look-at" aria-hidden="true" style={vars({ '--at': findings[finding].at })}>
           <span>
             <span ref={steps}>
-              <Clay piece={clay.binoculars} size="100%" first />
+              <Clay piece={clay.binoculars} size="100%" shown="(width < 48rem) 5rem, 10rem" first />
             </span>
           </span>
         </span>
@@ -105,7 +105,7 @@ export function Look() {
               value: id,
               label: (
                 <>
-                  <Clay piece={findings[id].mark} size="1.5rem" lies square first />
+                  <Clay piece={findings[id].mark} size="1.5rem" lies square />
                   {text[id].name}
                 </>
               ),

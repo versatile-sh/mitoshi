@@ -7,6 +7,5 @@
 @plugin '../node_modules/fumadocs-ui/dist/tailwind/typography.js';
 @import 'fumadocs-ui/css/generated/notebook.css';
 @import 'fumadocs-ui/css/generated/shared.css';
-@import './kit/styles/index.css';
 @import './kit/docs/docs.css';
 @import './site.css';
